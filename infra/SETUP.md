@@ -20,6 +20,12 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 - Actions variable: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash).
 - After the first push, set the `shelf-api` package on ghcr.io to **public** so Render can pull it without a registry credential (the repo is public and the image holds no secrets).
 
+### Branch protection (human step, Settings > Rules / Branches)
+- Repo Settings > General > Pull Requests: allow **squash merging only**; disable merge commits and rebase merging.
+- Protect `main` with a ruleset: require a pull request, require status check **`ci-ok`** (the aggregate job of `ci.yml`; run CI once on a PR so GitHub lists it), require branches to be up to date, block force pushes and deletion.
+- Do not require the individual jobs (Rust, Contract, Supply chain): `ci-ok` covers them, so jobs can be renamed without touching the rule.
+- Settings > Actions > General: default workflow token permissions **read**; Dependabot is configured in `.github/dependabot.yml` (cargo, npm, github-actions, docker).
+
 ### Render
 - Retire any pre-existing free web service first (only one fits the free hours budget).
 - New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names).
@@ -36,7 +42,7 @@ Actions > **Rollback** > Run workflow with the 40-character SHA of an older comm
 ## Checks to record after the first real deploy
 
 - [ ] Render sets `X-Forwarded-For` as expected (one test request; used by rate limiting).
-- [ ] Neon's Postgres major matches CI/local Postgres.
+- [ ] Neon's Postgres major matches CI/local Postgres (CI service container and docker-compose use 17; Neon is 18 per the note above, so reconcile: bump `ci.yml`, `docker-compose.yml` and the backup client together).
 - [ ] Image size and memory use fit the free instance.
 - [ ] A deliberately failing migration leaves the old version serving.
 - [ ] Rollback to an older SHA works without a rebuild.
