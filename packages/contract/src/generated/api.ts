@@ -6,11 +6,40 @@
  */
 import type {
   Health,
+  Invitation,
   Me,
-  Problem
+  NewInvitation,
+  Problem,
+  UpdateMe
 } from './model';
 
 import { kyFetch } from '../ky-mutator';
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type logoutResponse204 = {
   data: void
   status: 204
@@ -115,6 +144,182 @@ export const healthz = async ( options?: Parameters<typeof kyFetch>[1]): Promise
 
 
 
+export type listResponse200 = {
+  data: Invitation[]
+  status: 200
+}
+
+export type listResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listResponseSuccess = (listResponse200) & {
+  headers: Headers;
+};
+export type listResponseError = (listResponse401 | listResponse403 | listResponse500) & {
+  headers: Headers;
+};
+
+export type listResponse = (listResponseSuccess | listResponseError)
+
+export const getListUrl = () => {
+
+
+
+
+  return `/invitations`
+}
+
+/**
+ * Admin only. Includes accepted and revoked ones.
+ * @summary List every Invitation, newest first.
+ */
+export const list = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listResponse> => {
+
+  return kyFetch<listResponse>(getListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createResponse201 = {
+  data: Invitation
+  status: 201
+}
+
+export type createResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createResponseSuccess = (createResponse201) & {
+  headers: Headers;
+};
+export type createResponseError = (createResponse401 | createResponse403 | createResponse409 | createResponse422 | createResponse500) & {
+  headers: Headers;
+};
+
+export type createResponse = (createResponseSuccess | createResponseError)
+
+export const getCreateUrl = () => {
+
+
+
+
+  return `/invitations`
+}
+
+/**
+ * Admin only. At most one pending Invitation exists per email; an email that
+ * already belongs to a User cannot be invited.
+ * @summary Invite an email address.
+ */
+export const create = async (newInvitation: NewInvitation, options?: Parameters<typeof kyFetch>[1]): Promise<createResponse> => {
+
+  return kyFetch<createResponse>(getCreateUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newInvitation, options?.headers)
+  }
+);}
+
+
+
+export type revokeResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type revokeResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type revokeResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type revokeResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type revokeResponseSuccess = (revokeResponse204) & {
+  headers: Headers;
+};
+export type revokeResponseError = (revokeResponse401 | revokeResponse403 | revokeResponse404 | revokeResponse500) & {
+  headers: Headers;
+};
+
+export type revokeResponse = (revokeResponseSuccess | revokeResponseError)
+
+export const getRevokeUrl = (id: string,) => {
+
+
+
+
+  return `/invitations/${id}`
+}
+
+/**
+ * Admin only. The email can be invited again afterwards.
+ * @summary Revoke a pending Invitation.
+ */
+export const revoke = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<revokeResponse> => {
+
+  return kyFetch<revokeResponse>(getRevokeUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type meResponse200 = {
   data: Me
   status: 200
@@ -159,5 +364,64 @@ export const me = async ( options?: Parameters<typeof kyFetch>[1]): Promise<meRe
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type updateMeResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type updateMeResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateMeResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateMeResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateMeResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateMeResponseSuccess = (updateMeResponse200) & {
+  headers: Headers;
+};
+export type updateMeResponseError = (updateMeResponse401 | updateMeResponse409 | updateMeResponse422 | updateMeResponse500) & {
+  headers: Headers;
+};
+
+export type updateMeResponse = (updateMeResponseSuccess | updateMeResponseError)
+
+export const getUpdateMeUrl = () => {
+
+
+
+
+  return `/me`
+}
+
+/**
+ * Never assigned automatically: Users pick one after first login (the Google
+ * name is offered as `google_name`). Another User's name, compared
+ * case-insensitively, is a conflict.
+ * @summary Choose or change your display name.
+ */
+export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<typeof kyFetch>[1]): Promise<updateMeResponse> => {
+
+  return kyFetch<updateMeResponse>(getUpdateMeUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateMeBody, options?.headers)
   }
 );}

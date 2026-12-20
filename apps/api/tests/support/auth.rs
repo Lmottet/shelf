@@ -131,7 +131,7 @@ pub async fn session_for(app: &TestApp, google: &FakeGoogle, sub: &str, email: &
     cookie_pair(&res, "shelf_session").expect("sign-in should set a session cookie")
 }
 
-/// Insert a User directly (standing in for the Invitation flow, #9) and give
+/// Insert a User directly (shortcut around the Invitation flow) and give
 /// them a bearer-token Session; returns the raw token.
 pub async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str) -> String {
     let id = uuid::Uuid::now_v7();

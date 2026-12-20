@@ -258,6 +258,8 @@ pub struct Me {
     email: String,
     /// Chosen by the User; null until they pick one.
     display_name: Option<String>,
+    /// The name on the Google account, offered as the display-name choice.
+    google_name: Option<String>,
     role: Role,
 }
 
@@ -277,7 +279,7 @@ pub struct Me {
 )]
 pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me>, ApiError> {
     let row = sqlx::query!(
-        r#"SELECT email::text AS "email!", display_name::text AS display_name
+        r#"SELECT email::text AS "email!", display_name::text AS display_name, google_name
            FROM users WHERE id = $1"#,
         user.id
     )
@@ -288,6 +290,7 @@ pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me
         id: user.id,
         email: row.email,
         display_name: row.display_name,
+        google_name: row.google_name,
         role: user.role,
     }))
 }
