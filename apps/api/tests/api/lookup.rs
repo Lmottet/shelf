@@ -798,3 +798,22 @@ async fn a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool: PgPool
     assert_eq!(body["edition"]["authors"], json!(["Roald Dahl"]));
     assert_eq!(requests_to(&u.app, "/openlibrary/isbn").await, asked);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn simultaneous_scans_of_a_new_isbn_ask_the_providers_once(pool: PgPool) {
+    let u = users(pool).await;
+    // Slow enough that both scans are under way before the first answer.
+    Mock::given(method("GET"))
+        .and(path(format!("/openlibrary/isbn/{FOX}.json")))
+        .respond_with(json_response(EDITION_FIXTURE).set_delay(Duration::from_millis(400)))
+        .mount(&u.app.mock)
+        .await;
+    mount_fox(&u.app).await;
+    let (a, b) = tokio::join!(
+        lookup(&u.app, Some(&u.ann), FOX),
+        lookup(&u.app, Some(&u.bob), FOX)
+    );
+    assert_eq!(a.1["status"], "found", "{}", a.1);
+    assert_eq!(a.1["edition"]["id"], b.1["edition"]["id"]);
+    assert_eq!(requests_to(&u.app, "/openlibrary/isbn").await, 1);
+}

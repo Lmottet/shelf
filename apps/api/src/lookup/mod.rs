@@ -7,9 +7,14 @@
 //! calls and what is held in memory. The handlers in [`routes`] only translate.
 //! Nothing here ever changes anyone's Library.
 
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, Weak},
+    time::Duration,
+};
 
 use sqlx::PgPool;
+use tokio::time::{Instant, timeout_at};
 use uuid::Uuid;
 
 use crate::{
@@ -75,6 +80,9 @@ pub struct IsbnLookup {
     /// Google's terms forbid permanent copies, so its hits wait here for the
     /// User's confirm, for as long as `Cache-Control` allows.
     to_confirm: Held<Candidate>,
+    /// One lock per ISBN being asked about, so simultaneous scans of a new book
+    /// cost one round of provider calls.
+    asking: Mutex<HashMap<String, Weak<tokio::sync::Mutex<()>>>>,
 }
 
 impl std::fmt::Debug for IsbnLookup {
@@ -92,6 +100,7 @@ impl IsbnLookup {
             open_library: open_library::OpenLibrary::new(config, clock.clone()),
             google_books: google_books::GoogleBooks::new(config),
             to_confirm: Held::default(),
+            asking: Mutex::default(),
             clock,
         }
     }
@@ -104,20 +113,20 @@ impl IsbnLookup {
         retry_miss: bool,
     ) -> Result<Resolved, ApiError> {
         let isbn = self.admit(user, raw)?;
-        if let Some(edition) = shared_by_isbn(&self.db, &isbn).await? {
-            return Ok(Resolved::Found(edition));
+        if let Some(known) = self.known(user, &isbn, retry_miss).await? {
+            return Ok(known);
         }
-        if let Some(edition) = manual_by_isbn(&self.db, user, &isbn).await? {
-            return Ok(Resolved::Found(edition));
-        }
-        if !retry_miss && self.recently_missed(&isbn).await? {
-            return Ok(Resolved::NotFound);
-        }
-        if let Some(candidate) = self.to_confirm.get(&isbn, self.clock.now()) {
-            return Ok(Resolved::NeedsConfirm(isbn, candidate));
+        let by = Instant::now() + self.deadline;
+        let turn = self.turn(&isbn);
+        let Ok(_turn) = timeout_at(by, turn.lock()).await else {
+            return Ok(Resolved::Unavailable);
+        };
+        // Whoever held the turn before may have found it.
+        if let Some(known) = self.known(user, &isbn, retry_miss).await? {
+            return Ok(known);
         }
 
-        let hit = match self.in_time(self.ask_both(&isbn)).await {
+        let hit = match in_time(by, self.ask_both(&isbn)).await {
             Answer::Known(hit) => hit,
             Answer::Unknown => {
                 self.record_miss(&isbn).await?;
@@ -146,7 +155,12 @@ impl IsbnLookup {
         }
         let candidate = match self.to_confirm.get(&isbn, self.clock.now()) {
             Some(candidate) => candidate,
-            None => match self.in_time(self.google_books.find(&isbn)).await {
+            None => match in_time(
+                Instant::now() + self.deadline,
+                self.google_books.find(&isbn),
+            )
+            .await
+            {
                 Answer::Known((candidate, _)) => candidate,
                 Answer::Unknown => return Err(ApiError::NotFound),
                 Answer::Unavailable => {
@@ -167,10 +181,35 @@ impl IsbnLookup {
         })
     }
 
-    async fn in_time<T>(&self, ask: impl Future<Output = Answer<T>>) -> Answer<T> {
-        tokio::time::timeout(self.deadline, ask)
-            .await
-            .unwrap_or(Answer::Unavailable)
+    /// The answer, if it takes no provider to give it.
+    async fn known(
+        &self,
+        user: Uuid,
+        isbn: &str,
+        retry_miss: bool,
+    ) -> Result<Option<Resolved>, ApiError> {
+        if let Some(edition) = shared_by_isbn(&self.db, isbn).await? {
+            return Ok(Some(Resolved::Found(edition)));
+        }
+        if let Some(edition) = manual_by_isbn(&self.db, user, isbn).await? {
+            return Ok(Some(Resolved::Found(edition)));
+        }
+        if !retry_miss && self.recently_missed(isbn).await? {
+            return Ok(Some(Resolved::NotFound));
+        }
+        let held = self.to_confirm.get(isbn, self.clock.now());
+        Ok(held.map(|candidate| Resolved::NeedsConfirm(isbn.to_string(), candidate)))
+    }
+
+    fn turn(&self, isbn: &str) -> Arc<tokio::sync::Mutex<()>> {
+        let mut asking = self.asking.lock().expect("asking lock");
+        if let Some(turn) = asking.get(isbn).and_then(Weak::upgrade) {
+            return turn;
+        }
+        asking.retain(|_, turn| turn.strong_count() > 0);
+        let turn = Arc::default();
+        asking.insert(isbn.to_string(), Arc::downgrade(&turn));
+        turn
     }
 
     /// Google Books is only asked when Open Library has no hit. The ISBN is
@@ -245,6 +284,10 @@ impl IsbnLookup {
             .await?;
         Ok(())
     }
+}
+
+async fn in_time<T>(by: Instant, ask: impl Future<Output = Answer<T>>) -> Answer<T> {
+    timeout_at(by, ask).await.unwrap_or(Answer::Unavailable)
 }
 
 /// Where a hit came from decides what may be done with it.
