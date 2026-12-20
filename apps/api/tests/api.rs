@@ -234,3 +234,32 @@ async fn mock_server_can_delay_responses(pool: sqlx::PgPool) {
         .unwrap_err();
     assert!(err.is_timeout());
 }
+
+#[tokio::test]
+async fn a_global_per_ip_limit_answers_429_but_spares_healthz() {
+    use shelf_api::auth::ratelimit::RateLimiter;
+    let mut state = unreachable_state();
+    state.ip_limiter = std::sync::Arc::new(RateLimiter::new(3, Duration::from_secs(60)));
+    let router = shelf_api::router::build_router(state);
+    let from = |ip: &str, path: &str| {
+        Request::get(path.to_string())
+            .header("x-forwarded-for", format!("9.9.9.9, {ip}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    for _ in 0..3 {
+        let res = send(router.clone(), from("1.1.1.1", "/nope")).await;
+        assert_eq!(res.status(), 404);
+    }
+    let res = send(router.clone(), from("1.1.1.1", "/nope")).await;
+    assert_eq!(res.status(), 429);
+    assert!(res.headers().contains_key("retry-after"));
+    assert_eq!(res.headers()["content-type"], "application/problem+json");
+    // Keep-alive pings are never throttled, and other IPs are independent.
+    for _ in 0..10 {
+        let res = send(router.clone(), from("1.1.1.1", "/healthz")).await;
+        assert_eq!(res.status(), 200);
+    }
+    let res = send(router.clone(), from("2.2.2.2", "/nope")).await;
+    assert_eq!(res.status(), 404);
+}

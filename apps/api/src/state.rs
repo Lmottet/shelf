@@ -24,6 +24,8 @@ pub struct AppState {
     pub jwks: JwksCache,
     /// Per-IP limiter for `/auth/*`.
     pub auth_limiter: Arc<RateLimiter>,
+    /// Global per-IP limiter for every route except `/healthz`.
+    pub ip_limiter: Arc<RateLimiter>,
     /// Per-User limiter for ISBN lookups.
     pub lookup_limiter: Arc<RateLimiter>,
     /// Open Library (and, later, Google Books) with their outbound limits.
@@ -48,6 +50,7 @@ impl AppState {
             http,
             jwks: JwksCache::default(),
             auth_limiter: Arc::new(RateLimiter::auth_default()),
+            ip_limiter: Arc::new(RateLimiter::ip_default()),
             lookup_limiter: Arc::new(RateLimiter::lookup_default()),
             providers,
             google_cache: Arc::default(),

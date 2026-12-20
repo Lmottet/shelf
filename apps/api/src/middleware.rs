@@ -225,3 +225,17 @@ pub async fn rate_limit_auth(State(state): State<AppState>, req: Request, next: 
     }
     next.run(req).await
 }
+
+/// Global per-IP limit on every route except the `/healthz` keep-alive probe.
+pub async fn rate_limit_ip(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    if req.uri().path() != "/healthz" {
+        let ip = crate::auth::ratelimit::client_ip(&req);
+        if let Err(wait) = state.ip_limiter.check(&ip) {
+            return ApiError::RateLimited {
+                retry_after_secs: wait.as_secs().max(1),
+            }
+            .into_response();
+        }
+    }
+    next.run(req).await
+}
