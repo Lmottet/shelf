@@ -7,10 +7,88 @@
 import type {
   Health,
   Me,
+  MobileSession,
+  MobileSignIn,
   Problem
 } from './model';
 
 import { kyFetch } from '../ky-mutator';
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+export type googleMobileResponse200 = {
+  data: MobileSession
+  status: 200
+}
+
+export type googleMobileResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type googleMobileResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type googleMobileResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type googleMobileResponseSuccess = (googleMobileResponse200) & {
+  headers: Headers;
+};
+export type googleMobileResponseError = (googleMobileResponse401 | googleMobileResponse429 | googleMobileResponse500) & {
+  headers: Headers;
+};
+
+export type googleMobileResponse = (googleMobileResponseSuccess | googleMobileResponseError)
+
+export const getGoogleMobileUrl = () => {
+
+
+
+
+  return `/auth/google/mobile`
+}
+
+/**
+ * The token must be issued for the configured audience and carry a verified
+ * email of an Admin or an invited User. Every refusal is the same 401 after
+ * the same minimum delay.
+ * @summary Sign in a native app with a Google ID token.
+ */
+export const googleMobile = async (mobileSignIn: MobileSignIn, options?: Parameters<typeof kyFetch>[1]): Promise<googleMobileResponse> => {
+
+  return kyFetch<googleMobileResponse>(getGoogleMobileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mobileSignIn)
+  }
+);}
+
+
+
 export type logoutResponse204 = {
   data: void
   status: 204
