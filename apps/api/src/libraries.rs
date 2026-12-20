@@ -190,7 +190,9 @@ pub async fn get_own(
     Ok(Json(one(&state.db, user.id, Scope::Own).await?))
 }
 
-/// Make your Library private or visible to other logged-in Users.
+/// Make your Library private or visible.
+///
+/// Visible means every logged-in User can browse it; private means only you.
 #[utoipa::path(
     patch,
     path = "/me/library",

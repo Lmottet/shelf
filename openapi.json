@@ -637,7 +637,8 @@
         "tags": [
           "libraries"
         ],
-        "summary": "Make your Library private or visible to other logged-in Users.",
+        "summary": "Make your Library private or visible.",
+        "description": "Visible means every logged-in User can browse it; private means only you.",
         "operationId": "update_own",
         "requestBody": {
           "content": {

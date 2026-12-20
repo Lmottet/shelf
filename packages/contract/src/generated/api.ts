@@ -623,7 +623,8 @@ export const getUpdateOwnUrl = () => {
 }
 
 /**
- * @summary Make your Library private or visible to other logged-in Users.
+ * Visible means every logged-in User can browse it; private means only you.
+ * @summary Make your Library private or visible.
  */
 export const updateOwn = async (updateLibrary: UpdateLibrary, options?: Parameters<typeof kyFetch>[1]): Promise<updateOwnResponse> => {
 
