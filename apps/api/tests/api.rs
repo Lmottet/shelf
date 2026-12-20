@@ -158,3 +158,74 @@ fn server_refuses_to_start_and_names_every_bad_variable() {
         assert!(stderr.contains(name), "{name} not named in:\n{stderr}");
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn router_boots_on_a_per_test_database(pool: sqlx::PgPool) {
+    let app = TestApp::new(pool).await;
+    let res = get(app.router.clone(), "/healthz").await;
+    assert_eq!(res.status(), 200);
+    // The test database is real and migrated: citext is installed.
+    let (same,): (bool,) = sqlx::query_as("SELECT 'A@x.io'::citext = 'a@X.io'::citext")
+        .fetch_one(&app.db)
+        .await
+        .unwrap();
+    assert!(same);
+    assert_eq!(shelf_api::db::ping(&app.db).await.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn healthz_answers_while_postgres_is_unreachable() {
+    // The pool points at a closed port; /healthz must not need it.
+    let res = get(app(), "/healthz").await;
+    assert_eq!(res.status(), 200);
+    assert!(shelf_api::db::ping(&unreachable_pool()).await.is_err());
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn external_client_base_url_can_point_at_the_mock_server(pool: sqlx::PgPool) {
+    use wiremock::{
+        Mock, ResponseTemplate,
+        matchers::{method, path},
+    };
+
+    let app = TestApp::new(pool).await;
+    Mock::given(method("GET"))
+        .and(path("/openlibrary/isbn/9780140328721.json"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(serde_json::json!({"title": "Fantastic Mr Fox"})),
+        )
+        .mount(&app.mock)
+        .await;
+
+    // What a client does: join a path onto the configured base URL.
+    let url = app
+        .config
+        .open_library_base_url
+        .join("isbn/9780140328721.json")
+        .unwrap();
+    let body: serde_json::Value = reqwest::get(url).await.unwrap().json().await.unwrap();
+    assert_eq!(body["title"], "Fantastic Mr Fox");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn mock_server_can_delay_responses(pool: sqlx::PgPool) {
+    use std::time::Duration;
+    use wiremock::{Mock, ResponseTemplate, matchers::any};
+
+    let app = TestApp::new(pool).await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(200).set_delay(Duration::from_millis(500)))
+        .mount(&app.mock)
+        .await;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_millis(100))
+        .build()
+        .unwrap();
+    let err = client
+        .get(app.config.google_jwks_url.clone())
+        .send()
+        .await
+        .unwrap_err();
+    assert!(err.is_timeout());
+}
