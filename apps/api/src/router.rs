@@ -154,6 +154,14 @@ pub(crate) fn routes(doc: utoipa::openapi::OpenApi) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::tags::list_own_suggestions))
         .routes(routes!(crate::tags::accept_suggestion))
         .routes(routes!(crate::tags::reject_suggestion))
+        .routes(routes!(
+            crate::readings::create_reading,
+            crate::readings::list_readings
+        ))
+        .routes(routes!(
+            crate::readings::update_reading,
+            crate::readings::remove_reading
+        ))
         .routes(routes!(crate::editions::create_manual))
         .routes(routes!(crate::editions::get, crate::editions::correct))
         .routes(routes!(auth::routes::google_mobile))

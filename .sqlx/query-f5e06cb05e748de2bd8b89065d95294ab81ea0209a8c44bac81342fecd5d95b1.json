@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.ownership, i.rating, i.notes, i.created_at,\n                  e.id AS edition_id, e.title, e.authors, e.cover_url,\n                  e.publication_year, e.language, e.format, e.isbn13,\n                  e.manual_isbn13, e.source, e.fetched_at, e.admin_locked\n           FROM library_items i\n           JOIN editions e ON e.id = i.edition_id\n           WHERE i.library_id = $1 AND ($2::uuid IS NULL OR i.id = $2)\n           ORDER BY i.created_at, i.id",
+  "query": "SELECT i.id, i.ownership, i.rating, i.notes, i.created_at, s.status AS \"reading_status!\",\n                  e.id AS edition_id, e.title, e.authors, e.cover_url,\n                  e.publication_year, e.language, e.format, e.isbn13,\n                  e.manual_isbn13, e.source, e.fetched_at, e.admin_locked\n           FROM library_items i\n           JOIN editions e ON e.id = i.edition_id\n           JOIN library_item_reading_status s ON s.library_item_id = i.id\n           WHERE i.library_id = $1 AND ($2::uuid IS NULL OR i.id = $2)\n           ORDER BY i.created_at, i.id",
   "describe": {
     "columns": [
       {
@@ -60,6 +60,17 @@
       },
       {
         "ordinal": 5,
+        "name": "reading_status!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library_item_reading_status",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "edition_id",
         "type_info": "Uuid",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "title",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "authors",
         "type_info": "TextArray",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "cover_url",
         "type_info": "Text",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "publication_year",
         "type_info": "Int4",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "language",
         "type_info": "Text",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "format",
         "type_info": "Text",
         "origin": {
@@ -136,7 +147,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "isbn13",
         "type_info": "Text",
         "origin": {
@@ -147,7 +158,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "manual_isbn13",
         "type_info": "Text",
         "origin": {
@@ -158,7 +169,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "source",
         "type_info": "Text",
         "origin": {
@@ -169,7 +180,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "fetched_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -180,7 +191,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "admin_locked",
         "type_info": "Bool",
         "origin": {
@@ -203,6 +214,7 @@
       true,
       true,
       false,
+      true,
       false,
       false,
       false,
@@ -217,5 +229,5 @@
       false
     ]
   },
-  "hash": "a94b2edc0373eed878821658646bbaa220840abbe7d08caf505cfdd2f330dd97"
+  "hash": "f5e06cb05e748de2bd8b89065d95294ab81ea0209a8c44bac81342fecd5d95b1"
 }
