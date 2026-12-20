@@ -1,0 +1,325 @@
+//! Editions: manual (private to their creator) and shared (Admin-edited).
+
+mod support;
+
+use serde_json::json;
+use sqlx::PgPool;
+use support::*;
+
+struct Users {
+    app: TestApp,
+    admin: String,
+    ann: String,
+    bob: String,
+}
+
+async fn users(pool: PgPool) -> Users {
+    let app = TestApp::new(pool).await;
+    let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
+    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
+    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
+    Users {
+        app,
+        admin,
+        ann,
+        bob,
+    }
+}
+
+// ---- POST /editions (manual) -----------------------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_creates_a_manual_ebook_edition_without_an_isbn(pool: PgPool) {
+    let u = users(pool).await;
+    let body = json!({
+        "title": "Obscure Ebook",
+        "authors": ["A. Writer"],
+        "format": "ebook",
+        "publication_year": 2019,
+        "language": "eng",
+    });
+    let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 201, "{ed}");
+    assert_eq!(ed["title"], "Obscure Ebook");
+    assert_eq!(ed["authors"], json!(["A. Writer"]));
+    assert_eq!(ed["format"], "ebook");
+    assert_eq!(ed["source"], "manual");
+    assert_eq!(ed["isbn13"], json!(null));
+    assert_eq!(ed["admin_locked"], false);
+    assert_eq!(&ed["id"].as_str().unwrap()[14..15], "7");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn creating_a_manual_edition_requires_login(pool: PgPool) {
+    let u = users(pool).await;
+    let body = json!({ "title": "X", "format": "ebook" });
+    let (status, _) = api(&u.app, "POST", "/editions", None, Some(body)).await;
+    assert_eq!(status, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn invalid_manual_edition_input_is_a_422(pool: PgPool) {
+    let u = users(pool).await;
+    for bad in [
+        json!({ "title": "  ", "format": "ebook" }),
+        json!({ "title": "X", "format": "ebook", "isbn13": "9780140328722" }), // bad checksum
+        json!({ "title": "X", "format": "ebook", "isbn13": "0140328726" }),    // ISBN-10
+        json!({ "title": "X", "format": "ebook", "language": "english" }),
+        json!({ "title": "X", "format": "ebook", "publication_year": 0 }),
+        json!({ "title": "X", "format": "ebook", "authors": [""] }),
+        json!({ "title": "X", "format": "ebook", "cover_url": "http://covers.example/1.jpg" }),
+        json!({ "title": "X", "format": "ebook", "cover_url": "javascript:alert(1)" }),
+        json!({ "title": "X", "format": "ebook", "cover_url": "not a url" }),
+        json!({ "title": "X", "format": "ebook", "cover_url": format!("https://covers.example/{}", "a".repeat(2100)) }),
+    ] {
+        let (status, body) =
+            api(&u.app, "POST", "/editions", Some(&u.ann), Some(bad.clone())).await;
+        assert_eq!(status, 422, "{bad} -> {body}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_manual_isbn_never_occupies_the_shared_slot(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let body = json!({ "title": "Mine", "format": "physical", "isbn13": "9780140328721" });
+    let (status, ed) = api(
+        &u.app,
+        "POST",
+        "/editions",
+        Some(&u.ann),
+        Some(body.clone()),
+    )
+    .await;
+    assert_eq!(status, 201, "{ed}");
+    assert_eq!(ed["isbn13"], "9780140328721");
+    // Bob can make his own with the same ISBN, and a shared Edition can still
+    // take the shared slot.
+    let (status, _) = api(&u.app, "POST", "/editions", Some(&u.bob), Some(body)).await;
+    assert_eq!(status, 201);
+    shared_edition(&pool, "9780140328721", "Shared").await;
+    let (shared, manual): (i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE isbn13 IS NOT NULL),
+                count(*) FILTER (WHERE manual_isbn13 IS NOT NULL) FROM editions",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((shared, manual), (1, 2));
+}
+
+// ---- GET /editions/{id} ----------------------------------------------------
+
+async fn manual_for(u: &Users, bearer: &str) -> String {
+    let body = json!({ "title": "Private Audio", "format": "audio" });
+    let (_, ed) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
+    ed["id"].as_str().unwrap().to_string()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_reads_shared_editions_and_their_own_manual_ones(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "Shared").await;
+    let (status, ed) = api(
+        &u.app,
+        "GET",
+        &format!("/editions/{shared}"),
+        Some(&u.bob),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(ed["title"], "Shared");
+    assert_eq!(ed["isbn13"], "9780140328721");
+    assert_eq!(ed["source"], "open_library");
+    assert_eq!(ed["is_manual"], false);
+    let manual = manual_for(&u, &u.ann).await;
+    let (status, ed) = api(
+        &u.app,
+        "GET",
+        &format!("/editions/{manual}"),
+        Some(&u.ann),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(ed["is_manual"], true);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn reading_an_edition_requires_login(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "Shared").await;
+    let (status, _) = api(&u.app, "GET", &format!("/editions/{shared}"), None, None).await;
+    assert_eq!(status, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn manual_editions_are_invisible_to_other_users_even_admins(pool: PgPool) {
+    let u = users(pool).await;
+    let manual = manual_for(&u, &u.ann).await;
+    let missing = uuid::Uuid::now_v7();
+    let mut seen = Vec::new();
+    for (who, id) in [
+        (&u.bob, manual.clone()),
+        (&u.admin, manual),
+        (&u.bob, missing.to_string()),
+    ] {
+        let (status, mut problem) =
+            api(&u.app, "GET", &format!("/editions/{id}"), Some(who), None).await;
+        problem.as_object_mut().unwrap().remove("request_id");
+        seen.push((status, problem));
+    }
+    assert_eq!(seen[0].0, 404);
+    assert_eq!(seen[0], seen[2]);
+    assert_eq!(seen[1], seen[2]);
+}
+
+// ---- PATCH /editions/{id} (Admin) -------------------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_admin_corrects_a_shared_edition_and_locks_it(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "Wrong Title").await;
+    let patch = json!({
+        "title": "Right Title",
+        "authors": ["Real Author"],
+        "cover_url": "https://covers.example/1.jpg",
+        "format": "audio",
+        "publication_year": 1988,
+        "language": "fre",
+    });
+    let (status, ed) = api(
+        &u.app,
+        "PATCH",
+        &format!("/editions/{shared}"),
+        Some(&u.admin),
+        Some(patch),
+    )
+    .await;
+    assert_eq!(status, 200, "{ed}");
+    assert_eq!(ed["title"], "Right Title");
+    assert_eq!(ed["authors"], json!(["Real Author"]));
+    assert_eq!(ed["cover_url"], "https://covers.example/1.jpg");
+    assert_eq!(ed["format"], "audio");
+    assert_eq!(ed["publication_year"], 1988);
+    assert_eq!(ed["language"], "fre");
+    assert_eq!(ed["admin_locked"], true);
+    assert_eq!(ed["isbn13"], "9780140328721");
+    // A partial edit leaves the rest alone and clears null fields.
+    let (_, ed) = api(
+        &u.app,
+        "PATCH",
+        &format!("/editions/{shared}"),
+        Some(&u.admin),
+        Some(json!({ "cover_url": null })),
+    )
+    .await;
+    assert_eq!(ed["cover_url"], json!(null));
+    assert_eq!(ed["title"], "Right Title");
+    let (_, ed) = api(
+        &u.app,
+        "GET",
+        &format!("/editions/{shared}"),
+        Some(&u.bob),
+        None,
+    )
+    .await;
+    assert_eq!(ed["title"], "Right Title");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn editing_a_shared_edition_requires_login(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let (status, _) = api(
+        &u.app,
+        "PATCH",
+        &format!("/editions/{shared}"),
+        None,
+        Some(json!({ "title": "x" })),
+    )
+    .await;
+    assert_eq!(status, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn users_cannot_edit_shared_editions(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let (status, _) = api(
+        &u.app,
+        "PATCH",
+        &format!("/editions/{shared}"),
+        Some(&u.ann),
+        Some(json!({ "title": "x" })),
+    )
+    .await;
+    assert_eq!(status, 403);
+    let (_, ed) = api(
+        &u.app,
+        "GET",
+        &format!("/editions/{shared}"),
+        Some(&u.ann),
+        None,
+    )
+    .await;
+    assert_eq!(ed["title"], "T");
+    assert_eq!(ed["admin_locked"], false);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_admin_cannot_edit_a_users_manual_edition(pool: PgPool) {
+    let u = users(pool).await;
+    let manual = manual_for(&u, &u.ann).await;
+    let (status, _) = api(
+        &u.app,
+        "PATCH",
+        &format!("/editions/{manual}"),
+        Some(&u.admin),
+        Some(json!({ "title": "x" })),
+    )
+    .await;
+    assert_eq!(status, 404);
+    let (status, _) = api(
+        &u.app,
+        "PATCH",
+        &format!("/editions/{manual}"),
+        Some(&u.ann),
+        Some(json!({ "title": "x" })),
+    )
+    .await;
+    assert_eq!(status, 403);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_invalid_admin_edit_is_a_422_and_unlocked_stays_unlocked(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    for bad in [
+        json!({ "title": "" }),
+        json!({ "title": null }),
+        json!({ "language": "xx" }),
+        json!({ "format": "vinyl" }),
+        json!({ "cover_url": "http://covers.example/1.jpg" }),
+        json!({ "cover_url": "data:image/png;base64,AAAA" }),
+    ] {
+        let (status, _) = api(
+            &u.app,
+            "PATCH",
+            &format!("/editions/{shared}"),
+            Some(&u.admin),
+            Some(bad.clone()),
+        )
+        .await;
+        assert!(status == 422, "{bad} -> {status}");
+    }
+    let (_, ed) = api(
+        &u.app,
+        "GET",
+        &format!("/editions/{shared}"),
+        Some(&u.admin),
+        None,
+    )
+    .await;
+    assert_eq!(ed["admin_locked"], false);
+}

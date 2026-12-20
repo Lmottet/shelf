@@ -1,0 +1,70 @@
+# Digital Library and Blog
+
+A site where invited people catalogue the books they own in a personal library, and where the admin publishes a public blog.
+
+## People
+
+**User**:
+A person who has signed in with Google after being invited. Every User has exactly one Library.
+_Avoid_: Account, member, customer
+
+**Admin**:
+A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people and manages Tags. Cannot be removed through the app.
+_Avoid_: Owner, superuser
+
+**Session**:
+A login of a User on one device or browser, which can be revoked. Ends after a period of inactivity or a maximum lifetime.
+_Avoid_: Token, cookie
+
+**Login attempt**:
+A Google sign-in that has started but not finished. Lives for minutes and can be used once.
+_Avoid_: Pre-login session
+
+**Invitation**:
+An email address the Admin has allowed to join.
+_Avoid_: Invite code, signup
+
+## Library
+
+**Library**:
+The one collection of Library Items that belongs to a User. It is either `private` or `visible to other logged-in Users`.
+_Avoid_: Collection, shelf, bookcase
+
+**Edition**:
+A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language). Shared by all Users. A manual Edition has no ISBN and belongs to the User who created it.
+_Avoid_: Book (too vague), title, ISBN record
+
+**Library Item**:
+One Edition placed in one Library, carrying the owner's personal data. It is either owned or on the Wishlist. A Library holds at most one Library Item per Edition. A collector's and a standard Edition of the same work are different Editions, so both can be present.
+_Avoid_: Entry, copy, book
+
+**Wishlist**:
+The Library Items a User wants but does not own yet.
+_Avoid_: Wanted list, to-buy
+
+**Format**:
+How an Edition is consumed: physical, ebook or audio.
+
+**Reading**:
+One pass through a Library Item, with a start date and a finish date. For an abandoned Reading (DNF) the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once.
+_Avoid_: Read, session
+
+**Reading status**:
+Where a Library Item stands now, derived from its Readings (not started, reading, finished, abandoned).
+
+**Tag**:
+A label defined by the Admin and applied by Users to their Library Items. Carries metadata such as whether it is a spoiler.
+_Avoid_: Category, label, genre
+
+**Tag Suggestion**:
+A User's request to add a Tag to the Admin's list, reviewed by the Admin on a dedicated page.
+_Avoid_: Tag request
+
+## Blog
+
+**Blog Post**:
+A public article written by the Admin, with a draft or published state. May reference an Edition.
+_Avoid_: Article, entry
+
+**Referenced Edition**:
+An Edition linked from a Blog Post, shown with the same metadata a Library shows.
