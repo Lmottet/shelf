@@ -24,6 +24,7 @@ use crate::{
     libraries::{self, Scope},
     openapi::Problem,
     state::AppState,
+    tags,
 };
 
 const MAX_NOTES_CHARS: usize = 20_000;
@@ -53,12 +54,15 @@ impl Ownership {
     }
 }
 
-/// A Tag applied to a Library Item. The Tags ticket defines the real shape;
-/// until then items carry none.
+/// A Tag applied to a Library Item. Viewers get the spoiler flag so clients
+/// can blur it.
 #[derive(Serialize, ToSchema)]
 pub struct ItemTag {
-    id: Uuid,
-    name: String,
+    pub(crate) id: Uuid,
+    pub(crate) name: String,
+    pub(crate) is_spoiler: bool,
+    /// `#rrggbb`.
+    pub(crate) color: String,
 }
 
 /// One Library Item as a viewer sees it: Edition metadata, ownership
@@ -108,13 +112,14 @@ pub async fn view_items(
     .fetch_all(db)
     .await
     .map_err(internal)?;
+    let mut tags = tags::for_items(db, rows.iter().map(|r| r.id).collect()).await?;
     rows.into_iter()
         .map(|r| {
             Ok(LibraryItemView {
                 id: r.id,
                 ownership: Ownership::parse(&r.ownership)?,
                 rating: r.rating,
-                tags: Vec::new(),
+                tags: tags.remove(&r.id).unwrap_or_default(),
                 edition: Edition::from_row(EditionRow {
                     id: r.edition_id,
                     title: r.title,
@@ -135,7 +140,7 @@ pub async fn view_items(
 }
 
 /// The viewer's own Library id; the read goes through `libraries::read`.
-async fn own_library(state: &AppState, user: &AuthUser) -> Result<Uuid, ApiError> {
+pub(crate) async fn own_library(state: &AppState, user: &AuthUser) -> Result<Uuid, ApiError> {
     libraries::read(&state.db, user.id, Scope::Own)
         .await?
         .into_iter()
@@ -165,6 +170,7 @@ async fn own_items(
     .fetch_all(&state.db)
     .await
     .map_err(internal)?;
+    let mut tags = tags::for_items(&state.db, rows.iter().map(|r| r.id).collect()).await?;
     rows.into_iter()
         .map(|r| {
             Ok(OwnLibraryItem {
@@ -172,7 +178,7 @@ async fn own_items(
                 ownership: Ownership::parse(&r.ownership)?,
                 rating: r.rating,
                 notes: r.notes,
-                tags: Vec::new(),
+                tags: tags.remove(&r.id).unwrap_or_default(),
                 created_at: r.created_at,
                 edition: Edition::from_row(EditionRow {
                     id: r.edition_id,
@@ -193,7 +199,7 @@ async fn own_items(
         .collect()
 }
 
-async fn own_item(
+pub(crate) async fn own_item(
     state: &AppState,
     library_id: Uuid,
     item: Uuid,
