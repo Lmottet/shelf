@@ -52,10 +52,11 @@ jobs:
         run: command -v sqlx || cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
       - name: fmt
         run: cargo fmt --all --check
-      - name: clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Before anything compiles: sqlx checks every query against this database.
       - name: Migrate a fresh database
         run: sqlx migrate run --source apps/api/migrations
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Query cache is up to date
         run: |
           cargo sqlx prepare --workspace --check || {
