@@ -6,7 +6,7 @@ use super::{
     google::{Identity, Refusal},
     sessions::{self, Kind, NewSession, internal},
 };
-use crate::{error::ApiError, state::AppState};
+use crate::{error::ApiError, libraries, state::AppState};
 
 pub enum SignInError {
     /// Anything the client must not be able to tell apart.
@@ -60,19 +60,28 @@ async fn create_admin(
 ) -> Result<Uuid, SignInError> {
     // Conflicts on either unique column (a concurrent first login, or the
     // email already bound to another identity) insert nothing.
-    sqlx::query!(
+    let now = state.clock.now();
+    let user_id = Uuid::now_v7();
+    let mut tx = state.db.begin().await.map_err(internal)?;
+    let inserted = sqlx::query!(
         "INSERT INTO users (id, email, google_sub, google_name, role, created_at)
          VALUES ($1, $2, $3, $4, 'admin', $5)
          ON CONFLICT DO NOTHING",
-        Uuid::now_v7(),
+        user_id,
         email,
         identity.sub,
         identity.name,
-        state.clock.now(),
+        now,
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await
     .map_err(internal)?;
+    if inserted.rows_affected() == 1 {
+        libraries::create_for(&mut tx, user_id, now)
+            .await
+            .map_err(internal)?;
+    }
+    tx.commit().await.map_err(internal)?;
     // Only an account bound to *this* identity counts as signed in.
     user_by_sub(state, &identity.sub)
         .await?
@@ -126,6 +135,9 @@ async fn redeem_invitation(
                 .execute(&mut *tx)
                 .await
                 .map_err(internal)?;
+                libraries::create_for(&mut tx, user_id, now)
+                    .await
+                    .map_err(internal)?;
                 Some(user_id)
             } else {
                 None

@@ -7,12 +7,15 @@
 import type {
   Health,
   Invitation,
+  Library,
+  LibraryView,
   Me,
   MobileSession,
   MobileSignIn,
   NewInvitation,
   Problem,
   SessionInfo,
+  UpdateLibrary,
   UpdateMe
 } from './model';
 
@@ -436,6 +439,111 @@ export const revoke = async (id: string, options?: Parameters<typeof kyFetch>[1]
 
 
 
+export type directoryResponse200 = {
+  data: Library[]
+  status: 200
+}
+
+export type directoryResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type directoryResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type directoryResponseSuccess = (directoryResponse200) & {
+  headers: Headers;
+};
+export type directoryResponseError = (directoryResponse401 | directoryResponse500) & {
+  headers: Headers;
+};
+
+export type directoryResponse = (directoryResponseSuccess | directoryResponseError)
+
+export const getDirectoryUrl = () => {
+
+
+
+
+  return `/libraries`
+}
+
+/**
+ * Every Library whose owner made it visible, yours included when it is.
+ * Private Libraries never appear.
+ * @summary List the visible Libraries.
+ */
+export const directory = async ( options?: Parameters<typeof kyFetch>[1]): Promise<directoryResponse> => {
+
+  return kyFetch<directoryResponse>(getDirectoryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type viewResponse200 = {
+  data: LibraryView
+  status: 200
+}
+
+export type viewResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type viewResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type viewResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type viewResponseSuccess = (viewResponse200) & {
+  headers: Headers;
+};
+export type viewResponseError = (viewResponse401 | viewResponse404 | viewResponse500) & {
+  headers: Headers;
+};
+
+export type viewResponse = (viewResponseSuccess | viewResponseError)
+
+export const getViewUrl = (id: string,) => {
+
+
+
+
+  return `/libraries/${id}`
+}
+
+/**
+ * Read-only, never with notes. Another User's private Library, for Admins
+ * too, answers 404 exactly like a Library that does not exist.
+ * @summary View a Library.
+ */
+export const view = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<viewResponse> => {
+
+  return kyFetch<viewResponse>(getViewUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type meResponse200 = {
   data: Me
   status: 200
@@ -539,6 +647,107 @@ export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<type
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateMeBody, options?.headers)
+  }
+);}
+
+
+
+export type getOwnResponse200 = {
+  data: Library
+  status: 200
+}
+
+export type getOwnResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getOwnResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getOwnResponseSuccess = (getOwnResponse200) & {
+  headers: Headers;
+};
+export type getOwnResponseError = (getOwnResponse401 | getOwnResponse500) & {
+  headers: Headers;
+};
+
+export type getOwnResponse = (getOwnResponseSuccess | getOwnResponseError)
+
+export const getGetOwnUrl = () => {
+
+
+
+
+  return `/me/library`
+}
+
+/**
+ * Created at first login, private until you change it.
+ * @summary Get your own Library.
+ */
+export const getOwn = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnResponse> => {
+
+  return kyFetch<getOwnResponse>(getGetOwnUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateOwnResponse200 = {
+  data: Library
+  status: 200
+}
+
+export type updateOwnResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateOwnResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateOwnResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateOwnResponseSuccess = (updateOwnResponse200) & {
+  headers: Headers;
+};
+export type updateOwnResponseError = (updateOwnResponse401 | updateOwnResponse422 | updateOwnResponse500) & {
+  headers: Headers;
+};
+
+export type updateOwnResponse = (updateOwnResponseSuccess | updateOwnResponseError)
+
+export const getUpdateOwnUrl = () => {
+
+
+
+
+  return `/me/library`
+}
+
+/**
+ * Visible means every logged-in User can browse it; private means only you.
+ * @summary Make your Library private or visible.
+ */
+export const updateOwn = async (updateLibrary: UpdateLibrary, options?: Parameters<typeof kyFetch>[1]): Promise<updateOwnResponse> => {
+
+  return kyFetch<updateOwnResponse>(getUpdateOwnUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateLibrary, options?.headers)
   }
 );}
 
