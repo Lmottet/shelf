@@ -6,10 +6,13 @@
  */
 
 /**
- * A Tag applied to a Library Item. The Tags ticket defines the real shape;
- * until then items carry none.
+ * A Tag applied to a Library Item. Viewers get the spoiler flag so clients
+ * can blur it.
  */
 export interface ItemTag {
+  /** `#rrggbb`. */
+  color: string;
   id: string;
+  is_spoiler: boolean;
   name: string;
 }
