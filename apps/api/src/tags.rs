@@ -297,21 +297,6 @@ pub async fn delete_tag(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// 404 unless `item` is one of the caller's own Library Items. Another User's
-/// item answers exactly like a missing one.
-async fn own_item_exists(state: &AppState, user: &AuthUser, item: Uuid) -> Result<Uuid, ApiError> {
-    let library = items::own_library(state, user).await?;
-    let found = sqlx::query_scalar!(
-        "SELECT id FROM library_items WHERE id = $1 AND library_id = $2",
-        item,
-        library
-    )
-    .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?;
-    found.map(|_| library).ok_or(ApiError::NotFound)
-}
-
 /// Apply a Tag to one of your Library Items.
 ///
 /// Idempotent. Another User's item is a 404, exactly like a missing one.
@@ -336,7 +321,7 @@ pub async fn apply_tag(
     State(state): State<AppState>,
     Path((item, tag)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<OwnLibraryItem>, ApiError> {
-    let library = own_item_exists(&state, &user, item).await?;
+    let library = items::require_own_item(&state, &user, item).await?;
     let done = sqlx::query!(
         "INSERT INTO item_tags (library_item_id, tag_id)
          SELECT $1, id FROM tags WHERE id = $2
@@ -384,7 +369,7 @@ pub async fn detach_tag(
     State(state): State<AppState>,
     Path((item, tag)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    own_item_exists(&state, &user, item).await?;
+    items::require_own_item(&state, &user, item).await?;
     let done = sqlx::query!(
         "DELETE FROM item_tags WHERE library_item_id = $1 AND tag_id = $2",
         item,

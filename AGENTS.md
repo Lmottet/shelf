@@ -10,7 +10,7 @@ Vocabulary: `GLOSSARY.md`. Decisions: GitHub issue #1 (spec) and its sub-issues.
 
 ## API modules
 
-Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `middleware`, `auth` (later `openapi`). One module per entity (`libraries`, `editions`, `items`, `tags`) holding its handlers, SQL and types. Keep `main` thin; no repository traits or service layer without a real need.
+Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `middleware`, `clock`, `db`, `openapi`, `auth/` (Google sign-in, Sessions, rate limiters, extractors) and `providers/` (Open Library and Google Books clients, outbound limits, transient cache). One module per entity or feature (`libraries`, `editions`, `items`, `readings`, `tags`, `lookup`, `invitations`, `users`) holding its handlers, SQL and types. Shared pieces sit in the lowest module that needs them, so dependencies point one way: `items` owns `ReadingStatus`, `own_library` and `require_own_item` (404 unless the item is in the caller's Library), and `readings` and `tags` use them. Keep `main` thin; no repository traits or service layer without a real need.
 
 ## Rules
 
@@ -44,6 +44,6 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 - Cookie `shelf_session` (web) or `Authorization: Bearer` (mobile) carry the same opaque Session token; only its SHA-256 lives in `sessions`. A bearer header wins over the cookie. Session expiry uses `Clock`, never system time.
 - `POST /auth/google/mobile` (in the contract) takes `{id_token, nonce?}` and returns `{token, expires_at}` for a `mobile` Session. It uses the same `google::verify_id_token` as the web callback (jsonwebtoken + cached JWKS, not `openidconnect`; see `infra/SETUP.md`) with audience `[GOOGLE_MOBILE_AUD]`. All refusals are one 401 after the ~300 ms floor. It is the only unsafe route exempt from the Origin check besides bearer calls.
 - Put the auth extractor first in every handler: `middleware::require_auth_extractor` turns any matched route that ran without `Public`/`AuthUser`/`AdminUser` into a 500. Routes outside the contract go in `router::OUTSIDE_CONTRACT` so the every-route test sees them.
-- Unsafe methods need the web `Origin` unless bearer-authenticated. `/auth/*` has a per-IP limiter (rightmost `X-Forwarded-For`).
+- Unsafe methods need the web `Origin` unless bearer-authenticated. `/auth/*` has a per-IP limiter and every route except `/healthz` a global per-IP one (burst 50, 10 req/s); the client IP is the rightmost `X-Forwarded-For`. `TestApp::new` loosens both; ISBN lookup has a per-User limiter.
 - Tests: `TestApp::new` uses a generous auth limiter, `TestApp::strict` the real one. `FakeGoogle` (tests/support/google.rs) signs ID tokens with a throwaway RSA key kept in `tests/support/` (not a secret) and plays JWKS and the token endpoint, PKCE check included. `bearer_for` builds a User plus bearer Session directly.
 - The `users` trigger blocks deleting or demoting an Admin; a manual SQL demote must disable it first.
