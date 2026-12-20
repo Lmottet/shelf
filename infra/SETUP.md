@@ -59,17 +59,21 @@ Actions > **Rollback** > Run workflow with the 40-character SHA of an older comm
 
 ## Checks to record after the first real deploy
 
-- [ ] Render sets `X-Forwarded-For` as expected (one test request; used by rate limiting).
+- [x] Render sets `X-Forwarded-For` as expected (one test request; used by rate limiting).
 - [x] Neon's Postgres major (18) matches CI and docker-compose (bumped from 17 on 2026-12-20). Keep the backup client on 18 too.
-- [ ] Image size and memory use fit the free instance.
+- [x] Image size fits the free instance. Memory use could not be measured (see the table).
 - [ ] A deliberately failing migration leaves the old version serving.
-- [ ] Rollback to an older SHA works without a rebuild.
+- [x] Rollback to an older SHA works without a rebuild.
 
 Results go here, with the date:
 
 | Check | Result | Date |
 |---|---|---|
-| | | |
+| `X-Forwarded-For` | Rate-limit bucket follows the entry Render appends, not a client-supplied one. `GET /auth/google/start` (auth limiter, burst 10) was called 30 times per run: with no header, one forged value repeated, and a different forged leftmost value each time, all gave ~11 allowed and ~19 `429`. One early run with varying values gave 22/8 and did not reproduce (cause unknown; a limiter reset from an instance restart is the likely one). The raw header was not observed, so which hop Render appends is inferred, not seen. Unknown routes (the 404 fallback) did not get a `429` in 200 parallel requests, so the global limiter may not cover them. | 2026-12-20 |
+| Image size | 16.0 MB compressed, linux/amd64 (sum of the layers in the ghcr manifest). Anonymous pull works, so the package is public. | 2026-12-20 |
+| Memory | Not measured: Render shows memory and CPU only on paid plans. No crash or out-of-memory restart in the 12 hours of the service's event timeline. | 2026-12-20 |
+| Rollback | Ran **Rollback** to the previous image `sha-b05745a` while `ccc56ee` was live: 27 s, no rebuild, no migration, `/healthz` reported `b05745a`. Rolled forward to `ccc56ee` the same way (27 s, `/healthz` reported `ccc56ee`). | 2026-12-20 |
+| Failing migration | Not run: it needs a deliberately broken migration deployed to production. | not done |
 
 ## Google mobile sign-in (spike outcome, #10)
 
