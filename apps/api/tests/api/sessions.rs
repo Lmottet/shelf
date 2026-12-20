@@ -1,12 +1,10 @@
 //! Listing and revoking Sessions, logging out everywhere, and the rename
 //! freeing the old display name, over the real HTTP surface.
 
-mod support;
-
+use crate::support::*;
 use axum::{body::Body, http::Request, response::Response};
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use support::*;
 
 async fn call(app: &TestApp, method: &str, path: &str, bearer: Option<&str>) -> Response {
     let mut req = Request::builder().method(method).uri(path);

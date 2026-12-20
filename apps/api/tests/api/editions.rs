@@ -1,30 +1,8 @@
 //! Editions: manual (private to their creator) and shared (Admin-edited).
 
-mod support;
-
+use crate::support::*;
 use serde_json::json;
 use sqlx::PgPool;
-use support::*;
-
-struct Users {
-    app: TestApp,
-    admin: String,
-    ann: String,
-    bob: String,
-}
-
-async fn users(pool: PgPool) -> Users {
-    let app = TestApp::new(pool).await;
-    let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
-    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
-    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
-    Users {
-        app,
-        admin,
-        ann,
-        bob,
-    }
-}
 
 // ---- POST /editions (manual) -----------------------------------------------
 

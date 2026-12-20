@@ -2,7 +2,6 @@
 //! app would.
 
 use axum::{body::Body, http::Request, response::Response};
-use serde_json::json;
 
 use super::{
     TestApp,

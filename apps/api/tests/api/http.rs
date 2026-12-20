@@ -1,5 +1,4 @@
-mod support;
-use support::*;
+use crate::support::*;
 
 #[tokio::test]
 async fn healthz_reports_ok_and_the_commit_sha() {

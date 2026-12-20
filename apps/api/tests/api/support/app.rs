@@ -11,6 +11,8 @@ use shelf_api::{
 use sqlx::PgPool;
 use wiremock::MockServer;
 
+use super::bearer_for;
+
 pub const TEST_SHA: &str = "abc123def456";
 
 pub struct TestApp {
@@ -114,5 +116,28 @@ impl TestApp {
         self.state.lookup_limiter = Arc::new(RateLimiter::new(burst, refill));
         self.router = build_router(self.state.clone());
         self
+    }
+}
+
+/// The usual cast: an Admin and two ordinary Users, each with a bearer Session.
+pub struct Users {
+    pub app: TestApp,
+    pub pool: PgPool,
+    pub admin: String,
+    pub ann: String,
+    pub bob: String,
+}
+
+pub async fn users(pool: PgPool) -> Users {
+    let app = TestApp::new(pool.clone()).await;
+    let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
+    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
+    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
+    Users {
+        app,
+        pool,
+        admin,
+        ann,
+        bob,
     }
 }

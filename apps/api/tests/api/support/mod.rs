@@ -1,5 +1,3 @@
-#![allow(dead_code, unused_imports)] // shared by several test files; each uses a subset
-
 use axum::{Router, body::Body, http::Request, response::Response};
 use http_body_util::BodyExt;
 use shelf_api::{
@@ -12,7 +10,7 @@ mod app;
 mod auth;
 mod google;
 mod library;
-pub use app::{TEST_SHA, TestApp, test_config, unreachable_pool, unreachable_state};
+pub use app::{TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users};
 pub use auth::*;
 pub use google::{CLIENT_ID, FakeGoogle, IdToken};
 pub use library::{api, api_raw, shared_edition};
