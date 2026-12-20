@@ -1680,7 +1680,7 @@
             }
           },
           "422": {
-            "description": "Bad date, finish before start, or an outcome without a finish date",
+            "description": "Bad date, finish before start, or a finished outcome without a finish date",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1855,7 +1855,7 @@
             }
           },
           "422": {
-            "description": "Bad date, finish before start, or an outcome without a finish date",
+            "description": "Bad date, finish before start, or a finished outcome without a finish date",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3548,7 +3548,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Outcome",
-                "description": "Defaults to `finished` when `finished_on` is given; not allowed without it."
+                "description": "Defaults to `finished` when `finished_on` is given. `abandoned` needs no\ndate; `finished` does."
               },
               {
                 "type": "null"
@@ -3762,7 +3762,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Outcome",
-                "description": "Set exactly when `finished_on` is."
+                "description": "Set whenever `finished_on` is; also `abandoned` with no `finished_on`\n(did not finish, date unknown). Null with no `finished_on` means in progress."
               },
               {
                 "type": "null"
@@ -3965,7 +3965,7 @@
       },
       "UpdateReading": {
         "type": "object",
-        "description": "A change to one of your Readings. Absent fields stay; `null` clears a\ndate. Clearing `finished_on` puts the Reading back in progress and drops\nits outcome.",
+        "description": "A change to one of your Readings. Absent fields stay; `null` clears a\ndate. Clearing `finished_on` drops a `finished` outcome (back in progress)\nbut keeps an `abandoned` one; send `outcome: null` too to resume it.",
         "properties": {
           "finished_on": {
             "type": [
@@ -3978,7 +3978,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Outcome",
-                "description": "Needs a finish date. Null resets to `finished`."
+                "description": "`finished` needs a finish date; `abandoned` does not. Null resets to\n`finished` when there is a finish date, else to in progress."
               },
               {
                 "type": "null"
