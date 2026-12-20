@@ -8,8 +8,11 @@ import type {
   Health,
   Invitation,
   Me,
+  MobileSession,
+  MobileSignIn,
   NewInvitation,
   Problem,
+  SessionInfo,
   UpdateMe
 } from './model';
 
@@ -39,6 +42,60 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export type googleMobileResponse200 = {
+  data: MobileSession
+  status: 200
+}
+
+export type googleMobileResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type googleMobileResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type googleMobileResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type googleMobileResponseSuccess = (googleMobileResponse200) & {
+  headers: Headers;
+};
+export type googleMobileResponseError = (googleMobileResponse401 | googleMobileResponse429 | googleMobileResponse500) & {
+  headers: Headers;
+};
+
+export type googleMobileResponse = (googleMobileResponseSuccess | googleMobileResponseError)
+
+export const getGoogleMobileUrl = () => {
+
+
+
+
+  return `/auth/google/mobile`
+}
+
+/**
+ * The token must be issued for the configured audience and carry a verified
+ * email of an Admin or an invited User. Every refusal is the same 401 after
+ * the same minimum delay.
+ * @summary Sign in a native app with a Google ID token.
+ */
+export const googleMobile = async (mobileSignIn: MobileSignIn, options?: Parameters<typeof kyFetch>[1]): Promise<googleMobileResponse> => {
+
+  return kyFetch<googleMobileResponse>(getGoogleMobileUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', mobileSignIn, options?.headers)
+  }
+);}
+
+
 
 export type logoutResponse204 = {
   data: void
@@ -90,6 +147,65 @@ export const getLogoutUrl = () => {
 export const logout = async ( options?: Parameters<typeof kyFetch>[1]): Promise<logoutResponse> => {
 
   return kyFetch<logoutResponse>(getLogoutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type logoutAllResponse204 = {
+  data: void
+  status: 204
+}
+
+export type logoutAllResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type logoutAllResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type logoutAllResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type logoutAllResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type logoutAllResponseSuccess = (logoutAllResponse204) & {
+  headers: Headers;
+};
+export type logoutAllResponseError = (logoutAllResponse401 | logoutAllResponse403 | logoutAllResponse429 | logoutAllResponse500) & {
+  headers: Headers;
+};
+
+export type logoutAllResponse = (logoutAllResponseSuccess | logoutAllResponseError)
+
+export const getLogoutAllUrl = () => {
+
+
+
+
+  return `/auth/logout-all`
+}
+
+/**
+ * Clears the session cookie. Web calls must carry the web `Origin`.
+ * @summary Log out everywhere: delete all of your Sessions, this one included.
+ */
+export const logoutAll = async ( options?: Parameters<typeof kyFetch>[1]): Promise<logoutAllResponse> => {
+
+  return kyFetch<logoutAllResponse>(getLogoutAllUrl(),
   {
     ...options,
     method: 'POST'
@@ -423,5 +539,114 @@ export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<type
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateMeBody, options?.headers)
+  }
+);}
+
+
+
+export type listSessionsResponse200 = {
+  data: SessionInfo[]
+  status: 200
+}
+
+export type listSessionsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listSessionsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listSessionsResponseSuccess = (listSessionsResponse200) & {
+  headers: Headers;
+};
+export type listSessionsResponseError = (listSessionsResponse401 | listSessionsResponse500) & {
+  headers: Headers;
+};
+
+export type listSessionsResponse = (listSessionsResponseSuccess | listSessionsResponseError)
+
+export const getListSessionsUrl = () => {
+
+
+
+
+  return `/me/sessions`
+}
+
+/**
+ * Never includes token material.
+ * @summary List your own Sessions, newest first.
+ */
+export const listSessions = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listSessionsResponse> => {
+
+  return kyFetch<listSessionsResponse>(getListSessionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type revokeSessionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeSessionResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type revokeSessionResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type revokeSessionResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type revokeSessionResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type revokeSessionResponseSuccess = (revokeSessionResponse204) & {
+  headers: Headers;
+};
+export type revokeSessionResponseError = (revokeSessionResponse401 | revokeSessionResponse403 | revokeSessionResponse404 | revokeSessionResponse500) & {
+  headers: Headers;
+};
+
+export type revokeSessionResponse = (revokeSessionResponseSuccess | revokeSessionResponseError)
+
+export const getRevokeSessionUrl = (id: string,) => {
+
+
+
+
+  return `/me/sessions/${id}`
+}
+
+/**
+ * Takes effect immediately; your other Sessions are unaffected. A Session id
+ * that is not yours is reported as not found.
+ * @summary Revoke one of your Sessions.
+ */
+export const revokeSession = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<revokeSessionResponse> => {
+
+  return kyFetch<revokeSessionResponse>(getRevokeSessionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
