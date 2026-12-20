@@ -348,6 +348,106 @@
         ]
       }
     },
+    "/editions/lookup/confirm": {
+      "post": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Confirm a Google Books candidate.",
+        "description": "Saves the candidate shown by a lookup as a shared Edition (source `google`)\nusing the copy held on the server, or asks Google again if that copy has\nexpired (about 10 minutes). If a shared Edition for the ISBN already\nexists, it is returned unchanged. Never changes your Library. Rate limited\nper User with lookups.",
+        "operationId": "confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The shared Edition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Google no longer knows this ISBN",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a valid ISBN-10 or ISBN-13 (978/979), or unexpected fields",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many lookups; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Google could not be reached to re-check; try again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/editions/{id}": {
       "get": {
         "tags": [
@@ -2836,6 +2936,71 @@
           }
         }
       },
+      "CandidateView": {
+        "type": "object",
+        "description": "Metadata Google Books returned for an ISBN, not yet an Edition.",
+        "required": [
+          "source",
+          "isbn13",
+          "title",
+          "authors",
+          "format"
+        ],
+        "properties": {
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "https cover URL; stored only if the User confirms."
+          },
+          "format": {
+            "$ref": "#/components/schemas/Format"
+          },
+          "isbn13": {
+            "type": "string"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "3-letter language code."
+          },
+          "publication_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ConfirmRequest": {
+        "type": "object",
+        "required": [
+          "isbn"
+        ],
+        "properties": {
+          "isbn": {
+            "type": "string",
+            "description": "The ISBN of a `candidate` this User was shown. Nothing else is accepted:\nthe Edition's fields always come from the provider, never the client."
+          }
+        },
+        "additionalProperties": false
+      },
       "CorrectEdition": {
         "type": "object",
         "description": "An Admin's correction. Absent fields stay; `null` clears the optional ones.",
@@ -3230,6 +3395,25 @@
                 "type": "string",
                 "enum": [
                   "found"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Google Books knows it. Show it to the User; nothing is saved until they\nconfirm with `POST /editions/lookup/confirm`.",
+            "required": [
+              "candidate",
+              "status"
+            ],
+            "properties": {
+              "candidate": {
+                "$ref": "#/components/schemas/CandidateView"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "candidate"
                 ]
               }
             }

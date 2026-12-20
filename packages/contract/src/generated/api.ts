@@ -7,6 +7,7 @@
 import type {
   AcceptSuggestion,
   AddItem,
+  ConfirmRequest,
   CorrectEdition,
   CreateManualEdition,
   Edition,
@@ -345,6 +346,77 @@ export const lookup = async (lookupRequest: LookupRequest, options?: Parameters<
   {
     ...options,
     ...jsonRequestOptions('POST', lookupRequest, options?.headers)
+  }
+);}
+
+
+
+export type confirmResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type confirmResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type confirmResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type confirmResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type confirmResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type confirmResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type confirmResponse502 = {
+  data: Problem
+  status: 502
+}
+
+export type confirmResponseSuccess = (confirmResponse200) & {
+  headers: Headers;
+};
+export type confirmResponseError = (confirmResponse401 | confirmResponse404 | confirmResponse422 | confirmResponse429 | confirmResponse500 | confirmResponse502) & {
+  headers: Headers;
+};
+
+export type confirmResponse = (confirmResponseSuccess | confirmResponseError)
+
+export const getConfirmUrl = () => {
+
+
+
+
+  return `/editions/lookup/confirm`
+}
+
+/**
+ * Saves the candidate shown by a lookup as a shared Edition (source `google`)
+ * using the copy held on the server, or asks Google again if that copy has
+ * expired (about 10 minutes). If a shared Edition for the ISBN already
+ * exists, it is returned unchanged. Never changes your Library. Rate limited
+ * per User with lookups.
+ * @summary Confirm a Google Books candidate.
+ */
+export const confirm = async (confirmRequest: ConfirmRequest, options?: Parameters<typeof kyFetch>[1]): Promise<confirmResponse> => {
+
+  return kyFetch<confirmResponse>(getConfirmUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', confirmRequest, options?.headers)
   }
 );}
 
