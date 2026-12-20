@@ -1,0 +1,34 @@
+# Render Blueprint for the shelf API. Render only pulls the prebuilt image that
+# the deploy workflow publishes to ghcr.io; it never builds from source.
+# Secrets are `sync: false`: set them once in the Render dashboard (infra/SETUP.md).
+services:
+  - type: web
+    name: shelf-api
+    runtime: image
+    image:
+      url: ghcr.io/lmottet/shelf-api:latest
+    plan: free
+    region: frankfurt
+    healthCheckPath: /healthz
+    autoDeploy: false # the deploy workflow triggers deploys via the deploy hook
+    envVars:
+      - key: LOG_FORMAT
+        value: json
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_MOBILE_AUD
+        sync: false
+      - key: GOOGLE_BOOKS_API_KEY
+        sync: false
+      - key: OPEN_LIBRARY_CONTACT_EMAIL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false

@@ -1,0 +1,21 @@
+# Local Postgres for development and tests. `docker compose up -d db`.
+# Neon's major version is 18 (verified on the first real project, 2026-12-20;
+# keep this, CI and the backup client in step if it changes).
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: shelf
+      POSTGRES_PASSWORD: shelf
+      POSTGRES_DB: shelf
+    ports:
+      - "5432:5432"
+    volumes:
+      - shelf-pgdata:/var/lib/postgresql # postgres 18+ image layout
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shelf -d shelf"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  shelf-pgdata:

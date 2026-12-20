@@ -1,0 +1,160 @@
+//! Authentication and authorization.
+//!
+//! Handlers may only take `AuthUser`, `AdminUser` or the explicit `Public`
+//! marker. Each of them records that it ran; a handler that ran with none of
+//! them is turned into a 500 by `middleware::require_auth_extractor`, so a
+//! forgotten check fails closed (and a test fails).
+
+pub mod google;
+pub mod ratelimit;
+pub mod routes;
+pub mod sessions;
+pub mod signin;
+
+use std::convert::Infallible;
+
+use axum::{
+    extract::FromRequestParts,
+    http::{HeaderMap, HeaderValue, header, request::Parts},
+};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::{error::ApiError, middleware::AuthMarker, state::AppState};
+
+pub const SESSION_COOKIE: &str = "shelf_session";
+pub const LOGIN_COOKIE: &str = "shelf_login";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Admin,
+    Member,
+}
+
+impl Role {
+    pub fn parse(s: &str) -> Option<Role> {
+        match s {
+            "admin" => Some(Role::Admin),
+            "member" => Some(Role::Member),
+            _ => None,
+        }
+    }
+}
+
+fn mark(parts: &Parts) {
+    if let Some(m) = parts.extensions.get::<AuthMarker>() {
+        m.set();
+    }
+}
+
+/// Explicit marker for a route that needs no authentication.
+///
+/// Taking `Public` is the visible, reviewable way to say "this route is open".
+#[derive(Debug, Clone, Copy)]
+pub struct Public;
+
+impl<S: Send + Sync> FromRequestParts<S> for Public {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
+        mark(parts);
+        Ok(Public)
+    }
+}
+
+/// A signed-in User, via the session cookie (web) or a bearer token (mobile).
+#[derive(Debug, Clone)]
+pub struct AuthUser {
+    pub id: Uuid,
+    pub role: Role,
+    pub session_id: Uuid,
+}
+
+impl FromRequestParts<AppState> for AuthUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        mark(parts);
+        let token = credential(&parts.headers).ok_or(ApiError::Unauthenticated)?;
+        sessions::authenticate(state, &token)
+            .await?
+            .ok_or(ApiError::Unauthenticated)
+    }
+}
+
+/// A signed-in User who is an Admin.
+#[derive(Debug, Clone)]
+pub struct AdminUser(pub AuthUser);
+
+impl FromRequestParts<AppState> for AdminUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let user = AuthUser::from_request_parts(parts, state).await?;
+        match user.role {
+            Role::Admin => Ok(AdminUser(user)),
+            Role::Member => Err(ApiError::Forbidden),
+        }
+    }
+}
+
+/// The session token the request presents. A bearer header wins and the
+/// cookie is then ignored, so the two transports are never mixed.
+fn credential(headers: &HeaderMap) -> Option<String> {
+    if let Some(h) = headers.get(header::AUTHORIZATION) {
+        let h = h.to_str().ok()?;
+        return h.strip_prefix("Bearer ").map(|t| t.trim().to_string());
+    }
+    cookie_value(headers, SESSION_COOKIE)
+}
+
+pub(crate) fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find(|(n, _)| *n == name)
+        .map(|(_, v)| v.to_string())
+}
+
+/// 32 bytes from the OS CSPRNG, base64url.
+pub(crate) fn random_token() -> String {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).expect("OS randomness is available");
+    URL_SAFE_NO_PAD.encode(bytes)
+}
+
+pub(crate) fn hash_token(token: &str) -> Vec<u8> {
+    Sha256::digest(token.as_bytes()).to_vec()
+}
+
+/// A `Set-Cookie` value: always HttpOnly and SameSite=Lax, Secure on https.
+pub(crate) fn set_cookie(
+    state: &AppState,
+    name: &str,
+    value: &str,
+    path: &str,
+    max_age_secs: i64,
+) -> HeaderValue {
+    let secure = if state.config.public_api_url.scheme() == "https" {
+        "; Secure"
+    } else {
+        ""
+    };
+    HeaderValue::from_str(&format!(
+        "{name}={value}; Path={path}; Max-Age={max_age_secs}; HttpOnly; SameSite=Lax{secure}"
+    ))
+    .expect("cookie values are ASCII")
+}

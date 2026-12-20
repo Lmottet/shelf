@@ -1,0 +1,8 @@
+target
+.git
+.github
+.env
+.scratch
+node_modules
+docs
+infra
