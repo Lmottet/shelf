@@ -35,7 +35,10 @@ async fn unknown_route_is_problem_json_with_matching_request_id() {
 
 #[tokio::test]
 async fn wrong_method_is_problem_json() {
-    let req = Request::post("/healthz").body(Body::empty()).unwrap();
+    let req = Request::post("/healthz")
+        .header("origin", "http://localhost:5173")
+        .body(Body::empty())
+        .unwrap();
     let res = send(app(), req).await;
     assert_eq!(res.status(), 405);
     assert_problem(&json_body(res).await, 405, "method_not_allowed");
@@ -98,11 +101,13 @@ async fn oversized_bodies_are_rejected_as_problem_json() {
     let app = app_with_test_routes(limits);
 
     let ok = Request::post("/echo")
+        .header("origin", "http://localhost:5173")
         .body(Body::from(vec![b'a'; 1024]))
         .unwrap();
     assert_eq!(send(app.clone(), ok).await.status(), 200);
 
     let big = Request::post("/echo")
+        .header("origin", "http://localhost:5173")
         .body(Body::from(vec![b'a'; 1025]))
         .unwrap();
     let res = send(app, big).await;

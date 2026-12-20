@@ -14,7 +14,7 @@ pub enum LogFormat {
     Pretty,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Config {
     pub database_url: SecretString,
     pub public_api_url: Url,

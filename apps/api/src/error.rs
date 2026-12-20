@@ -31,6 +31,8 @@ pub enum ApiError {
     NotFound,
     #[error("conflict: {0}")]
     Conflict(String),
+    #[error("rate limited")]
+    RateLimited { retry_after_secs: u64 },
     #[error("upstream failure: {0}")]
     Upstream(String),
     /// Full chain is logged; the client only ever sees a generic body.
@@ -114,6 +116,12 @@ impl IntoResponse for ApiError {
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
             ApiError::Conflict(d) => {
                 problem_response(StatusCode::CONFLICT, "conflict", "Conflict", d)
+            }
+            ApiError::RateLimited { retry_after_secs } => {
+                let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);
+                res.headers_mut()
+                    .insert(header::RETRY_AFTER, HeaderValue::from(*retry_after_secs));
+                res
             }
             ApiError::Upstream(_) => {
                 tracing::error!(error = %self, "upstream failure");
