@@ -26,7 +26,7 @@ Generic checks for any crate: its crates.io page (release cadence, yanks, owners
 
 ## Rate limits
 
-- Chosen, all in memory (reset on restart, accepted at this scale), one token bucket in `apps/api/src/auth/ratelimit.rs`, 429 problem with `Retry-After`:
+- Chosen, all in memory (reset on restart, accepted at this scale), one token bucket in `apps/api/src/ratelimit.rs`, 429 problem with `Retry-After`:
   - global per client IP: burst 50, then 10 requests per second, every route except `/healthz`;
   - `/auth/*` per IP: burst 10, then one every 6 s;
   - ISBN lookup per User: burst 30, then one every 2 s.

@@ -10,11 +10,10 @@ use time::Duration;
 use utoipa::ToSchema;
 
 use crate::{
-    auth::{AuthUser, sessions::internal},
+    auth::AuthUser,
     editions::{Edition, EditionRow, Format, Source, normalize_isbn},
-    error::ApiError,
+    error::{ApiError, Problem},
     extract::Json,
-    openapi::Problem,
     providers::{Candidate, Outcome},
     state::AppState,
 };
@@ -71,14 +70,11 @@ pub enum LookupResult {
     post,
     path = "/editions/lookup",
     tag = "editions",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = LookupRequest,
     responses(
         (status = 200, description = "found, not_found or unavailable", body = LookupResult),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Not a valid ISBN-10 or ISBN-13 (978/979)", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "Too many lookups; see Retry-After", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn lookup(
@@ -86,12 +82,7 @@ pub async fn lookup(
     State(state): State<AppState>,
     Json(input): Json<LookupRequest>,
 ) -> Result<Json<LookupResult>, ApiError> {
-    state
-        .lookup_limiter
-        .check(&user.id.to_string())
-        .map_err(|wait| ApiError::RateLimited {
-            retry_after_secs: wait.as_secs().max(1),
-        })?;
+    state.lookup_limiter.check(&user.id.to_string())?;
     let isbn = normalize_isbn(&input.isbn).ok_or_else(|| {
         ApiError::Validation("isbn must be a valid ISBN-13 (978 or 979) or ISBN-10".into())
     })?;
@@ -143,8 +134,7 @@ pub async fn lookup(
                 now,
             )
             .execute(&state.db)
-            .await
-            .map_err(internal)?;
+            .await?;
             Ok(Json(LookupResult::NotFound))
         }
         Outcome::Unavailable => Ok(Json(LookupResult::Unavailable)),
@@ -166,8 +156,7 @@ async fn shared_by_isbn(state: &AppState, isbn: &str) -> Result<Option<Edition>,
         isbn,
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     row.map(Edition::from_row).transpose()
 }
 
@@ -188,8 +177,7 @@ async fn manual_by_isbn(
         user,
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     row.map(Edition::from_row).transpose()
 }
 
@@ -204,8 +192,7 @@ async fn recently_missed(
         since,
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(row.is_some())
 }
 
@@ -231,11 +218,10 @@ async fn save_shared(state: &AppState, isbn: &str, c: &Candidate) -> Result<Edit
         now,
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     shared_by_isbn(state, isbn)
         .await?
-        .ok_or_else(|| ApiError::Internal("shared edition missing after upsert".into()))
+        .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("shared edition missing after upsert")))
 }
 
 fn view(isbn: &str, c: Candidate) -> CandidateView {
@@ -254,8 +240,7 @@ fn view(isbn: &str, c: Candidate) -> CandidateView {
 async fn forget_miss(state: &AppState, isbn: &str) -> Result<(), ApiError> {
     sqlx::query!("DELETE FROM isbn_lookup_miss WHERE isbn13 = $1", isbn)
         .execute(&state.db)
-        .await
-        .map_err(internal)?;
+        .await?;
     Ok(())
 }
 
@@ -278,16 +263,13 @@ pub struct ConfirmRequest {
     post,
     path = "/editions/lookup/confirm",
     tag = "editions",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = ConfirmRequest,
     responses(
         (status = 200, description = "The shared Edition", body = Edition),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Google no longer knows this ISBN", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Not a valid ISBN-10 or ISBN-13 (978/979), or unexpected fields", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "Too many lookups; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = 502, description = "Google could not be reached to re-check; try again", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn confirm(
@@ -295,12 +277,7 @@ pub async fn confirm(
     State(state): State<AppState>,
     Json(input): Json<ConfirmRequest>,
 ) -> Result<Json<Edition>, ApiError> {
-    state
-        .lookup_limiter
-        .check(&user.id.to_string())
-        .map_err(|wait| ApiError::RateLimited {
-            retry_after_secs: wait.as_secs().max(1),
-        })?;
+    state.lookup_limiter.check(&user.id.to_string())?;
     let isbn = normalize_isbn(&input.isbn).ok_or_else(|| {
         ApiError::Validation("isbn must be a valid ISBN-13 (978 or 979) or ISBN-10".into())
     })?;

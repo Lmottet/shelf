@@ -8,6 +8,8 @@ use std::{
 
 use axum::http::{HeaderMap, Request};
 
+use crate::error::ApiError;
+
 #[derive(Debug)]
 pub struct RateLimiter {
     burst: f64,
@@ -41,8 +43,8 @@ impl RateLimiter {
         Self::new(30, Duration::from_secs(2))
     }
 
-    /// `Ok` and spend a token, or `Err(retry_after)`.
-    pub fn check(&self, key: &str) -> Result<(), Duration> {
+    /// Spend a token, or refuse and say when to retry.
+    pub fn check(&self, key: &str) -> Result<(), ApiError> {
         let now = Instant::now();
         let mut buckets = self.buckets.lock().expect("limiter lock");
         if buckets.len() >= MAX_KEYS {
@@ -59,7 +61,9 @@ impl RateLimiter {
             Ok(())
         } else {
             let wait = (1.0 - *tokens) / self.refill_per_sec;
-            Err(Duration::from_secs_f64(wait.max(1.0)))
+            Err(ApiError::RateLimited {
+                retry_after_secs: wait.max(1.0) as u64,
+            })
         }
     }
 }
@@ -97,8 +101,11 @@ mod tests {
         for _ in 0..3 {
             assert!(l.check("a").is_ok());
         }
-        let wait = l.check("a").unwrap_err();
-        assert!(wait >= Duration::from_secs(1));
+        let refusal = l.check("a").unwrap_err();
+        assert!(
+            matches!(refusal, ApiError::RateLimited { retry_after_secs } if (58..=60).contains(&retry_after_secs)),
+            "{refusal}"
+        );
         assert!(l.check("b").is_ok(), "keys are independent");
     }
 }

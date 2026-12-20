@@ -18,12 +18,11 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthUser, sessions::internal},
+    auth::AuthUser,
     editions::present,
-    error::ApiError,
+    error::{ApiError, Problem},
     extract::{Json, Path},
     items::require_own_item,
-    openapi::Problem,
     state::AppState,
 };
 
@@ -46,7 +45,9 @@ impl Outcome {
         match s {
             "finished" => Ok(Self::Finished),
             "abandoned" => Ok(Self::Abandoned),
-            other => Err(ApiError::Internal(format!("reading outcome {other:?}"))),
+            other => Err(ApiError::Internal(anyhow::anyhow!(
+                "reading outcome {other:?}"
+            ))),
         }
     }
 }
@@ -94,7 +95,7 @@ impl Row {
 
 fn format_date(d: Date) -> Result<String, ApiError> {
     d.format(&Iso8601::DATE)
-        .map_err(|e| ApiError::Internal(format!("date: {e}")))
+        .map_err(|e| ApiError::Internal(anyhow::anyhow!("date: {e}")))
 }
 
 fn parse_date(field: &str, s: &str) -> Result<Date, ApiError> {
@@ -158,15 +159,12 @@ pub struct NewReading {
     post,
     path = "/me/library/items/{id}/readings",
     tag = "readings",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Library Item id")),
     request_body = NewReading,
     responses(
         (status = 201, description = "The new Reading", body = Reading),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn create_reading(
@@ -193,8 +191,7 @@ pub async fn create_reading(
         now,
     )
     .fetch_one(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok((StatusCode::CREATED, Json(row.into_reading()?)))
 }
 
@@ -206,13 +203,10 @@ pub async fn create_reading(
     get,
     path = "/me/library/items/{id}/readings",
     tag = "readings",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Library Item id")),
     responses(
         (status = 200, description = "The item's Readings", body = Vec<Reading>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn list_readings(
@@ -229,8 +223,7 @@ pub async fn list_readings(
         item,
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(Json(
         rows.into_iter()
             .map(Row::into_reading)
@@ -262,7 +255,6 @@ pub struct UpdateReading {
     patch,
     path = "/me/library/items/{id}/readings/{reading_id}",
     tag = "readings",
-    security(("bearer" = []), ("cookie" = [])),
     params(
         ("id" = Uuid, Path, description = "Library Item id"),
         ("reading_id" = Uuid, Path, description = "Reading id"),
@@ -270,10 +262,8 @@ pub struct UpdateReading {
     request_body = UpdateReading,
     responses(
         (status = 200, description = "The updated Reading", body = Reading),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_reading(
@@ -293,7 +283,7 @@ pub async fn update_reading(
     require_own_item(&state, &user, item).await?;
     // Locked until the write below, so a simultaneous edit merges with this
     // one instead of being overwritten by it.
-    let mut tx = state.db.begin().await.map_err(internal)?;
+    let mut tx = state.db.begin().await?;
     let current = sqlx::query_as!(
         Row,
         "SELECT id, library_item_id, started_on, finished_on, outcome, created_at
@@ -302,8 +292,7 @@ pub async fn update_reading(
         item,
     )
     .fetch_optional(&mut *tx)
-    .await
-    .map_err(internal)?
+    .await?
     .ok_or(ApiError::NotFound)?;
     let started = started.unwrap_or(current.started_on);
     let finished = finished.unwrap_or(current.finished_on);
@@ -328,9 +317,8 @@ pub async fn update_reading(
         state.clock.now(),
     )
     .fetch_one(&mut *tx)
-    .await
-    .map_err(internal)?;
-    tx.commit().await.map_err(internal)?;
+    .await?;
+    tx.commit().await?;
     Ok(Json(row.into_reading()?))
 }
 
@@ -342,16 +330,13 @@ pub async fn update_reading(
     delete,
     path = "/me/library/items/{id}/readings/{reading_id}",
     tag = "readings",
-    security(("bearer" = []), ("cookie" = [])),
     params(
         ("id" = Uuid, Path, description = "Library Item id"),
         ("reading_id" = Uuid, Path, description = "Reading id"),
     ),
     responses(
         (status = 204, description = "The Reading is removed"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn remove_reading(
@@ -366,8 +351,7 @@ pub async fn remove_reading(
         item
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }

@@ -45,8 +45,7 @@ pub async fn create(state: &AppState, user_id: Uuid, kind: Kind) -> Result<NewSe
         now,
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(NewSession {
         token,
         expires_at: now + Duration::days(ABSOLUTE_DAYS),
@@ -70,11 +69,10 @@ pub async fn authenticate(state: &AppState, token: &str) -> Result<Option<AuthUs
         ABSOLUTE_DAYS as i32,
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     let Some(row) = row else { return Ok(None) };
     let role = Role::parse(&row.role)
-        .ok_or_else(|| ApiError::Internal(format!("unknown role {:?}", row.role)))?;
+        .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("unknown role {:?}", row.role)))?;
     Ok(Some(AuthUser {
         id: row.user_id,
         role,
@@ -85,8 +83,7 @@ pub async fn authenticate(state: &AppState, token: &str) -> Result<Option<AuthUs
 pub async fn revoke(state: &AppState, session_id: Uuid) -> Result<(), ApiError> {
     sqlx::query!("DELETE FROM sessions WHERE id = $1", session_id)
         .execute(&state.db)
-        .await
-        .map_err(internal)?;
+        .await?;
     Ok(())
 }
 
@@ -102,15 +99,9 @@ pub async fn purge_expired(state: &AppState) -> Result<(), ApiError> {
         ABSOLUTE_DAYS as i32,
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     sqlx::query!("DELETE FROM login_attempts WHERE expires_at <= $1", now)
         .execute(&state.db)
-        .await
-        .map_err(internal)?;
+        .await?;
     Ok(())
-}
-
-pub(crate) fn internal(e: sqlx::Error) -> ApiError {
-    ApiError::Internal(format!("database: {e}"))
 }

@@ -14,10 +14,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthUser, sessions::internal},
-    error::ApiError,
+    auth::AuthUser,
+    error::{ApiError, Problem},
     extract::{Json, Path},
-    openapi::Problem,
     state::AppState,
 };
 
@@ -35,7 +34,9 @@ impl Visibility {
         match s {
             "private" => Ok(Self::Private),
             "visible" => Ok(Self::Visible),
-            other => Err(ApiError::Internal(format!("library visibility {other:?}"))),
+            other => Err(ApiError::Internal(anyhow::anyhow!(
+                "library visibility {other:?}"
+            ))),
         }
     }
 
@@ -119,8 +120,7 @@ pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library
         visible_only,
     )
     .fetch_all(db)
-    .await
-    .map_err(internal)?;
+    .await?;
     rows.into_iter()
         .map(|r| {
             Ok(Library {
@@ -171,11 +171,8 @@ async fn one(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Library, ApiErro
     get,
     path = "/me/library",
     tag = "libraries",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "Your Library", body = Library),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn get_own(
@@ -192,13 +189,10 @@ pub async fn get_own(
     patch,
     path = "/me/library",
     tag = "libraries",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = UpdateLibrary,
     responses(
         (status = 200, description = "Your Library with its new visibility", body = Library),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Unknown visibility", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_own(
@@ -212,8 +206,7 @@ pub async fn update_own(
         input.visibility.as_str(),
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
@@ -228,11 +221,8 @@ pub async fn update_own(
     get,
     path = "/libraries",
     tag = "libraries",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "Visible Libraries, oldest first", body = Vec<Library>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn directory(
@@ -250,13 +240,10 @@ pub async fn directory(
     get,
     path = "/libraries/{id}",
     tag = "libraries",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Library id")),
     responses(
         (status = 200, description = "The Library and its items", body = LibraryView),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Library, or it is private and not yours", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn view(

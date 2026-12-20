@@ -11,10 +11,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthUser, SESSION_COOKIE, routes::Me, sessions::internal, set_cookie},
-    error::ApiError,
+    auth::{AuthUser, SESSION_COOKIE, routes::Me, set_cookie},
+    error::{ApiError, Problem},
     extract::{Json, Path},
-    openapi::Problem,
     state::AppState,
 };
 
@@ -35,14 +34,11 @@ pub struct UpdateMe {
     patch,
     path = "/me",
     tag = "auth",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = UpdateMe,
     responses(
         (status = 200, description = "The signed-in User with the new name", body = Me),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Another User already has this name", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Empty, too long or containing control characters", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_me(
@@ -65,13 +61,7 @@ pub async fn update_me(
         user.id
     )
     .execute(&state.db)
-    .await
-    .map_err(|e| match &e {
-        sqlx::Error::Database(d) if d.is_unique_violation() => {
-            ApiError::Conflict("this display name is taken".into())
-        }
-        _ => internal(e),
-    })?;
+    .await?;
     crate::auth::routes::me(user, State(state)).await
 }
 
@@ -95,11 +85,8 @@ pub struct SessionInfo {
     get,
     path = "/me/sessions",
     tag = "auth",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "The signed-in User's live Sessions", body = Vec<SessionInfo>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn list_sessions(
@@ -112,8 +99,7 @@ pub async fn list_sessions(
         user.id
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(Json(
         rows.into_iter()
             .map(|r| SessionInfo {
@@ -135,14 +121,10 @@ pub async fn list_sessions(
     delete,
     path = "/me/sessions/{id}",
     tag = "auth",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "The Session id")),
     responses(
         (status = 204, description = "Session revoked"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Missing or wrong Origin on a cookie-authenticated call", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Session for this User", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn revoke_session(
@@ -156,8 +138,7 @@ pub async fn revoke_session(
         user.id
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
@@ -178,13 +159,8 @@ pub async fn revoke_session(
     post,
     path = "/auth/logout-all",
     tag = "auth",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 204, description = "All Sessions revoked"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Missing or wrong Origin on a cookie-authenticated call", body = Problem, content_type = "application/problem+json"),
-        (status = 429, description = "Too many requests from this IP", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn logout_all(
@@ -193,8 +169,7 @@ pub async fn logout_all(
 ) -> Result<Response, ApiError> {
     sqlx::query!("DELETE FROM sessions WHERE user_id = $1", user.id)
         .execute(&state.db)
-        .await
-        .map_err(internal)?;
+        .await?;
     let mut res = StatusCode::NO_CONTENT.into_response();
     res.headers_mut().append(
         header::SET_COOKIE,

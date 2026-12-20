@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use super::{
     google::{Identity, Refusal},
-    sessions::{self, Kind, NewSession, internal},
+    sessions::{self, Kind, NewSession},
 };
 use crate::{error::ApiError, libraries, state::AppState};
 
@@ -17,6 +17,12 @@ pub enum SignInError {
 impl From<ApiError> for SignInError {
     fn from(e: ApiError) -> Self {
         SignInError::Internal(e)
+    }
+}
+
+impl From<sqlx::Error> for SignInError {
+    fn from(e: sqlx::Error) -> Self {
+        SignInError::Internal(e.into())
     }
 }
 
@@ -47,10 +53,11 @@ pub async fn sign_in(
 }
 
 async fn user_by_sub(state: &AppState, sub: &str) -> Result<Option<Uuid>, ApiError> {
-    sqlx::query_scalar!("SELECT id FROM users WHERE google_sub = $1", sub)
-        .fetch_optional(&state.db)
-        .await
-        .map_err(internal)
+    Ok(
+        sqlx::query_scalar!("SELECT id FROM users WHERE google_sub = $1", sub)
+            .fetch_optional(&state.db)
+            .await?,
+    )
 }
 
 async fn create_admin(
@@ -62,7 +69,7 @@ async fn create_admin(
     // email already bound to another identity) insert nothing.
     let now = state.clock.now();
     let user_id = Uuid::now_v7();
-    let mut tx = state.db.begin().await.map_err(internal)?;
+    let mut tx = state.db.begin().await?;
     let inserted = sqlx::query!(
         "INSERT INTO users (id, email, google_sub, google_name, role, created_at)
          VALUES ($1, $2, $3, $4, 'admin', $5)
@@ -74,14 +81,11 @@ async fn create_admin(
         now,
     )
     .execute(&mut *tx)
-    .await
-    .map_err(internal)?;
+    .await?;
     if inserted.rows_affected() == 1 {
-        libraries::create_for(&mut tx, user_id, now)
-            .await
-            .map_err(internal)?;
+        libraries::create_for(&mut tx, user_id, now).await?;
     }
-    tx.commit().await.map_err(internal)?;
+    tx.commit().await?;
     // Only an account bound to *this* identity counts as signed in.
     user_by_sub(state, &identity.sub)
         .await?
@@ -99,7 +103,7 @@ async fn redeem_invitation(
     email: &str,
 ) -> Result<Uuid, SignInError> {
     let now = state.clock.now();
-    let mut tx = state.db.begin().await.map_err(internal)?;
+    let mut tx = state.db.begin().await?;
     let invitation = sqlx::query_scalar!(
         "UPDATE invitations SET status = 'accepted', accepted_at = $2
          WHERE email = $1 AND status = 'pending'
@@ -108,8 +112,7 @@ async fn redeem_invitation(
         now,
     )
     .fetch_optional(&mut *tx)
-    .await
-    .map_err(internal)?;
+    .await?;
     let created = match invitation {
         Some(invitation_id) => {
             let user_id = Uuid::now_v7();
@@ -124,8 +127,7 @@ async fn redeem_invitation(
                 now,
             )
             .execute(&mut *tx)
-            .await
-            .map_err(internal)?;
+            .await?;
             if inserted.rows_affected() == 1 {
                 sqlx::query!(
                     "UPDATE invitations SET accepted_by = $2 WHERE id = $1",
@@ -133,11 +135,8 @@ async fn redeem_invitation(
                     user_id
                 )
                 .execute(&mut *tx)
-                .await
-                .map_err(internal)?;
-                libraries::create_for(&mut tx, user_id, now)
-                    .await
-                    .map_err(internal)?;
+                .await?;
+                libraries::create_for(&mut tx, user_id, now).await?;
                 Some(user_id)
             } else {
                 None
@@ -147,13 +146,13 @@ async fn redeem_invitation(
     };
     match created {
         Some(user_id) => {
-            tx.commit().await.map_err(internal)?;
+            tx.commit().await?;
             Ok(user_id)
         }
         None => {
             // Roll back so a clash leaves the Invitation pending. A concurrent
             // login of this same identity may have just won the race.
-            tx.rollback().await.map_err(internal)?;
+            tx.rollback().await?;
             user_by_sub(state, &identity.sub)
                 .await?
                 .ok_or(SignInError::Refused(Refusal::NotInvited))

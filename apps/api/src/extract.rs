@@ -88,7 +88,7 @@ impl From<JsonRejection> for ApiError {
 impl From<PathRejection> for ApiError {
     fn from(rejection: PathRejection) -> Self {
         if rejection.status().is_server_error() {
-            return ApiError::Internal(rejection.body_text());
+            return ApiError::Internal(rejection.into());
         }
         ApiError::Unreadable {
             status: rejection.status(),

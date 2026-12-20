@@ -8,10 +8,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AdminUser, sessions::internal},
-    error::ApiError,
+    auth::AdminUser,
+    error::{ApiError, Problem},
     extract::{Json, Path},
-    openapi::Problem,
     state::AppState,
 };
 
@@ -29,7 +28,9 @@ impl InvitationStatus {
             "pending" => Ok(Self::Pending),
             "accepted" => Ok(Self::Accepted),
             "revoked" => Ok(Self::Revoked),
-            other => Err(ApiError::Internal(format!("invitation status {other:?}"))),
+            other => Err(ApiError::Internal(anyhow::anyhow!(
+                "invitation status {other:?}"
+            ))),
         }
     }
 }
@@ -73,15 +74,11 @@ fn valid_email(email: &str) -> bool {
     post,
     path = "/invitations",
     tag = "invitations",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = NewInvitation,
     responses(
         (status = 201, description = "The new pending Invitation", body = Invitation),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "A pending Invitation or a User with this email exists", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Not an email address", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn create(
@@ -105,8 +102,7 @@ pub async fn create(
         admin.id,
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?
+    .await?
     .ok_or_else(|| ApiError::Conflict("this email is already invited or has joined".into()))?;
     Ok((
         StatusCode::CREATED,
@@ -127,12 +123,8 @@ pub async fn create(
     get,
     path = "/invitations",
     tag = "invitations",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "All Invitations, newest first", body = Vec<Invitation>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn list(
@@ -144,8 +136,7 @@ pub async fn list(
            FROM invitations ORDER BY invited_at DESC, id DESC"#
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     rows.into_iter()
         .map(|r| {
             Ok(Invitation {
@@ -167,14 +158,10 @@ pub async fn list(
     delete,
     path = "/invitations/{id}",
     tag = "invitations",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Invitation id")),
     responses(
         (status = 204, description = "Revoked"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No pending Invitation with this id", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn revoke(
@@ -187,8 +174,7 @@ pub async fn revoke(
         id
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
