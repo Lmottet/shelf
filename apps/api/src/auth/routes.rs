@@ -5,12 +5,13 @@ use std::time::{Duration, Instant};
 
 use axum::{
     Json,
+    body::Bytes,
     extract::{RawQuery, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use time::Duration as TimeDuration;
@@ -27,7 +28,7 @@ use super::{
 };
 use crate::{error::ApiError, openapi::Problem, state::AppState};
 
-/// Failures of the callback (and later the mobile exchange, #10) take at least this long.
+/// Failures of the callback and of the mobile exchange take at least this long.
 const FAILURE_FLOOR: Duration = Duration::from_millis(300);
 const ATTEMPT_TTL_MINUTES: i64 = 10;
 const GOOGLE_AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -217,6 +218,75 @@ async fn callback_inner(
     .map_err(SignInError::Refused)?;
     let session = sign_in(state, &identity, Kind::Web).await?;
     Ok((attempt.redirect_path, session))
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct MobileSignIn {
+    /// The Google ID token, requested for the web client ID as audience.
+    id_token: String,
+    /// The nonce the app asked Google to embed; when sent, the token must carry exactly it.
+    nonce: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct MobileSession {
+    /// Opaque bearer token; send it as `Authorization: Bearer`.
+    token: String,
+    /// Absolute expiry of the Session (idle expiry can come sooner).
+    #[serde(with = "time::serde::rfc3339")]
+    expires_at: time::OffsetDateTime,
+}
+
+/// Sign in a native app with a Google ID token.
+///
+/// The token must be issued for the configured audience and carry a verified
+/// email of an Admin or an invited User. Every refusal is the same 401 after
+/// the same minimum delay.
+#[utoipa::path(
+    post,
+    path = "/auth/google/mobile",
+    tag = "auth",
+    request_body = MobileSignIn,
+    responses(
+        (status = 200, description = "A bearer token backed by a new Session", body = MobileSession),
+        (status = 401, description = "The token was refused", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Too many requests from this IP", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn google_mobile(
+    _: Public,
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<Json<MobileSession>, ApiError> {
+    let started = Instant::now();
+    match mobile_inner(&state, &body).await {
+        Ok(s) => Ok(Json(MobileSession {
+            token: s.token,
+            expires_at: s.expires_at,
+        })),
+        Err(SignInError::Refused(reason)) => {
+            tracing::warn!(reason = reason.as_str(), "mobile sign-in refused");
+            sleep_until_floor(started).await;
+            Err(ApiError::Unauthenticated)
+        }
+        Err(SignInError::Internal(e)) => Err(e),
+    }
+}
+
+async fn mobile_inner(state: &AppState, body: &[u8]) -> Result<sessions::NewSession, SignInError> {
+    // Parsed by hand so a malformed body is refused like any other failure.
+    let req: MobileSignIn =
+        serde_json::from_slice(body).map_err(|_| SignInError::Refused(Refusal::BadRequest))?;
+    let identity = google::verify_id_token(
+        state,
+        &req.id_token,
+        &[state.config.google_mobile_aud.as_str()],
+        req.nonce.as_deref(),
+    )
+    .await
+    .map_err(SignInError::Refused)?;
+    sign_in(state, &identity, Kind::Mobile).await
 }
 
 async fn sleep_until_floor(started: Instant) {

@@ -52,3 +52,7 @@ Results go here, with the date:
 | Check | Result | Date |
 |---|---|---|
 | | | |
+
+## Google mobile sign-in (spike outcome, #10)
+
+Question: can the OIDC crate verify a raw mobile ID token? Settled pragmatically: #8 already verifies web ID tokens with `jsonwebtoken` and a cached JWKS (`apps/api/src/auth/google.rs`), not `openidconnect`, because that needs no discovery round trip and handles a token we did not request ourselves. Mobile tokens are plain Google RS256 ID tokens, so `POST /auth/google/mobile` reuses the same `verify_id_token`, checking `iss`, `exp` (against the app `Clock`), `email_verified` and the signature, with the audience allow-list `[GOOGLE_MOBILE_AUD]`. Set `GOOGLE_MOBILE_AUD` to the web client ID, and have the app request its ID token with that web client ID as server client ID. The `nonce` field is optional; when sent it must match the token's `nonce` claim.
