@@ -14,7 +14,6 @@ pub mod libraries;
 pub mod lookup;
 pub mod middleware;
 pub mod openapi;
-pub mod providers;
 pub mod ratelimit;
 pub mod readings;
 pub mod router;

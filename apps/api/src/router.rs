@@ -155,8 +155,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(tags::list_own_suggestions))
         .routes(routes!(editions::create_manual))
         .routes(routes!(editions::get, editions::correct))
-        .routes(routes!(lookup::lookup))
-        .routes(routes!(lookup::confirm));
+        .routes(routes!(lookup::routes::lookup))
+        .routes(routes!(lookup::routes::confirm));
 
     let admin = OpenApiRouter::new()
         .routes(routes!(invitations::create, invitations::list))

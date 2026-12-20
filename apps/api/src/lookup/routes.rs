@@ -1,0 +1,142 @@
+//! `POST /editions/lookup` and its confirm step.
+
+use axum::extract::State;
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
+use super::{Candidate, Resolved};
+use crate::{
+    auth::AuthUser,
+    editions::{Edition, Format, Source},
+    error::{ApiError, Problem},
+    extract::Json,
+    state::AppState,
+};
+
+#[derive(Deserialize, ToSchema)]
+pub struct LookupRequest {
+    /// An ISBN-13 (978/979) or ISBN-10; hyphens and spaces are ignored.
+    isbn: String,
+    /// "Try again": ask the providers even if the ISBN was recently missed.
+    #[serde(default)]
+    bypass_miss_cache: bool,
+}
+
+/// Metadata Google Books returned for an ISBN, not yet an Edition.
+#[derive(Serialize, ToSchema)]
+pub struct CandidateView {
+    source: Source,
+    isbn13: String,
+    title: String,
+    authors: Vec<String>,
+    /// https cover URL; stored only if the User confirms.
+    cover_url: Option<String>,
+    publication_year: Option<i32>,
+    /// 3-letter language code.
+    language: Option<String>,
+    format: Format,
+}
+
+/// The outcome of a lookup. Always a 200; check `status`.
+#[derive(Serialize, ToSchema)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum LookupResult {
+    /// The Edition and where it came from.
+    Found { edition: Edition, source: Source },
+    /// Google Books knows it. Show it to the User; nothing is saved until they
+    /// confirm with `POST /editions/lookup/confirm`.
+    Candidate { candidate: CandidateView },
+    /// No source knows this ISBN. Offer a manual Edition.
+    NotFound,
+    /// A provider failed or was too slow; the ISBN may still exist. Try again later.
+    Unavailable,
+}
+
+/// Look up an ISBN.
+///
+/// Checks the shared Editions, then your own manual Edition, then the 7-day
+/// miss cache, then the providers, all within about 8 seconds. A hit from a
+/// provider is saved as a shared Edition for everyone. Never changes your
+/// Library: adding the Edition is a separate step. Rate limited per User.
+#[utoipa::path(
+    post,
+    path = "/editions/lookup",
+    tag = "editions",
+    request_body = LookupRequest,
+    responses(
+        (status = 200, description = "found, not_found or unavailable", body = LookupResult),
+        (status = 422, description = "Not a valid ISBN-10 or ISBN-13 (978/979)", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Too many lookups; see Retry-After", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn lookup(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Json(input): Json<LookupRequest>,
+) -> Result<Json<LookupResult>, ApiError> {
+    let resolved = state
+        .isbn_lookup
+        .resolve(user.id, &input.isbn, input.bypass_miss_cache)
+        .await?;
+    Ok(Json(match resolved {
+        Resolved::Found(edition) => LookupResult::Found {
+            source: edition.source(),
+            edition,
+        },
+        Resolved::NeedsConfirm(isbn13, candidate) => LookupResult::Candidate {
+            candidate: view(isbn13, candidate),
+        },
+        Resolved::NotFound => LookupResult::NotFound,
+        Resolved::Unavailable => LookupResult::Unavailable,
+    }))
+}
+
+fn view(isbn13: String, c: Candidate) -> CandidateView {
+    CandidateView {
+        source: c.source,
+        isbn13,
+        title: c.title,
+        authors: c.authors,
+        cover_url: c.cover_url,
+        publication_year: c.publication_year,
+        language: c.language,
+        format: c.format,
+    }
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConfirmRequest {
+    /// The ISBN of a `candidate` this User was shown. Nothing else is accepted:
+    /// the Edition's fields always come from the provider, never the client.
+    isbn: String,
+}
+
+/// Confirm a Google Books candidate.
+///
+/// Saves the candidate shown by a lookup as a shared Edition (source `google`)
+/// using the copy held on the server, or asks Google again if that copy has
+/// expired (about 10 minutes). If a shared Edition for the ISBN already
+/// exists, it is returned unchanged. Never changes your Library. Rate limited
+/// per User with lookups.
+#[utoipa::path(
+    post,
+    path = "/editions/lookup/confirm",
+    tag = "editions",
+    request_body = ConfirmRequest,
+    responses(
+        (status = 200, description = "The shared Edition", body = Edition),
+        (status = 404, description = "Google no longer knows this ISBN", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Not a valid ISBN-10 or ISBN-13 (978/979), or unexpected fields", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Too many lookups; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 502, description = "Google could not be reached to re-check; try again", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn confirm(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Json(input): Json<ConfirmRequest>,
+) -> Result<Json<Edition>, ApiError> {
+    let edition = state.isbn_lookup.confirm(user.id, &input.isbn).await?;
+    Ok(Json(edition))
+}

@@ -6,16 +6,13 @@ use serde::Deserialize;
 use tokio::sync::Semaphore;
 use url::Url;
 
-use super::{
-    Candidate, Outcome,
-    outbound::{Fetched, Outbound},
-};
+use super::{Answer, Candidate, MAX_AUTHORS, MAX_HOLD, first_year, held::Held, outbound::Outbound};
 use crate::{
+    clock::Clock,
     config::Config,
     editions::{Format, Source},
 };
 
-const MAX_AUTHORS: usize = 3;
 /// Books fetched at once. Each takes several calls, so letting every scan of a
 /// burst start would leave them all half done at the deadline.
 const MAX_BOOKS_IN_FLIGHT: usize = 4;
@@ -25,15 +22,20 @@ pub struct OpenLibrary {
     base: Url,
     http: Outbound,
     in_flight: Semaphore,
+    clock: Clock,
+    /// Documents already fetched, so the retry of a lookup that ran out of
+    /// time only asks for what is missing.
+    books: Held<EditionDoc>,
+    names: Held<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct KeyRef {
     #[serde(default)]
     key: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct EditionDoc {
     title: Option<String>,
     #[serde(default)]
@@ -51,7 +53,7 @@ struct AuthorDoc {
 }
 
 impl OpenLibrary {
-    pub fn new(config: &Config) -> Self {
+    pub fn new(config: &Config, clock: Clock) -> Self {
         let base = config.open_library_base_url.clone();
         let user_agent = format!("shelf-api ({})", config.open_library_contact_email);
         Self {
@@ -63,18 +65,18 @@ impl OpenLibrary {
             ),
             base,
             in_flight: Semaphore::new(MAX_BOOKS_IN_FLIGHT),
+            clock,
+            books: Held::default(),
+            names: Held::default(),
         }
     }
 
-    pub async fn find(&self, isbn13: &str) -> Outcome {
+    pub async fn find(&self, isbn13: &str) -> Answer<Candidate> {
         let _permit = self.in_flight.acquire().await;
-        let Ok(url) = self.base.join(&format!("isbn/{isbn13}.json")) else {
-            return Outcome::Unavailable;
-        };
-        let doc = match self.http.get_json::<EditionDoc>(url).await {
-            Fetched::Body(doc) => doc,
-            Fetched::NotFound => return Outcome::NotFound,
-            Fetched::Failed => return Outcome::Unavailable,
+        let doc = match self.book(isbn13).await {
+            Answer::Known(doc) => doc,
+            Answer::Unknown => return Answer::Unknown,
+            Answer::Unavailable => return Answer::Unavailable,
         };
         let Some(title) = doc
             .title
@@ -82,7 +84,7 @@ impl OpenLibrary {
             .map(str::trim)
             .filter(|t| !t.is_empty())
         else {
-            return Outcome::NotFound;
+            return Answer::Unknown;
         };
 
         let fetches = doc
@@ -93,7 +95,7 @@ impl OpenLibrary {
             .map(|p| self.author_name(p));
         let authors = join_all(fetches).await.into_iter().flatten().collect();
 
-        Outcome::Found(Candidate {
+        Answer::Known(Candidate {
             source: Source::OpenLibrary,
             title: title.to_string(),
             authors,
@@ -114,15 +116,36 @@ impl OpenLibrary {
         })
     }
 
-    async fn author_name(&self, path: String) -> Option<String> {
-        let url = self.base.join(&path).ok()?;
-        match self.http.get_json::<AuthorDoc>(url).await {
-            Fetched::Body(a) => a
-                .name
-                .map(|n| n.trim().to_string())
-                .filter(|n| !n.is_empty()),
-            _ => None,
+    async fn book(&self, isbn13: &str) -> Answer<EditionDoc> {
+        if let Some(doc) = self.books.get(isbn13, self.clock.now()) {
+            return Answer::Known(doc);
         }
+        let Ok(url) = self.base.join(&format!("isbn/{isbn13}.json")) else {
+            return Answer::Unavailable;
+        };
+        let answer = self.http.get_json::<EditionDoc>(url).await;
+        if let Answer::Known(doc) = &answer {
+            let now = self.clock.now();
+            self.books.put(isbn13, doc.clone(), MAX_HOLD, now);
+        }
+        answer
+    }
+
+    async fn author_name(&self, path: String) -> Option<String> {
+        if let Some(name) = self.names.get(&path, self.clock.now()) {
+            return Some(name);
+        }
+        let url = self.base.join(&path).ok()?;
+        let Answer::Known(author) = self.http.get_json::<AuthorDoc>(url).await else {
+            return None;
+        };
+        let name = author.name?.trim().to_string();
+        if name.is_empty() {
+            return None;
+        }
+        let now = self.clock.now();
+        self.names.put(&path, name.clone(), MAX_HOLD, now);
+        Some(name)
     }
 }
 
@@ -134,28 +157,9 @@ fn author_path(key: &str) -> Option<String> {
         .then(|| format!("authors/OL{id}A.json"))
 }
 
-/// The first run of exactly four digits, as a year.
-fn first_year(s: &str) -> Option<i32> {
-    s.split(|c: char| !c.is_ascii_digit())
-        .find(|run| run.len() == 4)
-        .and_then(|run| run.parse().ok())
-        .filter(|y| (1..=9999).contains(y))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn year_is_the_first_four_digit_run() {
-        assert_eq!(first_year("October 1, 1988"), Some(1988));
-        assert_eq!(first_year("20 Luglio 2026"), Some(2026));
-        assert_eq!(first_year("1999-05-01"), Some(1999));
-        assert_eq!(first_year("c1850"), Some(1850));
-        assert_eq!(first_year("12345"), None);
-        assert_eq!(first_year("May"), None);
-        assert_eq!(first_year("0000"), None);
-    }
 
     #[test]
     fn only_plain_author_keys_are_fetched() {

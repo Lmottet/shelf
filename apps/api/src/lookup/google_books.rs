@@ -1,5 +1,5 @@
 //! Google Books: `GET volumes?q=isbn:{isbn}&key=...`. Hits are never saved by
-//! lookup; see [`super::TransientCache`].
+//! lookup, only held until the User confirms.
 
 use std::time::Duration;
 
@@ -7,10 +7,7 @@ use secrecy::ExposeSecret;
 use serde::Deserialize;
 use url::Url;
 
-use super::{
-    Candidate, Outcome,
-    outbound::{Fetched, Outbound},
-};
+use super::{Answer, Candidate, MAX_AUTHORS, first_year, outbound::Outbound};
 use crate::{
     config::Config,
     editions::{Format, Source},
@@ -63,8 +60,6 @@ struct ImageLinks {
     small_thumbnail: Option<String>,
 }
 
-const MAX_AUTHORS: usize = 3;
-
 impl GoogleBooks {
     pub fn new(config: &Config) -> Self {
         let base = config.google_books_base_url.clone();
@@ -82,28 +77,28 @@ impl GoogleBooks {
 
     /// A hit carries how long Google lets it be held (zero when the response
     /// had no usable `Cache-Control: max-age`).
-    pub async fn find(&self, isbn13: &str) -> Outcome {
+    pub async fn find(&self, isbn13: &str) -> Answer<(Candidate, Duration)> {
         let Ok(mut url) = self.base.join("volumes") else {
-            return Outcome::Unavailable;
+            return Answer::Unavailable;
         };
         url.query_pairs_mut()
             .append_pair("q", &format!("isbn:{isbn13}"))
             .append_pair("maxResults", "5")
             .append_pair("key", &self.key);
         match self.http.get_json_cached::<Volumes>(url).await {
-            Fetched::Body((volumes, max_age)) => {
+            Answer::Known((volumes, max_age)) => {
                 let found = volumes
                     .items
                     .into_iter()
                     .filter_map(|v| v.info)
                     .find_map(|info| candidate(isbn13, info));
                 match found {
-                    Some(c) => Outcome::FoundTransient(c, max_age.unwrap_or(Duration::ZERO)),
-                    None => Outcome::NotFound,
+                    Some(c) => Answer::Known((c, max_age.unwrap_or(Duration::ZERO))),
+                    None => Answer::Unknown,
                 }
             }
-            Fetched::NotFound => Outcome::NotFound,
-            Fetched::Failed => Outcome::Unavailable,
+            Answer::Unknown => Answer::Unknown,
+            Answer::Unavailable => Answer::Unavailable,
         }
     }
 }
@@ -137,7 +132,7 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
             .image_links
             .and_then(|l| l.thumbnail.or(l.small_thumbnail))
             .and_then(|u| https_cover(&u)),
-        publication_year: info.published_date.as_deref().and_then(year),
+        publication_year: info.published_date.as_deref().and_then(first_year),
         language: info.language.as_deref().and_then(iso639_3),
         format: Format::Physical,
     })
@@ -156,13 +151,6 @@ fn https_cover(raw: &str) -> Option<String> {
     }
     url.set_scheme("https").ok()?;
     Some(url.into())
-}
-
-fn year(s: &str) -> Option<i32> {
-    s.split(|c: char| !c.is_ascii_digit())
-        .find(|run| run.len() == 4)
-        .and_then(|run| run.parse().ok())
-        .filter(|y| (1..=9999).contains(y))
 }
 
 /// Google reports two-letter codes; Editions keep three-letter ones. Unknown

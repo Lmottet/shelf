@@ -776,3 +776,25 @@ async fn a_burst_of_scans_makes_progress_and_does_not_block_the_next_one(pool: P
     let (status, next) = lookup(&app, Some(&ann), &nth_isbn(500)).await;
     assert_eq!((status, &next["status"]), (200, &json!("found")), "{next}");
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool: PgPool) {
+    let u = users(pool).await;
+    Mock::given(method("GET"))
+        .and(path("/openlibrary/authors/OL34184A.json"))
+        .respond_with(json_response(AUTHOR_FIXTURE).set_delay(Duration::from_secs(3)))
+        .up_to_n_times(1)
+        .mount(&u.app.mock)
+        .await;
+    mount_fox(&u.app).await;
+
+    // The book is found, but its author is too slow: no half-filled Edition.
+    let (_, body) = lookup(&u.app, Some(&u.ann), FOX).await;
+    assert_eq!(body["status"], "unavailable");
+    let asked = requests_to(&u.app, "/openlibrary/isbn").await;
+
+    let (_, body) = lookup(&u.app, Some(&u.ann), FOX).await;
+    assert_eq!(body["status"], "found", "{body}");
+    assert_eq!(body["edition"]["authors"], json!(["Roald Dahl"]));
+    assert_eq!(requests_to(&u.app, "/openlibrary/isbn").await, asked);
+}
