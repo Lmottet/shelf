@@ -8,8 +8,8 @@ import type { Outcome } from './outcome';
 
 /**
  * A change to one of your Readings. Absent fields stay; `null` clears a
- * date. Clearing `finished_on` puts the Reading back in progress and drops
- * its outcome.
+ * date. Clearing `finished_on` drops a `finished` outcome (back in progress)
+ * but keeps an `abandoned` one; send `outcome: null` too to resume it.
  */
 export interface UpdateReading {
   /** @nullable */
