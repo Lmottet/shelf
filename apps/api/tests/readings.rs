@@ -277,6 +277,7 @@ async fn invalid_readings_are_rejected(pool: PgPool) {
         json!({ "finished_on": "2026-1-5" }),
         json!({ "started_on": "2026-02-01", "finished_on": "2026-01-01" }),
         json!({ "outcome": "finished" }),
+        json!({ "started_on": "2026-01-01", "outcome": "abandoned" }),
         json!({ "finished_on": "2026-01-01", "outcome": "lost" }),
     ] {
         let (status, _) = log(&u, Some(&u.ann), &item, bad.clone()).await;
@@ -401,28 +402,7 @@ async fn a_user_edits_a_reading_to_finish_or_abandon_it(pool: PgPool) {
     assert_eq!(got["outcome"], "abandoned");
     expect_status(&u, &u.ann, &item, "abandoned").await;
 
-    // Clearing the finish date of an abandoned Reading keeps it abandoned (DNF needs no date).
-    let (_, got) = edit(&u, Some(&u.ann), &item, id, json!({ "finished_on": null })).await;
-    assert_eq!(
-        (got["finished_on"].clone(), got["outcome"].clone()),
-        (json!(null), json!("abandoned"))
-    );
-    expect_status(&u, &u.ann, &item, "abandoned").await;
-
-    // Clearing the outcome too puts it back in progress.
-    let (_, got) = edit(&u, Some(&u.ann), &item, id, json!({ "outcome": null })).await;
-    assert_eq!(got["outcome"], json!(null));
-    expect_status(&u, &u.ann, &item, "reading").await;
-
-    // Clearing the finish date of a finished Reading drops the outcome.
-    edit(
-        &u,
-        Some(&u.ann),
-        &item,
-        id,
-        json!({ "finished_on": "2026-02-01" }),
-    )
-    .await;
+    // Clearing the finish date puts it back in progress and drops the outcome.
     let (_, got) = edit(&u, Some(&u.ann), &item, id, json!({ "finished_on": null })).await;
     assert_eq!(
         (got["finished_on"].clone(), got["outcome"].clone()),
@@ -446,7 +426,7 @@ async fn invalid_reading_edits_are_rejected(pool: PgPool) {
     for bad in [
         json!({ "started_on": "nope" }),
         json!({ "finished_on": "2026-01-01" }),
-        json!({ "outcome": "finished" }),
+        json!({ "outcome": "abandoned" }),
         json!({ "outcome": null, "finished_on": "2026-01-10", "started_on": "2026-02-01" }),
     ] {
         let (status, _) = edit(&u, Some(&u.ann), &item, id, bad.clone()).await;
@@ -538,29 +518,4 @@ async fn viewers_see_reading_status_but_never_notes_or_readings(pool: PgPool) {
         !text.contains("2026-01-05"),
         "viewers get the status, not the Readings: {text}"
     );
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn an_abandoned_reading_needs_no_finish_date(pool: PgPool) {
-    let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
-    let (status, r) = log(&u, Some(&u.ann), &item, json!({ "outcome": "abandoned" })).await;
-    assert_eq!(status, 201, "{r}");
-    assert_eq!(r["finished_on"], json!(null));
-    assert_eq!(r["outcome"], "abandoned");
-    expect_status(&u, &u.ann, &item, "abandoned").await;
-
-    let (status, r) = log(
-        &u,
-        Some(&u.ann),
-        &item,
-        json!({ "started_on": "2026-04-01", "outcome": "abandoned" }),
-    )
-    .await;
-    assert_eq!(status, 201, "{r}");
-    expect_status(&u, &u.ann, &item, "abandoned").await;
-
-    // A finished outcome still needs a finish date.
-    let (status, _) = log(&u, Some(&u.ann), &item, json!({ "outcome": "finished" })).await;
-    assert_eq!(status, 422);
 }
