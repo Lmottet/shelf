@@ -1,12 +1,20 @@
+#![allow(dead_code)] // shared by several test files; each uses a subset
+
 use axum::{Router, body::Body, http::Request, response::Response};
 use http_body_util::BodyExt;
 use shelf_api::{router::build_router, state::AppState};
 use tower::ServiceExt;
 
-pub const TEST_SHA: &str = "abc123def456";
+mod app;
+pub use app::{TEST_SHA, TestApp, test_config, unreachable_pool};
 
+/// Router with no usable database, for DB-free routes like `/healthz`.
 pub fn app() -> Router {
-    build_router(AppState::new(TEST_SHA.to_string()))
+    build_router(AppState::new(
+        TEST_SHA.to_string(),
+        unreachable_pool(),
+        shelf_api::clock::Clock::real(),
+    ))
 }
 
 pub async fn send(app: Router, req: Request<Body>) -> Response {

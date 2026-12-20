@@ -1,8 +1,11 @@
 use std::{net::SocketAddr, time::Duration};
 
 use anyhow::Context;
+use secrecy::ExposeSecret;
 use shelf_api::{
+    clock::Clock,
     config::{Config, LogFormat},
+    db,
     router::build_router,
     state::AppState,
 };
@@ -19,7 +22,8 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::from_env()?;
     init_tracing(config.log_format);
 
-    let app = build_router(AppState::new(config.git_sha.clone()));
+    let db = db::connect_lazy(config.database_url.expose_secret())?;
+    let app = build_router(AppState::new(config.git_sha.clone(), db, Clock::real()));
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
     let listener = TcpListener::bind(addr)
         .await
