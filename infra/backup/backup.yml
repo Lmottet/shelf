@@ -26,13 +26,24 @@ jobs:
       MAX_BYTES: 52428800 # 50 MB guard on the plaintext dump
     steps:
       # pg_dump must be at least Neon's major (18); the runner's default is older.
-      - name: Install PostgreSQL 18 client and age
+      - name: Install PostgreSQL 18 client
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-client-18 age
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+
+      # Ubuntu packages an old age that cannot read post-quantum (age1pq1...) recipients,
+      # so fetch a pinned release and check its hash.
+      - name: Install age 1.4.0
+        run: |
+          set -euo pipefail
+          curl -fsSL -o age.tgz https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tgz" | sha256sum -c -
+          sudo tar -xzf age.tgz -C /usr/local/bin --strip-components=1 age/age
+          rm age.tgz
+          age --version
 
       - name: Dump
         env:
