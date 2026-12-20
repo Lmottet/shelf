@@ -6,6 +6,10 @@
  */
 
 export * from './health';
+export * from './invitation';
+export * from './invitationStatus';
 export * from './me';
+export * from './newInvitation';
 export * from './problem';
 export * from './role';
+export * from './updateMe';

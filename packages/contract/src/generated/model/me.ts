@@ -13,6 +13,11 @@ export interface Me {
      */
   display_name?: string | null;
   email: string;
+  /**
+     * The name on the Google account, offered as the display-name choice.
+     * @nullable
+     */
+  google_name?: string | null;
   id: string;
   role: Role;
 }
