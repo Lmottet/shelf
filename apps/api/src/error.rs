@@ -49,7 +49,12 @@ struct Problem<'a> {
     request_id: String,
 }
 
-pub(crate) fn problem_response(status: StatusCode, code: &str, title: &str, detail: &str) -> Response {
+pub(crate) fn problem_response(
+    status: StatusCode,
+    code: &str,
+    title: &str,
+    detail: &str,
+) -> Response {
     let body = Problem {
         type_: format!("urn:shelf:problem:{code}"),
         title,
@@ -88,9 +93,12 @@ pub(crate) fn problem_for_status(status: StatusCode) -> Response {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match &self {
-            ApiError::Validation(d) => {
-                problem_response(StatusCode::UNPROCESSABLE_ENTITY, "validation", "Validation failed", d)
-            }
+            ApiError::Validation(d) => problem_response(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "validation",
+                "Validation failed",
+                d,
+            ),
             ApiError::Unauthenticated => problem_response(
                 StatusCode::UNAUTHORIZED,
                 "unauthenticated",
@@ -104,7 +112,9 @@ impl IntoResponse for ApiError {
                 "You are not allowed to do this.",
             ),
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
-            ApiError::Conflict(d) => problem_response(StatusCode::CONFLICT, "conflict", "Conflict", d),
+            ApiError::Conflict(d) => {
+                problem_response(StatusCode::CONFLICT, "conflict", "Conflict", d)
+            }
             ApiError::Upstream(_) => {
                 tracing::error!(error = %self, "upstream failure");
                 problem_response(

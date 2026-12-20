@@ -38,6 +38,9 @@ pub fn app_with_test_routes(limits: Limits) -> Router {
                 "done"
             }),
         )
-        .route("/echo", post(|body: axum::body::Bytes| async move { body.len().to_string() }));
+        .route(
+            "/echo",
+            post(|body: axum::body::Bytes| async move { body.len().to_string() }),
+        );
     apply_middleware(routes, limits)
 }

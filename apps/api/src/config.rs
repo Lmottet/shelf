@@ -1,0 +1,320 @@
+//! Typed, env-only configuration built once at startup.
+//!
+//! Every missing or invalid variable is collected and reported together, so a
+//! bad deploy names all the problems in one go.
+
+use std::fmt;
+
+use secrecy::SecretString;
+use url::Url;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogFormat {
+    Json,
+    Pretty,
+}
+
+#[derive(Debug)]
+pub struct Config {
+    pub database_url: SecretString,
+    pub public_api_url: Url,
+    pub web_origin: Url,
+    pub google_client_id: String,
+    pub google_client_secret: SecretString,
+    pub google_mobile_aud: String,
+    pub google_books_api_key: SecretString,
+    pub open_library_contact_email: String,
+    pub admin_emails: Vec<String>,
+    pub open_library_base_url: Url,
+    pub google_books_base_url: Url,
+    pub google_jwks_url: Url,
+    pub google_token_url: Url,
+    pub port: u16,
+    pub log_format: LogFormat,
+    pub git_sha: String,
+}
+
+/// Every problem found, one entry per variable.
+#[derive(Debug)]
+pub struct ConfigError(pub Vec<String>);
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "invalid configuration:")?;
+        for p in &self.0 {
+            writeln!(f, "  - {p}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+struct Reader<'a> {
+    lookup: &'a dyn Fn(&str) -> Option<String>,
+    problems: Vec<String>,
+}
+
+impl Reader<'_> {
+    fn raw(&self, name: &str) -> Option<String> {
+        (self.lookup)(name)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    }
+
+    fn required(&mut self, name: &str) -> String {
+        self.raw(name).unwrap_or_else(|| {
+            self.problems.push(format!("{name} is missing"));
+            String::new()
+        })
+    }
+
+    fn url(&mut self, name: &str, default: Option<&str>, schemes: &[&str]) -> Url {
+        let value = match self.raw(name) {
+            Some(v) => v,
+            None => match default {
+                Some(d) => d.to_string(),
+                None => {
+                    self.problems.push(format!("{name} is missing"));
+                    return placeholder_url();
+                }
+            },
+        };
+        match Url::parse(&value) {
+            Ok(u) if schemes.contains(&u.scheme()) && u.host_str().is_some() => u,
+            Ok(_) => {
+                self.problems.push(format!(
+                    "{name} must be a URL with scheme {}",
+                    schemes.join(" or ")
+                ));
+                placeholder_url()
+            }
+            Err(e) => {
+                self.problems
+                    .push(format!("{name} is not a valid URL ({e})"));
+                placeholder_url()
+            }
+        }
+    }
+}
+
+fn placeholder_url() -> Url {
+    Url::parse("http://invalid.invalid").expect("static URL")
+}
+
+fn looks_like_email(s: &str) -> bool {
+    match s.split_once('@') {
+        Some((local, domain)) => {
+            !local.is_empty() && domain.contains('.') && !s.contains(char::is_whitespace)
+        }
+        None => false,
+    }
+}
+
+impl Config {
+    /// Build from the process environment.
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from_lookup(&|name| std::env::var(name).ok())
+    }
+
+    /// Build from any variable source (tests pass a map instead of the real env).
+    pub fn from_lookup(lookup: &dyn Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let mut r = Reader {
+            lookup,
+            problems: Vec::new(),
+        };
+
+        let database_url = r.url("DATABASE_URL", None, &["postgres", "postgresql"]);
+        let public_api_url = r.url("PUBLIC_API_URL", None, &["http", "https"]);
+        let web_origin = r.url("WEB_ORIGIN", None, &["http", "https"]);
+        if web_origin.path() != "/" || web_origin.query().is_some() {
+            r.problems
+                .push("WEB_ORIGIN must be an origin without a path or query".into());
+        }
+        let google_client_id = r.required("GOOGLE_CLIENT_ID");
+        let google_client_secret = r.required("GOOGLE_CLIENT_SECRET");
+        let google_mobile_aud = r.required("GOOGLE_MOBILE_AUD");
+        let google_books_api_key = r.required("GOOGLE_BOOKS_API_KEY");
+        let open_library_contact_email = r.required("OPEN_LIBRARY_CONTACT_EMAIL");
+        if !open_library_contact_email.is_empty() && !looks_like_email(&open_library_contact_email)
+        {
+            r.problems
+                .push("OPEN_LIBRARY_CONTACT_EMAIL must be an email address".into());
+        }
+
+        let admin_raw = r.required("ADMIN_EMAILS");
+        let admin_emails: Vec<String> = admin_raw
+            .split(',')
+            .map(|e| e.trim().to_lowercase())
+            .filter(|e| !e.is_empty())
+            .collect();
+        if !admin_raw.is_empty() {
+            if admin_emails.iter().any(|e| !looks_like_email(e)) {
+                r.problems
+                    .push("ADMIN_EMAILS must be a comma-separated list of email addresses".into());
+            } else if admin_emails.len() > 2 {
+                r.problems
+                    .push("ADMIN_EMAILS may list at most two addresses".into());
+            }
+        }
+
+        let open_library_base_url = r.url(
+            "OPEN_LIBRARY_BASE_URL",
+            Some("https://openlibrary.org"),
+            &["http", "https"],
+        );
+        let google_books_base_url = r.url(
+            "GOOGLE_BOOKS_BASE_URL",
+            Some("https://www.googleapis.com/books/v1"),
+            &["http", "https"],
+        );
+        let google_jwks_url = r.url(
+            "GOOGLE_JWKS_URL",
+            Some("https://www.googleapis.com/oauth2/v3/certs"),
+            &["http", "https"],
+        );
+        let google_token_url = r.url(
+            "GOOGLE_TOKEN_URL",
+            Some("https://oauth2.googleapis.com/token"),
+            &["http", "https"],
+        );
+
+        let port = match r.raw("PORT") {
+            None => 8080,
+            Some(v) => v.parse::<u16>().unwrap_or_else(|_| {
+                r.problems
+                    .push("PORT must be a number between 0 and 65535".into());
+                0
+            }),
+        };
+        let log_format = match r.raw("LOG_FORMAT").as_deref() {
+            None | Some("json") => LogFormat::Json,
+            Some("pretty") => LogFormat::Pretty,
+            Some(_) => {
+                r.problems
+                    .push("LOG_FORMAT must be \"json\" or \"pretty\"".into());
+                LogFormat::Json
+            }
+        };
+        let git_sha = r.raw("GIT_SHA").unwrap_or_else(|| "dev".to_string());
+
+        if !r.problems.is_empty() {
+            return Err(ConfigError(r.problems));
+        }
+        Ok(Config {
+            database_url: SecretString::from(database_url.to_string()),
+            public_api_url,
+            web_origin,
+            google_client_id,
+            google_client_secret: SecretString::from(google_client_secret),
+            google_mobile_aud,
+            google_books_api_key: SecretString::from(google_books_api_key),
+            open_library_contact_email,
+            admin_emails,
+            open_library_base_url,
+            google_books_base_url,
+            google_jwks_url,
+            google_token_url,
+            port,
+            log_format,
+            git_sha,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use secrecy::ExposeSecret;
+
+    use super::*;
+
+    fn valid() -> HashMap<&'static str, &'static str> {
+        HashMap::from([
+            ("DATABASE_URL", "postgres://u:hunter2@localhost:5432/shelf"),
+            ("PUBLIC_API_URL", "http://localhost:8080"),
+            ("WEB_ORIGIN", "http://localhost:5173"),
+            ("GOOGLE_CLIENT_ID", "client-id"),
+            ("GOOGLE_CLIENT_SECRET", "s3cr3t-value"),
+            ("GOOGLE_MOBILE_AUD", "web-client-id"),
+            ("GOOGLE_BOOKS_API_KEY", "books-key"),
+            ("OPEN_LIBRARY_CONTACT_EMAIL", "me@example.com"),
+            ("ADMIN_EMAILS", "A@example.com, b@example.com"),
+        ])
+    }
+
+    fn load(vars: &HashMap<&str, &str>) -> Result<Config, ConfigError> {
+        Config::from_lookup(&|n| vars.get(n).map(|v| v.to_string()))
+    }
+
+    fn problems(vars: &HashMap<&str, &str>) -> String {
+        load(vars).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn valid_config_loads_with_defaults() {
+        let c = load(&valid()).unwrap();
+        assert_eq!(c.port, 8080);
+        assert_eq!(c.log_format, LogFormat::Json);
+        assert_eq!(c.git_sha, "dev");
+        assert_eq!(c.admin_emails, ["a@example.com", "b@example.com"]);
+        assert_eq!(c.open_library_base_url.as_str(), "https://openlibrary.org/");
+        assert_eq!(c.google_client_secret.expose_secret(), "s3cr3t-value");
+    }
+
+    #[test]
+    fn empty_environment_names_every_required_variable() {
+        let msg = problems(&HashMap::new());
+        for name in [
+            "DATABASE_URL",
+            "PUBLIC_API_URL",
+            "WEB_ORIGIN",
+            "GOOGLE_CLIENT_ID",
+            "GOOGLE_CLIENT_SECRET",
+            "GOOGLE_MOBILE_AUD",
+            "GOOGLE_BOOKS_API_KEY",
+            "OPEN_LIBRARY_CONTACT_EMAIL",
+            "ADMIN_EMAILS",
+        ] {
+            assert!(msg.contains(name), "{name} not named in:\n{msg}");
+        }
+    }
+
+    #[test]
+    fn all_invalid_values_are_reported_together() {
+        let mut v = valid();
+        v.insert("DATABASE_URL", "mysql://x/y");
+        v.insert("WEB_ORIGIN", "http://localhost:5173/app");
+        v.insert("ADMIN_EMAILS", "a@example.com,b@example.com,c@example.com");
+        v.insert("PORT", "eighty");
+        v.insert("LOG_FORMAT", "xml");
+        v.insert("GOOGLE_JWKS_URL", "not a url");
+        let msg = problems(&v);
+        for name in [
+            "DATABASE_URL",
+            "WEB_ORIGIN",
+            "ADMIN_EMAILS",
+            "PORT",
+            "LOG_FORMAT",
+            "GOOGLE_JWKS_URL",
+        ] {
+            assert!(msg.contains(name), "{name} not named in:\n{msg}");
+        }
+    }
+
+    #[test]
+    fn blank_values_count_as_missing() {
+        let mut v = valid();
+        v.insert("GOOGLE_CLIENT_ID", "   ");
+        assert!(problems(&v).contains("GOOGLE_CLIENT_ID is missing"));
+    }
+
+    #[test]
+    fn debug_output_never_contains_secrets() {
+        let dbg = format!("{:?}", load(&valid()).unwrap());
+        for secret in ["hunter2", "s3cr3t-value", "books-key"] {
+            assert!(!dbg.contains(secret), "{secret} leaked in Debug output");
+        }
+    }
+}

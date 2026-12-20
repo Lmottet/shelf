@@ -20,7 +20,8 @@ const REQUEST_ID_HEADER: &str = "x-request-id";
 fn is_acceptable_id(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 64
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 /// Generate or propagate `x-request-id`, make it available to error bodies
@@ -35,7 +36,8 @@ pub async fn request_id(req: Request, next: Next) -> Response {
         .unwrap_or_else(|| uuid::Uuid::now_v7().to_string());
     let mut res = REQUEST_ID.scope(id.clone(), next.run(req)).await;
     if let Ok(v) = HeaderValue::from_str(&id) {
-        res.headers_mut().insert(HeaderName::from_static(REQUEST_ID_HEADER), v);
+        res.headers_mut()
+            .insert(HeaderName::from_static(REQUEST_ID_HEADER), v);
     }
     res
 }
@@ -80,7 +82,10 @@ pub async fn log_requests(req: Request, next: Next) -> Response {
 
 /// Map a panic in any inner layer or handler to the generic 500.
 pub async fn catch_panic(req: Request, next: Next) -> Response {
-    match std::panic::AssertUnwindSafe(next.run(req)).catch_unwind().await {
+    match std::panic::AssertUnwindSafe(next.run(req))
+        .catch_unwind()
+        .await
+    {
         Ok(res) => res,
         Err(payload) => {
             let msg = payload
@@ -107,7 +112,10 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
         ),
         ("strict-transport-security", "max-age=31536000"),
     ] {
-        h.insert(HeaderName::from_static(name), HeaderValue::from_static(value));
+        h.insert(
+            HeaderName::from_static(name),
+            HeaderValue::from_static(value),
+        );
     }
     h.entry(header::CACHE_CONTROL)
         .or_insert(HeaderValue::from_static("no-store"));
