@@ -12,4 +12,5 @@ export const ReadingStatus = {
   not_started: 'not_started',
   reading: 'reading',
   finished: 'finished',
+  abandoned: 'abandoned',
 } as const;
