@@ -1074,7 +1074,8 @@
         "tags": [
           "items"
         ],
-        "summary": "List your Library Items, oldest first, with your notes.",
+        "summary": "List your Library Items.",
+        "description": "Oldest first, with your private notes, which no one else ever receives.",
         "operationId": "list_own",
         "responses": {
           "200": {

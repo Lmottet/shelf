@@ -966,7 +966,8 @@ export const getListOwnUrl = () => {
 }
 
 /**
- * @summary List your Library Items, oldest first, with your notes.
+ * Oldest first, with your private notes, which no one else ever receives.
+ * @summary List your Library Items.
  */
 export const listOwn = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnResponse> => {
 
