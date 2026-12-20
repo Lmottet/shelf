@@ -42,6 +42,7 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 ## Auth
 
 - Cookie `shelf_session` (web) or `Authorization: Bearer` (mobile) carry the same opaque Session token; only its SHA-256 lives in `sessions`. A bearer header wins over the cookie. Session expiry uses `Clock`, never system time.
+- `POST /auth/google/mobile` (in the contract) takes `{id_token, nonce?}` and returns `{token, expires_at}` for a `mobile` Session. It uses the same `google::verify_id_token` as the web callback (jsonwebtoken + cached JWKS, not `openidconnect`; see `infra/SETUP.md`) with audience `[GOOGLE_MOBILE_AUD]`. All refusals are one 401 after the ~300 ms floor. It is the only unsafe route exempt from the Origin check besides bearer calls.
 - Put the auth extractor first in every handler: `middleware::require_auth_extractor` turns any matched route that ran without `Public`/`AuthUser`/`AdminUser` into a 500. Routes outside the contract go in `router::OUTSIDE_CONTRACT` so the every-route test sees them.
 - Unsafe methods need the web `Origin` unless bearer-authenticated. `/auth/*` has a per-IP limiter (rightmost `X-Forwarded-For`).
 - Tests: `TestApp::new` uses a generous auth limiter, `TestApp::strict` the real one. `FakeGoogle` (tests/support/google.rs) signs ID tokens with a throwaway RSA key kept in `tests/support/` (not a secret) and plays JWKS and the token endpoint, PKCE check included. `bearer_for` builds a User plus bearer Session directly.
