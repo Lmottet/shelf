@@ -182,8 +182,7 @@ pub async fn require_auth_extractor(mut req: Request, next: Next) -> Response {
 }
 
 /// CSRF: an unsafe method must carry the web `Origin`, unless it authenticates
-/// with a bearer token (no ambient credentials) or is the mobile ID-token
-/// exchange (no cookie is involved, so there is nothing to forge).
+/// with a bearer token (no ambient credentials, so there is nothing to forge).
 pub async fn csrf_origin(State(state): State<AppState>, req: Request, next: Next) -> Response {
     use axum::http::Method;
     let safe = matches!(
@@ -195,7 +194,7 @@ pub async fn csrf_origin(State(state): State<AppState>, req: Request, next: Next
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("Bearer "));
-    let exempt = bearer || req.uri().path() == "/auth/google/mobile";
+    let exempt = bearer;
     if !safe && !exempt {
         let expected = state.config.web_origin.origin().ascii_serialization();
         let ok = req

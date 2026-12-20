@@ -5,16 +5,15 @@ use std::time::{Duration, Instant};
 
 use axum::{
     Json,
-    body::Bytes,
     extract::{RawQuery, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
-use time::{Duration as TimeDuration, OffsetDateTime};
+use time::Duration as TimeDuration;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -28,7 +27,7 @@ use super::{
 };
 use crate::{error::ApiError, openapi::Problem, state::AppState};
 
-/// Failures of the mobile and callback endpoints take at least this long.
+/// Failures of the callback (and later the mobile exchange, #10) take at least this long.
 const FAILURE_FLOOR: Duration = Duration::from_millis(300);
 const ATTEMPT_TTL_MINUTES: i64 = 10;
 const GOOGLE_AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -222,76 +221,6 @@ async fn callback_inner(
 
 async fn sleep_until_floor(started: Instant) {
     tokio::time::sleep_until((started + FAILURE_FLOOR).into()).await;
-}
-
-// ---- mobile -----------------------------------------------------------------
-
-#[derive(Deserialize, ToSchema)]
-pub struct MobileLoginRequest {
-    /// The Google ID token the app obtained natively.
-    id_token: String,
-    /// Nonce the app put into the Google request, if it did; checked when given.
-    nonce: Option<String>,
-}
-
-#[derive(Serialize, ToSchema)]
-pub struct MobileLoginResponse {
-    /// Opaque bearer token; send as `Authorization: Bearer <token>`.
-    token: String,
-    /// Absolute expiry (RFC 3339 UTC); the token also expires after 30 idle days.
-    #[serde(with = "time::serde::rfc3339")]
-    expires_at: OffsetDateTime,
-}
-
-/// Exchange a Google ID token for a bearer token.
-///
-/// Verifies signature, issuer, audience (the web client ID), expiry and a
-/// verified email. Every failure returns the same 401 after about 300 ms.
-#[utoipa::path(
-    post,
-    path = "/auth/google/mobile",
-    tag = "auth",
-    request_body(content = MobileLoginRequest, content_type = "application/json"),
-    responses(
-        (status = 200, description = "Signed in; the bearer token", body = MobileLoginResponse),
-        (status = 401, description = "Sign-in refused (deliberately indistinguishable causes)", body = Problem, content_type = "application/problem+json"),
-        (status = 429, description = "Too many attempts from this IP", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub async fn mobile_login(
-    _: Public,
-    State(state): State<AppState>,
-    body: Bytes,
-) -> Result<Json<MobileLoginResponse>, ApiError> {
-    let started = Instant::now();
-    let outcome = mobile_inner(&state, &body).await;
-    match outcome {
-        Ok(s) => Ok(Json(MobileLoginResponse {
-            token: s.token,
-            expires_at: s.expires_at,
-        })),
-        Err(SignInError::Refused(reason)) => {
-            tracing::warn!(reason = reason.as_str(), "mobile sign-in refused");
-            sleep_until_floor(started).await;
-            Err(ApiError::Unauthenticated)
-        }
-        Err(SignInError::Internal(e)) => Err(e),
-    }
-}
-
-async fn mobile_inner(state: &AppState, body: &[u8]) -> Result<sessions::NewSession, SignInError> {
-    let req: MobileLoginRequest =
-        serde_json::from_slice(body).map_err(|_| SignInError::Refused(Refusal::BadRequest))?;
-    let identity = google::verify_id_token(
-        state,
-        &req.id_token,
-        &[state.config.google_mobile_aud.as_str()],
-        req.nonce.as_deref(),
-    )
-    .await
-    .map_err(SignInError::Refused)?;
-    sign_in(state, &identity, Kind::Mobile).await
 }
 
 // ---- session ----------------------------------------------------------------
