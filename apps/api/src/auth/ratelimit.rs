@@ -31,6 +31,11 @@ impl RateLimiter {
         Self::new(10, Duration::from_secs(6))
     }
 
+    /// 30 lookups of burst, then one every 2 s (30 per minute) per User.
+    pub fn lookup_default() -> Self {
+        Self::new(30, Duration::from_secs(2))
+    }
+
     /// `Ok` and spend a token, or `Err(retry_after)`.
     pub fn check(&self, key: &str) -> Result<(), Duration> {
         let now = Instant::now();

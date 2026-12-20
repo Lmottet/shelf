@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO isbn_lookup_miss (isbn13, missed_at) VALUES ($1, $2)\n                 ON CONFLICT (isbn13) DO UPDATE SET missed_at = EXCLUDED.missed_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d70ed892a48e8d66570dad810607337d5918cee8be65434f4807c64bc92e8cdb"
+}
