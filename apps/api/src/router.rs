@@ -136,6 +136,12 @@ pub(crate) fn routes(doc: utoipa::openapi::OpenApi) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::users::logout_all))
         .routes(routes!(crate::users::list_sessions))
         .routes(routes!(crate::users::revoke_session))
+        .routes(routes!(
+            crate::libraries::get_own,
+            crate::libraries::update_own
+        ))
+        .routes(routes!(crate::libraries::directory))
+        .routes(routes!(crate::libraries::view))
         .routes(routes!(auth::routes::google_mobile))
         .route("/auth/google/start", get(auth::routes::google_start))
         .route("/auth/google/callback", get(auth::routes::google_callback))

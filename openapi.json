@@ -456,6 +456,131 @@
         ]
       }
     },
+    "/libraries": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "List the visible Libraries.",
+        "description": "Every Library whose owner made it visible, yours included when it is.\nPrivate Libraries never appear.",
+        "operationId": "directory",
+        "responses": {
+          "200": {
+            "description": "Visible Libraries, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Library"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/libraries/{id}": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "View a Library.",
+        "description": "Read-only, never with notes. Another User's private Library, for Admins\ntoo, answers 404 exactly like a Library that does not exist.",
+        "operationId": "view",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Library and its items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Library, or it is private and not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -555,6 +680,124 @@
           },
           "422": {
             "description": "Empty, too long or containing control characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Get your own Library.",
+        "description": "Created at first login, private until you change it.",
+        "operationId": "get_own",
+        "responses": {
+          "200": {
+            "description": "Your Library",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Make your Library private or visible.",
+        "description": "Visible means every logged-in User can browse it; private means only you.",
+        "operationId": "update_own",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLibrary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Your Library with its new visibility",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown visibility",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -771,6 +1014,69 @@
           "revoked"
         ]
       },
+      "Library": {
+        "type": "object",
+        "description": "A Library's header: who owns it and who can see it.",
+        "required": [
+          "id",
+          "owner",
+          "visibility",
+          "is_own",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_own": {
+            "type": "boolean",
+            "description": "Whether the requesting User owns this Library."
+          },
+          "owner": {
+            "$ref": "#/components/schemas/Owner"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/Visibility"
+          }
+        }
+      },
+      "LibraryItemView": {
+        "type": "object",
+        "description": "One Library Item as another User sees it: Edition metadata, ownership,\nReading status, rating and Tags, and never notes. Library Items do not\nexist yet, so only the id is defined; the Library Items ticket adds the\nrest here, and `tests/libraries.rs` asserts the shape never has notes.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "LibraryView": {
+        "type": "object",
+        "description": "A Library as seen by another User: the header and its items.",
+        "required": [
+          "library",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryItemView"
+            }
+          },
+          "library": {
+            "$ref": "#/components/schemas/Library"
+          }
+        }
+      },
       "Me": {
         "type": "object",
         "required": [
@@ -853,6 +1159,25 @@
           }
         }
       },
+      "Owner": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null until the owner has chosen one."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "RFC 9457 problem+json body returned for every error.",
@@ -929,6 +1254,17 @@
           }
         }
       },
+      "UpdateLibrary": {
+        "type": "object",
+        "required": [
+          "visibility"
+        ],
+        "properties": {
+          "visibility": {
+            "$ref": "#/components/schemas/Visibility"
+          }
+        }
+      },
       "UpdateMe": {
         "type": "object",
         "required": [
@@ -940,6 +1276,13 @@
             "description": "1 to 40 characters, unique case-insensitively among Users."
           }
         }
+      },
+      "Visibility": {
+        "type": "string",
+        "enum": [
+          "private",
+          "visible"
+        ]
       }
     },
     "securitySchemes": {
