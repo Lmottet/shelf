@@ -131,7 +131,7 @@ pub async fn session_for(app: &TestApp, google: &FakeGoogle, sub: &str, email: &
     cookie_pair(&res, "shelf_session").expect("sign-in should set a session cookie")
 }
 
-/// Insert a User directly (shortcut around the Invitation flow) and give
+/// Insert a User and their Library directly (shortcut around the Invitation flow) and give
 /// them a bearer-token Session; returns the raw token.
 pub async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str) -> String {
     let id = uuid::Uuid::now_v7();
@@ -145,6 +145,12 @@ pub async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str) -> St
     .execute(&app.db)
     .await
     .unwrap();
+    sqlx::query("INSERT INTO libraries (id, user_id, visibility, created_at) VALUES ($1, $2, 'private', now())")
+        .bind(uuid::Uuid::now_v7())
+        .bind(id)
+        .execute(&app.db)
+        .await
+        .unwrap();
     shelf_api::auth::sessions::create(&app.state, id, shelf_api::auth::sessions::Kind::Mobile)
         .await
         .unwrap()
