@@ -163,8 +163,7 @@ fn settle(
     }
     match (finished, outcome) {
         (None, Some(Outcome::Finished)) => Err(ApiError::Validation(
-            "a finished outcome needs a finished_on; without one the Reading is in progress"
-                .into(),
+            "a finished outcome needs a finished_on; without one the Reading is in progress".into(),
         )),
         (None, Some(Outcome::Abandoned)) => Ok(Some(Outcome::Abandoned)),
         (None, None) => Ok(None),

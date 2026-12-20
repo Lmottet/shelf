@@ -195,12 +195,31 @@ fn isbn10_to_13(s: &str) -> Option<String> {
     Some(format!("{body}{}", (10 - total % 10) % 10))
 }
 
+const MAX_COVER_URL_LEN: usize = 2048;
+
+/// Cover URLs are stored and rendered as-is, so only absolute https URLs of
+/// reasonable length are accepted.
+fn validate_cover_url(url: Option<&str>) -> Result<(), ApiError> {
+    let Some(url) = url else { return Ok(()) };
+    let ok = url.len() <= MAX_COVER_URL_LEN
+        && url::Url::parse(url).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some());
+    if ok {
+        Ok(())
+    } else {
+        Err(ApiError::Validation(
+            "cover_url must be an https URL of at most 2048 characters".into(),
+        ))
+    }
+}
+
 fn validate_fields(
     authors: &[String],
+    cover_url: Option<&str>,
     year: Option<i32>,
     language: Option<&str>,
     isbn13: Option<&str>,
 ) -> Result<(), ApiError> {
+    validate_cover_url(cover_url)?;
     if authors.iter().any(|a| a.trim().is_empty()) {
         return Err(ApiError::Validation("authors must not be blank".into()));
     }
@@ -266,6 +285,7 @@ pub async fn create_manual(
     }
     validate_fields(
         &input.authors,
+        input.cover_url.as_deref(),
         input.publication_year,
         input.language.as_deref(),
         input.isbn13.as_deref(),
@@ -413,6 +433,7 @@ pub async fn correct(
     }
     validate_fields(
         input.authors.as_deref().unwrap_or_default(),
+        input.cover_url.as_ref().and_then(|c| c.as_deref()),
         input.publication_year.flatten(),
         input.language.as_ref().and_then(|l| l.as_deref()),
         None,
