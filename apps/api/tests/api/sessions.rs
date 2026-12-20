@@ -170,3 +170,33 @@ async fn renaming_frees_the_old_name(pool: PgPool) {
     assert_eq!(rename(&a, "Zoe").await.status(), 200);
     assert_eq!(rename(&b, "mia").await.status(), 200);
 }
+
+// ---- last use and expiry ----------------------------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn last_use_is_recorded_at_most_once_an_hour(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let a = bearer_for(&app, "sub-a", "a@example.com", "member").await;
+    let last_used = async || sessions(&app, &a).await[0]["last_used_at"].clone();
+    let at_sign_in = last_used().await;
+
+    app.clock.advance(time::Duration::minutes(50));
+    assert_eq!(last_used().await, at_sign_in);
+    app.clock.advance(time::Duration::minutes(20));
+    assert_ne!(last_used().await, at_sign_in);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn expired_sessions_are_not_listed(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let a = bearer_for(&app, "sub-a", "a@example.com", "member").await;
+    app.clock.advance(time::Duration::days(20));
+    let idle = extra_session(&app, "a@example.com").await;
+    assert_eq!(sessions(&app, &a).await.len(), 2);
+
+    app.clock.advance(time::Duration::days(20));
+    assert_eq!(status_of(&app, &a).await, 200);
+    app.clock.advance(time::Duration::days(15)); // `idle` is 35 days unused
+    assert_eq!(sessions(&app, &a).await.len(), 1);
+    assert_eq!(status_of(&app, &idle).await, 401);
+}

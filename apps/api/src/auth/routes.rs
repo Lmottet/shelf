@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use axum::{
     body::Bytes,
     extract::{RawQuery, State},
-    http::{HeaderMap, StatusCode, header},
+    http::{HeaderMap, header},
     response::{IntoResponse, Redirect, Response},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -18,7 +18,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{
-    AuthUser, LOGIN_COOKIE, Public, Role, SESSION_COOKIE, cookie_value,
+    LOGIN_COOKIE, Public, SESSION_COOKIE, cookie_value,
     google::{self, Refusal},
     hash_token, random_token, sessions,
     sessions::Kind,
@@ -164,6 +164,12 @@ pub async fn google_callback(
     let clear_login = set_cookie(&state, LOGIN_COOKIE, "", "/auth/google", 0);
     let (location, session) = match outcome {
         Ok((path, session)) => (web_url(&state, &path), Some(session)),
+        // Decided before anyone is looked up, so it says nothing about who is
+        // invited.
+        Err(SignInError::Refused(Refusal::GoogleUnavailable)) => {
+            tracing::warn!("web sign-in failed: Google is unavailable");
+            (web_url(&state, "/login?error=unavailable"), None)
+        }
         Err(SignInError::Refused(reason)) => {
             tracing::warn!(reason = reason.as_str(), "web sign-in refused");
             sleep_until_floor(started).await;
@@ -251,6 +257,7 @@ pub struct MobileSession {
     responses(
         (status = 200, description = "A bearer token backed by a new Session", body = MobileSession),
         (status = 401, description = "The token was refused", body = Problem, content_type = "application/problem+json"),
+        (status = 502, description = "Google could not be reached; try again later", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn google_mobile(
@@ -264,6 +271,9 @@ pub async fn google_mobile(
             token: s.token,
             expires_at: s.expires_at,
         })),
+        Err(SignInError::Refused(Refusal::GoogleUnavailable)) => {
+            Err(ApiError::Upstream("Google is unavailable".into()))
+        }
         Err(SignInError::Refused(reason)) => {
             tracing::warn!(reason = reason.as_str(), "mobile sign-in refused");
             sleep_until_floor(started).await;
@@ -290,67 +300,4 @@ async fn mobile_inner(state: &AppState, body: &[u8]) -> Result<sessions::NewSess
 
 async fn sleep_until_floor(started: Instant) {
     tokio::time::sleep_until((started + FAILURE_FLOOR).into()).await;
-}
-
-// ---- session ----------------------------------------------------------------
-
-/// Log out: revoke the current Session.
-///
-/// Clears the session cookie when the web cookie was used. Web calls must
-/// carry the web `Origin`; bearer calls need none.
-#[utoipa::path(
-    post,
-    path = "/auth/logout",
-    tag = "auth",
-    responses(
-        (status = 204, description = "Session revoked"),
-    )
-)]
-pub async fn logout(user: AuthUser, State(state): State<AppState>) -> Result<Response, ApiError> {
-    sessions::revoke(&state, user.session_id).await?;
-    let mut res = StatusCode::NO_CONTENT.into_response();
-    res.headers_mut().append(
-        header::SET_COOKIE,
-        set_cookie(&state, SESSION_COOKIE, "", "/", 0),
-    );
-    Ok(res)
-}
-
-#[derive(Serialize, ToSchema)]
-pub struct Me {
-    id: Uuid,
-    email: String,
-    /// Chosen by the User; null until they pick one.
-    display_name: Option<String>,
-    /// The name on the Google account, offered as the display-name choice.
-    google_name: Option<String>,
-    role: Role,
-}
-
-/// The signed-in User.
-///
-/// Works with the session cookie or a bearer token.
-#[utoipa::path(
-    get,
-    path = "/me",
-    tag = "auth",
-    responses(
-        (status = 200, description = "The signed-in User", body = Me),
-    )
-)]
-pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me>, ApiError> {
-    let row = sqlx::query!(
-        r#"SELECT email::text AS "email!", display_name::text AS display_name, google_name
-           FROM users WHERE id = $1"#,
-        user.id
-    )
-    .fetch_one(&state.db)
-    .await?;
-    Ok(Json(Me {
-        id: user.id,
-        email: row.email,
-        display_name: row.display_name,
-        google_name: row.google_name,
-        role: user.role,
-    }))
 }

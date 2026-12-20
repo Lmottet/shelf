@@ -135,13 +135,13 @@ pub(crate) fn routes() -> Routes {
     let app_sign_in = OpenApiRouter::new().routes(routes!(auth::routes::google_mobile));
 
     let sign_out = OpenApiRouter::new()
-        .routes(routes!(auth::routes::logout))
-        .routes(routes!(users::logout_all));
+        .routes(routes!(auth::sessions::logout))
+        .routes(routes!(auth::sessions::logout_all));
 
     let signed_in = OpenApiRouter::new()
-        .routes(routes!(auth::routes::me, users::update_me))
-        .routes(routes!(users::list_sessions))
-        .routes(routes!(users::revoke_session))
+        .routes(routes!(users::me, users::update_me))
+        .routes(routes!(auth::sessions::list_sessions))
+        .routes(routes!(auth::sessions::revoke_session))
         .routes(routes!(libraries::get_own, libraries::update_own))
         .routes(routes!(libraries::directory))
         .routes(routes!(libraries::view))

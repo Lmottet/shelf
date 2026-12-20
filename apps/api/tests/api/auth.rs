@@ -5,9 +5,10 @@ use std::time::{Duration, Instant};
 
 use crate::support::*;
 use axum::{body::Body, http::Request};
-use serde_json::Value;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use wiremock::{Mock, ResponseTemplate};
 
 const ADMIN_EMAIL: &str = "admin@example.com";
 
@@ -865,4 +866,45 @@ async fn mobile_failures_are_byte_identical_slow_and_create_nothing(pool: PgPool
     }
     assert_eq!(count(&app, "users").await, 0);
     assert_eq!(count(&app, "sessions").await, 0);
+}
+
+// ---- Google is down -----------------------------------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_google_outage_is_not_reported_as_a_refusal(pool: PgPool) {
+    let (app, _google) = setup(pool).await;
+    let attempt = start(&app, None).await;
+    app.mock.reset().await;
+    Mock::given(wiremock::matchers::any())
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&app.mock)
+        .await;
+
+    // Web: the token exchange fails.
+    let res = callback(&app, Some(&attempt.cookie), "code", &attempt.state).await;
+    assert_eq!(
+        location(&res),
+        "http://localhost:5173/login?error=unavailable"
+    );
+    assert!(cookie_pair(&res, "shelf_session").is_none());
+
+    // Mobile: the signing keys cannot be fetched. Invited or not, same answer.
+    for email in [ADMIN_EMAIL, "stranger@example.com"] {
+        let token = IdToken::new("sub", email).aud("test-mobile-aud").sign();
+        let res = mobile(&app, json!({ "id_token": token })).await;
+        assert_eq!(res.status(), 502, "{email}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn known_signing_keys_outlive_a_google_outage(pool: PgPool) {
+    let (app, _google) = setup(pool).await;
+    let mut token = IdToken::new("sub", ADMIN_EMAIL).aud("test-mobile-aud");
+    token.exp_in = 3 * 3600;
+    let body = json!({ "id_token": token.sign() });
+    assert_eq!(mobile(&app, body.clone()).await.status(), 200);
+
+    app.clock.advance(time::Duration::hours(2)); // the cached keys are due a refresh
+    app.mock.reset().await; // and Google answers nothing useful
+    assert_eq!(mobile(&app, body).await.status(), 200);
 }

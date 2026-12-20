@@ -88,6 +88,16 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Google could not be reached; try again later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
@@ -2606,7 +2616,7 @@
           "auth"
         ],
         "summary": "List your own Sessions, newest first.",
-        "description": "Never includes token material.",
+        "description": "Never includes token material. `last_used_at` is at most an hour behind.",
         "operationId": "list_sessions",
         "responses": {
           "200": {
