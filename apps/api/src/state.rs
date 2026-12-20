@@ -28,6 +28,8 @@ pub struct AppState {
     pub lookup_limiter: Arc<RateLimiter>,
     /// Open Library (and, later, Google Books) with their outbound limits.
     pub providers: Arc<crate::providers::Providers>,
+    /// Google Books hits awaiting the User's confirm (never persisted).
+    pub google_cache: Arc<crate::providers::TransientCache>,
 }
 
 impl AppState {
@@ -48,6 +50,7 @@ impl AppState {
             auth_limiter: Arc::new(RateLimiter::auth_default()),
             lookup_limiter: Arc::new(RateLimiter::lookup_default()),
             providers,
+            google_cache: Arc::default(),
         }
     }
 }

@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 
 use crate::{
     auth::{AuthUser, sessions::internal},
-    editions::{Edition, EditionRow, Source, normalize_isbn},
+    editions::{Edition, EditionRow, Format, Source, normalize_isbn},
     error::ApiError,
     openapi::Problem,
     providers::{Candidate, Outcome},
@@ -30,12 +30,30 @@ pub struct LookupRequest {
     bypass_miss_cache: bool,
 }
 
+/// Metadata Google Books returned for an ISBN, not yet an Edition.
+#[derive(Serialize, ToSchema)]
+pub struct CandidateView {
+    source: Source,
+    isbn13: String,
+    title: String,
+    authors: Vec<String>,
+    /// https cover URL; stored only if the User confirms.
+    cover_url: Option<String>,
+    publication_year: Option<i32>,
+    /// 3-letter language code.
+    language: Option<String>,
+    format: Format,
+}
+
 /// The outcome of a lookup. Always a 200; check `status`.
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum LookupResult {
     /// The Edition and where it came from.
     Found { edition: Edition, source: Source },
+    /// Google Books knows it. Show it to the User; nothing is saved until they
+    /// confirm with `POST /editions/lookup/confirm`.
+    Candidate { candidate: CandidateView },
     /// No source knows this ISBN. Offer a manual Edition.
     NotFound,
     /// A provider failed or was too slow; the ISBN may still exist. Try again later.
@@ -88,6 +106,12 @@ pub async fn lookup(
         return Ok(Json(LookupResult::NotFound));
     }
 
+    if let Some(candidate) = state.google_cache.get(&isbn, now) {
+        return Ok(Json(LookupResult::Candidate {
+            candidate: view(&isbn, candidate),
+        }));
+    }
+
     let outcome = tokio::time::timeout(
         state.config.isbn_lookup_deadline,
         state.providers.find(&isbn),
@@ -98,11 +122,17 @@ pub async fn lookup(
     match outcome {
         Outcome::Found(candidate) => {
             let edition = save_shared(&state, &isbn, &candidate).await?;
-            sqlx::query!("DELETE FROM isbn_lookup_miss WHERE isbn13 = $1", isbn)
-                .execute(&state.db)
-                .await
-                .map_err(internal)?;
+            forget_miss(&state, &isbn).await?;
             Ok(found(edition))
+        }
+        Outcome::FoundTransient(candidate, ttl) => {
+            state
+                .google_cache
+                .put(&isbn, candidate.clone(), ttl, state.clock.now());
+            forget_miss(&state, &isbn).await?;
+            Ok(Json(LookupResult::Candidate {
+                candidate: view(&isbn, candidate),
+            }))
         }
         Outcome::NotFound => {
             sqlx::query!(
@@ -205,4 +235,25 @@ async fn save_shared(state: &AppState, isbn: &str, c: &Candidate) -> Result<Edit
     shared_by_isbn(state, isbn)
         .await?
         .ok_or_else(|| ApiError::Internal("shared edition missing after upsert".into()))
+}
+
+fn view(isbn: &str, c: Candidate) -> CandidateView {
+    CandidateView {
+        source: c.source,
+        isbn13: isbn.to_string(),
+        title: c.title,
+        authors: c.authors,
+        cover_url: c.cover_url,
+        publication_year: c.publication_year,
+        language: c.language,
+        format: c.format,
+    }
+}
+
+async fn forget_miss(state: &AppState, isbn: &str) -> Result<(), ApiError> {
+    sqlx::query!("DELETE FROM isbn_lookup_miss WHERE isbn13 = $1", isbn)
+        .execute(&state.db)
+        .await
+        .map_err(internal)?;
+    Ok(())
 }
