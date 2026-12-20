@@ -3,6 +3,7 @@
 
 use futures_util::future::join_all;
 use serde::Deserialize;
+use tokio::sync::Semaphore;
 use url::Url;
 
 use super::{
@@ -15,11 +16,15 @@ use crate::{
 };
 
 const MAX_AUTHORS: usize = 3;
+/// Books fetched at once. Each takes several calls, so letting every scan of a
+/// burst start would leave them all half done at the deadline.
+const MAX_BOOKS_IN_FLIGHT: usize = 4;
 
 #[derive(Debug)]
 pub struct OpenLibrary {
     base: Url,
     http: Outbound,
+    in_flight: Semaphore,
 }
 
 #[derive(Deserialize)]
@@ -57,10 +62,12 @@ impl OpenLibrary {
                 config.provider_min_interval,
             ),
             base,
+            in_flight: Semaphore::new(MAX_BOOKS_IN_FLIGHT),
         }
     }
 
     pub async fn find(&self, isbn13: &str) -> Outcome {
+        let _permit = self.in_flight.acquire().await;
         let Ok(url) = self.base.join(&format!("isbn/{isbn13}.json")) else {
             return Outcome::Unavailable;
         };

@@ -6,6 +6,7 @@ pub mod config;
 pub mod db;
 pub mod editions;
 pub mod error;
+pub mod extract;
 pub mod invitations;
 pub mod items;
 pub mod libraries;

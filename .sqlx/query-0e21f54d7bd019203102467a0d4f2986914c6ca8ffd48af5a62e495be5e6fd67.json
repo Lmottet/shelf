@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, library_item_id, started_on, finished_on, outcome, created_at\n         FROM readings WHERE id = $1 AND library_item_id = $2",
+  "query": "SELECT id, library_item_id, started_on, finished_on, outcome, created_at\n         FROM readings WHERE id = $1 AND library_item_id = $2 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -85,5 +85,5 @@
       false
     ]
   },
-  "hash": "5f45493460654cd2a75bfadd3e3628cb9ebce6079fe30de51b1aeea4385009af"
+  "hash": "0e21f54d7bd019203102467a0d4f2986914c6ca8ffd48af5a62e495be5e6fd67"
 }

@@ -519,3 +519,23 @@ async fn viewers_see_reading_status_but_never_notes_or_readings(pool: PgPool) {
         "viewers get the status, not the Readings: {text}"
     );
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn simultaneous_edits_to_different_fields_both_survive(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    for _ in 0..15 {
+        let (_, r) = log(&u, Some(&u.ann), &item, json!({})).await;
+        let id = r["id"].as_str().unwrap();
+        let start = json!({ "started_on": "2026-01-01" });
+        let finish = json!({ "finished_on": "2026-02-01" });
+        let (a, b) = tokio::join!(
+            edit(&u, Some(&u.ann), &item, id, start),
+            edit(&u, Some(&u.ann), &item, id, finish),
+        );
+        assert_eq!((a.0, b.0), (200, 200));
+        let (_, now) = edit(&u, Some(&u.ann), &item, id, json!({})).await;
+        assert_eq!(now["started_on"], "2026-01-01", "{now}");
+        assert_eq!(now["finished_on"], "2026-02-01", "{now}");
+    }
+}

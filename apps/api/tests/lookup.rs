@@ -98,7 +98,7 @@ async fn a_user_finds_their_own_manual_edition_but_not_anyone_elses(pool: PgPool
 use std::time::{Duration, Instant};
 use wiremock::{
     Mock, ResponseTemplate,
-    matchers::{header_regex, method, path, query_param},
+    matchers::{header_regex, method, path, path_regex, query_param},
 };
 
 const EDITION_FIXTURE: &str = include_str!("fixtures/open_library/edition_fantastic_mr_fox.json");
@@ -741,4 +741,53 @@ async fn scan_google_as(w: &World, bearer: &str) {
     mount_google(&w.app, google_response(GOOGLE_FIXTURE, "max-age=3600")).await;
     let (_, body) = lookup(&w.app, Some(bearer), FOX).await;
     assert_eq!(body["status"], "candidate", "{body}");
+}
+
+// ---- many scans at once -------------------------------------------------------
+
+/// The `n`th of a run of valid ISBN-13s.
+fn nth_isbn(n: usize) -> String {
+    let body = format!("97800000{n:04}");
+    let sum: u32 = body
+        .bytes()
+        .enumerate()
+        .map(|(i, d)| u32::from(d - b'0') * if i % 2 == 0 { 1 } else { 3 })
+        .sum();
+    format!("{body}{}", (10 - sum % 10) % 10)
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_burst_of_scans_makes_progress_and_does_not_block_the_next_one(pool: PgPool) {
+    // Room for about 20 outbound calls per deadline; each book needs three.
+    let app = TestApp::with_env(
+        pool,
+        &[
+            ("PROVIDER_MIN_INTERVAL_MS", "50"),
+            ("ISBN_LOOKUP_DEADLINE_MS", "1000"),
+        ],
+    )
+    .await;
+    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/openlibrary/isbn/"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "title": "Book",
+            "authors": [{"key": "/authors/OL1A"}, {"key": "/authors/OL2A"}],
+        })))
+        .mount(&app.mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/openlibrary/authors/"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"name": "Someone"})))
+        .mount(&app.mock)
+        .await;
+
+    let isbns: Vec<String> = (0..20).map(nth_isbn).collect();
+    let scans = isbns.iter().map(|isbn| lookup(&app, Some(&ann), isbn));
+    let burst = futures_util::future::join_all(scans).await;
+    let found = burst.iter().filter(|(_, b)| b["status"] == "found").count();
+    assert!(found >= 3, "only {found} of 20 scans were answered");
+
+    let (status, next) = lookup(&app, Some(&ann), &nth_isbn(500)).await;
+    assert_eq!((status, &next["status"]), (200, &json!("found")), "{next}");
 }

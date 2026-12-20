@@ -6,10 +6,7 @@
 //! from its result, for Admins too, so the caller's 404 is the same as for a
 //! Library that does not exist.
 
-use axum::{
-    Json,
-    extract::{Path, State},
-};
+use axum::extract::State;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
@@ -19,6 +16,7 @@ use uuid::Uuid;
 use crate::{
     auth::{AuthUser, sessions::internal},
     error::ApiError,
+    extract::{Json, Path},
     openapi::Problem,
     state::AppState,
 };

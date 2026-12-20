@@ -8,7 +8,10 @@ use serde::de::DeserializeOwned;
 use tokio::{sync::Mutex, time::Instant};
 use url::Url;
 
-/// Hands out call slots at least `interval` apart.
+/// Hands out call slots at least `interval` apart, first come first served.
+///
+/// A waiter holds the lock while it sleeps and books nothing in advance, so
+/// one that is cancelled (its lookup ran out of time) leaves no gap behind.
 #[derive(Debug)]
 pub struct SlotLimiter {
     interval: Duration,
@@ -25,13 +28,9 @@ impl SlotLimiter {
 
     /// Wait for the next free slot.
     pub async fn acquire(&self) {
-        let slot = {
-            let mut next = self.next.lock().await;
-            let slot = (*next).max(Instant::now());
-            *next = slot + self.interval;
-            slot
-        };
-        tokio::time::sleep_until(slot).await;
+        let mut next = self.next.lock().await;
+        tokio::time::sleep_until(*next).await;
+        *next = Instant::now() + self.interval;
     }
 }
 

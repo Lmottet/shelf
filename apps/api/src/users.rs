@@ -1,8 +1,7 @@
 //! Users: display name and Session management.
 
 use axum::{
-    Json,
-    extract::{Path, State},
+    extract::State,
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
@@ -14,6 +13,7 @@ use uuid::Uuid;
 use crate::{
     auth::{AuthUser, SESSION_COOKIE, routes::Me, sessions::internal, set_cookie},
     error::ApiError,
+    extract::{Json, Path},
     openapi::Problem,
     state::AppState,
 };
