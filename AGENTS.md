@@ -25,3 +25,9 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 ## Contract
 
 Added with the contract-pipeline ticket: never hand-edit generated files; regenerate with `cargo xtask contract` and commit `openapi.json` and the generated TS together with any handler or type change.
+
+## Database and tests
+
+- Local Postgres 17 (assumed to match Neon): `docker compose up -d db`, `DATABASE_URL=postgres://shelf:shelf@localhost:5432/shelf` in `.env`, then `cargo sqlx migrate run` from `apps/api`. The pool is lazy; the app and `/healthz` work with Postgres down.
+- Use `query!`/`query_as!`. After changing any SQL or migration run `cargo sqlx prepare --workspace` and commit `.sqlx/`; CI runs `--check`. Builds without a DB use `SQLX_OFFLINE=true`.
+- Tests: `#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]` gives a fresh database per test; `TestApp::new(pool)` (in `tests/support`) gives the Router, pool, `Clock` (adjustable) and a wiremock `mock` server whose URL fills `config`'s external base URLs. `Clock` lives in `AppState`; never call `now()` on system time elsewhere.

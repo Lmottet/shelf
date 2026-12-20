@@ -7,7 +7,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use chrono::{DateTime, Duration, Utc};
+use time::{Duration, OffsetDateTime};
 
 #[derive(Clone, Debug, Default)]
 pub struct Clock {
@@ -20,8 +20,8 @@ impl Clock {
         Self::default()
     }
 
-    pub fn now(&self) -> DateTime<Utc> {
-        Utc::now() + *self.offset.lock().expect("clock lock")
+    pub fn now(&self) -> OffsetDateTime {
+        OffsetDateTime::now_utc() + *self.offset.lock().expect("clock lock")
     }
 
     /// Move time forward (or back, with a negative duration).
@@ -30,34 +30,31 @@ impl Clock {
     }
 
     /// Make `now()` read `at`, then keep ticking from there.
-    pub fn set(&self, at: DateTime<Utc>) {
-        *self.offset.lock().expect("clock lock") = at - Utc::now();
+    pub fn set(&self, at: OffsetDateTime) {
+        *self.offset.lock().expect("clock lock") = at - OffsetDateTime::now_utc();
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
-
     use super::*;
 
     #[test]
     fn clones_share_one_adjustable_time() {
         let clock = Clock::real();
         let seen_by_app = clock.clone();
-        let start = Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap();
+        let start = OffsetDateTime::from_unix_timestamp(1_893_456_000).unwrap(); // 2030-01-01
 
         clock.set(start);
         clock.advance(Duration::days(30));
 
-        let now = seen_by_app.now();
-        let expected = start + Duration::days(30);
-        assert!((now - expected).num_seconds().abs() < 5, "got {now}");
+        let drift = seen_by_app.now() - (start + Duration::days(30));
+        assert!(drift.whole_seconds().abs() < 5, "drift {drift}");
     }
 
     #[test]
     fn real_clock_tracks_system_time() {
-        let drift = (Clock::real().now() - Utc::now()).num_seconds().abs();
-        assert!(drift < 5);
+        let drift = Clock::real().now() - OffsetDateTime::now_utc();
+        assert!(drift.whole_seconds().abs() < 5);
     }
 }
