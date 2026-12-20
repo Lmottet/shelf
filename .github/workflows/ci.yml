@@ -27,7 +27,7 @@ jobs:
     services:
       postgres:
         # Keep in step with docker-compose.yml and Neon's major version.
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_USER: shelf
           POSTGRES_PASSWORD: shelf

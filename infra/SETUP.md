@@ -42,7 +42,7 @@ Actions > **Rollback** > Run workflow with the 40-character SHA of an older comm
 ## Checks to record after the first real deploy
 
 - [ ] Render sets `X-Forwarded-For` as expected (one test request; used by rate limiting).
-- [ ] Neon's Postgres major matches CI/local Postgres (CI service container and docker-compose use 17; Neon is 18 per the note above, so reconcile: bump `ci.yml`, `docker-compose.yml` and the backup client together).
+- [x] Neon's Postgres major (18) matches CI and docker-compose (bumped from 17 on 2026-12-20). Keep the backup client on 18 too.
 - [ ] Image size and memory use fit the free instance.
 - [ ] A deliberately failing migration leaves the old version serving.
 - [ ] Rollback to an older SHA works without a rebuild.
