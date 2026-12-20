@@ -4,22 +4,34 @@ use axum::{
     Json, Router,
     extract::State,
     middleware::{from_fn, from_fn_with_state},
-    routing::get,
 };
 use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tower_http::{limit::RequestBodyLimitLayer, timeout::TimeoutLayer};
+use utoipa::ToSchema;
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{auth::Public, error::ApiError, middleware, state::AppState};
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct Health {
     status: &'static str,
     sha: String,
 }
 
-/// DB-free liveness probe. Must never touch Postgres.
+/// Liveness probe.
+///
+/// DB-free: never touches Postgres. Reports the commit SHA this build was made from.
+#[utoipa::path(
+    get,
+    path = "/healthz",
+    tag = "ops",
+    responses(
+        (status = 200, description = "The API is up", body = Health),
+        (status = 500, description = "Unexpected failure", body = crate::openapi::Problem, content_type = "application/problem+json"),
+    )
+)]
 async fn healthz(_: Public, State(state): State<AppState>) -> Json<Health> {
     Json(Health {
         status: "ok",
@@ -70,10 +82,13 @@ pub fn apply_middleware(router: Router, limits: Limits) -> Router {
         .layer(from_fn(middleware::security_headers))
 }
 
+/// Every documented route, collected with its OpenAPI operations.
+pub(crate) fn routes(doc: utoipa::openapi::OpenApi) -> OpenApiRouter<AppState> {
+    OpenApiRouter::with_openapi(doc).routes(routes!(healthz))
+}
+
 pub fn build_router(state: AppState) -> Router {
-    let routes = Router::new()
-        .route("/healthz", get(healthz))
-        .fallback(fallback)
-        .with_state(state);
+    let (router, _api) = crate::openapi::api_router().split_for_parts();
+    let routes = router.fallback(fallback).with_state(state);
     apply_middleware(routes, Limits::default())
 }
