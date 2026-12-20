@@ -34,7 +34,7 @@ Rehearse again after large schema changes. Record each rehearsal:
 
 | Date | Backup restored | Result |
 |---|---|---|
-| not done | | |
+| 2026-12-20 | `shelf-2026-12-20.dump.age` (workflow run, 44 KB encrypted, 42,691 bytes plain) | Decrypted with the private key, restored into an empty local Postgres 18.7 with `pg_restore --exit-on-error`: no errors, 14 public tables, 9 migrations recorded (last `20261221200000`), `citext` present. Production had 0 Users and 0 items at that point, so this proves the pipeline, not data volume. |
 
 ## Local prod copy (anonymised)
 
@@ -47,6 +47,8 @@ Rehearse again after large schema changes. Record each rehearsal:
 ```bash
 NEON_DIRECT_URL='postgres://…' KEEP_EMAILS='you@example.com' infra/pull-prod.sh
 ```
+
+Tested end to end against a local stand-in for Neon (2026-12-20): sessions and invitations stayed behind, every other User was anonymised, notes were blanked. The first pull from the real Neon needs at least one User there (your Admin row), because the scrub refuses to run when `KEEP_EMAILS` matches nobody.
 
 Needs PostgreSQL 18 (client tools and a local server). Sign in locally with a separate dev OAuth client; your kept row keeps your real `google_sub`.
 
