@@ -1,7 +1,7 @@
 //! Readings: many passes through one Library Item, each with optional start
 //! and finish dates and an outcome. Reading status is derived from the latest
 //! Reading by the `library_item_reading_status` view (see its migration for
-//! the exact definition of "latest").
+//! the exact definition of "latest"; the newest migration redefining it wins).
 //!
 //! Dates are `YYYY-MM-DD` strings on the wire. Ownership is resolved through
 //! `libraries::read(Scope::Own)` and `library_items.library_id`, so another
@@ -32,6 +32,8 @@ pub enum ReadingStatus {
     NotStarted,
     Reading,
     Finished,
+    /// The latest Reading was abandoned (did not finish).
+    Abandoned,
 }
 
 impl ReadingStatus {
@@ -40,6 +42,7 @@ impl ReadingStatus {
             "not_started" => Ok(Self::NotStarted),
             "reading" => Ok(Self::Reading),
             "finished" => Ok(Self::Finished),
+            "abandoned" => Ok(Self::Abandoned),
             other => Err(ApiError::Internal(format!("reading status {other:?}"))),
         }
     }
