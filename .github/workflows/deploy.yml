@@ -1,0 +1,86 @@
+name: Deploy
+
+# Runs after CI is green on main (workflow "CI", from the CI pipeline ticket).
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/shelf-api
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Image name (lowercase)
+        run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: GIT_SHA=${{ github.event.workflow_run.head_sha }}
+          tags: |
+            ${{ env.IMAGE }}:${{ github.event.workflow_run.head_sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Migrate over Neon's direct (non-pooled) URL. A failure stops the job
+      # before the Render hook, so the old version keeps serving.
+      - name: Migrate
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          if [ ! -d migrations ] && [ ! -d apps/api/migrations ]; then
+            echo "No migrations directory yet; skipping."
+            exit 0
+          fi
+          cargo install sqlx-cli --locked --no-default-features --features rustls,postgres
+          sqlx migrate run --source "$( [ -d migrations ] && echo migrations || echo apps/api/migrations )"
+
+      - name: Trigger Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          img="$(jq -rn --arg s "${IMAGE}:${SHA}" '$s|@uri')"
+          curl --fail --silent --show-error -X POST "${HOOK}&imgURL=${img}"
+
+      - name: Wait for /healthz to report this SHA
+        env:
+          URL: ${{ vars.API_BASE_URL }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          for i in $(seq 1 60); do
+            got="$(curl -fsS --max-time 20 "$URL/healthz" 2>/dev/null | jq -r '.sha // empty' || true)"
+            echo "attempt $i: ${got:-no answer}"
+            [ "$got" = "$SHA" ] && exit 0
+            sleep 10
+          done
+          echo "healthz never reported $SHA" >&2
+          exit 1
