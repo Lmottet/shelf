@@ -144,6 +144,14 @@ pub(crate) fn routes(doc: utoipa::openapi::OpenApi) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::libraries::view))
         .routes(routes!(crate::items::add, crate::items::list_own))
         .routes(routes!(crate::items::update, crate::items::remove))
+        .routes(routes!(
+            crate::readings::create_reading,
+            crate::readings::list_readings
+        ))
+        .routes(routes!(
+            crate::readings::update_reading,
+            crate::readings::remove_reading
+        ))
         .routes(routes!(crate::editions::create_manual))
         .routes(routes!(crate::lookup::lookup))
         .routes(routes!(crate::editions::get, crate::editions::correct))

@@ -13,6 +13,7 @@ pub mod lookup;
 pub mod middleware;
 pub mod openapi;
 pub mod providers;
+pub mod readings;
 pub mod router;
 pub mod state;
 pub mod users;
