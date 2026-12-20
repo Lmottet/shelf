@@ -1,0 +1,64 @@
+-- Anonymise a restored copy of production for local use. Run by infra/pull-prod.sh
+-- against the local copy only, never against Neon:
+--   psql -v ON_ERROR_STOP=1 -v keep_emails=you@example.com -f infra/scrub.sql <local copy>
+-- The pull already excluded the data of sessions, invitations and login_attempts.
+\set ON_ERROR_STOP on
+BEGIN;
+
+-- The Users to leave intact (your own Admin row). Matching nobody is almost
+-- certainly a typo, so refuse rather than anonymise everyone, you included.
+CREATE TEMP TABLE keep ON COMMIT DROP AS
+SELECT id FROM users
+WHERE email IN (SELECT btrim(e)::citext FROM unnest(string_to_array(:'keep_emails', ',')) AS e);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM keep) THEN
+        RAISE EXCEPTION 'KEEP_EMAILS matched no User; nothing was changed';
+    END IF;
+END $$;
+
+UPDATE users
+SET email        = 'user-' || replace(id::text, '-', '') || '@example.invalid',
+    google_sub   = 'anon-' || id::text,
+    google_name  = NULL,
+    display_name = CASE WHEN display_name IS NULL THEN NULL
+                        ELSE 'reader-' || right(replace(id::text, '-', ''), 12) END
+WHERE id NOT IN (SELECT id FROM keep);
+
+UPDATE library_items
+SET notes = NULL
+WHERE notes IS NOT NULL
+  AND library_id NOT IN (SELECT l.id FROM libraries l JOIN keep k ON k.id = l.user_id);
+
+UPDATE tag_suggestions
+SET note = NULL
+WHERE note IS NOT NULL AND suggested_by NOT IN (SELECT id FROM keep);
+
+-- Prove it: fail (and roll back) if anything real is left.
+DO $$
+DECLARE n bigint;
+BEGIN
+    SELECT count(*) INTO n FROM users
+    WHERE id NOT IN (SELECT id FROM keep)
+      AND (email::text NOT LIKE '%@example.invalid'
+           OR google_sub NOT LIKE 'anon-%'
+           OR google_name IS NOT NULL
+           OR (display_name IS NOT NULL AND display_name::text NOT LIKE 'reader-%'));
+    IF n > 0 THEN RAISE EXCEPTION '% non-kept Users still hold real details', n; END IF;
+
+    SELECT count(*) INTO n FROM library_items i
+    JOIN libraries l ON l.id = i.library_id
+    WHERE i.notes IS NOT NULL AND l.user_id NOT IN (SELECT id FROM keep);
+    IF n > 0 THEN RAISE EXCEPTION '% notes of non-kept Users remain', n; END IF;
+
+    SELECT count(*) INTO n FROM tag_suggestions
+    WHERE note IS NOT NULL AND suggested_by NOT IN (SELECT id FROM keep);
+    IF n > 0 THEN RAISE EXCEPTION '% Tag Suggestion notes of non-kept Users remain', n; END IF;
+
+    SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM invitations)
+         + (SELECT count(*) FROM login_attempts) INTO n;
+    IF n > 0 THEN RAISE EXCEPTION 'sessions, invitations or login attempts were not excluded'; END IF;
+END $$;
+
+COMMIT;
