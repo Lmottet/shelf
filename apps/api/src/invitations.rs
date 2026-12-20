@@ -1,11 +1,7 @@
 //! Invitations: an email an Admin has allowed to join. Admins create and
 //! revoke them; redeeming one happens at first login (`auth::signin`).
 
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -14,6 +10,7 @@ use uuid::Uuid;
 use crate::{
     auth::{AdminUser, sessions::internal},
     error::ApiError,
+    extract::{Json, Path},
     openapi::Problem,
     state::AppState,
 };

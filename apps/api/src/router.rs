@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use axum::{
-    Json, Router,
+    Router,
     extract::State,
     http::{HeaderName, Method, header},
     middleware::{from_fn, from_fn_with_state},
@@ -18,7 +18,7 @@ use tower_http::{
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{auth, auth::Public, error::ApiError, middleware, state::AppState};
+use crate::{auth, auth::Public, error::ApiError, extract::Json, middleware, state::AppState};
 
 /// Routes that are deliberately outside the OpenAPI contract (browser
 /// navigations to and from Google). The default-deny test checks them too.
@@ -85,15 +85,15 @@ pub fn apply_middleware(router: Router, limits: Limits, state: &AppState) -> Rou
         ))
         .layer(from_fn_with_state(state.clone(), middleware::rate_limit_ip))
         .layer(RequestBodyLimitLayer::new(limits.max_body_bytes))
-        .layer(TimeoutLayer::with_status_code(
-            axum::http::StatusCode::REQUEST_TIMEOUT,
-            limits.timeout,
-        ))
         // One semaphore shared by every route (tower's ConcurrencyLimitLayer
         // would create one per route when applied through `Router::layer`).
         .layer(from_fn_with_state(
             Arc::new(Semaphore::new(limits.max_concurrency)),
             middleware::limit_concurrency,
+        ))
+        .layer(TimeoutLayer::with_status_code(
+            axum::http::StatusCode::REQUEST_TIMEOUT,
+            limits.timeout,
         ))
         .layer(from_fn(middleware::catch_panic))
         .layer(from_fn(middleware::log_requests))

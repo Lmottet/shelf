@@ -7,11 +7,7 @@
 //! item read first goes through `libraries::read` so Library visibility is
 //! decided in one place.
 
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -21,6 +17,7 @@ use crate::{
     auth::{AuthUser, sessions::internal},
     editions::{self, Edition, EditionRow, present},
     error::ApiError,
+    extract::{Json, Path},
     libraries::{self, Scope},
     openapi::Problem,
     state::AppState,

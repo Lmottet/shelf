@@ -143,6 +143,72 @@ async fn concurrency_is_capped() {
     );
 }
 
+#[tokio::test]
+async fn time_spent_queueing_counts_against_the_timeout() {
+    let limits = Limits {
+        timeout: Duration::from_millis(400),
+        max_concurrency: 1,
+        ..Limits::default()
+    };
+    // `/slow` takes 150 ms, so the one slot serves about two within 400 ms.
+    let app = app_with_test_routes(limits);
+    let start = Instant::now();
+    let all = futures_util::future::join_all((0..10).map(|_| get(app.clone(), "/slow"))).await;
+    assert!(
+        start.elapsed() < Duration::from_millis(1000),
+        "queued requests outlived the timeout: {:?}",
+        start.elapsed()
+    );
+    assert!(all.iter().any(|r| r.status() == 200));
+    assert!(all.iter().any(|r| r.status() == 408));
+}
+
+#[tokio::test]
+async fn healthz_answers_while_every_slot_is_taken() {
+    let limits = Limits {
+        timeout: Duration::from_millis(200),
+        max_concurrency: 0,
+        ..Limits::default()
+    };
+    let state = unreachable_state();
+    let (routes, _) = shelf_api::openapi::api_router().split_for_parts();
+    let app = shelf_api::router::apply_middleware(routes.with_state(state.clone()), limits, &state);
+    let health = tokio::time::timeout(Duration::from_secs(1), get(app, "/healthz")).await;
+    assert_eq!(health.expect("healthz must not queue").status(), 200);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn unreadable_input_says_what_is_wrong(pool: sqlx::PgPool) {
+    let app = TestApp::new(pool).await;
+    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
+    let patch = async |content_type: &str, body: &str| {
+        let req = Request::patch("/me/library")
+            .header("authorization", format!("Bearer {ann}"))
+            .header("content-type", content_type)
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let res = send(app.router.clone(), req).await;
+        assert_eq!(res.headers()["content-type"], "application/problem+json");
+        json_body(res).await
+    };
+
+    // Well-formed JSON of the wrong shape is a validation error like any other.
+    let body = patch("application/json", r#"{"visibility": 7}"#).await;
+    assert_problem(&body, 422, "validation");
+    let detail = body["detail"].as_str().unwrap();
+    assert!(detail.contains("visibility"), "{detail}");
+
+    let body = patch("application/json", "{").await;
+    assert_problem(&body, 400, "malformed_json");
+    let body = patch("text/plain", "{}").await;
+    assert_problem(&body, 415, "unsupported_media_type");
+
+    let (_, body) = api(&app, "GET", "/editions/not-a-uuid", Some(&ann), None).await;
+    assert_problem(&body, 400, "bad_request");
+    let detail = body["detail"].as_str().unwrap();
+    assert!(detail.contains("not-a-uuid"), "{detail}");
+}
+
 #[test]
 fn server_refuses_to_start_and_names_every_bad_variable() {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_server"))

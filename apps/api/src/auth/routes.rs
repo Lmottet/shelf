@@ -4,7 +4,6 @@
 use std::time::{Duration, Instant};
 
 use axum::{
-    Json,
     body::Bytes,
     extract::{RawQuery, State},
     http::{HeaderMap, StatusCode, header},
@@ -26,7 +25,7 @@ use super::{
     set_cookie,
     signin::{SignInError, sign_in},
 };
-use crate::{error::ApiError, openapi::Problem, state::AppState};
+use crate::{error::ApiError, extract::Json, openapi::Problem, state::AppState};
 
 /// Failures of the callback and of the mobile exchange take at least this long.
 const FAILURE_FLOOR: Duration = Duration::from_millis(300);

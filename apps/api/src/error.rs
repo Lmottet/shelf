@@ -22,6 +22,13 @@ fn current_request_id() -> String {
 pub enum ApiError {
     #[error("validation failed: {0}")]
     Validation(String),
+    /// The body or path could not be read at all (see `extract`).
+    #[error("unreadable request: {detail}")]
+    Unreadable {
+        status: StatusCode,
+        code: &'static str,
+        detail: String,
+    },
     #[error("authentication required")]
     Unauthenticated,
     #[error("forbidden")]
@@ -101,6 +108,14 @@ impl IntoResponse for ApiError {
                 "Validation failed",
                 d,
             ),
+            ApiError::Unreadable {
+                status,
+                code,
+                detail,
+            } => {
+                let title = status.canonical_reason().unwrap_or("Error");
+                problem_response(*status, code, title, detail)
+            }
             ApiError::Unauthenticated => problem_response(
                 StatusCode::UNAUTHORIZED,
                 "unauthenticated",

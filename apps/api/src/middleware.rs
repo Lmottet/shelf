@@ -131,12 +131,17 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
     res
 }
 
-/// Cap in-flight requests; excess requests queue (and count against the timeout).
+/// Cap in-flight requests; excess requests queue. The timeout layer sits
+/// outside this one, so queueing counts against it. `/healthz` never queues:
+/// a busy app must not look dead.
 pub async fn limit_concurrency(
     State(permits): State<Arc<Semaphore>>,
     req: Request,
     next: Next,
 ) -> Response {
+    if req.uri().path() == "/healthz" {
+        return next.run(req).await;
+    }
     let _permit = permits.acquire().await;
     next.run(req).await
 }

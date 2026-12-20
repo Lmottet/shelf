@@ -5,11 +5,7 @@
 //! them; nobody else can see or use them, and their ISBN lives in
 //! `manual_isbn13` so it never occupies the shared ISBN slot.
 
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -18,6 +14,7 @@ use uuid::Uuid;
 use crate::{
     auth::{AdminUser, AuthUser, sessions::internal},
     error::ApiError,
+    extract::{Json, Path},
     openapi::Problem,
     state::AppState,
 };

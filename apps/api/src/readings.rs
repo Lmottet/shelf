@@ -11,11 +11,7 @@
 //! `libraries::read(Scope::Own)` and `library_items.library_id`, so another
 //! User's item gives the same 404 as a missing one.
 
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime, format_description::well_known::Iso8601};
 use utoipa::ToSchema;
@@ -25,6 +21,7 @@ use crate::{
     auth::{AuthUser, sessions::internal},
     editions::present,
     error::ApiError,
+    extract::{Json, Path},
     items::require_own_item,
     openapi::Problem,
     state::AppState,
@@ -294,14 +291,17 @@ pub async fn update_reading(
         .map(|v| parse_opt("finished_on", v.as_deref()))
         .transpose()?;
     require_own_item(&state, &user, item).await?;
+    // Locked until the write below, so a simultaneous edit merges with this
+    // one instead of being overwritten by it.
+    let mut tx = state.db.begin().await.map_err(internal)?;
     let current = sqlx::query_as!(
         Row,
         "SELECT id, library_item_id, started_on, finished_on, outcome, created_at
-         FROM readings WHERE id = $1 AND library_item_id = $2",
+         FROM readings WHERE id = $1 AND library_item_id = $2 FOR UPDATE",
         reading,
         item,
     )
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
     .await
     .map_err(internal)?
     .ok_or(ApiError::NotFound)?;
@@ -327,9 +327,10 @@ pub async fn update_reading(
         outcome.map(Outcome::as_str),
         state.clock.now(),
     )
-    .fetch_one(&state.db)
+    .fetch_one(&mut *tx)
     .await
     .map_err(internal)?;
+    tx.commit().await.map_err(internal)?;
     Ok(Json(row.into_reading()?))
 }
 

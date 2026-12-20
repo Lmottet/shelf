@@ -27,17 +27,23 @@ impl TestApp {
     /// `pool` comes from `#[sqlx::test]`: a fresh, migrated database.
     pub async fn new(pool: PgPool) -> Self {
         // Generous limiter so flows with many sign-ins are not throttled.
-        Self::with_limiter(pool, RateLimiter::new(1000, Duration::from_millis(1))).await
+        Self::with_env(pool, &[]).await
+    }
+
+    /// [`Self::new`] with some environment variables set differently.
+    pub async fn with_env(pool: PgPool, env: &[(&str, &str)]) -> Self {
+        let generous = RateLimiter::new(1000, Duration::from_millis(1));
+        Self::build(pool, generous, env).await
     }
 
     /// Production rate limits.
     pub async fn strict(pool: PgPool) -> Self {
-        Self::with_limiter(pool, RateLimiter::auth_default()).await
+        Self::build(pool, RateLimiter::auth_default(), &[]).await
     }
 
-    async fn with_limiter(pool: PgPool, limiter: RateLimiter) -> Self {
+    async fn build(pool: PgPool, limiter: RateLimiter, env: &[(&str, &str)]) -> Self {
         let mock = MockServer::start().await;
-        let config = test_config(&mock.uri());
+        let config = test_config_with(&mock.uri(), env);
         let clock = Clock::real();
         let mut state = AppState::new(Arc::new(config.clone()), pool.clone(), clock.clone());
         state.auth_limiter = Arc::new(limiter);
@@ -57,7 +63,14 @@ impl TestApp {
 
 /// A valid `Config` whose external base URLs all live under `base`.
 pub fn test_config(base: &str) -> Config {
+    test_config_with(base, &[])
+}
+
+fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
     let url = |name: &str| -> Option<String> {
+        if let Some((_, value)) = env.iter().find(|(n, _)| *n == name) {
+            return Some((*value).to_string());
+        }
         Some(match name {
             "DATABASE_URL" => "postgres://shelf:shelf@localhost:5432/shelf".into(),
             "PUBLIC_API_URL" => "http://localhost:8080".into(),
@@ -69,8 +82,8 @@ pub fn test_config(base: &str) -> Config {
             "OPEN_LIBRARY_CONTACT_EMAIL" => "test@example.com".into(),
             "ADMIN_EMAILS" => "admin@example.com".into(),
             "GIT_SHA" => TEST_SHA.into(),
-            "OPEN_LIBRARY_BASE_URL" => format!("{base}/openlibrary/"),
-            "GOOGLE_BOOKS_BASE_URL" => format!("{base}/books/"),
+            "OPEN_LIBRARY_BASE_URL" => format!("{base}/openlibrary"),
+            "GOOGLE_BOOKS_BASE_URL" => format!("{base}/books"),
             "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
             "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
             "ISBN_LOOKUP_DEADLINE_MS" => "500".into(),
