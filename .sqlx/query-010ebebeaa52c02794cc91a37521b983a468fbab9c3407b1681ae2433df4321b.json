@@ -1,0 +1,93 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO readings (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $6)\n         RETURNING id, library_item_id, started_on, finished_on, outcome, created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "library_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "library_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "started_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "started_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "finished_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "finished_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "outcome",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date",
+        "Date",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "010ebebeaa52c02794cc91a37521b983a468fbab9c3407b1681ae2433df4321b"
+}

@@ -7,6 +7,7 @@
 import type { Edition } from './edition';
 import type { ItemTag } from './itemTag';
 import type { Ownership } from './ownership';
+import type { ReadingStatus } from './readingStatus';
 
 /**
  * One Library Item as a viewer sees it: Edition metadata, ownership
@@ -21,5 +22,7 @@ export interface LibraryItemView {
      * @nullable
      */
   rating?: number | null;
+  /** Derived from the latest Reading. */
+  reading_status: ReadingStatus;
   tags: ItemTag[];
 }
