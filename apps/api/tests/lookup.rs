@@ -98,7 +98,7 @@ async fn a_user_finds_their_own_manual_edition_but_not_anyone_elses(pool: PgPool
 use std::time::{Duration, Instant};
 use wiremock::{
     Mock, ResponseTemplate,
-    matchers::{header_regex, method, path},
+    matchers::{header_regex, method, path, query_param},
 };
 
 const EDITION_FIXTURE: &str = include_str!("fixtures/open_library/edition_fantastic_mr_fox.json");
@@ -161,13 +161,13 @@ async fn a_hit_is_saved_as_a_shared_edition_and_reused(pool: PgPool) {
     assert_eq!(ed["isbn13"], FOX);
     assert_eq!(ed["is_manual"], false);
     assert!(ed["fetched_at"].is_string());
-    let calls = provider_requests(&w.app).await;
+    let calls = requests_to(&w.app, "/openlibrary").await;
 
     // Another User's scan is answered from the shared Edition: same id, no provider call.
     let (status, again) = lookup(&w.app, Some(&w.bob), FOX).await;
     assert_eq!(status, 200, "{again}");
     assert_eq!(again["edition"]["id"], ed["id"]);
-    assert_eq!(provider_requests(&w.app).await, calls);
+    assert_eq!(requests_to(&w.app, "/openlibrary").await, calls);
 
     // And the saved Edition is fetchable like any shared one.
     let path = format!("/editions/{}", ed["id"].as_str().unwrap());
@@ -208,12 +208,12 @@ async fn a_miss_is_cached_for_seven_days_unless_bypassed(pool: PgPool) {
         (200, &json!("not_found")),
         "{body}"
     );
-    assert_eq!(provider_requests(&w.app).await, 1);
+    assert_eq!(requests_to(&w.app, "/openlibrary").await, 1);
 
     // Anyone's repeat scan is answered from the miss table.
     let (_, body) = lookup(&w.app, Some(&w.bob), FOX).await;
     assert_eq!(body["status"], "not_found");
-    assert_eq!(provider_requests(&w.app).await, 1);
+    assert_eq!(requests_to(&w.app, "/openlibrary").await, 1);
 
     // "Try again" bypasses it.
     let retry = json!({ "isbn": FOX, "bypass_miss_cache": true });
@@ -226,7 +226,7 @@ async fn a_miss_is_cached_for_seven_days_unless_bypassed(pool: PgPool) {
     )
     .await;
     assert_eq!(body["status"], "not_found");
-    assert_eq!(provider_requests(&w.app).await, 2);
+    assert_eq!(requests_to(&w.app, "/openlibrary").await, 2);
 
     // After 7 days the miss has expired by itself.
     w.app
@@ -234,7 +234,7 @@ async fn a_miss_is_cached_for_seven_days_unless_bypassed(pool: PgPool) {
         .advance(time::Duration::days(7) + time::Duration::minutes(1));
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(body["status"], "not_found");
-    assert_eq!(provider_requests(&w.app).await, 3);
+    assert_eq!(requests_to(&w.app, "/openlibrary").await, 3);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -270,12 +270,12 @@ async fn a_provider_failure_is_unavailable_not_a_500_and_not_cached(pool: PgPool
         "{body}"
     );
     // One retry on 5xx.
-    assert_eq!(provider_requests(&w.app).await, 2);
+    assert_eq!(requests_to(&w.app, "/openlibrary").await, 2);
 
     // Not remembered as a miss: the next scan asks again.
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(body["status"], "unavailable");
-    assert_eq!(provider_requests(&w.app).await, 4);
+    assert_eq!(requests_to(&w.app, "/openlibrary").await, 4);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -301,7 +301,7 @@ async fn a_4xx_other_than_404_is_not_retried(pool: PgPool) {
 
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(body["status"], "unavailable");
-    assert_eq!(provider_requests(&w.app).await, 1);
+    assert_eq!(requests_to(&w.app, "/openlibrary").await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -382,4 +382,80 @@ async fn lookups_are_rate_limited_per_user(pool: PgPool) {
     // Bob has his own allowance.
     let (status, _) = lookup(&app, Some(&w.bob), "9780140328722").await;
     assert_eq!(status, 422);
+}
+
+// ---- Google Books fallback --------------------------------------------------
+// Fixtures are hand-written from the documented volumes shape (no API key was
+// available); see fixtures/google_books/README.md.
+
+const GOOGLE_FIXTURE: &str = include_str!("fixtures/google_books/volumes_fantastic_mr_fox.json");
+const GOOGLE_EMPTY: &str = include_str!("fixtures/google_books/volumes_empty.json");
+
+fn google_response(body: &str, cache_control: &str) -> ResponseTemplate {
+    json_response(body).insert_header("cache-control", cache_control)
+}
+
+async fn mount_google(app: &TestApp, response: ResponseTemplate) {
+    Mock::given(method("GET"))
+        .and(path("/books/volumes"))
+        .and(query_param("q", format!("isbn:{FOX}")))
+        .and(query_param("key", "test-books-key"))
+        .respond_with(response)
+        .mount(&app.mock)
+        .await;
+}
+
+async fn requests_to(app: &TestApp, prefix: &str) -> usize {
+    app.mock
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| r.url.path().starts_with(prefix))
+        .count()
+}
+
+async fn edition_count(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM editions")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn confirm(app: &TestApp, bearer: Option<&str>, isbn: &str) -> (u16, Value) {
+    api(
+        app,
+        "POST",
+        "/editions/lookup/confirm",
+        bearer,
+        Some(json!({ "isbn": isbn })),
+    )
+    .await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_google_hit_is_shown_as_a_candidate_and_not_saved(pool: PgPool) {
+    let w = world(pool.clone()).await;
+    mount_isbn_status(&w.app, FOX, 404).await;
+    mount_google(&w.app, google_response(GOOGLE_FIXTURE, "public, max-age=3600")).await;
+
+    let (status, body) = lookup(&w.app, Some(&w.ann), FOX).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "candidate", "{body}");
+    let c = &body["candidate"];
+    assert_eq!(c["source"], "google");
+    assert_eq!(c["isbn13"], FOX);
+    assert_eq!(c["title"], "Fantastic Mr Fox");
+    assert_eq!(c["authors"], json!(["Roald Dahl"]));
+    assert_eq!(c["publication_year"], 2007);
+    assert_eq!(c["language"], "eng");
+    assert_eq!(c["format"], "physical");
+    assert!(
+        c["cover_url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://books.google.com/books/content?id=HAND_WRITTEN_VOLUME_ID"),
+        "{c}"
+    );
+    assert_eq!(edition_count(&pool).await, 0, "a Google hit must not be persisted");
 }

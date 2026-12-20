@@ -71,6 +71,19 @@ impl Outbound {
     }
 
     pub async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Fetched<T> {
+        match self.get_json_cached(url).await {
+            Fetched::Body((body, _)) => Fetched::Body(body),
+            Fetched::NotFound => Fetched::NotFound,
+            Fetched::Failed => Fetched::Failed,
+        }
+    }
+
+    /// Like [`Self::get_json`], also returning the response's `Cache-Control`
+    /// max-age (`None` when absent, `no-store` or unparsable).
+    pub async fn get_json_cached<T: DeserializeOwned>(
+        &self,
+        url: Url,
+    ) -> Fetched<(T, Option<Duration>)> {
         for attempt in 0..2 {
             self.limiter.acquire().await;
             let res = match self.client.get(url.clone()).send().await {
@@ -91,8 +104,13 @@ impl Outbound {
                 tracing::warn!(status = status.as_u16(), "provider refused");
                 return Fetched::Failed;
             }
+            let max_age = res
+                .headers()
+                .get(reqwest::header::CACHE_CONTROL)
+                .and_then(|v| v.to_str().ok())
+                .and_then(max_age);
             return match res.json::<T>().await {
-                Ok(body) => Fetched::Body(body),
+                Ok(body) => Fetched::Body((body, max_age)),
                 Err(e) => {
                     tracing::warn!(error = %e.without_url(), "provider body unreadable");
                     Fetched::Failed
@@ -103,9 +121,34 @@ impl Outbound {
     }
 }
 
+/// `max-age` from a `Cache-Control` value; `None` for `no-store`, `no-cache`,
+/// a missing or unparsable directive.
+fn max_age(value: &str) -> Option<Duration> {
+    let mut age = None;
+    for directive in value.split(',').map(|d| d.trim().to_ascii_lowercase()) {
+        if directive == "no-store" || directive == "no-cache" {
+            return None;
+        }
+        if let Some(secs) = directive.strip_prefix("max-age=") {
+            age = secs.trim_matches('"').parse().ok().map(Duration::from_secs);
+        }
+    }
+    age
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn max_age_is_read_from_cache_control() {
+        let secs = |s| Some(Duration::from_secs(s));
+        assert_eq!(max_age("public, max-age=3600"), secs(3600));
+        assert_eq!(max_age("Max-Age=60, public"), secs(60));
+        assert_eq!(max_age("max-age=60, no-store"), None);
+        assert_eq!(max_age("private"), None);
+        assert_eq!(max_age("max-age=soon"), None);
+    }
 
     #[tokio::test]
     async fn slots_are_spaced_by_the_interval() {

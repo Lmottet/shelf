@@ -1,0 +1,28 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "HAND_WRITTEN_VOLUME_ID",
+      "etag": "hand-written",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/HAND_WRITTEN_VOLUME_ID",
+      "volumeInfo": {
+        "title": "Fantastic Mr Fox",
+        "authors": ["Roald Dahl"],
+        "publisher": "Puffin",
+        "publishedDate": "2007-04-05",
+        "industryIdentifiers": [
+          { "type": "ISBN_10", "identifier": "0140328726" },
+          { "type": "ISBN_13", "identifier": "9780140328721" }
+        ],
+        "pageCount": 96,
+        "language": "en",
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=HAND_WRITTEN_VOLUME_ID&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=HAND_WRITTEN_VOLUME_ID&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        }
+      }
+    }
+  ]
+}
