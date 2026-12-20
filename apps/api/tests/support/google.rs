@@ -21,7 +21,6 @@ const PUBLIC_MODULUS: &str = include_str!("test_rsa_n.txt");
 const KID: &str = "test-key-1";
 
 pub const CLIENT_ID: &str = "test-client-id";
-pub const MOBILE_AUD: &str = "test-mobile-aud";
 
 /// Builder for the claims of a test ID token. Defaults are a valid, verified
 /// token for the web client.

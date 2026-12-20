@@ -106,18 +106,6 @@ pub async fn complete(
     callback(app, Some(&attempt.cookie), &code, &attempt.state).await
 }
 
-pub async fn mobile_login(app: &TestApp, id_token: &str) -> Response {
-    send(
-        app.router.clone(),
-        Request::post("/auth/google/mobile")
-            .header("content-type", "application/json")
-            .header("x-request-id", "fixed-id")
-            .body(Body::from(json!({ "id_token": id_token }).to_string()))
-            .unwrap(),
-    )
-    .await
-}
-
 pub async fn get_with(app: &TestApp, path: &str, header: (&str, &str)) -> Response {
     send(
         app.router.clone(),
@@ -143,25 +131,22 @@ pub async fn session_for(app: &TestApp, google: &FakeGoogle, sub: &str, email: &
     cookie_pair(&res, "shelf_session").expect("sign-in should set a session cookie")
 }
 
-/// Insert a plain member directly, then sign in as them over mobile; returns
-/// a bearer token. Stands in for the Invitation flow (#9).
-pub async fn member_with_bearer(app: &TestApp, sub: &str, email: &str) -> String {
+/// Insert a User directly (standing in for the Invitation flow, #9) and give
+/// them a bearer-token Session; returns the raw token.
+pub async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str) -> String {
+    let id = uuid::Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO users (id, email, google_sub, role, created_at) VALUES ($1, $2, $3, 'member', now())",
+        "INSERT INTO users (id, email, google_sub, role, created_at) VALUES ($1, $2, $3, $4, now())",
     )
-    .bind(uuid::Uuid::now_v7())
+    .bind(id)
     .bind(email)
     .bind(sub)
+    .bind(role)
     .execute(&app.db)
     .await
     .unwrap();
-    let google_token = IdToken::new(sub, email)
-        .aud(super::google::MOBILE_AUD)
-        .sign();
-    let res = mobile_login(app, &google_token).await;
-    assert_eq!(res.status(), 200);
-    super::json_body(res).await["token"]
-        .as_str()
+    shelf_api::auth::sessions::create(&app.state, id, shelf_api::auth::sessions::Kind::Mobile)
+        .await
         .unwrap()
-        .to_string()
+        .token
 }

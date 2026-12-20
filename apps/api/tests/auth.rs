@@ -308,81 +308,21 @@ async fn describe(res: axum::response::Response) -> (u16, Vec<(String, String)>,
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn successful_sign_in_is_not_delayed(pool: PgPool) {
     // Loose on purpose: the fastest of a few tries, so a loaded CI box cannot fail it.
-    let (app, _google) = setup(pool).await;
+    let (app, google) = setup(pool).await;
     let mut fastest = Duration::MAX;
     for _ in 0..3 {
-        let id_token = IdToken::new("sub-admin", ADMIN_EMAIL)
-            .aud(MOBILE_AUD)
-            .sign();
+        let attempt = start(&app, None).await;
+        let token = IdToken::new("s", ADMIN_EMAIL).nonce(&attempt.nonce).sign();
+        let code = google.authorize(&attempt.challenge, token);
         let started = Instant::now();
-        let res = mobile_login(&app, &id_token).await;
+        let res = callback(&app, Some(&attempt.cookie), &code, &attempt.state).await;
         fastest = fastest.min(started.elapsed());
-        assert_eq!(res.status(), 200);
+        assert_signed_in(&res);
     }
     assert!(
         fastest < Duration::from_millis(250),
         "success was padded: {fastest:?}"
     );
-}
-
-// ---- mobile ---------------------------------------------------------------
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn mobile_admin_exchanges_an_id_token_for_a_bearer_token(pool: PgPool) {
-    let (app, _google) = setup(pool).await;
-    let id_token = IdToken::new("sub-admin", ADMIN_EMAIL)
-        .aud(MOBILE_AUD)
-        .sign();
-    let res = mobile_login(&app, &id_token).await;
-    assert_eq!(res.status(), 200);
-    let body = json_body(res).await;
-    let token = body["token"].as_str().unwrap();
-    assert!(body["expires_at"].is_string());
-
-    let me = get_with(&app, "/me", ("authorization", &format!("Bearer {token}"))).await;
-    assert_eq!(me.status(), 200);
-    assert_eq!(json_body(me).await["role"], "admin");
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn mobile_rejects_bad_tokens_identically_after_the_floor(pool: PgPool) {
-    let (app, _google) = setup(pool).await;
-    let web_aud = IdToken::new("s", ADMIN_EMAIL).sign(); // aud = web client id, not the allow-listed one
-    let tokens = [
-        IdToken::new("s", "stranger@example.com")
-            .aud(MOBILE_AUD)
-            .sign(),
-        IdToken::new("s", ADMIN_EMAIL)
-            .aud(MOBILE_AUD)
-            .unverified()
-            .sign(),
-        IdToken::new("s", ADMIN_EMAIL)
-            .aud(MOBILE_AUD)
-            .expired()
-            .sign(),
-        IdToken::new("s", ADMIN_EMAIL)
-            .aud(MOBILE_AUD)
-            .iss("https://evil.example")
-            .sign(),
-        IdToken::new("s", ADMIN_EMAIL).aud(MOBILE_AUD).sign_badly(),
-        web_aud,
-        "not-even-a-jwt".to_string(),
-    ];
-    let mut seen = Vec::new();
-    for t in tokens {
-        let started = Instant::now();
-        let res = mobile_login(&app, &t).await;
-        assert!(
-            started.elapsed() >= Duration::from_millis(250),
-            "no failure floor"
-        );
-        assert_eq!(res.status(), 401);
-        seen.push(describe(res).await);
-    }
-    for other in &seen[1..] {
-        assert_eq!(&seen[0], other);
-    }
-    assert_eq!(count(&app, "users").await, 0);
 }
 
 // ---- sessions -------------------------------------------------------------
@@ -461,7 +401,7 @@ async fn logout_revokes_the_session_and_clears_the_cookie(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn logout_works_for_bearer_tokens_without_an_origin(pool: PgPool) {
     let (app, _g) = setup(pool).await;
-    let token = member_with_bearer(&app, "sub-m", "m@example.com").await;
+    let token = bearer_for(&app, "sub-m", "m@example.com", "member").await;
     let auth = format!("Bearer {token}");
     assert_eq!(
         post_with(&app, "/auth/logout", &[("authorization", &auth)])
@@ -480,7 +420,7 @@ async fn logout_works_for_bearer_tokens_without_an_origin(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn removing_a_user_deletes_their_sessions(pool: PgPool) {
     let (app, _g) = setup(pool).await;
-    let token = member_with_bearer(&app, "sub-m", "m@example.com").await;
+    let token = bearer_for(&app, "sub-m", "m@example.com", "member").await;
     sqlx::query("DELETE FROM users WHERE google_sub = 'sub-m'")
         .execute(&app.db)
         .await
@@ -529,7 +469,7 @@ async fn me_requires_login(pool: PgPool) {
 async fn me_returns_only_the_callers_own_data(pool: PgPool) {
     let (app, google) = setup(pool).await;
     let admin_cookie = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
-    let member = member_with_bearer(&app, "sub-m", "m@example.com").await;
+    let member = bearer_for(&app, "sub-m", "m@example.com", "member").await;
     let mine =
         json_body(get_with(&app, "/me", ("authorization", &format!("Bearer {member}"))).await)
             .await;
@@ -701,7 +641,7 @@ async fn admin_user_extractor_admits_only_admins(pool: PgPool) {
     let (app, google) = setup(pool).await;
     let router = test_routes_on(app.state.clone(), Default::default());
     let admin = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
-    let member = member_with_bearer(&app, "sub-m", "m@example.com").await;
+    let member = bearer_for(&app, "sub-m", "m@example.com", "member").await;
     let req = |h: (&str, String)| {
         Request::get("/admin-only")
             .header(h.0, h.1)
@@ -736,3 +676,42 @@ async fn admin_user_extractor_admits_only_admins(pool: PgPool) {
 
 #[allow(dead_code)]
 fn _unused(_: Value) {}
+
+// ---- /auth/logout: not logged in, wrong user ------------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn logout_requires_login(pool: PgPool) {
+    let (app, _g) = setup(pool).await;
+    let res = post_with(&app, "/auth/logout", &[("origin", WEB_ORIGIN)]).await;
+    assert_eq!(res.status(), 401);
+    let res = post_with(
+        &app,
+        "/auth/logout",
+        &[("origin", WEB_ORIGIN), ("cookie", "shelf_session=forged")],
+    )
+    .await;
+    assert_eq!(res.status(), 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn logout_only_ends_the_callers_own_session(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let admin = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    let member = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    let member_auth = format!("Bearer {member}");
+
+    let res = post_with(
+        &app,
+        "/auth/logout",
+        &[("cookie", &admin), ("origin", WEB_ORIGIN)],
+    )
+    .await;
+    assert_eq!(res.status(), 204);
+    assert_eq!(
+        get_with(&app, "/me", ("authorization", &member_auth))
+            .await
+            .status(),
+        200
+    );
+    assert_eq!(count(&app, "sessions").await, 1);
+}

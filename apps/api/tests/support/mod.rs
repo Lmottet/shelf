@@ -13,7 +13,7 @@ mod auth;
 mod google;
 pub use app::{TEST_SHA, TestApp, test_config, unreachable_pool, unreachable_state};
 pub use auth::*;
-pub use google::{CLIENT_ID, FakeGoogle, IdToken, MOBILE_AUD};
+pub use google::{CLIENT_ID, FakeGoogle, IdToken};
 
 /// Router with no usable database, for DB-free routes like `/healthz`.
 pub fn app() -> Router {
