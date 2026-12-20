@@ -11,9 +11,11 @@ use tower::ServiceExt;
 mod app;
 mod auth;
 mod google;
+mod library;
 pub use app::{TEST_SHA, TestApp, test_config, unreachable_pool, unreachable_state};
 pub use auth::*;
 pub use google::{CLIENT_ID, FakeGoogle, IdToken};
+pub use library::{api, api_raw, shared_edition};
 
 /// Router with no usable database, for DB-free routes like `/healthz`.
 pub fn app() -> Router {
