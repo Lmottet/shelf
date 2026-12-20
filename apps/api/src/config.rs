@@ -3,7 +3,7 @@
 //! Every missing or invalid variable is collected and reported together, so a
 //! bad deploy names all the problems in one go.
 
-use std::fmt;
+use std::{fmt, time::Duration};
 
 use secrecy::SecretString;
 use url::Url;
@@ -29,6 +29,12 @@ pub struct Config {
     pub google_books_base_url: Url,
     pub google_jwks_url: Url,
     pub google_token_url: Url,
+    /// Overall budget for one ISBN lookup.
+    pub isbn_lookup_deadline: Duration,
+    /// Timeout for each outbound provider call.
+    pub provider_timeout: Duration,
+    /// Minimum spacing between outbound calls to one provider.
+    pub provider_min_interval: Duration,
     pub port: u16,
     pub log_format: LogFormat,
     pub git_sha: String,
@@ -67,6 +73,20 @@ impl Reader<'_> {
             self.problems.push(format!("{name} is missing"));
             String::new()
         })
+    }
+
+    fn millis(&mut self, name: &str, default: u64) -> Duration {
+        match self.raw(name) {
+            None => Duration::from_millis(default),
+            Some(v) => match v.parse::<u64>() {
+                Ok(ms) => Duration::from_millis(ms),
+                Err(_) => {
+                    self.problems
+                        .push(format!("{name} must be a number of milliseconds"));
+                    Duration::from_millis(default)
+                }
+            },
+        }
     }
 
     fn url(&mut self, name: &str, default: Option<&str>, schemes: &[&str]) -> Url {
@@ -179,6 +199,10 @@ impl Config {
             &["http", "https"],
         );
 
+        let isbn_lookup_deadline = r.millis("ISBN_LOOKUP_DEADLINE_MS", 8000);
+        let provider_timeout = r.millis("PROVIDER_TIMEOUT_MS", 4000);
+        let provider_min_interval = r.millis("PROVIDER_MIN_INTERVAL_MS", 1000);
+
         let port = match r.raw("PORT") {
             None => 8080,
             Some(v) => v.parse::<u16>().unwrap_or_else(|_| {
@@ -215,6 +239,9 @@ impl Config {
             google_books_base_url,
             google_jwks_url,
             google_token_url,
+            isbn_lookup_deadline,
+            provider_timeout,
+            provider_min_interval,
             port,
             log_format,
             git_sha,

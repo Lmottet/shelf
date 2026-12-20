@@ -24,6 +24,10 @@ pub struct AppState {
     pub jwks: JwksCache,
     /// Per-IP limiter for `/auth/*`.
     pub auth_limiter: Arc<RateLimiter>,
+    /// Per-User limiter for ISBN lookups.
+    pub lookup_limiter: Arc<RateLimiter>,
+    /// Open Library (and, later, Google Books) with their outbound limits.
+    pub providers: Arc<crate::providers::Providers>,
 }
 
 impl AppState {
@@ -33,6 +37,7 @@ impl AppState {
             .timeout(Duration::from_secs(5))
             .build()
             .expect("static reqwest client configuration");
+        let providers = Arc::new(crate::providers::Providers::new(&config));
         Self {
             sha: config.git_sha.clone(),
             config,
@@ -41,6 +46,8 @@ impl AppState {
             http,
             jwks: JwksCache::default(),
             auth_limiter: Arc::new(RateLimiter::auth_default()),
+            lookup_limiter: Arc::new(RateLimiter::lookup_default()),
+            providers,
         }
     }
 }

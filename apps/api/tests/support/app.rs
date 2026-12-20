@@ -71,6 +71,8 @@ pub fn test_config(base: &str) -> Config {
             "GOOGLE_BOOKS_BASE_URL" => format!("{base}/books/"),
             "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
             "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
+            "ISBN_LOOKUP_DEADLINE_MS" => "500".into(),
+            "PROVIDER_MIN_INTERVAL_MS" => "0".into(),
             _ => return None,
         })
     };
@@ -89,4 +91,13 @@ pub fn unreachable_state() -> AppState {
 /// A pool pointing at nothing. For tests that must not need Postgres.
 pub fn unreachable_pool() -> PgPool {
     db::connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none").expect("valid url")
+}
+
+impl TestApp {
+    /// Replace the per-User lookup limiter (burst, then one token per `refill`).
+    pub fn with_lookup_limit(mut self, burst: u32, refill: Duration) -> Self {
+        self.state.lookup_limiter = Arc::new(RateLimiter::new(burst, refill));
+        self.router = build_router(self.state.clone());
+        self
+    }
 }
