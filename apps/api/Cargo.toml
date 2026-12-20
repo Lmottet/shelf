@@ -27,7 +27,13 @@ tower-http = { version = "0.6", features = ["limit", "timeout"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
 url = "2.5.9"
+utoipa = "6"
+utoipa-axum = "0.3"
 uuid = { version = "1.29.3", features = ["v7"] }
+
+[[bin]]
+name = "emit-spec"
+path = "src/bin/emit_spec.rs"
 
 [dev-dependencies]
 http-body-util = "0.1.5"

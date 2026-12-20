@@ -5,7 +5,7 @@ Vocabulary: `GLOSSARY.md`. Decisions: GitHub issue #1 (spec) and its sub-issues.
 ## Folder map
 
 - `apps/api/` Rust crate `shelf-api` (axum, lib + `server` bin). `apps/web/`, `apps/mobile/` reserved, empty.
-- `packages/contract/` TS contract package `@shelf/contract` (added by the contract-pipeline ticket).
+- `packages/contract/` TS contract package `@shelf/contract`; `xtask/` repo automation (`cargo xtask contract`).
 - `infra/` Render Blueprint, `SETUP.md`, runbooks. `.github/workflows/` CI.
 
 ## API modules
@@ -24,4 +24,9 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 
 ## Contract
 
-Added with the contract-pipeline ticket: never hand-edit generated files; regenerate with `cargo xtask contract` and commit `openapi.json` and the generated TS together with any handler or type change.
+- Never hand-edit generated files (`openapi.json`, `packages/contract/src/generated/`). The hand-written ky glue is `packages/contract/src/ky-mutator.ts`.
+- Any handler or type change that affects the API: run `cargo xtask contract` (needs pnpm; `pnpm install` once) and commit `openapi.json` and the generated TS together with the change. CI regenerates and fails on a diff.
+- Every handler carries one `#[utoipa::path]` and is registered in `router::routes`; every operation has a doc comment (description), a description on every response, and an explicit `Problem` `$ref` (`application/problem+json`) for errors. `tests/contract.rs` enforces this.
+- Wire rules: UUID v7 string ids, RFC 3339 UTC timestamps, no JSON number above 2^53, errors are `Problem` bodies with a stable `code` and `request_id`.
+- Generated functions return `{ data, status, headers }` for every response, including errors: check `status` before using `data`.
+- The spec is built with no DB or network (`emit-spec` bin) and is not served in production.
