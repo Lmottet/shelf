@@ -1,0 +1,76 @@
+name: Release
+
+# The one way an image reaches production. Deploy and Rollback both call it, so
+# they share one lock: only one of them touches the database or Render at a time.
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: Full commit SHA whose published image to run
+        type: string
+        required: true
+      migrate:
+        description: Apply that commit's migrations first
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      SHA: ${{ inputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: inputs.migrate
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      # Keeps the compiled sqlx-cli in ~/.cargo/bin between runs.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: inputs.migrate
+        with:
+          shared-key: sqlx-cli
+          cache-targets: false
+      - name: Install sqlx-cli
+        if: inputs.migrate
+        run: command -v sqlx || cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
+
+      # Over Neon's direct (non-pooled) URL. A failure stops here, before the
+      # Render hook, so the old version keeps serving.
+      - name: Migrate
+        if: inputs.migrate
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: sqlx migrate run --source apps/api/migrations
+
+      - name: Tell Render to run the image
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          image="ghcr.io/${OWNER,,}/shelf-api:sha-${SHA}"
+          img="$(jq -rn --arg s "$image" '$s|@uri')"
+          curl --fail --silent --show-error -X POST "${HOOK}&imgURL=${img}"
+
+      - name: Wait for /healthz to report this SHA
+        env:
+          URL: ${{ vars.API_BASE_URL }}
+        run: |
+          for i in $(seq 1 60); do
+            got="$(curl -fsS --max-time 20 "$URL/healthz" 2>/dev/null | jq -r '.sha // empty' || true)"
+            echo "attempt $i: ${got:-no answer}"
+            [ "$got" = "$SHA" ] && exit 0
+            sleep 10
+          done
+          echo "healthz never reported $SHA" >&2
+          exit 1

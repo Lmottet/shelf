@@ -1,11 +1,9 @@
 name: CI
 
-# Pull requests, pushes to main (Deploy listens for this workflow by name) and
-# reuse from other workflows. Never `pull_request_target`; nothing here uses secrets.
+# Pull requests directly; pushes to main through Deploy, which calls this first.
+# Never `pull_request_target`; nothing here uses secrets.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 concurrency:

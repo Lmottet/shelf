@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use axum::{
-    Json, Router,
+    Router,
     extract::State,
     http::{HeaderName, Method, header},
     middleware::{from_fn, from_fn_with_state},
@@ -15,17 +15,22 @@ use tower_http::{
     limit::RequestBodyLimitLayer,
     timeout::TimeoutLayer,
 };
-use utoipa::ToSchema;
+use utoipa::{OpenApi, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{auth, auth::Public, error::ApiError, middleware, state::AppState};
-
-/// Routes that are deliberately outside the OpenAPI contract (browser
-/// navigations to and from Google). The default-deny test checks them too.
-pub const OUTSIDE_CONTRACT: [(&str, &str); 2] = [
-    ("GET", "/auth/google/start"),
-    ("GET", "/auth/google/callback"),
-];
+use crate::{
+    access::{self, Policies, Policy, Routes},
+    auth,
+    auth::Public,
+    editions,
+    error::ApiError,
+    extract::Json,
+    invitations, items, libraries, lookup, middleware,
+    openapi::ApiDoc,
+    readings,
+    state::AppState,
+    tags, users,
+};
 
 #[derive(Serialize, ToSchema)]
 struct Health {
@@ -40,10 +45,7 @@ struct Health {
     get,
     path = "/healthz",
     tag = "ops",
-    responses(
-        (status = 200, description = "The API is up", body = Health),
-        (status = 500, description = "Unexpected failure", body = crate::openapi::Problem, content_type = "application/problem+json"),
-    )
+    responses((status = 200, description = "The API is up", body = Health))
 )]
 async fn healthz(_: Public, State(state): State<AppState>) -> Json<Health> {
     Json(Health {
@@ -75,32 +77,35 @@ impl Default for Limits {
 }
 
 /// Wrap routes in the shared layers. Later `.layer` calls are outer.
-pub fn apply_middleware(router: Router, limits: Limits, state: &AppState) -> Router {
+pub fn apply_middleware(
+    router: Router<AppState>,
+    policies: Policies,
+    limits: Limits,
+    state: AppState,
+) -> Router {
     router
-        .layer(from_fn(middleware::require_auth_extractor))
+        .layer(from_fn_with_state(state.clone(), access::enforce))
         .layer(from_fn_with_state(state.clone(), middleware::csrf_origin))
-        .layer(from_fn_with_state(
-            state.clone(),
-            middleware::rate_limit_auth,
-        ))
-        .layer(from_fn_with_state(state.clone(), middleware::rate_limit_ip))
+        .layer(from_fn_with_state(state.clone(), middleware::rate_limit))
         .layer(RequestBodyLimitLayer::new(limits.max_body_bytes))
-        .layer(TimeoutLayer::with_status_code(
-            axum::http::StatusCode::REQUEST_TIMEOUT,
-            limits.timeout,
-        ))
         // One semaphore shared by every route (tower's ConcurrencyLimitLayer
         // would create one per route when applied through `Router::layer`).
         .layer(from_fn_with_state(
             Arc::new(Semaphore::new(limits.max_concurrency)),
             middleware::limit_concurrency,
         ))
+        .layer(from_fn_with_state(policies, access::find_policy))
+        .layer(TimeoutLayer::with_status_code(
+            axum::http::StatusCode::REQUEST_TIMEOUT,
+            limits.timeout,
+        ))
         .layer(from_fn(middleware::catch_panic))
         .layer(from_fn(middleware::log_requests))
         .layer(from_fn(middleware::problem_json))
         .layer(from_fn(middleware::request_id))
         .layer(from_fn(middleware::security_headers))
-        .layer(cors(state))
+        .layer(cors(&state))
+        .with_state(state)
 }
 
 /// CORS for the web origin only, with credentials.
@@ -123,57 +128,72 @@ fn cors(state: &AppState) -> CorsLayer {
         .max_age(Duration::from_secs(600))
 }
 
-/// Every documented route, collected with its OpenAPI operations.
-pub(crate) fn routes(doc: utoipa::openapi::OpenApi) -> OpenApiRouter<AppState> {
-    OpenApiRouter::with_openapi(doc)
-        .routes(routes!(healthz))
-        .routes(routes!(auth::routes::me, crate::users::update_me))
-        .routes(routes!(
-            crate::invitations::create,
-            crate::invitations::list
-        ))
-        .routes(routes!(crate::invitations::revoke))
-        .routes(routes!(auth::routes::logout))
-        .routes(routes!(crate::users::logout_all))
-        .routes(routes!(crate::users::list_sessions))
-        .routes(routes!(crate::users::revoke_session))
-        .routes(routes!(
-            crate::libraries::get_own,
-            crate::libraries::update_own
-        ))
-        .routes(routes!(crate::libraries::directory))
-        .routes(routes!(crate::libraries::view))
-        .routes(routes!(crate::items::add, crate::items::list_own))
-        .routes(routes!(crate::items::update, crate::items::remove))
-        .routes(routes!(crate::tags::create_tag, crate::tags::list_tags))
-        .routes(routes!(crate::tags::update_tag, crate::tags::delete_tag))
-        .routes(routes!(crate::tags::apply_tag, crate::tags::detach_tag))
-        .routes(routes!(
-            crate::tags::suggest_tag,
-            crate::tags::list_pending_suggestions
-        ))
-        .routes(routes!(crate::tags::list_own_suggestions))
-        .routes(routes!(crate::tags::accept_suggestion))
-        .routes(routes!(crate::tags::reject_suggestion))
-        .routes(routes!(
-            crate::readings::create_reading,
-            crate::readings::list_readings
-        ))
-        .routes(routes!(
-            crate::readings::update_reading,
-            crate::readings::remove_reading
-        ))
-        .routes(routes!(crate::editions::create_manual))
-        .routes(routes!(crate::lookup::lookup))
-        .routes(routes!(crate::lookup::confirm))
-        .routes(routes!(crate::editions::get, crate::editions::correct))
-        .routes(routes!(auth::routes::google_mobile))
-        .route("/auth/google/start", get(auth::routes::google_start))
-        .route("/auth/google/callback", get(auth::routes::google_callback))
+/// Every route, with the policy it is served under.
+pub(crate) fn routes() -> Routes {
+    let anyone = OpenApiRouter::new().routes(routes!(healthz));
+
+    let app_sign_in = OpenApiRouter::new().routes(routes!(auth::routes::google_mobile));
+
+    let sign_out = OpenApiRouter::new()
+        .routes(routes!(auth::sessions::logout))
+        .routes(routes!(auth::sessions::logout_all));
+
+    let signed_in = OpenApiRouter::new()
+        .routes(routes!(users::me, users::update_me))
+        .routes(routes!(auth::sessions::list_sessions))
+        .routes(routes!(auth::sessions::revoke_session))
+        .routes(routes!(libraries::get_own, libraries::update_own))
+        .routes(routes!(libraries::directory))
+        .routes(routes!(libraries::view))
+        .routes(routes!(items::add, items::list_own))
+        .routes(routes!(items::update, items::remove))
+        .routes(routes!(readings::create_reading, readings::list_readings))
+        .routes(routes!(readings::update_reading, readings::remove_reading))
+        .routes(routes!(tags::list_tags))
+        .routes(routes!(tags::apply_tag, tags::detach_tag))
+        .routes(routes!(tags::suggest_tag))
+        .routes(routes!(tags::list_own_suggestions))
+        .routes(routes!(editions::create_manual))
+        .routes(routes!(editions::get, editions::correct))
+        .routes(routes!(lookup::routes::lookup))
+        .routes(routes!(lookup::routes::confirm));
+
+    let admin = OpenApiRouter::new()
+        .routes(routes!(invitations::create, invitations::list))
+        .routes(routes!(invitations::revoke))
+        .routes(routes!(tags::create_tag))
+        .routes(routes!(tags::update_tag, tags::delete_tag))
+        .routes(routes!(tags::list_pending_suggestions))
+        .routes(routes!(tags::accept_suggestion))
+        .routes(routes!(tags::reject_suggestion));
+
+    Routes::new(ApiDoc::openapi())
+        .group(Policy::PROBE, anyone)
+        .group(Policy::APP_SIGN_IN, app_sign_in)
+        .group(Policy::SIGN_OUT, sign_out)
+        .group(Policy::SIGNED_IN, signed_in)
+        .group(Policy::ADMIN, admin)
+        // Browser navigations to and from Google, not calls a client makes.
+        .undocumented(
+            Policy::SIGN_IN,
+            Method::GET,
+            "/auth/google/start",
+            get(auth::routes::google_start),
+        )
+        .undocumented(
+            Policy::SIGN_IN,
+            Method::GET,
+            "/auth/google/callback",
+            get(auth::routes::google_callback),
+        )
 }
 
 pub fn build_router(state: AppState) -> Router {
-    let (router, _api) = crate::openapi::api_router().split_for_parts();
-    let routes = router.fallback(fallback).with_state(state.clone());
-    apply_middleware(routes, Limits::default(), &state)
+    build_router_with(state, Limits::default())
+}
+
+/// [`build_router`] with other limits; tests use it to reach them quickly.
+pub fn build_router_with(state: AppState, limits: Limits) -> Router {
+    let (router, _doc, policies) = routes().into_parts();
+    apply_middleware(router.fallback(fallback), policies, limits, state)
 }

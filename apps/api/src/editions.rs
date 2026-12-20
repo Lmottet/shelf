@@ -5,75 +5,37 @@
 //! them; nobody else can see or use them, and their ISBN lives in
 //! `manual_isbn13` so it never occupies the shared ISBN slot.
 
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use std::collections::HashMap;
+
+use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AdminUser, AuthUser, sessions::internal},
-    error::ApiError,
-    openapi::Problem,
+    auth::{AdminUser, AuthUser},
+    error::{ApiError, Problem},
+    extract::{Json, Path},
     state::AppState,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Format {
     Physical,
     Ebook,
     Audio,
 }
 
-impl Format {
-    pub fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "physical" => Ok(Self::Physical),
-            "ebook" => Ok(Self::Ebook),
-            "audio" => Ok(Self::Audio),
-            other => Err(ApiError::Internal(format!("edition format {other:?}"))),
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Physical => "physical",
-            Self::Ebook => "ebook",
-            Self::Audio => "audio",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum Source {
     OpenLibrary,
     Google,
     Manual,
-}
-
-impl Source {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::OpenLibrary => "open_library",
-            Self::Google => "google",
-            Self::Manual => "manual",
-        }
-    }
-
-    pub fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "open_library" => Ok(Self::OpenLibrary),
-            "google" => Ok(Self::Google),
-            "manual" => Ok(Self::Manual),
-            other => Err(ApiError::Internal(format!("edition source {other:?}"))),
-        }
-    }
 }
 
 /// An Edition's descriptive metadata.
@@ -98,43 +60,70 @@ pub struct Edition {
     fetched_at: Option<OffsetDateTime>,
 }
 
-/// Columns of an Edition row, in the order [`Edition::from_row`] expects.
-pub struct EditionRow {
-    pub id: Uuid,
-    pub title: String,
-    pub authors: Vec<String>,
-    pub cover_url: Option<String>,
-    pub publication_year: Option<i32>,
-    pub language: Option<String>,
-    pub format: String,
-    pub isbn13: Option<String>,
-    pub manual_isbn13: Option<String>,
-    pub source: String,
-    pub fetched_at: Option<OffsetDateTime>,
-    pub admin_locked: bool,
+/// `query_as!(Edition, ..)` with the columns filled in between `$before` and
+/// `$after`: the one place that maps the table to [`Edition`].
+macro_rules! edition_query {
+    ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::query_as!(
+            Edition,
+            $before
+                + r#" id, title, authors, cover_url, publication_year, language,
+                      format AS "format: Format",
+                      COALESCE(isbn13, manual_isbn13) AS isbn13,
+                      source AS "source: Source",
+                      source = 'manual' AS "is_manual!",
+                      admin_locked, fetched_at "#
+                + $after,
+            $($arg),*
+        )
+    };
+}
+
+/// Every one of these Editions, by id. Who may see them is the caller's call.
+pub(crate) async fn by_ids(
+    db: &sqlx::PgPool,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Edition>, ApiError> {
+    let found = edition_query!("SELECT", "FROM editions WHERE id = ANY($1)", ids)
+        .fetch_all(db)
+        .await?;
+    Ok(found.into_iter().map(|e| (e.id, e)).collect())
+}
+
+/// The shared Edition for an ISBN-13.
+pub(crate) async fn shared_by_isbn(
+    db: &sqlx::PgPool,
+    isbn: &str,
+) -> Result<Option<Edition>, ApiError> {
+    Ok(edition_query!(
+        "SELECT",
+        "FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
+        isbn
+    )
+    .fetch_optional(db)
+    .await?)
+}
+
+/// This User's newest manual Edition for an ISBN-13.
+pub(crate) async fn manual_by_isbn(
+    db: &sqlx::PgPool,
+    user: Uuid,
+    isbn: &str,
+) -> Result<Option<Edition>, ApiError> {
+    Ok(edition_query!(
+        "SELECT",
+        "FROM editions WHERE manual_isbn13 = $1 AND created_by = $2
+         ORDER BY created_at DESC LIMIT 1",
+        isbn,
+        user
+    )
+    .fetch_optional(db)
+    .await?)
 }
 
 impl Edition {
     pub fn source(&self) -> Source {
         self.source
-    }
-
-    pub fn from_row(r: EditionRow) -> Result<Self, ApiError> {
-        let source = Source::parse(&r.source)?;
-        Ok(Self {
-            id: r.id,
-            title: r.title,
-            authors: r.authors,
-            cover_url: r.cover_url,
-            publication_year: r.publication_year,
-            language: r.language,
-            format: Format::parse(&r.format)?,
-            isbn13: r.isbn13.or(r.manual_isbn13),
-            source,
-            is_manual: source == Source::Manual,
-            admin_locked: r.admin_locked,
-            fetched_at: r.fetched_at,
-        })
     }
 }
 
@@ -265,13 +254,10 @@ pub struct CreateManualEdition {
     post,
     path = "/editions",
     tag = "editions",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = CreateManualEdition,
     responses(
         (status = 201, description = "The new manual Edition", body = Edition),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid title, year, language or ISBN-13", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn create_manual(
@@ -292,29 +278,27 @@ pub async fn create_manual(
     )?;
     let id = Uuid::now_v7();
     let now = state.clock.now();
-    let row = sqlx::query_as!(
-        EditionRow,
-        r#"INSERT INTO editions
+    let edition = edition_query!(
+        "INSERT INTO editions
              (id, title, authors, cover_url, publication_year, language, format,
               manual_isbn13, source, created_by, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'manual', $9, $10)
-           RETURNING id, title, authors, cover_url, publication_year, language,
-                     format, isbn13, manual_isbn13, source, fetched_at, admin_locked"#,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'manual', $9, $10)
+         RETURNING",
+        "",
         id,
         title,
         &input.authors,
         input.cover_url,
         input.publication_year,
         input.language,
-        input.format.as_str(),
+        input.format as Format,
         input.isbn13,
         user.id,
         now,
     )
     .fetch_one(&state.db)
-    .await
-    .map_err(internal)?;
-    Ok((StatusCode::CREATED, Json(Edition::from_row(row)?)))
+    .await?;
+    Ok((StatusCode::CREATED, Json(edition)))
 }
 
 /// Fetch an Edition the viewer may see: any shared one, or their own manual
@@ -324,19 +308,14 @@ pub async fn visible(
     viewer: Uuid,
     id: Uuid,
 ) -> Result<Option<Edition>, ApiError> {
-    let row = sqlx::query_as!(
-        EditionRow,
-        r#"SELECT id, title, authors, cover_url, publication_year, language,
-                  format, isbn13, manual_isbn13, source, fetched_at, admin_locked
-           FROM editions
-           WHERE id = $1 AND (created_by IS NULL OR created_by = $2)"#,
+    Ok(edition_query!(
+        "SELECT",
+        "FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
         id,
-        viewer,
+        viewer
     )
     .fetch_optional(db)
-    .await
-    .map_err(internal)?;
-    row.map(Edition::from_row).transpose()
+    .await?)
 }
 
 /// Get an Edition.
@@ -347,13 +326,10 @@ pub async fn visible(
     get,
     path = "/editions/{id}",
     tag = "editions",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Edition id")),
     responses(
         (status = 200, description = "The Edition", body = Edition),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn get(
@@ -405,16 +381,12 @@ pub struct CorrectEdition {
     patch,
     path = "/editions/{id}",
     tag = "editions",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Edition id")),
     request_body = CorrectEdition,
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid field", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn correct(
@@ -438,8 +410,7 @@ pub async fn correct(
         input.language.as_ref().and_then(|l| l.as_deref()),
         None,
     )?;
-    let row = sqlx::query_as!(
-        EditionRow,
+    let edition = edition_query!(
         r#"UPDATE editions SET
                title = COALESCE($2, title),
                authors = COALESCE($3, authors),
@@ -450,8 +421,8 @@ pub async fn correct(
                admin_locked = true,
                updated_at = $11
            WHERE id = $1 AND created_by IS NULL
-           RETURNING id, title, authors, cover_url, publication_year, language,
-                     format, isbn13, manual_isbn13, source, fetched_at, admin_locked"#,
+           RETURNING"#,
+        "",
         id,
         title,
         input.authors.as_deref(),
@@ -461,14 +432,13 @@ pub async fn correct(
         input.publication_year.flatten(),
         input.language.is_some(),
         input.language.flatten(),
-        input.format.map(Format::as_str),
+        input.format as Option<Format>,
         state.clock.now(),
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?
+    .await?
     .ok_or(ApiError::NotFound)?;
-    Ok(Json(Edition::from_row(row)?))
+    Ok(Json(edition))
 }
 
 #[cfg(test)]

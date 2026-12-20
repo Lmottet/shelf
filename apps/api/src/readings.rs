@@ -7,51 +7,30 @@
 //! need `finished_on`. For an abandoned Reading it is the date the User
 //! stopped reading. No finish date means the Reading is in progress.
 //!
-//! Dates are `YYYY-MM-DD` strings on the wire. Ownership is resolved through
-//! `libraries::read(Scope::Own)` and `library_items.library_id`, so another
-//! User's item gives the same 404 as a missing one.
+//! Dates are `YYYY-MM-DD` strings on the wire. Every query names the
+//! owner, so another User's item gives the same 404 as a missing one.
 
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime, format_description::well_known::Iso8601};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthUser, sessions::internal},
+    auth::AuthUser,
     editions::present,
-    error::ApiError,
+    error::{ApiError, Problem},
+    extract::{Json, Path},
     items::require_own_item,
-    openapi::Problem,
     state::AppState,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Outcome {
     Finished,
     Abandoned,
-}
-
-impl Outcome {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Finished => "finished",
-            Self::Abandoned => "abandoned",
-        }
-    }
-
-    fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "finished" => Ok(Self::Finished),
-            "abandoned" => Ok(Self::Abandoned),
-            other => Err(ApiError::Internal(format!("reading outcome {other:?}"))),
-        }
-    }
 }
 
 /// One pass through a Library Item.
@@ -62,10 +41,10 @@ pub struct Reading {
     library_item_id: Uuid,
     /// `YYYY-MM-DD`, or null when unknown.
     #[schema(value_type = Option<String>, format = Date)]
-    started_on: Option<String>,
+    started_on: Option<Day>,
     /// `YYYY-MM-DD`; null means the Reading is in progress.
     #[schema(value_type = Option<String>, format = Date)]
-    finished_on: Option<String>,
+    finished_on: Option<Day>,
     /// Set exactly when `finished_on` is. For `abandoned`, `finished_on` is the
     /// date the User stopped reading (the DNF date).
     outcome: Option<Outcome>,
@@ -73,45 +52,46 @@ pub struct Reading {
     created_at: OffsetDateTime,
 }
 
-struct Row {
-    id: Uuid,
-    library_item_id: Uuid,
-    started_on: Option<Date>,
-    finished_on: Option<Date>,
-    outcome: Option<String>,
-    created_at: OffsetDateTime,
-}
+/// A calendar date, `YYYY-MM-DD` on the wire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, sqlx::Type)]
+#[sqlx(transparent)]
+struct Day(Date);
 
-impl Row {
-    fn into_reading(self) -> Result<Reading, ApiError> {
-        Ok(Reading {
-            id: self.id,
-            library_item_id: self.library_item_id,
-            started_on: self.started_on.map(format_date).transpose()?,
-            finished_on: self.finished_on.map(format_date).transpose()?,
-            outcome: self.outcome.as_deref().map(Outcome::parse).transpose()?,
-            created_at: self.created_at,
-        })
+impl Serialize for Day {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let text = self.0.format(&Iso8601::DATE);
+        s.serialize_str(&text.map_err(serde::ser::Error::custom)?)
     }
 }
 
-fn format_date(d: Date) -> Result<String, ApiError> {
-    d.format(&Iso8601::DATE)
-        .map_err(|e| ApiError::Internal(format!("date: {e}")))
-}
-
-fn parse_date(field: &str, s: &str) -> Result<Date, ApiError> {
-    // Iso8601::DATE also accepts week and ordinal forms; keep one wire shape.
-    let b = s.as_bytes();
-    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
-        return Err(ApiError::Validation(format!("{field} must be YYYY-MM-DD")));
+impl<'de> Deserialize<'de> for Day {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        // Iso8601::DATE also accepts week and ordinal forms; keep one wire shape.
+        let b = s.as_bytes();
+        let shaped = b.len() == 10 && b[4] == b'-' && b[7] == b'-';
+        let date = shaped
+            .then(|| Date::parse(&s, &Iso8601::DATE).ok())
+            .flatten();
+        date.map(Day)
+            .ok_or_else(|| serde::de::Error::custom("must be a date, YYYY-MM-DD"))
     }
-    Date::parse(s, &Iso8601::DATE)
-        .map_err(|_| ApiError::Validation(format!("{field} must be a date, YYYY-MM-DD")))
 }
 
-fn parse_opt(field: &str, s: Option<&str>) -> Result<Option<Date>, ApiError> {
-    s.map(|s| parse_date(field, s)).transpose()
+/// `query_as!(Reading, ..)` with the columns filled in between `$before` and
+/// `$after`. The table is always called `r`.
+macro_rules! reading_query {
+    ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::query_as!(
+            Reading,
+            $before
+                + r#" r.id, r.library_item_id, r.started_on AS "started_on: Day",
+                      r.finished_on AS "finished_on: Day",
+                      r.outcome AS "outcome: Outcome", r.created_at "#
+                + $after,
+            $($arg),*
+        )
+    };
 }
 
 /// Dates and outcome must agree: no finish date means no outcome; a finish
@@ -119,8 +99,8 @@ fn parse_opt(field: &str, s: Option<&str>) -> Result<Option<Date>, ApiError> {
 /// An abandoned Reading is dated by when the User stopped, so it needs a
 /// finish date like a finished one.
 fn settle(
-    started: Option<Date>,
-    finished: Option<Date>,
+    started: Option<Day>,
+    finished: Option<Day>,
     outcome: Option<Outcome>,
 ) -> Result<Option<Outcome>, ApiError> {
     if let (Some(s), Some(f)) = (started, finished)
@@ -143,10 +123,10 @@ fn settle(
 pub struct NewReading {
     /// `YYYY-MM-DD`.
     #[schema(value_type = Option<String>, format = Date)]
-    started_on: Option<String>,
+    started_on: Option<Day>,
     /// `YYYY-MM-DD`. Leave out for a Reading in progress.
     #[schema(value_type = Option<String>, format = Date)]
-    finished_on: Option<String>,
+    finished_on: Option<Day>,
     /// Defaults to `finished` when `finished_on` is given; not allowed without it.
     /// Use `abandoned` for a did-not-finish; `finished_on` is then the date the
     /// User stopped reading.
@@ -161,15 +141,12 @@ pub struct NewReading {
     post,
     path = "/me/library/items/{id}/readings",
     tag = "readings",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Library Item id")),
     request_body = NewReading,
     responses(
         (status = 201, description = "The new Reading", body = Reading),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn create_reading(
@@ -178,27 +155,27 @@ pub async fn create_reading(
     Path(item): Path<Uuid>,
     Json(input): Json<NewReading>,
 ) -> Result<(StatusCode, Json<Reading>), ApiError> {
-    let started = parse_opt("started_on", input.started_on.as_deref())?;
-    let finished = parse_opt("finished_on", input.finished_on.as_deref())?;
-    let outcome = settle(started, finished, input.outcome)?;
-    require_own_item(&state, &user, item).await?;
-    let now = state.clock.now();
-    let row = sqlx::query_as!(
-        Row,
-        "INSERT INTO readings (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $6)
-         RETURNING id, library_item_id, started_on, finished_on, outcome, created_at",
+    let outcome = settle(input.started_on, input.finished_on, input.outcome)?;
+    let reading = reading_query!(
+        "INSERT INTO readings AS r
+             (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)
+         SELECT $1, i.id, $4, $5, $6, $7, $7
+         FROM library_items i JOIN libraries l ON l.id = i.library_id
+         WHERE i.id = $2 AND l.user_id = $3
+         RETURNING",
+        "",
         Uuid::now_v7(),
         item,
-        started,
-        finished,
-        outcome.map(Outcome::as_str),
-        now,
+        user.id,
+        input.started_on as Option<Day>,
+        input.finished_on as Option<Day>,
+        outcome as Option<Outcome>,
+        state.clock.now(),
     )
-    .fetch_one(&state.db)
-    .await
-    .map_err(internal)?;
-    Ok((StatusCode::CREATED, Json(row.into_reading()?)))
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    Ok((StatusCode::CREATED, Json(reading)))
 }
 
 /// List the Readings of one of your Library Items.
@@ -209,13 +186,10 @@ pub async fn create_reading(
     get,
     path = "/me/library/items/{id}/readings",
     tag = "readings",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Library Item id")),
     responses(
         (status = 200, description = "The item's Readings", body = Vec<Reading>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn list_readings(
@@ -223,22 +197,17 @@ pub async fn list_readings(
     State(state): State<AppState>,
     Path(item): Path<Uuid>,
 ) -> Result<Json<Vec<Reading>>, ApiError> {
-    require_own_item(&state, &user, item).await?;
-    let rows = sqlx::query_as!(
-        Row,
-        "SELECT id, library_item_id, started_on, finished_on, outcome, created_at
-         FROM readings WHERE library_item_id = $1
-         ORDER BY COALESCE(started_on, finished_on) DESC NULLS FIRST, created_at DESC, id DESC",
-        item,
+    require_own_item(&state.db, user.id, item).await?;
+    let readings = reading_query!(
+        "SELECT",
+        "FROM readings r WHERE r.library_item_id = $1
+         ORDER BY COALESCE(r.started_on, r.finished_on) DESC NULLS FIRST,
+                  r.created_at DESC, r.id DESC",
+        item
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(internal)?;
-    Ok(Json(
-        rows.into_iter()
-            .map(Row::into_reading)
-            .collect::<Result<_, _>>()?,
-    ))
+    .await?;
+    Ok(Json(readings))
 }
 
 /// A change to one of your Readings. Absent fields stay; `null` clears a
@@ -248,10 +217,10 @@ pub async fn list_readings(
 pub struct UpdateReading {
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<String>, format = Date)]
-    started_on: Option<Option<String>>,
+    started_on: Option<Option<Day>>,
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<String>, format = Date)]
-    finished_on: Option<Option<String>>,
+    finished_on: Option<Option<Day>>,
     /// Needs a finish date. Null resets to `finished`.
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<Outcome>)]
@@ -265,7 +234,6 @@ pub struct UpdateReading {
     patch,
     path = "/me/library/items/{id}/readings/{reading_id}",
     tag = "readings",
-    security(("bearer" = []), ("cookie" = [])),
     params(
         ("id" = Uuid, Path, description = "Library Item id"),
         ("reading_id" = Uuid, Path, description = "Reading id"),
@@ -273,10 +241,8 @@ pub struct UpdateReading {
     request_body = UpdateReading,
     responses(
         (status = 200, description = "The updated Reading", body = Reading),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_reading(
@@ -285,52 +251,47 @@ pub async fn update_reading(
     Path((item, reading)): Path<(Uuid, Uuid)>,
     Json(input): Json<UpdateReading>,
 ) -> Result<Json<Reading>, ApiError> {
-    let started = input
-        .started_on
-        .map(|v| parse_opt("started_on", v.as_deref()))
-        .transpose()?;
-    let finished = input
-        .finished_on
-        .map(|v| parse_opt("finished_on", v.as_deref()))
-        .transpose()?;
-    require_own_item(&state, &user, item).await?;
-    let current = sqlx::query_as!(
-        Row,
-        "SELECT id, library_item_id, started_on, finished_on, outcome, created_at
-         FROM readings WHERE id = $1 AND library_item_id = $2",
+    // Locked until the write below, so a simultaneous edit merges with this
+    // one instead of being overwritten by it.
+    let mut tx = state.db.begin().await?;
+    let current = reading_query!(
+        "SELECT",
+        "FROM readings r
+         JOIN library_items i ON i.id = r.library_item_id
+         JOIN libraries l ON l.id = i.library_id
+         WHERE r.id = $1 AND i.id = $2 AND l.user_id = $3
+         FOR UPDATE OF r",
         reading,
         item,
+        user.id
     )
-    .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?
+    .fetch_optional(&mut *tx)
+    .await?
     .ok_or(ApiError::NotFound)?;
-    let started = started.unwrap_or(current.started_on);
-    let finished = finished.unwrap_or(current.finished_on);
+    let started = input.started_on.unwrap_or(current.started_on);
+    let finished = input.finished_on.unwrap_or(current.finished_on);
     let outcome = match input.outcome {
-        Some(Some(o)) => Some(o),
-        Some(None) => None,
+        Some(given) => given,
         // An outcome only survives while there is still a finish date.
-        None if finished.is_some() => current.outcome.as_deref().map(Outcome::parse).transpose()?,
-        None => None,
+        None => current.outcome.filter(|_| finished.is_some()),
     };
     let outcome = settle(started, finished, outcome)?;
-    let row = sqlx::query_as!(
-        Row,
-        "UPDATE readings SET started_on = $3, finished_on = $4, outcome = $5, updated_at = $6
-         WHERE id = $1 AND library_item_id = $2
-         RETURNING id, library_item_id, started_on, finished_on, outcome, created_at",
+    let updated = reading_query!(
+        "UPDATE readings r
+         SET started_on = $2, finished_on = $3, outcome = $4, updated_at = $5
+         WHERE r.id = $1
+         RETURNING",
+        "",
         reading,
-        item,
-        started,
-        finished,
-        outcome.map(Outcome::as_str),
+        started as Option<Day>,
+        finished as Option<Day>,
+        outcome as Option<Outcome>,
         state.clock.now(),
     )
-    .fetch_one(&state.db)
-    .await
-    .map_err(internal)?;
-    Ok(Json(row.into_reading()?))
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(updated))
 }
 
 /// Remove one of your Readings.
@@ -341,16 +302,13 @@ pub async fn update_reading(
     delete,
     path = "/me/library/items/{id}/readings/{reading_id}",
     tag = "readings",
-    security(("bearer" = []), ("cookie" = [])),
     params(
         ("id" = Uuid, Path, description = "Library Item id"),
         ("reading_id" = Uuid, Path, description = "Reading id"),
     ),
     responses(
         (status = 204, description = "The Reading is removed"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn remove_reading(
@@ -358,15 +316,16 @@ pub async fn remove_reading(
     State(state): State<AppState>,
     Path((item, reading)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    require_own_item(&state, &user, item).await?;
     let done = sqlx::query!(
-        "DELETE FROM readings WHERE id = $1 AND library_item_id = $2",
+        "DELETE FROM readings r USING library_items i, libraries l
+         WHERE r.id = $1 AND r.library_item_id = $2
+           AND i.id = r.library_item_id AND l.id = i.library_id AND l.user_id = $3",
         reading,
-        item
+        item,
+        user.id,
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
