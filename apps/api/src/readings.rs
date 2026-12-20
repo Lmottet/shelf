@@ -196,7 +196,7 @@ pub struct NewReading {
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn create(
+pub async fn create_reading(
     user: AuthUser,
     State(state): State<AppState>,
     Path(item): Path<Uuid>,
@@ -242,7 +242,7 @@ pub async fn create(
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn list(
+pub async fn list_readings(
     user: AuthUser,
     State(state): State<AppState>,
     Path(item): Path<Uuid>,
@@ -303,7 +303,7 @@ pub struct UpdateReading {
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn update(
+pub async fn update_reading(
     user: AuthUser,
     State(state): State<AppState>,
     Path((item, reading)): Path<(Uuid, Uuid)>,
@@ -377,7 +377,7 @@ pub async fn update(
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn remove(
+pub async fn remove_reading(
     user: AuthUser,
     State(state): State<AppState>,
     Path((item, reading)): Path<(Uuid, Uuid)>,
