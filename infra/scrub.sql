@@ -23,7 +23,7 @@ SET email        = 'user-' || replace(id::text, '-', '') || '@example.invalid',
     google_sub   = 'anon-' || id::text,
     google_name  = NULL,
     display_name = CASE WHEN display_name IS NULL THEN NULL
-                        ELSE 'reader-' || substr(replace(id::text, '-', ''), 1, 12) END
+                        ELSE 'reader-' || right(replace(id::text, '-', ''), 12) END
 WHERE id NOT IN (SELECT id FROM keep);
 
 UPDATE library_items
