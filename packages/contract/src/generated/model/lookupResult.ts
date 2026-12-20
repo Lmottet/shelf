@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { CandidateView } from './candidateView';
 import type { Edition } from './edition';
 import type { Source } from './source';
 
@@ -14,6 +15,9 @@ export type LookupResult = {
   edition: Edition;
   source: Source;
   status: 'found';
+} | {
+  candidate: CandidateView;
+  status: 'candidate';
 } | {
   status: 'not_found';
 } | {
