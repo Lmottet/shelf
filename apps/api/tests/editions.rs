@@ -67,6 +67,10 @@ async fn invalid_manual_edition_input_is_a_422(pool: PgPool) {
         json!({ "title": "X", "format": "ebook", "language": "english" }),
         json!({ "title": "X", "format": "ebook", "publication_year": 0 }),
         json!({ "title": "X", "format": "ebook", "authors": [""] }),
+        json!({ "title": "X", "format": "ebook", "cover_url": "http://covers.example/1.jpg" }),
+        json!({ "title": "X", "format": "ebook", "cover_url": "javascript:alert(1)" }),
+        json!({ "title": "X", "format": "ebook", "cover_url": "not a url" }),
+        json!({ "title": "X", "format": "ebook", "cover_url": format!("https://covers.example/{}", "a".repeat(2100)) }),
     ] {
         let (status, body) =
             api(&u.app, "POST", "/editions", Some(&u.ann), Some(bad.clone())).await;
@@ -296,6 +300,8 @@ async fn an_invalid_admin_edit_is_a_422_and_unlocked_stays_unlocked(pool: PgPool
         json!({ "title": null }),
         json!({ "language": "xx" }),
         json!({ "format": "vinyl" }),
+        json!({ "cover_url": "http://covers.example/1.jpg" }),
+        json!({ "cover_url": "data:image/png;base64,AAAA" }),
     ] {
         let (status, _) = api(
             &u.app,
