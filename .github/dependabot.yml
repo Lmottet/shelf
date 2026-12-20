@@ -32,7 +32,7 @@ updates:
       actions:
         patterns: ["*"]
   - package-ecosystem: docker
-    directory: "/apps/api"
+    directory: "/"
     schedule:
       interval: weekly
     cooldown:
