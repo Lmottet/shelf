@@ -17,6 +17,8 @@ export * from './itemTag';
 export * from './library';
 export * from './libraryItemView';
 export * from './libraryView';
+export * from './lookupRequest';
+export * from './lookupResult';
 export * from './me';
 export * from './mobileSession';
 export * from './mobileSignIn';

@@ -13,6 +13,8 @@ import type {
   Invitation,
   Library,
   LibraryView,
+  LookupRequest,
+  LookupResult,
   Me,
   MobileSession,
   MobileSignIn,
@@ -274,6 +276,66 @@ export const createManual = async (createManualEdition: CreateManualEdition, opt
   {
     ...options,
     ...jsonRequestOptions('POST', createManualEdition, options?.headers)
+  }
+);}
+
+
+
+export type lookupResponse200 = {
+  data: LookupResult
+  status: 200
+}
+
+export type lookupResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type lookupResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type lookupResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type lookupResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type lookupResponseSuccess = (lookupResponse200) & {
+  headers: Headers;
+};
+export type lookupResponseError = (lookupResponse401 | lookupResponse422 | lookupResponse429 | lookupResponse500) & {
+  headers: Headers;
+};
+
+export type lookupResponse = (lookupResponseSuccess | lookupResponseError)
+
+export const getLookupUrl = () => {
+
+
+
+
+  return `/editions/lookup`
+}
+
+/**
+ * Checks the shared Editions, then your own manual Edition, then the 7-day
+ * miss cache, then the providers, all within about 8 seconds. A hit from a
+ * provider is saved as a shared Edition for everyone. Never changes your
+ * Library: adding the Edition is a separate step. Rate limited per User.
+ * @summary Look up an ISBN.
+ */
+export const lookup = async (lookupRequest: LookupRequest, options?: Parameters<typeof kyFetch>[1]): Promise<lookupResponse> => {
+
+  return kyFetch<lookupResponse>(getLookupUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', lookupRequest, options?.headers)
   }
 );}
 

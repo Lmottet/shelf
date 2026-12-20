@@ -268,6 +268,86 @@
         ]
       }
     },
+    "/editions/lookup": {
+      "post": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Look up an ISBN.",
+        "description": "Checks the shared Editions, then your own manual Edition, then the 7-day\nmiss cache, then the providers, all within about 8 seconds. A hit from a\nprovider is saved as a shared Edition for everyone. Never changes your\nLibrary: adding the Edition is a separate step. Rate limited per User.",
+        "operationId": "lookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "found, not_found or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a valid ISBN-10 or ISBN-13 (978/979)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many lookups; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/editions/{id}": {
       "get": {
         "tags": [
@@ -1855,6 +1935,80 @@
             "$ref": "#/components/schemas/Library"
           }
         }
+      },
+      "LookupRequest": {
+        "type": "object",
+        "required": [
+          "isbn"
+        ],
+        "properties": {
+          "bypass_miss_cache": {
+            "type": "boolean",
+            "description": "\"Try again\": ask the providers even if the ISBN was recently missed."
+          },
+          "isbn": {
+            "type": "string",
+            "description": "An ISBN-13 (978/979) or ISBN-10; hyphens and spaces are ignored."
+          }
+        }
+      },
+      "LookupResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The Edition and where it came from.",
+            "required": [
+              "edition",
+              "source",
+              "status"
+            ],
+            "properties": {
+              "edition": {
+                "$ref": "#/components/schemas/Edition"
+              },
+              "source": {
+                "$ref": "#/components/schemas/Source"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "found"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No source knows this ISBN. Offer a manual Edition.",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_found"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A provider failed or was too slow; the ISBN may still exist. Try again later.",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "The outcome of a lookup. Always a 200; check `status`."
       },
       "Me": {
         "type": "object",
