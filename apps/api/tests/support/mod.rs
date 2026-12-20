@@ -6,7 +6,7 @@ use shelf_api::{router::build_router, state::AppState};
 use tower::ServiceExt;
 
 mod app;
-pub use app::{TEST_SHA, TestApp, test_config, unreachable_pool};
+pub use app::{TEST_SHA, TestApp, unreachable_pool};
 
 /// Router with no usable database, for DB-free routes like `/healthz`.
 pub fn app() -> Router {
