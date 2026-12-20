@@ -1,0 +1,280 @@
+//! ISBN lookup: from a scanned ISBN to an Edition, or to a Google Books
+//! candidate the User must confirm first.
+//!
+//! [`IsbnLookup`] owns everything in between: the order of the sources (shared
+//! Edition, the User's own manual Edition, the miss table, Open Library, Google
+//! Books), the per-User limit, the overall deadline, the spacing of outbound
+//! calls and what is held in memory. The handlers in [`routes`] only translate.
+//! Nothing here ever changes anyone's Library.
+
+use std::time::Duration;
+
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use crate::{
+    clock::Clock,
+    config::Config,
+    editions::{Edition, Format, Source, manual_by_isbn, normalize_isbn, shared_by_isbn},
+    error::ApiError,
+    ratelimit::RateLimiter,
+};
+
+mod google_books;
+mod held;
+mod open_library;
+mod outbound;
+pub mod routes;
+
+use held::Held;
+
+/// How long a recorded miss keeps providers from being asked again.
+const MISS_TTL: time::Duration = time::Duration::days(7);
+/// Longest anything from a provider is held in memory.
+const MAX_HOLD: Duration = Duration::from_secs(10 * 60);
+const MAX_AUTHORS: usize = 3;
+
+/// What a provider knows about one ISBN, ready to become an Edition.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Candidate {
+    source: Source,
+    title: String,
+    authors: Vec<String>,
+    cover_url: Option<String>,
+    publication_year: Option<i32>,
+    language: Option<String>,
+    format: Format,
+}
+
+/// What a provider said.
+#[derive(Debug, PartialEq, Eq)]
+enum Answer<T> {
+    Known(T),
+    /// It answered, and does not know.
+    Unknown,
+    /// It could not answer (timeout, 5xx, refusal).
+    Unavailable,
+}
+
+/// What a lookup came to.
+pub enum Resolved {
+    Found(Edition),
+    /// Google Books knows this ISBN-13. Not saved until the User confirms.
+    NeedsConfirm(String, Candidate),
+    NotFound,
+    Unavailable,
+}
+
+pub struct IsbnLookup {
+    db: PgPool,
+    clock: Clock,
+    deadline: Duration,
+    per_user: RateLimiter,
+    open_library: open_library::OpenLibrary,
+    google_books: google_books::GoogleBooks,
+    /// Google's terms forbid permanent copies, so its hits wait here for the
+    /// User's confirm, for as long as `Cache-Control` allows.
+    to_confirm: Held<Candidate>,
+}
+
+impl std::fmt::Debug for IsbnLookup {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IsbnLookup").finish_non_exhaustive()
+    }
+}
+
+impl IsbnLookup {
+    pub fn new(config: &Config, db: PgPool, clock: Clock, per_user: RateLimiter) -> Self {
+        Self {
+            db,
+            deadline: config.isbn_lookup_deadline,
+            per_user,
+            open_library: open_library::OpenLibrary::new(config, clock.clone()),
+            google_books: google_books::GoogleBooks::new(config),
+            to_confirm: Held::default(),
+            clock,
+        }
+    }
+
+    /// Look `raw` up for `user`. A recent miss is trusted unless `retry_miss`.
+    pub async fn resolve(
+        &self,
+        user: Uuid,
+        raw: &str,
+        retry_miss: bool,
+    ) -> Result<Resolved, ApiError> {
+        let isbn = self.admit(user, raw)?;
+        if let Some(edition) = shared_by_isbn(&self.db, &isbn).await? {
+            return Ok(Resolved::Found(edition));
+        }
+        if let Some(edition) = manual_by_isbn(&self.db, user, &isbn).await? {
+            return Ok(Resolved::Found(edition));
+        }
+        if !retry_miss && self.recently_missed(&isbn).await? {
+            return Ok(Resolved::NotFound);
+        }
+        if let Some(candidate) = self.to_confirm.get(&isbn, self.clock.now()) {
+            return Ok(Resolved::NeedsConfirm(isbn, candidate));
+        }
+
+        let hit = match self.in_time(self.ask_both(&isbn)).await {
+            Answer::Known(hit) => hit,
+            Answer::Unknown => {
+                self.record_miss(&isbn).await?;
+                return Ok(Resolved::NotFound);
+            }
+            Answer::Unavailable => return Ok(Resolved::Unavailable),
+        };
+        match hit {
+            Hit::Open(candidate) => Ok(Resolved::Found(self.save(&isbn, &candidate).await?)),
+            Hit::Google(candidate, ttl) => {
+                let now = self.clock.now();
+                self.to_confirm.put(&isbn, candidate.clone(), ttl, now);
+                self.forget_miss(&isbn).await?;
+                Ok(Resolved::NeedsConfirm(isbn, candidate))
+            }
+        }
+    }
+
+    /// Save the Google Books candidate `user` was shown, or ask Google again
+    /// if it is no longer held. An existing shared Edition wins.
+    pub async fn confirm(&self, user: Uuid, raw: &str) -> Result<Edition, ApiError> {
+        let isbn = self.admit(user, raw)?;
+        if let Some(edition) = shared_by_isbn(&self.db, &isbn).await? {
+            self.to_confirm.remove(&isbn);
+            return Ok(edition);
+        }
+        let candidate = match self.to_confirm.get(&isbn, self.clock.now()) {
+            Some(candidate) => candidate,
+            None => match self.in_time(self.google_books.find(&isbn)).await {
+                Answer::Known((candidate, _)) => candidate,
+                Answer::Unknown => return Err(ApiError::NotFound),
+                Answer::Unavailable => {
+                    return Err(ApiError::Upstream("Google Books is unavailable".into()));
+                }
+            },
+        };
+        let edition = self.save(&isbn, &candidate).await?;
+        self.to_confirm.remove(&isbn);
+        Ok(edition)
+    }
+
+    /// Spend one of the User's lookups and normalise what they scanned.
+    fn admit(&self, user: Uuid, raw: &str) -> Result<String, ApiError> {
+        self.per_user.check(&user.to_string())?;
+        normalize_isbn(raw).ok_or_else(|| {
+            ApiError::Validation("isbn must be a valid ISBN-13 (978 or 979) or ISBN-10".into())
+        })
+    }
+
+    async fn in_time<T>(&self, ask: impl Future<Output = Answer<T>>) -> Answer<T> {
+        tokio::time::timeout(self.deadline, ask)
+            .await
+            .unwrap_or(Answer::Unavailable)
+    }
+
+    /// Google Books is only asked when Open Library has no hit. The ISBN is
+    /// unknown only if both say so.
+    async fn ask_both(&self, isbn: &str) -> Answer<Hit> {
+        let first = match self.open_library.find(isbn).await {
+            Answer::Known(candidate) => return Answer::Known(Hit::Open(candidate)),
+            Answer::Unknown => Answer::Unknown,
+            Answer::Unavailable => Answer::Unavailable,
+        };
+        match self.google_books.find(isbn).await {
+            Answer::Known((candidate, ttl)) => Answer::Known(Hit::Google(candidate, ttl)),
+            Answer::Unknown => first,
+            Answer::Unavailable => Answer::Unavailable,
+        }
+    }
+
+    /// Insert-or-ignore then re-read, so simultaneous scans of a new ISBN both
+    /// succeed and share one row. An existing row (possibly Admin-locked) wins.
+    async fn save(&self, isbn: &str, c: &Candidate) -> Result<Edition, ApiError> {
+        sqlx::query!(
+            r#"INSERT INTO editions
+                 (id, title, authors, cover_url, publication_year, language, format,
+                  isbn13, source, fetched_at, created_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+               ON CONFLICT (isbn13) DO NOTHING"#,
+            Uuid::now_v7(),
+            c.title,
+            &c.authors,
+            c.cover_url,
+            c.publication_year,
+            c.language,
+            c.format as Format,
+            isbn,
+            c.source as Source,
+            self.clock.now(),
+        )
+        .execute(&self.db)
+        .await?;
+        self.forget_miss(isbn).await?;
+        shared_by_isbn(&self.db, isbn).await?.ok_or_else(|| {
+            ApiError::Internal(anyhow::anyhow!("shared edition missing after upsert"))
+        })
+    }
+
+    async fn recently_missed(&self, isbn: &str) -> Result<bool, ApiError> {
+        let row = sqlx::query_scalar!(
+            r#"SELECT true AS "hit!" FROM isbn_lookup_miss WHERE isbn13 = $1 AND missed_at > $2"#,
+            isbn,
+            self.clock.now() - MISS_TTL,
+        )
+        .fetch_optional(&self.db)
+        .await?;
+        Ok(row.is_some())
+    }
+
+    async fn record_miss(&self, isbn: &str) -> Result<(), ApiError> {
+        sqlx::query!(
+            "INSERT INTO isbn_lookup_miss (isbn13, missed_at) VALUES ($1, $2)
+             ON CONFLICT (isbn13) DO UPDATE SET missed_at = EXCLUDED.missed_at",
+            isbn,
+            self.clock.now(),
+        )
+        .execute(&self.db)
+        .await?;
+        Ok(())
+    }
+
+    async fn forget_miss(&self, isbn: &str) -> Result<(), ApiError> {
+        sqlx::query!("DELETE FROM isbn_lookup_miss WHERE isbn13 = $1", isbn)
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+}
+
+/// Where a hit came from decides what may be done with it.
+enum Hit {
+    /// Open data: saved at once.
+    Open(Candidate),
+    /// Only held, for this long, until the User confirms.
+    Google(Candidate, Duration),
+}
+
+/// The first run of exactly four digits, as a year.
+fn first_year(s: &str) -> Option<i32> {
+    s.split(|c: char| !c.is_ascii_digit())
+        .find(|run| run.len() == 4)
+        .and_then(|run| run.parse().ok())
+        .filter(|y| (1..=9999).contains(y))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn year_is_the_first_four_digit_run() {
+        assert_eq!(first_year("October 1, 1988"), Some(1988));
+        assert_eq!(first_year("20 Luglio 2026"), Some(2026));
+        assert_eq!(first_year("1999-05-01"), Some(1999));
+        assert_eq!(first_year("c1850"), Some(1850));
+        assert_eq!(first_year("12345"), None);
+        assert_eq!(first_year("May"), None);
+        assert_eq!(first_year("0000"), None);
+    }
+}

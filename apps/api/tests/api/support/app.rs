@@ -5,7 +5,8 @@ use std::{sync::Arc, time::Duration};
 
 use axum::Router;
 use shelf_api::{
-    clock::Clock, config::Config, db, ratelimit::RateLimiter, router::build_router, state::AppState,
+    clock::Clock, config::Config, db, lookup::IsbnLookup, ratelimit::RateLimiter,
+    router::build_router, state::AppState,
 };
 use sqlx::PgPool;
 use wiremock::MockServer;
@@ -112,7 +113,12 @@ pub fn unreachable_pool() -> PgPool {
 impl TestApp {
     /// Replace the per-User lookup limiter (burst, then one token per `refill`).
     pub fn with_lookup_limit(mut self, burst: u32, refill: Duration) -> Self {
-        self.state.lookup_limiter = Arc::new(RateLimiter::new(burst, refill));
+        self.state.isbn_lookup = Arc::new(IsbnLookup::new(
+            &self.config,
+            self.db.clone(),
+            self.clock.clone(),
+            RateLimiter::new(burst, refill),
+        ));
         self.router = build_router(self.state.clone());
         self
     }

@@ -8,6 +8,8 @@ use serde::de::DeserializeOwned;
 use tokio::{sync::Mutex, time::Instant};
 use url::Url;
 
+use super::Answer;
+
 /// Hands out call slots at least `interval` apart, first come first served.
 ///
 /// A waiter holds the lock while it sleeps and books nothing in advance, so
@@ -32,12 +34,6 @@ impl SlotLimiter {
         tokio::time::sleep_until(*next).await;
         *next = Instant::now() + self.interval;
     }
-}
-
-pub enum Fetched<T> {
-    Body(T),
-    NotFound,
-    Failed,
 }
 
 #[derive(Debug)]
@@ -69,11 +65,11 @@ impl Outbound {
         }
     }
 
-    pub async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Fetched<T> {
+    pub async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Answer<T> {
         match self.get_json_cached(url).await {
-            Fetched::Body((body, _)) => Fetched::Body(body),
-            Fetched::NotFound => Fetched::NotFound,
-            Fetched::Failed => Fetched::Failed,
+            Answer::Known((body, _)) => Answer::Known(body),
+            Answer::Unknown => Answer::Unknown,
+            Answer::Unavailable => Answer::Unavailable,
         }
     }
 
@@ -82,26 +78,26 @@ impl Outbound {
     pub async fn get_json_cached<T: DeserializeOwned>(
         &self,
         url: Url,
-    ) -> Fetched<(T, Option<Duration>)> {
+    ) -> Answer<(T, Option<Duration>)> {
         for attempt in 0..2 {
             self.limiter.acquire().await;
             let res = match self.client.get(url.clone()).send().await {
                 Ok(res) => res,
                 Err(e) => {
                     tracing::warn!(error = %e.without_url(), "provider call failed");
-                    return Fetched::Failed;
+                    return Answer::Unavailable;
                 }
             };
             let status = res.status();
             if status == StatusCode::NOT_FOUND {
-                return Fetched::NotFound;
+                return Answer::Unknown;
             }
             if status.is_server_error() && attempt == 0 {
                 continue;
             }
             if !status.is_success() {
                 tracing::warn!(status = status.as_u16(), "provider refused");
-                return Fetched::Failed;
+                return Answer::Unavailable;
             }
             let max_age = res
                 .headers()
@@ -109,14 +105,14 @@ impl Outbound {
                 .and_then(|v| v.to_str().ok())
                 .and_then(max_age);
             return match res.json::<T>().await {
-                Ok(body) => Fetched::Body((body, max_age)),
+                Ok(body) => Answer::Known((body, max_age)),
                 Err(e) => {
                     tracing::warn!(error = %e.without_url(), "provider body unreadable");
-                    Fetched::Failed
+                    Answer::Unavailable
                 }
             };
         }
-        Fetched::Failed
+        Answer::Unavailable
     }
 }
 
