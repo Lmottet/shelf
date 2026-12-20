@@ -144,6 +144,16 @@ pub(crate) fn routes(doc: utoipa::openapi::OpenApi) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::libraries::view))
         .routes(routes!(crate::items::add, crate::items::list_own))
         .routes(routes!(crate::items::update, crate::items::remove))
+        .routes(routes!(crate::tags::create_tag, crate::tags::list_tags))
+        .routes(routes!(crate::tags::update_tag, crate::tags::delete_tag))
+        .routes(routes!(crate::tags::apply_tag, crate::tags::detach_tag))
+        .routes(routes!(
+            crate::tags::suggest_tag,
+            crate::tags::list_pending_suggestions
+        ))
+        .routes(routes!(crate::tags::list_own_suggestions))
+        .routes(routes!(crate::tags::accept_suggestion))
+        .routes(routes!(crate::tags::reject_suggestion))
         .routes(routes!(
             crate::readings::create_reading,
             crate::readings::list_readings
