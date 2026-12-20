@@ -58,6 +58,14 @@ pub enum Source {
 }
 
 impl Source {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::OpenLibrary => "open_library",
+            Self::Google => "google",
+            Self::Manual => "manual",
+        }
+    }
+
     pub fn parse(s: &str) -> Result<Self, ApiError> {
         match s {
             "open_library" => Ok(Self::OpenLibrary),
@@ -107,6 +115,10 @@ pub struct EditionRow {
 }
 
 impl Edition {
+    pub fn source(&self) -> Source {
+        self.source
+    }
+
     pub fn from_row(r: EditionRow) -> Result<Self, ApiError> {
         let source = Source::parse(&r.source)?;
         Ok(Self {
@@ -471,13 +483,13 @@ mod isbn_tests {
     fn bad_isbns_are_refused() {
         for bad in [
             "",
-            "9780140328722",   // bad ISBN-13 check digit
-            "0140328727",      // bad ISBN-10 check digit
-            "9770140328720",   // 977 prefix (ISSN), valid checksum or not
-            "97801403287",     // wrong length
-            "978014032872X",   // X only valid in ISBN-10
+            "9780140328722", // bad ISBN-13 check digit
+            "0140328727",    // bad ISBN-10 check digit
+            "9770140328720", // 977 prefix (ISSN), valid checksum or not
+            "97801403287",   // wrong length
+            "978014032872X", // X only valid in ISBN-10
             "abcdefghij",
-            "01403287２6",     // non-ASCII digit
+            "01403287２6", // non-ASCII digit
         ] {
             assert_eq!(normalize_isbn(bad), None, "{bad:?}");
         }

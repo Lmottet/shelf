@@ -145,6 +145,7 @@ pub(crate) fn routes(doc: utoipa::openapi::OpenApi) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::items::add, crate::items::list_own))
         .routes(routes!(crate::items::update, crate::items::remove))
         .routes(routes!(crate::editions::create_manual))
+        .routes(routes!(crate::lookup::lookup))
         .routes(routes!(crate::editions::get, crate::editions::correct))
         .routes(routes!(auth::routes::google_mobile))
         .route("/auth/google/start", get(auth::routes::google_start))

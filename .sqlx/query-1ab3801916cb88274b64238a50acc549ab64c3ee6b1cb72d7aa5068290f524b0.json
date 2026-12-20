@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO editions\n             (id, title, authors, cover_url, publication_year, language, format,\n              isbn13, source, fetched_at, created_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)\n           ON CONFLICT (isbn13) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray",
+        "Text",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1ab3801916cb88274b64238a50acc549ab64c3ee6b1cb72d7aa5068290f524b0"
+}
