@@ -3,9 +3,11 @@
 //!
 //! Two shapes leave this module. [`LibraryItemView`] is what any viewer gets
 //! and has no notes field at all; its query never selects the column.
-//! [`OwnLibraryItem`] adds the notes and is only built for the owner. Every
-//! item read first goes through `libraries::read` so Library visibility is
-//! decided in one place.
+//! [`OwnLibraryItem`] adds the notes and is only built for the owner. The viewer's
+//! shape is read for a Library that `libraries::read` let the caller see; the
+//! owner's shape and every write name the owner in their own WHERE clause.
+
+use std::collections::HashMap;
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -15,19 +17,18 @@ use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
-    editions::{self, Edition, EditionRow, present},
+    editions::{self, Edition, present},
     error::{ApiError, Problem},
     extract::{Json, Path},
-    libraries::{self, Scope},
     state::AppState,
-    tags,
 };
 
 const MAX_NOTES_CHARS: usize = 20_000;
 
 // Where a Library Item stands, derived from its latest Reading (see `readings`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum ReadingStatus {
     NotStarted,
     Reading,
@@ -36,45 +37,13 @@ pub enum ReadingStatus {
     Abandoned,
 }
 
-impl ReadingStatus {
-    pub(crate) fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "not_started" => Ok(Self::NotStarted),
-            "reading" => Ok(Self::Reading),
-            "finished" => Ok(Self::Finished),
-            "abandoned" => Ok(Self::Abandoned),
-            other => Err(ApiError::Internal(anyhow::anyhow!(
-                "reading status {other:?}"
-            ))),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Ownership {
     Owned,
     /// Wanted but not owned yet.
     Wishlist,
-}
-
-impl Ownership {
-    fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "owned" => Ok(Self::Owned),
-            "wishlist" => Ok(Self::Wishlist),
-            other => Err(ApiError::Internal(anyhow::anyhow!(
-                "item ownership {other:?}"
-            ))),
-        }
-    }
-
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Owned => "owned",
-            Self::Wishlist => "wishlist",
-        }
-    }
 }
 
 /// A Tag applied to a Library Item. Viewers get the spoiler flag so clients
@@ -119,6 +88,45 @@ pub struct OwnLibraryItem {
     created_at: OffsetDateTime,
 }
 
+/// The Editions and the Tags (alphabetical) of some items, by Edition and item.
+async fn details(
+    db: &sqlx::PgPool,
+    items: &[Uuid],
+    editions: &[Uuid],
+) -> Result<(HashMap<Uuid, Edition>, HashMap<Uuid, Vec<ItemTag>>), ApiError> {
+    tokio::try_join!(editions::by_ids(db, editions), tags_of(db, items))
+}
+
+async fn tags_of(
+    db: &sqlx::PgPool,
+    items: &[Uuid],
+) -> Result<HashMap<Uuid, Vec<ItemTag>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT it.library_item_id, t.id, t.name::text AS "name!", t.is_spoiler, t.color
+           FROM item_tags it JOIN tags t ON t.id = it.tag_id
+           WHERE it.library_item_id = ANY($1)
+           ORDER BY t.name, t.id"#,
+        items,
+    )
+    .fetch_all(db)
+    .await?;
+    let mut by_item: HashMap<Uuid, Vec<ItemTag>> = HashMap::new();
+    for r in rows {
+        by_item.entry(r.library_item_id).or_default().push(ItemTag {
+            id: r.id,
+            name: r.name,
+            is_spoiler: r.is_spoiler,
+            color: r.color,
+        });
+    }
+    Ok(by_item)
+}
+
+fn take_edition(editions: &mut HashMap<Uuid, Edition>, id: Uuid) -> Result<Edition, ApiError> {
+    let gone = || ApiError::Internal(anyhow::anyhow!("item refers to a missing Edition"));
+    editions.remove(&id).ok_or_else(gone)
+}
+
 /// The items of a Library the caller has already been allowed to see, in the
 /// viewer's shape. There is deliberately no notes column here.
 pub async fn view_items(
@@ -126,12 +134,9 @@ pub async fn view_items(
     library_id: Uuid,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
     let rows = sqlx::query!(
-        r#"SELECT i.id, i.ownership, i.rating, s.status AS "reading_status!",
-                  e.id AS edition_id, e.title, e.authors, e.cover_url,
-                  e.publication_year, e.language, e.format, e.isbn13,
-                  e.manual_isbn13, e.source, e.fetched_at, e.admin_locked
+        r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
+                  s.status AS "reading_status!: ReadingStatus"
            FROM library_items i
-           JOIN editions e ON e.id = i.edition_id
            JOIN library_item_reading_status s ON s.library_item_id = i.id
            WHERE i.library_id = $1
            ORDER BY i.created_at, i.id"#,
@@ -139,122 +144,87 @@ pub async fn view_items(
     )
     .fetch_all(db)
     .await?;
-    let mut tags = tags::for_items(db, rows.iter().map(|r| r.id).collect()).await?;
+    let (ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(|r| (r.id, r.edition_id)).unzip();
+    let (mut editions, mut tags) = details(db, &ids, &edition_ids).await?;
     rows.into_iter()
         .map(|r| {
             Ok(LibraryItemView {
                 id: r.id,
-                ownership: Ownership::parse(&r.ownership)?,
-                reading_status: ReadingStatus::parse(&r.reading_status)?,
+                edition: take_edition(&mut editions, r.edition_id)?,
+                ownership: r.ownership,
+                reading_status: r.reading_status,
                 rating: r.rating,
                 tags: tags.remove(&r.id).unwrap_or_default(),
-                edition: Edition::from_row(EditionRow {
-                    id: r.edition_id,
-                    title: r.title,
-                    authors: r.authors,
-                    cover_url: r.cover_url,
-                    publication_year: r.publication_year,
-                    language: r.language,
-                    format: r.format,
-                    isbn13: r.isbn13,
-                    manual_isbn13: r.manual_isbn13,
-                    source: r.source,
-                    fetched_at: r.fetched_at,
-                    admin_locked: r.admin_locked,
-                })?,
             })
         })
         .collect()
 }
 
-/// The viewer's own Library id; the read goes through `libraries::read`.
-pub(crate) async fn own_library(state: &AppState, user: &AuthUser) -> Result<Uuid, ApiError> {
-    libraries::read(&state.db, user.id, Scope::Own)
-        .await?
-        .into_iter()
-        .next()
-        .map(|l| l.id())
-        .ok_or(ApiError::NotFound)
-}
-
-/// The caller's Library id, or the usual 404 unless `item` is one of its
-/// Library Items. Another User's item answers exactly like a missing one.
+/// The usual 404 unless `item` is in `user`'s Library. Another User's item
+/// answers exactly like a missing one. Only for reads that could not tell "no
+/// rows" from "not yours"; a write puts the owner in its own WHERE clause.
 pub(crate) async fn require_own_item(
-    state: &AppState,
-    user: &AuthUser,
+    db: &sqlx::PgPool,
+    user: Uuid,
     item: Uuid,
-) -> Result<Uuid, ApiError> {
-    let library = own_library(state, user).await?;
-    let found = sqlx::query_scalar!(
-        "SELECT id FROM library_items WHERE id = $1 AND library_id = $2",
+) -> Result<(), ApiError> {
+    sqlx::query_scalar!(
+        "SELECT i.id FROM library_items i JOIN libraries l ON l.id = i.library_id
+         WHERE i.id = $1 AND l.user_id = $2",
         item,
-        library
+        user,
     )
-    .fetch_optional(&state.db)
-    .await?;
-    found.map(|_| library).ok_or(ApiError::NotFound)
+    .fetch_optional(db)
+    .await?
+    .map(|_| ())
+    .ok_or(ApiError::NotFound)
 }
 
-/// Your own items (with notes), all of them or just `item`.
+/// `user`'s own items (with notes), all of them or just `item`.
 async fn own_items(
-    state: &AppState,
-    library_id: Uuid,
+    db: &sqlx::PgPool,
+    user: Uuid,
     item: Option<Uuid>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
     let rows = sqlx::query!(
-        r#"SELECT i.id, i.ownership, i.rating, i.notes, i.created_at, s.status AS "reading_status!",
-                  e.id AS edition_id, e.title, e.authors, e.cover_url,
-                  e.publication_year, e.language, e.format, e.isbn13,
-                  e.manual_isbn13, e.source, e.fetched_at, e.admin_locked
+        r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
+                  i.notes, i.created_at, s.status AS "reading_status!: ReadingStatus"
            FROM library_items i
-           JOIN editions e ON e.id = i.edition_id
+           JOIN libraries l ON l.id = i.library_id
            JOIN library_item_reading_status s ON s.library_item_id = i.id
-           WHERE i.library_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
+           WHERE l.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
            ORDER BY i.created_at, i.id"#,
-        library_id,
+        user,
         item,
     )
-    .fetch_all(&state.db)
+    .fetch_all(db)
     .await?;
-    let mut tags = tags::for_items(&state.db, rows.iter().map(|r| r.id).collect()).await?;
+    let (ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(|r| (r.id, r.edition_id)).unzip();
+    let (mut editions, mut tags) = details(db, &ids, &edition_ids).await?;
     rows.into_iter()
         .map(|r| {
             Ok(OwnLibraryItem {
                 id: r.id,
-                ownership: Ownership::parse(&r.ownership)?,
-                reading_status: ReadingStatus::parse(&r.reading_status)?,
+                edition: take_edition(&mut editions, r.edition_id)?,
+                ownership: r.ownership,
+                reading_status: r.reading_status,
                 rating: r.rating,
                 notes: r.notes,
                 tags: tags.remove(&r.id).unwrap_or_default(),
                 created_at: r.created_at,
-                edition: Edition::from_row(EditionRow {
-                    id: r.edition_id,
-                    title: r.title,
-                    authors: r.authors,
-                    cover_url: r.cover_url,
-                    publication_year: r.publication_year,
-                    language: r.language,
-                    format: r.format,
-                    isbn13: r.isbn13,
-                    manual_isbn13: r.manual_isbn13,
-                    source: r.source,
-                    fetched_at: r.fetched_at,
-                    admin_locked: r.admin_locked,
-                })?,
             })
         })
         .collect()
 }
 
 pub(crate) async fn own_item(
-    state: &AppState,
-    library_id: Uuid,
+    db: &sqlx::PgPool,
+    user: Uuid,
     item: Uuid,
 ) -> Result<OwnLibraryItem, ApiError> {
-    own_items(state, library_id, Some(item))
+    own_items(db, user, Some(item))
         .await?
-        .into_iter()
-        .next()
+        .pop()
         .ok_or(ApiError::NotFound)
 }
 
@@ -287,7 +257,6 @@ pub async fn add(
     State(state): State<AppState>,
     Json(input): Json<AddItem>,
 ) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
-    let library = own_library(&state, &user).await?;
     editions::visible(&state.db, user.id, input.edition_id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -295,12 +264,12 @@ pub async fn add(
     let now = state.clock.now();
     let inserted = sqlx::query!(
         "INSERT INTO library_items (id, library_id, edition_id, ownership, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $5)
+         SELECT $1, l.id, $3, $4, $5, $5 FROM libraries l WHERE l.user_id = $2
          ON CONFLICT (library_id, edition_id) DO NOTHING",
         id,
-        library,
+        user.id,
         input.edition_id,
-        input.ownership.as_str(),
+        input.ownership as Ownership,
         now,
     )
     .execute(&state.db)
@@ -312,7 +281,7 @@ pub async fn add(
     }
     Ok((
         StatusCode::CREATED,
-        Json(own_item(&state, library, id).await?),
+        Json(own_item(&state.db, user.id, id).await?),
     ))
 }
 
@@ -331,8 +300,7 @@ pub async fn list_own(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<OwnLibraryItem>>, ApiError> {
-    let library = own_library(&state, &user).await?;
-    Ok(Json(own_items(&state, library, None).await?))
+    Ok(Json(own_items(&state.db, user.id, None).await?))
 }
 
 /// A change to one of your items. Absent fields stay; `null` clears the
@@ -378,7 +346,7 @@ pub async fn update(
     let ownership = match input.ownership {
         None => None,
         Some(None) => return Err(ApiError::Validation("ownership cannot be cleared".into())),
-        Some(Some(o)) => Some(o.as_str()),
+        Some(Some(o)) => Some(o),
     };
     if input
         .rating
@@ -397,17 +365,17 @@ pub async fn update(
             "notes must be at most {MAX_NOTES_CHARS} characters"
         )));
     }
-    let library = own_library(&state, &user).await?;
     let done = sqlx::query!(
-        "UPDATE library_items SET
+        "UPDATE library_items i SET
              ownership = COALESCE($3, ownership),
              rating = CASE WHEN $4 THEN $5 ELSE rating END,
              notes = CASE WHEN $6 THEN $7 ELSE notes END,
              updated_at = $8
-         WHERE id = $1 AND library_id = $2",
+         FROM libraries l
+         WHERE i.id = $1 AND l.id = i.library_id AND l.user_id = $2",
         id,
-        library,
-        ownership,
+        user.id,
+        ownership as Option<Ownership>,
         input.rating.is_some(),
         input.rating.flatten(),
         input.notes.is_some(),
@@ -419,7 +387,7 @@ pub async fn update(
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    Ok(Json(own_item(&state, library, id).await?))
+    Ok(Json(own_item(&state.db, user.id, id).await?))
 }
 
 /// Remove one of your Library Items.
@@ -440,11 +408,11 @@ pub async fn remove(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    let library = own_library(&state, &user).await?;
     let done = sqlx::query!(
-        "DELETE FROM library_items WHERE id = $1 AND library_id = $2",
+        "DELETE FROM library_items i USING libraries l
+         WHERE i.id = $1 AND l.id = i.library_id AND l.user_id = $2",
         id,
-        library
+        user.id,
     )
     .execute(&state.db)
     .await?;

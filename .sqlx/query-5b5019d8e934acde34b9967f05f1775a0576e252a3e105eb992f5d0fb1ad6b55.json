@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, library_item_id, started_on, finished_on, outcome, created_at\n         FROM readings WHERE library_item_id = $1\n         ORDER BY COALESCE(started_on, finished_on) DESC NULLS FIRST, created_at DESC, id DESC",
+  "query": "UPDATE readings r\n         SET started_on = $2, finished_on = $3, outcome = $4, updated_at = $5\n         WHERE r.id = $1\n         RETURNING r.id, r.library_item_id, r.started_on AS \"started_on: Day\",\n                      r.finished_on AS \"finished_on: Day\",\n                      r.outcome AS \"outcome: Outcome\", r.created_at ",
   "describe": {
     "columns": [
       {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "started_on",
+        "name": "started_on: Day",
         "type_info": "Date",
         "origin": {
           "Table": {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "finished_on",
+        "name": "finished_on: Day",
         "type_info": "Date",
         "origin": {
           "Table": {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "outcome",
+        "name": "outcome: Outcome",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -72,7 +72,11 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Date",
+        "Date",
+        "Text",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -84,5 +88,5 @@
       false
     ]
   },
-  "hash": "54847d7a2538788c7b4e208684e6447ba7c19cc7c51514382de309e5c56cfd07"
+  "hash": "5b5019d8e934acde34b9967f05f1775a0576e252a3e105eb992f5d0fb1ad6b55"
 }

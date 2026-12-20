@@ -26,21 +26,12 @@ use crate::{error::ApiError, state::AppState};
 pub const SESSION_COOKIE: &str = "shelf_session";
 pub const LOGIN_COOKIE: &str = "shelf_login";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Role {
     Admin,
     Member,
-}
-
-impl Role {
-    pub fn parse(s: &str) -> Option<Role> {
-        match s {
-            "admin" => Some(Role::Admin),
-            "member" => Some(Role::Member),
-            _ => None,
-        }
-    }
 }
 
 /// Explicit marker for a route that needs no authentication.

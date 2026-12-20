@@ -3,8 +3,6 @@
 //!
 //! Deleting a Tag detaches it everywhere through the `item_tags` cascade.
 
-use std::collections::HashMap;
-
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -15,7 +13,7 @@ use crate::{
     auth::{AdminUser, AuthUser},
     error::{ApiError, Problem},
     extract::{Json, Path},
-    items::{self, ItemTag, OwnLibraryItem},
+    items::{self, OwnLibraryItem},
     state::AppState,
 };
 
@@ -31,32 +29,6 @@ pub struct Tag {
     is_spoiler: bool,
     /// `#rrggbb`.
     color: String,
-}
-
-/// The Tags of these Library Items, by item, alphabetical.
-pub(crate) async fn for_items(
-    db: &sqlx::PgPool,
-    items: Vec<Uuid>,
-) -> Result<HashMap<Uuid, Vec<ItemTag>>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT it.library_item_id, t.id, t.name::text AS "name!", t.is_spoiler, t.color
-           FROM item_tags it JOIN tags t ON t.id = it.tag_id
-           WHERE it.library_item_id = ANY($1)
-           ORDER BY t.name, t.id"#,
-        &items,
-    )
-    .fetch_all(db)
-    .await?;
-    let mut by_item: HashMap<Uuid, Vec<ItemTag>> = HashMap::new();
-    for r in rows {
-        by_item.entry(r.library_item_id).or_default().push(ItemTag {
-            id: r.id,
-            name: r.name,
-            is_spoiler: r.is_spoiler,
-            color: r.color,
-        });
-    }
-    Ok(by_item)
 }
 
 fn clean_name(raw: &str) -> Result<String, ApiError> {
@@ -86,7 +58,8 @@ async fn insert(
     is_spoiler: bool,
     color: &str,
 ) -> Result<Tag, ApiError> {
-    let r = sqlx::query!(
+    Ok(sqlx::query_as!(
+        Tag,
         r#"INSERT INTO tags (id, name, is_spoiler, color, created_at)
            VALUES ($1, $2, $3, $4, $5)
            RETURNING id, name::text AS "name!", is_spoiler, color"#,
@@ -97,13 +70,7 @@ async fn insert(
         now,
     )
     .fetch_one(db)
-    .await?;
-    Ok(Tag {
-        id: r.id,
-        name: r.name,
-        is_spoiler: r.is_spoiler,
-        color: r.color,
-    })
+    .await?)
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -163,21 +130,13 @@ pub async fn list_tags(
     _user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Tag>>, ApiError> {
-    let rows = sqlx::query!(
+    let tags = sqlx::query_as!(
+        Tag,
         r#"SELECT id, name::text AS "name!", is_spoiler, color FROM tags ORDER BY name, id"#
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| Tag {
-                id: r.id,
-                name: r.name,
-                is_spoiler: r.is_spoiler,
-                color: r.color,
-            })
-            .collect(),
-    ))
+    Ok(Json(tags))
 }
 
 /// A change to a Tag; absent fields stay.
@@ -212,7 +171,8 @@ pub async fn update_tag(
 ) -> Result<Json<Tag>, ApiError> {
     let name = input.name.as_deref().map(clean_name).transpose()?;
     let color = input.color.as_deref().map(clean_color).transpose()?;
-    let r = sqlx::query!(
+    let tag = sqlx::query_as!(
+        Tag,
         r#"UPDATE tags SET
                name = COALESCE($2, name),
                is_spoiler = COALESCE($3, is_spoiler),
@@ -229,12 +189,7 @@ pub async fn update_tag(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    Ok(Json(Tag {
-        id: r.id,
-        name: r.name,
-        is_spoiler: r.is_spoiler,
-        color: r.color,
-    }))
+    Ok(Json(tag))
 }
 
 /// Delete a Tag.
@@ -285,26 +240,26 @@ pub async fn apply_tag(
     State(state): State<AppState>,
     Path((item, tag)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<OwnLibraryItem>, ApiError> {
-    let library = items::require_own_item(&state, &user, item).await?;
+    // Applying it twice still touches a row, so no row means no such item in
+    // the caller's Library, or no such Tag.
     let done = sqlx::query!(
         "INSERT INTO item_tags (library_item_id, tag_id)
-         SELECT $1, id FROM tags WHERE id = $2
-         ON CONFLICT DO NOTHING",
+         SELECT i.id, t.id
+         FROM library_items i
+         JOIN libraries l ON l.id = i.library_id AND l.user_id = $3
+         JOIN tags t ON t.id = $2
+         WHERE i.id = $1
+         ON CONFLICT (library_item_id, tag_id) DO UPDATE SET tag_id = EXCLUDED.tag_id",
         item,
-        tag
+        tag,
+        user.id,
     )
     .execute(&state.db)
     .await?;
     if done.rows_affected() == 0 {
-        // Either already applied or no such Tag.
-        let exists = sqlx::query_scalar!("SELECT id FROM tags WHERE id = $1", tag)
-            .fetch_optional(&state.db)
-            .await?;
-        if exists.is_none() {
-            return Err(ApiError::NotFound);
-        }
+        return Err(ApiError::NotFound);
     }
-    Ok(Json(items::own_item(&state, library, item).await?))
+    Ok(Json(items::own_item(&state.db, user.id, item).await?))
 }
 
 /// Remove a Tag from one of your Library Items.
@@ -328,11 +283,13 @@ pub async fn detach_tag(
     State(state): State<AppState>,
     Path((item, tag)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    items::require_own_item(&state, &user, item).await?;
     let done = sqlx::query!(
-        "DELETE FROM item_tags WHERE library_item_id = $1 AND tag_id = $2",
+        "DELETE FROM item_tags it USING library_items i, libraries l
+         WHERE it.library_item_id = $1 AND it.tag_id = $2
+           AND i.id = it.library_item_id AND l.id = i.library_id AND l.user_id = $3",
         item,
-        tag
+        tag,
+        user.id,
     )
     .execute(&state.db)
     .await?;
@@ -342,25 +299,13 @@ pub async fn detach_tag(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum SuggestionStatus {
     Pending,
     Accepted,
     Rejected,
-}
-
-impl SuggestionStatus {
-    fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "pending" => Ok(Self::Pending),
-            "accepted" => Ok(Self::Accepted),
-            "rejected" => Ok(Self::Rejected),
-            other => Err(ApiError::Internal(anyhow::anyhow!(
-                "suggestion status {other:?}"
-            ))),
-        }
-    }
 }
 
 /// A User's request to add a Tag to the list.
@@ -374,28 +319,6 @@ pub struct TagSuggestion {
     status: SuggestionStatus,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
-}
-
-struct SuggestionRow {
-    id: Uuid,
-    suggested_by: Uuid,
-    name: String,
-    note: Option<String>,
-    status: String,
-    created_at: OffsetDateTime,
-}
-
-impl SuggestionRow {
-    fn into_suggestion(self) -> Result<TagSuggestion, ApiError> {
-        Ok(TagSuggestion {
-            id: self.id,
-            suggested_by: self.suggested_by,
-            name: self.name,
-            note: self.note,
-            status: SuggestionStatus::parse(&self.status)?,
-            created_at: self.created_at,
-        })
-    }
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -438,11 +361,11 @@ pub async fn suggest_tag(
             "note must be at most {MAX_NOTE_CHARS} characters"
         )));
     }
-    let r = sqlx::query_as!(
-        SuggestionRow,
-        "INSERT INTO tag_suggestions (id, suggested_by, name, note, status, created_at)
+    let suggestion = sqlx::query_as!(
+        TagSuggestion,
+        r#"INSERT INTO tag_suggestions (id, suggested_by, name, note, status, created_at)
          VALUES ($1, $2, $3, $4, 'pending', $5)
-         RETURNING id, suggested_by, name, note, status, created_at",
+         RETURNING id, suggested_by, name, note, status AS "status: SuggestionStatus", created_at"#,
         Uuid::now_v7(),
         user.id,
         name,
@@ -451,7 +374,7 @@ pub async fn suggest_tag(
     )
     .fetch_one(&state.db)
     .await?;
-    Ok((StatusCode::CREATED, Json(r.into_suggestion()?)))
+    Ok((StatusCode::CREATED, Json(suggestion)))
 }
 
 /// List your Tag Suggestions.
@@ -470,19 +393,15 @@ pub async fn list_own_suggestions(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<TagSuggestion>>, ApiError> {
     let rows = sqlx::query_as!(
-        SuggestionRow,
-        "SELECT id, suggested_by, name, note, status, created_at
+        TagSuggestion,
+        r#"SELECT id, suggested_by, name, note, status AS "status: SuggestionStatus", created_at
          FROM tag_suggestions WHERE suggested_by = $1
-         ORDER BY created_at DESC, id DESC",
+         ORDER BY created_at DESC, id DESC"#,
         user.id
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(SuggestionRow::into_suggestion)
-            .collect::<Result<_, _>>()?,
-    ))
+    Ok(Json(rows))
 }
 
 /// List the pending Tag Suggestions.
@@ -501,18 +420,14 @@ pub async fn list_pending_suggestions(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<TagSuggestion>>, ApiError> {
     let rows = sqlx::query_as!(
-        SuggestionRow,
-        "SELECT id, suggested_by, name, note, status, created_at
+        TagSuggestion,
+        r#"SELECT id, suggested_by, name, note, status AS "status: SuggestionStatus", created_at
          FROM tag_suggestions WHERE status = 'pending'
-         ORDER BY created_at, id"
+         ORDER BY created_at, id"#
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(SuggestionRow::into_suggestion)
-            .collect::<Result<_, _>>()?,
-    ))
+    Ok(Json(rows))
 }
 
 /// How to turn a Suggestion into a Tag; every field is optional.
@@ -532,16 +447,16 @@ const DEFAULT_COLOR: &str = "#808080";
 async fn decide(
     db: &mut sqlx::PgConnection,
     id: Uuid,
-    status: &str,
+    status: SuggestionStatus,
     now: OffsetDateTime,
-) -> Result<SuggestionRow, ApiError> {
+) -> Result<TagSuggestion, ApiError> {
     let decided = sqlx::query_as!(
-        SuggestionRow,
-        "UPDATE tag_suggestions SET status = $2, decided_at = $3
+        TagSuggestion,
+        r#"UPDATE tag_suggestions SET status = $2, decided_at = $3
          WHERE id = $1 AND status = 'pending'
-         RETURNING id, suggested_by, name, note, status, created_at",
+         RETURNING id, suggested_by, name, note, status AS "status: SuggestionStatus", created_at"#,
         id,
-        status,
+        status as SuggestionStatus,
         now,
     )
     .fetch_optional(&mut *db)
@@ -598,7 +513,7 @@ pub async fn accept_suggestion(
         .transpose()?;
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
-    let suggestion = decide(&mut tx, id, "accepted", now).await?;
+    let suggestion = decide(&mut tx, id, SuggestionStatus::Accepted, now).await?;
     let name = edited_name.unwrap_or(suggestion.name);
     let is_spoiler = edits.and_then(|e| e.is_spoiler).unwrap_or(false);
     let tag = insert(&mut tx, now, &name, is_spoiler, &color).await?;
@@ -626,8 +541,8 @@ pub async fn reject_suggestion(
     Path(id): Path<Uuid>,
 ) -> Result<Json<TagSuggestion>, ApiError> {
     let mut conn = state.db.acquire().await?;
-    let row = decide(&mut conn, id, "rejected", state.clock.now()).await?;
-    let mut s = row.into_suggestion()?;
-    s.status = SuggestionStatus::Rejected;
-    Ok(Json(s))
+    let rejected = SuggestionStatus::Rejected;
+    Ok(Json(
+        decide(&mut conn, id, rejected, state.clock.now()).await?,
+    ))
 }

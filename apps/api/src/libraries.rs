@@ -20,32 +20,14 @@ use crate::{
     state::AppState,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Visibility {
     /// Only the owner can see it.
     Private,
     /// Every logged-in User can see it.
     Visible,
-}
-
-impl Visibility {
-    fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "private" => Ok(Self::Private),
-            "visible" => Ok(Self::Visible),
-            other => Err(ApiError::Internal(anyhow::anyhow!(
-                "library visibility {other:?}"
-            ))),
-        }
-    }
-
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Private => "private",
-            Self::Visible => "visible",
-        }
-    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -65,12 +47,6 @@ pub struct Library {
     is_own: bool,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
-}
-
-impl Library {
-    pub fn id(&self) -> Uuid {
-        self.id
-    }
 }
 
 /// A Library as seen by another User: the header and its items.
@@ -105,7 +81,7 @@ pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library
         Scope::Directory => (None, false, true),
     };
     let rows = sqlx::query!(
-        r#"SELECT l.id, l.visibility, l.created_at,
+        r#"SELECT l.id, l.visibility AS "visibility: Visibility", l.created_at,
                   u.id AS owner_id, u.display_name::text AS display_name
            FROM libraries l
            JOIN users u ON u.id = l.user_id
@@ -121,20 +97,19 @@ pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library
     )
     .fetch_all(db)
     .await?;
-    rows.into_iter()
-        .map(|r| {
-            Ok(Library {
-                id: r.id,
-                owner: Owner {
-                    id: r.owner_id,
-                    display_name: r.display_name,
-                },
-                visibility: Visibility::parse(&r.visibility)?,
-                is_own: r.owner_id == viewer,
-                created_at: r.created_at,
-            })
+    Ok(rows
+        .into_iter()
+        .map(|r| Library {
+            id: r.id,
+            owner: Owner {
+                id: r.owner_id,
+                display_name: r.display_name,
+            },
+            visibility: r.visibility,
+            is_own: r.owner_id == viewer,
+            created_at: r.created_at,
         })
-        .collect()
+        .collect())
 }
 
 /// Give a new User their private Library. Callers run it in the same
@@ -203,7 +178,7 @@ pub async fn update_own(
     let done = sqlx::query!(
         "UPDATE libraries SET visibility = $2 WHERE user_id = $1",
         user.id,
-        input.visibility.as_str(),
+        input.visibility as Visibility,
     )
     .execute(&state.db)
     .await?;

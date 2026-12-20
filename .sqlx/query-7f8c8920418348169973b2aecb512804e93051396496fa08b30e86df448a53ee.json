@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email::text AS \"email!\", status, invited_at, accepted_at\n           FROM invitations ORDER BY invited_at DESC, id DESC",
+  "query": "SELECT id, email::text AS \"email!\", status AS \"status: InvitationStatus\",\n                  invited_at, accepted_at\n           FROM invitations ORDER BY invited_at DESC, id DESC",
   "describe": {
     "columns": [
       {
@@ -22,7 +22,7 @@
       },
       {
         "ordinal": 2,
-        "name": "status",
+        "name": "status: InvitationStatus",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -65,5 +65,5 @@
       true
     ]
   },
-  "hash": "7451bdf62f7481f93786a80d69438f46298fffc0f55979e905003c80cadea65c"
+  "hash": "7f8c8920418348169973b2aecb512804e93051396496fa08b30e86df448a53ee"
 }
