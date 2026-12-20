@@ -10,6 +10,8 @@ import type {
   Library,
   LibraryView,
   Me,
+  MobileSession,
+  MobileSignIn,
   NewInvitation,
   Problem,
   UpdateLibrary,
@@ -42,6 +44,60 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export type googleMobileResponse200 = {
+  data: MobileSession
+  status: 200
+}
+
+export type googleMobileResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type googleMobileResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type googleMobileResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type googleMobileResponseSuccess = (googleMobileResponse200) & {
+  headers: Headers;
+};
+export type googleMobileResponseError = (googleMobileResponse401 | googleMobileResponse429 | googleMobileResponse500) & {
+  headers: Headers;
+};
+
+export type googleMobileResponse = (googleMobileResponseSuccess | googleMobileResponseError)
+
+export const getGoogleMobileUrl = () => {
+
+
+
+
+  return `/auth/google/mobile`
+}
+
+/**
+ * The token must be issued for the configured audience and carry a verified
+ * email of an Admin or an invited User. Every refusal is the same 401 after
+ * the same minimum delay.
+ * @summary Sign in a native app with a Google ID token.
+ */
+export const googleMobile = async (mobileSignIn: MobileSignIn, options?: Parameters<typeof kyFetch>[1]): Promise<googleMobileResponse> => {
+
+  return kyFetch<googleMobileResponse>(getGoogleMobileUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', mobileSignIn, options?.headers)
+  }
+);}
+
+
 
 export type logoutResponse204 = {
   data: void

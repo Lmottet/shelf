@@ -194,7 +194,9 @@ pub async fn csrf_origin(State(state): State<AppState>, req: Request, next: Next
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("Bearer "));
-    let exempt = bearer;
+    // The mobile exchange has no Origin and no bearer yet: it authenticates
+    // with the ID token itself and sets no cookie, so there is nothing to forge.
+    let exempt = bearer || req.uri().path() == "/auth/google/mobile";
     if !safe && !exempt {
         let expected = state.config.web_origin.origin().ascii_serialization();
         let ok = req

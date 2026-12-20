@@ -10,6 +10,68 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/auth/google/mobile": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign in a native app with a Google ID token.",
+        "description": "The token must be issued for the configured audience and carry a verified\nemail of an Admin or an invited User. Every refusal is the same 401 after\nthe same minimum delay.",
+        "operationId": "google_mobile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A bearer token backed by a new Session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token was refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/logout": {
       "post": {
         "tags": [
@@ -855,6 +917,43 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "MobileSession": {
+        "type": "object",
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Absolute expiry of the Session (idle expiry can come sooner)."
+          },
+          "token": {
+            "type": "string",
+            "description": "Opaque bearer token; send it as `Authorization: Bearer`."
+          }
+        }
+      },
+      "MobileSignIn": {
+        "type": "object",
+        "required": [
+          "id_token"
+        ],
+        "properties": {
+          "id_token": {
+            "type": "string",
+            "description": "The Google ID token, requested for the web client ID as audience."
+          },
+          "nonce": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nonce the app asked Google to embed; when sent, the token must carry exactly it."
           }
         }
       },
