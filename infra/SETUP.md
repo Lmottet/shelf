@@ -34,6 +34,21 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 - New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names).
 - Copy the service's Deploy Hook into the `RENDER_DEPLOY_HOOK` secret of the `production` Environment.
 
+### Google Cloud (sign-in and Books)
+Until this is done, put any non-empty placeholder in the four Google variables: the API starts, but Google sign-in and the Google Books fallback fail.
+
+1. In the Google Cloud console, create a project (e.g. `shelf`).
+2. **Google Auth Platform** > Get started (the OAuth consent screen): app name, your support email, audience **External**. Under Data access the app needs only `openid`, `email` and `profile`, which are not sensitive scopes, so Google does not review the app.
+3. **Audience**: while the app is in **Testing**, only the listed test users can sign in. Add yourself, then **Publish app** before inviting other Users.
+4. **Clients** > Create client > **Web application**:
+   - Authorized redirect URI: `<PUBLIC_API_URL>/auth/google/callback`. Add one per address the API answers on (the `onrender.com` one and, later, `https://api.<your-domain>`). Google requires an exact match.
+   - No JavaScript origins are needed: the browser never talks to Google directly.
+   - Copy the client ID into both `GOOGLE_CLIENT_ID` and `GOOGLE_MOBILE_AUD`, and the secret into `GOOGLE_CLIENT_SECRET` (Render > Environment). The secret is shown in full only once.
+5. **APIs & Services** > Library > enable the **Books API**. Then Credentials > Create credentials > API key, restricted to the Books API (API restrictions). Leave application restrictions off: Render's outbound IPs are not fixed. Store it as `GOOGLE_BOOKS_API_KEY`.
+6. Save on Render and deploy, then sign in once: the first login with an address listed in `ADMIN_EMAILS` becomes an Admin.
+
+The mobile apps will later need their own Android and iOS clients in the same project. Their ID tokens must still be requested with the web client ID as server client ID (see the spike outcome at the end of this file).
+
 ### Domain and uptime
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
 - Uptime ping on `https://api.<your-domain>/healthz` every 5 minutes (keeps the free instance warm).
