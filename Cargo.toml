@@ -6,3 +6,9 @@ members = ["apps/api", "xtask"]
 edition = "2024"
 license = "MIT"
 publish = false
+
+# RSA in debug builds is slow enough to distort the timing assertions in tests.
+[profile.dev.package.rsa]
+opt-level = 3
+[profile.dev.package.crypto-bigint]
+opt-level = 3

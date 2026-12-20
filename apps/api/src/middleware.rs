@@ -1,7 +1,13 @@
 //! Cross-cutting layers: request IDs, problem+json normalisation, logging,
 //! panic catching and security headers.
 
-use std::{sync::Arc, time::Instant};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Instant,
+};
 
 use tokio::sync::Semaphore;
 
@@ -13,7 +19,10 @@ use axum::{
 };
 use futures_util::FutureExt;
 
-use crate::error::{ApiError, REQUEST_ID, problem_for_status};
+use crate::{
+    error::{ApiError, REQUEST_ID, problem_for_status},
+    state::AppState,
+};
 
 const REQUEST_ID_HEADER: &str = "x-request-id";
 
@@ -129,5 +138,89 @@ pub async fn limit_concurrency(
     next: Next,
 ) -> Response {
     let _permit = permits.acquire().await;
+    next.run(req).await
+}
+
+/// Set by `Public`, `AuthUser` and `AdminUser` when a handler runs.
+#[derive(Clone, Debug, Default)]
+pub struct AuthMarker(Arc<AtomicBool>);
+
+impl AuthMarker {
+    pub fn set(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Attached to the 500 produced for a handler that ran with no auth extractor.
+#[derive(Clone, Copy, Debug)]
+pub struct MissingAuthExtractor;
+
+/// Default deny: a matched route whose handler never took `Public`,
+/// `AuthUser` or `AdminUser` is answered with a generic 500 and logged.
+/// (405 is the method router's own fallback, not a handler.)
+pub async fn require_auth_extractor(mut req: Request, next: Next) -> Response {
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map(|p| p.as_str().to_string());
+    let marker = AuthMarker::default();
+    req.extensions_mut().insert(marker.clone());
+    let res = next.run(req).await;
+    match route {
+        Some(route)
+            if !marker.0.load(Ordering::SeqCst)
+                && res.status() != axum::http::StatusCode::METHOD_NOT_ALLOWED =>
+        {
+            tracing::error!(route, "handler ran without an auth extractor");
+            let mut res =
+                ApiError::Internal(format!("route {route} has no auth extractor")).into_response();
+            res.extensions_mut().insert(MissingAuthExtractor);
+            res
+        }
+        _ => res,
+    }
+}
+
+/// CSRF: an unsafe method must carry the web `Origin`, unless it authenticates
+/// with a bearer token (no ambient credentials) or is the mobile ID-token
+/// exchange (no cookie is involved, so there is nothing to forge).
+pub async fn csrf_origin(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    use axum::http::Method;
+    let safe = matches!(
+        *req.method(),
+        Method::GET | Method::HEAD | Method::OPTIONS | Method::TRACE
+    );
+    let bearer = req
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("Bearer "));
+    let exempt = bearer || req.uri().path() == "/auth/google/mobile";
+    if !safe && !exempt {
+        let expected = state.config.web_origin.origin().ascii_serialization();
+        let ok = req
+            .headers()
+            .get(header::ORIGIN)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|o| o == expected);
+        if !ok {
+            tracing::warn!("unsafe request without the web origin");
+            return ApiError::Forbidden.into_response();
+        }
+    }
+    next.run(req).await
+}
+
+/// Per-IP limit on `/auth/*` only.
+pub async fn rate_limit_auth(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    if req.uri().path().starts_with("/auth/") {
+        let ip = crate::auth::ratelimit::client_ip(&req);
+        if let Err(wait) = state.auth_limiter.check(&ip) {
+            return ApiError::RateLimited {
+                retry_after_secs: wait.as_secs().max(1),
+            }
+            .into_response();
+        }
+    }
     next.run(req).await
 }

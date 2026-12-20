@@ -1,8 +1,13 @@
 //! A running app per test: the real Router on a per-test database, a shared
 //! clock and a mock server standing in for every external service.
 
+use std::{sync::Arc, time::Duration};
+
 use axum::Router;
-use shelf_api::{clock::Clock, config::Config, db, router::build_router, state::AppState};
+use shelf_api::{
+    auth::ratelimit::RateLimiter, clock::Clock, config::Config, db, router::build_router,
+    state::AppState,
+};
 use sqlx::PgPool;
 use wiremock::MockServer;
 
@@ -10,6 +15,7 @@ pub const TEST_SHA: &str = "abc123def456";
 
 pub struct TestApp {
     pub router: Router,
+    pub state: AppState,
     pub db: PgPool,
     pub clock: Clock,
     /// Stands in for Open Library, Google Books and Google's JWKS/token endpoints.
@@ -20,12 +26,25 @@ pub struct TestApp {
 impl TestApp {
     /// `pool` comes from `#[sqlx::test]`: a fresh, migrated database.
     pub async fn new(pool: PgPool) -> Self {
+        // Generous limiter so flows with many sign-ins are not throttled.
+        Self::with_limiter(pool, RateLimiter::new(1000, Duration::from_millis(1))).await
+    }
+
+    /// Production rate limits.
+    pub async fn strict(pool: PgPool) -> Self {
+        Self::with_limiter(pool, RateLimiter::auth_default()).await
+    }
+
+    async fn with_limiter(pool: PgPool, limiter: RateLimiter) -> Self {
         let mock = MockServer::start().await;
-        let config = test_config(&mock);
+        let config = test_config(&mock.uri());
         let clock = Clock::real();
-        let router = build_router(AppState::new(TEST_SHA.into(), pool.clone(), clock.clone()));
+        let mut state = AppState::new(Arc::new(config.clone()), pool.clone(), clock.clone());
+        state.auth_limiter = Arc::new(limiter);
+        let router = build_router(state.clone());
         Self {
             router,
+            state,
             db: pool,
             clock,
             mock,
@@ -34,9 +53,8 @@ impl TestApp {
     }
 }
 
-/// A valid `Config` whose external base URLs all point at `mock`.
-pub fn test_config(mock: &MockServer) -> Config {
-    let base = mock.uri();
+/// A valid `Config` whose external base URLs all live under `base`.
+pub fn test_config(base: &str) -> Config {
     let url = |name: &str| -> Option<String> {
         Some(match name {
             "DATABASE_URL" => "postgres://shelf:shelf@localhost:5432/shelf".into(),
@@ -48,6 +66,7 @@ pub fn test_config(mock: &MockServer) -> Config {
             "GOOGLE_BOOKS_API_KEY" => "test-books-key".into(),
             "OPEN_LIBRARY_CONTACT_EMAIL" => "test@example.com".into(),
             "ADMIN_EMAILS" => "admin@example.com".into(),
+            "GIT_SHA" => TEST_SHA.into(),
             "OPEN_LIBRARY_BASE_URL" => format!("{base}/openlibrary/"),
             "GOOGLE_BOOKS_BASE_URL" => format!("{base}/books/"),
             "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
@@ -56,6 +75,15 @@ pub fn test_config(mock: &MockServer) -> Config {
         })
     };
     Config::from_lookup(&url).expect("test config is valid")
+}
+
+/// State with a pool pointing at nothing, for tests that must not need Postgres.
+pub fn unreachable_state() -> AppState {
+    AppState::new(
+        Arc::new(test_config("http://127.0.0.1:1")),
+        unreachable_pool(),
+        Clock::real(),
+    )
 }
 
 /// A pool pointing at nothing. For tests that must not need Postgres.

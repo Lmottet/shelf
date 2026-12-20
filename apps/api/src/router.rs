@@ -3,16 +3,29 @@ use std::time::Duration;
 use axum::{
     Json, Router,
     extract::State,
+    http::{HeaderName, Method, header},
     middleware::{from_fn, from_fn_with_state},
+    routing::get,
 };
 use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
-use tower_http::{limit::RequestBodyLimitLayer, timeout::TimeoutLayer};
+use tower_http::{
+    cors::{AllowOrigin, CorsLayer},
+    limit::RequestBodyLimitLayer,
+    timeout::TimeoutLayer,
+};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{auth::Public, error::ApiError, middleware, state::AppState};
+use crate::{auth, auth::Public, error::ApiError, middleware, state::AppState};
+
+/// Routes that are deliberately outside the OpenAPI contract (browser
+/// navigations to and from Google). The default-deny test checks them too.
+pub const OUTSIDE_CONTRACT: [(&str, &str); 2] = [
+    ("GET", "/auth/google/start"),
+    ("GET", "/auth/google/callback"),
+];
 
 #[derive(Serialize, ToSchema)]
 struct Health {
@@ -62,8 +75,14 @@ impl Default for Limits {
 }
 
 /// Wrap routes in the shared layers. Later `.layer` calls are outer.
-pub fn apply_middleware(router: Router, limits: Limits) -> Router {
+pub fn apply_middleware(router: Router, limits: Limits, state: &AppState) -> Router {
     router
+        .layer(from_fn(middleware::require_auth_extractor))
+        .layer(from_fn_with_state(state.clone(), middleware::csrf_origin))
+        .layer(from_fn_with_state(
+            state.clone(),
+            middleware::rate_limit_auth,
+        ))
         .layer(RequestBodyLimitLayer::new(limits.max_body_bytes))
         .layer(TimeoutLayer::with_status_code(
             axum::http::StatusCode::REQUEST_TIMEOUT,
@@ -80,15 +99,42 @@ pub fn apply_middleware(router: Router, limits: Limits) -> Router {
         .layer(from_fn(middleware::problem_json))
         .layer(from_fn(middleware::request_id))
         .layer(from_fn(middleware::security_headers))
+        .layer(cors(state))
+}
+
+/// CORS for the web origin only, with credentials.
+fn cors(state: &AppState) -> CorsLayer {
+    let origin = state.config.web_origin.origin().ascii_serialization();
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate(move |o, _| {
+            o.as_bytes() == origin.as_bytes()
+        }))
+        .allow_credentials(true)
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
+        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
+        .expose_headers([HeaderName::from_static("x-request-id")])
+        .max_age(Duration::from_secs(600))
 }
 
 /// Every documented route, collected with its OpenAPI operations.
 pub(crate) fn routes(doc: utoipa::openapi::OpenApi) -> OpenApiRouter<AppState> {
-    OpenApiRouter::with_openapi(doc).routes(routes!(healthz))
+    OpenApiRouter::with_openapi(doc)
+        .routes(routes!(healthz))
+        .routes(routes!(auth::routes::me))
+        .routes(routes!(auth::routes::mobile_login))
+        .routes(routes!(auth::routes::logout))
+        .route("/auth/google/start", get(auth::routes::google_start))
+        .route("/auth/google/callback", get(auth::routes::google_callback))
 }
 
 pub fn build_router(state: AppState) -> Router {
     let (router, _api) = crate::openapi::api_router().split_for_parts();
-    let routes = router.fallback(fallback).with_state(state);
-    apply_middleware(routes, Limits::default())
+    let routes = router.fallback(fallback).with_state(state.clone());
+    apply_middleware(routes, Limits::default(), &state)
 }

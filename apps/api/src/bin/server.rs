@@ -23,16 +23,22 @@ async fn main() -> anyhow::Result<()> {
     init_tracing(config.log_format);
 
     let db = db::connect_lazy(config.database_url.expose_secret())?;
-    let app = build_router(AppState::new(config.git_sha.clone(), db, Clock::real()));
-    let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
+    let state = AppState::new(std::sync::Arc::new(config), db, Clock::real());
+    let git_sha = state.sha.clone();
+    let port = state.config.port;
+    let app = build_router(state);
+    let addr = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = TcpListener::bind(addr)
         .await
         .with_context(|| format!("cannot bind {addr}"))?;
-    tracing::info!(%addr, sha = %config.git_sha, "listening");
+    tracing::info!(%addr, sha = %git_sha, "listening");
 
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
     Ok(())
 }
 

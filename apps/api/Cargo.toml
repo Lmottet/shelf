@@ -16,22 +16,28 @@ path = "src/bin/server.rs"
 [dependencies]
 anyhow = "1.0.105"
 axum = "0.8"
+base64 = "0.23.1"
 dotenvy = "0.15.7"
 futures-util = "0.3.34"
+getrandom = "0.4"
+jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 secrecy = "0.10.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = "0.11.3"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "migrate", "macros", "uuid", "time"] }
+subtle = "2.6.1"
 thiserror = "2.0.21"
-time = "0.3"
+time = { version = "0.3", features = ["serde-well-known"] }
 tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "signal", "net", "time"] }
-tower-http = { version = "0.6", features = ["limit", "timeout"] }
+tower-http = { version = "0.6", features = ["cors", "limit", "timeout"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
 url = "2.5.9"
-utoipa = "6"
+utoipa = { version = "6", features = ["uuid", "time"] }
 utoipa-axum = "0.3"
-uuid = { version = "1.29.3", features = ["v7"] }
+uuid = { version = "1.29.3", features = ["v7", "serde"] }
 
 [[bin]]
 name = "emit-spec"
@@ -40,5 +46,4 @@ path = "src/bin/emit_spec.rs"
 [dev-dependencies]
 http-body-util = "0.1.5"
 tower = { version = "0.5", features = ["util"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 wiremock = "0.6"
