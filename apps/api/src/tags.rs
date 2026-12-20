@@ -96,7 +96,8 @@ fn name_taken(e: sqlx::Error) -> ApiError {
 
 /// Insert a Tag; a taken name (any case) is a conflict.
 async fn insert(
-    state: &AppState,
+    db: &mut sqlx::PgConnection,
+    now: OffsetDateTime,
     name: &str,
     is_spoiler: bool,
     color: &str,
@@ -109,9 +110,9 @@ async fn insert(
         name,
         is_spoiler,
         color,
-        state.clock.now(),
+        now,
     )
-    .fetch_one(&state.db)
+    .fetch_one(db)
     .await
     .map_err(name_taken)?;
     Ok(Tag {
@@ -156,7 +157,8 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<Tag>), ApiError> {
     let name = clean_name(&input.name)?;
     let color = clean_color(&input.color)?;
-    let tag = insert(&state, &name, input.is_spoiler, &color).await?;
+    let mut conn = state.db.acquire().await.map_err(internal)?;
+    let tag = insert(&mut conn, state.clock.now(), &name, input.is_spoiler, &color).await?;
     Ok((StatusCode::CREATED, Json(tag)))
 }
 
@@ -387,4 +389,313 @@ pub async fn detach(
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum SuggestionStatus {
+    Pending,
+    Accepted,
+    Rejected,
+}
+
+impl SuggestionStatus {
+    fn parse(s: &str) -> Result<Self, ApiError> {
+        match s {
+            "pending" => Ok(Self::Pending),
+            "accepted" => Ok(Self::Accepted),
+            "rejected" => Ok(Self::Rejected),
+            other => Err(ApiError::Internal(format!("suggestion status {other:?}"))),
+        }
+    }
+}
+
+/// A User's request to add a Tag to the list.
+#[derive(Serialize, ToSchema)]
+pub struct TagSuggestion {
+    id: Uuid,
+    /// The User who suggested it.
+    suggested_by: Uuid,
+    name: String,
+    note: Option<String>,
+    status: SuggestionStatus,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+}
+
+struct SuggestionRow {
+    id: Uuid,
+    suggested_by: Uuid,
+    name: String,
+    note: Option<String>,
+    status: String,
+    created_at: OffsetDateTime,
+}
+
+impl SuggestionRow {
+    fn into_suggestion(self) -> Result<TagSuggestion, ApiError> {
+        Ok(TagSuggestion {
+            id: self.id,
+            suggested_by: self.suggested_by,
+            name: self.name,
+            note: self.note,
+            status: SuggestionStatus::parse(&self.status)?,
+            created_at: self.created_at,
+        })
+    }
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct NewSuggestion {
+    /// Up to 50 characters.
+    name: String,
+    /// Optional context for the Admin, up to 1000 characters.
+    note: Option<String>,
+}
+
+/// Suggest a Tag.
+///
+/// Any signed-in User. The Admin reviews it; there is no notification, check
+/// its status with the list of your own Suggestions.
+#[utoipa::path(
+    post,
+    path = "/tag-suggestions",
+    tag = "tags",
+    security(("bearer" = []), ("cookie" = [])),
+    request_body = NewSuggestion,
+    responses(
+        (status = 201, description = "The pending Suggestion", body = TagSuggestion),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid name or note", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn suggest(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Json(input): Json<NewSuggestion>,
+) -> Result<(StatusCode, Json<TagSuggestion>), ApiError> {
+    let name = clean_name(&input.name)?;
+    let note = input
+        .note
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty());
+    if note
+        .as_ref()
+        .is_some_and(|n| n.chars().count() > MAX_NOTE_CHARS)
+    {
+        return Err(ApiError::Validation(format!(
+            "note must be at most {MAX_NOTE_CHARS} characters"
+        )));
+    }
+    let r = sqlx::query_as!(
+        SuggestionRow,
+        "INSERT INTO tag_suggestions (id, suggested_by, name, note, status, created_at)
+         VALUES ($1, $2, $3, $4, 'pending', $5)
+         RETURNING id, suggested_by, name, note, status, created_at",
+        Uuid::now_v7(),
+        user.id,
+        name,
+        note,
+        state.clock.now(),
+    )
+    .fetch_one(&state.db)
+    .await
+    .map_err(internal)?;
+    Ok((StatusCode::CREATED, Json(r.into_suggestion()?)))
+}
+
+/// List your Tag Suggestions.
+///
+/// Newest first, each with its status.
+#[utoipa::path(
+    get,
+    path = "/me/tag-suggestions",
+    tag = "tags",
+    security(("bearer" = []), ("cookie" = [])),
+    responses(
+        (status = 200, description = "Your Suggestions", body = Vec<TagSuggestion>),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn list_own_suggestions(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<TagSuggestion>>, ApiError> {
+    let rows = sqlx::query_as!(
+        SuggestionRow,
+        "SELECT id, suggested_by, name, note, status, created_at
+         FROM tag_suggestions WHERE suggested_by = $1
+         ORDER BY created_at DESC, id DESC",
+        user.id
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal)?;
+    Ok(Json(
+        rows.into_iter()
+            .map(SuggestionRow::into_suggestion)
+            .collect::<Result<_, _>>()?,
+    ))
+}
+
+/// List the pending Tag Suggestions.
+///
+/// Admin only. Oldest first.
+#[utoipa::path(
+    get,
+    path = "/tag-suggestions",
+    tag = "tags",
+    security(("bearer" = []), ("cookie" = [])),
+    responses(
+        (status = 200, description = "Pending Suggestions", body = Vec<TagSuggestion>),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn list_pending(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<TagSuggestion>>, ApiError> {
+    let rows = sqlx::query_as!(
+        SuggestionRow,
+        "SELECT id, suggested_by, name, note, status, created_at
+         FROM tag_suggestions WHERE status = 'pending'
+         ORDER BY created_at, id"
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal)?;
+    Ok(Json(
+        rows.into_iter()
+            .map(SuggestionRow::into_suggestion)
+            .collect::<Result<_, _>>()?,
+    ))
+}
+
+/// How to turn a Suggestion into a Tag; every field is optional.
+#[derive(Deserialize, ToSchema)]
+pub struct AcceptSuggestion {
+    /// Replaces the suggested name.
+    name: Option<String>,
+    /// Defaults to false.
+    is_spoiler: Option<bool>,
+    /// `#rrggbb`, defaults to grey.
+    color: Option<String>,
+}
+
+const DEFAULT_COLOR: &str = "#808080";
+
+/// Mark a pending Suggestion decided; 409 when it already was, 404 when missing.
+async fn decide(
+    db: &mut sqlx::PgConnection,
+    id: Uuid,
+    status: &str,
+    now: OffsetDateTime,
+) -> Result<SuggestionRow, ApiError> {
+    let decided = sqlx::query_as!(
+        SuggestionRow,
+        "UPDATE tag_suggestions SET status = $2, decided_at = $3
+         WHERE id = $1 AND status = 'pending'
+         RETURNING id, suggested_by, name, note, status, created_at",
+        id,
+        status,
+        now,
+    )
+    .fetch_optional(&mut *db)
+    .await
+    .map_err(internal)?;
+    if let Some(row) = decided {
+        return Ok(row);
+    }
+    let exists = sqlx::query_scalar!("SELECT id FROM tag_suggestions WHERE id = $1", id)
+        .fetch_optional(&mut *db)
+        .await
+        .map_err(internal)?;
+    match exists {
+        Some(_) => Err(ApiError::Conflict("this Suggestion is already decided".into())),
+        None => Err(ApiError::NotFound),
+    }
+}
+
+/// Accept a Tag Suggestion.
+///
+/// Admin only. Creates the Tag, optionally under an edited name; it is not
+/// applied to anything and nobody is notified. A name that already exists is
+/// a conflict and the Suggestion stays pending.
+#[utoipa::path(
+    post,
+    path = "/tag-suggestions/{id}/accept",
+    tag = "tags",
+    security(("bearer" = []), ("cookie" = [])),
+    params(("id" = Uuid, Path, description = "Tag Suggestion id")),
+    request_body(content = Option<AcceptSuggestion>, description = "Optional edits; the body may be omitted"),
+    responses(
+        (status = 201, description = "The new Tag", body = Tag),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Suggestion", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Already decided, or a Tag with this name exists", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid name or colour", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn accept(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    body: Option<Json<AcceptSuggestion>>,
+) -> Result<(StatusCode, Json<Tag>), ApiError> {
+    let edits = body.map(|Json(b)| b);
+    let color = edits
+        .as_ref()
+        .and_then(|e| e.color.as_deref())
+        .map(clean_color)
+        .transpose()?
+        .unwrap_or_else(|| DEFAULT_COLOR.to_string());
+    let edited_name = edits
+        .as_ref()
+        .and_then(|e| e.name.as_deref())
+        .map(clean_name)
+        .transpose()?;
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await.map_err(internal)?;
+    let suggestion = decide(&mut tx, id, "accepted", now).await?;
+    let name = edited_name.unwrap_or(suggestion.name);
+    let is_spoiler = edits.and_then(|e| e.is_spoiler).unwrap_or(false);
+    let tag = insert(&mut tx, now, &name, is_spoiler, &color).await?;
+    tx.commit().await.map_err(internal)?;
+    Ok((StatusCode::CREATED, Json(tag)))
+}
+
+/// Reject a Tag Suggestion.
+///
+/// Admin only. Nobody is notified; the suggester sees the new status.
+#[utoipa::path(
+    post,
+    path = "/tag-suggestions/{id}/reject",
+    tag = "tags",
+    security(("bearer" = []), ("cookie" = [])),
+    params(("id" = Uuid, Path, description = "Tag Suggestion id")),
+    responses(
+        (status = 200, description = "The rejected Suggestion", body = TagSuggestion),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Suggestion", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Already decided", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn reject(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<TagSuggestion>, ApiError> {
+    let mut conn = state.db.acquire().await.map_err(internal)?;
+    let row = decide(&mut conn, id, "rejected", state.clock.now()).await?;
+    let mut s = row.into_suggestion()?;
+    s.status = SuggestionStatus::Rejected;
+    Ok(Json(s))
 }

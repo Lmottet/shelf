@@ -350,3 +350,243 @@ async fn viewers_see_tags_with_the_spoiler_flag(pool: PgPool) {
     assert_eq!(tags[0]["name"], "Angst");
     assert_eq!(tags[0]["is_spoiler"], true);
 }
+
+// ---- Tag Suggestions -----------------------------------------------------------
+
+async fn suggest(u: &Users, bearer: &str, name: &str, note: Option<&str>) -> String {
+    let (status, s) = call(
+        u,
+        "POST",
+        "/tag-suggestions",
+        Some(bearer),
+        Some(json!({ "name": name, "note": note })),
+    )
+    .await;
+    assert_eq!(status, 201, "{s}");
+    s["id"].as_str().unwrap().to_string()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_suggests_a_tag_with_an_optional_note(pool: PgPool) {
+    let u = users(pool).await;
+    let (status, s) = call(
+        &u,
+        "POST",
+        "/tag-suggestions",
+        Some(&u.ann),
+        Some(json!({ "name": " Found family ", "note": "for the cozy ones" })),
+    )
+    .await;
+    assert_eq!(status, 201, "{s}");
+    assert_eq!(s["name"], "Found family");
+    assert_eq!(s["note"], "for the cozy ones");
+    assert_eq!(s["status"], "pending");
+    let (status, s) = call(
+        &u,
+        "POST",
+        "/tag-suggestions",
+        Some(&u.ann),
+        Some(json!({ "name": "No note" })),
+    )
+    .await;
+    assert_eq!(status, 201);
+    assert_eq!(s["note"], json!(null));
+    let (status, _) = call(
+        &u,
+        "POST",
+        "/tag-suggestions",
+        Some(&u.ann),
+        Some(json!({ "name": "   " })),
+    )
+    .await;
+    assert_eq!(status, 422);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn suggesting_a_tag_needs_a_login(pool: PgPool) {
+    let u = users(pool).await;
+    let (status, _) = call(
+        &u,
+        "POST",
+        "/tag-suggestions",
+        None,
+        Some(json!({ "name": "Cozy" })),
+    )
+    .await;
+    assert_eq!(status, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_lists_only_their_own_suggestions_with_status(pool: PgPool) {
+    let u = users(pool).await;
+    let mine = suggest(&u, &u.ann, "Mine", None).await;
+    suggest(&u, &u.bob, "Bobs", None).await;
+    let (status, list) = call(&u, "GET", "/me/tag-suggestions", Some(&u.ann), None).await;
+    assert_eq!(status, 200);
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["id"], mine);
+    assert_eq!(list[0]["status"], "pending");
+    call(
+        &u,
+        "POST",
+        &format!("/tag-suggestions/{mine}/reject"),
+        Some(&u.admin),
+        None,
+    )
+    .await;
+    let (_, list) = call(&u, "GET", "/me/tag-suggestions", Some(&u.ann), None).await;
+    assert_eq!(list[0]["status"], "rejected");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn listing_own_suggestions_needs_a_login(pool: PgPool) {
+    let u = users(pool).await;
+    let (status, _) = call(&u, "GET", "/me/tag-suggestions", None, None).await;
+    assert_eq!(status, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_admin_lists_pending_suggestions_only(pool: PgPool) {
+    let u = users(pool).await;
+    let first = suggest(&u, &u.ann, "First", Some("why")).await;
+    let second = suggest(&u, &u.bob, "Second", None).await;
+    let decided = suggest(&u, &u.bob, "Decided", None).await;
+    call(
+        &u,
+        "POST",
+        &format!("/tag-suggestions/{decided}/reject"),
+        Some(&u.admin),
+        None,
+    )
+    .await;
+    let (status, list) = call(&u, "GET", "/tag-suggestions", Some(&u.admin), None).await;
+    assert_eq!(status, 200);
+    let ids: Vec<_> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, [first.as_str(), second.as_str()]);
+    assert_eq!(list[0]["note"], "why");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_pending_list_needs_a_login_and_the_admin_role(pool: PgPool) {
+    let u = users(pool).await;
+    suggest(&u, &u.ann, "First", None).await;
+    assert_eq!(call(&u, "GET", "/tag-suggestions", None, None).await.0, 401);
+    assert_eq!(
+        call(&u, "GET", "/tag-suggestions", Some(&u.ann), None).await.0,
+        403
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn accepting_creates_the_tag_without_applying_it(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let edition = shared_edition(&pool, "9780140328721", "Book").await;
+    add_item(&u, &u.ann, edition).await;
+    let id = suggest(&u, &u.ann, "found family", None).await;
+    let (status, tag) = call(
+        &u,
+        "POST",
+        &format!("/tag-suggestions/{id}/accept"),
+        Some(&u.admin),
+        Some(json!({ "name": "Found Family" })),
+    )
+    .await;
+    assert_eq!(status, 201, "{tag}");
+    assert_eq!(tag["name"], "Found Family");
+    assert_eq!(tag["is_spoiler"], false);
+    let (_, tags) = call(&u, "GET", "/tags", Some(&u.bob), None).await;
+    assert_eq!(tags.as_array().unwrap().len(), 1);
+    // No auto-apply.
+    let (_, items) = call(&u, "GET", "/me/library/items", Some(&u.ann), None).await;
+    assert_eq!(items[0]["tags"], json!([]));
+    // The suggester sees the outcome; the pending list is empty.
+    let (_, mine) = call(&u, "GET", "/me/tag-suggestions", Some(&u.ann), None).await;
+    assert_eq!(mine[0]["status"], "accepted");
+    let (_, pending) = call(&u, "GET", "/tag-suggestions", Some(&u.admin), None).await;
+    assert_eq!(pending, json!([]));
+    // Deciding twice is a conflict.
+    let path = format!("/tag-suggestions/{id}/accept");
+    assert_eq!(call(&u, "POST", &path, Some(&u.admin), None).await.0, 409);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn accepting_without_a_body_keeps_the_suggested_name(pool: PgPool) {
+    let u = users(pool).await;
+    let id = suggest(&u, &u.ann, "Cozy", None).await;
+    let (status, tag) = call(
+        &u,
+        "POST",
+        &format!("/tag-suggestions/{id}/accept"),
+        Some(&u.admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, 201, "{tag}");
+    assert_eq!(tag["name"], "Cozy");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn accepting_a_name_that_exists_is_a_conflict_and_stays_pending(pool: PgPool) {
+    let u = users(pool).await;
+    make_tag(&u, "Cozy", false).await;
+    let id = suggest(&u, &u.ann, "cozy", None).await;
+    let path = format!("/tag-suggestions/{id}/accept");
+    assert_eq!(call(&u, "POST", &path, Some(&u.admin), None).await.0, 409);
+    let (_, pending) = call(&u, "GET", "/tag-suggestions", Some(&u.admin), None).await;
+    assert_eq!(pending.as_array().unwrap().len(), 1);
+    // Editing the name first resolves it.
+    let (status, _) = call(
+        &u,
+        "POST",
+        &path,
+        Some(&u.admin),
+        Some(json!({ "name": "Cosy" })),
+    )
+    .await;
+    assert_eq!(status, 201);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn accepting_needs_a_login_and_the_admin_role(pool: PgPool) {
+    let u = users(pool).await;
+    let id = suggest(&u, &u.ann, "Cozy", None).await;
+    let path = format!("/tag-suggestions/{id}/accept");
+    assert_eq!(call(&u, "POST", &path, None, None).await.0, 401);
+    // Not even the suggester can accept their own.
+    assert_eq!(call(&u, "POST", &path, Some(&u.ann), None).await.0, 403);
+    let (_, tags) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
+    assert_eq!(tags, json!([]));
+    let missing = format!("/tag-suggestions/{}/accept", uuid::Uuid::now_v7());
+    assert_eq!(call(&u, "POST", &missing, Some(&u.admin), None).await.0, 404);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_admin_rejects_a_suggestion(pool: PgPool) {
+    let u = users(pool).await;
+    let id = suggest(&u, &u.ann, "Nope", None).await;
+    let path = format!("/tag-suggestions/{id}/reject");
+    let (status, s) = call(&u, "POST", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 200, "{s}");
+    assert_eq!(s["status"], "rejected");
+    let (_, tags) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
+    assert_eq!(tags, json!([]));
+    assert_eq!(call(&u, "POST", &path, Some(&u.admin), None).await.0, 409);
+    let missing = format!("/tag-suggestions/{}/reject", uuid::Uuid::now_v7());
+    assert_eq!(call(&u, "POST", &missing, Some(&u.admin), None).await.0, 404);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn rejecting_needs_a_login_and_the_admin_role(pool: PgPool) {
+    let u = users(pool).await;
+    let id = suggest(&u, &u.ann, "Nope", None).await;
+    let path = format!("/tag-suggestions/{id}/reject");
+    assert_eq!(call(&u, "POST", &path, None, None).await.0, 401);
+    assert_eq!(call(&u, "POST", &path, Some(&u.bob), None).await.0, 403);
+    let (_, mine) = call(&u, "GET", "/me/tag-suggestions", Some(&u.ann), None).await;
+    assert_eq!(mine[0]["status"], "pending");
+}
