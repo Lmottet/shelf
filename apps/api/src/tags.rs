@@ -76,9 +76,7 @@ fn clean_name(raw: &str) -> Result<String, ApiError> {
 
 fn clean_color(raw: &str) -> Result<String, ApiError> {
     let c = raw.to_ascii_lowercase();
-    let ok = c.len() == 7
-        && c.starts_with('#')
-        && c[1..].chars().all(|d| d.is_ascii_hexdigit());
+    let ok = c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|d| d.is_ascii_hexdigit());
     if !ok {
         return Err(ApiError::Validation("color must look like #rrggbb".into()));
     }
@@ -150,7 +148,7 @@ pub struct NewTag {
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn create(
+pub async fn create_tag(
     _admin: AdminUser,
     State(state): State<AppState>,
     Json(input): Json<NewTag>,
@@ -158,7 +156,14 @@ pub async fn create(
     let name = clean_name(&input.name)?;
     let color = clean_color(&input.color)?;
     let mut conn = state.db.acquire().await.map_err(internal)?;
-    let tag = insert(&mut conn, state.clock.now(), &name, input.is_spoiler, &color).await?;
+    let tag = insert(
+        &mut conn,
+        state.clock.now(),
+        &name,
+        input.is_spoiler,
+        &color,
+    )
+    .await?;
     Ok((StatusCode::CREATED, Json(tag)))
 }
 
@@ -176,7 +181,10 @@ pub async fn create(
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn list(_user: AuthUser, State(state): State<AppState>) -> Result<Json<Vec<Tag>>, ApiError> {
+pub async fn list_tags(
+    _user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<Tag>>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT id, name::text AS "name!", is_spoiler, color FROM tags ORDER BY name, id"#
     )
@@ -223,7 +231,7 @@ pub struct UpdateTag {
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn update(
+pub async fn update_tag(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -274,7 +282,7 @@ pub async fn update(
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn remove(
+pub async fn delete_tag(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -323,7 +331,7 @@ async fn own_item_exists(state: &AppState, user: &AuthUser, item: Uuid) -> Resul
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn apply(
+pub async fn apply_tag(
     user: AuthUser,
     State(state): State<AppState>,
     Path((item, tag)): Path<(Uuid, Uuid)>,
@@ -371,7 +379,7 @@ pub async fn apply(
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn detach(
+pub async fn detach_tag(
     user: AuthUser,
     State(state): State<AppState>,
     Path((item, tag)): Path<(Uuid, Uuid)>,
@@ -470,7 +478,7 @@ pub struct NewSuggestion {
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn suggest(
+pub async fn suggest_tag(
     user: AuthUser,
     State(state): State<AppState>,
     Json(input): Json<NewSuggestion>,
@@ -555,7 +563,7 @@ pub async fn list_own_suggestions(
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn list_pending(
+pub async fn list_pending_suggestions(
     _admin: AdminUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<TagSuggestion>>, ApiError> {
@@ -615,7 +623,9 @@ async fn decide(
         .await
         .map_err(internal)?;
     match exists {
-        Some(_) => Err(ApiError::Conflict("this Suggestion is already decided".into())),
+        Some(_) => Err(ApiError::Conflict(
+            "this Suggestion is already decided".into(),
+        )),
         None => Err(ApiError::NotFound),
     }
 }
@@ -642,7 +652,7 @@ async fn decide(
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn accept(
+pub async fn accept_suggestion(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -688,7 +698,7 @@ pub async fn accept(
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn reject(
+pub async fn reject_suggestion(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,

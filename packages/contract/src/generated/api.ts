@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AcceptSuggestion,
   AddItem,
   CorrectEdition,
   CreateManualEdition,
@@ -17,12 +18,17 @@ import type {
   MobileSession,
   MobileSignIn,
   NewInvitation,
+  NewSuggestion,
+  NewTag,
   OwnLibraryItem,
   Problem,
   SessionInfo,
+  Tag,
+  TagSuggestion,
   UpdateItem,
   UpdateLibrary,
-  UpdateMe
+  UpdateMe,
+  UpdateTag
 } from './model';
 
 import { kyFetch } from '../ky-mutator';
@@ -1159,6 +1165,118 @@ export const update = async (id: string,
 
 
 
+export type applyTagResponse200 = {
+  data: OwnLibraryItem
+  status: 200
+}
+
+export type applyTagResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type applyTagResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type applyTagResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type applyTagResponseSuccess = (applyTagResponse200) & {
+  headers: Headers;
+};
+export type applyTagResponseError = (applyTagResponse401 | applyTagResponse404 | applyTagResponse500) & {
+  headers: Headers;
+};
+
+export type applyTagResponse = (applyTagResponseSuccess | applyTagResponseError)
+
+export const getApplyTagUrl = (id: string,
+    tagId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/tags/${tagId}`
+}
+
+/**
+ * Idempotent. Another User's item is a 404, exactly like a missing one.
+ * @summary Apply a Tag to one of your Library Items.
+ */
+export const applyTag = async (id: string,
+    tagId: string, options?: Parameters<typeof kyFetch>[1]): Promise<applyTagResponse> => {
+
+  return kyFetch<applyTagResponse>(getApplyTagUrl(id,tagId),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+export type detachTagResponse204 = {
+  data: void
+  status: 204
+}
+
+export type detachTagResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type detachTagResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type detachTagResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type detachTagResponseSuccess = (detachTagResponse204) & {
+  headers: Headers;
+};
+export type detachTagResponseError = (detachTagResponse401 | detachTagResponse404 | detachTagResponse500) & {
+  headers: Headers;
+};
+
+export type detachTagResponse = (detachTagResponseSuccess | detachTagResponseError)
+
+export const getDetachTagUrl = (id: string,
+    tagId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/tags/${tagId}`
+}
+
+/**
+ * Another User's item is a 404, exactly like a missing one.
+ * @summary Remove a Tag from one of your Library Items.
+ */
+export const detachTag = async (id: string,
+    tagId: string, options?: Parameters<typeof kyFetch>[1]): Promise<detachTagResponse> => {
+
+  return kyFetch<detachTagResponse>(getDetachTagUrl(id,tagId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type listSessionsResponse200 = {
   data: SessionInfo[]
   status: 200
@@ -1263,5 +1381,533 @@ export const revokeSession = async (id: string, options?: Parameters<typeof kyFe
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export type listOwnSuggestionsResponse200 = {
+  data: TagSuggestion[]
+  status: 200
+}
+
+export type listOwnSuggestionsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listOwnSuggestionsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listOwnSuggestionsResponseSuccess = (listOwnSuggestionsResponse200) & {
+  headers: Headers;
+};
+export type listOwnSuggestionsResponseError = (listOwnSuggestionsResponse401 | listOwnSuggestionsResponse500) & {
+  headers: Headers;
+};
+
+export type listOwnSuggestionsResponse = (listOwnSuggestionsResponseSuccess | listOwnSuggestionsResponseError)
+
+export const getListOwnSuggestionsUrl = () => {
+
+
+
+
+  return `/me/tag-suggestions`
+}
+
+/**
+ * Newest first, each with its status.
+ * @summary List your Tag Suggestions.
+ */
+export const listOwnSuggestions = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnSuggestionsResponse> => {
+
+  return kyFetch<listOwnSuggestionsResponse>(getListOwnSuggestionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPendingSuggestionsResponse200 = {
+  data: TagSuggestion[]
+  status: 200
+}
+
+export type listPendingSuggestionsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listPendingSuggestionsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listPendingSuggestionsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listPendingSuggestionsResponseSuccess = (listPendingSuggestionsResponse200) & {
+  headers: Headers;
+};
+export type listPendingSuggestionsResponseError = (listPendingSuggestionsResponse401 | listPendingSuggestionsResponse403 | listPendingSuggestionsResponse500) & {
+  headers: Headers;
+};
+
+export type listPendingSuggestionsResponse = (listPendingSuggestionsResponseSuccess | listPendingSuggestionsResponseError)
+
+export const getListPendingSuggestionsUrl = () => {
+
+
+
+
+  return `/tag-suggestions`
+}
+
+/**
+ * Admin only. Oldest first.
+ * @summary List the pending Tag Suggestions.
+ */
+export const listPendingSuggestions = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listPendingSuggestionsResponse> => {
+
+  return kyFetch<listPendingSuggestionsResponse>(getListPendingSuggestionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type suggestTagResponse201 = {
+  data: TagSuggestion
+  status: 201
+}
+
+export type suggestTagResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type suggestTagResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type suggestTagResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type suggestTagResponseSuccess = (suggestTagResponse201) & {
+  headers: Headers;
+};
+export type suggestTagResponseError = (suggestTagResponse401 | suggestTagResponse422 | suggestTagResponse500) & {
+  headers: Headers;
+};
+
+export type suggestTagResponse = (suggestTagResponseSuccess | suggestTagResponseError)
+
+export const getSuggestTagUrl = () => {
+
+
+
+
+  return `/tag-suggestions`
+}
+
+/**
+ * Any signed-in User. The Admin reviews it; there is no notification, check
+ * its status with the list of your own Suggestions.
+ * @summary Suggest a Tag.
+ */
+export const suggestTag = async (newSuggestion: NewSuggestion, options?: Parameters<typeof kyFetch>[1]): Promise<suggestTagResponse> => {
+
+  return kyFetch<suggestTagResponse>(getSuggestTagUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newSuggestion, options?.headers)
+  }
+);}
+
+
+
+export type acceptSuggestionResponse201 = {
+  data: Tag
+  status: 201
+}
+
+export type acceptSuggestionResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type acceptSuggestionResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type acceptSuggestionResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type acceptSuggestionResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type acceptSuggestionResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type acceptSuggestionResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type acceptSuggestionResponseSuccess = (acceptSuggestionResponse201) & {
+  headers: Headers;
+};
+export type acceptSuggestionResponseError = (acceptSuggestionResponse401 | acceptSuggestionResponse403 | acceptSuggestionResponse404 | acceptSuggestionResponse409 | acceptSuggestionResponse422 | acceptSuggestionResponse500) & {
+  headers: Headers;
+};
+
+export type acceptSuggestionResponse = (acceptSuggestionResponseSuccess | acceptSuggestionResponseError)
+
+export const getAcceptSuggestionUrl = (id: string,) => {
+
+
+
+
+  return `/tag-suggestions/${id}/accept`
+}
+
+/**
+ * Admin only. Creates the Tag, optionally under an edited name; it is not
+ * applied to anything and nobody is notified. A name that already exists is
+ * a conflict and the Suggestion stays pending.
+ * @summary Accept a Tag Suggestion.
+ */
+export const acceptSuggestion = async (id: string,
+    acceptSuggestionNull?: AcceptSuggestion | null, options?: Parameters<typeof kyFetch>[1]): Promise<acceptSuggestionResponse> => {
+
+  return kyFetch<acceptSuggestionResponse>(getAcceptSuggestionUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', acceptSuggestionNull, options?.headers)
+  }
+);}
+
+
+
+export type rejectSuggestionResponse200 = {
+  data: TagSuggestion
+  status: 200
+}
+
+export type rejectSuggestionResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type rejectSuggestionResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type rejectSuggestionResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type rejectSuggestionResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type rejectSuggestionResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type rejectSuggestionResponseSuccess = (rejectSuggestionResponse200) & {
+  headers: Headers;
+};
+export type rejectSuggestionResponseError = (rejectSuggestionResponse401 | rejectSuggestionResponse403 | rejectSuggestionResponse404 | rejectSuggestionResponse409 | rejectSuggestionResponse500) & {
+  headers: Headers;
+};
+
+export type rejectSuggestionResponse = (rejectSuggestionResponseSuccess | rejectSuggestionResponseError)
+
+export const getRejectSuggestionUrl = (id: string,) => {
+
+
+
+
+  return `/tag-suggestions/${id}/reject`
+}
+
+/**
+ * Admin only. Nobody is notified; the suggester sees the new status.
+ * @summary Reject a Tag Suggestion.
+ */
+export const rejectSuggestion = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<rejectSuggestionResponse> => {
+
+  return kyFetch<rejectSuggestionResponse>(getRejectSuggestionUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listTagsResponse200 = {
+  data: Tag[]
+  status: 200
+}
+
+export type listTagsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listTagsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listTagsResponseSuccess = (listTagsResponse200) & {
+  headers: Headers;
+};
+export type listTagsResponseError = (listTagsResponse401 | listTagsResponse500) & {
+  headers: Headers;
+};
+
+export type listTagsResponse = (listTagsResponseSuccess | listTagsResponseError)
+
+export const getListTagsUrl = () => {
+
+
+
+
+  return `/tags`
+}
+
+/**
+ * Every signed-in User, alphabetical.
+ * @summary List the Tags.
+ */
+export const listTags = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listTagsResponse> => {
+
+  return kyFetch<listTagsResponse>(getListTagsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createTagResponse201 = {
+  data: Tag
+  status: 201
+}
+
+export type createTagResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createTagResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createTagResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createTagResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createTagResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createTagResponseSuccess = (createTagResponse201) & {
+  headers: Headers;
+};
+export type createTagResponseError = (createTagResponse401 | createTagResponse403 | createTagResponse409 | createTagResponse422 | createTagResponse500) & {
+  headers: Headers;
+};
+
+export type createTagResponse = (createTagResponseSuccess | createTagResponseError)
+
+export const getCreateTagUrl = () => {
+
+
+
+
+  return `/tags`
+}
+
+/**
+ * Admin only. The name is unique ignoring case.
+ * @summary Create a Tag.
+ */
+export const createTag = async (newTag: NewTag, options?: Parameters<typeof kyFetch>[1]): Promise<createTagResponse> => {
+
+  return kyFetch<createTagResponse>(getCreateTagUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newTag, options?.headers)
+  }
+);}
+
+
+
+export type deleteTagResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteTagResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteTagResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteTagResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteTagResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteTagResponseSuccess = (deleteTagResponse204) & {
+  headers: Headers;
+};
+export type deleteTagResponseError = (deleteTagResponse401 | deleteTagResponse403 | deleteTagResponse404 | deleteTagResponse500) & {
+  headers: Headers;
+};
+
+export type deleteTagResponse = (deleteTagResponseSuccess | deleteTagResponseError)
+
+export const getDeleteTagUrl = (id: string,) => {
+
+
+
+
+  return `/tags/${id}`
+}
+
+/**
+ * Admin only. The Tag is removed from every Library Item.
+ * @summary Delete a Tag.
+ */
+export const deleteTag = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteTagResponse> => {
+
+  return kyFetch<deleteTagResponse>(getDeleteTagUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateTagResponse200 = {
+  data: Tag
+  status: 200
+}
+
+export type updateTagResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateTagResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateTagResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateTagResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateTagResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateTagResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateTagResponseSuccess = (updateTagResponse200) & {
+  headers: Headers;
+};
+export type updateTagResponseError = (updateTagResponse401 | updateTagResponse403 | updateTagResponse404 | updateTagResponse409 | updateTagResponse422 | updateTagResponse500) & {
+  headers: Headers;
+};
+
+export type updateTagResponse = (updateTagResponseSuccess | updateTagResponseError)
+
+export const getUpdateTagUrl = (id: string,) => {
+
+
+
+
+  return `/tags/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Edit a Tag.
+ */
+export const updateTag = async (id: string,
+    updateTagBody: UpdateTag, options?: Parameters<typeof kyFetch>[1]): Promise<updateTagResponse> => {
+
+  return kyFetch<updateTagResponse>(getUpdateTagUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateTagBody, options?.headers)
   }
 );}
