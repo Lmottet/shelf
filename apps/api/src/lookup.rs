@@ -257,3 +257,75 @@ async fn forget_miss(state: &AppState, isbn: &str) -> Result<(), ApiError> {
         .map_err(internal)?;
     Ok(())
 }
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConfirmRequest {
+    /// The ISBN of a `candidate` this User was shown. Nothing else is accepted:
+    /// the Edition's fields always come from the provider, never the client.
+    isbn: String,
+}
+
+/// Confirm a Google Books candidate.
+///
+/// Saves the candidate shown by a lookup as a shared Edition (source `google`)
+/// using the copy held on the server, or asks Google again if that copy has
+/// expired (about 10 minutes). If a shared Edition for the ISBN already
+/// exists, it is returned unchanged. Never changes your Library. Rate limited
+/// per User with lookups.
+#[utoipa::path(
+    post,
+    path = "/editions/lookup/confirm",
+    tag = "editions",
+    security(("bearer" = []), ("cookie" = [])),
+    request_body = ConfirmRequest,
+    responses(
+        (status = 200, description = "The shared Edition", body = Edition),
+        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Google no longer knows this ISBN", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Not a valid ISBN-10 or ISBN-13 (978/979), or unexpected fields", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Too many lookups; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 502, description = "Google could not be reached to re-check; try again", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn confirm(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Json(input): Json<ConfirmRequest>,
+) -> Result<Json<Edition>, ApiError> {
+    state
+        .lookup_limiter
+        .check(&user.id.to_string())
+        .map_err(|wait| ApiError::RateLimited {
+            retry_after_secs: wait.as_secs().max(1),
+        })?;
+    let isbn = normalize_isbn(&input.isbn).ok_or_else(|| {
+        ApiError::Validation("isbn must be a valid ISBN-13 (978 or 979) or ISBN-10".into())
+    })?;
+
+    if let Some(edition) = shared_by_isbn(&state, &isbn).await? {
+        state.google_cache.remove(&isbn);
+        return Ok(Json(edition));
+    }
+    let candidate = match state.google_cache.get(&isbn, state.clock.now()) {
+        Some(c) => c,
+        None => match tokio::time::timeout(
+            state.config.isbn_lookup_deadline,
+            state.providers.find_google(&isbn),
+        )
+        .await
+        .unwrap_or(Outcome::Unavailable)
+        {
+            Outcome::FoundTransient(c, _) | Outcome::Found(c) => c,
+            Outcome::NotFound => return Err(ApiError::NotFound),
+            Outcome::Unavailable => {
+                return Err(ApiError::Upstream("Google Books is unavailable".into()));
+            }
+        },
+    };
+    let edition = save_shared(&state, &isbn, &candidate).await?;
+    state.google_cache.remove(&isbn);
+    forget_miss(&state, &isbn).await?;
+    Ok(Json(edition))
+}
