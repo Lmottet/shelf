@@ -1,3 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+# pnpm refuses install scripts it has no answer for. esbuild's only swaps in a
+# faster launcher; it works without it.
+allowBuilds:
+  esbuild: false
