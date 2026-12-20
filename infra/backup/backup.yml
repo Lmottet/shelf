@@ -1,0 +1,65 @@
+# Template for the PRIVATE ops repo: copy to <owner>/shelf-ops/.github/workflows/backup.yml.
+# It lives here only so it is reviewed and versioned with the schema. See infra/BACKUPS.md.
+#
+# Secrets needed in the ops repo (Settings > Secrets and variables > Actions):
+#   NEON_DIRECT_URL  the Neon DIRECT (non-pooled) connection string
+#   AGE_PUBLIC_KEY   the age PUBLIC key (starts with "age1"); the private key is never in GitHub
+name: Backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # nightly, off the :00 rush
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MAX_BYTES: 52428800 # 50 MB guard on the plaintext dump
+    steps:
+      # pg_dump must be at least Neon's major (18); the runner's default is older.
+      - name: Install PostgreSQL 18 client and age
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client-18 age
+
+      - name: Dump
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --no-owner --no-acl \
+            --file=shelf.dump "$NEON_DIRECT_URL"
+          size=$(stat -c %s shelf.dump)
+          echo "dump size: $size bytes (guard: $MAX_BYTES)"
+          if [ "$size" -gt "$MAX_BYTES" ]; then
+            echo "::error::Dump is larger than the size guard. Check for runaway growth before raising MAX_BYTES."
+            exit 1
+          fi
+
+      - name: Encrypt
+        env:
+          AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          age -r "$AGE_PUBLIC_KEY" -o "shelf-$(date -u +%F).dump.age" shelf.dump
+          rm -f shelf.dump
+          ls -l
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shelf-backup
+          path: shelf-*.dump.age
+          retention-days: 30
+          if-no-files-found: error
