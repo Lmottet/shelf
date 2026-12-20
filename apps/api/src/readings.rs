@@ -84,7 +84,8 @@ pub struct Reading {
     /// `YYYY-MM-DD`; null means the Reading is in progress.
     #[schema(value_type = Option<String>, format = Date)]
     finished_on: Option<String>,
-    /// Set exactly when `finished_on` is.
+    /// Set whenever `finished_on` is; also `abandoned` with no `finished_on`
+    /// (did not finish, date unknown). Null with no `finished_on` means in progress.
     outcome: Option<Outcome>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -145,8 +146,9 @@ async fn require_own_item(state: &AppState, user: &AuthUser, item: Uuid) -> Resu
     found.map(|_| ()).ok_or(ApiError::NotFound)
 }
 
-/// Dates and outcome must agree: no finish date means no outcome; a finish
-/// date defaults the outcome to finished; the finish is not before the start.
+/// Dates and outcome must agree: no finish date means in progress or
+/// abandoned (never finished); a finish date defaults the outcome to finished;
+/// the finish is not before the start.
 fn settle(
     started: Option<Date>,
     finished: Option<Date>,
@@ -160,9 +162,11 @@ fn settle(
         ));
     }
     match (finished, outcome) {
-        (None, Some(_)) => Err(ApiError::Validation(
-            "an outcome needs a finished_on; without one the Reading is in progress".into(),
+        (None, Some(Outcome::Finished)) => Err(ApiError::Validation(
+            "a finished outcome needs a finished_on; without one the Reading is in progress"
+                .into(),
         )),
+        (None, Some(Outcome::Abandoned)) => Ok(Some(Outcome::Abandoned)),
         (None, None) => Ok(None),
         (Some(_), o) => Ok(Some(o.unwrap_or(Outcome::Finished))),
     }
@@ -176,7 +180,8 @@ pub struct NewReading {
     /// `YYYY-MM-DD`. Leave out for a Reading in progress.
     #[schema(value_type = Option<String>, format = Date)]
     finished_on: Option<String>,
-    /// Defaults to `finished` when `finished_on` is given; not allowed without it.
+    /// Defaults to `finished` when `finished_on` is given. `abandoned` needs no
+    /// date; `finished` does.
     outcome: Option<Outcome>,
 }
 
@@ -195,7 +200,7 @@ pub struct NewReading {
         (status = 201, description = "The new Reading", body = Reading),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Bad date, finish before start, or a finished outcome without a finish date", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -269,8 +274,8 @@ pub async fn list_readings(
 }
 
 /// A change to one of your Readings. Absent fields stay; `null` clears a
-/// date. Clearing `finished_on` puts the Reading back in progress and drops
-/// its outcome.
+/// date. Clearing `finished_on` drops a `finished` outcome (back in progress)
+/// but keeps an `abandoned` one; send `outcome: null` too to resume it.
 #[derive(Deserialize, ToSchema)]
 pub struct UpdateReading {
     #[serde(default, deserialize_with = "present")]
@@ -279,7 +284,8 @@ pub struct UpdateReading {
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<String>, format = Date)]
     finished_on: Option<Option<String>>,
-    /// Needs a finish date. Null resets to `finished`.
+    /// `finished` needs a finish date; `abandoned` does not. Null resets to
+    /// `finished` when there is a finish date, else to in progress.
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<Outcome>)]
     outcome: Option<Option<Outcome>>,
@@ -302,7 +308,7 @@ pub struct UpdateReading {
         (status = 200, description = "The updated Reading", body = Reading),
         (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Bad date, finish before start, or a finished outcome without a finish date", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -337,9 +343,13 @@ pub async fn update_reading(
     let outcome = match input.outcome {
         Some(Some(o)) => Some(o),
         Some(None) => None,
-        // An outcome only survives while there is still a finish date.
-        None if finished.is_some() => current.outcome.as_deref().map(Outcome::parse).transpose()?,
-        None => None,
+        None => current
+            .outcome
+            .as_deref()
+            .map(Outcome::parse)
+            .transpose()?
+            // Without a finish date only an abandoned outcome can survive.
+            .filter(|o| finished.is_some() || *o == Outcome::Abandoned),
     };
     let outcome = settle(started, finished, outcome)?;
     let row = sqlx::query_as!(

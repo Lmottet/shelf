@@ -46,7 +46,7 @@ _Avoid_: Wanted list, to-buy
 How an Edition is consumed: physical, ebook or audio.
 
 **Reading**:
-One pass through a Library Item, with a start date and a finish date. A Library Item can have many Readings, since a book can be read more than once.
+One pass through a Library Item, with optional start and finish dates and an outcome (finished or abandoned). A finished Reading has a finish date; an abandoned one (DNF) may have none. A Library Item can have many Readings, since a book can be read more than once.
 _Avoid_: Read, session
 
 **Reading status**:
