@@ -1,12 +1,10 @@
 //! Invitations, their redemption at first Google login, and choosing a
 //! display name, over the real HTTP surface.
 
-mod support;
-
+use crate::support::*;
 use axum::{body::Body, http::Request, response::Response};
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use support::*;
 
 const ADMIN: &str = "admin@example.com";
 

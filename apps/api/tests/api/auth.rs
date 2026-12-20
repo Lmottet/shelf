@@ -1,15 +1,13 @@
 //! Sign-in, Sessions, CSRF/CORS and the default-deny extractors, all over the
 //! real HTTP surface against a fake Google.
 
-mod support;
-
 use std::time::{Duration, Instant};
 
+use crate::support::*;
 use axum::{body::Body, http::Request};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
-use support::*;
 
 const ADMIN_EMAIL: &str = "admin@example.com";
 
@@ -673,9 +671,6 @@ async fn admin_user_extractor_admits_only_admins(pool: PgPool) {
         .unwrap();
     assert_eq!(send(router, m).await.status(), 200);
 }
-
-#[allow(dead_code)]
-fn _unused(_: Value) {}
 
 // ---- /auth/logout: not logged in, wrong user ------------------------------------
 

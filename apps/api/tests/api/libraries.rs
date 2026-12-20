@@ -1,11 +1,9 @@
 //! Libraries and their visibility, over the real HTTP surface.
 
-mod support;
-
+use crate::support::*;
 use axum::{body::Body, http::Request, response::Response};
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use support::*;
 
 async fn call(
     app: &TestApp,
@@ -85,26 +83,6 @@ async fn reading_your_library_requires_login(pool: PgPool) {
 }
 
 // ---- Helpers for several Users --------------------------------------------
-
-struct Users {
-    app: TestApp,
-    admin: String,
-    ann: String,
-    bob: String,
-}
-
-async fn users(pool: PgPool) -> Users {
-    let app = TestApp::new(pool).await;
-    let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
-    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
-    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
-    Users {
-        app,
-        admin,
-        ann,
-        bob,
-    }
-}
 
 async fn own_id(app: &TestApp, bearer: &str) -> String {
     let (status, lib) = get_json(app, "/me/library", bearer).await;
@@ -338,7 +316,7 @@ async fn the_migration_backfills_a_private_library_for_existing_users(pool: PgPo
         .execute(&u.app.db)
         .await
         .unwrap();
-    let migration = include_str!("../migrations/20261220300000_libraries.sql");
+    let migration = include_str!("../../migrations/20261220300000_libraries.sql");
     let backfill = &migration[migration.find("INSERT INTO libraries").unwrap()..];
     sqlx::query(backfill).execute(&u.app.db).await.unwrap();
     let rows: Vec<(String, String)> = sqlx::query_as("SELECT id::text, visibility FROM libraries")

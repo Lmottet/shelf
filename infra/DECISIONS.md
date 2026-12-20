@@ -11,7 +11,7 @@ Generic checks for any crate: its crates.io page (release cadence, yanks, owners
 
 ## Google sign-in: jsonwebtoken plus a cached JWKS (not openidconnect)
 
-- Chosen: verify Google ID tokens with `jsonwebtoken` and a cached JWKS (`apps/api/src/auth/google.rs`), for both the web callback and `POST /auth/google/mobile`. Deviation from the original plan, which named `openidconnect`: a mobile ID token is minted by the native app, not by a login this server started, and needs no discovery round trip. Cost: more of our own code (PKCE, `state`, `nonce`, `email_verified`) which tests cover with a fake Google (`apps/api/tests/support/google.rs`).
+- Chosen: verify Google ID tokens with `jsonwebtoken` and a cached JWKS (`apps/api/src/auth/google.rs`), for both the web callback and `POST /auth/google/mobile`. Deviation from the original plan, which named `openidconnect`: a mobile ID token is minted by the native app, not by a login this server started, and needs no discovery round trip. Cost: more of our own code (PKCE, `state`, `nonce`, `email_verified`) which tests cover with a fake Google (`apps/api/tests/api/support/google.rs`).
 - Evaluate: walk Google's "Verify the Google ID token" checklist (signature, `aud`, `iss`, `exp`) and RFC 9700 against the code; the tests reject a wrong `aud`, an expired token and a bad signature. Compare with `openidconnect` (`examples/google.rs`; single long-running maintainer, so check open issues and last commit).
 
 ## ISBN providers: Open Library, then Google Books

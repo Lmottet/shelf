@@ -1,26 +1,11 @@
 //! ISBN lookup: `POST /editions/lookup`. Providers are played by a per-test
-//! wiremock server; fixtures under tests/fixtures are captured real responses.
+//! wiremock server; fixtures under tests/api/fixtures are captured real responses.
 
-mod support;
-
+use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use support::*;
 
 const FOX: &str = "9780140328721";
-
-struct World {
-    app: TestApp,
-    ann: String,
-    bob: String,
-}
-
-async fn world(pool: PgPool) -> World {
-    let app = TestApp::new(pool).await;
-    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
-    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
-    World { app, ann, bob }
-}
 
 async fn lookup(app: &TestApp, bearer: Option<&str>, isbn: &str) -> (u16, Value) {
     api(
@@ -41,14 +26,14 @@ async fn provider_requests(app: &TestApp) -> usize {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn lookup_requires_login(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     let (status, _) = lookup(&w.app, None, FOX).await;
     assert_eq!(status, 401);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn malformed_isbns_are_422_without_any_provider_call(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     for bad in ["", "abc", "9780140328722", "0140328727", "9771234567003"] {
         let (status, body) = lookup(&w.app, Some(&w.ann), bad).await;
         assert_eq!(status, 422, "{bad:?} -> {body}");
@@ -59,7 +44,7 @@ async fn malformed_isbns_are_422_without_any_provider_call(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_shared_edition_answers_without_a_provider_call(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     let id = shared_edition(&pool, FOX, "Already Known").await;
     // ISBN-10 input is converted before the lookup.
     let (status, body) = lookup(&w.app, Some(&w.ann), "0140328726").await;
@@ -73,7 +58,7 @@ async fn a_shared_edition_answers_without_a_provider_call(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_finds_their_own_manual_edition_but_not_anyone_elses(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     let mine = json!({ "title": "Ann's copy", "format": "physical", "isbn13": FOX });
     let (_, created) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(mine)).await;
 
@@ -141,7 +126,7 @@ async fn mount_isbn_status(app: &TestApp, isbn: &str, status: u16) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_hit_is_saved_as_a_shared_edition_and_reused(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     mount_fox(&w.app).await;
 
     let (status, body) = lookup(&w.app, Some(&w.ann), FOX).await;
@@ -178,7 +163,7 @@ async fn a_hit_is_saved_as_a_shared_edition_and_reused(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_failed_author_fetch_still_saves_the_edition(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     Mock::given(method("GET"))
         .and(path(format!("/openlibrary/isbn/{FOX}.json")))
         .respond_with(json_response(EDITION_FIXTURE))
@@ -199,7 +184,7 @@ async fn a_failed_author_fetch_still_saves_the_edition(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_miss_is_cached_for_seven_days_unless_bypassed(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 404).await;
 
     let (status, body) = lookup(&w.app, Some(&w.ann), FOX).await;
@@ -239,7 +224,7 @@ async fn a_miss_is_cached_for_seven_days_unless_bypassed(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_bypassed_miss_that_now_hits_is_found_and_forgotten(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 404).await;
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(body["status"], "not_found");
@@ -260,7 +245,7 @@ async fn a_bypassed_miss_that_now_hits_is_found_and_forgotten(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_provider_failure_is_unavailable_not_a_500_and_not_cached(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 500).await;
 
     let (status, body) = lookup(&w.app, Some(&w.ann), FOX).await;
@@ -280,7 +265,7 @@ async fn a_provider_failure_is_unavailable_not_a_500_and_not_cached(pool: PgPool
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_5xx_followed_by_success_is_retried_once(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     Mock::given(method("GET"))
         .and(path(format!("/openlibrary/isbn/{FOX}.json")))
         .respond_with(ResponseTemplate::new(503))
@@ -296,7 +281,7 @@ async fn a_5xx_followed_by_success_is_retried_once(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_4xx_other_than_404_is_not_retried(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 403).await;
 
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
@@ -306,7 +291,7 @@ async fn a_4xx_other_than_404_is_not_retried(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_slow_provider_is_unavailable_within_the_deadline(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     Mock::given(method("GET"))
         .respond_with(json_response(EDITION_FIXTURE).set_delay(Duration::from_secs(3)))
         .mount(&w.app.mock)
@@ -328,7 +313,7 @@ async fn a_slow_provider_is_unavailable_within_the_deadline(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn two_simultaneous_scans_of_a_new_isbn_share_one_edition(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_fox(&w.app).await;
 
     let ((s1, a), (s2, b)) = tokio::join!(
@@ -343,7 +328,7 @@ async fn two_simultaneous_scans_of_a_new_isbn_share_one_edition(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn lookup_never_touches_the_library(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_fox(&w.app).await;
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(body["status"], "found");
@@ -362,7 +347,7 @@ async fn lookup_never_touches_the_library(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn lookups_are_rate_limited_per_user(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     let app = w.app.with_lookup_limit(2, Duration::from_secs(60));
     for _ in 0..2 {
         let (status, _) = lookup(&app, Some(&w.ann), "9780140328722").await; // 422, still counts
@@ -435,7 +420,7 @@ async fn confirm(app: &TestApp, bearer: Option<&str>, isbn: &str) -> (u16, Value
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_google_hit_is_shown_as_a_candidate_and_not_saved(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     mount_isbn_status(&w.app, FOX, 404).await;
     mount_google(
         &w.app,
@@ -470,7 +455,7 @@ async fn a_google_hit_is_shown_as_a_candidate_and_not_saved(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn google_is_not_asked_when_open_library_hits(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_fox(&w.app).await;
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(body["status"], "found");
@@ -479,7 +464,7 @@ async fn google_is_not_asked_when_open_library_hits(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn both_providers_missing_records_the_miss(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 404).await;
     mount_google(
         &w.app,
@@ -504,7 +489,7 @@ async fn both_providers_missing_records_the_miss(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_volume_for_another_isbn_is_not_a_hit(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 404).await;
     let other = GOOGLE_FIXTURE.replace("9780140328721", "9780140328738");
     mount_google(&w.app, google_response(&other, "max-age=60")).await;
@@ -515,7 +500,7 @@ async fn a_volume_for_another_isbn_is_not_a_hit(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn one_provider_failing_without_a_hit_is_unavailable_and_not_a_miss(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     // Open Library down, Google has nothing.
     mount_isbn_status(&w.app, FOX, 500).await;
     mount_google(&w.app, google_response(GOOGLE_EMPTY, "max-age=60")).await;
@@ -551,7 +536,7 @@ async fn one_provider_failing_without_a_hit_is_unavailable_and_not_a_miss(pool: 
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_google_hit_is_held_briefly_and_answers_repeat_scans(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 404).await;
     mount_google(&w.app, google_response(GOOGLE_FIXTURE, "max-age=3600")).await;
 
@@ -571,7 +556,7 @@ async fn a_google_hit_is_held_briefly_and_answers_repeat_scans(pool: PgPool) {
 // ---- confirming a Google candidate -------------------------------------------
 
 /// Ann scans FOX; Open Library misses and Google answers.
-async fn scan_google_hit(w: &World, cache_control: &str) {
+async fn scan_google_hit(w: &Users, cache_control: &str) {
     mount_isbn_status(&w.app, FOX, 404).await;
     mount_google(&w.app, google_response(GOOGLE_FIXTURE, cache_control)).await;
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
@@ -580,14 +565,14 @@ async fn scan_google_hit(w: &World, cache_control: &str) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn confirm_requires_login(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     let (status, _) = confirm(&w.app, None, FOX).await;
     assert_eq!(status, 401);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn confirming_saves_the_cached_candidate_as_a_shared_google_edition(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     scan_google_hit(&w, "max-age=3600").await;
     let calls = requests_to(&w.app, "/books/").await;
 
@@ -624,7 +609,7 @@ async fn confirming_saves_the_cached_candidate_as_a_shared_google_edition(pool: 
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn confirming_after_the_hold_expired_asks_google_again(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     scan_google_hit(&w, "max-age=60").await;
     w.app.clock.advance(time::Duration::minutes(2));
 
@@ -636,7 +621,7 @@ async fn confirming_after_the_hold_expired_asks_google_again(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn confirming_after_expiry_when_google_no_longer_has_it_is_404(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     scan_google_hit(&w, "max-age=60").await;
     w.app.clock.advance(time::Duration::minutes(2));
     w.app.mock.reset().await;
@@ -649,7 +634,7 @@ async fn confirming_after_expiry_when_google_no_longer_has_it_is_404(pool: PgPoo
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn confirming_after_expiry_when_google_is_down_is_502_not_500(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     scan_google_hit(&w, "max-age=60").await;
     w.app.clock.advance(time::Duration::minutes(2));
     w.app.mock.reset().await;
@@ -667,7 +652,7 @@ async fn confirming_after_expiry_when_google_is_down_is_502_not_500(pool: PgPool
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn confirming_never_takes_fields_from_the_client(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     scan_google_hit(&w, "max-age=3600").await;
 
     let forged =
@@ -686,7 +671,7 @@ async fn confirming_never_takes_fields_from_the_client(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn confirming_an_isbn_with_a_malformed_value_is_422_without_a_provider_call(pool: PgPool) {
-    let w = world(pool).await;
+    let w = users(pool).await;
     let (status, _) = confirm(&w.app, Some(&w.ann), "9780140328722").await;
     assert_eq!(status, 422);
     assert_eq!(provider_requests(&w.app).await, 0);
@@ -694,7 +679,7 @@ async fn confirming_an_isbn_with_a_malformed_value_is_422_without_a_provider_cal
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_existing_shared_edition_wins_over_a_confirm(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     scan_google_hit(&w, "max-age=3600").await;
     // An Admin-corrected Edition appears meanwhile (another scan, an import).
     let id = shared_edition(&pool, FOX, "Corrected Title").await;
@@ -714,7 +699,7 @@ async fn an_existing_shared_edition_wins_over_a_confirm(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn confirming_is_independent_of_another_users_manual_edition(pool: PgPool) {
-    let w = world(pool.clone()).await;
+    let w = users(pool.clone()).await;
     let mine = json!({ "title": "Ann's copy", "format": "physical", "isbn13": FOX });
     let (_, manual) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(mine)).await;
     // Bob scans and confirms; Ann's private Edition is neither used nor touched.
@@ -736,7 +721,7 @@ async fn confirming_is_independent_of_another_users_manual_edition(pool: PgPool)
     );
 }
 
-async fn scan_google_as(w: &World, bearer: &str) {
+async fn scan_google_as(w: &Users, bearer: &str) {
     mount_isbn_status(&w.app, FOX, 404).await;
     mount_google(&w.app, google_response(GOOGLE_FIXTURE, "max-age=3600")).await;
     let (_, body) = lookup(&w.app, Some(bearer), FOX).await;

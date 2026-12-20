@@ -1,30 +1,9 @@
 //! Readings: many per Library Item, and the Reading status derived from the
 //! latest one.
 
-mod support;
-
+use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use support::*;
-
-struct Users {
-    app: TestApp,
-    pool: PgPool,
-    ann: String,
-    bob: String,
-}
-
-async fn users(pool: PgPool) -> Users {
-    let app = TestApp::new(pool.clone()).await;
-    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
-    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
-    Users {
-        app,
-        pool,
-        ann,
-        bob,
-    }
-}
 
 async fn add_item(u: &Users, bearer: &str, isbn: &str, ownership: &str) -> String {
     let edition = shared_edition_once(&u.pool, isbn).await;
