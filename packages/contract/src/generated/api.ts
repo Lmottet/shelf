@@ -6,10 +6,148 @@
  */
 import type {
   Health,
+  Me,
+  MobileLoginRequest,
+  MobileLoginResponse,
   Problem
 } from './model';
 
 import { kyFetch } from '../ky-mutator';
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+export type mobileLoginResponse200 = {
+  data: MobileLoginResponse
+  status: 200
+}
+
+export type mobileLoginResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type mobileLoginResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type mobileLoginResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type mobileLoginResponseSuccess = (mobileLoginResponse200) & {
+  headers: Headers;
+};
+export type mobileLoginResponseError = (mobileLoginResponse401 | mobileLoginResponse429 | mobileLoginResponse500) & {
+  headers: Headers;
+};
+
+export type mobileLoginResponse = (mobileLoginResponseSuccess | mobileLoginResponseError)
+
+export const getMobileLoginUrl = () => {
+
+
+
+
+  return `/auth/google/mobile`
+}
+
+/**
+ * Verifies signature, issuer, audience (the web client ID), expiry and a
+ * verified email. Every failure returns the same 401 after about 300 ms.
+ * @summary Exchange a Google ID token for a bearer token.
+ */
+export const mobileLogin = async (mobileLoginRequest: MobileLoginRequest, options?: Parameters<typeof kyFetch>[1]): Promise<mobileLoginResponse> => {
+
+  return kyFetch<mobileLoginResponse>(getMobileLoginUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mobileLoginRequest)
+  }
+);}
+
+
+
+export type logoutResponse204 = {
+  data: void
+  status: 204
+}
+
+export type logoutResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type logoutResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type logoutResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type logoutResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type logoutResponseSuccess = (logoutResponse204) & {
+  headers: Headers;
+};
+export type logoutResponseError = (logoutResponse401 | logoutResponse403 | logoutResponse429 | logoutResponse500) & {
+  headers: Headers;
+};
+
+export type logoutResponse = (logoutResponseSuccess | logoutResponseError)
+
+export const getLogoutUrl = () => {
+
+
+
+
+  return `/auth/logout`
+}
+
+/**
+ * Clears the session cookie when the web cookie was used. Web calls must
+ * carry the web `Origin`; bearer calls need none.
+ * @summary Log out: revoke the current Session.
+ */
+export const logout = async ( options?: Parameters<typeof kyFetch>[1]): Promise<logoutResponse> => {
+
+  return kyFetch<logoutResponse>(getLogoutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type healthzResponse200 = {
   data: Health
   status: 200
@@ -44,6 +182,55 @@ export const getHealthzUrl = () => {
 export const healthz = async ( options?: Parameters<typeof kyFetch>[1]): Promise<healthzResponse> => {
 
   return kyFetch<healthzResponse>(getHealthzUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type meResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type meResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type meResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type meResponseSuccess = (meResponse200) & {
+  headers: Headers;
+};
+export type meResponseError = (meResponse401 | meResponse500) & {
+  headers: Headers;
+};
+
+export type meResponse = (meResponseSuccess | meResponseError)
+
+export const getMeUrl = () => {
+
+
+
+
+  return `/me`
+}
+
+/**
+ * Works with the session cookie or a bearer token.
+ * @summary The signed-in User.
+ */
+export const me = async ( options?: Parameters<typeof kyFetch>[1]): Promise<meResponse> => {
+
+  return kyFetch<meResponse>(getMeUrl(),
   {
     ...options,
     method: 'GET'

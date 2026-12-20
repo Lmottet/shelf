@@ -6,4 +6,8 @@
  */
 
 export * from './health';
+export * from './me';
+export * from './mobileLoginRequest';
+export * from './mobileLoginResponse';
 export * from './problem';
+export * from './role';
