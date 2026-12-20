@@ -31,6 +31,11 @@ impl RateLimiter {
         Self::new(10, Duration::from_secs(6))
     }
 
+    /// Global per-IP: burst of 50, then 10 requests per second.
+    pub fn ip_default() -> Self {
+        Self::new(50, Duration::from_millis(100))
+    }
+
     /// 30 lookups of burst, then one every 2 s (30 per minute) per User.
     pub fn lookup_default() -> Self {
         Self::new(30, Duration::from_secs(2))

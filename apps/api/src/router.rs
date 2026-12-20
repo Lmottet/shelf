@@ -83,6 +83,7 @@ pub fn apply_middleware(router: Router, limits: Limits, state: &AppState) -> Rou
             state.clone(),
             middleware::rate_limit_auth,
         ))
+        .layer(from_fn_with_state(state.clone(), middleware::rate_limit_ip))
         .layer(RequestBodyLimitLayer::new(limits.max_body_bytes))
         .layer(TimeoutLayer::with_status_code(
             axum::http::StatusCode::REQUEST_TIMEOUT,

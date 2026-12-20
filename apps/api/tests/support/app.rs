@@ -41,6 +41,8 @@ impl TestApp {
         let clock = Clock::real();
         let mut state = AppState::new(Arc::new(config.clone()), pool.clone(), clock.clone());
         state.auth_limiter = Arc::new(limiter);
+        // Tests fire far more than 10 req/s from one (absent) IP.
+        state.ip_limiter = Arc::new(RateLimiter::new(100_000, Duration::from_millis(1)));
         let router = build_router(state.clone());
         Self {
             router,
