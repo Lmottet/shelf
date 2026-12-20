@@ -715,3 +715,110 @@ async fn logout_only_ends_the_callers_own_session(pool: PgPool) {
     );
     assert_eq!(count(&app, "sessions").await, 1);
 }
+
+// ---- mobile ID-token sign-in ----------------------------------------------
+
+const MOBILE_AUD: &str = "test-mobile-aud";
+
+async fn mobile(app: &TestApp, body: Value) -> axum::response::Response {
+    // No Origin header: a native app has none.
+    send(
+        app.router.clone(),
+        Request::post("/auth/google/mobile")
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap(),
+    )
+    .await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn mobile_sign_in_returns_a_bearer_token_for_an_admin(pool: PgPool) {
+    let (app, _google) = setup(pool).await;
+    let id_token = IdToken::new("s", ADMIN_EMAIL).aud(MOBILE_AUD).sign();
+    let res = mobile(&app, serde_json::json!({ "id_token": id_token })).await;
+    assert_eq!(res.status(), 200);
+    assert!(
+        cookie_pair(&res, "shelf_session").is_none(),
+        "no cookie for mobile"
+    );
+    let body = json_body(res).await;
+    let token = body["token"].as_str().expect("token").to_string();
+    assert!(body["expires_at"].is_string());
+
+    let kind: String = sqlx::query_scalar("SELECT kind FROM sessions")
+        .fetch_one(&app.db)
+        .await
+        .unwrap();
+    assert_eq!(kind, "mobile");
+
+    let me = send(
+        app.router.clone(),
+        Request::get("/me")
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(me.status(), 200);
+    assert_eq!(json_body(me).await["email"], ADMIN_EMAIL);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn mobile_sign_in_checks_the_nonce_only_when_one_is_sent(pool: PgPool) {
+    let (app, _google) = setup(pool).await;
+    let token = IdToken::new("s", ADMIN_EMAIL)
+        .aud(MOBILE_AUD)
+        .nonce("n-1")
+        .sign();
+    let wrong = mobile(
+        &app,
+        serde_json::json!({ "id_token": token, "nonce": "n-2" }),
+    )
+    .await;
+    assert_eq!(wrong.status(), 401);
+    let right = mobile(
+        &app,
+        serde_json::json!({ "id_token": token, "nonce": "n-1" }),
+    )
+    .await;
+    assert_eq!(right.status(), 200);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn mobile_failures_are_byte_identical_slow_and_create_nothing(pool: PgPool) {
+    let (app, _google) = setup(pool).await;
+    let good = || IdToken::new("s", ADMIN_EMAIL).aud(MOBILE_AUD);
+    let bodies = vec![
+        serde_json::json!({ "id_token": good().aud("someone-else").sign() }),
+        // the web client's own audience is not on the mobile allow-list
+        serde_json::json!({ "id_token": good().aud(CLIENT_ID).sign() }),
+        serde_json::json!({ "id_token": good().sign_badly() }),
+        serde_json::json!({ "id_token": good().expired().sign() }),
+        serde_json::json!({ "id_token": good().unverified().sign() }),
+        serde_json::json!({ "id_token": IdToken::new("t", "stranger@example.com").aud(MOBILE_AUD).sign() }),
+        serde_json::json!({ "id_token": good().sign(), "nonce": "unexpected" }),
+        serde_json::json!({ "id_token": "not-a-jwt" }),
+        serde_json::json!({ "nope": 1 }),
+    ];
+    let mut seen = Vec::new();
+    for body in bodies {
+        let started = Instant::now();
+        let res = mobile(&app, body.clone()).await;
+        assert!(
+            started.elapsed() >= Duration::from_millis(250),
+            "no failure floor for {body}"
+        );
+        let (status, headers, bytes) = describe(res).await;
+        // The Problem body carries a per-request id; everything else must match.
+        let mut problem: Value = serde_json::from_slice(&bytes).unwrap();
+        problem.as_object_mut().unwrap().remove("request_id");
+        seen.push((status, headers, problem.to_string().into_bytes()));
+    }
+    assert_eq!(seen[0].0, 401);
+    for other in &seen[1..] {
+        assert_eq!(&seen[0], other);
+    }
+    assert_eq!(count(&app, "users").await, 0);
+    assert_eq!(count(&app, "sessions").await, 0);
+}
