@@ -1,12 +1,10 @@
 //! Authentication and authorization.
 //!
-//! Handlers may only take `AuthUser`, `AdminUser` or the explicit `Public`
-//! marker. Each of them records that it ran; a handler that ran with none of
-//! them is turned into a 500 by `middleware::require_auth_extractor`, so a
-//! forgotten check fails closed (and a test fails).
+//! `access` admits or refuses the caller before a handler runs. Handlers take
+//! `AuthUser`, `AdminUser` or the explicit `Public` marker to say what they
+//! rely on; one that asks for more than its route's policy checked is refused.
 
 pub mod google;
-pub mod ratelimit;
 pub mod routes;
 pub mod sessions;
 pub mod signin;
@@ -23,7 +21,7 @@ use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{error::ApiError, middleware::AuthMarker, state::AppState};
+use crate::{error::ApiError, state::AppState};
 
 pub const SESSION_COOKIE: &str = "shelf_session";
 pub const LOGIN_COOKIE: &str = "shelf_login";
@@ -45,12 +43,6 @@ impl Role {
     }
 }
 
-fn mark(parts: &Parts) {
-    if let Some(m) = parts.extensions.get::<AuthMarker>() {
-        m.set();
-    }
-}
-
 /// Explicit marker for a route that needs no authentication.
 ///
 /// Taking `Public` is the visible, reviewable way to say "this route is open".
@@ -60,8 +52,7 @@ pub struct Public;
 impl<S: Send + Sync> FromRequestParts<S> for Public {
     type Rejection = Infallible;
 
-    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
-        mark(parts);
+    async fn from_request_parts(_: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
         Ok(Public)
     }
 }
@@ -74,18 +65,25 @@ pub struct AuthUser {
     pub session_id: Uuid,
 }
 
-impl FromRequestParts<AppState> for AuthUser {
+/// The User whose Session the request presents.
+pub(crate) async fn authenticate(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<AuthUser, ApiError> {
+    let token = credential(headers).ok_or(ApiError::Unauthenticated)?;
+    sessions::authenticate(state, &token)
+        .await?
+        .ok_or(ApiError::Unauthenticated)
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
     type Rejection = ApiError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        mark(parts);
-        let token = credential(&parts.headers).ok_or(ApiError::Unauthenticated)?;
-        sessions::authenticate(state, &token)
-            .await?
-            .ok_or(ApiError::Unauthenticated)
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
+        let user = parts.extensions.get::<AuthUser>().cloned();
+        user.ok_or_else(|| {
+            ApiError::Internal(anyhow::anyhow!("AuthUser taken on a route open to anyone"))
+        })
     }
 }
 
@@ -93,13 +91,10 @@ impl FromRequestParts<AppState> for AuthUser {
 #[derive(Debug, Clone)]
 pub struct AdminUser(pub AuthUser);
 
-impl FromRequestParts<AppState> for AdminUser {
+impl<S: Send + Sync> FromRequestParts<S> for AdminUser {
     type Rejection = ApiError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let user = AuthUser::from_request_parts(parts, state).await?;
         match user.role {
             Role::Admin => Ok(AdminUser(user)),

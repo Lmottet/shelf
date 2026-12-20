@@ -21,11 +21,15 @@ use super::{
     AuthUser, LOGIN_COOKIE, Public, Role, SESSION_COOKIE, cookie_value,
     google::{self, Refusal},
     hash_token, random_token, sessions,
-    sessions::{Kind, internal},
+    sessions::Kind,
     set_cookie,
     signin::{SignInError, sign_in},
 };
-use crate::{error::ApiError, extract::Json, openapi::Problem, state::AppState};
+use crate::{
+    error::{ApiError, Problem},
+    extract::Json,
+    state::AppState,
+};
 
 /// Failures of the callback and of the mobile exchange take at least this long.
 const FAILURE_FLOOR: Duration = Duration::from_millis(300);
@@ -87,14 +91,13 @@ pub async fn google_start(
         now + TimeDuration::minutes(ATTEMPT_TTL_MINUTES),
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
 
     let redirect_uri = state
         .config
         .public_api_url
         .join("auth/google/callback")
-        .map_err(|e| ApiError::Internal(format!("redirect uri: {e}")))?;
+        .map_err(|e| ApiError::Internal(anyhow::anyhow!("redirect uri: {e}")))?;
     let mut url = url::Url::parse(GOOGLE_AUTH_URL).expect("static URL");
     url.query_pairs_mut()
         .append_pair("client_id", &state.config.google_client_id)
@@ -140,8 +143,7 @@ async fn take_attempt(state: &AppState, headers: &HeaderMap) -> Result<Option<At
         state.clock.now(),
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(row.map(|r| Attempt {
         state: r.state,
         nonce: r.nonce,
@@ -249,8 +251,6 @@ pub struct MobileSession {
     responses(
         (status = 200, description = "A bearer token backed by a new Session", body = MobileSession),
         (status = 401, description = "The token was refused", body = Problem, content_type = "application/problem+json"),
-        (status = 429, description = "Too many requests from this IP", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn google_mobile(
@@ -302,13 +302,8 @@ async fn sleep_until_floor(started: Instant) {
     post,
     path = "/auth/logout",
     tag = "auth",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 204, description = "Session revoked"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Missing or wrong Origin on a cookie-authenticated call", body = Problem, content_type = "application/problem+json"),
-        (status = 429, description = "Too many requests from this IP", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn logout(user: AuthUser, State(state): State<AppState>) -> Result<Response, ApiError> {
@@ -339,11 +334,8 @@ pub struct Me {
     get,
     path = "/me",
     tag = "auth",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "The signed-in User", body = Me),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me>, ApiError> {
@@ -353,8 +345,7 @@ pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me
         user.id
     )
     .fetch_one(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(Json(Me {
         id: user.id,
         email: row.email,

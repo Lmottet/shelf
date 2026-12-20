@@ -1,4 +1,4 @@
-//! Sign-in, Sessions, CSRF/CORS and the default-deny extractors, all over the
+//! Sign-in, Sessions, CSRF/CORS and the access policies, all over the
 //! real HTTP surface against a fake Google.
 
 use std::time::{Duration, Instant};
@@ -588,48 +588,97 @@ async fn auth_endpoints_are_rate_limited_per_ip(pool: PgPool) {
     }
 }
 
-// ---- default-deny extractors ------------------------------------------------
+// ---- access policies --------------------------------------------------------
 
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn every_route_has_an_auth_extractor(pool: PgPool) {
-    let (app, _g) = setup(pool).await;
+/// The routes anyone may call. Everything else must refuse a stranger.
+const OPEN: [(&str, &str); 2] = [("GET", "/healthz"), ("POST", "/auth/google/mobile")];
+
+/// (method, path, operation) of every route in the contract.
+fn operations() -> Vec<(String, String, Value)> {
     let spec = serde_json::to_value(shelf_api::openapi::spec()).unwrap();
-    let mut routes: Vec<(String, String)> = shelf_api::router::OUTSIDE_CONTRACT
-        .iter()
-        .map(|(m, p)| (m.to_string(), p.to_string()))
-        .collect();
+    let mut all = Vec::new();
     for (path, item) in spec["paths"].as_object().unwrap() {
-        for method in item.as_object().unwrap().keys() {
-            routes.push((method.to_uppercase(), path.clone()));
+        for (method, op) in item.as_object().unwrap() {
+            all.push((method.to_uppercase(), path.clone(), op.clone()));
         }
     }
-    assert!(routes.len() >= 5);
-    for (method, path) in routes {
-        let req = Request::builder()
-            .method(method.as_str())
-            .uri(&path)
-            .header("origin", WEB_ORIGIN)
-            .body(Body::empty())
-            .unwrap();
-        let res = send(app.router.clone(), req).await;
-        assert!(
-            res.extensions()
-                .get::<shelf_api::middleware::MissingAuthExtractor>()
-                .is_none(),
-            "{method} {path} has no auth extractor"
+    assert!(all.len() > 30, "only {} operations", all.len());
+    all
+}
+
+/// The status `method path` answers to a call with these headers and no body.
+async fn probe(app: &TestApp, method: &str, path: &str, headers: &[(&str, &str)]) -> u16 {
+    let path = path.replace("{", "").replace("}", "");
+    let mut req = Request::builder().method(method).uri(&path);
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
+    let req = req.body(Body::empty()).unwrap();
+    send(app.router.clone(), req).await.status().as_u16()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn every_route_refuses_whom_the_contract_says_it_refuses(pool: PgPool) {
+    let (app, _g) = setup(pool).await;
+    for (n, (method, path, op)) in operations().into_iter().enumerate() {
+        let at = format!("{method} {path}");
+        if OPEN.contains(&(method.as_str(), path.as_str())) {
+            assert!(op["security"].is_null(), "{at}");
+            continue;
+        }
+        assert!(op["security"].is_array(), "{at}");
+        assert!(op["responses"]["401"].is_object(), "{at}");
+        let stranger = probe(&app, &method, &path, &[("origin", WEB_ORIGIN)]).await;
+        assert_eq!(stranger, 401, "{at} as a stranger");
+
+        // Without the Origin, an unsafe call gets no further than 403.
+        let is_unsafe = method != "GET";
+        let forged = probe(&app, &method, &path, &[]).await;
+        assert_eq!(forged == 403, is_unsafe, "{at} without an Origin");
+
+        // A new User each time: some of these calls sign the caller out.
+        let (sub, email) = (format!("sub-{n}"), format!("m{n}@example.com"));
+        let member = format!("Bearer {}", bearer_for(&app, &sub, &email, "member").await);
+        let as_member = probe(&app, &method, &path, &[("authorization", &member)]).await;
+        let admin_only = as_member == 403;
+        let documented = op["responses"]["403"].is_object();
+        assert_eq!(
+            documented,
+            admin_only || is_unsafe,
+            "{at}: 403 in the contract"
         );
     }
 }
 
+#[test]
+fn the_contract_lists_the_failures_any_route_can_answer() {
+    for (method, path, op) in operations() {
+        let at = format!("{method} {path}");
+        assert!(op["responses"]["500"].is_object(), "{at}: 500");
+        let limited = op["responses"]["429"].is_object();
+        assert_eq!(limited, path != "/healthz", "{at}: 429");
+        let has_input = op["requestBody"].is_object() || path.contains('{');
+        assert_eq!(op["responses"]["400"].is_object(), has_input, "{at}: 400");
+    }
+}
+
 #[tokio::test]
-async fn a_handler_without_an_extractor_fails_closed() {
-    let res = get(app_with_test_routes(Default::default()), "/forgot-auth").await;
+async fn a_route_without_a_policy_is_refused_before_it_runs() {
+    let app = app_with_test_routes(Default::default());
+    let res = get(app, "/no-policy").await;
     assert_eq!(res.status(), 500);
     assert!(
         res.extensions()
-            .get::<shelf_api::middleware::MissingAuthExtractor>()
+            .get::<shelf_api::access::Undeclared>()
             .is_some()
     );
+    assert_eq!(NO_POLICY_RUNS.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_handler_that_needs_a_user_fails_closed_on_an_open_route() {
+    let res = get(app_with_test_routes(Default::default()), "/wrong-policy").await;
+    assert_eq!(res.status(), 500);
     let body = serde_json::to_string(&json_body(res).await).unwrap();
     assert!(!body.contains("oops"));
 }

@@ -14,12 +14,11 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthUser, sessions::internal},
+    auth::AuthUser,
     editions::{self, Edition, EditionRow, present},
-    error::ApiError,
+    error::{ApiError, Problem},
     extract::{Json, Path},
     libraries::{self, Scope},
-    openapi::Problem,
     state::AppState,
     tags,
 };
@@ -44,7 +43,9 @@ impl ReadingStatus {
             "reading" => Ok(Self::Reading),
             "finished" => Ok(Self::Finished),
             "abandoned" => Ok(Self::Abandoned),
-            other => Err(ApiError::Internal(format!("reading status {other:?}"))),
+            other => Err(ApiError::Internal(anyhow::anyhow!(
+                "reading status {other:?}"
+            ))),
         }
     }
 }
@@ -62,7 +63,9 @@ impl Ownership {
         match s {
             "owned" => Ok(Self::Owned),
             "wishlist" => Ok(Self::Wishlist),
-            other => Err(ApiError::Internal(format!("item ownership {other:?}"))),
+            other => Err(ApiError::Internal(anyhow::anyhow!(
+                "item ownership {other:?}"
+            ))),
         }
     }
 
@@ -135,8 +138,7 @@ pub async fn view_items(
         library_id,
     )
     .fetch_all(db)
-    .await
-    .map_err(internal)?;
+    .await?;
     let mut tags = tags::for_items(db, rows.iter().map(|r| r.id).collect()).await?;
     rows.into_iter()
         .map(|r| {
@@ -189,8 +191,7 @@ pub(crate) async fn require_own_item(
         library
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     found.map(|_| library).ok_or(ApiError::NotFound)
 }
 
@@ -214,8 +215,7 @@ async fn own_items(
         item,
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     let mut tags = tags::for_items(&state.db, rows.iter().map(|r| r.id).collect()).await?;
     rows.into_iter()
         .map(|r| {
@@ -274,15 +274,12 @@ pub struct AddItem {
     post,
     path = "/me/library/items",
     tag = "items",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = AddItem,
     responses(
         (status = 201, description = "The new Library Item", body = OwnLibraryItem),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Edition is already in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Unknown ownership", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn add(
@@ -307,8 +304,7 @@ pub async fn add(
         now,
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if inserted.rows_affected() == 0 {
         return Err(ApiError::Conflict(
             "this Edition is already in your Library".into(),
@@ -327,11 +323,8 @@ pub async fn add(
     get,
     path = "/me/library/items",
     tag = "items",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "Your Library Items", body = Vec<OwnLibraryItem>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn list_own(
@@ -368,15 +361,12 @@ pub struct UpdateItem {
     patch,
     path = "/me/library/items/{id}",
     tag = "items",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Library Item id")),
     request_body = UpdateItem,
     responses(
         (status = 200, description = "The updated Library Item", body = OwnLibraryItem),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Rating outside 1 to 5, notes too long, or ownership null", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update(
@@ -425,8 +415,7 @@ pub async fn update(
         state.clock.now(),
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
@@ -440,13 +429,10 @@ pub async fn update(
     delete,
     path = "/me/library/items/{id}",
     tag = "items",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Library Item id")),
     responses(
         (status = 204, description = "The item is removed"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn remove(
@@ -461,8 +447,7 @@ pub async fn remove(
         library
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }

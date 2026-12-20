@@ -1,4 +1,9 @@
-use axum::{Router, body::Body, http::Request, response::Response};
+use axum::{
+    Router,
+    body::Body,
+    http::{Method, Request},
+    response::Response,
+};
 use http_body_util::BodyExt;
 use shelf_api::{
     auth::{AdminUser, AuthUser, Public},
@@ -38,8 +43,17 @@ pub async fn body_bytes(res: Response) -> Vec<u8> {
 }
 
 use axum::routing::{get as get_route, post};
-use shelf_api::router::{Limits, apply_middleware};
-use std::time::Duration;
+use shelf_api::{
+    access::{Policy, Routes},
+    router::{Limits, apply_middleware},
+};
+use std::{
+    sync::atomic::{AtomicUsize, Ordering},
+    time::Duration,
+};
+
+/// How often the handler of `/no-policy` ran. It must stay at zero.
+pub static NO_POLICY_RUNS: AtomicUsize = AtomicUsize::new(0);
 
 /// A router wrapped in the production middleware, with extra misbehaving
 /// routes so limits and panic handling can be observed over HTTP.
@@ -48,23 +62,54 @@ pub fn app_with_test_routes(limits: Limits) -> Router {
 }
 
 pub fn test_routes_on(state: shelf_api::state::AppState, limits: Limits) -> Router {
-    let routes = Router::new()
-        .route("/boom", get_route(|_: Public| async { panic!("kaboom") }))
-        .route(
+    let (routes, _, policies) = Routes::new(Default::default())
+        .undocumented(
+            Policy::PUBLIC,
+            Method::GET,
+            "/boom",
+            get_route(|_: Public| async { panic!("kaboom") }),
+        )
+        .undocumented(
+            Policy::PUBLIC,
+            Method::GET,
             "/slow",
             get_route(|_: Public| async {
                 tokio::time::sleep(Duration::from_millis(150)).await;
                 "done"
             }),
         )
-        .route(
+        .undocumented(
+            Policy::PUBLIC,
+            Method::POST,
             "/echo",
             post(|_: Public, body: axum::body::Bytes| async move { body.len().to_string() }),
         )
-        .route("/admin-only", get_route(|_: AdminUser| async { "admin" }))
-        .route("/member-only", get_route(|_: AuthUser| async { "member" }))
-        // Deliberately forgets its auth extractor.
-        .route("/forgot-auth", get_route(|| async { "oops" }))
-        .with_state(state.clone());
-    apply_middleware(routes, limits, &state)
+        .undocumented(
+            Policy::ADMIN,
+            Method::GET,
+            "/admin-only",
+            get_route(|_: AdminUser| async { "admin" }),
+        )
+        .undocumented(
+            Policy::SIGNED_IN,
+            Method::GET,
+            "/member-only",
+            get_route(|_: AuthUser| async { "member" }),
+        )
+        // Declared open by mistake: the handler needs a User.
+        .undocumented(
+            Policy::PUBLIC,
+            Method::GET,
+            "/wrong-policy",
+            get_route(|_: AuthUser| async { "oops" }),
+        )
+        .into_parts();
+    // Registered behind the back of `Routes`, so it has no policy.
+    let routes = routes.route(
+        "/no-policy",
+        get_route(|| async {
+            NO_POLICY_RUNS.fetch_add(1, Ordering::SeqCst);
+        }),
+    );
+    apply_middleware(routes, policies, limits, state)
 }

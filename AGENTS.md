@@ -10,12 +10,12 @@ Vocabulary: `GLOSSARY.md`. Decisions: GitHub issue #1 (spec) and its sub-issues.
 
 ## API modules
 
-Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `middleware`, `clock`, `db`, `openapi`, `auth/` (Google sign-in, Sessions, rate limiters, extractors) and `providers/` (Open Library and Google Books clients, outbound limits, transient cache). One module per entity or feature (`libraries`, `editions`, `items`, `readings`, `tags`, `lookup`, `invitations`, `users`) holding its handlers, SQL and types. Shared pieces sit in the lowest module that needs them, so dependencies point one way: `items` owns `ReadingStatus`, `own_library` and `require_own_item` (404 unless the item is in the caller's Library), and `readings` and `tags` use them. Keep `main` thin; no repository traits or service layer without a real need.
+Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `middleware`, `access` (route policies), `extract` (`Json`/`Path` that answer `ApiError`), `ratelimit`, `clock`, `db`, `openapi`, `auth/` (Google sign-in, Sessions, extractors) and `providers/` (Open Library and Google Books clients, outbound limits, transient cache). One module per entity or feature (`libraries`, `editions`, `items`, `readings`, `tags`, `lookup`, `invitations`, `users`) holding its handlers, SQL and types. Shared pieces sit in the lowest module that needs them, so dependencies point one way: `items` owns `ReadingStatus`, `own_library` and `require_own_item` (404 unless the item is in the caller's Library), and `readings` and `tags` use them. Keep `main` thin; no repository traits or service layer without a real need.
 
 ## Rules
 
 - Handlers take only `AuthUser`, `AdminUser` or the explicit `Public` marker.
-- Every error is `ApiError` -> `application/problem+json` with a stable `code` and `request_id`. Never leak internals in 5xx bodies.
+- Every error is `ApiError` -> `application/problem+json` with a stable `code` and `request_id`. `?` converts `sqlx::Error`; a unique constraint a User can break gets its message in `error::TAKEN`. Use `extract::{Json, Path}`, not axum's. Never leak internals in 5xx bodies.
 - No PII in logs (no emails, tokens, cookies, notes; user UUIDs only).
 - Config is env-only (`config.rs`); add every new variable to `.env.example`.
 - Tests drive the real HTTP router (`tower::ServiceExt::oneshot`) from `apps/api/tests/api`: one binary, one file per module, `support` for the harness. Each new endpoint ships a happy-path test, a not-logged-in test and a wrong-User test.
@@ -43,7 +43,7 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 
 - Cookie `shelf_session` (web) or `Authorization: Bearer` (mobile) carry the same opaque Session token; only its SHA-256 lives in `sessions`. A bearer header wins over the cookie. Session expiry uses `Clock`, never system time.
 - `POST /auth/google/mobile` (in the contract) takes `{id_token, nonce?}` and returns `{token, expires_at}` for a `mobile` Session. It uses the same `google::verify_id_token` as the web callback (jsonwebtoken + cached JWKS, not `openidconnect`; see `infra/SETUP.md`) with audience `[GOOGLE_MOBILE_AUD]`. All refusals are one 401 after the ~300 ms floor. It is the only unsafe route exempt from the Origin check besides bearer calls.
-- Put the auth extractor first in every handler: `middleware::require_auth_extractor` turns any matched route that ran without `Public`/`AuthUser`/`AdminUser` into a 500. Routes outside the contract go in `router::OUTSIDE_CONTRACT` so the every-route test sees them.
+- Register every route in `router::routes`, under a `Policy` (`access.rs`): it says who may call, and which limits and Origin check apply. The policy is enforced before the handler runs and writes 400/401/403/429/500 into the contract, so `#[utoipa::path]` lists only what is specific to the endpoint. A route without a policy, or a handler taking `AuthUser` on an open route, answers 500.
 - Unsafe methods need the web `Origin` unless bearer-authenticated. `/auth/*` has a per-IP limiter and every route except `/healthz` a global per-IP one (burst 50, 10 req/s); the client IP is the rightmost `X-Forwarded-For`. `TestApp::new` loosens both; ISBN lookup has a per-User limiter.
 - Tests: `TestApp::new` uses a generous auth limiter, `TestApp::strict` the real one. `FakeGoogle` (tests/api/support/google.rs) signs ID tokens with a throwaway RSA key kept in `tests/api/support/` (not a secret) and plays JWKS and the token endpoint, PKCE check included. `users(pool)` gives a `TestApp` with an Admin and two Users signed in; `bearer_for` adds more.
 - The `users` trigger blocks deleting or demoting an Admin; a manual SQL demote must disable it first.

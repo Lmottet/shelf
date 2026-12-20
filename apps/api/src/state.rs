@@ -2,11 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use sqlx::PgPool;
 
-use crate::{
-    auth::{google::JwksCache, ratelimit::RateLimiter},
-    clock::Clock,
-    config::Config,
-};
+use crate::{auth::google::JwksCache, clock::Clock, config::Config, ratelimit::RateLimiter};
 
 /// Shared application state, cloned into every handler.
 #[derive(Clone, Debug)]

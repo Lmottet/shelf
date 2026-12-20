@@ -1,5 +1,6 @@
 //! shelf API library: everything the `server` binary wires together.
 
+pub mod access;
 pub mod auth;
 pub mod clock;
 pub mod config;
@@ -14,6 +15,7 @@ pub mod lookup;
 pub mod middleware;
 pub mod openapi;
 pub mod providers;
+pub mod ratelimit;
 pub mod readings;
 pub mod router;
 pub mod state;

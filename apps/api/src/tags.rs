@@ -12,11 +12,10 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AdminUser, AuthUser, sessions::internal},
-    error::ApiError,
+    auth::{AdminUser, AuthUser},
+    error::{ApiError, Problem},
     extract::{Json, Path},
     items::{self, ItemTag, OwnLibraryItem},
-    openapi::Problem,
     state::AppState,
 };
 
@@ -47,8 +46,7 @@ pub(crate) async fn for_items(
         &items,
     )
     .fetch_all(db)
-    .await
-    .map_err(internal)?;
+    .await?;
     let mut by_item: HashMap<Uuid, Vec<ItemTag>> = HashMap::new();
     for r in rows {
         by_item.entry(r.library_item_id).or_default().push(ItemTag {
@@ -80,15 +78,6 @@ fn clean_color(raw: &str) -> Result<String, ApiError> {
     Ok(c)
 }
 
-fn name_taken(e: sqlx::Error) -> ApiError {
-    match &e {
-        sqlx::Error::Database(d) if d.is_unique_violation() => {
-            ApiError::Conflict("a Tag with this name already exists".into())
-        }
-        _ => internal(e),
-    }
-}
-
 /// Insert a Tag; a taken name (any case) is a conflict.
 async fn insert(
     db: &mut sqlx::PgConnection,
@@ -108,8 +97,7 @@ async fn insert(
         now,
     )
     .fetch_one(db)
-    .await
-    .map_err(name_taken)?;
+    .await?;
     Ok(Tag {
         id: r.id,
         name: r.name,
@@ -134,15 +122,11 @@ pub struct NewTag {
     post,
     path = "/tags",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = NewTag,
     responses(
         (status = 201, description = "The new Tag", body = Tag),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "A Tag with this name exists", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid name or colour", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn create_tag(
@@ -152,7 +136,7 @@ pub async fn create_tag(
 ) -> Result<(StatusCode, Json<Tag>), ApiError> {
     let name = clean_name(&input.name)?;
     let color = clean_color(&input.color)?;
-    let mut conn = state.db.acquire().await.map_err(internal)?;
+    let mut conn = state.db.acquire().await?;
     let tag = insert(
         &mut conn,
         state.clock.now(),
@@ -171,11 +155,8 @@ pub async fn create_tag(
     get,
     path = "/tags",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "The global Tag list", body = Vec<Tag>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn list_tags(
@@ -186,8 +167,7 @@ pub async fn list_tags(
         r#"SELECT id, name::text AS "name!", is_spoiler, color FROM tags ORDER BY name, id"#
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(Json(
         rows.into_iter()
             .map(|r| Tag {
@@ -215,17 +195,13 @@ pub struct UpdateTag {
     patch,
     path = "/tags/{id}",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Tag id")),
     request_body = UpdateTag,
     responses(
         (status = 200, description = "The updated Tag", body = Tag),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Tag", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "A Tag with this name exists", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid name or colour", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_tag(
@@ -251,8 +227,7 @@ pub async fn update_tag(
         state.clock.now(),
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(name_taken)?
+    .await?
     .ok_or(ApiError::NotFound)?;
     Ok(Json(Tag {
         id: r.id,
@@ -269,14 +244,10 @@ pub async fn update_tag(
     delete,
     path = "/tags/{id}",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Tag id")),
     responses(
         (status = 204, description = "The Tag is gone, everywhere"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Tag", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn delete_tag(
@@ -286,8 +257,7 @@ pub async fn delete_tag(
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!("DELETE FROM tags WHERE id = $1", id)
         .execute(&state.db)
-        .await
-        .map_err(internal)?;
+        .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
@@ -301,16 +271,13 @@ pub async fn delete_tag(
     put,
     path = "/me/library/items/{id}/tags/{tag_id}",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     params(
         ("id" = Uuid, Path, description = "Library Item id"),
         ("tag_id" = Uuid, Path, description = "Tag id"),
     ),
     responses(
         (status = 200, description = "The item with its Tags", body = OwnLibraryItem),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library, or no such Tag", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn apply_tag(
@@ -327,14 +294,12 @@ pub async fn apply_tag(
         tag
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         // Either already applied or no such Tag.
         let exists = sqlx::query_scalar!("SELECT id FROM tags WHERE id = $1", tag)
             .fetch_optional(&state.db)
-            .await
-            .map_err(internal)?;
+            .await?;
         if exists.is_none() {
             return Err(ApiError::NotFound);
         }
@@ -349,16 +314,13 @@ pub async fn apply_tag(
     delete,
     path = "/me/library/items/{id}/tags/{tag_id}",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     params(
         ("id" = Uuid, Path, description = "Library Item id"),
         ("tag_id" = Uuid, Path, description = "Tag id"),
     ),
     responses(
         (status = 204, description = "The Tag is no longer on the item"),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such item in your Library, or the Tag is not on it", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn detach_tag(
@@ -373,8 +335,7 @@ pub async fn detach_tag(
         tag
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
@@ -395,7 +356,9 @@ impl SuggestionStatus {
             "pending" => Ok(Self::Pending),
             "accepted" => Ok(Self::Accepted),
             "rejected" => Ok(Self::Rejected),
-            other => Err(ApiError::Internal(format!("suggestion status {other:?}"))),
+            other => Err(ApiError::Internal(anyhow::anyhow!(
+                "suggestion status {other:?}"
+            ))),
         }
     }
 }
@@ -451,13 +414,10 @@ pub struct NewSuggestion {
     post,
     path = "/tag-suggestions",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = NewSuggestion,
     responses(
         (status = 201, description = "The pending Suggestion", body = TagSuggestion),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid name or note", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn suggest_tag(
@@ -490,8 +450,7 @@ pub async fn suggest_tag(
         state.clock.now(),
     )
     .fetch_one(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok((StatusCode::CREATED, Json(r.into_suggestion()?)))
 }
 
@@ -502,11 +461,8 @@ pub async fn suggest_tag(
     get,
     path = "/me/tag-suggestions",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "Your Suggestions", body = Vec<TagSuggestion>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn list_own_suggestions(
@@ -521,8 +477,7 @@ pub async fn list_own_suggestions(
         user.id
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(Json(
         rows.into_iter()
             .map(SuggestionRow::into_suggestion)
@@ -537,12 +492,8 @@ pub async fn list_own_suggestions(
     get,
     path = "/tag-suggestions",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "Pending Suggestions", body = Vec<TagSuggestion>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn list_pending_suggestions(
@@ -556,8 +507,7 @@ pub async fn list_pending_suggestions(
          ORDER BY created_at, id"
     )
     .fetch_all(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok(Json(
         rows.into_iter()
             .map(SuggestionRow::into_suggestion)
@@ -595,15 +545,13 @@ async fn decide(
         now,
     )
     .fetch_optional(&mut *db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if let Some(row) = decided {
         return Ok(row);
     }
     let exists = sqlx::query_scalar!("SELECT id FROM tag_suggestions WHERE id = $1", id)
         .fetch_optional(&mut *db)
-        .await
-        .map_err(internal)?;
+        .await?;
     match exists {
         Some(_) => Err(ApiError::Conflict(
             "this Suggestion is already decided".into(),
@@ -621,17 +569,13 @@ async fn decide(
     post,
     path = "/tag-suggestions/{id}/accept",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Tag Suggestion id")),
     request_body(content = Option<AcceptSuggestion>, description = "Optional edits; the body may be omitted"),
     responses(
         (status = 201, description = "The new Tag", body = Tag),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Suggestion", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Already decided, or a Tag with this name exists", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid name or colour", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn accept_suggestion(
@@ -653,12 +597,12 @@ pub async fn accept_suggestion(
         .map(clean_name)
         .transpose()?;
     let now = state.clock.now();
-    let mut tx = state.db.begin().await.map_err(internal)?;
+    let mut tx = state.db.begin().await?;
     let suggestion = decide(&mut tx, id, "accepted", now).await?;
     let name = edited_name.unwrap_or(suggestion.name);
     let is_spoiler = edits.and_then(|e| e.is_spoiler).unwrap_or(false);
     let tag = insert(&mut tx, now, &name, is_spoiler, &color).await?;
-    tx.commit().await.map_err(internal)?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(tag)))
 }
 
@@ -669,15 +613,11 @@ pub async fn accept_suggestion(
     post,
     path = "/tag-suggestions/{id}/reject",
     tag = "tags",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Tag Suggestion id")),
     responses(
         (status = 200, description = "The rejected Suggestion", body = TagSuggestion),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Suggestion", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Already decided", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn reject_suggestion(
@@ -685,7 +625,7 @@ pub async fn reject_suggestion(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<TagSuggestion>, ApiError> {
-    let mut conn = state.db.acquire().await.map_err(internal)?;
+    let mut conn = state.db.acquire().await?;
     let row = decide(&mut conn, id, "rejected", state.clock.now()).await?;
     let mut s = row.into_suggestion()?;
     s.status = SuggestionStatus::Rejected;

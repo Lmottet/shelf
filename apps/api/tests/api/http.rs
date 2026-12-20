@@ -169,9 +169,7 @@ async fn healthz_answers_while_every_slot_is_taken() {
         max_concurrency: 0,
         ..Limits::default()
     };
-    let state = unreachable_state();
-    let (routes, _) = shelf_api::openapi::api_router().split_for_parts();
-    let app = shelf_api::router::apply_middleware(routes.with_state(state.clone()), limits, &state);
+    let app = shelf_api::router::build_router_with(unreachable_state(), limits);
     let health = tokio::time::timeout(Duration::from_secs(1), get(app, "/healthz")).await;
     assert_eq!(health.expect("healthz must not queue").status(), 200);
 }
@@ -302,7 +300,7 @@ async fn mock_server_can_delay_responses(pool: sqlx::PgPool) {
 
 #[tokio::test]
 async fn a_global_per_ip_limit_answers_429_but_spares_healthz() {
-    use shelf_api::auth::ratelimit::RateLimiter;
+    use shelf_api::ratelimit::RateLimiter;
     let mut state = unreachable_state();
     state.ip_limiter = std::sync::Arc::new(RateLimiter::new(3, Duration::from_secs(60)));
     let router = shelf_api::router::build_router(state);

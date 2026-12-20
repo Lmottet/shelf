@@ -5,8 +5,7 @@ use std::{sync::Arc, time::Duration};
 
 use axum::Router;
 use shelf_api::{
-    auth::ratelimit::RateLimiter, clock::Clock, config::Config, db, router::build_router,
-    state::AppState,
+    clock::Clock, config::Config, db, ratelimit::RateLimiter, router::build_router, state::AppState,
 };
 use sqlx::PgPool;
 use wiremock::MockServer;

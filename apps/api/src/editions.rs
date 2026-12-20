@@ -12,10 +12,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AdminUser, AuthUser, sessions::internal},
-    error::ApiError,
+    auth::{AdminUser, AuthUser},
+    error::{ApiError, Problem},
     extract::{Json, Path},
-    openapi::Problem,
     state::AppState,
 };
 
@@ -33,7 +32,9 @@ impl Format {
             "physical" => Ok(Self::Physical),
             "ebook" => Ok(Self::Ebook),
             "audio" => Ok(Self::Audio),
-            other => Err(ApiError::Internal(format!("edition format {other:?}"))),
+            other => Err(ApiError::Internal(anyhow::anyhow!(
+                "edition format {other:?}"
+            ))),
         }
     }
 
@@ -68,7 +69,9 @@ impl Source {
             "open_library" => Ok(Self::OpenLibrary),
             "google" => Ok(Self::Google),
             "manual" => Ok(Self::Manual),
-            other => Err(ApiError::Internal(format!("edition source {other:?}"))),
+            other => Err(ApiError::Internal(anyhow::anyhow!(
+                "edition source {other:?}"
+            ))),
         }
     }
 }
@@ -262,13 +265,10 @@ pub struct CreateManualEdition {
     post,
     path = "/editions",
     tag = "editions",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = CreateManualEdition,
     responses(
         (status = 201, description = "The new manual Edition", body = Edition),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid title, year, language or ISBN-13", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn create_manual(
@@ -309,8 +309,7 @@ pub async fn create_manual(
         now,
     )
     .fetch_one(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     Ok((StatusCode::CREATED, Json(Edition::from_row(row)?)))
 }
 
@@ -331,8 +330,7 @@ pub async fn visible(
         viewer,
     )
     .fetch_optional(db)
-    .await
-    .map_err(internal)?;
+    .await?;
     row.map(Edition::from_row).transpose()
 }
 
@@ -344,13 +342,10 @@ pub async fn visible(
     get,
     path = "/editions/{id}",
     tag = "editions",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Edition id")),
     responses(
         (status = 200, description = "The Edition", body = Edition),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn get(
@@ -402,16 +397,12 @@ pub struct CorrectEdition {
     patch,
     path = "/editions/{id}",
     tag = "editions",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Edition id")),
     request_body = CorrectEdition,
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "Not an Admin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid field", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn correct(
@@ -462,8 +453,7 @@ pub async fn correct(
         state.clock.now(),
     )
     .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?
+    .await?
     .ok_or(ApiError::NotFound)?;
     Ok(Json(Edition::from_row(row)?))
 }
