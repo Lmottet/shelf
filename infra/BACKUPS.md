@@ -10,7 +10,7 @@ Neon's own history is short on the free plan, so a nightly encrypted dump is the
 
 ## One-time setup (human)
 
-1. Install `age` 1.3 or newer (`winget install FiloSottile.age`) and run `age-keygen -pq -o shelf-backup.key` (a post-quantum `age1pq1…` key; the workflow pins age 1.4.0 because Ubuntu's package is too old for it). It prints the public key (`age1…`). Store the whole file in your password manager and keep a second offline copy; then delete the local file.
+1. Install `age` 1.3 or newer (`winget install FiloSottile.age`) and run `age-keygen -pq -o <keyfile>` (a post-quantum `age1pq1…` key; the workflow pins age 1.4.0 because Ubuntu's package is too old for it). It prints the public key (`age1…`). Store the whole file in your password manager and keep a second offline copy; then delete the local file.
 2. Create the private repo `shelf-ops`. Copy `infra/backup/backup.yml` to `.github/workflows/backup.yml` in it.
 3. In `shelf-ops` > Settings > Secrets and variables > Actions, add `NEON_DIRECT_URL` and `AGE_PUBLIC_KEY`.
 4. Run the workflow once by hand (Actions > Backup > Run workflow) and check that the artifact appears.
@@ -20,7 +20,7 @@ Neon's own history is short on the free plan, so a nightly encrypted dump is the
 ```bash
 # 1. Download the artifact from shelf-ops (Actions > a run > shelf-backup), unzip it.
 # 2. Decrypt with the private key from your password manager (saved to a temp file, deleted after).
-age -d -i shelf-backup.key -o shelf.dump shelf-YYYY-MM-DD.dump.age
+age -d -i <keyfile> -o shelf.dump shelf-YYYY-MM-DD.dump.age
 # 3. Restore into an empty database.
 createdb shelf_restore
 pg_restore --no-owner --no-acl --exit-on-error --dbname shelf_restore shelf.dump
