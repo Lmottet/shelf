@@ -68,20 +68,17 @@ pub struct Library {
     created_at: OffsetDateTime,
 }
 
-/// One Library Item as another User sees it: Edition metadata, ownership,
-/// Reading status, rating and Tags, and never notes. Library Items do not
-/// exist yet, so only the id is defined; the Library Items ticket adds the
-/// rest here, and `tests/libraries.rs` asserts the shape never has notes.
-#[derive(Serialize, ToSchema)]
-pub struct LibraryItemView {
-    id: Uuid,
+impl Library {
+    pub fn id(&self) -> Uuid {
+        self.id
+    }
 }
 
 /// A Library as seen by another User: the header and its items.
 #[derive(Serialize, ToSchema)]
 pub struct LibraryView {
     library: Library,
-    items: Vec<LibraryItemView>,
+    items: Vec<crate::items::LibraryItemView>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -270,8 +267,6 @@ pub async fn view(
     Path(id): Path<Uuid>,
 ) -> Result<Json<LibraryView>, ApiError> {
     let library = one(&state.db, user.id, Scope::One(id)).await?;
-    Ok(Json(LibraryView {
-        library,
-        items: Vec::new(),
-    }))
+    let items = crate::items::view_items(&state.db, library.id).await?;
+    Ok(Json(LibraryView { library, items }))
 }

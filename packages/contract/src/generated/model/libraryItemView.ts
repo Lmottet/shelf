@@ -4,13 +4,22 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { Edition } from './edition';
+import type { ItemTag } from './itemTag';
+import type { Ownership } from './ownership';
 
 /**
- * One Library Item as another User sees it: Edition metadata, ownership,
- * Reading status, rating and Tags, and never notes. Library Items do not
- * exist yet, so only the id is defined; the Library Items ticket adds the
- * rest here, and `tests/libraries.rs` asserts the shape never has notes.
+ * One Library Item as a viewer sees it: Edition metadata, ownership
+ * (Wishlist marked), rating and Tags, and never notes.
  */
 export interface LibraryItemView {
+  edition: Edition;
   id: string;
+  ownership: Ownership;
+  /**
+     * 1 to 5, or null when unrated.
+     * @nullable
+     */
+  rating?: number | null;
+  tags: ItemTag[];
 }

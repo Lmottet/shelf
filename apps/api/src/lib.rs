@@ -7,6 +7,7 @@ pub mod db;
 pub mod editions;
 pub mod error;
 pub mod invitations;
+pub mod items;
 pub mod libraries;
 pub mod middleware;
 pub mod openapi;

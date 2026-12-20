@@ -198,6 +198,248 @@
         ]
       }
     },
+    "/editions": {
+      "post": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Create a manual Edition.",
+        "description": "For ebooks, audiobooks and books no provider knows. Only you can see and\nuse it. A given ISBN-13 is stored on the manual Edition only and never\nblocks anyone else's lookup of that ISBN.",
+        "operationId": "create_manual",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateManualEdition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new manual Edition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid title, year, language or ISBN-13",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/editions/{id}": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Get an Edition.",
+        "description": "Shared Editions and your own manual Editions. Another User's manual\nEdition answers 404, for Admins too.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Edition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Edition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Edition, or it is another User's manual Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Correct a shared Edition (Admin).",
+        "description": "Fixes metadata for everyone and sets `admin_locked`, so a later refresh\nkeeps the correction. Users cannot edit shared Editions, and manual\nEditions are not an Admin's to edit (404).",
+        "operationId": "correct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Edition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectEdition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The corrected Edition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such shared Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid field",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/healthz": {
       "get": {
         "tags": [
@@ -827,6 +1069,301 @@
         ]
       }
     },
+    "/me/library/items": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "summary": "List your Library Items, oldest first, with your notes.",
+        "operationId": "list_own",
+        "responses": {
+          "200": {
+            "description": "Your Library Items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnLibraryItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Add an Edition to your Library.",
+        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nAnother User's manual Edition is a 404.",
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new Library Item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnLibraryItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Edition, or it is another User's manual Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Edition is already in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown ownership",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/items/{id}": {
+      "delete": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Remove one of your Library Items.",
+        "description": "The Edition itself stays in the catalogue. Another User's item is a 404.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The item is removed"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "items"
+        ],
+        "summary": "Update one of your Library Items.",
+        "description": "Move Wishlist to owned, set or clear the rating (1 to 5), set or clear the\nprivate notes. Another User's item is a 404.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated Library Item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnLibraryItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rating outside 1 to 5, notes too long, or ownership null",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me/sessions": {
       "get": {
         "tags": [
@@ -958,6 +1495,207 @@
   },
   "components": {
     "schemas": {
+      "AddItem": {
+        "type": "object",
+        "required": [
+          "edition_id",
+          "ownership"
+        ],
+        "properties": {
+          "edition_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A shared Edition, or one of your own manual Editions."
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          }
+        }
+      },
+      "CorrectEdition": {
+        "type": "object",
+        "description": "An Admin's correction. Absent fields stay; `null` clears the optional ones.",
+        "properties": {
+          "authors": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publication_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cannot be cleared: an explicit null is a 422."
+          }
+        }
+      },
+      "CreateManualEdition": {
+        "type": "object",
+        "description": "A manual Edition, private to you.",
+        "required": [
+          "title",
+          "format"
+        ],
+        "properties": {
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "$ref": "#/components/schemas/Format"
+          },
+          "isbn13": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional ISBN-13 you know; kept apart from the shared catalogue."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "3-letter language code, e.g. `eng`."
+          },
+          "publication_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Edition": {
+        "type": "object",
+        "description": "An Edition's descriptive metadata.",
+        "required": [
+          "id",
+          "title",
+          "authors",
+          "format",
+          "source",
+          "is_manual",
+          "admin_locked"
+        ],
+        "properties": {
+          "admin_locked": {
+            "type": "boolean",
+            "description": "An Admin corrected this shared Edition; refreshes must keep it."
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fetched_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "format": {
+            "$ref": "#/components/schemas/Format"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_manual": {
+            "type": "boolean",
+            "description": "True when only its creator can see it."
+          },
+          "isbn13": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ISBN-13: the shared one, or a manual Edition's own."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "3-letter language code."
+          },
+          "publication_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Format": {
+        "type": "string",
+        "enum": [
+          "physical",
+          "ebook",
+          "audio"
+        ]
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -1014,6 +1752,23 @@
           "revoked"
         ]
       },
+      "ItemTag": {
+        "type": "object",
+        "description": "A Tag applied to a Library Item. The Tags ticket defines the real shape;\nuntil then items carry none.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Library": {
         "type": "object",
         "description": "A Library's header: who owns it and who can see it.",
@@ -1047,14 +1802,37 @@
       },
       "LibraryItemView": {
         "type": "object",
-        "description": "One Library Item as another User sees it: Edition metadata, ownership,\nReading status, rating and Tags, and never notes. Library Items do not\nexist yet, so only the id is defined; the Library Items ticket adds the\nrest here, and `tests/libraries.rs` asserts the shape never has notes.",
+        "description": "One Library Item as a viewer sees it: Edition metadata, ownership\n(Wishlist marked), rating and Tags, and never notes.",
         "required": [
-          "id"
+          "id",
+          "edition",
+          "ownership",
+          "tags"
         ],
         "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1 to 5, or null when unrated."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemTag"
+            }
           }
         }
       },
@@ -1159,6 +1937,54 @@
           }
         }
       },
+      "OwnLibraryItem": {
+        "type": "object",
+        "description": "One of your own Library Items, with your private notes.",
+        "required": [
+          "id",
+          "edition",
+          "ownership",
+          "tags",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only ever returned to you."
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1 to 5, or null when unrated."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemTag"
+            }
+          }
+        }
+      },
       "Owner": {
         "type": "object",
         "required": [
@@ -1177,6 +2003,13 @@
             "format": "uuid"
           }
         }
+      },
+      "Ownership": {
+        "type": "string",
+        "enum": [
+          "owned",
+          "wishlist"
+        ]
       },
       "Problem": {
         "type": "object",
@@ -1251,6 +2084,46 @@
           "last_used_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "Source": {
+        "type": "string",
+        "enum": [
+          "open_library",
+          "google",
+          "manual"
+        ]
+      },
+      "UpdateItem": {
+        "type": "object",
+        "description": "A change to one of your items. Absent fields stay; `null` clears the\nrating or the notes.",
+        "properties": {
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Private text up to 20000 characters, or null to clear."
+          },
+          "ownership": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ownership",
+                "description": "Move between Wishlist and owned. Not nullable."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1 to 5, or null to clear."
           }
         }
       },

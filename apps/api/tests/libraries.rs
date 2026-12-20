@@ -305,11 +305,12 @@ async fn another_users_private_library_is_a_404_even_for_admins(pool: PgPool) {
 
 // ---- Viewers never get notes ------------------------------------------------
 
-/// Extended by the Library Items ticket: add Library Items with notes to
-/// Ann's Library in this fixture and the same assertions must still hold.
+/// Ann's Library holds items with notes (a shared Edition, a Wishlist item and
+/// a manual Edition); no viewer response may mention them.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn viewer_responses_never_include_notes(pool: PgPool) {
-    let u = users(pool).await;
+    let u = users(pool.clone()).await;
+    add_items_with_notes(&u, &pool).await;
     let ann_lib = own_id(&u.app, &u.ann).await;
     set_visibility(&u.app, &u.ann, "visible").await;
     for path in [format!("/libraries/{ann_lib}"), "/libraries".to_string()] {
@@ -319,6 +320,13 @@ async fn viewer_responses_never_include_notes(pool: PgPool) {
             assert!(!mentions_notes(&body), "{path} leaked notes: {body}");
         }
     }
+    // Not a vacuous pass: the items are really there, and the secret text is nowhere.
+    let (_, view) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
+    assert_eq!(view["items"].as_array().unwrap().len(), 3);
+    assert!(!view.to_string().contains(SECRET));
+    // The owner reads the notes through their own endpoint only.
+    let (_, own) = get_json(&u.app, "/me/library/items", &u.ann).await;
+    assert!(own.to_string().contains(SECRET));
 }
 
 // ---- Migration backfill ------------------------------------------------------
@@ -350,4 +358,81 @@ async fn the_migration_backfills_a_private_library_for_existing_users(pool: PgPo
         .await
         .unwrap();
     assert_eq!(n, 3);
+}
+
+// ---- Library Items in a viewed Library ----------------------------------------
+
+const SECRET: &str = "my private thoughts";
+
+/// Give Ann three items, each with notes: owned, Wishlist and manual.
+async fn add_items_with_notes(u: &Users, pool: &PgPool) {
+    let shared = shared_edition(pool, "9780140328721", "Shared Book").await;
+    let wanted = shared_edition(pool, "9780306406157", "Wanted Book").await;
+    let (_, manual) = api(
+        &u.app,
+        "POST",
+        "/editions",
+        Some(&u.ann),
+        Some(json!({ "title": "Manual Audio", "format": "audio" })),
+    )
+    .await;
+    for (edition, ownership) in [
+        (shared.to_string(), "owned"),
+        (wanted.to_string(), "wishlist"),
+        (manual["id"].as_str().unwrap().to_string(), "owned"),
+    ] {
+        let (status, item) = api(
+            &u.app,
+            "POST",
+            "/me/library/items",
+            Some(&u.ann),
+            Some(json!({ "edition_id": edition, "ownership": ownership })),
+        )
+        .await;
+        assert_eq!(status, 201, "{item}");
+        let path = format!("/me/library/items/{}", item["id"].as_str().unwrap());
+        let (status, _) = api(
+            &u.app,
+            "PATCH",
+            &path,
+            Some(&u.ann),
+            Some(json!({ "notes": SECRET, "rating": 5 })),
+        )
+        .await;
+        assert_eq!(status, 200);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_viewer_sees_edition_metadata_ownership_and_rating(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    add_items_with_notes(&u, &pool).await;
+    let ann_lib = own_id(&u.app, &u.ann).await;
+    set_visibility(&u.app, &u.ann, "visible").await;
+    let (status, view) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
+    assert_eq!(status, 200);
+    let items = view["items"].as_array().unwrap();
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[0]["edition"]["title"], "Shared Book");
+    assert_eq!(items[0]["edition"]["authors"], json!(["Some Author"]));
+    assert_eq!(items[0]["ownership"], "owned");
+    assert_eq!(items[0]["rating"], 5);
+    assert_eq!(items[0]["tags"], json!([]));
+    assert_eq!(items[1]["ownership"], "wishlist");
+    assert_eq!(items[2]["edition"]["title"], "Manual Audio");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn items_of_a_private_library_stay_hidden(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    add_items_with_notes(&u, &pool).await;
+    let ann_lib = own_id(&u.app, &u.ann).await;
+    let (status, body) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
+    assert_eq!(status, 404);
+    assert!(!body.to_string().contains("Shared Book"));
+    // Even her own view of the Library carries no notes; they come from /me/library/items.
+    let (status, own) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.ann).await;
+    assert_eq!(status, 200);
+    assert_eq!(own["items"].as_array().unwrap().len(), 3);
+    assert!(!mentions_notes(&own));
 }
