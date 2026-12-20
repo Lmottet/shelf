@@ -5,6 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AddItem,
+  CorrectEdition,
+  CreateManualEdition,
+  Edition,
   Health,
   Invitation,
   Library,
@@ -13,8 +17,10 @@ import type {
   MobileSession,
   MobileSignIn,
   NewInvitation,
+  OwnLibraryItem,
   Problem,
   SessionInfo,
+  UpdateItem,
   UpdateLibrary,
   UpdateMe
 } from './model';
@@ -214,6 +220,180 @@ export const logoutAll = async ( options?: Parameters<typeof kyFetch>[1]): Promi
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type createManualResponse201 = {
+  data: Edition
+  status: 201
+}
+
+export type createManualResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createManualResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createManualResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createManualResponseSuccess = (createManualResponse201) & {
+  headers: Headers;
+};
+export type createManualResponseError = (createManualResponse401 | createManualResponse422 | createManualResponse500) & {
+  headers: Headers;
+};
+
+export type createManualResponse = (createManualResponseSuccess | createManualResponseError)
+
+export const getCreateManualUrl = () => {
+
+
+
+
+  return `/editions`
+}
+
+/**
+ * For ebooks, audiobooks and books no provider knows. Only you can see and
+ * use it. A given ISBN-13 is stored on the manual Edition only and never
+ * blocks anyone else's lookup of that ISBN.
+ * @summary Create a manual Edition.
+ */
+export const createManual = async (createManualEdition: CreateManualEdition, options?: Parameters<typeof kyFetch>[1]): Promise<createManualResponse> => {
+
+  return kyFetch<createManualResponse>(getCreateManualUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createManualEdition, options?.headers)
+  }
+);}
+
+
+
+export type getResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type getResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getResponseSuccess = (getResponse200) & {
+  headers: Headers;
+};
+export type getResponseError = (getResponse401 | getResponse404 | getResponse500) & {
+  headers: Headers;
+};
+
+export type getResponse = (getResponseSuccess | getResponseError)
+
+export const getGetUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}`
+}
+
+/**
+ * Shared Editions and your own manual Editions. Another User's manual
+ * Edition answers 404, for Admins too.
+ * @summary Get an Edition.
+ */
+export const get = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getResponse> => {
+
+  return kyFetch<getResponse>(getGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type correctResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type correctResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type correctResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type correctResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type correctResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type correctResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type correctResponseSuccess = (correctResponse200) & {
+  headers: Headers;
+};
+export type correctResponseError = (correctResponse401 | correctResponse403 | correctResponse404 | correctResponse422 | correctResponse500) & {
+  headers: Headers;
+};
+
+export type correctResponse = (correctResponseSuccess | correctResponseError)
+
+export const getCorrectUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}`
+}
+
+/**
+ * Fixes metadata for everyone and sets `admin_locked`, so a later refresh
+ * keeps the correction. Users cannot edit shared Editions, and manual
+ * Editions are not an Admin's to edit (404).
+ * @summary Correct a shared Edition (Admin).
+ */
+export const correct = async (id: string,
+    correctEdition: CorrectEdition, options?: Parameters<typeof kyFetch>[1]): Promise<correctResponse> => {
+
+  return kyFetch<correctResponse>(getCorrectUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', correctEdition, options?.headers)
   }
 );}
 
@@ -748,6 +928,231 @@ export const updateOwn = async (updateLibrary: UpdateLibrary, options?: Paramete
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateLibrary, options?.headers)
+  }
+);}
+
+
+
+export type listOwnResponse200 = {
+  data: OwnLibraryItem[]
+  status: 200
+}
+
+export type listOwnResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listOwnResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listOwnResponseSuccess = (listOwnResponse200) & {
+  headers: Headers;
+};
+export type listOwnResponseError = (listOwnResponse401 | listOwnResponse500) & {
+  headers: Headers;
+};
+
+export type listOwnResponse = (listOwnResponseSuccess | listOwnResponseError)
+
+export const getListOwnUrl = () => {
+
+
+
+
+  return `/me/library/items`
+}
+
+/**
+ * @summary List your Library Items, oldest first, with your notes.
+ */
+export const listOwn = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnResponse> => {
+
+  return kyFetch<listOwnResponse>(getListOwnUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addResponse201 = {
+  data: OwnLibraryItem
+  status: 201
+}
+
+export type addResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type addResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type addResponseSuccess = (addResponse201) & {
+  headers: Headers;
+};
+export type addResponseError = (addResponse401 | addResponse404 | addResponse409 | addResponse422 | addResponse500) & {
+  headers: Headers;
+};
+
+export type addResponse = (addResponseSuccess | addResponseError)
+
+export const getAddUrl = () => {
+
+
+
+
+  return `/me/library/items`
+}
+
+/**
+ * One Library Item per Edition: adding it again is a conflict. A collector's
+ * and a standard Edition are different Editions, so both can be added.
+ * Another User's manual Edition is a 404.
+ * @summary Add an Edition to your Library.
+ */
+export const add = async (addItem: AddItem, options?: Parameters<typeof kyFetch>[1]): Promise<addResponse> => {
+
+  return kyFetch<addResponse>(getAddUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', addItem, options?.headers)
+  }
+);}
+
+
+
+export type removeResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeResponseSuccess = (removeResponse204) & {
+  headers: Headers;
+};
+export type removeResponseError = (removeResponse401 | removeResponse404 | removeResponse500) & {
+  headers: Headers;
+};
+
+export type removeResponse = (removeResponseSuccess | removeResponseError)
+
+export const getRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}`
+}
+
+/**
+ * The Edition itself stays in the catalogue. Another User's item is a 404.
+ * @summary Remove one of your Library Items.
+ */
+export const remove = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeResponse> => {
+
+  return kyFetch<removeResponse>(getRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateResponse200 = {
+  data: OwnLibraryItem
+  status: 200
+}
+
+export type updateResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateResponseSuccess = (updateResponse200) & {
+  headers: Headers;
+};
+export type updateResponseError = (updateResponse401 | updateResponse404 | updateResponse422 | updateResponse500) & {
+  headers: Headers;
+};
+
+export type updateResponse = (updateResponseSuccess | updateResponseError)
+
+export const getUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}`
+}
+
+/**
+ * Move Wishlist to owned, set or clear the rating (1 to 5), set or clear the
+ * private notes. Another User's item is a 404.
+ * @summary Update one of your Library Items.
+ */
+export const update = async (id: string,
+    updateItem: UpdateItem, options?: Parameters<typeof kyFetch>[1]): Promise<updateResponse> => {
+
+  return kyFetch<updateResponse>(getUpdateUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateItem, options?.headers)
   }
 );}
 

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO library_items (id, library_id, edition_id, ownership, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $5)\n         ON CONFLICT (library_id, edition_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "effc55fbe2c3d68fa1395344c7956d541b8228bb84531ef53db58842516b8a5e"
+}

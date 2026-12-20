@@ -5,9 +5,15 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './addItem';
+export * from './correctEdition';
+export * from './createManualEdition';
+export * from './edition';
+export * from './format';
 export * from './health';
 export * from './invitation';
 export * from './invitationStatus';
+export * from './itemTag';
 export * from './library';
 export * from './libraryItemView';
 export * from './libraryView';
@@ -16,9 +22,13 @@ export * from './mobileSession';
 export * from './mobileSignIn';
 export * from './newInvitation';
 export * from './owner';
+export * from './ownership';
+export * from './ownLibraryItem';
 export * from './problem';
 export * from './role';
 export * from './sessionInfo';
+export * from './source';
+export * from './updateItem';
 export * from './updateLibrary';
 export * from './updateMe';
 export * from './visibility';
