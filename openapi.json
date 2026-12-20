@@ -10,68 +10,6 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/auth/google/mobile": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Exchange a Google ID token for a bearer token.",
-        "description": "Verifies signature, issuer, audience (the web client ID), expiry and a\nverified email. Every failure returns the same 401 after about 300 ms.",
-        "operationId": "mobile_login",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MobileLoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Signed in; the bearer token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MobileLoginResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sign-in refused (deliberately indistinguishable causes)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many attempts from this IP",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected failure",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/auth/logout": {
       "post": {
         "tags": [
@@ -259,43 +197,6 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
-          }
-        }
-      },
-      "MobileLoginRequest": {
-        "type": "object",
-        "required": [
-          "id_token"
-        ],
-        "properties": {
-          "id_token": {
-            "type": "string",
-            "description": "The Google ID token the app obtained natively."
-          },
-          "nonce": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Nonce the app put into the Google request, if it did; checked when given."
-          }
-        }
-      },
-      "MobileLoginResponse": {
-        "type": "object",
-        "required": [
-          "token",
-          "expires_at"
-        ],
-        "properties": {
-          "expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Absolute expiry (RFC 3339 UTC); the token also expires after 30 idle days."
-          },
-          "token": {
-            "type": "string",
-            "description": "Opaque bearer token; send as `Authorization: Bearer <token>`."
           }
         }
       },

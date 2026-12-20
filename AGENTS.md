@@ -38,3 +38,11 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 - Local Postgres 18 (matches Neon): `docker compose up -d db`, `DATABASE_URL=postgres://shelf:shelf@localhost:5432/shelf` in `.env`, then `cargo sqlx migrate run` from `apps/api`. The pool is lazy; the app and `/healthz` work with Postgres down.
 - Use `query!`/`query_as!`. After changing any SQL or migration run `cargo sqlx prepare --workspace` and commit `.sqlx/`; CI runs `--check`. Builds without a DB use `SQLX_OFFLINE=true`.
 - Tests: `#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]` gives a fresh database per test; `TestApp::new(pool)` (in `tests/support`) gives the Router, pool, `Clock` (adjustable) and a wiremock `mock` server whose URL fills `config`'s external base URLs. `Clock` lives in `AppState`; never call `now()` on system time elsewhere.
+
+## Auth
+
+- Cookie `shelf_session` (web) or `Authorization: Bearer` (mobile) carry the same opaque Session token; only its SHA-256 lives in `sessions`. A bearer header wins over the cookie. Session expiry uses `Clock`, never system time.
+- Put the auth extractor first in every handler: `middleware::require_auth_extractor` turns any matched route that ran without `Public`/`AuthUser`/`AdminUser` into a 500. Routes outside the contract go in `router::OUTSIDE_CONTRACT` so the every-route test sees them.
+- Unsafe methods need the web `Origin` unless bearer-authenticated. `/auth/*` has a per-IP limiter (rightmost `X-Forwarded-For`).
+- Tests: `TestApp::new` uses a generous auth limiter, `TestApp::strict` the real one. `FakeGoogle` (tests/support/google.rs) signs ID tokens with a throwaway RSA key kept in `tests/support/` (not a secret) and plays JWKS and the token endpoint, PKCE check included. `bearer_for` builds a User plus bearer Session directly.
+- The `users` trigger blocks deleting or demoting an Admin; a manual SQL demote must disable it first.
