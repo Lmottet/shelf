@@ -141,6 +141,48 @@ pub fn is_valid_isbn13(s: &str) -> bool {
     sum.is_multiple_of(10)
 }
 
+/// Normalise scanned or typed input to an ISBN-13: hyphens and spaces are
+/// dropped, a valid ISBN-10 is converted, and only 978/979 ISBN-13s pass.
+pub fn normalize_isbn(input: &str) -> Option<String> {
+    let s: String = input
+        .chars()
+        .filter(|c| *c != '-' && !c.is_whitespace())
+        .collect();
+    match s.len() {
+        13 if is_valid_isbn13(&s) => Some(s),
+        10 => isbn10_to_13(&s),
+        _ => None,
+    }
+}
+
+fn isbn10_to_13(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    if !b[..9].iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let check = match b[9] {
+        b'X' | b'x' => 10,
+        d if d.is_ascii_digit() => u32::from(d - b'0'),
+        _ => return None,
+    };
+    let sum: u32 = b[..9]
+        .iter()
+        .enumerate()
+        .map(|(i, d)| u32::from(d - b'0') * (10 - i as u32))
+        .sum::<u32>()
+        + check;
+    if sum % 11 != 0 {
+        return None;
+    }
+    let body = format!("978{}", &s[..9]);
+    let total: u32 = body
+        .bytes()
+        .enumerate()
+        .map(|(i, d)| u32::from(d - b'0') * if i % 2 == 0 { 1 } else { 3 })
+        .sum();
+    Some(format!("{body}{}", (10 - total % 10) % 10))
+}
+
 fn validate_fields(
     authors: &[String],
     year: Option<i32>,
@@ -394,4 +436,50 @@ pub async fn correct(
     .map_err(internal)?
     .ok_or(ApiError::NotFound)?;
     Ok(Json(Edition::from_row(row)?))
+}
+
+#[cfg(test)]
+mod isbn_tests {
+    use super::*;
+
+    #[test]
+    fn isbn13_passes_through_and_isbn10_is_converted() {
+        assert_eq!(
+            normalize_isbn("9780140328721").as_deref(),
+            Some("9780140328721")
+        );
+        assert_eq!(
+            normalize_isbn("0-14-032872-6").as_deref(),
+            Some("9780140328721")
+        );
+        assert_eq!(
+            normalize_isbn("0140328726").as_deref(),
+            Some("9780140328721")
+        );
+        // Check digit X (10): 080442957X is a valid ISBN-10.
+        assert_eq!(
+            normalize_isbn("080442957X").as_deref(),
+            Some("9780804429573")
+        );
+        assert_eq!(
+            normalize_isbn("080442957x").as_deref(),
+            Some("9780804429573")
+        );
+    }
+
+    #[test]
+    fn bad_isbns_are_refused() {
+        for bad in [
+            "",
+            "9780140328722",   // bad ISBN-13 check digit
+            "0140328727",      // bad ISBN-10 check digit
+            "9770140328720",   // 977 prefix (ISSN), valid checksum or not
+            "97801403287",     // wrong length
+            "978014032872X",   // X only valid in ISBN-10
+            "abcdefghij",
+            "01403287２6",     // non-ASCII digit
+        ] {
+            assert_eq!(normalize_isbn(bad), None, "{bad:?}");
+        }
+    }
 }
