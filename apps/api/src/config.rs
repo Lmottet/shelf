@@ -33,7 +33,8 @@ pub struct Config {
     pub isbn_lookup_deadline: Duration,
     /// Timeout for each outbound provider call.
     pub provider_timeout: Duration,
-    /// Minimum spacing between outbound calls to one provider.
+    /// Minimum spacing between outbound calls to one provider. The default
+    /// stays under the 3 per second Open Library allows identified clients.
     pub provider_min_interval: Duration,
     pub port: u16,
     pub log_format: LogFormat,
@@ -87,6 +88,17 @@ impl Reader<'_> {
                 }
             },
         }
+    }
+
+    /// A URL that paths are joined onto. `Url::join` drops a last segment with
+    /// no slash after it, so `.../books/v1` is read as `.../books/v1/`.
+    fn base_url(&mut self, name: &str, default: &str) -> Url {
+        let mut url = self.url(name, Some(default), &["http", "https"]);
+        if !url.path().ends_with('/') {
+            let path = format!("{}/", url.path());
+            url.set_path(&path);
+        }
+        url
     }
 
     fn url(&mut self, name: &str, default: Option<&str>, schemes: &[&str]) -> Url {
@@ -178,15 +190,10 @@ impl Config {
             }
         }
 
-        let open_library_base_url = r.url(
-            "OPEN_LIBRARY_BASE_URL",
-            Some("https://openlibrary.org"),
-            &["http", "https"],
-        );
-        let google_books_base_url = r.url(
+        let open_library_base_url = r.base_url("OPEN_LIBRARY_BASE_URL", "https://openlibrary.org");
+        let google_books_base_url = r.base_url(
             "GOOGLE_BOOKS_BASE_URL",
-            Some("https://www.googleapis.com/books/v1"),
-            &["http", "https"],
+            "https://www.googleapis.com/books/v1",
         );
         let google_jwks_url = r.url(
             "GOOGLE_JWKS_URL",
@@ -201,7 +208,7 @@ impl Config {
 
         let isbn_lookup_deadline = r.millis("ISBN_LOOKUP_DEADLINE_MS", 8000);
         let provider_timeout = r.millis("PROVIDER_TIMEOUT_MS", 4000);
-        let provider_min_interval = r.millis("PROVIDER_MIN_INTERVAL_MS", 1000);
+        let provider_min_interval = r.millis("PROVIDER_MIN_INTERVAL_MS", 350);
 
         let port = match r.raw("PORT") {
             None => 8080,
@@ -288,6 +295,24 @@ mod tests {
         assert_eq!(c.admin_emails, ["a@example.com", "b@example.com"]);
         assert_eq!(c.open_library_base_url.as_str(), "https://openlibrary.org/");
         assert_eq!(c.google_client_secret.expose_secret(), "s3cr3t-value");
+    }
+
+    #[test]
+    fn provider_paths_are_appended_to_the_whole_base_url() {
+        let volumes = |vars: &HashMap<&str, &str>| {
+            let config: Config = load(vars).unwrap();
+            config.google_books_base_url.join("volumes").unwrap()
+        };
+        let want = "https://www.googleapis.com/books/v1/volumes";
+        let mut v = valid();
+        assert_eq!(volumes(&v).as_str(), want, "default");
+        for given in [
+            want.trim_end_matches("/volumes"),
+            "https://www.googleapis.com/books/v1/",
+        ] {
+            v.insert("GOOGLE_BOOKS_BASE_URL", given);
+            assert_eq!(volumes(&v).as_str(), want, "{given}");
+        }
     }
 
     #[test]

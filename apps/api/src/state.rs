@@ -3,9 +3,8 @@ use std::{sync::Arc, time::Duration};
 use sqlx::PgPool;
 
 use crate::{
-    auth::{google::JwksCache, ratelimit::RateLimiter},
-    clock::Clock,
-    config::Config,
+    auth::google::JwksCache, clock::Clock, config::Config, lookup::IsbnLookup,
+    ratelimit::RateLimiter,
 };
 
 /// Shared application state, cloned into every handler.
@@ -26,12 +25,7 @@ pub struct AppState {
     pub auth_limiter: Arc<RateLimiter>,
     /// Global per-IP limiter for every route except `/healthz`.
     pub ip_limiter: Arc<RateLimiter>,
-    /// Per-User limiter for ISBN lookups.
-    pub lookup_limiter: Arc<RateLimiter>,
-    /// Open Library (and, later, Google Books) with their outbound limits.
-    pub providers: Arc<crate::providers::Providers>,
-    /// Google Books hits awaiting the User's confirm (never persisted).
-    pub google_cache: Arc<crate::providers::TransientCache>,
+    pub isbn_lookup: Arc<IsbnLookup>,
 }
 
 impl AppState {
@@ -41,7 +35,8 @@ impl AppState {
             .timeout(Duration::from_secs(5))
             .build()
             .expect("static reqwest client configuration");
-        let providers = Arc::new(crate::providers::Providers::new(&config));
+        let per_user = RateLimiter::lookup_default();
+        let isbn_lookup = IsbnLookup::new(&config, db.clone(), clock.clone(), per_user);
         Self {
             sha: config.git_sha.clone(),
             config,
@@ -51,9 +46,7 @@ impl AppState {
             jwks: JwksCache::default(),
             auth_limiter: Arc::new(RateLimiter::auth_default()),
             ip_limiter: Arc::new(RateLimiter::ip_default()),
-            lookup_limiter: Arc::new(RateLimiter::lookup_default()),
-            providers,
-            google_cache: Arc::default(),
+            isbn_lookup: Arc::new(isbn_lookup),
         }
     }
 }

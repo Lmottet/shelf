@@ -6,10 +6,7 @@
 //! from its result, for Admins too, so the caller's 404 is the same as for a
 //! Library that does not exist.
 
-use axum::{
-    Json,
-    extract::{Path, State},
-};
+use axum::extract::State;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
@@ -17,36 +14,20 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthUser, sessions::internal},
-    error::ApiError,
-    openapi::Problem,
+    auth::AuthUser,
+    error::{ApiError, Problem},
+    extract::{Json, Path},
     state::AppState,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Visibility {
     /// Only the owner can see it.
     Private,
     /// Every logged-in User can see it.
     Visible,
-}
-
-impl Visibility {
-    fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "private" => Ok(Self::Private),
-            "visible" => Ok(Self::Visible),
-            other => Err(ApiError::Internal(format!("library visibility {other:?}"))),
-        }
-    }
-
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Private => "private",
-            Self::Visible => "visible",
-        }
-    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -66,12 +47,6 @@ pub struct Library {
     is_own: bool,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
-}
-
-impl Library {
-    pub fn id(&self) -> Uuid {
-        self.id
-    }
 }
 
 /// A Library as seen by another User: the header and its items.
@@ -106,7 +81,7 @@ pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library
         Scope::Directory => (None, false, true),
     };
     let rows = sqlx::query!(
-        r#"SELECT l.id, l.visibility, l.created_at,
+        r#"SELECT l.id, l.visibility AS "visibility: Visibility", l.created_at,
                   u.id AS owner_id, u.display_name::text AS display_name
            FROM libraries l
            JOIN users u ON u.id = l.user_id
@@ -121,22 +96,20 @@ pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library
         visible_only,
     )
     .fetch_all(db)
-    .await
-    .map_err(internal)?;
-    rows.into_iter()
-        .map(|r| {
-            Ok(Library {
-                id: r.id,
-                owner: Owner {
-                    id: r.owner_id,
-                    display_name: r.display_name,
-                },
-                visibility: Visibility::parse(&r.visibility)?,
-                is_own: r.owner_id == viewer,
-                created_at: r.created_at,
-            })
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| Library {
+            id: r.id,
+            owner: Owner {
+                id: r.owner_id,
+                display_name: r.display_name,
+            },
+            visibility: r.visibility,
+            is_own: r.owner_id == viewer,
+            created_at: r.created_at,
         })
-        .collect()
+        .collect())
 }
 
 /// Give a new User their private Library. Callers run it in the same
@@ -173,11 +146,8 @@ async fn one(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Library, ApiErro
     get,
     path = "/me/library",
     tag = "libraries",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "Your Library", body = Library),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn get_own(
@@ -194,13 +164,10 @@ pub async fn get_own(
     patch,
     path = "/me/library",
     tag = "libraries",
-    security(("bearer" = []), ("cookie" = [])),
     request_body = UpdateLibrary,
     responses(
         (status = 200, description = "Your Library with its new visibility", body = Library),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Unknown visibility", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn update_own(
@@ -211,11 +178,10 @@ pub async fn update_own(
     let done = sqlx::query!(
         "UPDATE libraries SET visibility = $2 WHERE user_id = $1",
         user.id,
-        input.visibility.as_str(),
+        input.visibility as Visibility,
     )
     .execute(&state.db)
-    .await
-    .map_err(internal)?;
+    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
@@ -230,11 +196,8 @@ pub async fn update_own(
     get,
     path = "/libraries",
     tag = "libraries",
-    security(("bearer" = []), ("cookie" = [])),
     responses(
         (status = 200, description = "Visible Libraries, oldest first", body = Vec<Library>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn directory(
@@ -252,13 +215,10 @@ pub async fn directory(
     get,
     path = "/libraries/{id}",
     tag = "libraries",
-    security(("bearer" = []), ("cookie" = [])),
     params(("id" = Uuid, Path, description = "Library id")),
     responses(
         (status = 200, description = "The Library and its items", body = LibraryView),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Library, or it is private and not yours", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "Unexpected failure", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub async fn view(

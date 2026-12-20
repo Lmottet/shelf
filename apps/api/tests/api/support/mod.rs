@@ -1,0 +1,115 @@
+use axum::{
+    Router,
+    body::Body,
+    http::{Method, Request},
+    response::Response,
+};
+use http_body_util::BodyExt;
+use shelf_api::{
+    auth::{AdminUser, AuthUser, Public},
+    router::build_router,
+};
+use tower::ServiceExt;
+
+mod app;
+mod auth;
+mod google;
+mod library;
+pub use app::{TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users};
+pub use auth::*;
+pub use google::{CLIENT_ID, FakeGoogle, IdToken};
+pub use library::{api, api_raw, shared_edition};
+
+/// Router with no usable database, for DB-free routes like `/healthz`.
+pub fn app() -> Router {
+    build_router(unreachable_state())
+}
+
+pub async fn send(app: Router, req: Request<Body>) -> Response {
+    app.oneshot(req).await.unwrap()
+}
+
+pub async fn get(app: Router, path: &str) -> Response {
+    send(app, Request::get(path).body(Body::empty()).unwrap()).await
+}
+
+pub async fn json_body(res: Response) -> serde_json::Value {
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+pub async fn body_bytes(res: Response) -> Vec<u8> {
+    res.into_body().collect().await.unwrap().to_bytes().to_vec()
+}
+
+use axum::routing::{get as get_route, post};
+use shelf_api::{
+    access::{Policy, Routes},
+    router::{Limits, apply_middleware},
+};
+use std::{
+    sync::atomic::{AtomicUsize, Ordering},
+    time::Duration,
+};
+
+/// How often the handler of `/no-policy` ran. It must stay at zero.
+pub static NO_POLICY_RUNS: AtomicUsize = AtomicUsize::new(0);
+
+/// A router wrapped in the production middleware, with extra misbehaving
+/// routes so limits and panic handling can be observed over HTTP.
+pub fn app_with_test_routes(limits: Limits) -> Router {
+    test_routes_on(unreachable_state(), limits)
+}
+
+pub fn test_routes_on(state: shelf_api::state::AppState, limits: Limits) -> Router {
+    let (routes, _, policies) = Routes::new(Default::default())
+        .undocumented(
+            Policy::PUBLIC,
+            Method::GET,
+            "/boom",
+            get_route(|_: Public| async { panic!("kaboom") }),
+        )
+        .undocumented(
+            Policy::PUBLIC,
+            Method::GET,
+            "/slow",
+            get_route(|_: Public| async {
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                "done"
+            }),
+        )
+        .undocumented(
+            Policy::PUBLIC,
+            Method::POST,
+            "/echo",
+            post(|_: Public, body: axum::body::Bytes| async move { body.len().to_string() }),
+        )
+        .undocumented(
+            Policy::ADMIN,
+            Method::GET,
+            "/admin-only",
+            get_route(|_: AdminUser| async { "admin" }),
+        )
+        .undocumented(
+            Policy::SIGNED_IN,
+            Method::GET,
+            "/member-only",
+            get_route(|_: AuthUser| async { "member" }),
+        )
+        // Declared open by mistake: the handler needs a User.
+        .undocumented(
+            Policy::PUBLIC,
+            Method::GET,
+            "/wrong-policy",
+            get_route(|_: AuthUser| async { "oops" }),
+        )
+        .into_parts();
+    // Registered behind the back of `Routes`, so it has no policy.
+    let routes = routes.route(
+        "/no-policy",
+        get_route(|| async {
+            NO_POLICY_RUNS.fetch_add(1, Ordering::SeqCst);
+        }),
+    );
+    apply_middleware(routes, policies, limits, state)
+}

@@ -39,6 +39,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The token was refused",
             "content": {
@@ -49,8 +59,18 @@
               }
             }
           },
+          "422": {
+            "description": "The body does not fit the schema",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
-            "description": "Too many requests from this IP",
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -61,6 +81,16 @@
           },
           "500": {
             "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Google could not be reached; try again later",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -95,7 +125,7 @@
             }
           },
           "403": {
-            "description": "Missing or wrong Origin on a cookie-authenticated call",
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -105,7 +135,7 @@
             }
           },
           "429": {
-            "description": "Too many requests from this IP",
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -158,7 +188,7 @@
             }
           },
           "403": {
-            "description": "Missing or wrong Origin on a cookie-authenticated call",
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -168,7 +198,7 @@
             }
           },
           "429": {
-            "description": "Too many requests from this IP",
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -227,6 +257,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -237,8 +277,28 @@
               }
             }
           },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Invalid title, year, language or ISBN-13",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -297,8 +357,28 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -377,8 +457,28 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -479,6 +579,16 @@
               }
             }
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -491,6 +601,16 @@
           },
           "404": {
             "description": "No such Edition, or it is another User's manual Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -559,6 +679,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -570,7 +700,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin",
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -591,6 +721,16 @@
           },
           "422": {
             "description": "Invalid field",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -694,6 +834,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected failure",
             "content": {
@@ -742,6 +892,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -753,7 +913,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin",
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -774,6 +934,16 @@
           },
           "422": {
             "description": "Not an email address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -827,6 +997,16 @@
           "204": {
             "description": "Revoked"
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -838,7 +1018,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin",
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -849,6 +1029,16 @@
           },
           "404": {
             "description": "No pending Invitation with this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -910,6 +1100,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected failure",
             "content": {
@@ -962,6 +1162,16 @@
               }
             }
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -974,6 +1184,16 @@
           },
           "404": {
             "description": "No such Library, or it is private and not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1032,6 +1252,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected failure",
             "content": {
@@ -1080,8 +1310,28 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1102,6 +1352,16 @@
           },
           "422": {
             "description": "Empty, too long or containing control characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1160,6 +1420,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected failure",
             "content": {
@@ -1208,6 +1478,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -1218,8 +1498,28 @@
               }
             }
           },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unknown visibility",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1281,6 +1581,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected failure",
             "content": {
@@ -1329,8 +1639,28 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1361,6 +1691,16 @@
           },
           "422": {
             "description": "Unknown ownership",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1414,6 +1754,16 @@
           "204": {
             "description": "The item is removed"
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -1424,8 +1774,28 @@
               }
             }
           },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1494,8 +1864,28 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1516,6 +1906,16 @@
           },
           "422": {
             "description": "Rating outside 1 to 5, notes too long, or ownership null",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1579,6 +1979,16 @@
               }
             }
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -1591,6 +2001,16 @@
           },
           "404": {
             "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1659,8 +2079,28 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1681,6 +2121,16 @@
           },
           "422": {
             "description": "Bad date, finish before start, or an outcome without a finish date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1744,6 +2194,16 @@
           "204": {
             "description": "The Reading is removed"
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -1754,8 +2214,28 @@
               }
             }
           },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No such Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1834,8 +2314,28 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1856,6 +2356,16 @@
           },
           "422": {
             "description": "Bad date, finish before start, or an outcome without a finish date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1926,6 +2436,16 @@
               }
             }
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -1936,8 +2456,28 @@
               }
             }
           },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No such item in your Library, or no such Tag",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1999,6 +2539,16 @@
           "204": {
             "description": "The Tag is no longer on the item"
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -2009,8 +2559,28 @@
               }
             }
           },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No such item in your Library, or the Tag is not on it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2046,7 +2616,7 @@
           "auth"
         ],
         "summary": "List your own Sessions, newest first.",
-        "description": "Never includes token material.",
+        "description": "Never includes token material. `last_used_at` is at most an hour behind.",
         "operationId": "list_sessions",
         "responses": {
           "200": {
@@ -2064,6 +2634,16 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2117,6 +2697,16 @@
           "204": {
             "description": "Session revoked"
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -2128,7 +2718,7 @@
             }
           },
           "403": {
-            "description": "Missing or wrong Origin on a cookie-authenticated call",
+            "description": "A cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2139,6 +2729,16 @@
           },
           "404": {
             "description": "No such Session for this User",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2192,6 +2792,16 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2263,6 +2873,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected failure",
             "content": {
@@ -2311,6 +2931,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -2321,8 +2951,28 @@
               }
             }
           },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Invalid name or note",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2400,6 +3050,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -2411,7 +3071,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin",
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2442,6 +3102,16 @@
           },
           "422": {
             "description": "Invalid name or colour",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2502,6 +3172,16 @@
               }
             }
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -2513,7 +3193,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin",
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2534,6 +3214,16 @@
           },
           "409": {
             "description": "Already decided",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2595,6 +3285,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected failure",
             "content": {
@@ -2643,6 +3343,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -2654,7 +3364,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin",
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2675,6 +3385,16 @@
           },
           "422": {
             "description": "Invalid name or colour",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2728,6 +3448,16 @@
           "204": {
             "description": "The Tag is gone, everywhere"
           },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -2739,7 +3469,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin",
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2750,6 +3480,16 @@
           },
           "404": {
             "description": "No such Tag",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2818,6 +3558,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -2829,7 +3579,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin",
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2860,6 +3610,16 @@
           },
           "422": {
             "description": "Invalid name or colour",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {

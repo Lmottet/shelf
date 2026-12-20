@@ -6,6 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use utoipa::ToSchema;
 
 tokio::task_local! {
     /// Request ID of the request currently being handled (set by middleware).
@@ -22,6 +23,13 @@ fn current_request_id() -> String {
 pub enum ApiError {
     #[error("validation failed: {0}")]
     Validation(String),
+    /// The body or path could not be read at all (see `extract`).
+    #[error("unreadable request: {detail}")]
+    Unreadable {
+        status: StatusCode,
+        code: &'static str,
+        detail: String,
+    },
     #[error("authentication required")]
     Unauthenticated,
     #[error("forbidden")]
@@ -35,19 +43,41 @@ pub enum ApiError {
     RateLimited { retry_after_secs: u64 },
     #[error("upstream failure: {0}")]
     Upstream(String),
-    /// Full chain is logged; the client only ever sees a generic body.
-    #[error("internal error: {0}")]
-    Internal(String),
+    /// The whole chain of causes is logged; the client only ever sees a
+    /// generic body.
+    #[error("internal error: {0:#}")]
+    Internal(anyhow::Error),
 }
 
-#[derive(Serialize)]
-struct Problem<'a> {
+/// Unique constraints a User can run into, and what to tell them. Breaking any
+/// other is a bug in our SQL, so it stays a 500.
+const TAKEN: [(&str, &str); 2] = [
+    ("users_display_name_key", "this display name is taken"),
+    ("tags_name_key", "a Tag with this name already exists"),
+];
+
+impl From<sqlx::Error> for ApiError {
+    fn from(e: sqlx::Error) -> Self {
+        let broken = e.as_database_error().and_then(|d| d.constraint());
+        match TAKEN.iter().find(|(name, _)| Some(*name) == broken) {
+            Some((_, detail)) => ApiError::Conflict((*detail).to_string()),
+            None => ApiError::Internal(anyhow::Error::new(e).context("database")),
+        }
+    }
+}
+
+/// RFC 9457 problem+json body returned for every error.
+#[derive(Serialize, ToSchema)]
+pub struct Problem {
+    /// Stable URN identifying the problem type.
     #[serde(rename = "type")]
     type_: String,
-    title: &'a str,
+    title: String,
     status: u16,
-    detail: &'a str,
-    code: &'a str,
+    detail: String,
+    /// Stable machine-readable error code.
+    code: String,
+    /// Matches the `x-request-id` response header.
     request_id: String,
 }
 
@@ -59,10 +89,10 @@ pub(crate) fn problem_response(
 ) -> Response {
     let body = Problem {
         type_: format!("urn:shelf:problem:{code}"),
-        title,
+        title: title.to_string(),
         status: status.as_u16(),
-        detail,
-        code,
+        detail: detail.to_string(),
+        code: code.to_string(),
         request_id: current_request_id(),
     };
     let mut res = (status, Json(body)).into_response();
@@ -101,6 +131,14 @@ impl IntoResponse for ApiError {
                 "Validation failed",
                 d,
             ),
+            ApiError::Unreadable {
+                status,
+                code,
+                detail,
+            } => {
+                let title = status.canonical_reason().unwrap_or("Error");
+                problem_response(*status, code, title, detail)
+            }
             ApiError::Unauthenticated => problem_response(
                 StatusCode::UNAUTHORIZED,
                 "unauthenticated",

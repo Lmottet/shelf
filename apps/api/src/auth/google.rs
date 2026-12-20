@@ -6,14 +6,12 @@
 //! discovery and a heavier OAuth stack. `exp` is checked against the app
 //! `Clock`, not the system time.
 
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::sync::Arc;
 
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, jwk::JwkSet};
 use serde::Deserialize;
 use subtle::ConstantTimeEq;
+use time::{Duration, OffsetDateTime};
 use tokio::sync::Mutex;
 
 use crate::state::AppState;
@@ -21,9 +19,9 @@ use crate::state::AppState;
 const ISSUERS: [&str; 2] = ["https://accounts.google.com", "accounts.google.com"];
 /// Allowed clock skew when checking `exp`.
 const LEEWAY_SECS: i64 = 30;
-const JWKS_MAX_AGE: Duration = Duration::from_secs(3600);
+const JWKS_MAX_AGE: Duration = Duration::hours(1);
 /// A key id we don't know triggers a refetch, at most this often.
-const JWKS_MIN_REFETCH: Duration = Duration::from_secs(60);
+const JWKS_MIN_REFETCH: Duration = Duration::minutes(1);
 
 /// Why a token or exchange was refused. Logged internally, never sent to clients.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +33,8 @@ pub enum Refusal {
     Expired,
     NonceMismatch,
     EmailUnverified,
-    JwksUnavailable,
+    /// Not the caller's fault: Google did not answer.
+    GoogleUnavailable,
     ExchangeFailed,
     StateMismatch,
     NoAttempt,
@@ -54,7 +53,7 @@ impl Refusal {
             Refusal::Expired => "expired",
             Refusal::NonceMismatch => "nonce_mismatch",
             Refusal::EmailUnverified => "email_unverified",
-            Refusal::JwksUnavailable => "jwks_unavailable",
+            Refusal::GoogleUnavailable => "google_unavailable",
             Refusal::ExchangeFailed => "exchange_failed",
             Refusal::StateMismatch => "state_mismatch",
             Refusal::NoAttempt => "no_login_attempt",
@@ -87,7 +86,7 @@ struct Claims {
 #[derive(Default)]
 struct Cache {
     set: Option<JwkSet>,
-    fetched: Option<Instant>,
+    fetched: Option<OffsetDateTime>,
 }
 
 #[derive(Clone, Default)]
@@ -102,19 +101,26 @@ impl std::fmt::Debug for JwksCache {
 impl JwksCache {
     async fn key(&self, state: &AppState, kid: &str) -> Result<DecodingKey, Refusal> {
         let mut cache = self.0.lock().await;
-        let fresh = cache.fetched.is_some_and(|t| t.elapsed() < JWKS_MAX_AGE);
-        if let Some(jwk) = fresh.then(|| find(&cache.set, kid)).flatten() {
-            return DecodingKey::from_jwk(&jwk).map_err(|_| Refusal::UnknownKey);
+        let now = state.clock.now();
+        let age = cache.fetched.map(|at| now - at);
+        let mut jwk = find(&cache.set, kid);
+        let due = match &jwk {
+            Some(_) => age.is_none_or(|a| a >= JWKS_MAX_AGE),
+            None => age.is_none_or(|a| a >= JWKS_MIN_REFETCH),
+        };
+        if due {
+            match fetch_jwks(state).await {
+                Ok(set) => {
+                    cache.set = Some(set);
+                    cache.fetched = Some(now);
+                    jwk = find(&cache.set, kid);
+                }
+                // A key we already trust stays good while Google is down.
+                Err(e) if jwk.is_none() => return Err(e),
+                Err(_) => tracing::warn!("signing keys not refreshed; using the cached ones"),
+            }
         }
-        let may_refetch = cache
-            .fetched
-            .is_none_or(|t| t.elapsed() >= JWKS_MIN_REFETCH);
-        if may_refetch {
-            let fetched = fetch_jwks(state).await?;
-            cache.set = Some(fetched);
-            cache.fetched = Some(Instant::now());
-        }
-        let jwk = find(&cache.set, kid).ok_or(Refusal::UnknownKey)?;
+        let jwk = jwk.ok_or(Refusal::UnknownKey)?;
         DecodingKey::from_jwk(&jwk).map_err(|_| Refusal::UnknownKey)
     }
 }
@@ -129,13 +135,13 @@ async fn fetch_jwks(state: &AppState) -> Result<JwkSet, Refusal> {
         .get(state.config.google_jwks_url.clone())
         .send()
         .await
-        .map_err(|_| Refusal::JwksUnavailable)?;
+        .map_err(|_| Refusal::GoogleUnavailable)?;
     if !res.status().is_success() {
-        return Err(Refusal::JwksUnavailable);
+        return Err(Refusal::GoogleUnavailable);
     }
     res.json::<JwkSet>()
         .await
-        .map_err(|_| Refusal::JwksUnavailable)
+        .map_err(|_| Refusal::GoogleUnavailable)
 }
 
 /// Verify `token` for one of `audiences`. When `nonce` is given the token must
@@ -232,7 +238,10 @@ pub async fn exchange_code(
         ])
         .send()
         .await
-        .map_err(|_| Refusal::ExchangeFailed)?;
+        .map_err(|_| Refusal::GoogleUnavailable)?;
+    if res.status().is_server_error() {
+        return Err(Refusal::GoogleUnavailable);
+    }
     if !res.status().is_success() {
         return Err(Refusal::ExchangeFailed);
     }

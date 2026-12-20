@@ -1,13 +1,7 @@
 //! Cross-cutting layers: request IDs, problem+json normalisation, logging,
 //! panic catching and security headers.
 
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Instant,
-};
+use std::{sync::Arc, time::Instant};
 
 use tokio::sync::Semaphore;
 
@@ -20,7 +14,9 @@ use axum::{
 use futures_util::FutureExt;
 
 use crate::{
+    access::policy_of,
     error::{ApiError, REQUEST_ID, problem_for_status},
+    ratelimit::client_ip,
     state::AppState,
 };
 
@@ -102,7 +98,7 @@ pub async fn catch_panic(req: Request, next: Next) -> Response {
                 .map(|s| (*s).to_string())
                 .or_else(|| payload.downcast_ref::<String>().cloned())
                 .unwrap_or_else(|| "non-string panic payload".to_string());
-            ApiError::Internal(format!("panic: {msg}")).into_response()
+            ApiError::Internal(anyhow::anyhow!("panic: {msg}")).into_response()
         }
     }
 }
@@ -131,73 +127,31 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
     res
 }
 
-/// Cap in-flight requests; excess requests queue (and count against the timeout).
+/// Cap in-flight requests; excess requests queue. The timeout layer sits
+/// outside this one, so queueing counts against it. The health probe never
+/// queues: a busy app must not look dead.
 pub async fn limit_concurrency(
     State(permits): State<Arc<Semaphore>>,
     req: Request,
     next: Next,
 ) -> Response {
+    if policy_of(&req).is_some_and(|p| !p.limited) {
+        return next.run(req).await;
+    }
     let _permit = permits.acquire().await;
     next.run(req).await
-}
-
-/// Set by `Public`, `AuthUser` and `AdminUser` when a handler runs.
-#[derive(Clone, Debug, Default)]
-pub struct AuthMarker(Arc<AtomicBool>);
-
-impl AuthMarker {
-    pub fn set(&self) {
-        self.0.store(true, Ordering::SeqCst);
-    }
-}
-
-/// Attached to the 500 produced for a handler that ran with no auth extractor.
-#[derive(Clone, Copy, Debug)]
-pub struct MissingAuthExtractor;
-
-/// Default deny: a matched route whose handler never took `Public`,
-/// `AuthUser` or `AdminUser` is answered with a generic 500 and logged.
-/// (405 is the method router's own fallback, not a handler.)
-pub async fn require_auth_extractor(mut req: Request, next: Next) -> Response {
-    let route = req
-        .extensions()
-        .get::<MatchedPath>()
-        .map(|p| p.as_str().to_string());
-    let marker = AuthMarker::default();
-    req.extensions_mut().insert(marker.clone());
-    let res = next.run(req).await;
-    match route {
-        Some(route)
-            if !marker.0.load(Ordering::SeqCst)
-                && res.status() != axum::http::StatusCode::METHOD_NOT_ALLOWED =>
-        {
-            tracing::error!(route, "handler ran without an auth extractor");
-            let mut res =
-                ApiError::Internal(format!("route {route} has no auth extractor")).into_response();
-            res.extensions_mut().insert(MissingAuthExtractor);
-            res
-        }
-        _ => res,
-    }
 }
 
 /// CSRF: an unsafe method must carry the web `Origin`, unless it authenticates
 /// with a bearer token (no ambient credentials, so there is nothing to forge).
 pub async fn csrf_origin(State(state): State<AppState>, req: Request, next: Next) -> Response {
-    use axum::http::Method;
-    let safe = matches!(
-        *req.method(),
-        Method::GET | Method::HEAD | Method::OPTIONS | Method::TRACE
-    );
     let bearer = req
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("Bearer "));
-    // The mobile exchange has no Origin and no bearer yet: it authenticates
-    // with the ID token itself and sets no cookie, so there is nothing to forge.
-    let exempt = bearer || req.uri().path() == "/auth/google/mobile";
-    if !safe && !exempt {
+    let checked = policy_of(&req).is_none_or(|p| p.origin_checked);
+    if checked && !bearer && !req.method().is_safe() {
         let expected = state.config.web_origin.origin().ascii_serialization();
         let ok = req
             .headers()
@@ -212,29 +166,17 @@ pub async fn csrf_origin(State(state): State<AppState>, req: Request, next: Next
     next.run(req).await
 }
 
-/// Per-IP limit on `/auth/*` only.
-pub async fn rate_limit_auth(State(state): State<AppState>, req: Request, next: Next) -> Response {
-    if req.uri().path().starts_with("/auth/") {
-        let ip = crate::auth::ratelimit::client_ip(&req);
-        if let Err(wait) = state.auth_limiter.check(&ip) {
-            return ApiError::RateLimited {
-                retry_after_secs: wait.as_secs().max(1),
-            }
-            .into_response();
+/// Per-IP limits: the stricter one on signing in and out, and the global one.
+pub async fn rate_limit(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    let policy = policy_of(&req);
+    if policy.is_none_or(|p| p.limited) {
+        let ip = client_ip(&req);
+        let mut allowed = state.ip_limiter.check(&ip);
+        if allowed.is_ok() && policy.is_some_and(|p| p.auth_limited) {
+            allowed = state.auth_limiter.check(&ip);
         }
-    }
-    next.run(req).await
-}
-
-/// Global per-IP limit on every route except the `/healthz` keep-alive probe.
-pub async fn rate_limit_ip(State(state): State<AppState>, req: Request, next: Next) -> Response {
-    if req.uri().path() != "/healthz" {
-        let ip = crate::auth::ratelimit::client_ip(&req);
-        if let Err(wait) = state.ip_limiter.check(&ip) {
-            return ApiError::RateLimited {
-                retry_after_secs: wait.as_secs().max(1),
-            }
-            .into_response();
+        if let Err(refusal) = allowed {
+            return refusal.into_response();
         }
     }
     next.run(req).await

@@ -1,0 +1,148 @@
+//! A running app per test: the real Router on a per-test database, a shared
+//! clock and a mock server standing in for every external service.
+
+use std::{sync::Arc, time::Duration};
+
+use axum::Router;
+use shelf_api::{
+    clock::Clock, config::Config, db, lookup::IsbnLookup, ratelimit::RateLimiter,
+    router::build_router, state::AppState,
+};
+use sqlx::PgPool;
+use wiremock::MockServer;
+
+use super::bearer_for;
+
+pub const TEST_SHA: &str = "abc123def456";
+
+pub struct TestApp {
+    pub router: Router,
+    pub state: AppState,
+    pub db: PgPool,
+    pub clock: Clock,
+    /// Stands in for Open Library, Google Books and Google's JWKS/token endpoints.
+    pub mock: MockServer,
+    pub config: Config,
+}
+
+impl TestApp {
+    /// `pool` comes from `#[sqlx::test]`: a fresh, migrated database.
+    pub async fn new(pool: PgPool) -> Self {
+        // Generous limiter so flows with many sign-ins are not throttled.
+        Self::with_env(pool, &[]).await
+    }
+
+    /// [`Self::new`] with some environment variables set differently.
+    pub async fn with_env(pool: PgPool, env: &[(&str, &str)]) -> Self {
+        let generous = RateLimiter::new(1000, Duration::from_millis(1));
+        Self::build(pool, generous, env).await
+    }
+
+    /// Production rate limits.
+    pub async fn strict(pool: PgPool) -> Self {
+        Self::build(pool, RateLimiter::auth_default(), &[]).await
+    }
+
+    async fn build(pool: PgPool, limiter: RateLimiter, env: &[(&str, &str)]) -> Self {
+        let mock = MockServer::start().await;
+        let config = test_config_with(&mock.uri(), env);
+        let clock = Clock::real();
+        let mut state = AppState::new(Arc::new(config.clone()), pool.clone(), clock.clone());
+        state.auth_limiter = Arc::new(limiter);
+        // Tests fire far more than 10 req/s from one (absent) IP.
+        state.ip_limiter = Arc::new(RateLimiter::new(100_000, Duration::from_millis(1)));
+        let router = build_router(state.clone());
+        Self {
+            router,
+            state,
+            db: pool,
+            clock,
+            mock,
+            config,
+        }
+    }
+}
+
+/// A valid `Config` whose external base URLs all live under `base`.
+pub fn test_config(base: &str) -> Config {
+    test_config_with(base, &[])
+}
+
+fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
+    let url = |name: &str| -> Option<String> {
+        if let Some((_, value)) = env.iter().find(|(n, _)| *n == name) {
+            return Some((*value).to_string());
+        }
+        Some(match name {
+            "DATABASE_URL" => "postgres://shelf:shelf@localhost:5432/shelf".into(),
+            "PUBLIC_API_URL" => "http://localhost:8080".into(),
+            "WEB_ORIGIN" => "http://localhost:5173".into(),
+            "GOOGLE_CLIENT_ID" => "test-client-id".into(),
+            "GOOGLE_CLIENT_SECRET" => "test-client-secret".into(),
+            "GOOGLE_MOBILE_AUD" => "test-mobile-aud".into(),
+            "GOOGLE_BOOKS_API_KEY" => "test-books-key".into(),
+            "OPEN_LIBRARY_CONTACT_EMAIL" => "test@example.com".into(),
+            "ADMIN_EMAILS" => "admin@example.com".into(),
+            "GIT_SHA" => TEST_SHA.into(),
+            "OPEN_LIBRARY_BASE_URL" => format!("{base}/openlibrary"),
+            "GOOGLE_BOOKS_BASE_URL" => format!("{base}/books"),
+            "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
+            "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
+            "ISBN_LOOKUP_DEADLINE_MS" => "500".into(),
+            "PROVIDER_MIN_INTERVAL_MS" => "0".into(),
+            _ => return None,
+        })
+    };
+    Config::from_lookup(&url).expect("test config is valid")
+}
+
+/// State with a pool pointing at nothing, for tests that must not need Postgres.
+pub fn unreachable_state() -> AppState {
+    AppState::new(
+        Arc::new(test_config("http://127.0.0.1:1")),
+        unreachable_pool(),
+        Clock::real(),
+    )
+}
+
+/// A pool pointing at nothing. For tests that must not need Postgres.
+pub fn unreachable_pool() -> PgPool {
+    db::connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none").expect("valid url")
+}
+
+impl TestApp {
+    /// Replace the per-User lookup limiter (burst, then one token per `refill`).
+    pub fn with_lookup_limit(mut self, burst: u32, refill: Duration) -> Self {
+        self.state.isbn_lookup = Arc::new(IsbnLookup::new(
+            &self.config,
+            self.db.clone(),
+            self.clock.clone(),
+            RateLimiter::new(burst, refill),
+        ));
+        self.router = build_router(self.state.clone());
+        self
+    }
+}
+
+/// The usual cast: an Admin and two ordinary Users, each with a bearer Session.
+pub struct Users {
+    pub app: TestApp,
+    pub pool: PgPool,
+    pub admin: String,
+    pub ann: String,
+    pub bob: String,
+}
+
+pub async fn users(pool: PgPool) -> Users {
+    let app = TestApp::new(pool.clone()).await;
+    let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
+    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
+    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
+    Users {
+        app,
+        pool,
+        admin,
+        ann,
+        bob,
+    }
+}
