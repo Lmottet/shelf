@@ -21,32 +21,10 @@ use crate::{
     auth::{AuthUser, sessions::internal},
     editions::present,
     error::ApiError,
-    items::own_library,
+    items::require_own_item,
     openapi::Problem,
     state::AppState,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum ReadingStatus {
-    NotStarted,
-    Reading,
-    Finished,
-    /// The latest Reading was abandoned (did not finish).
-    Abandoned,
-}
-
-impl ReadingStatus {
-    pub(crate) fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "not_started" => Ok(Self::NotStarted),
-            "reading" => Ok(Self::Reading),
-            "finished" => Ok(Self::Finished),
-            "abandoned" => Ok(Self::Abandoned),
-            other => Err(ApiError::Internal(format!("reading status {other:?}"))),
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -130,20 +108,6 @@ fn parse_date(field: &str, s: &str) -> Result<Date, ApiError> {
 
 fn parse_opt(field: &str, s: Option<&str>) -> Result<Option<Date>, ApiError> {
     s.map(|s| parse_date(field, s)).transpose()
-}
-
-/// Checks the item is in the caller's Library; otherwise the usual 404.
-async fn require_own_item(state: &AppState, user: &AuthUser, item: Uuid) -> Result<(), ApiError> {
-    let library = own_library(state, user).await?;
-    let found = sqlx::query_scalar!(
-        r#"SELECT true AS "found!" FROM library_items WHERE id = $1 AND library_id = $2"#,
-        item,
-        library
-    )
-    .fetch_optional(&state.db)
-    .await
-    .map_err(internal)?;
-    found.map(|_| ()).ok_or(ApiError::NotFound)
 }
 
 /// Dates and outcome must agree: no finish date means in progress or

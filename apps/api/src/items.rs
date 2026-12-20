@@ -23,12 +23,34 @@ use crate::{
     error::ApiError,
     libraries::{self, Scope},
     openapi::Problem,
-    readings::ReadingStatus,
     state::AppState,
     tags,
 };
 
 const MAX_NOTES_CHARS: usize = 20_000;
+
+// Where a Library Item stands, derived from its latest Reading (see `readings`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReadingStatus {
+    NotStarted,
+    Reading,
+    Finished,
+    /// The latest Reading was abandoned (did not finish).
+    Abandoned,
+}
+
+impl ReadingStatus {
+    pub(crate) fn parse(s: &str) -> Result<Self, ApiError> {
+        match s {
+            "not_started" => Ok(Self::NotStarted),
+            "reading" => Ok(Self::Reading),
+            "finished" => Ok(Self::Finished),
+            "abandoned" => Ok(Self::Abandoned),
+            other => Err(ApiError::Internal(format!("reading status {other:?}"))),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -154,6 +176,25 @@ pub(crate) async fn own_library(state: &AppState, user: &AuthUser) -> Result<Uui
         .next()
         .map(|l| l.id())
         .ok_or(ApiError::NotFound)
+}
+
+/// The caller's Library id, or the usual 404 unless `item` is one of its
+/// Library Items. Another User's item answers exactly like a missing one.
+pub(crate) async fn require_own_item(
+    state: &AppState,
+    user: &AuthUser,
+    item: Uuid,
+) -> Result<Uuid, ApiError> {
+    let library = own_library(state, user).await?;
+    let found = sqlx::query_scalar!(
+        "SELECT id FROM library_items WHERE id = $1 AND library_id = $2",
+        item,
+        library
+    )
+    .fetch_optional(&state.db)
+    .await
+    .map_err(internal)?;
+    found.map(|_| library).ok_or(ApiError::NotFound)
 }
 
 /// Your own items (with notes), all of them or just `item`.
