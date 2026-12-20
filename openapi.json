@@ -1365,6 +1365,346 @@
         ]
       }
     },
+    "/me/library/items/{id}/readings": {
+      "get": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "List the Readings of one of your Library Items.",
+        "description": "Newest first, in the same order that decides the Reading status. Another\nUser's item is a 404.",
+        "operationId": "list_readings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item's Readings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reading"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "Record a Reading on one of your Library Items.",
+        "description": "Allowed on any item, Wishlist included. Without a finish date the Reading\nis in progress. Another User's item is a 404.",
+        "operationId": "create_reading",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReading"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new Reading",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reading"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bad date, finish before start, or an outcome without a finish date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/items/{id}/readings/{reading_id}": {
+      "delete": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "Remove one of your Readings.",
+        "description": "The Reading status is derived again from what is left. Another User's\nitem, or a Reading that is not on that item, is a 404.",
+        "operationId": "remove_reading",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Reading is removed"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "Edit one of your Readings.",
+        "description": "Another User's item, or a Reading that is not on that item, is a 404.",
+        "operationId": "update_reading",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReading"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated Reading",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reading"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bad date, finish before start, or an outcome without a finish date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me/sessions": {
       "get": {
         "tags": [
@@ -1808,6 +2148,7 @@
           "id",
           "edition",
           "ownership",
+          "reading_status",
           "tags"
         ],
         "properties": {
@@ -1828,6 +2169,10 @@
             ],
             "format": "int32",
             "description": "1 to 5, or null when unrated."
+          },
+          "reading_status": {
+            "$ref": "#/components/schemas/ReadingStatus",
+            "description": "Derived from the latest Reading."
           },
           "tags": {
             "type": "array",
@@ -1938,6 +2283,45 @@
           }
         }
       },
+      "NewReading": {
+        "type": "object",
+        "properties": {
+          "finished_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`. Leave out for a Reading in progress."
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Outcome",
+                "description": "Defaults to `finished` when `finished_on` is given; not allowed without it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`."
+          }
+        }
+      },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "finished",
+          "abandoned"
+        ]
+      },
       "OwnLibraryItem": {
         "type": "object",
         "description": "One of your own Library Items, with your private notes.",
@@ -1945,6 +2329,7 @@
           "id",
           "edition",
           "ownership",
+          "reading_status",
           "tags",
           "created_at"
         ],
@@ -1977,6 +2362,10 @@
             ],
             "format": "int32",
             "description": "1 to 5, or null when unrated."
+          },
+          "reading_status": {
+            "$ref": "#/components/schemas/ReadingStatus",
+            "description": "Derived from the latest Reading."
           },
           "tags": {
             "type": "array",
@@ -2048,6 +2437,65 @@
             "description": "Stable URN identifying the problem type."
           }
         }
+      },
+      "Reading": {
+        "type": "object",
+        "description": "One pass through a Library Item.",
+        "required": [
+          "id",
+          "library_item_id",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; null means the Reading is in progress."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Library Item this Reading belongs to."
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Outcome",
+                "description": "Set exactly when `finished_on` is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`, or null when unknown."
+          }
+        }
+      },
+      "ReadingStatus": {
+        "type": "string",
+        "enum": [
+          "not_started",
+          "reading",
+          "finished"
+        ]
       },
       "Role": {
         "type": "string",
@@ -2148,6 +2596,37 @@
           "display_name": {
             "type": "string",
             "description": "1 to 40 characters, unique case-insensitively among Users."
+          }
+        }
+      },
+      "UpdateReading": {
+        "type": "object",
+        "description": "A change to one of your Readings. Absent fields stay; `null` clears a\ndate. Clearing `finished_on` puts the Reading back in progress and drops\nits outcome.",
+        "properties": {
+          "finished_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Outcome",
+                "description": "Needs a finish date. Null resets to `finished`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           }
         }
       },

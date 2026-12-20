@@ -17,12 +17,15 @@ import type {
   MobileSession,
   MobileSignIn,
   NewInvitation,
+  NewReading,
   OwnLibraryItem,
   Problem,
+  Reading,
   SessionInfo,
   UpdateItem,
   UpdateLibrary,
-  UpdateMe
+  UpdateMe,
+  UpdateReading
 } from './model';
 
 import { kyFetch } from '../ky-mutator';
@@ -1154,6 +1157,237 @@ export const update = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateItem, options?.headers)
+  }
+);}
+
+
+
+export type listReadingsResponse200 = {
+  data: Reading[]
+  status: 200
+}
+
+export type listReadingsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listReadingsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listReadingsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listReadingsResponseSuccess = (listReadingsResponse200) & {
+  headers: Headers;
+};
+export type listReadingsResponseError = (listReadingsResponse401 | listReadingsResponse404 | listReadingsResponse500) & {
+  headers: Headers;
+};
+
+export type listReadingsResponse = (listReadingsResponseSuccess | listReadingsResponseError)
+
+export const getListReadingsUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings`
+}
+
+/**
+ * Newest first, in the same order that decides the Reading status. Another
+ * User's item is a 404.
+ * @summary List the Readings of one of your Library Items.
+ */
+export const listReadings = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<listReadingsResponse> => {
+
+  return kyFetch<listReadingsResponse>(getListReadingsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createReadingResponse201 = {
+  data: Reading
+  status: 201
+}
+
+export type createReadingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createReadingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type createReadingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createReadingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createReadingResponseSuccess = (createReadingResponse201) & {
+  headers: Headers;
+};
+export type createReadingResponseError = (createReadingResponse401 | createReadingResponse404 | createReadingResponse422 | createReadingResponse500) & {
+  headers: Headers;
+};
+
+export type createReadingResponse = (createReadingResponseSuccess | createReadingResponseError)
+
+export const getCreateReadingUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings`
+}
+
+/**
+ * Allowed on any item, Wishlist included. Without a finish date the Reading
+ * is in progress. Another User's item is a 404.
+ * @summary Record a Reading on one of your Library Items.
+ */
+export const createReading = async (id: string,
+    newReading: NewReading, options?: Parameters<typeof kyFetch>[1]): Promise<createReadingResponse> => {
+
+  return kyFetch<createReadingResponse>(getCreateReadingUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newReading, options?.headers)
+  }
+);}
+
+
+
+export type removeReadingResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeReadingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeReadingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeReadingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeReadingResponseSuccess = (removeReadingResponse204) & {
+  headers: Headers;
+};
+export type removeReadingResponseError = (removeReadingResponse401 | removeReadingResponse404 | removeReadingResponse500) & {
+  headers: Headers;
+};
+
+export type removeReadingResponse = (removeReadingResponseSuccess | removeReadingResponseError)
+
+export const getRemoveReadingUrl = (id: string,
+    readingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}`
+}
+
+/**
+ * The Reading status is derived again from what is left. Another User's
+ * item, or a Reading that is not on that item, is a 404.
+ * @summary Remove one of your Readings.
+ */
+export const removeReading = async (id: string,
+    readingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeReadingResponse> => {
+
+  return kyFetch<removeReadingResponse>(getRemoveReadingUrl(id,readingId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateReadingResponse200 = {
+  data: Reading
+  status: 200
+}
+
+export type updateReadingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateReadingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateReadingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateReadingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateReadingResponseSuccess = (updateReadingResponse200) & {
+  headers: Headers;
+};
+export type updateReadingResponseError = (updateReadingResponse401 | updateReadingResponse404 | updateReadingResponse422 | updateReadingResponse500) & {
+  headers: Headers;
+};
+
+export type updateReadingResponse = (updateReadingResponseSuccess | updateReadingResponseError)
+
+export const getUpdateReadingUrl = (id: string,
+    readingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}`
+}
+
+/**
+ * Another User's item, or a Reading that is not on that item, is a 404.
+ * @summary Edit one of your Readings.
+ */
+export const updateReading = async (id: string,
+    readingId: string,
+    updateReadingBody: UpdateReading, options?: Parameters<typeof kyFetch>[1]): Promise<updateReadingResponse> => {
+
+  return kyFetch<updateReadingResponse>(getUpdateReadingUrl(id,readingId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateReadingBody, options?.headers)
   }
 );}
 
