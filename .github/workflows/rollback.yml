@@ -1,6 +1,6 @@
 name: Rollback
 
-# Manual: redeploy an image that was already published for an older commit.
+# Manual: run an image that was already published for an older commit.
 # No rebuild and no migration (migrations are expand-then-contract, see AGENTS.md).
 on:
   workflow_dispatch:
@@ -13,34 +13,19 @@ permissions:
   contents: read
 
 jobs:
-  rollback:
+  check:
+    name: Check the SHA
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
-      - name: Validate input
-        env:
+      - env:
           SHA: ${{ inputs.sha }}
         run: echo "$SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "sha must be 40 hex chars" >&2; exit 1; }
 
-      - name: Trigger Render deploy of that image
-        env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-          SHA: ${{ inputs.sha }}
-          OWNER: ${{ github.repository_owner }}
-        run: |
-          image="ghcr.io/${OWNER,,}/shelf-api:${SHA}"
-          img="$(jq -rn --arg s "$image" '$s|@uri')"
-          curl --fail --silent --show-error -X POST "${HOOK}&imgURL=${img}"
-
-      - name: Wait for /healthz to report that SHA
-        env:
-          URL: ${{ vars.API_BASE_URL }}
-          SHA: ${{ inputs.sha }}
-        run: |
-          for i in $(seq 1 60); do
-            got="$(curl -fsS --max-time 20 "$URL/healthz" 2>/dev/null | jq -r '.sha // empty' || true)"
-            echo "attempt $i: ${got:-no answer}"
-            [ "$got" = "$SHA" ] && exit 0
-            sleep 10
-          done
-          exit 1
+  release:
+    needs: check
+    uses: ./.github/workflows/release.yml
+    with:
+      sha: ${{ inputs.sha }}
+      migrate: false
+    secrets: inherit
