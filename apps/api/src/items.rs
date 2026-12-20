@@ -23,6 +23,7 @@ use crate::{
     error::ApiError,
     libraries::{self, Scope},
     openapi::Problem,
+    readings::ReadingStatus,
     state::AppState,
     tags,
 };
@@ -72,6 +73,8 @@ pub struct LibraryItemView {
     id: Uuid,
     edition: Edition,
     ownership: Ownership,
+    /// Derived from the latest Reading.
+    reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
     tags: Vec<ItemTag>,
@@ -83,6 +86,8 @@ pub struct OwnLibraryItem {
     id: Uuid,
     edition: Edition,
     ownership: Ownership,
+    /// Derived from the latest Reading.
+    reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
     /// Only ever returned to you.
@@ -99,12 +104,13 @@ pub async fn view_items(
     library_id: Uuid,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
     let rows = sqlx::query!(
-        r#"SELECT i.id, i.ownership, i.rating,
+        r#"SELECT i.id, i.ownership, i.rating, s.status AS "reading_status!",
                   e.id AS edition_id, e.title, e.authors, e.cover_url,
                   e.publication_year, e.language, e.format, e.isbn13,
                   e.manual_isbn13, e.source, e.fetched_at, e.admin_locked
            FROM library_items i
            JOIN editions e ON e.id = i.edition_id
+           JOIN library_item_reading_status s ON s.library_item_id = i.id
            WHERE i.library_id = $1
            ORDER BY i.created_at, i.id"#,
         library_id,
@@ -118,6 +124,7 @@ pub async fn view_items(
             Ok(LibraryItemView {
                 id: r.id,
                 ownership: Ownership::parse(&r.ownership)?,
+                reading_status: ReadingStatus::parse(&r.reading_status)?,
                 rating: r.rating,
                 tags: tags.remove(&r.id).unwrap_or_default(),
                 edition: Edition::from_row(EditionRow {
@@ -156,12 +163,13 @@ async fn own_items(
     item: Option<Uuid>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
     let rows = sqlx::query!(
-        r#"SELECT i.id, i.ownership, i.rating, i.notes, i.created_at,
+        r#"SELECT i.id, i.ownership, i.rating, i.notes, i.created_at, s.status AS "reading_status!",
                   e.id AS edition_id, e.title, e.authors, e.cover_url,
                   e.publication_year, e.language, e.format, e.isbn13,
                   e.manual_isbn13, e.source, e.fetched_at, e.admin_locked
            FROM library_items i
            JOIN editions e ON e.id = i.edition_id
+           JOIN library_item_reading_status s ON s.library_item_id = i.id
            WHERE i.library_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
            ORDER BY i.created_at, i.id"#,
         library_id,
@@ -176,6 +184,7 @@ async fn own_items(
             Ok(OwnLibraryItem {
                 id: r.id,
                 ownership: Ownership::parse(&r.ownership)?,
+                reading_status: ReadingStatus::parse(&r.reading_status)?,
                 rating: r.rating,
                 notes: r.notes,
                 tags: tags.remove(&r.id).unwrap_or_default(),
