@@ -57,12 +57,11 @@ impl Providers {
     /// if any could not answer and none found it, the answer is unavailable.
     pub async fn find(&self, isbn13: &str) -> Outcome {
         let mut unavailable = false;
-        for outcome in [self.open_library.find(isbn13).await] {
-            match outcome {
-                Outcome::Found(c) => return Outcome::Found(c),
-                Outcome::NotFound => {}
-                Outcome::Unavailable => unavailable = true,
-            }
+        // Google Books joins the chain here, after Open Library.
+        match self.open_library.find(isbn13).await {
+            Outcome::Found(c) => return Outcome::Found(c),
+            Outcome::NotFound => {}
+            Outcome::Unavailable => unavailable = true,
         }
         if unavailable {
             Outcome::Unavailable

@@ -183,7 +183,7 @@ fn isbn10_to_13(s: &str) -> Option<String> {
         .map(|(i, d)| u32::from(d - b'0') * (10 - i as u32))
         .sum::<u32>()
         + check;
-    if sum % 11 != 0 {
+    if !sum.is_multiple_of(11) {
         return None;
     }
     let body = format!("978{}", &s[..9]);
