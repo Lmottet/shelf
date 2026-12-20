@@ -1,14 +1,30 @@
 //! Sessions: one table for web cookies and mobile bearer tokens. Only the
-//! SHA-256 of the token is stored.
+//! SHA-256 of the token is stored. Everything about a Session is here: starting
+//! one, recognising it, listing and ending it.
 
+use axum::{
+    extract::State,
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+};
+use serde::Serialize;
 use time::{Duration, OffsetDateTime};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{AuthUser, Role, hash_token, random_token};
-use crate::{error::ApiError, state::AppState};
+use super::{AuthUser, Role, SESSION_COOKIE, hash_token, random_token, set_cookie};
+use crate::{
+    error::{ApiError, Problem},
+    extract::{Json, Path},
+    state::AppState,
+};
 
-pub const IDLE_DAYS: i64 = 30;
-pub const ABSOLUTE_DAYS: i64 = 180;
+/// A Session ends after this long unused...
+const IDLE: Duration = Duration::days(30);
+/// ...and this long after sign-in, however active.
+const ABSOLUTE: Duration = Duration::days(180);
+/// Recording every use would turn every read into a database write.
+const RECORD_USE_EVERY: Duration = Duration::hours(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
@@ -40,7 +56,7 @@ pub async fn create(state: &AppState, user_id: Uuid, kind: Kind) -> Result<NewSe
     .await?;
     Ok(NewSession {
         token,
-        expires_at: now + Duration::days(ABSOLUTE_DAYS),
+        expires_at: now + ABSOLUTE,
     })
 }
 
@@ -48,45 +64,39 @@ pub async fn create(state: &AppState, user_id: Uuid, kind: Kind) -> Result<NewSe
 pub async fn authenticate(state: &AppState, token: &str) -> Result<Option<AuthUser>, ApiError> {
     let now = state.clock.now();
     let row = sqlx::query!(
-        r#"UPDATE sessions s SET last_used_at = $2
-           FROM users u
-           WHERE s.token_hash = $1
-             AND u.id = s.user_id
-             AND s.last_used_at > $2::timestamptz - make_interval(days => $3)
-             AND s.created_at > $2::timestamptz - make_interval(days => $4)
-           RETURNING s.id AS "session_id!", u.id AS "user_id!", u.role AS "role!: Role""#,
+        r#"SELECT s.id, s.last_used_at, u.id AS user_id, u.role AS "role: Role"
+           FROM sessions s JOIN users u ON u.id = s.user_id
+           WHERE s.token_hash = $1 AND s.last_used_at > $2 AND s.created_at > $3"#,
         hash_token(token),
-        now,
-        IDLE_DAYS as i32,
-        ABSOLUTE_DAYS as i32,
+        now - IDLE,
+        now - ABSOLUTE,
     )
     .fetch_optional(&state.db)
     .await?;
     let Some(row) = row else { return Ok(None) };
+    if now - row.last_used_at >= RECORD_USE_EVERY {
+        sqlx::query!(
+            "UPDATE sessions SET last_used_at = $2 WHERE id = $1",
+            row.id,
+            now
+        )
+        .execute(&state.db)
+        .await?;
+    }
     Ok(Some(AuthUser {
         id: row.user_id,
         role: row.role,
-        session_id: row.session_id,
+        session_id: row.id,
     }))
-}
-
-pub async fn revoke(state: &AppState, session_id: Uuid) -> Result<(), ApiError> {
-    sqlx::query!("DELETE FROM sessions WHERE id = $1", session_id)
-        .execute(&state.db)
-        .await?;
-    Ok(())
 }
 
 /// Drop expired Sessions and Login attempts; called opportunistically at sign-in.
 pub async fn purge_expired(state: &AppState) -> Result<(), ApiError> {
     let now = state.clock.now();
     sqlx::query!(
-        "DELETE FROM sessions
-         WHERE last_used_at <= $1::timestamptz - make_interval(days => $2)
-            OR created_at <= $1::timestamptz - make_interval(days => $3)",
-        now,
-        IDLE_DAYS as i32,
-        ABSOLUTE_DAYS as i32,
+        "DELETE FROM sessions WHERE last_used_at <= $1 OR created_at <= $2",
+        now - IDLE,
+        now - ABSOLUTE,
     )
     .execute(&state.db)
     .await?;
@@ -94,4 +104,137 @@ pub async fn purge_expired(state: &AppState) -> Result<(), ApiError> {
         .execute(&state.db)
         .await?;
     Ok(())
+}
+
+/// 204, clearing the session cookie.
+fn signed_out(state: &AppState) -> Response {
+    let cleared = set_cookie(state, SESSION_COOKIE, "", "/", 0);
+    (StatusCode::NO_CONTENT, [(header::SET_COOKIE, cleared)]).into_response()
+}
+
+/// Log out: revoke the current Session.
+///
+/// Clears the session cookie when the web cookie was used. Web calls must
+/// carry the web `Origin`; bearer calls need none.
+#[utoipa::path(
+    post,
+    path = "/auth/logout",
+    tag = "auth",
+    responses(
+        (status = 204, description = "Session revoked"),
+    )
+)]
+pub async fn logout(user: AuthUser, State(state): State<AppState>) -> Result<Response, ApiError> {
+    sqlx::query!("DELETE FROM sessions WHERE id = $1", user.session_id)
+        .execute(&state.db)
+        .await?;
+    Ok(signed_out(&state))
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct SessionInfo {
+    id: Uuid,
+    /// `web` (cookie) or `mobile` (bearer token).
+    kind: String,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    last_used_at: OffsetDateTime,
+    /// True for the Session making this request.
+    current: bool,
+}
+
+/// List your own Sessions, newest first.
+///
+/// Never includes token material. `last_used_at` is at most an hour behind.
+#[utoipa::path(
+    get,
+    path = "/me/sessions",
+    tag = "auth",
+    responses(
+        (status = 200, description = "The signed-in User's live Sessions", body = Vec<SessionInfo>),
+    )
+)]
+pub async fn list_sessions(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<SessionInfo>>, ApiError> {
+    let now = state.clock.now();
+    let rows = sqlx::query!(
+        "SELECT id, kind, created_at, last_used_at FROM sessions
+         WHERE user_id = $1 AND last_used_at > $2 AND created_at > $3
+         ORDER BY created_at DESC, id DESC",
+        user.id,
+        now - IDLE,
+        now - ABSOLUTE,
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|r| SessionInfo {
+                current: r.id == user.session_id,
+                id: r.id,
+                kind: r.kind,
+                created_at: r.created_at,
+                last_used_at: r.last_used_at,
+            })
+            .collect(),
+    ))
+}
+
+/// Revoke one of your Sessions.
+///
+/// Takes effect immediately; your other Sessions are unaffected. A Session id
+/// that is not yours is reported as not found.
+#[utoipa::path(
+    delete,
+    path = "/me/sessions/{id}",
+    tag = "auth",
+    params(("id" = Uuid, Path, description = "The Session id")),
+    responses(
+        (status = 204, description = "Session revoked"),
+        (status = 404, description = "No such Session for this User", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub async fn revoke_session(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Response, ApiError> {
+    let done = sqlx::query!(
+        "DELETE FROM sessions WHERE id = $1 AND user_id = $2",
+        id,
+        user.id
+    )
+    .execute(&state.db)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    if id == user.session_id {
+        return Ok(signed_out(&state));
+    }
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+/// Log out everywhere: delete all of your Sessions, this one included.
+///
+/// Clears the session cookie. Web calls must carry the web `Origin`.
+#[utoipa::path(
+    post,
+    path = "/auth/logout-all",
+    tag = "auth",
+    responses(
+        (status = 204, description = "All Sessions revoked"),
+    )
+)]
+pub async fn logout_all(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Response, ApiError> {
+    sqlx::query!("DELETE FROM sessions WHERE user_id = $1", user.id)
+        .execute(&state.db)
+        .await?;
+    Ok(signed_out(&state))
 }

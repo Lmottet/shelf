@@ -94,10 +94,15 @@ export type googleMobileResponse500 = {
   status: 500
 }
 
+export type googleMobileResponse502 = {
+  data: Problem
+  status: 502
+}
+
 export type googleMobileResponseSuccess = (googleMobileResponse200) & {
   headers: Headers;
 };
-export type googleMobileResponseError = (googleMobileResponse400 | googleMobileResponse401 | googleMobileResponse422 | googleMobileResponse429 | googleMobileResponse500) & {
+export type googleMobileResponseError = (googleMobileResponse400 | googleMobileResponse401 | googleMobileResponse422 | googleMobileResponse429 | googleMobileResponse500 | googleMobileResponse502) & {
   headers: Headers;
 };
 
@@ -1963,7 +1968,7 @@ export const getListSessionsUrl = () => {
 }
 
 /**
- * Never includes token material.
+ * Never includes token material. `last_used_at` is at most an hour behind.
  * @summary List your own Sessions, newest first.
  */
 export const listSessions = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listSessionsResponse> => {
