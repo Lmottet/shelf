@@ -91,13 +91,20 @@ async fn security_headers_are_on_every_response() {
 
 #[tokio::test]
 async fn oversized_bodies_are_rejected_as_problem_json() {
-    let limits = Limits { max_body_bytes: 1024, ..Limits::default() };
+    let limits = Limits {
+        max_body_bytes: 1024,
+        ..Limits::default()
+    };
     let app = app_with_test_routes(limits);
 
-    let ok = Request::post("/echo").body(Body::from(vec![b'a'; 1024])).unwrap();
+    let ok = Request::post("/echo")
+        .body(Body::from(vec![b'a'; 1024]))
+        .unwrap();
     assert_eq!(send(app.clone(), ok).await.status(), 200);
 
-    let big = Request::post("/echo").body(Body::from(vec![b'a'; 1025])).unwrap();
+    let big = Request::post("/echo")
+        .body(Body::from(vec![b'a'; 1025]))
+        .unwrap();
     let res = send(app, big).await;
     assert_eq!(res.status(), 413);
     assert_problem(&json_body(res).await, 413, "payload_too_large");
@@ -105,7 +112,10 @@ async fn oversized_bodies_are_rejected_as_problem_json() {
 
 #[tokio::test]
 async fn slow_requests_time_out_as_problem_json() {
-    let limits = Limits { timeout: Duration::from_millis(30), ..Limits::default() };
+    let limits = Limits {
+        timeout: Duration::from_millis(30),
+        ..Limits::default()
+    };
     let res = get(app_with_test_routes(limits), "/slow").await;
     assert_eq!(res.status(), 408);
     assert_problem(&json_body(res).await, 408, "timeout");
@@ -113,11 +123,38 @@ async fn slow_requests_time_out_as_problem_json() {
 
 #[tokio::test]
 async fn concurrency_is_capped() {
-    let limits = Limits { max_concurrency: 1, ..Limits::default() };
+    let limits = Limits {
+        max_concurrency: 1,
+        ..Limits::default()
+    };
     let app = app_with_test_routes(limits);
     let start = Instant::now();
     let (a, b) = tokio::join!(get(app.clone(), "/slow"), get(app.clone(), "/slow"));
     assert_eq!(a.status(), 200);
     assert_eq!(b.status(), 200);
-    assert!(start.elapsed() >= Duration::from_millis(300), "requests ran in parallel");
+    assert!(
+        start.elapsed() >= Duration::from_millis(300),
+        "requests ran in parallel"
+    );
+}
+
+#[test]
+fn server_refuses_to_start_and_names_every_bad_variable() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_server"))
+        .env_clear()
+        .env("PORT", "not-a-port")
+        .current_dir(std::env::temp_dir()) // keep dotenvy away from any local .env
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    for name in [
+        "DATABASE_URL",
+        "WEB_ORIGIN",
+        "GOOGLE_CLIENT_SECRET",
+        "ADMIN_EMAILS",
+        "PORT",
+    ] {
+        assert!(stderr.contains(name), "{name} not named in:\n{stderr}");
+    }
 }
