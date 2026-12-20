@@ -156,7 +156,7 @@ async fn a_finished_reading_makes_the_item_finished_and_abandoned_does_not(pool:
     assert_eq!(r["outcome"], "finished", "outcome defaults to finished");
     expect_status(&u, &u.ann, &item, "finished").await;
 
-    // Abandoned later: the latest Reading wins and abandoned is not finished.
+    // Abandoned later: the latest Reading wins and abandoned is its own status.
     let (status, r) = log(
         &u,
         Some(&u.ann),
@@ -166,7 +166,7 @@ async fn a_finished_reading_makes_the_item_finished_and_abandoned_does_not(pool:
     .await;
     assert_eq!(status, 201, "{r}");
     assert_eq!(r["outcome"], "abandoned");
-    expect_status(&u, &u.ann, &item, "not_started").await;
+    expect_status(&u, &u.ann, &item, "abandoned").await;
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -400,7 +400,7 @@ async fn a_user_edits_a_reading_to_finish_or_abandon_it(pool: PgPool) {
     )
     .await;
     assert_eq!(got["outcome"], "abandoned");
-    expect_status(&u, &u.ann, &item, "not_started").await;
+    expect_status(&u, &u.ann, &item, "abandoned").await;
 
     // Clearing the finish date puts it back in progress and drops the outcome.
     let (_, got) = edit(&u, Some(&u.ann), &item, id, json!({ "finished_on": null })).await;

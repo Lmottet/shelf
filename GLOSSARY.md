@@ -50,7 +50,7 @@ One pass through a Library Item, with a start date and a finish date. A Library 
 _Avoid_: Read, session
 
 **Reading status**:
-Where a Library Item stands now, derived from its Readings (not started, reading, finished).
+Where a Library Item stands now, derived from its Readings (not started, reading, finished, abandoned).
 
 **Tag**:
 A label defined by the Admin and applied by Users to their Library Items. Carries metadata such as whether it is a spoiler.

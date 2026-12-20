@@ -3600,7 +3600,8 @@
         "enum": [
           "not_started",
           "reading",
-          "finished"
+          "finished",
+          "abandoned"
         ]
       },
       "Role": {
