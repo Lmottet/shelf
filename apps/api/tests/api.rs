@@ -8,3 +8,116 @@ async fn healthz_reports_ok_and_the_commit_sha() {
     let body = json_body(res).await;
     assert_eq!(body, serde_json::json!({"status": "ok", "sha": TEST_SHA}));
 }
+
+use axum::{body::Body, http::Request};
+use shelf_api::router::Limits;
+use std::time::{Duration, Instant};
+
+fn assert_problem(body: &serde_json::Value, status: u16, code: &str) {
+    assert_eq!(body["status"], status);
+    assert_eq!(body["code"], code);
+    assert!(body["title"].is_string());
+    assert!(body["detail"].is_string());
+    assert!(body["type"].is_string());
+    assert!(body["request_id"].as_str().is_some_and(|s| !s.is_empty()));
+}
+
+#[tokio::test]
+async fn unknown_route_is_problem_json_with_matching_request_id() {
+    let res = get(app(), "/nope").await;
+    assert_eq!(res.status(), 404);
+    assert_eq!(res.headers()["content-type"], "application/problem+json");
+    let header_id = res.headers()["x-request-id"].to_str().unwrap().to_string();
+    let body = json_body(res).await;
+    assert_problem(&body, 404, "not_found");
+    assert_eq!(body["request_id"], header_id.as_str());
+}
+
+#[tokio::test]
+async fn wrong_method_is_problem_json() {
+    let req = Request::post("/healthz").body(Body::empty()).unwrap();
+    let res = send(app(), req).await;
+    assert_eq!(res.status(), 405);
+    assert_problem(&json_body(res).await, 405, "method_not_allowed");
+}
+
+#[tokio::test]
+async fn a_sane_incoming_request_id_is_propagated_and_a_hostile_one_replaced() {
+    let req = Request::get("/nope")
+        .header("x-request-id", "client-id-42")
+        .body(Body::empty())
+        .unwrap();
+    let res = send(app(), req).await;
+    assert_eq!(res.headers()["x-request-id"], "client-id-42");
+    assert_eq!(json_body(res).await["request_id"], "client-id-42");
+
+    let req = Request::get("/nope")
+        .header("x-request-id", "bad id\twith spaces")
+        .body(Body::empty())
+        .unwrap();
+    let res = send(app(), req).await;
+    assert_ne!(res.headers()["x-request-id"], "bad id\twith spaces");
+}
+
+#[tokio::test]
+async fn a_panicking_handler_becomes_the_generic_500() {
+    let res = get(app_with_test_routes(Limits::default()), "/boom").await;
+    assert_eq!(res.status(), 500);
+    assert_eq!(res.headers()["content-type"], "application/problem+json");
+    let text = serde_json::to_string(&json_body(res).await).unwrap();
+    assert!(!text.contains("kaboom"), "panic message leaked: {text}");
+    let body: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_problem(&body, 500, "internal");
+}
+
+#[tokio::test]
+async fn security_headers_are_on_every_response() {
+    for res in [
+        get(app(), "/healthz").await,
+        get(app(), "/nope").await,
+        get(app_with_test_routes(Limits::default()), "/boom").await,
+    ] {
+        let h = res.headers();
+        assert_eq!(h["x-content-type-options"], "nosniff");
+        assert_eq!(h["referrer-policy"], "no-referrer");
+        assert_eq!(
+            h["content-security-policy"],
+            "default-src 'none'; frame-ancestors 'none'"
+        );
+        assert_eq!(h["strict-transport-security"], "max-age=31536000");
+        assert_eq!(h["cache-control"], "no-store");
+    }
+}
+
+#[tokio::test]
+async fn oversized_bodies_are_rejected_as_problem_json() {
+    let limits = Limits { max_body_bytes: 1024, ..Limits::default() };
+    let app = app_with_test_routes(limits);
+
+    let ok = Request::post("/echo").body(Body::from(vec![b'a'; 1024])).unwrap();
+    assert_eq!(send(app.clone(), ok).await.status(), 200);
+
+    let big = Request::post("/echo").body(Body::from(vec![b'a'; 1025])).unwrap();
+    let res = send(app, big).await;
+    assert_eq!(res.status(), 413);
+    assert_problem(&json_body(res).await, 413, "payload_too_large");
+}
+
+#[tokio::test]
+async fn slow_requests_time_out_as_problem_json() {
+    let limits = Limits { timeout: Duration::from_millis(30), ..Limits::default() };
+    let res = get(app_with_test_routes(limits), "/slow").await;
+    assert_eq!(res.status(), 408);
+    assert_problem(&json_body(res).await, 408, "timeout");
+}
+
+#[tokio::test]
+async fn concurrency_is_capped() {
+    let limits = Limits { max_concurrency: 1, ..Limits::default() };
+    let app = app_with_test_routes(limits);
+    let start = Instant::now();
+    let (a, b) = tokio::join!(get(app.clone(), "/slow"), get(app.clone(), "/slow"));
+    assert_eq!(a.status(), 200);
+    assert_eq!(b.status(), 200);
+    assert!(start.elapsed() >= Duration::from_millis(300), "requests ran in parallel");
+}

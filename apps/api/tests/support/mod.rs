@@ -21,3 +21,23 @@ pub async fn json_body(res: Response) -> serde_json::Value {
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
     serde_json::from_slice(&bytes).unwrap()
 }
+
+use axum::routing::{get as get_route, post};
+use shelf_api::router::{Limits, apply_middleware};
+use std::time::Duration;
+
+/// A router wrapped in the production middleware, with extra misbehaving
+/// routes so limits and panic handling can be observed over HTTP.
+pub fn app_with_test_routes(limits: Limits) -> Router {
+    let routes = Router::new()
+        .route("/boom", get_route(|| async { panic!("kaboom") }))
+        .route(
+            "/slow",
+            get_route(|| async {
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                "done"
+            }),
+        )
+        .route("/echo", post(|body: axum::body::Bytes| async move { body.len().to_string() }));
+    apply_middleware(routes, limits)
+}
