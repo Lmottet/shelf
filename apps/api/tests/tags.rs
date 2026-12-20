@@ -298,10 +298,7 @@ async fn another_users_item_is_a_404_for_tagging(pool: PgPool) {
     let path = format!("/me/library/items/{item}/tags/{tag}");
     let (status, bob_put) = call(&u, "PUT", &path, Some(&u.bob), None).await;
     assert_eq!(status, 404);
-    let missing = format!(
-        "/me/library/items/{}/tags/{tag}",
-        uuid::Uuid::now_v7()
-    );
+    let missing = format!("/me/library/items/{}/tags/{tag}", uuid::Uuid::now_v7());
     let (status, missing_put) = call(&u, "PUT", &missing, Some(&u.ann), None).await;
     assert_eq!(status, 404);
     assert_eq!(bob_put["code"], missing_put["code"]);
@@ -477,7 +474,9 @@ async fn the_pending_list_needs_a_login_and_the_admin_role(pool: PgPool) {
     suggest(&u, &u.ann, "First", None).await;
     assert_eq!(call(&u, "GET", "/tag-suggestions", None, None).await.0, 401);
     assert_eq!(
-        call(&u, "GET", "/tag-suggestions", Some(&u.ann), None).await.0,
+        call(&u, "GET", "/tag-suggestions", Some(&u.ann), None)
+            .await
+            .0,
         403
     );
 }
@@ -562,7 +561,10 @@ async fn accepting_needs_a_login_and_the_admin_role(pool: PgPool) {
     let (_, tags) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
     assert_eq!(tags, json!([]));
     let missing = format!("/tag-suggestions/{}/accept", uuid::Uuid::now_v7());
-    assert_eq!(call(&u, "POST", &missing, Some(&u.admin), None).await.0, 404);
+    assert_eq!(
+        call(&u, "POST", &missing, Some(&u.admin), None).await.0,
+        404
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -577,7 +579,10 @@ async fn an_admin_rejects_a_suggestion(pool: PgPool) {
     assert_eq!(tags, json!([]));
     assert_eq!(call(&u, "POST", &path, Some(&u.admin), None).await.0, 409);
     let missing = format!("/tag-suggestions/{}/reject", uuid::Uuid::now_v7());
-    assert_eq!(call(&u, "POST", &missing, Some(&u.admin), None).await.0, 404);
+    assert_eq!(
+        call(&u, "POST", &missing, Some(&u.admin), None).await.0,
+        404
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

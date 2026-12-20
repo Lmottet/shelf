@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './acceptSuggestion';
 export * from './addItem';
 export * from './correctEdition';
 export * from './createManualEdition';
@@ -21,6 +22,8 @@ export * from './me';
 export * from './mobileSession';
 export * from './mobileSignIn';
 export * from './newInvitation';
+export * from './newSuggestion';
+export * from './newTag';
 export * from './owner';
 export * from './ownership';
 export * from './ownLibraryItem';
@@ -28,7 +31,11 @@ export * from './problem';
 export * from './role';
 export * from './sessionInfo';
 export * from './source';
+export * from './suggestionStatus';
+export * from './tag';
+export * from './tagSuggestion';
 export * from './updateItem';
 export * from './updateLibrary';
 export * from './updateMe';
+export * from './updateTag';
 export * from './visibility';
