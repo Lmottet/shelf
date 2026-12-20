@@ -267,7 +267,9 @@ pub async fn add(
     ))
 }
 
-/// List your Library Items, oldest first, with your notes.
+/// List your Library Items.
+///
+/// Oldest first, with your private notes, which no one else ever receives.
 #[utoipa::path(
     get,
     path = "/me/library/items",
