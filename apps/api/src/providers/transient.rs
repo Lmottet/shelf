@@ -46,6 +46,9 @@ impl TransientCache {
     }
 
     pub fn remove(&self, isbn13: &str) {
-        self.entries.lock().expect("transient cache lock").remove(isbn13);
+        self.entries
+            .lock()
+            .expect("transient cache lock")
+            .remove(isbn13);
     }
 }

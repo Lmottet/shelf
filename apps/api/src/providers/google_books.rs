@@ -118,7 +118,11 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
     {
         return None;
     }
-    let title = info.title.as_deref().map(str::trim).filter(|t| !t.is_empty())?;
+    let title = info
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())?;
     Some(Candidate {
         source: Source::Google,
         title: title.to_string(),
