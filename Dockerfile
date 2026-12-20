@@ -3,6 +3,8 @@
 
 FROM rust:1.100.1-bookworm AS build
 WORKDIR /src
+# sqlx macros use the committed .sqlx/ cache; there is no database in the build.
+ENV SQLX_OFFLINE=true
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
