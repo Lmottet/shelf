@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM library_items WHERE id = $1 AND library_id = $2",
+  "query": "SELECT i.id FROM library_items i JOIN libraries l ON l.id = i.library_id\n         WHERE i.id = $1 AND l.user_id = $2",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "7fb0bc7821439403e4b88266657fde55b9a48ba43a0648a586f2ff9759bf3256"
+  "hash": "4792722ed3d8be00eb76d622bec4b382c1aa18b6c3a43a9fe8089c935c5b4999"
 }

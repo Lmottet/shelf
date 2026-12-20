@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO library_items (id, library_id, edition_id, ownership, created_at, updated_at)\n         SELECT $1, l.id, $3, $4, $5, $5 FROM libraries l WHERE l.user_id = $2\n         ON CONFLICT (library_id, edition_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "22ba22dda3e6cba30c799f6fc53c09885ec8c00902491c4e511b0a4bad90bda4"
+}

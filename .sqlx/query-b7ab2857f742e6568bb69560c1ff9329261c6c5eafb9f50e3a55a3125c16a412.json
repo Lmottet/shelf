@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE tag_suggestions SET status = $2, decided_at = $3\n         WHERE id = $1 AND status = 'pending'\n         RETURNING id, suggested_by, name, note, status, created_at",
+  "query": "INSERT INTO tag_suggestions (id, suggested_by, name, note, status, created_at)\n         VALUES ($1, $2, $3, $4, 'pending', $5)\n         RETURNING id, suggested_by, name, note, status AS \"status: SuggestionStatus\", created_at",
   "describe": {
     "columns": [
       {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "status",
+        "name": "status: SuggestionStatus",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -73,6 +73,8 @@
     "parameters": {
       "Left": [
         "Uuid",
+        "Uuid",
+        "Text",
         "Text",
         "Timestamptz"
       ]
@@ -86,5 +88,5 @@
       false
     ]
   },
-  "hash": "725394785701d83474b295a85e55f2c311a1688bc617628ff31e361c5e8aa6bb"
+  "hash": "b7ab2857f742e6568bb69560c1ff9329261c6c5eafb9f50e3a55a3125c16a412"
 }

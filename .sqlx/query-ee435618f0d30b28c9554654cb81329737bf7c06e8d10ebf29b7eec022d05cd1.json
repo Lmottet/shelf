@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.id, l.visibility, l.created_at,\n                  u.id AS owner_id, u.display_name::text AS display_name\n           FROM libraries l\n           JOIN users u ON u.id = l.user_id\n           WHERE (l.user_id = $1 OR l.visibility = 'visible')\n             AND ($2::uuid IS NULL OR l.id = $2)\n             AND (NOT $3 OR l.user_id = $1)\n             AND (NOT $4 OR l.visibility = 'visible')\n           ORDER BY l.created_at, l.id",
+  "query": "SELECT l.id, l.visibility AS \"visibility: Visibility\", l.created_at,\n                  u.id AS owner_id, u.display_name::text AS display_name\n           FROM libraries l\n           JOIN users u ON u.id = l.user_id\n           WHERE (l.user_id = $1 OR l.visibility = 'visible')\n             AND ($2::uuid IS NULL OR l.id = $2)\n             AND (NOT $3 OR l.user_id = $1)\n             AND (NOT $4 OR l.visibility = 'visible')\n           ORDER BY l.created_at, l.id",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "visibility",
+        "name": "visibility: Visibility",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -70,5 +70,5 @@
       null
     ]
   },
-  "hash": "76c9ff43acbdfb11e17eaf89ab47a152f966871f79bfb7ae4ba25fe6d58c40a1"
+  "hash": "ee435618f0d30b28c9554654cb81329737bf7c06e8d10ebf29b7eec022d05cd1"
 }

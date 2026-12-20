@@ -14,25 +14,13 @@ use crate::{
     state::AppState,
 };
 
-#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum InvitationStatus {
     Pending,
     Accepted,
     Revoked,
-}
-
-impl InvitationStatus {
-    fn parse(s: &str) -> Result<Self, ApiError> {
-        match s {
-            "pending" => Ok(Self::Pending),
-            "accepted" => Ok(Self::Accepted),
-            "revoked" => Ok(Self::Revoked),
-            other => Err(ApiError::Internal(anyhow::anyhow!(
-                "invitation status {other:?}"
-            ))),
-        }
-    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -90,12 +78,14 @@ pub async fn create(
     if !valid_email(&email) {
         return Err(ApiError::Validation("email is not valid".into()));
     }
-    let row = sqlx::query!(
+    let invitation = sqlx::query_as!(
+        Invitation,
         r#"INSERT INTO invitations (id, email, status, invited_at, invited_by)
            SELECT $1, $2, 'pending', $3, $4
            WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = $2)
            ON CONFLICT DO NOTHING
-           RETURNING id, email::text AS "email!", invited_at"#,
+           RETURNING id, email::text AS "email!", status AS "status: InvitationStatus",
+                     invited_at, accepted_at"#,
         Uuid::now_v7(),
         email,
         state.clock.now(),
@@ -104,16 +94,7 @@ pub async fn create(
     .fetch_optional(&state.db)
     .await?
     .ok_or_else(|| ApiError::Conflict("this email is already invited or has joined".into()))?;
-    Ok((
-        StatusCode::CREATED,
-        Json(Invitation {
-            id: row.id,
-            email: row.email,
-            status: InvitationStatus::Pending,
-            invited_at: row.invited_at,
-            accepted_at: None,
-        }),
-    ))
+    Ok((StatusCode::CREATED, Json(invitation)))
 }
 
 /// List every Invitation, newest first.
@@ -131,24 +112,15 @@ pub async fn list(
     _admin: AdminUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Invitation>>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT id, email::text AS "email!", status, invited_at, accepted_at
+    let invitations = sqlx::query_as!(
+        Invitation,
+        r#"SELECT id, email::text AS "email!", status AS "status: InvitationStatus",
+                  invited_at, accepted_at
            FROM invitations ORDER BY invited_at DESC, id DESC"#
     )
     .fetch_all(&state.db)
     .await?;
-    rows.into_iter()
-        .map(|r| {
-            Ok(Invitation {
-                id: r.id,
-                email: r.email,
-                status: InvitationStatus::parse(&r.status)?,
-                invited_at: r.invited_at,
-                accepted_at: r.accepted_at,
-            })
-        })
-        .collect::<Result<_, ApiError>>()
-        .map(Json)
+    Ok(Json(invitations))
 }
 
 /// Revoke a pending Invitation.

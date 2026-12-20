@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 
 use crate::{
     auth::AuthUser,
-    editions::{Edition, EditionRow, Format, Source, normalize_isbn},
+    editions::{Edition, Format, Source, manual_by_isbn, normalize_isbn, shared_by_isbn},
     error::{ApiError, Problem},
     extract::Json,
     providers::{Candidate, Outcome},
@@ -88,10 +88,10 @@ pub async fn lookup(
     })?;
     let now = state.clock.now();
 
-    if let Some(edition) = shared_by_isbn(&state, &isbn).await? {
+    if let Some(edition) = shared_by_isbn(&state.db, &isbn).await? {
         return Ok(found(edition));
     }
-    if let Some(edition) = manual_by_isbn(&state, user.id, &isbn).await? {
+    if let Some(edition) = manual_by_isbn(&state.db, user.id, &isbn).await? {
         return Ok(found(edition));
     }
     if !input.bypass_miss_cache && recently_missed(&state, &isbn, now - MISS_TTL).await? {
@@ -146,41 +146,6 @@ fn found(edition: Edition) -> Json<LookupResult> {
     Json(LookupResult::Found { edition, source })
 }
 
-async fn shared_by_isbn(state: &AppState, isbn: &str) -> Result<Option<Edition>, ApiError> {
-    let row = sqlx::query_as!(
-        EditionRow,
-        r#"SELECT id, title, authors, cover_url, publication_year, language,
-                  format, isbn13, manual_isbn13, source, fetched_at, admin_locked
-           FROM editions
-           WHERE isbn13 = $1 AND created_by IS NULL"#,
-        isbn,
-    )
-    .fetch_optional(&state.db)
-    .await?;
-    row.map(Edition::from_row).transpose()
-}
-
-async fn manual_by_isbn(
-    state: &AppState,
-    user: uuid::Uuid,
-    isbn: &str,
-) -> Result<Option<Edition>, ApiError> {
-    let row = sqlx::query_as!(
-        EditionRow,
-        r#"SELECT id, title, authors, cover_url, publication_year, language,
-                  format, isbn13, manual_isbn13, source, fetched_at, admin_locked
-           FROM editions
-           WHERE manual_isbn13 = $1 AND created_by = $2
-           ORDER BY created_at DESC
-           LIMIT 1"#,
-        isbn,
-        user,
-    )
-    .fetch_optional(&state.db)
-    .await?;
-    row.map(Edition::from_row).transpose()
-}
-
 async fn recently_missed(
     state: &AppState,
     isbn: &str,
@@ -212,14 +177,14 @@ async fn save_shared(state: &AppState, isbn: &str, c: &Candidate) -> Result<Edit
         c.cover_url,
         c.publication_year,
         c.language,
-        c.format.as_str(),
+        c.format as Format,
         isbn,
-        c.source.as_str(),
+        c.source as Source,
         now,
     )
     .execute(&state.db)
     .await?;
-    shared_by_isbn(state, isbn)
+    shared_by_isbn(&state.db, isbn)
         .await?
         .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("shared edition missing after upsert")))
 }
@@ -282,7 +247,7 @@ pub async fn confirm(
         ApiError::Validation("isbn must be a valid ISBN-13 (978 or 979) or ISBN-10".into())
     })?;
 
-    if let Some(edition) = shared_by_isbn(&state, &isbn).await? {
+    if let Some(edition) = shared_by_isbn(&state.db, &isbn).await? {
         state.google_cache.remove(&isbn);
         return Ok(Json(edition));
     }

@@ -10,19 +10,11 @@ use crate::{error::ApiError, state::AppState};
 pub const IDLE_DAYS: i64 = 30;
 pub const ABSOLUTE_DAYS: i64 = 180;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Kind {
     Web,
     Mobile,
-}
-
-impl Kind {
-    fn as_str(self) -> &'static str {
-        match self {
-            Kind::Web => "web",
-            Kind::Mobile => "mobile",
-        }
-    }
 }
 
 pub struct NewSession {
@@ -41,7 +33,7 @@ pub async fn create(state: &AppState, user_id: Uuid, kind: Kind) -> Result<NewSe
         Uuid::now_v7(),
         user_id,
         hash_token(&token),
-        kind.as_str(),
+        kind as Kind,
         now,
     )
     .execute(&state.db)
@@ -62,7 +54,7 @@ pub async fn authenticate(state: &AppState, token: &str) -> Result<Option<AuthUs
              AND u.id = s.user_id
              AND s.last_used_at > $2::timestamptz - make_interval(days => $3)
              AND s.created_at > $2::timestamptz - make_interval(days => $4)
-           RETURNING s.id AS "session_id!", u.id AS "user_id!", u.role AS "role!""#,
+           RETURNING s.id AS "session_id!", u.id AS "user_id!", u.role AS "role!: Role""#,
         hash_token(token),
         now,
         IDLE_DAYS as i32,
@@ -71,11 +63,9 @@ pub async fn authenticate(state: &AppState, token: &str) -> Result<Option<AuthUs
     .fetch_optional(&state.db)
     .await?;
     let Some(row) = row else { return Ok(None) };
-    let role = Role::parse(&row.role)
-        .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("unknown role {:?}", row.role)))?;
     Ok(Some(AuthUser {
         id: row.user_id,
-        role,
+        role: row.role,
         session_id: row.session_id,
     }))
 }
