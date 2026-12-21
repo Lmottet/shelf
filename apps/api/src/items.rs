@@ -21,6 +21,7 @@ use crate::{
     error::{ApiError, Problem},
     extract::{Json, Path},
     ids::{EditionId, LibraryItemId, UserId},
+    libraries::ReadableLibrary,
     state::AppState,
 };
 
@@ -128,11 +129,11 @@ fn take_edition(editions: &mut HashMap<Uuid, Edition>, id: Uuid) -> Result<Editi
     editions.remove(&id).ok_or_else(gone)
 }
 
-/// The items of a Library the caller has already been allowed to see, in the
-/// viewer's shape. There is deliberately no notes column here.
+/// The items of a Library the viewer may read, in the viewer's shape: no
+/// notes column, and manual Editions without their ISBN.
 pub async fn view_items(
     db: &sqlx::PgPool,
-    library_id: Uuid,
+    library: ReadableLibrary,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
@@ -141,7 +142,7 @@ pub async fn view_items(
            JOIN library_item_reading_status s ON s.library_item_id = i.id
            WHERE i.library_id = $1
            ORDER BY i.created_at, i.id"#,
-        library_id,
+        library.id().get(),
     )
     .fetch_all(db)
     .await?;

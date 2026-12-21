@@ -133,6 +133,29 @@ pub(crate) async fn create_for(
     Ok(())
 }
 
+/// Proof that the viewer may read a Library's items: only [`read_one`] hands
+/// one out, after the visibility check. Anything that shows a Library's
+/// contents to a viewer takes one, so it cannot skip the check.
+#[derive(Debug, Clone, Copy)]
+pub struct ReadableLibrary(LibraryId);
+
+impl ReadableLibrary {
+    pub fn id(self) -> LibraryId {
+        self.0
+    }
+}
+
+/// One Library `viewer` may see, with the proof that they may read it; the
+/// usual 404 otherwise.
+pub async fn read_one(
+    db: &PgPool,
+    viewer: UserId,
+    id: LibraryId,
+) -> Result<(Library, ReadableLibrary), ApiError> {
+    let library = one(db, viewer, Scope::One(id)).await?;
+    Ok((library, ReadableLibrary(id)))
+}
+
 async fn one(db: &PgPool, viewer: UserId, scope: Scope) -> Result<Library, ApiError> {
     read(db, viewer, scope)
         .await?
@@ -228,7 +251,7 @@ pub async fn view(
     State(state): State<AppState>,
     Path(id): Path<LibraryId>,
 ) -> Result<Json<LibraryView>, ApiError> {
-    let library = one(&state.db, user.id, Scope::One(id)).await?;
-    let items = crate::items::view_items(&state.db, library.id).await?;
+    let (library, readable) = read_one(&state.db, user.id, id).await?;
+    let items = crate::items::view_items(&state.db, readable).await?;
     Ok(Json(LibraryView { library, items }))
 }
