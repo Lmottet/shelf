@@ -297,6 +297,12 @@ async fn a_work_without_an_authors_field_falls_back_too(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_work_naming_only_unusable_author_keys_falls_back_too(pool: PgPool) {
+    let work = json!({ "authors": [{ "author": { "key": "/people/someone" } }] });
+    assert_eq!(authors_with_work(pool, work).await, json!(EDITION_AUTHORS));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_edition_without_a_work_keeps_its_own_authors(pool: PgPool) {
     let w = users(pool).await;
     let mut edition: Value = serde_json::from_str(PALAIS_FIXTURE).unwrap();

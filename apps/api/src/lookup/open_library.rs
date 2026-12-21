@@ -109,20 +109,15 @@ impl OpenLibrary {
             return Answer::Unknown;
         };
 
-        let work_authors = match doc.works.first().and_then(|w| work_path(&w.key)) {
+        let work_keys = match doc.works.first().and_then(|w| work_path(&w.key)) {
             Some(path) => self.work_authors(path).await,
             None => Vec::new(),
         };
-        let authors = if work_authors.is_empty() {
-            &doc.authors
-        } else {
-            &work_authors
-        };
-        let fetches = authors
-            .iter()
-            .filter_map(|a| author_path(&a.key))
-            .take(MAX_AUTHORS)
-            .map(|p| self.author_name(p));
+        let mut author_paths = usable_author_paths(&work_keys);
+        if author_paths.is_empty() {
+            author_paths = usable_author_paths(&doc.authors);
+        }
+        let fetches = author_paths.into_iter().map(|p| self.author_name(p));
         let authors = join_all(fetches).await.into_iter().flatten().collect();
 
         Answer::Known(Candidate {
@@ -201,19 +196,34 @@ impl OpenLibrary {
     }
 }
 
-/// `/authors/OL34184A` becomes `authors/OL34184A.json`; anything else is
-/// ignored so a provider cannot steer us to other paths.
-fn author_path(key: &str) -> Option<String> {
-    let id = key.strip_prefix("/authors/OL")?.strip_suffix('A')?;
-    (!id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
-        .then(|| format!("authors/OL{id}A.json"))
+/// The first [`MAX_AUTHORS`] keys that are plain author keys, as paths.
+fn usable_author_paths(keys: &[KeyRef]) -> Vec<String> {
+    keys.iter()
+        .filter_map(|a| author_path(&a.key))
+        .take(MAX_AUTHORS)
+        .collect()
 }
 
-/// `/works/OL45804W` becomes `works/OL45804W.json`; anything else is ignored.
+/// `/authors/OL34184A` becomes `authors/OL34184A.json`.
+fn author_path(key: &str) -> Option<String> {
+    record_path(key, "authors", 'A')
+}
+
+/// `/works/OL45804W` becomes `works/OL45804W.json`.
 fn work_path(key: &str) -> Option<String> {
-    let id = key.strip_prefix("/works/OL")?.strip_suffix('W')?;
+    record_path(key, "works", 'W')
+}
+
+/// `/{kind}/OL<digits>{suffix}` becomes `{kind}/OL<digits>{suffix}.json`;
+/// anything else is ignored so a provider cannot steer us to other paths.
+fn record_path(key: &str, kind: &str, suffix: char) -> Option<String> {
+    let id = key
+        .strip_prefix('/')?
+        .strip_prefix(kind)?
+        .strip_prefix("/OL")?
+        .strip_suffix(suffix)?;
     (!id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
-        .then(|| format!("works/OL{id}W.json"))
+        .then(|| format!("{kind}/OL{id}{suffix}.json"))
 }
 
 #[cfg(test)]

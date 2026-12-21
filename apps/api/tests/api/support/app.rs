@@ -131,7 +131,7 @@ impl TestApp {
     }
 
     /// Replace how long one provider call may take (4 s by default, so it
-    /// usually loses to the 500 ms lookup deadline).
+    /// usually loses to the 500 ms test lookup deadline).
     pub fn with_provider_timeout(mut self, timeout: Duration) -> Self {
         self.config.provider_timeout = timeout;
         self.rebuild_lookup()
