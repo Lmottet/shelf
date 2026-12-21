@@ -40,6 +40,16 @@ describe('the language switcher', () => {
     expect(i18n.t('errors:network')).toBe('Can’t reach the server. Check your connection and try again.');
   });
 
+  it('with nothing saved, shows the browser’s language, French for any other', async () => {
+    server.use(signedOut());
+    const english = renderApp('/login', { languages: ['en-GB', 'en'] });
+    expect(await screen.findByRole('button', { name: 'Language: English' })).toBeInTheDocument();
+    english.unmount();
+
+    renderApp('/login', { languages: ['de-DE', 'de'] });
+    expect(await screen.findByRole('button', { name: 'Langue : Français' })).toBeInTheDocument();
+  });
+
   it('keeps the choice across reloads, over the browser’s language', async () => {
     server.use(signedOut());
     const first = renderApp('/login', { languages: ['en-US', 'en'] });
