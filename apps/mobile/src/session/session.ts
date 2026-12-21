@@ -34,9 +34,8 @@ export type SessionStatus = 'loading' | 'signedOut' | 'needsDisplayName' | 'sign
 export type SignInError = 'cancelled' | 'refused' | 'unavailable' | 'failed';
 
 /**
- * Why a display name was not saved: a 
-eason to show on the field (refused by the shared rules,
- * or 	aken by another User), or any other rror from the API, for the shared rrors messages.
+ * Why a display name was not saved: a `reason` to show on the field (refused by the shared rules,
+ * or `taken` by another User), or any other `error` from the API, for the shared `errors` messages.
  */
 export type DisplayNameRefusal = { reason: DisplayNameProblem | 'taken' } | { error: unknown };
 
@@ -63,7 +62,10 @@ export interface SessionState {
   signOut: () => Promise<void>;
   /** Re-reads `/me`; this is how a revoked Session is found out. Keeps what is shown when the API is unreachable. */
   revalidate: () => Promise<void>;
-  /** Resolves when the background revalidation started by `bootstrap` has finished. */
+  /**
+   * Resolves when the background revalidation started by `bootstrap` has finished. Test-only: the
+   * app never waits for it, but the harness needs it to assert what that revalidation did.
+   */
   settled: () => Promise<void>;
 }
 
@@ -159,26 +161,15 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
       const checked = validateDisplayName(input);
       if (!checked.ok) return { reason: checked.reason };
       const started = epoch;
-      // Like `loadMe`: a 401 ends the Session only if it is still the one that asked.
-      const unwrap = createUnwrap({
-        onUnauthorized: () => {
-          if (started === epoch) void endSession('sessionEnded');
-        },
-      });
       let me: Me;
       try {
-        me = await unwrap(updateMe({ display_name: checked.value }));
+        me = await unwrapFor(started)(updateMe({ display_name: checked.value }));
       } catch (error) {
         if (started !== epoch || (error instanceof ApiError && error.status === 401)) return undefined;
         return isDisplayNameTaken(error) ? { reason: 'taken' } : { error };
       }
       if (started !== epoch) return undefined;
-      await store.set(ME_KEY, JSON.stringify(me));
-      if (started !== epoch) {
-        // Signed out while the write was pending: remove what landed after its delete.
-        await store.delete(ME_KEY);
-        return undefined;
-      }
+      if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return undefined;
       queryClient.setQueryData(meKeys.detail(), me);
       void queryClient.invalidateQueries({ queryKey: meKeys.all });
       show(me);
@@ -202,8 +193,8 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
 
     let issued: string;
     try {
-      const body = picked.nonce ? { id_token: picked.idToken, nonce: picked.nonce } : { id_token: picked.idToken };
-      issued = (await unwrapQuiet(googleMobile(body))).token;
+      // No nonce: the free Google sign-in API cannot request one (infra/SETUP.md).
+      issued = (await unwrapQuiet(googleMobile({ id_token: picked.idToken }))).token;
     } catch (error) {
       // The legacy Google client reuses the last account without a picker: forget it so the User can choose another.
       await forgetGoogleAccount();
@@ -212,11 +203,7 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
     if (started !== epoch) return undefined;
 
     token = issued;
-    await store.set(TOKEN_KEY, issued);
-    if (started !== epoch) {
-      await store.delete(TOKEN_KEY);
-      return undefined;
-    }
+    if (!(await persist(started, TOKEN_KEY, issued))) return undefined;
     const result = await loadMe(started);
     if (result !== 'unreachable' || started !== epoch) return undefined;
     // Signed in to Shelf, but `/me` failed: give the Session back rather than keep a half sign-in.
@@ -229,26 +216,37 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
    * the Session that asked (`started`); anything else that fails is 'unreachable'.
    */
   async function loadMe(started: number): Promise<'ok' | 'ended' | 'unreachable'> {
-    const unwrap = createUnwrap({
-      onUnauthorized: () => {
-        if (started === epoch) void endSession('sessionEnded');
-      },
-    });
+    const unwrap = unwrapFor(started);
     try {
       const me = await queryClient.fetchQuery({ ...meQueryOptions((signal) => unwrap(fetchMe({ signal }))), staleTime: 0, retry: false });
       if (started !== epoch) return 'ended';
-      await store.set(ME_KEY, JSON.stringify(me));
-      if (started !== epoch) {
-        // Signed out while the write was pending: its delete may have run first, so remove what landed after it.
-        await store.delete(ME_KEY);
-        return 'ended';
-      }
+      if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return 'ended';
       show(me);
       return 'ok';
     } catch (error) {
       if (started !== epoch || (error instanceof ApiError && error.status === 401)) return 'ended';
       return 'unreachable';
     }
+  }
+
+  /** An `unwrap` whose 401 ends the Session only if it is still the one that asked (`started`). */
+  function unwrapFor(started: number) {
+    return createUnwrap({
+      onUnauthorized: () => {
+        if (started === epoch) void endSession('sessionEnded');
+      },
+    });
+  }
+
+  /**
+   * Stores `value` for the Session that asked (`started`). Returns false if that Session ended while
+   * the write was pending: its delete may have run first, so what landed after it is removed again.
+   */
+  async function persist(started: number, key: string, value: string): Promise<boolean> {
+    await store.set(key, value);
+    if (started === epoch) return true;
+    await store.delete(key);
+    return false;
   }
 
   function show(me: Me) {

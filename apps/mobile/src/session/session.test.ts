@@ -101,13 +101,6 @@ describe('sign-in', () => {
     expect(h.state().me?.google_name).toBe('Ada Lovelace');
   });
 
-  it('sends the nonce when Google gives one', async () => {
-    const h = harness({ google: fakeGoogle({ type: 'success', idToken: 'google-id-token', nonce: 'n-1' }) });
-    await h.state().signIn();
-
-    expect(h.calls[0]?.body).toEqual({ id_token: 'google-id-token', nonce: 'n-1' });
-  });
-
   it('shows "not invited" when the API refuses, without treating it as an ended Session', async () => {
     const h = harness();
     h.answers['POST /auth/google/mobile'] = () => problem(401, 'unauthenticated');

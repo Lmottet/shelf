@@ -7,7 +7,7 @@ export interface SecureStore {
 
 /** What the Google account picker gave back. */
 export type GoogleSignInResult =
-  | { type: 'success'; idToken: string; nonce?: string }
+  | { type: 'success'; idToken: string }
   | { type: 'cancelled' }
   /** `unavailable`: Google could not be reached (no Play services, no network); `failed`: anything else. */
   | { type: 'error'; reason: 'unavailable' | 'failed' };
