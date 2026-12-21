@@ -27,3 +27,10 @@ rustc-ice-*.txt
 .env
 node_modules
 .scratch/
+
+# Android signing material (ADR 0003, infra/BACKUPS.md): never committed, not even encrypted
+*.jks
+*.keystore
+credentials.json
+credentials/
+*.age

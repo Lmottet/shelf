@@ -49,8 +49,22 @@ Until this is done, put any non-empty placeholder in the four Google variables: 
 
 The mobile apps will later need their own Android and iOS clients in the same project. Their ID tokens must still be requested with the web client ID as server client ID (see the spike outcome at the end of this file).
 
+### Google Cloud: production Android client (mobile release)
+Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in the project names that package and the SHA-1 of the key that signs it, which is the EAS release keystore. Do this once EAS holds that keystore (after the first production build, `apps/mobile/README.md`, "Releases"):
+
+1. Read the SHA-1: in `apps/mobile`, run `eas credentials -p android` and pick the **production** profile. It lists the keystore with its **SHA1 Fingerprint**. (Not the debug keystore's: that one belongs to the development client.)
+2. Google Cloud console, same project > **Google Auth Platform** > **Clients** > Create client > **Android**:
+   - Name: `shelf-android-production`.
+   - Package name: `dev.lmottet.shelf`.
+   - SHA-1 certificate fingerprint: the value from step 1.
+3. Nothing to copy out: the app never sends this client's ID. It asks for its ID token with the **web** client ID (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `apps/mobile/eas.json`, the API's `GOOGLE_MOBILE_AUD`), and Google checks package plus SHA-1 against this client.
+4. Install the production APK and sign in. A `DEVELOPER_ERROR` from Google sign-in means the package or SHA-1 does not match.
+
+If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new SHA-1 to this client.
+
 ### Domain and uptime
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
+- Then move the mobile app to it: `EXPO_PUBLIC_API_URL` in the production profile of `apps/mobile/eas.json`, shipped as an over-the-air update (`apps/mobile/README.md`, "Releases"). Keep the `onrender.com` address working until installed apps have taken the update.
 - Uptime ping on `https://api.<your-domain>/healthz` every 5 minutes (keeps the free instance warm).
 
 ## Rollback
