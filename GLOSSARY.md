@@ -139,3 +139,15 @@ _Avoid_: Canned response
 **Birthday**:
 A day and month with a text the bot posts that day in the Guilds it is limited to. Written by an Admin and tied to no User or Discord identity.
 _Avoid_: Anniversary, birthday wish
+
+**Timed post**:
+A Birthday or a random Song that the bot posts on its own, at a set time, in a Guild's post channel. Unlike a Reaction, it answers no message.
+_Avoid_: Scheduled message, announcement
+
+**Discord link**:
+The pairing of one Discord identity with one User, so the bot knows whose Library a Library command is about. One-to-one in both directions. Made by the User on the web, ended by the User, and gone when the User is removed.
+_Avoid_: Connection, Discord account (the thing linked is an identity, not an account), integration
+
+**Link request**:
+A `/link` that has been asked for and not yet confirmed. Carries a one-time web address that lives ten minutes and works once; a newer one from the same Discord person replaces it.
+_Avoid_: Link token, pairing code
