@@ -7,7 +7,14 @@ Vocabulary: `GLOSSARY.md`. Decisions: GitHub issue #1 (spec) and its sub-issues.
 - `apps/api/` Rust crate `shelf-api` (axum, lib + `server` bin). `apps/web/` Vite SPA `@shelf/web` for Users and Admins (see "Web app"). `apps/mobile/` Expo app `@shelf/mobile` (see "Mobile app").
 - `packages/contract/` TS contract package `@shelf/contract`; `xtask/` repo automation (`cargo xtask contract`).
 - `packages/shared/` `@shelf/shared`, platform-neutral TS for web and mobile (see `docs/adr/0002-one-web-app-and-shared-package.md`).
-- `infra/` Render Blueprint, `SETUP.md`, runbooks. `.github/workflows/` CI.
+- `infra/` `SETUP.md`, runbooks, backups; the Render Blueprint is `render.yaml` at the root. `.github/workflows/` CI.
+- Root TypeScript tooling: `tsconfig.base.json` (strictness every package extends), `eslint.rules.mjs` (rule settings every ESLint config spreads), `scripts/tsc.mjs` (runs TS 6 or TS 7 explicitly), `.prettierrc.mjs`.
+
+## TypeScript workspace
+
+- From the root: `pnpm check` (formatting, lint, type-check, tests in every package), or `pnpm format`, `lint`, `typecheck`, `test` alone. CI runs `pnpm format:check`, so JSON, Markdown, YAML and CSS are formatted too.
+- A library used by more than one package takes its version from the `catalog:` in `pnpm-workspace.yaml` (`"zod": "catalog:"`), so the apps never drift. Expo-pinned packages (react, react-native, expo-*) and ESLint stay per package: Expo decides mobile's.
+- Two TypeScripts: `@typescript/native` is TS 7 (type-checks), `typescript` is TS 6 (typescript-eslint, and mobile's compiler since Expo supports 6). Call them through `node ../../scripts/tsc.mjs <package>`, never bare `tsc` where both are installed.
 
 ## API modules
 
@@ -25,24 +32,24 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 
 ## Contract
 
-Added with the contract-pipeline ticket: never hand-edit generated files; regenerate with `cargo xtask contract` and commit `openapi.json` and the generated TS together with any handler or type change.
-
 - Never hand-edit generated files (`openapi.json`, `packages/contract/src/generated/`). The hand-written ky glue is `packages/contract/src/ky-mutator.ts`.
 - Any handler or type change that affects the API: run `cargo xtask contract` (needs pnpm; `pnpm install` once) and commit `openapi.json` and the generated TS together with the change. CI regenerates and fails on a diff.
 - Every handler carries one `#[utoipa::path]` and is registered in `router::routes`; every operation has a doc comment (description), a description on every response, and an explicit `Problem` `$ref` (`application/problem+json`) for errors. `tests/api/contract.rs` enforces this.
 - Wire rules: UUID v7 string ids, RFC 3339 UTC timestamps, no JSON number above 2^53, errors are `Problem` bodies with a stable `code` and `request_id`.
 - Generated functions return `{ data, status, headers }` for every response, including errors: check `status` before using `data`.
+- A handler whose name says little on its own (`get`, `list`, `add`) sets `operation_id` to a name that does (`get_edition`, `list_invitations`, `add_library_item`): it becomes the generated function's name, and every app imports from one flat module.
+- The contract waits 90 s for an answer by default, since the API host sleeps when idle and takes about a minute to wake.
 - The spec is built with no DB or network (`emit-spec` bin) and is not served in production.
 
 ## Mobile app
 
 `apps/mobile/` is an Expo app (SDK 58, React Native, expo-router), Android only for now. Toolchain and local builds: `apps/mobile/README.md`.
 
-- Folders: `app/` routes only (thin files re-exporting screens); `src/api/` the one API connection (`connectApi`, `unwrap`, `attachSession` for the Session); `src/session/` the Session store (`session.ts`, tested through `session.test.ts` with fake Google, `fetch` and secure store) and its real adapters; `src/config/` build variants and startup env validation; `src/features/<feature>/` screens plus their `strings.ts`; `src/components/ui/` react-native-reusables copies (owned, edit freely); `src/i18n/` i18next setup; `src/lib/` app-wide singletons and helpers (`query-client`, `cn`); `src/test/` test fakes (Google, secure store, `deferred`); `scripts/` Node build scripts (typed-routes generation, production update publishing, with their tests); `src/global.css` Uniwind with the shared tokens.
+- Folders: `app/` routes only (thin files re-exporting screens); `src/api/` the one API connection (`connectApi`, `unwrap`, and `connection`, the shared `createApiConnection` the Session attaches to); `src/session/` the Session store (`session.ts`, tested through `session.test.ts` with fake Google, `fetch` and secure store), its real adapters, and the functions screens call (`signIn`, `signOut`, `chooseDisplayName`, `bootstrap`); the Session is Me's one owner on mobile; `src/config/` build variants and startup env validation; `src/features/<feature>/` screens plus their `strings.ts`; `src/components/ui/` react-native-reusables copies (owned, edit freely); `src/components/` the app's own shared pieces (`Screen`); `src/i18n/` i18next setup; `src/lib/` app-wide singletons and helpers (`query-client`, `cn`); `src/test/` test fakes (Google, secure store, `deferred`); `scripts/` Node build scripts (typed-routes generation, production update publishing, with their tests); `src/global.css` Uniwind with the shared tokens.
 - Commands: `pnpm --filter @shelf/mobile <script>` with `start`, `android`, `typecheck`, `lint`, `test`, `run doctor` (`run`: bare `doctor` is pnpm's own).
 - Call the API only through `@shelf/contract`'s generated functions wrapped in `unwrap` from `@/api`; errors are `@shelf/shared`'s `ApiError`. Shared logic (query keys, validation, error messages) comes from `@shelf/shared`; no app copies. A key only this app uses (e.g. `healthz`) may stay local until the web app needs it too.
-- No silent re-authentication: any 401 on an authenticated call ends the Session (token, query cache and cached Me cleared, sign-in with "session ended"), and nothing signs the User back in without the picker, so a revoked Session stays revoked. Only the sign-in exchange and logout use their own `createUnwrap`, because their 401 means something else.
-- Every string goes in both `en` and `fr` with identical keys (a test checks); use `GLOSSARY.md` terms in copy. Shared `domain`/`errors` namespaces come from `@shelf/shared`.
+- No silent re-authentication: any 401 on an authenticated call ends the Session (token, query cache and cached Me cleared, sign-in with "session ended"), and nothing signs the User back in without the picker, so a revoked Session stays revoked. Only the sign-in exchange and logout use the connection's `unwrapQuiet`, because their 401 means something else.
+- Every string goes in both `fr` and `en` with identical keys: French is the reference (`en` `satisfies TranslationsOf<typeof fr>`, and a test checks); use `GLOSSARY.md` terms in copy. Shared `domain`/`errors` namespaces come from `@shelf/shared`. English is the fallback on mobile, French on the web, on purpose.
 - TypeScript is pinned to 6.0.x, the version Expo supports; do not align it with the contract's TS 7. Expo SDK packages are pinned to the versions `expo install --check` expects.
 - `android/` and `ios/` are generated (`expo prebuild`) and gitignored; native config lives in `app.config.ts`.
 
@@ -65,16 +72,16 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 
 `apps/web` (`@shelf/web`) is one Vite SPA for Users and Admins: React 19, TanStack Router (file routes) and Query, Tailwind v4 + shadcn/ui, i18next. `packages/shared` (`@shelf/shared`) is the platform-neutral TS both apps import (ADRs 0001, 0002).
 
-- `apps/web/src`: `routes/` TanStack file routes (`routeTree.gen.ts` is generated by the Vite plugin; commit it, never edit it). `features/<feature>/` screens and their parts. `components/ui/` shadcn components. `components/` app frame and app-level pieces (`CenteredPage`, `ErrorAlert`, `LanguageSwitcher`, `frame/`). `lib/` configured singletons and factories: `env` (zod-checked `VITE_API_URL`), `api` (contract client + `unwrap`), `query-client`, `i18n`, `router`. `locales/` the app's `common` strings. `test/` the harness.
-- `packages/shared/src`: `api-error` (`ApiError`, `createUnwrap`), `queries` (keys, query options), `me` (display-name rule, `nameToShow`, `isAdmin`), `isbn`, `i18n` + `locales/` (`domain`, `errors` namespaces), `tokens.css`.
-- Commands, from the repo root: `pnpm install` once; `pnpm --filter @shelf/web dev` (port 5173; needs `apps/web/.env.local`, see `.env.example`), `lint`, `typecheck` (TS 7), `test`, `build`. Shared: the same plus `typecheck:ts6` (Expo's TS). `typescript` is TS 6 only for typescript-eslint; `scripts/tsc.mjs` picks the compiler, never call bare `tsc`.
+- `apps/web/src`: `routes/` TanStack file routes (`routeTree.gen.ts` is generated by the Vite plugin; commit it, never edit it). `features/<feature>/` screens and their parts. `components/ui/` shadcn components. `components/` app frame and app-level pieces (`CenteredPage`, `ErrorAlert`, `LanguageSwitcher`, `frame/`). `lib/` configured singletons and factories: `env` (zod-checked `VITE_API_URL`), `api` (the connection + `unwrap`), `session` (the Session: `meQuery`, the signed-in guard, what a 401 and sign-out do), `return-path`, `query-client`, `i18n`, `router`, `cn`. `strings.ts` next to each feature (and `components/strings.ts` for the frame) holds its i18next namespace. `test/` the harness.
+- `packages/shared/src`: `api-error` (`ApiError`, `createUnwrap`), `api-connection` (`createApiConnection`, `isUnauthorized`, the shared query retry policy `queryDefaults`), `queries` (keys, query options), `me` (display-name rule and refusal, `nameToShow`, `isAdmin`), `isbn`, `i18n` + `locales/` (`domain`, `errors` namespaces, `languages`, `TranslationsOf`), `tokens.css`. Shared source imports only types from the contract (`@shelf/contract/model`); calling the API is the apps' job.
+- Commands, from the repo root: `pnpm install` once; `pnpm --filter @shelf/web dev` (port 5173; needs `apps/web/.env.local`, see `.env.example`), `lint`, `typecheck` (TS 7), `test`, `build`. Shared: the same plus `typecheck:ts6` (Expo's TS). See "TypeScript workspace" for the two compilers.
 
 ### Rules
 
 - Data access only through the contract's generated functions wrapped in `unwrap` from `lib/api.ts`, and query keys/options from `@shelf/shared`. No raw `fetch`/`ky`, no dev proxy.
 - `@shelf/shared` imports no DOM, Vite, React or React Native code (lint and tsconfig enforce it); platform behaviour is injected by the app (e.g. `onUnauthorized`).
 - `tokens.css` holds plain CSS variables only. The Tailwind `@theme inline` mapping lives in `apps/web/src/index.css`. Dark mode is the `.dark` class, following `prefers-color-scheme`.
-- Every string is translated in `fr` and `en` (identical keys; `en` `satisfies` the French shape). Domain terms and API error messages come from the shared `domain`/`errors` namespaces. French is the fallback.
+- Every string is translated in `fr` and `en`, in the feature's own `strings.ts` (identical keys; `en` `satisfies TranslationsOf<typeof fr>`). Domain terms and API error messages come from the shared `domain`/`errors` namespaces. French is the fallback.
 - shadcn components are added with `pnpm dlx shadcn@latest add <name>` from `apps/web` (never `init`: it would overwrite the tokens) and then owned and edited in place.
 - Copy uses GLOSSARY terms (User, Library, Library Item, Reading status...).
 - Tests drive the app's HTTP boundary: `renderApp(path, { languages })` (`src/test/render-app.tsx`) renders the real router, query client and i18n; MSW plays the API with contract-typed builders (`src/test/api.ts`: `apiUrl`, `aMe`, `aProblem`, `meHandler`). Unhandled requests fail. Assert what a User sees and `router.state.location`; no snapshots, no mocking of app modules.

@@ -1,3 +1,20 @@
+import type { TranslationsOf } from '@shelf/shared';
+
+/** The home screen (namespace `home`). French is the reference: `en` has exactly its keys. */
+export const fr = {
+  title: 'Shelf',
+  signedInAs: 'Connecté en tant que {{name}}',
+  signOut: 'Se déconnecter',
+  api: {
+    title: 'API',
+    checking: "Vérification de l'API…",
+    reachable: 'API accessible',
+    unreachable: 'API inaccessible',
+    build: 'Version {{sha}}',
+    retry: 'Vérifier à nouveau',
+  },
+} as const;
+
 export const en = {
   title: 'Shelf',
   signedInAs: 'Signed in as {{name}}',
@@ -10,18 +27,4 @@ export const en = {
     build: 'Build {{sha}}',
     retry: 'Check again',
   },
-};
-
-export const fr: typeof en = {
-  title: 'Shelf',
-  signedInAs: 'Connecté en tant que {{name}}',
-  signOut: 'Se déconnecter',
-  api: {
-    title: 'API',
-    checking: "Vérification de l'API…",
-    reachable: 'API accessible',
-    unreachable: 'API inaccessible',
-    build: 'Version {{sha}}',
-    retry: 'Vérifier à nouveau',
-  },
-};
+} as const satisfies TranslationsOf<typeof fr>;

@@ -12,7 +12,7 @@ import { connectApi } from '@/api';
 import { env } from '@/config';
 import { useDeviceLanguage } from '@/i18n';
 import { queryClient } from '@/lib/query-client';
-import { session, useSession } from '@/session';
+import { bootstrap, useSession } from '@/session';
 
 connectApi(env.apiUrl);
 
@@ -21,7 +21,7 @@ export default function RootLayout() {
   const status = useSession((s) => s.status);
 
   useEffect(() => {
-    void session.getState().bootstrap();
+    void bootstrap();
   }, []);
 
   // The stored Session is read once at launch; until then there is nothing to show.

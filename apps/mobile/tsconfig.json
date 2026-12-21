@@ -1,11 +1,12 @@
 {
-  "extends": "expo/tsconfig.base",
+  "extends": ["expo/tsconfig.base", "../../tsconfig.base.json"],
   "compilerOptions": {
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
     // app.config.ts imports src/config/env.ts with its extension: Node loads it by stripping types.
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    // Expo inlines EXPO_PUBLIC_* only when read as `process.env.EXPO_PUBLIC_X`; the bracket form
+    // this flag asks for would silently stay undefined in the bundle.
+    "noPropertyAccessFromIndexSignature": false,
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],

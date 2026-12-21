@@ -36,9 +36,10 @@ plugin only sets up Firebase or the iOS URL scheme, neither used here.
   the next launch tries again. It is no longer sent, though: signing in from that screen starts a
   fresh Session.
 
-`createSession` sets module-global state: it attaches its token and 401 handler to the one API
-connection (`attachSession` in `src/api`), so the last Session created wins. The app creates one;
-tests create one per harness, after `connectApi`.
+`createSession` takes the API connection (`connection` in `src/api`) and attaches its token and
+401 handler to it, so the last Session created wins. The app creates one; tests create one per
+harness, after `connectApi`. The Session is Me's one owner on this app: screens read `me` from
+`useSession`, never from the query cache.
 
 ## Android toolchain (Windows)
 

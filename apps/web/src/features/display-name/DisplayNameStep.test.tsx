@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { getMeUrl, getUpdateMeUrl, type Me, type Problem, type UpdateMe } from '@shelf/contract';
+import { getGetMeUrl, getUpdateMeUrl, type Me, type Problem, type UpdateMe } from '@shelf/contract';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
@@ -23,7 +23,7 @@ function apiWithUser(user: Me, refuse?: () => Problem) {
     state.user = { ...state.user, display_name: body.display_name };
     return HttpResponse.json(state.user);
   };
-  const meUrl = apiUrl(getMeUrl());
+  const meUrl = apiUrl(getGetMeUrl());
   const updateMeUrl = apiUrl(getUpdateMeUrl());
   server.use(
     http.get(meUrl, () => HttpResponse.json(state.user)),

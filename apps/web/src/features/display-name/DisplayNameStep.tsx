@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { updateMe } from '@shelf/contract';
-import { displayNameMessageKey, errorMessageKey, isDisplayNameTaken, meKeys, validateDisplayName } from '@shelf/shared';
+import { displayNameRefusal, displayNameRefusalMessageKey, meKeys, validateDisplayName } from '@shelf/shared';
 
 import { CenteredPage } from '@/components/CenteredPage';
 import { ErrorAlert } from '@/components/ErrorAlert';
@@ -22,17 +22,17 @@ interface Values {
 }
 
 /** A field error holds the message's key, translated when shown. */
-type MessageKey = ReturnType<typeof displayNameMessageKey>;
+type MessageKey = ReturnType<typeof displayNameRefusalMessageKey>;
 
 /** The shared rule, as a form rule: true, or the key of what is wrong. */
 function checkDisplayName(value: string): true | MessageKey {
   const check = validateDisplayName(value);
-  return check.ok || displayNameMessageKey(check.reason);
+  return check.ok || displayNameRefusalMessageKey({ reason: check.reason });
 }
 
 /** The step a User goes through once, before anything else: choosing the name other Users see. */
 export function DisplayNameStep() {
-  const { t } = useTranslation(['common', 'errors']);
+  const { t } = useTranslation(['displayName', 'errors']);
   const { me } = route.useRouteContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -46,7 +46,8 @@ export function DisplayNameStep() {
       await navigate({ href: takeReturnPath() ?? '/', replace: true });
     },
     onError: (error) => {
-      if (isDisplayNameTaken(error)) form.setError('displayName', { message: displayNameMessageKey('taken') }, { shouldFocus: true });
+      const refusal = displayNameRefusal(error);
+      if ('reason' in refusal) form.setError('displayName', { message: displayNameRefusalMessageKey(refusal) }, { shouldFocus: true });
     },
   });
 
@@ -56,13 +57,15 @@ export function DisplayNameStep() {
     if (check.ok) save.mutate(check.value);
   });
 
-  const failure = save.error === null || isDisplayNameTaken(save.error) ? undefined : save.error;
+  // A refusal with a reason shows on the field; anything else, above the button.
+  const refusal = save.error === null ? undefined : displayNameRefusal(save.error);
+  const failure = refusal === undefined || 'reason' in refusal ? undefined : refusal;
 
   return (
     <CenteredPage>
       <div className='flex flex-col gap-2'>
-        <h1 className='text-2xl font-semibold'>{t('displayName.title')}</h1>
-        <p className='text-muted-foreground'>{t('displayName.intro')}</p>
+        <h1 className='text-2xl font-semibold'>{t('title')}</h1>
+        <p className='text-muted-foreground'>{t('intro')}</p>
       </div>
       <Form {...form}>
         <form noValidate className='flex flex-col gap-4' onSubmit={(event) => void submit(event)}>
@@ -72,7 +75,7 @@ export function DisplayNameStep() {
             rules={{ validate: checkDisplayName }}
             render={({ field, fieldState }) => (
               <FormItem>
-                <FormLabel>{t('displayName.label')}</FormLabel>
+                <FormLabel>{t('label')}</FormLabel>
                 <FormControl>
                   <Input autoComplete='nickname' autoFocus {...field} />
                 </FormControl>
@@ -80,9 +83,9 @@ export function DisplayNameStep() {
               </FormItem>
             )}
           />
-          {failure === undefined ? null : <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert>}
+          {failure === undefined ? null : <ErrorAlert>{t(displayNameRefusalMessageKey(failure))}</ErrorAlert>}
           <Button type='submit' size='lg' disabled={save.isPending}>
-            {t('displayName.submit')}
+            {t('submit')}
           </Button>
         </form>
       </Form>

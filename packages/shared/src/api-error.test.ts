@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { Me, meResponse, Problem, updateMeResponse } from '@shelf/contract';
+import type { getMeResponse, Me, Problem, updateMeResponse } from '@shelf/contract';
 
 import { ApiError, createUnwrap } from './index';
 
@@ -30,7 +30,7 @@ async function thrownBy(promise: Promise<unknown>): Promise<unknown> {
 describe('unwrap', () => {
   it('returns the data of a successful response', async () => {
     const unwrap = createUnwrap({ onUnauthorized: ignore });
-    const call: Promise<meResponse> = Promise.resolve({ status: 200, data: me, headers: new Headers() });
+    const call: Promise<getMeResponse> = Promise.resolve({ status: 200, data: me, headers: new Headers() });
 
     expectTypeOf(unwrap(call)).resolves.toEqualTypeOf<Me>();
     await expect(unwrap(call)).resolves.toEqual(me);
@@ -60,7 +60,7 @@ describe('unwrap', () => {
         reported.push(error);
       },
     });
-    const call: Promise<meResponse> = Promise.resolve({ status: 401, data: problem(401, 'unauthenticated'), headers: new Headers() });
+    const call: Promise<getMeResponse> = Promise.resolve({ status: 401, data: problem(401, 'unauthenticated'), headers: new Headers() });
 
     const error = await thrownBy(unwrap(call));
 
@@ -86,7 +86,7 @@ describe('unwrap', () => {
     const unwrap = createUnwrap({ onUnauthorized: ignore });
     // What Render's edge sends while the API is waking up; the contract mutator hands it over as text.
     const html = '<html><body>502 Bad Gateway</body></html>';
-    const call = Promise.resolve({ status: 502, data: html, headers: new Headers() }) as unknown as Promise<meResponse>;
+    const call = Promise.resolve({ status: 502, data: html, headers: new Headers() }) as unknown as Promise<getMeResponse>;
 
     const error = await thrownBy(unwrap(call));
 

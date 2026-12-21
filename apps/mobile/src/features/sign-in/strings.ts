@@ -1,3 +1,21 @@
+import type { TranslationsOf } from '@shelf/shared';
+
+/** The sign-in screen (namespace `signIn`). French is the reference: `en` has exactly its keys. */
+export const fr = {
+  title: 'Shelf',
+  tagline: 'Votre Bibliothèque, sur votre téléphone.',
+  signIn: 'Se connecter avec Google',
+  signingIn: 'Connexion…',
+  error: {
+    refused: 'Ce compte Google n’a pas d’Invitation à Shelf. Demandez à un Administrateur de l’inviter, ou choisissez un autre compte.',
+    unavailable: 'Google ou Shelf est injoignable pour le moment. Réessayez plus tard.',
+    failed: 'La connexion n’a pas abouti. Veuillez réessayer.',
+  },
+  notice: {
+    sessionEnded: 'Votre Session a pris fin. Reconnectez-vous pour continuer.',
+  },
+} as const;
+
 export const en = {
   title: 'Shelf',
   tagline: 'Your Library, on your phone.',
@@ -11,19 +29,4 @@ export const en = {
   notice: {
     sessionEnded: 'Your Session has ended. Sign in again to continue.',
   },
-};
-
-export const fr: typeof en = {
-  title: 'Shelf',
-  tagline: 'Votre Bibliothèque, sur votre téléphone.',
-  signIn: 'Se connecter avec Google',
-  signingIn: 'Connexion…',
-  error: {
-    refused: 'Ce compte Google n’a pas d’Invitation à Shelf. Demandez à un Administrateur de l’inviter, ou choisissez un autre compte.',
-    unavailable: 'Google ou Shelf est injoignable pour le moment. Réessayez plus tard.',
-    failed: 'La connexion n’a pas abouti. Veuillez réessayer.',
-  },
-  notice: {
-    sessionEnded: 'Votre Session a pris fin. Reconnectez-vous pour continuer.',
-  },
-};
+} as const satisfies TranslationsOf<typeof fr>;

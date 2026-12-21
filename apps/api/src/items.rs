@@ -219,6 +219,7 @@ pub struct AddItem {
 /// Another User's manual Edition is a 404.
 #[utoipa::path(
     post,
+    operation_id = "add_library_item",
     path = "/me/library/items",
     tag = "items",
     request_body = AddItem,
@@ -268,6 +269,7 @@ pub async fn add(
 /// Oldest first, with your private notes, which no one else ever receives.
 #[utoipa::path(
     get,
+    operation_id = "list_library_items",
     path = "/me/library/items",
     tag = "items",
     responses(
@@ -306,6 +308,7 @@ pub struct UpdateItem {
 /// private notes. Another User's item is a 404.
 #[utoipa::path(
     patch,
+    operation_id = "update_library_item",
     path = "/me/library/items/{id}",
     tag = "items",
     params(("id" = Uuid, Path, description = "Library Item id")),
@@ -368,6 +371,7 @@ pub async fn update(
 /// The Edition itself stays in the catalogue. Another User's item is a 404.
 #[utoipa::path(
     delete,
+    operation_id = "remove_library_item",
     path = "/me/library/items/{id}",
     tag = "items",
     params(("id" = Uuid, Path, description = "Library Item id")),

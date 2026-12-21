@@ -1,4 +1,4 @@
-import type { Me } from '@shelf/contract';
+import type { Me } from '@shelf/contract/model';
 
 import { ApiError } from './api-error';
 
@@ -42,6 +42,17 @@ export function validateDisplayName(input: string): DisplayNameCheck {
  */
 export function isDisplayNameTaken(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409 && error.code === 'conflict';
+}
+
+/**
+ * Why a display name was not saved: a `reason` to show on the field (refused by
+ * {@link validateDisplayName}, or `taken` by another User), or any other `error` from the API.
+ */
+export type DisplayNameRefusal = { reason: DisplayNameProblem | 'taken' } | { error: unknown };
+
+/** What an error from `PATCH /me` means for the display-name step. */
+export function displayNameRefusal(error: unknown): DisplayNameRefusal {
+  return isDisplayNameTaken(error) ? { reason: 'taken' } : { error };
 }
 
 /** A User who has not picked a display name yet must do so before using the app. */

@@ -1,4 +1,5 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "target": "ES2023",
     // No DOM lib: this package runs on web and React Native, so a DOM type must fail the build
@@ -8,17 +9,6 @@
     "moduleResolution": "bundler",
     "noEmit": true,
     "types": [],
-
-    "verbatimModuleSyntax": true,
-    "isolatedModules": true,
-
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noPropertyAccessFromIndexSignature": true,
-    "noImplicitOverride": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    "forceConsistentCasingInFileNames": true,
     // Dependencies' .d.ts files (ky, query-core, zod, vitest) name DOM types this package has no
     // lib for. Skipping their checks leaves this package's own source, and @shelf/contract's
     // (.ts, not .d.ts), fully checked.

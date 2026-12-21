@@ -32,8 +32,8 @@ A restore **into Neon** is the disaster path: create a new Neon branch or projec
 
 Rehearse again after large schema changes. Record each rehearsal:
 
-| Date | Backup restored | Result |
-|---|---|---|
+| Date       | Backup restored                                                                 | Result                                                                                                                                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-20 | `shelf-2026-12-20.dump.age` (workflow run, 44 KB encrypted, 42,691 bytes plain) | Decrypted with the private key, restored into an empty local Postgres 18.7 with `pg_restore --exit-on-error`: no errors, 14 public tables, 9 migrations recorded (last `20261221200000`), `citext` present. Production had 0 Users and 0 items at that point, so this proves the pipeline, not data volume. |
 
 ## Android release keystore (once, human)
@@ -55,9 +55,9 @@ rm -r credentials.json credentials
 
 Store `shelf-android-keystore.tar.gz.age` offline (a USB drive kept apart from the computer, and an attachment in the password manager). Never commit it, encrypted or not: `.gitignore` refuses `*.jks`, `*.keystore`, `credentials.json`, `credentials/` and `*.age`. Write the date here when done:
 
-| Date | Keystore SHA-1 (from `eas credentials`) | Copies |
-|---|---|---|
-| not done | | |
+| Date     | Keystore SHA-1 (from `eas credentials`) | Copies |
+| -------- | --------------------------------------- | ------ |
+| not done |                                         |        |
 
 If EAS ever loses the key, decrypt the archive in `apps/mobile` and use `eas credentials -p android` > production > credentials.json > "Upload credentials from credentials.json to EAS". Never let EAS generate a new keystore for `dev.lmottet.shelf`: every installed APK would refuse the next update.
 

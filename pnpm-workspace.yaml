@@ -1,6 +1,32 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# One version for every library more than one package uses: `"name": "catalog:"` in package.json.
+# Left out on purpose: react, react-dom, @types/react and eslint, which Expo pins on mobile
+# (react 19.3.0, eslint 9 for eslint-config-expo) while web moves freely.
+catalog:
+  "@eslint/js": 10.0.1
+  "@tanstack/eslint-plugin-query": 5.108.9
+  "@tanstack/query-core": 5.108.9
+  "@tanstack/react-query": 5.108.9
+  "@typescript/native": npm:typescript@7.1.2
+  class-variance-authority: 0.7.1
+  clsx: 2.1.1
+  eslint-config-prettier: 10.2.0
+  eslint-plugin-prettier: 5.5.7
+  eslint-plugin-sonarjs: 4.2.3
+  eslint-plugin-unicorn: 81.0.2
+  i18next: 27.2.15
+  react-i18next: 18.0.4
+  tailwind-merge: 3.7.3
+  tailwindcss: 4.3.5
+  # TS 6 is the version Expo supports and the one typescript-eslint loads; TS 7 is @typescript/native.
+  typescript: 6.0.3
+  typescript-eslint: 8.76.0
+  vitest: 5.1.2
+  zod: 4.6.7
+
 # pnpm refuses install scripts it has no answer for. esbuild's only swaps in a
 # faster launcher; it works without it.
 allowBuilds:

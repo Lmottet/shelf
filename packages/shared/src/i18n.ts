@@ -1,9 +1,9 @@
-import type { Format, ReadingStatus } from '@shelf/contract';
+import type { Format, ReadingStatus } from '@shelf/contract/model';
 
 import { ApiError } from './api-error';
 import { en } from './locales/en';
 import { fr } from './locales/fr';
-import type { DisplayNameProblem } from './me';
+import type { DisplayNameRefusal } from './me';
 
 /**
  * The shared i18next resources, by language then namespace. Each app adds them to its own
@@ -11,6 +11,12 @@ import type { DisplayNameProblem } from './me';
  */
 export const resources = { fr, en } as const;
 export type Language = keyof typeof resources;
+/** Every language the apps speak, French first: it is the reference every other language matches. */
+export const languages = ['fr', 'en'] as const satisfies readonly Language[];
+
+export function isLanguage(value: unknown): value is Language {
+  return languages.includes(value as Language);
+}
 export const sharedNamespaces = ['domain', 'errors'] as const;
 
 export function readingStatusLabelKey(status: ReadingStatus) {
@@ -36,7 +42,7 @@ export function errorMessageKey(error: unknown): `errors:${ErrorCode}` {
   return code !== undefined && Object.hasOwn(codeMessages, code) ? `errors:${code as ErrorCode}` : 'errors:generic';
 }
 
-/** The message for a display name refused by {@link validateDisplayName}, or taken (see {@link isDisplayNameTaken}). */
-export function displayNameMessageKey(problem: DisplayNameProblem | 'taken') {
-  return `errors:displayName.${problem}` as const;
+/** The message for a {@link DisplayNameRefusal}: its own for a refused or taken name, else the API error's. */
+export function displayNameRefusalMessageKey(refusal: DisplayNameRefusal) {
+  return 'reason' in refusal ? (`errors:displayName.${refusal.reason}` as const) : errorMessageKey(refusal.error);
 }

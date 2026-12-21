@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { session, useSession } from '@/session';
+import { signIn, useSession } from '@/session';
 
 /** Google sign-in. A cancelled picker shows nothing: cancelling is harmless. */
 export function SignInScreen() {
@@ -27,7 +27,7 @@ export function SignInScreen() {
           {t(`error.${error}`)}
         </Text>
       )}
-      <Button size='lg' disabled={signingIn} onPress={() => void session.getState().signIn()}>
+      <Button size='lg' disabled={signingIn} onPress={() => void signIn()}>
         <Text>{signingIn ? t('signingIn') : t('signIn')}</Text>
       </Button>
     </Screen>

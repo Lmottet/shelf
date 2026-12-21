@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/query-core';
 
 import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { Me } from '@shelf/contract';
+import type { Me } from '@shelf/contract/model';
 
 import { meKeys, meQueryOptions } from './index';
 
