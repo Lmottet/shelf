@@ -5,7 +5,7 @@ A site where invited people catalogue the books they own in a personal library, 
 ## People
 
 **User**:
-A person who has signed in with Google after being invited. Every User has exactly one Library.
+A person who has signed in with Google after being invited. Every User has exactly one Library. Has a language (French or English) used for the apps and everything Shelf sends them.
 _Avoid_: Account, member, customer
 
 **Admin**:
@@ -73,6 +73,14 @@ _Avoid_: Event, session, club
 **Answer**:
 A User's reply to a Meeting: going or not going. A User with no Answer has not replied. An Admin can set or change anyone's Answer.
 _Avoid_: RSVP, attendance, registration
+
+**Answer request**:
+A notification asking a User who has not answered a Meeting yet whether they are going. Sent a few times as the Meeting approaches.
+_Avoid_: Nudge, RSVP reminder
+
+**Reminder**:
+A notification the evening before a Meeting, sent to the Users going.
+_Avoid_: Alert
 
 ## Blog
 
