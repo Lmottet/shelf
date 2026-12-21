@@ -11,7 +11,8 @@
     "lint:fix": "expo lint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "doctor": "expo-doctor"
+    "doctor": "expo-doctor",
+    "update:production": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/publish-update.mjs"
   },
   "dependencies": {
     "@react-native-google-signin/google-signin": "17.0.0",
@@ -32,6 +33,7 @@
     "expo-splash-screen": "58.0.15",
     "expo-status-bar": "58.0.6",
     "expo-system-ui": "58.0.7",
+    "expo-updates": "58.0.24",
     "i18next": "27.2.11",
     "react": "19.3.0",
     "react-dom": "19.3.0",

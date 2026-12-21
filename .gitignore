@@ -27,3 +27,12 @@ rustc-ice-*.txt
 .env
 node_modules
 .scratch/
+
+# Android signing material and release builds (ADR 0003, infra/BACKUPS.md): never committed
+*.jks
+*.keystore
+credentials.json
+credentials/
+*.age
+*.apk
+*.aab
