@@ -1,0 +1,162 @@
+import { screen, waitFor } from '@testing-library/react';
+import { delay, http } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import { getMeUrl } from '@shelf/contract';
+
+import { aMe, apiUrl, aProblem, meHandler } from '@/test/api';
+import { renderApp } from '@/test/render-app';
+import { server } from '@/test/server';
+
+const signedOut = () => meHandler(aProblem(401, 'unauthenticated'));
+const googleStart = (redirect: string) => apiUrl(`/auth/google/start?redirect=${encodeURIComponent(redirect)}`);
+
+describe('without a Session', () => {
+  it('a signed-in page sends the visitor to /login, keeping the path they wanted', async () => {
+    server.use(signedOut());
+    const { router } = renderApp('/?shelf=2', { languages: ['en'] });
+
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.search).toEqual({ redirect: '/?shelf=2' });
+  });
+
+  it('after Google, the User lands on the path they wanted, even one the API does not return to', async () => {
+    server.use(signedOut());
+    const first = renderApp('/?shelf=2', { languages: ['en'] });
+    // The API only returns to a few exact paths, so the button asks for home.
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', googleStart('/'));
+    first.unmount();
+
+    // Google signs the User in and the API sends them to `/` in the same tab.
+    server.use(meHandler(aMe()));
+    const { router } = renderApp('/', { languages: ['en'] });
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/?shelf=2');
+    });
+  });
+
+  it('goes back to the original path only once', async () => {
+    server.use(signedOut());
+    const first = renderApp('/?shelf=2');
+    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    first.unmount();
+    server.use(meHandler(aMe()));
+    const second = renderApp('/');
+    await waitFor(() => {
+      expect(second.router.state.location.href).toBe('/?shelf=2');
+    });
+    second.unmount();
+
+    const { router } = renderApp('/');
+
+    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+    expect(router.state.location.href).toBe('/');
+  });
+
+  it('shows a loading state while a cold API wakes up', async () => {
+    const meUrl = apiUrl(getMeUrl());
+    server.use(http.get(meUrl, () => delay('infinite')));
+    renderApp('/', { languages: ['en'] });
+
+    expect(await screen.findByRole('status', {}, { timeout: 3000 })).toHaveTextContent('Loading…');
+  });
+});
+
+describe('/login', () => {
+  it('links the Google button to the API, asking to come back to an allowed path', async () => {
+    server.use(signedOut());
+    renderApp('/login?redirect=/admin', { languages: ['en'] });
+
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', googleStart('/admin'));
+  });
+
+  it('asks to come back home when there is no path to return to', async () => {
+    server.use(signedOut());
+    renderApp('/login');
+
+    expect(await screen.findByRole('link', { name: 'Se connecter avec Google' })).toHaveAttribute('href', googleStart('/'));
+  });
+
+  it.each(['//evil.example/', String.raw`/\evil.example/`, '/%09/evil.example', '/%0A/evil.example', 'https://evil.example/'])(
+    'ignores a return path on another origin (%s)',
+    async (redirect) => {
+      server.use(signedOut());
+      const first = renderApp(`/login?redirect=${redirect}`);
+      await screen.findByRole('link', { name: 'Se connecter avec Google' });
+      first.unmount();
+      server.use(meHandler(aMe()));
+
+      const { router } = renderApp('/');
+
+      expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+      expect(router.state.location.href).toBe('/');
+    },
+  );
+
+  it('forgets a return path from an abandoned sign-in when opened on its own', async () => {
+    server.use(signedOut());
+    const abandoned = renderApp('/login?redirect=/?shelf=2');
+    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    abandoned.unmount();
+    const plain = renderApp('/login');
+    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    plain.unmount();
+    server.use(meHandler(aMe()));
+
+    const { router } = renderApp('/');
+
+    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+    expect(router.state.location.href).toBe('/');
+  });
+
+  it('keeps the return path when the API sends the User back after a failed sign-in', async () => {
+    server.use(signedOut());
+    const first = renderApp('/login?redirect=/?shelf=2');
+    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    first.unmount();
+    // Google was unreachable: the API answers /login?error=unavailable, with no `redirect`.
+    const failed = renderApp('/login?error=unavailable');
+    await screen.findByRole('alert');
+    failed.unmount();
+    server.use(meHandler(aMe()));
+
+    const { router } = renderApp('/');
+
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/?shelf=2');
+    });
+  });
+
+  it('shows one neutral message when sign-in was refused', async () => {
+    server.use(signedOut());
+    renderApp('/login?error=1', { languages: ['en'] });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t sign you in.');
+  });
+
+  it('says Google is unavailable when it could not be reached', async () => {
+    server.use(signedOut());
+    renderApp('/login?error=unavailable');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Google est indisponible pour le moment. Réessayez dans quelques instants.');
+  });
+
+  it('shows no message otherwise', async () => {
+    server.use(signedOut());
+    renderApp('/login?error=whatever');
+
+    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('sends a signed-in User home', async () => {
+    server.use(meHandler(aMe()));
+    const { router } = renderApp('/login', { languages: ['en'] });
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+});

@@ -31,7 +31,7 @@ subtle = "2.6.1"
 thiserror = "2.0.21"
 time = { version = "0.3", features = ["serde-well-known"] }
 tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "signal", "net", "time"] }
-tower-http = { version = "0.7", features = ["cors", "limit", "timeout"] }
+tower-http = { version = "0.7", features = ["catch-panic", "cors", "limit", "timeout"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
 url = "2.5.9"
@@ -45,5 +45,6 @@ path = "src/bin/emit_spec.rs"
 
 [dev-dependencies]
 http-body-util = "0.1.5"
+jsonschema = { version = "0.67.0", default-features = false }
 tower = { version = "0.5", features = ["util"] }
 wiremock = "0.6"

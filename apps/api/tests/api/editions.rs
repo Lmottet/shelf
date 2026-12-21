@@ -41,7 +41,7 @@ async fn invalid_manual_edition_input_is_a_422(pool: PgPool) {
     for bad in [
         json!({ "title": "  ", "format": "ebook" }),
         json!({ "title": "X", "format": "ebook", "isbn13": "9780140328722" }), // bad checksum
-        json!({ "title": "X", "format": "ebook", "isbn13": "0140328726" }),    // ISBN-10
+        json!({ "title": "X", "format": "ebook", "isbn13": "9770140328720" }), // 977 (ISSN)
         json!({ "title": "X", "format": "ebook", "language": "english" }),
         json!({ "title": "X", "format": "ebook", "publication_year": 0 }),
         json!({ "title": "X", "format": "ebook", "authors": [""] }),
@@ -53,6 +53,18 @@ async fn invalid_manual_edition_input_is_a_422(pool: PgPool) {
         let (status, body) =
             api(&u.app, "POST", "/editions", Some(&u.ann), Some(bad.clone())).await;
         assert_eq!(status, 422, "{bad} -> {body}");
+    }
+}
+
+/// A manual ISBN is read the way a scan is: hyphens and an ISBN-10 are fine.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_manual_isbn_is_normalised_like_a_scanned_one(pool: PgPool) {
+    let u = users(pool).await;
+    for typed in ["0-14-032872-6", "978-0-14-032872-1"] {
+        let body = json!({ "title": "X", "format": "ebook", "isbn13": typed });
+        let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+        assert_eq!(status, 201, "{typed} -> {ed}");
+        assert_eq!(ed["isbn13"], "9780140328721");
     }
 }
 

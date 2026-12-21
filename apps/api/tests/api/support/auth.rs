@@ -130,26 +130,27 @@ pub async fn session_for(app: &TestApp, google: &FakeGoogle, sub: &str, email: &
     cookie_pair(&res, "shelf_session").expect("sign-in should set a session cookie")
 }
 
-/// Insert a User and their Library directly (shortcut around the Invitation flow) and give
-/// them a bearer-token Session; returns the raw token.
+/// Create a User through the production `users::create` (skipping only the
+/// Invitation and Google steps) and give them a bearer-token Session; returns
+/// the raw token.
 pub async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str) -> String {
-    let id = uuid::Uuid::now_v7();
-    sqlx::query(
-        "INSERT INTO users (id, email, google_sub, role, created_at) VALUES ($1, $2, $3, $4, now())",
-    )
-    .bind(id)
-    .bind(email)
-    .bind(sub)
-    .bind(role)
-    .execute(&app.db)
-    .await
-    .unwrap();
-    sqlx::query("INSERT INTO libraries (id, user_id, visibility, created_at) VALUES ($1, $2, 'private', now())")
-        .bind(uuid::Uuid::now_v7())
-        .bind(id)
-        .execute(&app.db)
+    let role = match role {
+        "admin" => shelf_api::auth::Role::Admin,
+        "member" => shelf_api::auth::Role::Member,
+        other => panic!("unknown role {other}"),
+    };
+    let mut tx = app.db.begin().await.unwrap();
+    let new = shelf_api::users::NewUser {
+        email,
+        google_sub: sub,
+        google_name: None,
+        role,
+    };
+    let id = shelf_api::users::create(&mut tx, new, app.state.clock.now())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("the test User's email and sub are free");
+    tx.commit().await.unwrap();
     shelf_api::auth::sessions::create(&app.state, id, shelf_api::auth::sessions::Kind::Mobile)
         .await
         .unwrap()

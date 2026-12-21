@@ -17,6 +17,7 @@ use crate::{
     auth::AuthUser,
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::{LibraryId, UserId},
     state::AppState,
 };
 
@@ -57,6 +58,7 @@ pub struct LibraryView {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateLibrary {
     visibility: Visibility,
 }
@@ -67,17 +69,17 @@ pub enum Scope {
     /// The viewer's own Library.
     Own,
     /// One Library by id.
-    One(Uuid),
+    One(LibraryId),
     /// Every visible Library, the viewer's own included.
     Directory,
 }
 
 /// The single read path for Libraries. `viewer` sees their own Library and
 /// every `visible` one; role plays no part, so Admins get no extra access.
-pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library>, ApiError> {
+pub async fn read(db: &PgPool, viewer: UserId, scope: Scope) -> Result<Vec<Library>, ApiError> {
     let (id, own_only, visible_only) = match scope {
         Scope::Own => (None, true, false),
-        Scope::One(id) => (Some(id), false, false),
+        Scope::One(id) => (Some(id.get()), false, false),
         Scope::Directory => (None, false, true),
     };
     let rows = sqlx::query!(
@@ -90,7 +92,7 @@ pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library
              AND (NOT $3 OR l.user_id = $1)
              AND (NOT $4 OR l.visibility = 'visible')
            ORDER BY l.created_at, l.id"#,
-        viewer,
+        viewer.get(),
         id,
         own_only,
         visible_only,
@@ -106,24 +108,24 @@ pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library
                 display_name: r.display_name,
             },
             visibility: r.visibility,
-            is_own: r.owner_id == viewer,
+            is_own: r.owner_id == viewer.get(),
             created_at: r.created_at,
         })
         .collect())
 }
 
-/// Give a new User their private Library. Callers run it in the same
-/// transaction as the User insert.
-pub async fn create_for(
+/// Give a new User their private Library; only [`crate::users::create`]
+/// calls it, in the transaction that inserts the User.
+pub(crate) async fn create_for(
     tx: &mut PgConnection,
-    user_id: Uuid,
+    user_id: UserId,
     now: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO libraries (id, user_id, visibility, created_at)
          VALUES ($1, $2, 'private', $3)",
-        Uuid::now_v7(),
-        user_id,
+        LibraryId::new().get(),
+        user_id.get(),
         now,
     )
     .execute(tx)
@@ -131,7 +133,30 @@ pub async fn create_for(
     Ok(())
 }
 
-async fn one(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Library, ApiError> {
+/// Proof that the viewer may read a Library's items: only [`read_one`] hands
+/// one out, after the visibility check. Anything that shows a Library's
+/// contents to a viewer takes one, so it cannot skip the check.
+#[derive(Debug, Clone, Copy)]
+pub struct ReadableLibrary(LibraryId);
+
+impl ReadableLibrary {
+    pub fn id(self) -> LibraryId {
+        self.0
+    }
+}
+
+/// One Library `viewer` may see, with the proof that they may read it; the
+/// usual 404 otherwise.
+pub async fn read_one(
+    db: &PgPool,
+    viewer: UserId,
+    id: LibraryId,
+) -> Result<(Library, ReadableLibrary), ApiError> {
+    let library = one(db, viewer, Scope::One(id)).await?;
+    Ok((library, ReadableLibrary(id)))
+}
+
+async fn one(db: &PgPool, viewer: UserId, scope: Scope) -> Result<Library, ApiError> {
     read(db, viewer, scope)
         .await?
         .into_iter()
@@ -177,7 +202,7 @@ pub async fn update_own(
 ) -> Result<Json<Library>, ApiError> {
     let done = sqlx::query!(
         "UPDATE libraries SET visibility = $2 WHERE user_id = $1",
-        user.id,
+        user.id.get(),
         input.visibility as Visibility,
     )
     .execute(&state.db)
@@ -224,9 +249,9 @@ pub async fn directory(
 pub async fn view(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<LibraryId>,
 ) -> Result<Json<LibraryView>, ApiError> {
-    let library = one(&state.db, user.id, Scope::One(id)).await?;
-    let items = crate::items::view_items(&state.db, library.id).await?;
+    let (library, readable) = read_one(&state.db, user.id, id).await?;
+    let items = crate::items::view_items(&state.db, readable).await?;
     Ok(Json(LibraryView { library, items }))
 }

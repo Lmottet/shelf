@@ -1,17 +1,21 @@
 //! Invitations: an email an Admin has allowed to join. Admins create and
-//! revoke them; redeeming one happens at first login (`auth::signin`).
+//! revoke them; [`redeem`] lets the invited person in at first login.
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
     auth::AdminUser,
+    email::Email,
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::UserId,
     state::AppState,
+    users::{self, NewUser},
 };
 
 #[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
@@ -36,22 +40,9 @@ pub struct Invitation {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NewInvitation {
     email: String,
-}
-
-/// A deliberately loose shape check: Google has verified the real address.
-fn valid_email(email: &str) -> bool {
-    let Some((local, domain)) = email.split_once('@') else {
-        return false;
-    };
-    email.len() <= 254
-        && !local.is_empty()
-        && domain.contains('.')
-        && !domain.starts_with('.')
-        && !domain.ends_with('.')
-        && !domain.contains('@')
-        && !email.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
 /// Invite an email address.
@@ -74,10 +65,8 @@ pub async fn create(
     State(state): State<AppState>,
     Json(input): Json<NewInvitation>,
 ) -> Result<(StatusCode, Json<Invitation>), ApiError> {
-    let email = input.email.trim().to_lowercase();
-    if !valid_email(&email) {
-        return Err(ApiError::Validation("email is not valid".into()));
-    }
+    let email = Email::parse(&input.email)
+        .ok_or_else(|| ApiError::Validation("email is not valid".into()))?;
     let invitation = sqlx::query_as!(
         Invitation,
         r#"INSERT INTO invitations (id, email, status, invited_at, invited_by)
@@ -87,9 +76,9 @@ pub async fn create(
            RETURNING id, email::text AS "email!", status AS "status: InvitationStatus",
                      invited_at, accepted_at"#,
         Uuid::now_v7(),
-        email,
+        email.as_str(),
         state.clock.now(),
-        admin.id,
+        admin.id.get(),
     )
     .fetch_optional(&state.db)
     .await?
@@ -151,4 +140,40 @@ pub async fn revoke(
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Redeem the pending Invitation for `new.email`: mark it accepted, create the
+/// User it lets in, and bind the two, all inside `tx`.
+///
+/// `None` when there is no pending Invitation for that email, or the User
+/// could not be created (the email or Google identity is already taken). The
+/// caller must then roll `tx` back so the Invitation stays pending.
+pub async fn redeem(
+    tx: &mut PgConnection,
+    new: NewUser<'_>,
+    now: OffsetDateTime,
+) -> Result<Option<UserId>, sqlx::Error> {
+    let Some(invitation) = sqlx::query_scalar!(
+        "UPDATE invitations SET status = 'accepted', accepted_at = $2
+         WHERE email = $1 AND status = 'pending'
+         RETURNING id",
+        new.email,
+        now,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    else {
+        return Ok(None);
+    };
+    let Some(user) = users::create(tx, new, now).await? else {
+        return Ok(None);
+    };
+    sqlx::query!(
+        "UPDATE invitations SET accepted_by = $2 WHERE id = $1",
+        invitation,
+        user.get()
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(Some(user))
 }

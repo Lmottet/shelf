@@ -2,19 +2,12 @@
 //! freeing the old display name, over the real HTTP surface.
 
 use crate::support::*;
-use axum::{body::Body, http::Request, response::Response};
+use axum::response::Response;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 async fn call(app: &TestApp, method: &str, path: &str, bearer: Option<&str>) -> Response {
-    let mut req = Request::builder().method(method).uri(path);
-    // Without a bearer token the web Origin is required (CSRF check), so a
-    // missing login shows up as 401 rather than 403.
-    req = match bearer {
-        Some(t) => req.header("authorization", format!("Bearer {t}")),
-        None => req.header("origin", WEB_ORIGIN),
-    };
-    send(app.router.clone(), req.body(Body::empty()).unwrap()).await
+    api_raw(app, method, path, bearer, None).await
 }
 
 async fn status_of(app: &TestApp, bearer: &str) -> u16 {
@@ -31,7 +24,7 @@ async fn extra_session(app: &TestApp, email: &str) -> String {
         .fetch_one(&app.db)
         .await
         .unwrap();
-    shelf_api::auth::sessions::create(&app.state, id, shelf_api::auth::sessions::Kind::Web)
+    shelf_api::auth::sessions::create(&app.state, id.into(), shelf_api::auth::sessions::Kind::Web)
         .await
         .unwrap()
         .token
@@ -155,20 +148,14 @@ async fn renaming_frees_the_old_name(pool: PgPool) {
     let app = TestApp::new(pool).await;
     let a = bearer_for(&app, "sub-a", "a@example.com", "member").await;
     let b = bearer_for(&app, "sub-b", "b@example.com", "member").await;
-    let rename = |t: &str, n: &str| {
-        let req = Request::builder()
-            .method("PATCH")
-            .uri("/me")
-            .header("authorization", format!("Bearer {t}"))
-            .header("content-type", "application/json")
-            .body(Body::from(json!({ "display_name": n }).to_string()))
-            .unwrap();
-        send(app.router.clone(), req)
+    let rename = async |t: &str, n: &str| {
+        let body = json!({ "display_name": n });
+        api(&app, "PATCH", "/me", Some(t), Some(body)).await.0
     };
-    assert_eq!(rename(&a, "Mia").await.status(), 200);
-    assert_eq!(rename(&b, "mia").await.status(), 409);
-    assert_eq!(rename(&a, "Zoe").await.status(), 200);
-    assert_eq!(rename(&b, "mia").await.status(), 200);
+    assert_eq!(rename(&a, "Mia").await, 200);
+    assert_eq!(rename(&b, "mia").await, 409);
+    assert_eq!(rename(&a, "Zoe").await, 200);
+    assert_eq!(rename(&b, "mia").await, 200);
 }
 
 // ---- last use and expiry ----------------------------------------------------

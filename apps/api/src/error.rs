@@ -49,19 +49,27 @@ pub enum ApiError {
     Internal(anyhow::Error),
 }
 
-/// Unique constraints a User can run into, and what to tell them. Breaking any
-/// other is a bug in our SQL, so it stays a 500.
-const TAKEN: [(&str, &str); 2] = [
-    ("users_display_name_key", "this display name is taken"),
-    ("tags_name_key", "a Tag with this name already exists"),
-];
-
+/// A failed query is a bug in our SQL or an outage: a 500. A constraint a
+/// User can run into is mapped where the statement is written, with
+/// [`taken`].
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> Self {
+        ApiError::Internal(anyhow::Error::new(e).context("database"))
+    }
+}
+
+/// For `.map_err` on a statement that can break the unique `constraint`: a
+/// 409 saying `detail`, and any other failure as usual.
+pub(crate) fn taken(
+    constraint: &'static str,
+    detail: &'static str,
+) -> impl Fn(sqlx::Error) -> ApiError {
+    move |e| {
         let broken = e.as_database_error().and_then(|d| d.constraint());
-        match TAKEN.iter().find(|(name, _)| Some(*name) == broken) {
-            Some((_, detail)) => ApiError::Conflict((*detail).to_string()),
-            None => ApiError::Internal(anyhow::Error::new(e).context("database")),
+        if broken == Some(constraint) {
+            ApiError::Conflict(detail.to_string())
+        } else {
+            e.into()
         }
     }
 }
@@ -104,7 +112,7 @@ pub(crate) fn problem_response(
 }
 
 /// Generic problem for a bare status produced outside our handlers
-/// (router 404/405, body-limit 413, timeout 408, ...).
+/// (router 404/405, body-limit 413, timeout 503, ...).
 pub(crate) fn problem_for_status(status: StatusCode) -> Response {
     let (code, detail) = match status {
         StatusCode::NOT_FOUND => ("not_found", "The requested resource was not found."),
@@ -112,7 +120,7 @@ pub(crate) fn problem_for_status(status: StatusCode) -> Response {
             "method_not_allowed",
             "This method is not allowed for the resource.",
         ),
-        StatusCode::REQUEST_TIMEOUT => ("timeout", "The request took too long to complete."),
+        StatusCode::SERVICE_UNAVAILABLE => ("timeout", "The request took too long to complete."),
         StatusCode::PAYLOAD_TOO_LARGE => ("payload_too_large", "The request body is too large."),
         StatusCode::TOO_MANY_REQUESTS => ("rate_limited", "Too many requests."),
         s if s.is_server_error() => ("internal", "An internal error occurred."),

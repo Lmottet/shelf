@@ -225,6 +225,17 @@ pub(crate) fn policy_of(req: &Request) -> Option<Policy> {
     }
 }
 
+/// Whether the matched route was registered under [`Policy::ADMIN`].
+pub(crate) fn declared_admin(extensions: &axum::http::Extensions) -> bool {
+    matches!(
+        extensions.get(),
+        Some(Declared::Policy(Policy {
+            caller: Caller::Admin,
+            ..
+        }))
+    )
+}
+
 /// Look the route's policy up once, for every layer inside this one.
 pub(crate) async fn find_policy(
     State(policies): State<Policies>,

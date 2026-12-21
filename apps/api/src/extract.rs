@@ -9,7 +9,7 @@ use axum::{
     http::{StatusCode, request::Parts},
     response::{IntoResponse, Response},
 };
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
 
 use crate::error::ApiError;
@@ -95,5 +95,85 @@ impl From<PathRejection> for ApiError {
             code: "bad_request",
             detail: rejection.body_text(),
         }
+    }
+}
+
+/// One field of a partial update: absent from the body (keep what is there),
+/// `null` (clear it), or a value. Declare it `#[serde(default)]`, with
+/// `#[schema(value_type = Option<T>)]` for the contract.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Patch<T> {
+    #[default]
+    Keep,
+    Clear,
+    Set(T),
+}
+
+impl<T> Patch<T> {
+    /// Whether the body named the field (as a value or as `null`).
+    pub fn is_given(&self) -> bool {
+        !matches!(self, Patch::Keep)
+    }
+
+    /// The value, if one was given.
+    pub fn as_value(&self) -> Option<&T> {
+        match self {
+            Patch::Set(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// The value, if one was given.
+    pub fn value(self) -> Option<T> {
+        match self {
+            Patch::Set(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// For a field that cannot be cleared: `null` is a 422.
+    pub fn required(self, field: &str) -> Result<Option<T>, ApiError> {
+        match self {
+            Patch::Keep => Ok(None),
+            Patch::Clear => Err(ApiError::Validation(format!("{field} cannot be cleared"))),
+            Patch::Set(v) => Ok(Some(v)),
+        }
+    }
+
+    /// The field's new state, given what it holds now.
+    pub fn or(self, current: Option<T>) -> Option<T> {
+        match self {
+            Patch::Keep => current,
+            Patch::Clear => None,
+            Patch::Set(v) => Some(v),
+        }
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Patch<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(Option::<T>::deserialize(d)?.map_or(Patch::Clear, Patch::Set))
+    }
+}
+
+#[cfg(test)]
+mod patch_tests {
+    use super::Patch;
+
+    #[derive(serde::Deserialize)]
+    struct Body {
+        #[serde(default)]
+        a: Patch<i32>,
+    }
+
+    fn parse(json: &str) -> Patch<i32> {
+        serde_json::from_str::<Body>(json).unwrap().a
+    }
+
+    #[test]
+    fn absent_null_and_a_value_are_three_states() {
+        assert_eq!(parse("{}"), Patch::Keep);
+        assert_eq!(parse(r#"{"a":null}"#), Patch::Clear);
+        assert_eq!(parse(r#"{"a":3}"#), Patch::Set(3));
     }
 }

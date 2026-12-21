@@ -43,3 +43,30 @@ fn every_operation_has_a_description_and_an_explicit_problem_ref() {
         }
     }
 }
+
+// ---- The harness holds every response to the contract ------------------------
+
+#[test]
+#[should_panic(expected = "off contract")]
+fn a_body_off_the_contract_fails_the_test() {
+    crate::support::contract::check("GET", "/me", 200, &serde_json::json!({ "nope": 1 }));
+}
+
+#[test]
+#[should_panic(expected = "does not list")]
+fn a_status_the_contract_does_not_list_fails_the_test() {
+    crate::support::contract::check("GET", "/me", 418, &serde_json::Value::Null);
+}
+
+#[test]
+fn a_body_on_contract_passes() {
+    let problem = serde_json::json!({
+        "type": "urn:shelf:problem:unauthenticated",
+        "title": "Unauthorized",
+        "status": 401,
+        "detail": "Sign in first.",
+        "code": "unauthenticated",
+        "request_id": "abc",
+    });
+    crate::support::contract::check("GET", "/me", 401, &problem);
+}

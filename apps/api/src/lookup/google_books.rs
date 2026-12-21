@@ -3,20 +3,20 @@
 
 use std::time::Duration;
 
-use secrecy::ExposeSecret;
+use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use url::Url;
 
 use super::{Answer, Candidate, MAX_AUTHORS, first_year, outbound::Outbound};
 use crate::{
     config::Config,
-    editions::{Format, Source},
+    editions::{CoverUrl, Format, Language, Source, Year},
 };
 
 #[derive(Debug)]
 pub struct GoogleBooks {
     base: Url,
-    key: String,
+    key: SecretString,
     http: Outbound,
 }
 
@@ -70,7 +70,7 @@ impl GoogleBooks {
                 config.provider_timeout,
                 config.provider_min_interval,
             ),
-            key: config.google_books_api_key.expose_secret().to_string(),
+            key: config.google_books_api_key.clone(),
             base,
         }
     }
@@ -84,7 +84,7 @@ impl GoogleBooks {
         url.query_pairs_mut()
             .append_pair("q", &format!("isbn:{isbn13}"))
             .append_pair("maxResults", "5")
-            .append_pair("key", &self.key);
+            .append_pair("key", self.key.expose_secret());
         match self.http.get_json_cached::<Volumes>(url).await {
             Answer::Known((volumes, max_age)) => {
                 let found = volumes
@@ -131,9 +131,18 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
         cover_url: info
             .image_links
             .and_then(|l| l.thumbnail.or(l.small_thumbnail))
-            .and_then(|u| https_cover(&u)),
-        publication_year: info.published_date.as_deref().and_then(first_year),
-        language: info.language.as_deref().and_then(iso639_3),
+            .and_then(|u| https_cover(&u))
+            .and_then(|u| CoverUrl::parse(&u)),
+        publication_year: info
+            .published_date
+            .as_deref()
+            .and_then(first_year)
+            .and_then(Year::new),
+        language: info
+            .language
+            .as_deref()
+            .and_then(iso639_3)
+            .and_then(|l| Language::parse(&l)),
         format: Format::Physical,
     })
 }

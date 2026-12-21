@@ -25,6 +25,8 @@ rustc-ice-*.txt
 
 # Local env and tooling
 .env
+.env.local
+.env.*.local
 node_modules
 .scratch/
 
@@ -36,3 +38,9 @@ credentials/
 *.age
 *.apk
 *.aab
+
+# Build output
+dist
+
+# Agent worktrees created inside the repo
+.claude/worktrees/

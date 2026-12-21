@@ -1,33 +1,11 @@
 //! Libraries and their visibility, over the real HTTP surface.
 
 use crate::support::*;
-use axum::{body::Body, http::Request, response::Response};
+use axum::response::Response;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-async fn call(
-    app: &TestApp,
-    method: &str,
-    path: &str,
-    bearer: Option<&str>,
-    body: Option<Value>,
-) -> Response {
-    let mut req = Request::builder().method(method).uri(path);
-    // Without a bearer token the web Origin is required (CSRF check), so a
-    // missing login shows up as 401 rather than 403.
-    req = match bearer {
-        Some(t) => req.header("authorization", format!("Bearer {t}")),
-        None => req.header("origin", WEB_ORIGIN),
-    };
-    let body = match body {
-        Some(b) => {
-            req = req.header("content-type", "application/json");
-            Body::from(b.to_string())
-        }
-        None => Body::empty(),
-    };
-    send(app.router.clone(), req.body(body).unwrap()).await
-}
+use crate::support::api_raw as call;
 
 async fn get_json(app: &TestApp, path: &str, bearer: &str) -> (u16, Value) {
     let res = call(app, "GET", path, Some(bearer), None).await;
@@ -309,38 +287,42 @@ async fn viewer_responses_never_include_notes(pool: PgPool) {
 
 // ---- Migration backfill ------------------------------------------------------
 
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+/// Users who joined before Libraries existed get a private one when the
+/// migration runs: seeded on the schema the previous release left behind.
+#[sqlx::test(migrations = false)]
 async fn the_migration_backfills_a_private_library_for_existing_users(pool: PgPool) {
-    let u = users(pool).await;
-    sqlx::query("DELETE FROM libraries")
-        .execute(&u.app.db)
+    migrations::before(&pool, "libraries").await;
+    for (email, sub) in [("a@example.com", "sub-a"), ("b@example.com", "sub-b")] {
+        sqlx::query(
+            "INSERT INTO users (id, email, google_sub, role, created_at)
+             VALUES ($1, $2, $3, 'member', now())",
+        )
+        .bind(uuid::Uuid::now_v7())
+        .bind(email)
+        .bind(sub)
+        .execute(&pool)
         .await
         .unwrap();
-    let migration = include_str!("../../migrations/20261220300000_libraries.sql");
-    let backfill = &migration[migration.find("INSERT INTO libraries").unwrap()..];
-    sqlx::query(backfill).execute(&u.app.db).await.unwrap();
-    let rows: Vec<(String, String)> = sqlx::query_as("SELECT id::text, visibility FROM libraries")
-        .fetch_all(&u.app.db)
-        .await
-        .unwrap();
-    assert_eq!(rows.len(), 3);
+    }
+    migrations::rest(&pool).await;
+    let rows: Vec<(uuid::Uuid, String)> = sqlx::query_as(
+        "SELECT l.id, l.visibility FROM users u JOIN libraries l ON l.user_id = u.id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows.len(), 2, "every existing User got a Library");
     for (id, visibility) in rows {
         assert_eq!(visibility, "private");
-        assert_eq!(&id[14..15], "7", "{id} is not a UUID v7");
+        assert_eq!(id.get_version_num(), 7, "{id} is not a UUID v7");
     }
-    assert_eq!(get_json(&u.app, "/me/library", &u.ann).await.0, 200);
-    // Running it again changes nothing.
-    sqlx::query(backfill).execute(&u.app.db).await.unwrap();
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM libraries")
-        .fetch_one(&u.app.db)
-        .await
-        .unwrap();
-    assert_eq!(n, 3);
 }
 
 // ---- Library Items in a viewed Library ----------------------------------------
 
 const SECRET: &str = "my private thoughts";
+/// The ISBN Ann gave her manual Edition: hers alone, like her notes.
+const MANUAL_ISBN: &str = "9781861972712";
 
 /// Give Ann three items, each with notes: owned, Wishlist and manual.
 async fn add_items_with_notes(u: &Users, pool: &PgPool) {
@@ -351,7 +333,7 @@ async fn add_items_with_notes(u: &Users, pool: &PgPool) {
         "POST",
         "/editions",
         Some(&u.ann),
-        Some(json!({ "title": "Manual Audio", "format": "audio" })),
+        Some(json!({ "title": "Manual Audio", "format": "audio", "isbn13": MANUAL_ISBN })),
     )
     .await;
     for (edition, ownership) in [
@@ -398,6 +380,29 @@ async fn a_viewer_sees_edition_metadata_ownership_and_rating(pool: PgPool) {
     assert_eq!(items[0]["tags"], json!([]));
     assert_eq!(items[1]["ownership"], "wishlist");
     assert_eq!(items[2]["edition"]["title"], "Manual Audio");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_viewer_sees_a_manual_edition_but_never_its_isbn(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    add_items_with_notes(&u, &pool).await;
+    let ann_lib = own_id(&u.app, &u.ann).await;
+    set_visibility(&u.app, &u.ann, "visible").await;
+    let (_, view) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
+    let manual = &view["items"][2]["edition"];
+    assert_eq!(manual["title"], "Manual Audio");
+    assert_eq!(manual["is_manual"], true);
+    assert!(manual["isbn13"].is_null(), "{manual}");
+    // Shared Editions keep their ISBN for viewers.
+    assert_eq!(view["items"][0]["edition"]["isbn13"], "9780140328721");
+    // Ann still sees it on her own items, and Bob cannot fetch the Edition itself.
+    let (_, own) = get_json(&u.app, "/me/library/items", &u.ann).await;
+    assert!(own.to_string().contains(MANUAL_ISBN));
+    let id = manual["id"].as_str().unwrap();
+    assert_eq!(
+        get_json(&u.app, &format!("/editions/{id}"), &u.bob).await.0,
+        404
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

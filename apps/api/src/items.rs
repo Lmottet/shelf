@@ -7,8 +7,6 @@
 //! shape is read for a Library that `libraries::read` let the caller see; the
 //! owner's shape and every write name the owner in their own WHERE clause.
 
-use std::collections::HashMap;
-
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -17,10 +15,13 @@ use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
-    editions::{self, Edition, present},
+    editions::{self, Edition},
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Patch, Path},
+    ids::{EditionId, LibraryItemId, UserId},
+    libraries::ReadableLibrary,
     state::AppState,
+    tags::{self, Tag},
 };
 
 const MAX_NOTES_CHARS: usize = 20_000;
@@ -46,17 +47,6 @@ pub enum Ownership {
     Wishlist,
 }
 
-/// A Tag applied to a Library Item. Viewers get the spoiler flag so clients
-/// can blur it.
-#[derive(Serialize, ToSchema)]
-pub struct ItemTag {
-    pub(crate) id: Uuid,
-    pub(crate) name: String,
-    pub(crate) is_spoiler: bool,
-    /// `#rrggbb`.
-    pub(crate) color: String,
-}
-
 /// One Library Item as a viewer sees it: Edition metadata, ownership
 /// (Wishlist marked), rating and Tags, and never notes.
 #[derive(Serialize, ToSchema)]
@@ -68,7 +58,7 @@ pub struct LibraryItemView {
     reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
-    tags: Vec<ItemTag>,
+    tags: Vec<Tag>,
 }
 
 /// One of your own Library Items, with your private notes.
@@ -83,55 +73,42 @@ pub struct OwnLibraryItem {
     rating: Option<i16>,
     /// Only ever returned to you.
     notes: Option<String>,
-    tags: Vec<ItemTag>,
+    tags: Vec<Tag>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
 }
 
-/// The Editions and the Tags (alphabetical) of some items, by Edition and item.
-async fn details(
+/// Turn item rows into items of either shape: fetch every row's Edition and
+/// Tags (alphabetical) in two queries, then `build` each item. `ids` gives a
+/// row's item and Edition ids.
+async fn assemble<R, T>(
     db: &sqlx::PgPool,
-    items: &[Uuid],
-    editions: &[Uuid],
-) -> Result<(HashMap<Uuid, Edition>, HashMap<Uuid, Vec<ItemTag>>), ApiError> {
-    tokio::try_join!(editions::by_ids(db, editions), tags_of(db, items))
+    rows: Vec<R>,
+    ids: impl Fn(&R) -> (Uuid, Uuid),
+    mut build: impl FnMut(R, Edition, Vec<Tag>) -> T,
+) -> Result<Vec<T>, ApiError> {
+    let (item_ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(&ids).unzip();
+    let (mut editions, mut tags) = tokio::try_join!(
+        editions::by_ids(db, &edition_ids),
+        tags::of_items(db, &item_ids)
+    )?;
+    rows.into_iter()
+        .map(|r| {
+            let (item, edition) = ids(&r);
+            let edition = editions.remove(&edition).ok_or_else(|| {
+                ApiError::Internal(anyhow::anyhow!("item refers to a missing Edition"))
+            })?;
+            let tags = tags.remove(&item).unwrap_or_default();
+            Ok(build(r, edition, tags))
+        })
+        .collect()
 }
 
-async fn tags_of(
-    db: &sqlx::PgPool,
-    items: &[Uuid],
-) -> Result<HashMap<Uuid, Vec<ItemTag>>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT it.library_item_id, t.id, t.name::text AS "name!", t.is_spoiler, t.color
-           FROM item_tags it JOIN tags t ON t.id = it.tag_id
-           WHERE it.library_item_id = ANY($1)
-           ORDER BY t.name, t.id"#,
-        items,
-    )
-    .fetch_all(db)
-    .await?;
-    let mut by_item: HashMap<Uuid, Vec<ItemTag>> = HashMap::new();
-    for r in rows {
-        by_item.entry(r.library_item_id).or_default().push(ItemTag {
-            id: r.id,
-            name: r.name,
-            is_spoiler: r.is_spoiler,
-            color: r.color,
-        });
-    }
-    Ok(by_item)
-}
-
-fn take_edition(editions: &mut HashMap<Uuid, Edition>, id: Uuid) -> Result<Edition, ApiError> {
-    let gone = || ApiError::Internal(anyhow::anyhow!("item refers to a missing Edition"));
-    editions.remove(&id).ok_or_else(gone)
-}
-
-/// The items of a Library the caller has already been allowed to see, in the
-/// viewer's shape. There is deliberately no notes column here.
+/// The items of a Library the viewer may read, in the viewer's shape: no
+/// notes column, and manual Editions without their ISBN.
 pub async fn view_items(
     db: &sqlx::PgPool,
-    library_id: Uuid,
+    library: ReadableLibrary,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
@@ -140,24 +117,24 @@ pub async fn view_items(
            JOIN library_item_reading_status s ON s.library_item_id = i.id
            WHERE i.library_id = $1
            ORDER BY i.created_at, i.id"#,
-        library_id,
+        library.id().get(),
     )
     .fetch_all(db)
     .await?;
-    let (ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(|r| (r.id, r.edition_id)).unzip();
-    let (mut editions, mut tags) = details(db, &ids, &edition_ids).await?;
-    rows.into_iter()
-        .map(|r| {
-            Ok(LibraryItemView {
-                id: r.id,
-                edition: take_edition(&mut editions, r.edition_id)?,
-                ownership: r.ownership,
-                reading_status: r.reading_status,
-                rating: r.rating,
-                tags: tags.remove(&r.id).unwrap_or_default(),
-            })
-        })
-        .collect()
+    assemble(
+        db,
+        rows,
+        |r| (r.id, r.edition_id),
+        |r, edition, tags| LibraryItemView {
+            id: r.id,
+            edition: edition.for_viewer(),
+            ownership: r.ownership,
+            reading_status: r.reading_status,
+            rating: r.rating,
+            tags,
+        },
+    )
+    .await
 }
 
 /// The usual 404 unless `item` is in `user`'s Library. Another User's item
@@ -165,14 +142,13 @@ pub async fn view_items(
 /// rows" from "not yours"; a write puts the owner in its own WHERE clause.
 pub(crate) async fn require_own_item(
     db: &sqlx::PgPool,
-    user: Uuid,
-    item: Uuid,
+    user: UserId,
+    item: LibraryItemId,
 ) -> Result<(), ApiError> {
     sqlx::query_scalar!(
-        "SELECT i.id FROM library_items i JOIN libraries l ON l.id = i.library_id
-         WHERE i.id = $1 AND l.user_id = $2",
-        item,
-        user,
+        "SELECT id FROM library_items WHERE id = $1 AND user_id = $2",
+        item.get(),
+        user.get(),
     )
     .fetch_optional(db)
     .await?
@@ -183,44 +159,43 @@ pub(crate) async fn require_own_item(
 /// `user`'s own items (with notes), all of them or just `item`.
 async fn own_items(
     db: &sqlx::PgPool,
-    user: Uuid,
-    item: Option<Uuid>,
+    user: UserId,
+    item: Option<LibraryItemId>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
                   i.notes, i.created_at, s.status AS "reading_status!: ReadingStatus"
            FROM library_items i
-           JOIN libraries l ON l.id = i.library_id
            JOIN library_item_reading_status s ON s.library_item_id = i.id
-           WHERE l.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
+           WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
            ORDER BY i.created_at, i.id"#,
-        user,
-        item,
+        user.get(),
+        item.map(LibraryItemId::get),
     )
     .fetch_all(db)
     .await?;
-    let (ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(|r| (r.id, r.edition_id)).unzip();
-    let (mut editions, mut tags) = details(db, &ids, &edition_ids).await?;
-    rows.into_iter()
-        .map(|r| {
-            Ok(OwnLibraryItem {
-                id: r.id,
-                edition: take_edition(&mut editions, r.edition_id)?,
-                ownership: r.ownership,
-                reading_status: r.reading_status,
-                rating: r.rating,
-                notes: r.notes,
-                tags: tags.remove(&r.id).unwrap_or_default(),
-                created_at: r.created_at,
-            })
-        })
-        .collect()
+    assemble(
+        db,
+        rows,
+        |r| (r.id, r.edition_id),
+        |r, edition, tags| OwnLibraryItem {
+            id: r.id,
+            edition,
+            ownership: r.ownership,
+            reading_status: r.reading_status,
+            rating: r.rating,
+            notes: r.notes,
+            tags,
+            created_at: r.created_at,
+        },
+    )
+    .await
 }
 
 pub(crate) async fn own_item(
     db: &sqlx::PgPool,
-    user: Uuid,
-    item: Uuid,
+    user: UserId,
+    item: LibraryItemId,
 ) -> Result<OwnLibraryItem, ApiError> {
     own_items(db, user, Some(item))
         .await?
@@ -229,9 +204,11 @@ pub(crate) async fn own_item(
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AddItem {
     /// A shared Edition, or one of your own manual Editions.
-    edition_id: Uuid,
+    #[schema(value_type = Uuid)]
+    edition_id: EditionId,
     ownership: Ownership,
 }
 
@@ -260,15 +237,16 @@ pub async fn add(
     editions::visible(&state.db, user.id, input.edition_id)
         .await?
         .ok_or(ApiError::NotFound)?;
-    let id = Uuid::now_v7();
+    let id = LibraryItemId::new();
     let now = state.clock.now();
     let inserted = sqlx::query!(
-        "INSERT INTO library_items (id, library_id, edition_id, ownership, created_at, updated_at)
-         SELECT $1, l.id, $3, $4, $5, $5 FROM libraries l WHERE l.user_id = $2
+        "INSERT INTO library_items
+             (id, library_id, user_id, edition_id, ownership, created_at, updated_at)
+         SELECT $1, l.id, l.user_id, $3, $4, $5, $5 FROM libraries l WHERE l.user_id = $2
          ON CONFLICT (library_id, edition_id) DO NOTHING",
-        id,
-        user.id,
-        input.edition_id,
+        id.get(),
+        user.id.get(),
+        input.edition_id.get(),
         input.ownership as Ownership,
         now,
     )
@@ -306,19 +284,20 @@ pub async fn list_own(
 /// A change to one of your items. Absent fields stay; `null` clears the
 /// rating or the notes.
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateItem {
     /// Move between Wishlist and owned. Not nullable.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<Ownership>)]
-    ownership: Option<Option<Ownership>>,
+    ownership: Patch<Ownership>,
     /// 1 to 5, or null to clear.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<i16>)]
-    rating: Option<Option<i16>>,
+    rating: Patch<i16>,
     /// Private text up to 20000 characters, or null to clear.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<String>)]
-    notes: Option<Option<String>>,
+    notes: Patch<String>,
 }
 
 /// Update one of your Library Items.
@@ -340,25 +319,20 @@ pub struct UpdateItem {
 pub async fn update(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<LibraryItemId>,
     Json(input): Json<UpdateItem>,
 ) -> Result<Json<OwnLibraryItem>, ApiError> {
-    let ownership = match input.ownership {
-        None => None,
-        Some(None) => return Err(ApiError::Validation("ownership cannot be cleared".into())),
-        Some(Some(o)) => Some(o),
-    };
+    let ownership = input.ownership.required("ownership")?;
     if input
         .rating
-        .flatten()
-        .is_some_and(|r| !(1..=5).contains(&r))
+        .as_value()
+        .is_some_and(|r| !(1..=5).contains(r))
     {
         return Err(ApiError::Validation("rating must be 1 to 5".into()));
     }
     if input
         .notes
-        .as_ref()
-        .and_then(|n| n.as_deref())
+        .as_value()
         .is_some_and(|n| n.chars().count() > MAX_NOTES_CHARS)
     {
         return Err(ApiError::Validation(format!(
@@ -371,15 +345,14 @@ pub async fn update(
              rating = CASE WHEN $4 THEN $5 ELSE rating END,
              notes = CASE WHEN $6 THEN $7 ELSE notes END,
              updated_at = $8
-         FROM libraries l
-         WHERE i.id = $1 AND l.id = i.library_id AND l.user_id = $2",
-        id,
-        user.id,
+         WHERE i.id = $1 AND i.user_id = $2",
+        id.get(),
+        user.id.get(),
         ownership as Option<Ownership>,
-        input.rating.is_some(),
-        input.rating.flatten(),
-        input.notes.is_some(),
-        input.notes.flatten(),
+        input.rating.is_given(),
+        input.rating.as_value().copied(),
+        input.notes.is_given(),
+        input.notes.as_value(),
         state.clock.now(),
     )
     .execute(&state.db)
@@ -406,13 +379,12 @@ pub async fn update(
 pub async fn remove(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<LibraryItemId>,
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!(
-        "DELETE FROM library_items i USING libraries l
-         WHERE i.id = $1 AND l.id = i.library_id AND l.user_id = $2",
-        id,
-        user.id,
+        "DELETE FROM library_items WHERE id = $1 AND user_id = $2",
+        id.get(),
+        user.id.get(),
     )
     .execute(&state.db)
     .await?;

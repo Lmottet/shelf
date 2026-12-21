@@ -7,13 +7,15 @@ use utoipa::ToSchema;
 use super::{Candidate, Resolved};
 use crate::{
     auth::AuthUser,
-    editions::{Edition, Format, Source},
+    editions::{CoverUrl, Edition, Format, Language, Source, Year},
     error::{ApiError, Problem},
     extract::Json,
+    isbn::Isbn13,
     state::AppState,
 };
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct LookupRequest {
     /// An ISBN-13 (978/979) or ISBN-10; hyphens and spaces are ignored.
     isbn: String,
@@ -91,15 +93,15 @@ pub async fn lookup(
     }))
 }
 
-fn view(isbn13: String, c: Candidate) -> CandidateView {
+fn view(isbn13: Isbn13, c: Candidate) -> CandidateView {
     CandidateView {
         source: c.source,
-        isbn13,
+        isbn13: isbn13.to_string(),
         title: c.title,
         authors: c.authors,
-        cover_url: c.cover_url,
-        publication_year: c.publication_year,
-        language: c.language,
+        cover_url: c.cover_url.map(CoverUrl::into_inner),
+        publication_year: c.publication_year.map(Year::get),
+        language: c.language.map(Language::into_inner),
         format: c.format,
     }
 }

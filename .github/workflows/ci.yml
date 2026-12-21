@@ -120,6 +120,32 @@ jobs:
       - name: Test
         run: pnpm --filter @shelf/shared test
 
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Any valid URL: the build checks it and bakes it in; tests use their own (MSW).
+      VITE_API_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm --filter @shelf/web lint
+      - name: Type-check (TypeScript 7)
+        run: pnpm --filter @shelf/web typecheck
+      - name: Test
+        run: pnpm --filter @shelf/web test
+      - name: Build
+        run: pnpm --filter @shelf/web build
+
   mobile:
     name: Mobile app
     runs-on: ubuntu-latest
@@ -157,11 +183,45 @@ jobs:
         with:
           command: check
 
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # A merged migration is checksummed by sqlx: changing or removing one
+      # breaks every database that already ran it. Add a new one instead.
+      - name: Merged migrations are unchanged
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only --diff-filter=MDR "$BASE"...HEAD -- apps/api/migrations)
+          if [ -n "$changed" ]; then
+            echo "::error::Merged migrations were changed or removed: $changed" >&2
+            exit 1
+          fi
+      # Deploy-safety lint (.squawk.toml): a required column, a rename, a drop.
+      - name: Lint migrations
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            files=$(git diff --name-only --diff-filter=A "$BASE"...HEAD -- 'apps/api/migrations/*.sql')
+          else
+            files=$(ls apps/api/migrations/*.sql)
+          fi
+          [ -z "$files" ] && { echo "No new migrations."; exit 0; }
+          npx --yes squawk-cli@2.75.0 $files
+
   # The single check to require in branch protection (see infra/SETUP.md).
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [rust, contract, shared, mobile, supply-chain]
+    needs: [rust, contract, shared, web, mobile, supply-chain, migrations]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

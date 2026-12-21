@@ -84,6 +84,12 @@ Actions > **Rollback** > Run workflow with the 40-character SHA of an older comm
 - [x] Image size fits the free instance. Memory use could not be measured (see the table).
 - [ ] A deliberately failing migration leaves the old version serving.
 - [x] Rollback to an older SHA works without a rebuild.
+- [ ] Web sign-in end to end, once the web app is deployed on `app.<your-domain>` (`WEB_ORIGIN` = `https://app.<your-domain>`, `PUBLIC_API_URL` = `https://api.<your-domain>`). In a private window:
+  1. Open `https://app.<your-domain>/` signed out: the app shows `/login`. "Sign in with Google" goes to `https://api.<your-domain>/auth/google/start?redirect=/`, then Google, and comes back signed in on the home page with your display name in the header.
+  2. In the browser's dev tools, `shelf_session` is set on `api.<your-domain>` only (no `Domain` attribute), with `HttpOnly`, `Secure` and `SameSite=Lax`. `GET /me` from `app.` carries it, and its CORS preflight succeeds (no CORS error in the console).
+  3. Signed out, open a deeper address (e.g. `https://app.<your-domain>/?check=1`), sign in: you land back on it, not on home.
+  4. Sign out from the user menu: `POST /auth/logout` returns 204, the cookie is gone, and reloading `/` shows `/login`.
+  5. With an account that has no Invitation, sign-in ends on `/login` with the neutral "couldn't sign you in" message.
 
 Results go here, with the date:
 
@@ -94,6 +100,7 @@ Results go here, with the date:
 | Memory | Not measured: Render shows memory and CPU only on paid plans. No crash or out-of-memory restart in the 12 hours of the service's event timeline. | 2026-12-20 |
 | Rollback | Ran **Rollback** to the previous image `sha-b05745a` while `ccc56ee` was live: 27 s, no rebuild, no migration, `/healthz` reported `b05745a`. Rolled forward to `ccc56ee` the same way (27 s, `/healthz` reported `ccc56ee`). | 2026-12-20 |
 | Failing migration | Not run: it needs a deliberately broken migration deployed to production. | not done |
+| Web sign-in end to end | Not run: the web app is not deployed yet. | not done |
 
 ## Google mobile sign-in (spike outcome, #10)
 

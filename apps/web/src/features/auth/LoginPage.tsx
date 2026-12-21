@@ -1,0 +1,38 @@
+import { useQuery } from '@tanstack/react-query';
+import { getRouteApi, Navigate } from '@tanstack/react-router';
+
+import { useTranslation } from 'react-i18next';
+
+import { CenteredPage } from '@/components/CenteredPage';
+import { ErrorAlert } from '@/components/ErrorAlert';
+import { Button } from '@/components/ui/button';
+import { env } from '@/lib/env';
+import { meQuery } from '@/lib/me';
+import { apiReturnPath } from '@/lib/return-path';
+
+const route = getRouteApi('/login');
+
+/** The sign-in page: one Google button, and why the last attempt failed, if it did. */
+export function LoginPage() {
+  const { t } = useTranslation();
+  const { redirect, error } = route.useSearch();
+  // Shown at once; a User who is already signed in moves on as soon as the API answers.
+  const signedIn = useQuery({ ...meQuery, retry: false, retryOnMount: false, refetchOnWindowFocus: false });
+
+  if (signedIn.data) return <Navigate to='/' replace />;
+
+  const googleStart = `${env.VITE_API_URL}/auth/google/start?redirect=${encodeURIComponent(apiReturnPath(redirect))}`;
+
+  return (
+    <CenteredPage>
+      <div className='flex flex-col gap-2'>
+        <h1 className='text-2xl font-semibold'>{t('appName')}</h1>
+        <p className='text-muted-foreground'>{t('login.intro')}</p>
+      </div>
+      {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('login.googleUnavailable') : t('login.refused')}</ErrorAlert>}
+      <Button asChild size='lg'>
+        <a href={googleStart}>{t('login.signInWithGoogle')}</a>
+      </Button>
+    </CenteredPage>
+  );
+}
