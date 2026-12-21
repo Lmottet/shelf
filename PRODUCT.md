@@ -43,8 +43,8 @@ There are no real testimonials, user counts, press or blog content yet. Do not i
 1. The shelf is the member's, not the platform's. Private by default, sharing is opt-in, and notes stay private.
 2. Adding a book should be as easy as scanning it. Cataloguing must never feel like data entry.
 3. Record what is actually on the shelf: exact Edition, Format, ownership and every Reading, including abandoned ones.
-4. The product exists for the group. Seeing what friends own and read matters more than metrics or gamification.
-5. Be calm and trustworthy: no dark patterns, no engagement bait, and honest states when a lookup or the server is slow.
+4. The product exists for the group, and reading should feel rewarding. Stats, goals and light gamification are welcome when they work for the member: they celebrate reading, they don't pressure it.
+5. Be calm and trustworthy: no dark patterns, no engagement bait, no lock-in, and honest states when a lookup or the server is slow.
 
 ## Accessibility & Inclusion
 
