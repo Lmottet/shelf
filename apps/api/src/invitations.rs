@@ -1,8 +1,9 @@
 //! Invitations: an email an Admin has allowed to join. Admins create and
-//! revoke them; redeeming one happens at first login (`auth::signin`).
+//! revoke them; [`redeem`] lets the invited person in at first login.
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -12,6 +13,7 @@ use crate::{
     error::{ApiError, Problem},
     extract::{Json, Path},
     state::AppState,
+    users::{self, NewUser},
 };
 
 #[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
@@ -152,4 +154,40 @@ pub async fn revoke(
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Redeem the pending Invitation for `new.email`: mark it accepted, create the
+/// User it lets in, and bind the two, all inside `tx`.
+///
+/// `None` when there is no pending Invitation for that email, or the User
+/// could not be created (the email or Google identity is already taken). The
+/// caller must then roll `tx` back so the Invitation stays pending.
+pub async fn redeem(
+    tx: &mut PgConnection,
+    new: NewUser<'_>,
+    now: OffsetDateTime,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    let Some(invitation) = sqlx::query_scalar!(
+        "UPDATE invitations SET status = 'accepted', accepted_at = $2
+         WHERE email = $1 AND status = 'pending'
+         RETURNING id",
+        new.email,
+        now,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    else {
+        return Ok(None);
+    };
+    let Some(user) = users::create(tx, new, now).await? else {
+        return Ok(None);
+    };
+    sqlx::query!(
+        "UPDATE invitations SET accepted_by = $2 WHERE id = $1",
+        invitation,
+        user
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(Some(user))
 }
