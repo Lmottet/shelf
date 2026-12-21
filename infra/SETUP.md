@@ -47,7 +47,12 @@ Until this is done, put any non-empty placeholder in the four Google variables: 
 5. **APIs & Services** > Library > enable the **Books API**. Then Credentials > Create credentials > API key, restricted to the Books API (API restrictions). Leave application restrictions off: Render's outbound IPs are not fixed. Store it as `GOOGLE_BOOKS_API_KEY`.
 6. Save on Render and deploy, then sign in once: the first login with an address listed in `ADMIN_EMAILS` becomes an Admin.
 
-The mobile apps will later need their own Android and iOS clients in the same project. Their ID tokens must still be requested with the web client ID as server client ID (see the spike outcome at the end of this file).
+7. **Clients** > Create client > **Android**, one per mobile app variant. A client is one package name plus one signing-key SHA-1; a build whose pair matches no client gets `DEVELOPER_ERROR` from the picker. The app still requests its ID token with the **web** client ID (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`), so the token's `aud` is `GOOGLE_MOBILE_AUD` and the Android client IDs are copied nowhere.
+   - **Development** (local builds of `apps/mobile`): package `dev.lmottet.shelf.dev`, with the SHA-1 of the debug keystore that `expo prebuild` writes to `apps/mobile/android/app/debug.keystore` (React Native's public template key, not `~/.android/debug.keystore`). Read it after a prebuild, in PowerShell:
+     `& "$env:JAVA_HOME\bin\keytool" -list -v -keystore apps\mobile\android\app\debug.keystore -alias androiddebugkey -storepass android -keypass android`
+     (or `./gradlew signingReport` in `apps/mobile/android`). Expected today: `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`. That key is public, which is acceptable for a client that only ever signs in the development build.
+
+No iOS client: the app is Android only for now.
 
 ### Domain and uptime
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
@@ -78,3 +83,5 @@ Results go here, with the date:
 ## Google mobile sign-in (spike outcome, #10)
 
 Question: can the OIDC crate verify a raw mobile ID token? Settled pragmatically: #8 already verifies web ID tokens with `jsonwebtoken` and a cached JWKS (`apps/api/src/auth/google.rs`), not `openidconnect`, because that needs no discovery round trip and handles a token we did not request ourselves. Mobile tokens are plain Google RS256 ID tokens, so `POST /auth/google/mobile` reuses the same `verify_id_token`, checking `iss`, `exp` (against the app `Clock`), `email_verified` and the signature, with the audience allow-list `[GOOGLE_MOBILE_AUD]`. Set `GOOGLE_MOBILE_AUD` to the web client ID, and have the app request its ID token with that web client ID as server client ID. The `nonce` field is optional; when sent it must match the token's `nonce` claim.
+
+Mobile app (#55): `@react-native-google-signin/google-signin` 17.0.0, free "original" API, `webClientId` = the web client ID. That API **cannot send a nonce**: `configure()` and `signIn()` take no nonce, and on Android it builds the legacy `GoogleSignInOptions` with only `requestIdToken(webClientId)`. A nonce needs the paid Universal module (Credential Manager), so the app sends `{ id_token }` alone. Expo SDK 58 (React Native 0.88) builds for **Android 7.0, API 24** and up (`minSdk` in React Native's `libs.versions.toml`, unchanged by Expo).

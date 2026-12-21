@@ -38,10 +38,10 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 
 `apps/mobile/` is an Expo app (SDK 58, React Native, expo-router), Android only for now. Toolchain and local builds: `apps/mobile/README.md`.
 
-- Folders: `app/` routes only (thin files re-exporting screens); `src/api/` the one API connection (`connectApi`, `unwrap`, `attachSession` for the Session); `src/config/` build variants and startup env validation; `src/features/<feature>/` screens plus their `strings.ts`; `src/components/ui/` react-native-reusables copies (owned, edit freely); `src/i18n/` i18next setup; `src/global.css` Uniwind with the shared tokens.
+- Folders: `app/` routes only (thin files re-exporting screens); `src/api/` the one API connection (`connectApi`, `unwrap`, `attachSession` for the Session); `src/session/` the Session store (`session.ts`, tested through `session.test.ts` with fake Google, `fetch` and secure store) and its real adapters; `src/config/` build variants and startup env validation; `src/features/<feature>/` screens plus their `strings.ts`; `src/components/ui/` react-native-reusables copies (owned, edit freely); `src/i18n/` i18next setup; `src/global.css` Uniwind with the shared tokens.
 - Commands: `pnpm --filter @shelf/mobile <script>` with `start`, `android`, `typecheck`, `lint`, `test`, `run doctor` (`run`: bare `doctor` is pnpm's own).
 - Call the API only through `@shelf/contract`'s generated functions wrapped in `unwrap` from `@/api`; errors are `@shelf/shared`'s `ApiError`. Shared logic (query keys, validation, error messages) comes from `@shelf/shared`; no app copies.
-- No silent re-authentication: a 401 ends the Session.
+- No silent re-authentication: any 401 on an authenticated call ends the Session (token, query cache and cached Me cleared, sign-in with "session ended"), and nothing signs the User back in without the picker, so a revoked Session stays revoked. Only the sign-in exchange and logout use their own `createUnwrap`, because their 401 means something else.
 - Every string goes in both `en` and `fr` with identical keys (a test checks); use `GLOSSARY.md` terms in copy. Shared `domain`/`errors` namespaces come from `@shelf/shared`.
 - TypeScript is pinned to 6.0.x, the version Expo supports; do not align it with the contract's TS 7. Expo SDK packages are pinned to the versions `expo install --check` expects.
 - `android/` and `ios/` are generated (`expo prebuild`) and gitignored; native config lives in `app.config.ts`.

@@ -19,6 +19,10 @@ locally needs `pnpm exec expo prebuild --clean`.
 Copy `.env.example` to `.env`. The app refuses to start, naming the variable, when one is
 missing or invalid. `EXPO_PUBLIC_*` values are inlined into the bundle: no secrets.
 
+Google sign-in needs an Android OAuth client matching the build's package and signing key
+(`infra/SETUP.md`, Google Cloud). On Android the library autolinks and needs no config plugin: its
+plugin only sets up Firebase or the iOS URL scheme, neither used here.
+
 ## Android toolchain (Windows)
 
 Uses Android Studio's SDK and its bundled Java (JBR), not a system JDK. Set once, at user level
