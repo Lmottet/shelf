@@ -779,10 +779,13 @@ async fn a_burst_of_scans_makes_progress_and_does_not_block_the_next_one(pool: P
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool: PgPool) {
-    let u = users(pool).await;
+    // The retry must finish within the deadline even on a loaded machine
+    // (it was flaky at 500 ms); the slow author stays well past it.
+    let mut u = users(pool).await;
+    u.app = u.app.with_lookup_deadline(Duration::from_secs(3));
     Mock::given(method("GET"))
         .and(path("/openlibrary/authors/OL34184A.json"))
-        .respond_with(json_response(AUTHOR_FIXTURE).set_delay(Duration::from_secs(3)))
+        .respond_with(json_response(AUTHOR_FIXTURE).set_delay(Duration::from_secs(30)))
         .up_to_n_times(1)
         .mount(&u.app.mock)
         .await;

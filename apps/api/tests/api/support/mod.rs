@@ -13,6 +13,7 @@ use tower::ServiceExt;
 
 mod app;
 mod auth;
+pub mod contract;
 mod google;
 mod library;
 pub mod migrations;
