@@ -72,3 +72,9 @@ _Avoid_: Article, entry
 
 **Referenced Edition**:
 An Edition linked from a Blog Post, shown with the same metadata a Library shows.
+
+## Discord
+
+**Guild**:
+A Discord server that the Shelf bot is in, or has been in. Its settings are its own: which fun features are on and the channel for its timed posts.
+_Avoid_: Server, Discord server
