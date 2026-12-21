@@ -1,5 +1,7 @@
 export const en = {
   title: 'Shelf',
+  signedInAs: 'Signed in as {{name}}',
+  signOut: 'Sign out',
   api: {
     title: 'API',
     checking: 'Checking the API…',
@@ -12,6 +14,8 @@ export const en = {
 
 export const fr: typeof en = {
   title: 'Shelf',
+  signedInAs: 'Connecté en tant que {{name}}',
+  signOut: 'Se déconnecter',
   api: {
     title: 'API',
     checking: "Vérification de l'API…",
