@@ -167,9 +167,16 @@ jobs:
         run: pnpm --filter @shelf/mobile typecheck
       - name: Test
         run: pnpm --filter @shelf/mobile test
-      # `run`: a bare `pnpm doctor` is pnpm's own command. Needs network (Expo's version data).
+      # `run`: a bare `pnpm doctor` is pnpm's own command. It needs Expo's API, which
+      # sometimes drops the connection, so it gets three tries before failing ci-ok.
       - name: Expo doctor
-        run: pnpm --filter @shelf/mobile run doctor
+        run: |
+          for attempt in 1 2 3; do
+            pnpm --filter @shelf/mobile run doctor && exit 0
+            echo "::warning::expo-doctor attempt $attempt failed"
+            sleep $((attempt * 15))
+          done
+          exit 1
 
   supply-chain:
     name: Supply chain
