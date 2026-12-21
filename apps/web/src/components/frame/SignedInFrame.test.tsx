@@ -1,0 +1,107 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import { getLogoutUrl, getMeUrl, type Me } from '@shelf/contract';
+import { meKeys } from '@shelf/shared';
+
+import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { renderApp } from '@/test/render-app';
+import { server } from '@/test/server';
+
+/** The API with a Session that `POST /auth/logout` revokes. */
+function apiWithSession(user: Me = aMe(), logout: () => Response = () => new HttpResponse(null, { status: 204 })) {
+  const state = { signedIn: true, logoutCalls: 0 };
+  const signedOut = problemResponse(aProblem(401, 'unauthenticated'));
+  const meUrl = apiUrl(getMeUrl());
+  const logoutUrl = apiUrl(getLogoutUrl());
+  server.use(
+    http.get(meUrl, () => (state.signedIn ? HttpResponse.json(user) : signedOut.clone())),
+    http.post(logoutUrl, () => {
+      state.logoutCalls++;
+      const response = logout();
+      // Revoked now, or already gone (401).
+      if (response.ok || response.status === 401) state.signedIn = false;
+      return response;
+    }),
+  );
+  return state;
+}
+
+describe('the signed-in frame', () => {
+  it('shows the app name and the User’s display name', async () => {
+    apiWithSession(aMe({ display_name: 'Ada' }));
+    renderApp('/', { languages: ['en'] });
+
+    const header = await screen.findByRole('banner');
+    expect(within(header).getByRole('link', { name: 'Shelf' })).toHaveAttribute('href', '/');
+    expect(within(header).getByRole('navigation', { name: 'Navigation' })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'User menu: Ada' })).toHaveTextContent('Ada');
+  });
+
+  it('opens the user menu from the keyboard', async () => {
+    apiWithSession();
+    const { user } = renderApp('/');
+
+    await screen.findByRole('button', { name: 'Menu utilisateur : Ada' });
+    await user.tab(); // the app name
+    await user.tab(); // the language switcher
+    await user.tab(); // the user menu
+    expect(screen.getByRole('button', { name: 'Menu utilisateur : Ada' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('menuitem', { name: 'Se déconnecter' })).toBeInTheDocument();
+  });
+
+  it('shows the new name once the User is refreshed (after PATCH /me, say)', async () => {
+    apiWithSession(aMe({ display_name: 'Ada' }));
+    const { router, queryClient } = renderApp('/', { languages: ['en'] });
+    await screen.findByRole('button', { name: 'User menu: Ada' });
+
+    server.use(meHandler(aMe({ display_name: 'Countess' })));
+    await queryClient.invalidateQueries({ queryKey: meKeys.all });
+    await router.navigate({ to: '/', search: { x: 1 } });
+
+    expect(await screen.findByRole('button', { name: 'User menu: Countess' })).toBeInTheDocument();
+  });
+});
+
+describe('signing out', () => {
+  it('revokes the Session, forgets cached data and lands on /login', async () => {
+    const api = apiWithSession();
+    const { router, queryClient, user } = renderApp('/', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(api.logoutCalls).toBe(1);
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.search).toEqual({});
+    expect(queryClient.getQueryData(meKeys.detail())).toBeUndefined();
+  });
+
+  it('lands on /login when the Session had already ended', async () => {
+    apiWithSession(aMe(), () => problemResponse(aProblem(401, 'unauthenticated')));
+    const { router, user } = renderApp('/', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({});
+    });
+  });
+
+  it('says so and stays signed in when the API could not sign the User out', async () => {
+    apiWithSession(aMe(), () => problemResponse(aProblem(500, 'internal')));
+    const { router, user } = renderApp('/', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Signing out failed. Try again.');
+    expect(router.state.location.pathname).toBe('/');
+  });
+});

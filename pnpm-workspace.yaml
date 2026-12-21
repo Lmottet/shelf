@@ -5,3 +5,8 @@ packages:
 # faster launcher; it works without it.
 allowBuilds:
   esbuild: false
+permissions:
+  "@tanstack/react-router":
+    skills: true
+  "@tanstack/router-plugin":
+    skills: true
