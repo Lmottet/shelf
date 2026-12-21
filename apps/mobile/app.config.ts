@@ -1,0 +1,65 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+/**
+ * Two variants install side by side because each has its own package id and URL scheme.
+ * Pick one at build time with APP_VARIANT (development | production); EAS profiles set it, and a
+ * local `expo run:android` with no APP_VARIANT builds development. Changing it locally needs
+ * `expo prebuild --clean`, since android/ is generated from this file.
+ * Only development may use cleartext HTTP, so a production build can never ship with it.
+ */
+const VARIANTS = {
+  development: { suffix: '.dev', nameSuffix: ' (Dev)', schemeSuffix: '-dev' },
+  production: { suffix: '', nameSuffix: '', schemeSuffix: '' },
+} as const;
+
+type Variant = keyof typeof VARIANTS;
+
+function resolveVariant(): Variant {
+  const raw = process.env.APP_VARIANT ?? 'development';
+  if (Object.hasOwn(VARIANTS, raw)) return raw as Variant;
+  throw new Error(`APP_VARIANT must be one of ${Object.keys(VARIANTS).join(', ')} (got "${raw}")`);
+}
+
+/** The languages the app has strings for; Android 13+ lists them in the per-app language setting. */
+const LANGUAGES = ['en', 'fr'];
+
+const BASE_NAME = 'Shelf';
+const BASE_SLUG = 'shelf';
+const BASE_SCHEME = 'shelf';
+const BASE_PACKAGE = 'dev.lmottet.shelf';
+
+export default ({ config }: ConfigContext): ExpoConfig => {
+  const variant = resolveVariant();
+  const v = VARIANTS[variant];
+  const allowCleartext = variant === 'development';
+
+  return {
+    ...config,
+    name: `${BASE_NAME}${v.nameSuffix}`,
+    slug: BASE_SLUG,
+    scheme: `${BASE_SCHEME}${v.schemeSuffix}`,
+    version: '0.1.0',
+    orientation: 'portrait',
+    userInterfaceStyle: 'automatic',
+    // Android only for now; the iOS block stays written so an iOS build needs no redesign.
+    ios: {
+      bundleIdentifier: `${BASE_PACKAGE}${v.suffix}`,
+      supportsTablet: false,
+      infoPlist: {
+        ITSAppUsesNonExemptEncryption: false,
+        // Lets the simulator reach the API over http://localhost. Absent elsewhere, so ATS stays fully enforced.
+        ...(allowCleartext && { NSAppTransportSecurity: { NSAllowsLocalNetworking: true } }),
+      },
+    },
+    android: {
+      package: `${BASE_PACKAGE}${v.suffix}`,
+    },
+    plugins: [
+      'expo-router',
+      ['expo-localization', { supportedLocales: LANGUAGES }],
+      ['expo-build-properties', { android: { usesCleartextTraffic: allowCleartext } }],
+    ],
+    experiments: { typedRoutes: true },
+    extra: { variant },
+  };
+};
