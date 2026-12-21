@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE tags SET\n               name = COALESCE($2, name),\n               is_spoiler = COALESCE($3, is_spoiler),\n               color = COALESCE($4, color),\n               updated_at = $5\n           WHERE id = $1\n           RETURNING id, name::text AS \"name!\", is_spoiler, color",
+  "query": "UPDATE tags t SET\n             name = COALESCE($2, t.name),\n             is_spoiler = COALESCE($3, t.is_spoiler),\n             color = COALESCE($4, t.color),\n             updated_at = $5\n         WHERE t.id = $1\n         RETURNING t.id, t.name::text AS \"name!\", t.is_spoiler, t.color ",
   "describe": {
     "columns": [
       {
@@ -64,5 +64,5 @@
       false
     ]
   },
-  "hash": "4ab83950a1af81092d1f69494cfee45881a8da16131e8b78330334999e824400"
+  "hash": "5789767ea96c8a2a56da0ea4d501fb8cacf33cc72827896d9bac96f8e580285e"
 }

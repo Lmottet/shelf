@@ -1,7 +1,7 @@
 //! Readings: many passes through one Library Item, each with optional start
 //! and finish dates and an outcome. Reading status is derived from the latest
-//! Reading by the `library_item_reading_status` view (see its migration for
-//! the exact definition of "latest"; the newest migration redefining it wins).
+//! Reading: rank 1 in the `reading_rank` view, which both the status view and
+//! the Readings list read, so "latest" has one definition.
 //!
 //! Outcome semantics: `finished` and `abandoned` (did not finish, DNF) both
 //! need `finished_on`. For an abandoned Reading it is the date the User
@@ -202,9 +202,9 @@ pub async fn list_readings(
     require_own_item(&state.db, user.id, item).await?;
     let readings = reading_query!(
         "SELECT",
-        "FROM readings r WHERE r.library_item_id = $1
-         ORDER BY COALESCE(r.started_on, r.finished_on) DESC NULLS FIRST,
-                  r.created_at DESC, r.id DESC",
+        "FROM readings r JOIN reading_rank k ON k.id = r.id
+         WHERE r.library_item_id = $1
+         ORDER BY k.rank",
         item.get()
     )
     .fetch_all(&state.db)

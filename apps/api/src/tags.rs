@@ -3,6 +3,8 @@
 //!
 //! Deleting a Tag detaches it everywhere through the `item_tags` cascade.
 
+use std::collections::HashMap;
+
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -21,7 +23,7 @@ use crate::{
 const MAX_NAME_CHARS: usize = 50;
 const MAX_NOTE_CHARS: usize = 1_000;
 
-/// A Tag on the global list.
+/// A Tag on the global list, or applied to a Library Item.
 #[derive(Serialize, ToSchema)]
 pub struct Tag {
     id: Uuid,
@@ -30,6 +32,54 @@ pub struct Tag {
     is_spoiler: bool,
     /// `#rrggbb`.
     color: String,
+}
+
+/// A query whose rows are `$target`, with the Tag columns of `tags t` between
+/// `$before` and `$after`: the one place that maps the table to [`Tag`].
+macro_rules! tag_query {
+    ($target:ident, $before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::query_as!(
+            $target,
+            $before + r#" t.id, t.name::text AS "name!", t.is_spoiler, t.color "# + $after,
+            $($arg),*
+        )
+    };
+}
+
+/// A Tag applied to one of some items.
+struct AppliedTag {
+    library_item_id: Uuid,
+    id: Uuid,
+    name: String,
+    is_spoiler: bool,
+    color: String,
+}
+
+/// The Tags (alphabetical) of some Library Items, by item.
+pub(crate) async fn of_items(
+    db: &sqlx::PgPool,
+    items: &[Uuid],
+) -> Result<HashMap<Uuid, Vec<Tag>>, ApiError> {
+    let rows = tag_query!(
+        AppliedTag,
+        "SELECT it.library_item_id,",
+        "FROM item_tags it JOIN tags t ON t.id = it.tag_id
+         WHERE it.library_item_id = ANY($1)
+         ORDER BY t.name, t.id",
+        items,
+    )
+    .fetch_all(db)
+    .await?;
+    let mut by_item: HashMap<Uuid, Vec<Tag>> = HashMap::new();
+    for r in rows {
+        by_item.entry(r.library_item_id).or_default().push(Tag {
+            id: r.id,
+            name: r.name,
+            is_spoiler: r.is_spoiler,
+            color: r.color,
+        });
+    }
+    Ok(by_item)
 }
 
 fn clean_name(raw: &str) -> Result<String, ApiError> {
@@ -59,11 +109,12 @@ async fn insert(
     is_spoiler: bool,
     color: &str,
 ) -> Result<Tag, ApiError> {
-    Ok(sqlx::query_as!(
+    Ok(tag_query!(
         Tag,
-        r#"INSERT INTO tags (id, name, is_spoiler, color, created_at)
-           VALUES ($1, $2, $3, $4, $5)
-           RETURNING id, name::text AS "name!", is_spoiler, color"#,
+        "INSERT INTO tags AS t (id, name, is_spoiler, color, created_at)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING",
+        "",
         Uuid::now_v7(),
         name,
         is_spoiler,
@@ -132,12 +183,9 @@ pub async fn list_tags(
     _user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Tag>>, ApiError> {
-    let tags = sqlx::query_as!(
-        Tag,
-        r#"SELECT id, name::text AS "name!", is_spoiler, color FROM tags ORDER BY name, id"#
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let tags = tag_query!(Tag, "SELECT", "FROM tags t ORDER BY t.name, t.id")
+        .fetch_all(&state.db)
+        .await?;
     Ok(Json(tags))
 }
 
@@ -174,15 +222,16 @@ pub async fn update_tag(
 ) -> Result<Json<Tag>, ApiError> {
     let name = input.name.as_deref().map(clean_name).transpose()?;
     let color = input.color.as_deref().map(clean_color).transpose()?;
-    let tag = sqlx::query_as!(
+    let tag = tag_query!(
         Tag,
-        r#"UPDATE tags SET
-               name = COALESCE($2, name),
-               is_spoiler = COALESCE($3, is_spoiler),
-               color = COALESCE($4, color),
-               updated_at = $5
-           WHERE id = $1
-           RETURNING id, name::text AS "name!", is_spoiler, color"#,
+        "UPDATE tags t SET
+             name = COALESCE($2, t.name),
+             is_spoiler = COALESCE($3, t.is_spoiler),
+             color = COALESCE($4, t.color),
+             updated_at = $5
+         WHERE t.id = $1
+         RETURNING",
+        "",
         id.get(),
         name,
         input.is_spoiler,
