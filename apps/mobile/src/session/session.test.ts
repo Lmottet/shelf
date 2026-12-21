@@ -241,6 +241,31 @@ describe('bootstrap', () => {
     expect(h.store.data.get('session.token')).toBe(TOKEN);
   });
 
+  it('shows sign-in when the secure store cannot be read (e.g. its key was invalidated)', async () => {
+    const store = memoryStore({ 'session.token': TOKEN, 'session.me': JSON.stringify(ADA) });
+    store.get = async () => {
+      throw new Error('KeyPermanentlyInvalidatedException');
+    };
+    const h = harness({ store });
+    await h.state().bootstrap();
+
+    expect(h.state().status).toBe('signedOut');
+    expect(h.calls).toEqual([]);
+    expect(h.store.data.size).toBe(0);
+  });
+
+  it('signs in afresh, without the unverified token, after a launch that could not reach the API', async () => {
+    const h = harness({ store: memoryStore({ 'session.token': 'old-token' }) });
+    h.answers['GET /me'] = unreachable;
+    await h.state().bootstrap();
+    h.answers['GET /me'] = () => Response.json(ADA);
+    await h.state().signIn();
+
+    expect(h.calls.find((c) => c.route === 'POST /auth/google/mobile')?.authorization).toBeNull();
+    expect(h.state().status).toBe('signedIn');
+    expect(h.store.data.get('session.token')).toBe(TOKEN);
+  });
+
   it('survives a restart: a second launch finds the Session the first one stored', async () => {
     const first = harness();
     await first.state().signIn();
@@ -270,6 +295,8 @@ describe('an ended Session', () => {
     return async () => {
       held.resolve(answer());
       await revalidating;
+      // Sign-out cancelled the query, so `revalidating` may settle first: let the held answer run its course.
+      await new Promise((resolve) => setTimeout(resolve, 50));
     };
   }
 

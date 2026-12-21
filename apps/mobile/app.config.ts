@@ -86,6 +86,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       'expo-router',
       ['expo-localization', { supportedLocales: LANGUAGES }],
       ['expo-build-properties', { android: { usesCleartextTraffic: allowCleartext } }],
+      // Keeps the Session token out of Android Auto Backup: restored onto another phone, it could not be decrypted.
+      'expo-secure-store',
     ],
     experiments: { typedRoutes: true },
     extra: { variant, eas: { projectId: EAS_PROJECT_ID } },

@@ -89,15 +89,23 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
 
     async bootstrap() {
       const started = epoch;
-      const stored = await store.get(TOKEN_KEY);
+      let stored: string | null;
+      let cached: Me | null;
+      try {
+        stored = await store.get(TOKEN_KEY);
+        cached = stored ? await readCachedMe() : null;
+      } catch {
+        // Unreadable storage (e.g. the Keystore key was invalidated): start over from sign-in.
+        await Promise.allSettled([store.delete(TOKEN_KEY), store.delete(ME_KEY)]);
+        stored = null;
+        cached = null;
+      }
       if (started !== epoch) return;
       if (!stored) {
         set({ status: 'signedOut' });
         return;
       }
       token = stored;
-      const cached = await readCachedMe();
-      if (started !== epoch) return;
       if (cached) {
         queryClient.setQueryData(meKeys.detail(), cached);
         show(cached);
@@ -106,8 +114,12 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
       }
       // Nothing cached: the app cannot show anything without knowing who this is.
       const result = await loadMe(started);
-      // Unreachable: keep the token (an outage is not a sign-out), so the next launch tries again.
-      if (result === 'unreachable' && started === epoch) set({ status: 'signedOut', error: 'unavailable' });
+      // Unreachable: keep the stored token (an outage is not a sign-out), so the next launch tries
+      // again, but stop sending it: a sign-in from this screen starts a fresh Session.
+      if (result === 'unreachable' && started === epoch) {
+        token = undefined;
+        set({ status: 'signedOut', error: 'unavailable' });
+      }
     },
 
     async signIn() {
