@@ -20,7 +20,7 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 - No PII in logs (no emails, tokens, cookies, notes; user UUIDs only).
 - Config is env-only (`config.rs`); add every new variable to `.env.example`.
 - Tests drive the real HTTP router (`tower::ServiceExt::oneshot`) from `apps/api/tests/api`: one binary, one file per module, `support` for the harness. Each new endpoint ships a happy-path test, a not-logged-in test and a wrong-User test.
-- Migrations must work with the previous release still running (expand, then contract).
+- Migrations must work with the previous release still running (expand, then contract). "Same columns" is not enough: a new value the previous binary decodes into an enum (a text enum column, a view's CASE) makes it answer 500. Ship the enum variant one release before any SQL can produce it. Never edit a migration once merged (sqlx checks its checksum); `…200000_reading_status_abandoned.sql` broke this rule harmlessly, only because it shipped before the first deploy.
 - Build and test with `--locked`; `cargo fmt`, `cargo clippy -- -D warnings`, `cargo deny check` must pass.
 
 ## Contract
@@ -36,7 +36,7 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 
 ## Database and tests
 
-- Local Postgres 18 (matches Neon): `docker compose up -d db`, `DATABASE_URL=postgres://shelf:shelf@localhost:5432/shelf` in `.env`, then `cargo sqlx migrate run` from `apps/api`. The pool is lazy; the app and `/healthz` work with Postgres down.
+- Local Postgres 18 (matches Neon), role/password/db `shelf`: `docker compose up -d db` (port 5432), or on a machine without Docker a portable Postgres 18 cluster (`initdb -U shelf`, `pg_ctl -o "-p 5433" start`). `.env` holds the `DATABASE_URL` that matches the machine; read it before assuming a port. Then `cargo sqlx migrate run` from `apps/api`. The pool is lazy; the app and `/healthz` work with Postgres down.
 - Use `query!`/`query_as!`. After changing any SQL or migration run `cargo sqlx prepare --workspace` and commit `.sqlx/`; CI runs `--check`. Builds without a DB use `SQLX_OFFLINE=true`.
 - Tests: `#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]` gives a fresh database per test; `TestApp::new(pool)` (in `tests/api/support`) gives the Router, pool, `Clock` (adjustable) and a wiremock `mock` server whose URL fills `config`'s external base URLs. `Clock` lives in `AppState`; never call `now()` on system time elsewhere.
 

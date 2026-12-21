@@ -120,6 +120,7 @@ fn settle(
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NewReading {
     /// `YYYY-MM-DD`.
     #[schema(value_type = Option<String>, format = Date)]
@@ -214,6 +215,7 @@ pub async fn list_readings(
 /// date. Clearing `finished_on` puts the Reading back in progress and drops
 /// its outcome.
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateReading {
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<String>, format = Date)]

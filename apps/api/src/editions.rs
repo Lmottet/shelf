@@ -49,15 +49,28 @@ pub struct Edition {
     /// 3-letter language code.
     language: Option<String>,
     format: Format,
-    /// The ISBN-13: the shared one, or a manual Edition's own.
+    /// The ISBN-13: the shared one, or a manual Edition's own (shown to its
+    /// creator only; null in another User's view of a Library).
     isbn13: Option<String>,
     source: Source,
-    /// True when only its creator can see it.
+    /// Created by one User. Others never find or add it; they only see it
+    /// inside that User's visible Library, without its ISBN.
     is_manual: bool,
     /// An Admin corrected this shared Edition; refreshes must keep it.
     admin_locked: bool,
     #[serde(with = "time::serde::rfc3339::option")]
     fetched_at: Option<OffsetDateTime>,
+}
+
+impl Edition {
+    /// The Edition as a viewer of its owner's Library sees it: a manual
+    /// Edition's ISBN is its creator's private data.
+    pub(crate) fn for_viewer(mut self) -> Self {
+        if self.is_manual {
+            self.isbn13 = None;
+        }
+        self
+    }
 }
 
 /// `query_as!(Edition, ..)` with the columns filled in between `$before` and
@@ -79,7 +92,8 @@ macro_rules! edition_query {
     };
 }
 
-/// Every one of these Editions, by id. Who may see them is the caller's call.
+/// Every one of these Editions, by id. Who may see them is the caller's call;
+/// for another User's eyes, pass each through [`Edition::for_viewer`].
 pub(crate) async fn by_ids(
     db: &sqlx::PgPool,
     ids: &[Uuid],
@@ -232,6 +246,7 @@ fn validate_fields(
 
 /// A manual Edition, private to you.
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CreateManualEdition {
     title: String,
     #[serde(default)]
@@ -247,8 +262,9 @@ pub struct CreateManualEdition {
 
 /// Create a manual Edition.
 ///
-/// For ebooks, audiobooks and books no provider knows. Only you can see and
-/// use it. A given ISBN-13 is stored on the manual Edition only and never
+/// For ebooks, audiobooks and books no provider knows. Only you can find and
+/// add it; other Users see it only inside your Library when that is visible,
+/// and never its ISBN. A given ISBN-13 is stored on the manual Edition only and never
 /// blocks anyone else's lookup of that ISBN.
 #[utoipa::path(
     post,
@@ -354,6 +370,7 @@ where
 
 /// An Admin's correction. Absent fields stay; `null` clears the optional ones.
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CorrectEdition {
     /// Cannot be cleared: an explicit null is a 422.
     #[serde(default, deserialize_with = "present")]
@@ -385,6 +402,9 @@ pub struct CorrectEdition {
     request_body = CorrectEdition,
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
+        // The path is shared with `get`, so it sits under the signed-in policy;
+        // the Admin check is this handler's own.
+        (status = 403, description = "Not an Admin, or a cookie-authenticated call without the web Origin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid field", body = Problem, content_type = "application/problem+json"),
     )

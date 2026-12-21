@@ -62,7 +62,8 @@ impl RateLimiter {
         } else {
             let wait = (1.0 - *tokens) / self.refill_per_sec;
             Err(ApiError::RateLimited {
-                retry_after_secs: wait.max(1.0) as u64,
+                // Round up: a client that waits exactly this long must get a token.
+                retry_after_secs: wait.ceil().max(1.0) as u64,
             })
         }
     }

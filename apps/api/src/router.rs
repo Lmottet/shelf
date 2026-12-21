@@ -96,7 +96,8 @@ pub fn apply_middleware(
         ))
         .layer(from_fn_with_state(policies, access::find_policy))
         .layer(TimeoutLayer::with_status_code(
-            axum::http::StatusCode::REQUEST_TIMEOUT,
+            // 503, not 408: 408 says the client was slow, and clients may resend it.
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
             limits.timeout,
         ))
         .layer(from_fn(middleware::catch_panic))

@@ -57,6 +57,7 @@ pub struct LibraryView {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateLibrary {
     visibility: Visibility,
 }

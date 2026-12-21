@@ -228,6 +228,7 @@ async fn callback_inner(
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct MobileSignIn {
     /// The Google ID token, requested for the web client ID as audience.
     id_token: String,

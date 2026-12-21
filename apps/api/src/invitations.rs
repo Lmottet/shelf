@@ -36,6 +36,7 @@ pub struct Invitation {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NewInvitation {
     email: String,
 }
