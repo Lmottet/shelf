@@ -11,7 +11,8 @@
     "lint:fix": "expo lint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "doctor": "expo-doctor"
+    "doctor": "expo-doctor",
+    "update:production": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/publish-update.mjs"
   },
   "dependencies": {
     "@rn-primitives/slot": "1.5.2",
