@@ -28,8 +28,9 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
       # apps/mobile pins these to what its Expo SDK expects (`expo install --check`); a bump
-      # outside an SDK upgrade fails expo-doctor. Bump them with `npx expo install --fix` in
-      # apps/mobile, web's react/react-dom included, so both apps move together.
+      # outside an SDK upgrade fails expo-doctor. Bump mobile's with `npx expo install --fix` in
+      # apps/mobile at an SDK upgrade; web's react, react-dom and @types/react* are then bumped by
+      # hand to match, since this rule covers the whole workspace.
       - dependency-name: "expo"
       - dependency-name: "expo-*"
       - dependency-name: "@expo/*"
@@ -48,7 +49,8 @@ updates:
       npm:
         patterns: ["*"]
   - package-ecosystem: github-actions
-    directory: "/"
+    # The workflows, and the composite actions they share (.github/actions/*/action.yml).
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
     cooldown:

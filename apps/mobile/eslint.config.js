@@ -10,12 +10,13 @@ const { typescriptRules } = require('../../eslint.rules.mjs');
 // Expo's config, with typescript-eslint's type-aware rules and the repo's shared TypeScript rules
 // on top. Prettier settings come from the repo root's .prettierrc.mjs.
 module.exports = defineConfig([
-  globalIgnores(['dist/*', '.expo/*', 'android/*', 'ios/*', 'expo-env.d.ts', 'uniwind-types.d.ts', '*.config.*', 'scripts/*.mjs']),
+  globalIgnores(['dist/*', '.expo/*', 'android/*', 'ios/*', 'expo-env.d.ts', 'uniwind-types.d.ts']),
   expoConfig,
   ...query.configs['flat/recommended'],
   {
     files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
+    // eslint-disable-next-line no-undef -- this file is CommonJS, run by Node: __dirname exists.
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: __dirname } },
     rules: {
       ...typescriptRules,
