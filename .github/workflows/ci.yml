@@ -120,6 +120,32 @@ jobs:
       - name: Test
         run: pnpm --filter @shelf/shared test
 
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Any valid URL: the build checks it and bakes it in; tests use their own (MSW).
+      VITE_API_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm --filter @shelf/web lint
+      - name: Type-check (TypeScript 7)
+        run: pnpm --filter @shelf/web typecheck
+      - name: Test
+        run: pnpm --filter @shelf/web test
+      - name: Build
+        run: pnpm --filter @shelf/web build
+
   supply-chain:
     name: Supply chain
     runs-on: ubuntu-latest
@@ -136,7 +162,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [rust, contract, shared, supply-chain]
+    needs: [rust, contract, shared, web, supply-chain]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

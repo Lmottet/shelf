@@ -5,15 +5,22 @@ import ky, { HTTPError } from 'ky';
 let baseUrl = '';
 let credentials: RequestCredentials = 'include';
 let bearer: (() => string | undefined) | undefined;
-export const configure = (c: { baseUrl: string; credentials?: RequestCredentials; bearer?: () => string | undefined }) => {
-  baseUrl = c.baseUrl; credentials = c.credentials ?? 'include'; bearer = c.bearer;
+// ky's default, 10 s. A host waking from sleep can take about a minute: apps raise it (or pass false).
+let timeout: number | false = 10_000;
+export const configure = (c: {
+  baseUrl: string;
+  credentials?: RequestCredentials;
+  bearer?: () => string | undefined;
+  timeout?: number | false;
+}) => {
+  baseUrl = c.baseUrl; credentials = c.credentials ?? 'include'; bearer = c.bearer; timeout = c.timeout ?? 10_000;
 };
 
 export const kyFetch = async <T>(url: string, init: RequestInit): Promise<T> => {
   const headers = new Headers(init.headers);
   const tok = bearer?.();
   if (tok) headers.set('Authorization', `Bearer ${tok}`);
-  const res = await ky(baseUrl + url, { ...init, headers, credentials, throwHttpErrors: false, retry: 0 });
+  const res = await ky(baseUrl + url, { ...init, headers, credentials, timeout, throwHttpErrors: false, retry: 0 });
   const text = await res.text();
   const ct = res.headers.get('content-type') ?? '';
   const data = text && /json/.test(ct) ? JSON.parse(text) : text || undefined;
