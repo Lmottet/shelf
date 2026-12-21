@@ -13,6 +13,8 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedFrameRouteImport } from './routes/_authenticated/_frame'
 import { Route as AuthenticatedFrameIndexRouteImport } from './routes/_authenticated/_frame/index'
+import { Route as AuthenticatedFrameAdminRouteImport } from './routes/_authenticated/_frame/admin'
+import { Route as AuthenticatedFrameAdminIndexRouteImport } from './routes/_authenticated/_frame/admin/index'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -32,33 +34,51 @@ const AuthenticatedFrameIndexRoute = AuthenticatedFrameIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedFrameRoute,
 } as any)
+const AuthenticatedFrameAdminRoute = AuthenticatedFrameAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedFrameRoute,
+} as any)
+const AuthenticatedFrameAdminIndexRoute =
+  AuthenticatedFrameAdminIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedFrameAdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedFrameIndexRoute
   '/login': typeof LoginRoute
+  '/admin': typeof AuthenticatedFrameAdminRouteWithChildren
+  '/admin/': typeof AuthenticatedFrameAdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedFrameIndexRoute
   '/login': typeof LoginRoute
+  '/admin': typeof AuthenticatedFrameAdminIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
   '/_authenticated/_frame': typeof AuthenticatedFrameRouteWithChildren
+  '/_authenticated/_frame/admin': typeof AuthenticatedFrameAdminRouteWithChildren
   '/_authenticated/_frame/': typeof AuthenticatedFrameIndexRoute
+  '/_authenticated/_frame/admin/': typeof AuthenticatedFrameAdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login'
+  fullPaths: '/' | '/login' | '/admin' | '/admin/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login'
+  to: '/' | '/login' | '/admin'
   id:
     | '__root__'
     | '/_authenticated'
     | '/login'
     | '/_authenticated/_frame'
+    | '/_authenticated/_frame/admin'
     | '/_authenticated/_frame/'
+    | '/_authenticated/_frame/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -96,14 +116,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameIndexRouteImport
       parentRoute: typeof AuthenticatedFrameRoute
     }
+    '/_authenticated/_frame/admin': {
+      id: '/_authenticated/_frame/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedFrameAdminRouteImport
+      parentRoute: typeof AuthenticatedFrameRoute
+    }
+    '/_authenticated/_frame/admin/': {
+      id: '/_authenticated/_frame/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedFrameAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminRoute
+    }
   }
 }
 
+interface AuthenticatedFrameAdminRouteChildren {
+  AuthenticatedFrameAdminIndexRoute: typeof AuthenticatedFrameAdminIndexRoute
+}
+
+const AuthenticatedFrameAdminRouteChildren: AuthenticatedFrameAdminRouteChildren =
+  {
+    AuthenticatedFrameAdminIndexRoute: AuthenticatedFrameAdminIndexRoute,
+  }
+
+const AuthenticatedFrameAdminRouteWithChildren =
+  AuthenticatedFrameAdminRoute._addFileChildren(
+    AuthenticatedFrameAdminRouteChildren,
+  )
+
 interface AuthenticatedFrameRouteChildren {
+  AuthenticatedFrameAdminRoute: typeof AuthenticatedFrameAdminRouteWithChildren
   AuthenticatedFrameIndexRoute: typeof AuthenticatedFrameIndexRoute
 }
 
 const AuthenticatedFrameRouteChildren: AuthenticatedFrameRouteChildren = {
+  AuthenticatedFrameAdminRoute: AuthenticatedFrameAdminRouteWithChildren,
   AuthenticatedFrameIndexRoute: AuthenticatedFrameIndexRoute,
 }
 

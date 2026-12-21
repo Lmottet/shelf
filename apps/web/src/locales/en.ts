@@ -20,6 +20,11 @@ export const en = {
       signOut: 'Sign out',
       signOutFailed: 'Signing out failed. Try again.',
     },
+    admin: {
+      link: 'Admin',
+      title: 'Admin',
+      placeholder: 'Invitations, Tags, Tag Suggestions, Users and Edition corrections will be here.',
+    },
     notFound: {
       title: 'Page not found',
       description: 'This address doesn’t lead to any page.',
