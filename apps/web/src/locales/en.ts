@@ -20,6 +20,11 @@ export const en = {
       signOut: 'Sign out',
       signOutFailed: 'Signing out failed. Try again.',
     },
+    language: {
+      switcher: 'Language: {{language}}',
+      // Each language by its own name, whatever the language in use.
+      names: { fr: 'Français', en: 'English' },
+    },
     notFound: {
       title: 'Page not found',
       description: 'This address doesn’t lead to any page.',

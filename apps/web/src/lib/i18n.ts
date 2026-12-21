@@ -10,6 +10,26 @@ import { fr } from '@/locales/fr';
 export const languages = ['fr', 'en'] as const;
 export type Language = (typeof languages)[number];
 
+export function isLanguage(value: unknown): value is Language {
+  return languages.includes(value as Language);
+}
+
+/** Where the User's choice of language is kept on this browser (read by the detector). */
+const choiceKey = 'i18nextLng';
+
+/**
+ * The User picked a language (the language switcher): every string follows at once, and the
+ * choice is kept on this browser, over its language, for later visits. Nothing goes to the server.
+ */
+export function chooseLanguage(instance: i18n, language: Language): void {
+  try {
+    localStorage.setItem(choiceKey, language);
+  } catch {
+    // Storage refused (private mode, quota): the choice lasts until the page is closed.
+  }
+  void instance.changeLanguage(language);
+}
+
 /** Per language: the shared `domain` and `errors` namespaces, then the app's own. */
 export const resources = {
   fr: { ...sharedResources.fr, ...fr },
@@ -48,8 +68,9 @@ export function createI18n(): i18n {
       interpolation: { escapeValue: false }, // React escapes
       detection: {
         order: ['localStorage', 'navigator'],
-        // Only an explicit choice (the language switcher) is stored, not the detected language,
-        // so a browser whose language changes later is followed.
+        lookupLocalStorage: choiceKey,
+        // Only an explicit choice is stored (`chooseLanguage`), not the detected language, so a
+        // browser whose language changes later is followed.
         caches: [],
       },
       // Resources are bundled, so init finishes before this function returns.

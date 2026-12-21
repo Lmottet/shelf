@@ -19,6 +19,11 @@ export const fr = {
       signOut: 'Se déconnecter',
       signOutFailed: 'La déconnexion a échoué. Réessayez.',
     },
+    language: {
+      switcher: 'Langue : {{language}}',
+      // Each language by its own name, whatever the language in use.
+      names: { fr: 'Français', en: 'English' },
+    },
     notFound: {
       title: 'Page introuvable',
       description: 'Cette adresse ne correspond à aucune page.',

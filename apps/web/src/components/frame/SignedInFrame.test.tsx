@@ -44,6 +44,7 @@ describe('the signed-in frame', () => {
 
     await screen.findByRole('button', { name: 'Menu du compte : Ada' });
     await user.tab(); // the app name
+    await user.tab(); // the language switcher
     await user.tab(); // the user menu
     expect(screen.getByRole('button', { name: 'Menu du compte : Ada' })).toHaveFocus();
     await user.keyboard('{Enter}');
