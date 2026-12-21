@@ -1,5 +1,11 @@
-//! Open Library: `/isbn/{isbn}.json` for the edition, then up to three author
-//! documents in parallel (a failed author fetch just leaves that author out).
+//! Open Library: `/isbn/{isbn}.json` for the edition, then its Work for the
+//! authors, then up to three author documents in parallel (a failed author
+//! fetch just leaves that author out).
+//!
+//! The authors come from the Work because an edition record often lists
+//! translators, unrelated people or duplicate author records (#81). The edition
+//! record's authors are the fallback when the Work is missing, fails or names
+//! nobody.
 
 use futures_util::future::join_all;
 use serde::Deserialize;
@@ -26,6 +32,7 @@ pub struct OpenLibrary {
     /// Documents already fetched, so the retry of a lookup that ran out of
     /// time only asks for what is missing.
     books: Held<EditionDoc>,
+    work_authors: Held<Vec<KeyRef>>,
     names: Held<String>,
 }
 
@@ -45,6 +52,20 @@ struct EditionDoc {
     languages: Vec<KeyRef>,
     #[serde(default)]
     covers: Vec<Option<i64>>,
+    #[serde(default)]
+    works: Vec<KeyRef>,
+}
+
+/// A Work names its authors with a role: `[{ "author": { "key": … } }]`.
+#[derive(Deserialize)]
+struct WorkDoc {
+    #[serde(default)]
+    authors: Vec<WorkAuthor>,
+}
+
+#[derive(Deserialize)]
+struct WorkAuthor {
+    author: KeyRef,
 }
 
 #[derive(Deserialize)]
@@ -67,6 +88,7 @@ impl OpenLibrary {
             in_flight: Semaphore::new(MAX_BOOKS_IN_FLIGHT),
             clock,
             books: Held::default(),
+            work_authors: Held::default(),
             names: Held::default(),
         }
     }
@@ -87,12 +109,15 @@ impl OpenLibrary {
             return Answer::Unknown;
         };
 
-        let fetches = doc
-            .authors
-            .iter()
-            .filter_map(|a| author_path(&a.key))
-            .take(MAX_AUTHORS)
-            .map(|p| self.author_name(p));
+        let work_keys = match doc.works.first().and_then(|w| work_path(&w.key)) {
+            Some(path) => self.work_authors(path).await,
+            None => Vec::new(),
+        };
+        let mut author_paths = usable_author_paths(&work_keys);
+        if author_paths.is_empty() {
+            author_paths = usable_author_paths(&doc.authors);
+        }
+        let fetches = author_paths.into_iter().map(|p| self.author_name(p));
         let authors = join_all(fetches).await.into_iter().flatten().collect();
 
         Answer::Known(Candidate {
@@ -136,6 +161,23 @@ impl OpenLibrary {
         answer
     }
 
+    /// The Work's author keys; empty when the Work fails or names nobody.
+    async fn work_authors(&self, path: String) -> Vec<KeyRef> {
+        if let Some(keys) = self.work_authors.get(&path, self.clock.now()) {
+            return keys;
+        }
+        let Ok(url) = self.base.join(&path) else {
+            return Vec::new();
+        };
+        let Answer::Known(work) = self.http.get_json::<WorkDoc>(url).await else {
+            return Vec::new();
+        };
+        let keys: Vec<KeyRef> = work.authors.into_iter().map(|a| a.author).collect();
+        let now = self.clock.now();
+        self.work_authors.put(&path, keys.clone(), MAX_HOLD, now);
+        keys
+    }
+
     async fn author_name(&self, path: String) -> Option<String> {
         if let Some(name) = self.names.get(&path, self.clock.now()) {
             return Some(name);
@@ -154,12 +196,34 @@ impl OpenLibrary {
     }
 }
 
-/// `/authors/OL34184A` becomes `authors/OL34184A.json`; anything else is
-/// ignored so a provider cannot steer us to other paths.
+/// The first [`MAX_AUTHORS`] keys that are plain author keys, as paths.
+fn usable_author_paths(keys: &[KeyRef]) -> Vec<String> {
+    keys.iter()
+        .filter_map(|a| author_path(&a.key))
+        .take(MAX_AUTHORS)
+        .collect()
+}
+
+/// `/authors/OL34184A` becomes `authors/OL34184A.json`.
 fn author_path(key: &str) -> Option<String> {
-    let id = key.strip_prefix("/authors/OL")?.strip_suffix('A')?;
+    record_path(key, "authors", 'A')
+}
+
+/// `/works/OL45804W` becomes `works/OL45804W.json`.
+fn work_path(key: &str) -> Option<String> {
+    record_path(key, "works", 'W')
+}
+
+/// `/{kind}/OL<digits>{suffix}` becomes `{kind}/OL<digits>{suffix}.json`;
+/// anything else is ignored so a provider cannot steer us to other paths.
+fn record_path(key: &str, kind: &str, suffix: char) -> Option<String> {
+    let id = key
+        .strip_prefix('/')?
+        .strip_prefix(kind)?
+        .strip_prefix("/OL")?
+        .strip_suffix(suffix)?;
     (!id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
-        .then(|| format!("authors/OL{id}A.json"))
+        .then(|| format!("{kind}/OL{id}{suffix}.json"))
 }
 
 #[cfg(test)]
@@ -180,6 +244,24 @@ mod tests {
             "/authors/OLA",
         ] {
             assert_eq!(author_path(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_plain_work_keys_are_fetched() {
+        assert_eq!(
+            work_path("/works/OL17352669W").as_deref(),
+            Some("works/OL17352669W.json")
+        );
+        for bad in [
+            "/works/OL1W/../x",
+            "/authors/OL1A",
+            "//evil/OL1W",
+            "",
+            "/works/OLW",
+            "/works/OL1W.json",
+        ] {
+            assert_eq!(work_path(bad), None, "{bad}");
         }
     }
 }
