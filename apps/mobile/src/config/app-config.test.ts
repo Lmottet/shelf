@@ -1,16 +1,20 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import createConfig from '../../app.config';
 
-const original = process.env.APP_VARIANT;
+/** What the production EAS profile (eas.json) provides; production refuses to build without it. */
+const PRODUCTION_ENV = {
+  EXPO_PUBLIC_API_URL: 'https://shelf-api.example.com',
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: '1234-abc.apps.googleusercontent.com',
+};
+
 afterEach(() => {
-  if (original === undefined) delete process.env.APP_VARIANT;
-  else process.env.APP_VARIANT = original;
+  vi.unstubAllEnvs();
 });
 
-function build(variant: string | undefined) {
-  if (variant === undefined) delete process.env.APP_VARIANT;
-  else process.env.APP_VARIANT = variant;
+function build(variant: string | undefined, env: Record<string, string | undefined> = PRODUCTION_ENV) {
+  vi.stubEnv('APP_VARIANT', variant);
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
   const config = createConfig({ config: {} as never, projectRoot: '.', staticConfigPath: null, packageJsonPath: null });
   const plugins = (config.plugins ?? []) as unknown[];
   const buildProps = plugins.find((p) => Array.isArray(p) && p[0] === 'expo-build-properties') as
@@ -75,5 +79,23 @@ describe('over-the-air updates', () => {
 
   it('are off in development, which reloads from Metro instead', () => {
     expect(build('development').config.updates?.enabled).toBe(false);
+  });
+});
+
+describe('the production public values', () => {
+  it('must include an HTTPS API URL, so a release never points at a local API', () => {
+    expect(() => build('production', { ...PRODUCTION_ENV, EXPO_PUBLIC_API_URL: 'http://localhost:8080' })).toThrow('EXPO_PUBLIC_API_URL');
+    expect(() => build('production', { ...PRODUCTION_ENV, EXPO_PUBLIC_API_URL: undefined })).toThrow('EXPO_PUBLIC_API_URL');
+  });
+
+  it('must include a Google web client ID, not a placeholder', () => {
+    expect(() => build('production', { ...PRODUCTION_ENV, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 'REPLACE_ME.apps.googleusercontent.com' })).toThrow(
+      'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
+    );
+    expect(() => build('production', { ...PRODUCTION_ENV, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: '' })).toThrow('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID');
+  });
+
+  it('are not required in development, which reads .env', () => {
+    expect(() => build('development', { EXPO_PUBLIC_API_URL: undefined, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: undefined })).not.toThrow();
   });
 });
