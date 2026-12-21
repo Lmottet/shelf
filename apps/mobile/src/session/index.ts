@@ -1,5 +1,6 @@
 import { useStore } from 'zustand';
 
+import { connection } from '@/api';
 import { env } from '@/config';
 import { queryClient } from '@/lib/query-client';
 
@@ -7,13 +8,21 @@ import { createGoogleSignIn } from './google';
 import { secureStore } from './secure-store';
 import { createSession, type SessionState } from './session';
 
-export type { DisplayNameRefusal } from './session';
-
-/** The app's one Session. Screens call its operations: `session.getState().signIn()`. */
-export const session = createSession({
+/** The app's one Session; screens read it with {@link useSession} and act through the functions below. */
+const session = createSession({
+  api: connection,
   google: createGoogleSignIn(env.googleWebClientId),
   store: secureStore,
   queryClient,
 });
 
 export const useSession = <T>(selector: (state: SessionState) => T): T => useStore(session, selector);
+
+/** Reads the stored Session at launch (the root layout, once). */
+export const bootstrap = () => session.getState().bootstrap();
+/** Google picker, then the Session exchange, then `/me`. */
+export const signIn = () => session.getState().signIn();
+/** Revokes the Session (best effort) and always ends signed out on this phone. */
+export const signOut = () => session.getState().signOut();
+/** Checks and saves the display name; resolves to why it was not saved, if it was not. */
+export const chooseDisplayName = (input: string) => session.getState().chooseDisplayName(input);

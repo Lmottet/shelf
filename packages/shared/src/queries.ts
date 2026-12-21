@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Me } from '@shelf/contract';
+import type { Me } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -19,7 +19,7 @@ export const meKeys = {
 
 /**
  * Query options for the signed-in User. `fetchMe` is the app's configured call,
- * e.g. `(signal) => unwrap(me({ signal }))`; it receives the query's abort signal.
+ * e.g. `(signal) => unwrap(getMe({ signal }))`; it receives the query's abort signal.
  */
 export function meQueryOptions(fetchMe: (signal: AbortSignal) => Promise<Me>) {
   return {

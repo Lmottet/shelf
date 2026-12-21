@@ -1,4 +1,4 @@
-// The template's rules (fullstack apps/web), on the same base as packages/shared's config.
+// The template's rules (fullstack apps/web): the repo's shared rules (eslint.rules.mjs) plus React, Query and Router.
 import queryPlugin from '@tanstack/eslint-plugin-query';
 import routerPlugin from '@tanstack/eslint-plugin-router';
 
@@ -10,6 +10,8 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+
+import { styleRules, typescriptRules } from '../../eslint.rules.mjs';
 
 export default defineConfig([
   globalIgnores(['dist/**', 'node_modules/**', 'scripts/**', '*.config.*', 'src/routeTree.gen.ts']),
@@ -39,6 +41,8 @@ export default defineConfig([
       },
     },
     rules: {
+      ...typescriptRules,
+      ...styleRules,
       '@typescript-eslint/only-throw-error': [
         'error',
         {
@@ -48,30 +52,11 @@ export default defineConfig([
           ],
         },
       ],
-      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
-      '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: true }],
-      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-      '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
 
       'unicorn/filename-case': 'off', // per extension below
-      'unicorn/no-null': 'off', // the API sends null
-      'unicorn/no-array-reduce': 'off',
-      'unicorn/switch-case-braces': 'off',
-      'unicorn/number-literal-case': 'off',
-      'unicorn/prevent-abbreviations': 'off',
-      'unicorn/name-replacements': 'off',
-      'unicorn/single-line-block-comment-style': 'off',
-      'unicorn/no-asterisk-prefix-in-documentation-comments': 'off', // conventional JSDoc
-      'unicorn/prefer-spread': 'off', // fights @typescript-eslint/no-misused-spread on strings
       'unicorn/no-top-level-side-effects': 'off', // app entry and lib/api.ts configure on import
-
-      'sonarjs/todo-tag': 'warn',
-      'sonarjs/no-commented-code': 'warn',
       'sonarjs/function-return-type': 'warn',
-
-      'no-restricted-syntax': ['error', { selector: 'TSEnumDeclaration', message: 'Prefer union types or `as const`.' }],
     },
   },
 

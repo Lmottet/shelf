@@ -1,8 +1,14 @@
+# The image builds only the Rust API (Dockerfile): everything else stays out of the context, so a
+# web or mobile change neither bloats it nor invalidates the cached Rust build.
 target
 .git
 .github
+.claude
 .env
 .scratch
-node_modules
+**/node_modules
+apps/web
+apps/mobile
+packages
 docs
 infra

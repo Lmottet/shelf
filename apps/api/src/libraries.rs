@@ -169,6 +169,7 @@ async fn one(db: &PgPool, viewer: UserId, scope: Scope) -> Result<Library, ApiEr
 /// Created at first login, private until you change it.
 #[utoipa::path(
     get,
+    operation_id = "get_own_library",
     path = "/me/library",
     tag = "libraries",
     responses(
@@ -187,6 +188,7 @@ pub async fn get_own(
 /// Visible means every logged-in User can browse it; private means only you.
 #[utoipa::path(
     patch,
+    operation_id = "update_own_library",
     path = "/me/library",
     tag = "libraries",
     request_body = UpdateLibrary,
@@ -219,6 +221,7 @@ pub async fn update_own(
 /// Private Libraries never appear.
 #[utoipa::path(
     get,
+    operation_id = "list_libraries",
     path = "/libraries",
     tag = "libraries",
     responses(
@@ -238,6 +241,7 @@ pub async fn directory(
 /// too, answers 404 exactly like a Library that does not exist.
 #[utoipa::path(
     get,
+    operation_id = "view_library",
     path = "/libraries/{id}",
     tag = "libraries",
     params(("id" = Uuid, Path, description = "Library id")),

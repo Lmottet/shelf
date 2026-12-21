@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /**
  * shadcn `card`, restyled: a sheet of card stock on the paper ground. One level only: a card is

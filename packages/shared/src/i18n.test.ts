@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { Format, ReadingStatus } from '@shelf/contract';
+import { Format, ReadingStatus } from '@shelf/contract/model';
 
 import {
   ApiError,
-  displayNameMessageKey,
+  displayNameRefusalMessageKey,
   errorMessageKey,
   formatLabelKey,
+  isLanguage,
   readingStatusLabelKey,
   resources,
+  languages as sharedLanguages,
   sharedNamespaces,
   type Language,
 } from './index';
@@ -127,7 +129,25 @@ describe('error messages', () => {
 
   it('has a message for each display-name problem and for a taken name', () => {
     for (const reason of ['empty', 'too_long', 'control_characters', 'taken'] as const) {
-      for (const language of languages) expect(translate(language, displayNameMessageKey(reason))).toEqual(expect.any(String));
+      for (const language of languages) expect(translate(language, displayNameRefusalMessageKey({ reason }))).toEqual(expect.any(String));
     }
+  });
+
+  it("shows any other display-name refusal as the API error's message", () => {
+    expect(displayNameRefusalMessageKey({ error: problem(429, 'rate_limited') })).toBe('errors:rate_limited');
+    expect(displayNameRefusalMessageKey({ error: new ApiError({ kind: 'network', cause: undefined }) })).toBe('errors:network');
+  });
+});
+
+describe('languages', () => {
+  it('lists every language the resources hold, French first', () => {
+    expect(new Set(sharedLanguages)).toEqual(new Set(languages));
+    expect(sharedLanguages[0]).toBe('fr');
+  });
+
+  it('recognises a language the apps speak, and nothing else', () => {
+    expect(isLanguage('en')).toBe(true);
+    expect(isLanguage('de')).toBe(false);
+    expect(isLanguage(undefined)).toBe(false);
   });
 });

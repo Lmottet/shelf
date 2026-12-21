@@ -3,9 +3,9 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { healthz, type Me } from '@shelf/contract';
-import { ApiError, meKeys } from '@shelf/shared';
+import { ApiError } from '@shelf/shared';
 
-import { connectApi, unwrap } from '@/api';
+import { connectApi, connection, unwrap } from '@/api';
 import { deferred, fakeGoogle, memoryStore } from '@/test/fakes';
 
 import { createSession } from './session';
@@ -54,13 +54,13 @@ function harness({
     const route = `${input.method} ${new URL(input.url).pathname}`;
     const text = await input.clone().text();
     calls.push({ route, authorization: input.headers.get('authorization'), body: text ? JSON.parse(text) : undefined });
-    const answer = answers[route as Route];
+    const answer = answers[route as Route] as Answer | undefined;
     if (!answer) return problem(404, 'not_found');
     return answer();
   });
   connectApi(BASE);
 
-  const session = createSession({ google, store, queryClient });
+  const session = createSession({ api: connection, google, store, queryClient });
   return {
     session,
     state: () => session.getState(),
@@ -183,22 +183,22 @@ describe('bootstrap', () => {
     const held = deferred<Response>();
     h.answers['GET /me'] = () => held.promise;
 
-    await h.state().bootstrap();
+    const { revalidated } = await h.state().bootstrap();
     expect(h.state()).toMatchObject({ status: 'signedIn', me: { display_name: 'Old name' } });
-    expect(h.queryClient.getQueryData(meKeys.detail())?.display_name).toBe('Old name');
 
     held.resolve(Response.json(ADA));
-    await h.state().settled();
+    await revalidated;
     expect(h.state().me?.display_name).toBe('Ada');
     expect(h.calls).toEqual([{ route: 'GET /me', authorization: `Bearer ${TOKEN}`, body: undefined }]);
-    expect(JSON.parse(h.store.data.get('session.me')!)).toEqual(ADA);
+    expect(JSON.parse(h.store.data.get('session.me') ?? '')).toEqual(ADA);
   });
 
   it('keeps showing the cached User when revalidation cannot reach the API', async () => {
     const h = harness({ store: memoryStore({ 'session.token': TOKEN, 'session.me': JSON.stringify(ADA) }) });
     h.answers['GET /me'] = unreachable;
-    await h.state().bootstrap();
-    await h.state().settled();
+    await (
+      await h.state().bootstrap()
+    ).revalidated;
 
     expect(h.state()).toMatchObject({ status: 'signedIn', me: ADA });
     expect(h.store.data.get('session.token')).toBe(TOKEN);
@@ -207,8 +207,9 @@ describe('bootstrap', () => {
   it('ends the Session when revalidation finds it revoked', async () => {
     const h = harness({ store: memoryStore({ 'session.token': TOKEN, 'session.me': JSON.stringify(ADA) }) });
     h.answers['GET /me'] = () => problem(401, 'unauthenticated');
-    await h.state().bootstrap();
-    await h.state().settled();
+    await (
+      await h.state().bootstrap()
+    ).revalidated;
 
     expect(h.state()).toMatchObject({ status: 'signedOut', notice: 'sessionEnded' });
     expect(h.store.data.size).toBe(0);
@@ -237,9 +238,7 @@ describe('bootstrap', () => {
 
   it('shows sign-in when the secure store cannot be read (e.g. its key was invalidated)', async () => {
     const store = memoryStore({ 'session.token': TOKEN, 'session.me': JSON.stringify(ADA) });
-    store.get = async () => {
-      throw new Error('KeyPermanentlyInvalidatedException');
-    };
+    store.get = () => Promise.reject(new Error('KeyPermanentlyInvalidatedException'));
     const h = harness({ store });
     await h.state().bootstrap();
 
@@ -265,8 +264,9 @@ describe('bootstrap', () => {
     await first.state().signIn();
 
     const second = harness({ store: memoryStore(Object.fromEntries(first.store.data)) });
-    await second.state().bootstrap();
-    await second.state().settled();
+    await (
+      await second.state().bootstrap()
+    ).revalidated;
     expect(second.state()).toMatchObject({ status: 'signedIn', me: ADA });
     expect(second.calls).toEqual([{ route: 'GET /me', authorization: `Bearer ${TOKEN}`, body: undefined }]);
   });
@@ -285,7 +285,9 @@ describe('an ended Session', () => {
     const held = deferred<Response>();
     h.answers['GET /me'] = () => held.promise;
     const revalidating = h.state().revalidate();
-    await vi.waitFor(() => expect(h.routes()).toContain('GET /me'));
+    await vi.waitFor(() => {
+      expect(h.routes()).toContain('GET /me');
+    });
     return async () => {
       held.resolve(answer());
       await revalidating;
@@ -296,6 +298,8 @@ describe('an ended Session', () => {
 
   it('returns to sign-in with "session ended" and clears everything on a 401', async () => {
     const h = await signedIn();
+    // What a screen had loaded for this User.
+    h.queryClient.setQueryData(['healthz'], { status: 'ok', sha: 'abc1234' });
     h.answers['GET /me'] = () => problem(401, 'unauthenticated');
     await h.state().revalidate();
 
@@ -311,7 +315,9 @@ describe('an ended Session', () => {
     h.answers['GET /healthz'] = () => problem(401, 'unauthenticated');
     await expect(unwrap(healthz())).rejects.toThrow();
 
-    await vi.waitFor(() => expect(h.store.data.size).toBe(0));
+    await vi.waitFor(() => {
+      expect(h.store.data.size).toBe(0);
+    });
     expect(h.state()).toMatchObject({ status: 'signedOut', notice: 'sessionEnded' });
     h.answers['GET /healthz'] = () => Response.json({ status: 'ok', sha: 'abc1234' });
     await unwrap(healthz());
@@ -353,17 +359,19 @@ describe('an ended Session', () => {
   it('a /me that lands while signing out leaves no cached User behind', async () => {
     const h = await signedIn();
     // The answer is in, but writing it to the secure store is slow: sign-out runs in between.
-    const write = deferred<void>();
+    const write = deferred<undefined>();
     const set = h.store.set;
     h.store.set = async (key, value) => {
       await write.promise;
       await set(key, value);
     };
     const revalidating = h.state().revalidate();
-    await vi.waitFor(() => expect(h.routes()).toContain('GET /me'));
+    await vi.waitFor(() => {
+      expect(h.routes()).toContain('GET /me');
+    });
     await new Promise((resolve) => setTimeout(resolve, 10));
     await h.state().signOut();
-    write.resolve();
+    write.resolve(undefined);
     await revalidating;
 
     expect(h.state()).toMatchObject({ status: 'signedOut', me: undefined });
@@ -391,7 +399,7 @@ describe('choosing a display name', () => {
     expect(h.state().status).toBe('needsDisplayName');
   });
 
-  it('saves the trimmed name, refreshes the User everywhere and shows home', async () => {
+  it('saves the trimmed name, keeps the new User and shows home', async () => {
     const h = await needingAName();
     h.answers['PATCH /me'] = () => Response.json({ ...NEWCOMER, display_name: 'Ada L.' });
 
@@ -399,8 +407,7 @@ describe('choosing a display name', () => {
 
     expect(h.calls).toEqual([{ route: 'PATCH /me', authorization: `Bearer ${TOKEN}`, body: { display_name: 'Ada L.' } }]);
     expect(h.state()).toMatchObject({ status: 'signedIn', me: { display_name: 'Ada L.' } });
-    expect(JSON.parse(h.store.data.get('session.me')!)).toMatchObject({ display_name: 'Ada L.' });
-    expect(h.queryClient.getQueryState(meKeys.detail())?.isInvalidated).toBe(true);
+    expect(JSON.parse(h.store.data.get('session.me') ?? '')).toMatchObject({ display_name: 'Ada L.' });
   });
 
   it('shows "name taken" on a 409 and stays on the step', async () => {
@@ -419,7 +426,7 @@ describe('choosing a display name', () => {
     h.answers['PATCH /me'] = answer;
 
     const refusal = await h.state().chooseDisplayName('Ada');
-    expect(refusal).toEqual({ error: expect.any(ApiError) });
+    expect(refusal).toEqual({ error: expect.any(ApiError) as unknown });
     expect((refusal as { error: ApiError }).error.code).toBe(code);
     expect(h.state().status).toBe('needsDisplayName');
   });
@@ -438,7 +445,9 @@ describe('choosing a display name', () => {
     const held = deferred<Response>();
     h.answers['PATCH /me'] = () => held.promise;
     const choosing = h.state().chooseDisplayName('Ada');
-    await vi.waitFor(() => expect(h.routes()).toContain('PATCH /me'));
+    await vi.waitFor(() => {
+      expect(h.routes()).toContain('PATCH /me');
+    });
     await h.state().signOut();
     held.resolve(Response.json(ADA));
 
@@ -453,7 +462,9 @@ describe('choosing a display name', () => {
     const held = deferred<Response>();
     h.answers['PATCH /me'] = () => held.promise;
     const choosing = h.state().chooseDisplayName('Ada');
-    await vi.waitFor(() => expect(h.routes()).toContain('PATCH /me'));
+    await vi.waitFor(() => {
+      expect(h.routes()).toContain('PATCH /me');
+    });
     await h.state().signOut();
     h.answers['GET /me'] = () => Response.json(ADA);
     await h.state().signIn();
@@ -496,9 +507,7 @@ describe('sign-out', () => {
 
   it('still ends signed out when Google sign-out fails', async () => {
     const google = fakeGoogle();
-    google.signOut = async () => {
-      throw new Error('Play services gone');
-    };
+    google.signOut = () => Promise.reject(new Error('Play services gone'));
     const h = harness({ google });
     await h.state().signIn();
     await h.state().signOut();

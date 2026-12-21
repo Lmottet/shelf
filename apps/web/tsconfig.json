@@ -1,4 +1,5 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
@@ -11,15 +12,6 @@
     "allowJs": false,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "verbatimModuleSyntax": true,
-    "isolatedModules": true,
-
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noPropertyAccessFromIndexSignature": true,
-    "noImplicitOverride": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
 
     // No baseUrl: TypeScript 7 resolves `paths` without it.
@@ -27,7 +19,6 @@
       "@/*": ["./src/*"]
     },
 
-    "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
   "include": ["src", "vite.config.ts"]

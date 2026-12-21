@@ -16,8 +16,7 @@ describe('parseEnv', () => {
   });
 
   it.each(['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID'])('names %s when it is missing', (name) => {
-    const raw = { ...valid };
-    delete raw[name];
+    const raw = Object.fromEntries(Object.entries(valid).filter(([key]) => key !== name));
     expect(() => parseEnv(raw)).toThrow(name);
   });
 

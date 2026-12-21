@@ -11,28 +11,30 @@
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "node scripts/tsc.mjs @typescript/native --noEmit",
-    "typecheck:ts6": "node scripts/tsc.mjs typescript --noEmit",
-    "test": "vitest run"
+    "lint:fix": "eslint . --fix",
+    "typecheck": "node ../../scripts/tsc.mjs @typescript/native --noEmit",
+    "typecheck:ts6": "node ../../scripts/tsc.mjs typescript --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@shelf/contract": "workspace:*",
-    "zod": "4.6.7"
+    "zod": "catalog:"
   },
   "peerDependencies": {
     "@tanstack/query-core": "^5.108.0"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
-    "@tanstack/query-core": "5.108.9",
-    "@typescript/native": "npm:typescript@7.1.2",
+    "@eslint/js": "catalog:",
+    "@tanstack/query-core": "catalog:",
+    "@typescript/native": "catalog:",
     "eslint": "10.17.0",
-    "eslint-config-prettier": "10.2.0",
-    "eslint-plugin-prettier": "5.5.7",
-    "eslint-plugin-sonarjs": "4.2.3",
-    "eslint-plugin-unicorn": "81.0.2",
-    "typescript": "npm:typescript@6.0.3",
-    "typescript-eslint": "8.76.0",
-    "vitest": "5.1.2"
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-prettier": "catalog:",
+    "eslint-plugin-sonarjs": "catalog:",
+    "eslint-plugin-unicorn": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
   }
 }

@@ -3,7 +3,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Slot } from 'radix-ui';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /**
  * shadcn `badge`, restyled as the pill Shelf uses for Tags, Formats and Reading status.

@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { delay, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { getMeUrl } from '@shelf/contract';
+import { getGetMeUrl } from '@shelf/contract';
 
 import { aMe, apiUrl, aProblem, meHandler } from '@/test/api';
 import { renderApp } from '@/test/render-app';
@@ -57,7 +57,7 @@ describe('without a Session', () => {
   });
 
   it('shows a loading state while a cold API wakes up', async () => {
-    const meUrl = apiUrl(getMeUrl());
+    const meUrl = apiUrl(getGetMeUrl());
     server.use(http.get(meUrl, () => delay('infinite')));
     renderApp('/', { languages: ['en'] });
 

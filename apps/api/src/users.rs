@@ -86,6 +86,7 @@ pub struct Me {
 /// Works with the session cookie or a bearer token.
 #[utoipa::path(
     get,
+    operation_id = "get_me",
     path = "/me",
     tag = "auth",
     responses(

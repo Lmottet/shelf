@@ -24,7 +24,7 @@ const SIZE = {
   lg: { box: 'w-36', title: ['text-lg leading-6', 'text-[15px] leading-5', 'text-[13px] leading-4'], lines: 5 },
 } as const;
 
-type CoverProps = {
+interface CoverProps {
   /** The book's title: the accessible label, and what a placeholder shows. */
   title: string;
   /** Shown on a placeholder from `md` up. */
@@ -35,10 +35,10 @@ type CoverProps = {
   seed?: string;
   size?: keyof typeof SIZE;
   className?: string;
-};
+}
 
 /** A book cover, or a typeset placeholder when there is none (the normal case), the web app's `Cover` for the phone. */
-export function Cover({ title, author, src, seed = title, size = 'md', className }: CoverProps) {
+export function Cover({ title, author, src, seed = title, size = 'md', className }: Readonly<CoverProps>) {
   const [failed, setFailed] = useState<string | null>(null);
   const hasImage = !!src && failed !== src;
   const s = SIZE[size];

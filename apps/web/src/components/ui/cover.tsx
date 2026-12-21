@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 import { coverTitleStep, coverTone, type CoverTone } from '@shelf/shared';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 const TONE: Record<CoverTone, string> = {
   1: 'bg-cover-1',

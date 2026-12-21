@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw';
 
-import { getMeUrl, type Me, type Problem } from '@shelf/contract';
+import { getGetMeUrl, type Me, type Problem } from '@shelf/contract';
 
 import { env } from '@/lib/env';
 
-/** The absolute URL the app calls for a contract path, e.g. `apiUrl(getMeUrl())`. */
+/** The absolute URL the app calls for a contract path, e.g. `apiUrl(getGetMeUrl())`. */
 export function apiUrl(path: string): string {
   return env.VITE_API_URL + path;
 }
@@ -33,5 +33,5 @@ export function problemResponse(problem: Problem) {
 
 /** `GET /me` answers with this User, or with a Problem (e.g. `aProblem(401, 'unauthenticated')` for no Session). */
 export function meHandler(result: Me | Problem) {
-  return http.get(apiUrl(getMeUrl()), () => ('code' in result ? problemResponse(result) : HttpResponse.json(result)));
+  return http.get(apiUrl(getGetMeUrl()), () => ('code' in result ? problemResponse(result) : HttpResponse.json(result)));
 }

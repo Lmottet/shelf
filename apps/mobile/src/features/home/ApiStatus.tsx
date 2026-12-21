@@ -18,8 +18,6 @@ export function ApiStatus() {
     // (ADR 0002); move the key there when the web app needs it too.
     queryKey: ['healthz'],
     queryFn: ({ signal }) => unwrap(healthz({ signal })),
-    // Render's free tier wakes up slowly; one retry covers most cold starts.
-    retry: 1,
   });
 
   return (

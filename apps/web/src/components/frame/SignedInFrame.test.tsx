@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { getLogoutUrl, getMeUrl, type Me } from '@shelf/contract';
+import { getGetMeUrl, getLogoutUrl, type Me } from '@shelf/contract';
 import { meKeys } from '@shelf/shared';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
@@ -13,7 +13,7 @@ import { server } from '@/test/server';
 function apiWithSession(user: Me = aMe(), logout: () => Response = () => new HttpResponse(null, { status: 204 })) {
   const state = { signedIn: true, logoutCalls: 0 };
   const signedOut = problemResponse(aProblem(401, 'unauthenticated'));
-  const meUrl = apiUrl(getMeUrl());
+  const meUrl = apiUrl(getGetMeUrl());
   const logoutUrl = apiUrl(getLogoutUrl());
   server.use(
     http.get(meUrl, () => (state.signedIn ? HttpResponse.json(user) : signedOut.clone())),

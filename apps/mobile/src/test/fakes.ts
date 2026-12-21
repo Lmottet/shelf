@@ -5,12 +5,14 @@ export function memoryStore(initial: Record<string, string> = {}): SecureStore &
   const data = new Map(Object.entries(initial));
   return {
     data,
-    get: async (key) => data.get(key) ?? null,
-    set: async (key, value) => {
+    get: (key) => Promise.resolve(data.get(key) ?? null),
+    set: (key, value) => {
       data.set(key, value);
+      return Promise.resolve();
     },
-    delete: async (key) => {
+    delete: (key) => {
       data.delete(key);
+      return Promise.resolve();
     },
   };
 }
@@ -20,9 +22,10 @@ export function fakeGoogle(...results: GoogleSignInResult[]): GoogleSignInPort &
   const google = {
     signOuts: 0,
     queue: results,
-    signIn: async (): Promise<GoogleSignInResult> => google.queue.shift() ?? { type: 'success', idToken: 'google-id-token' },
-    signOut: async () => {
+    signIn: (): Promise<GoogleSignInResult> => Promise.resolve(google.queue.shift() ?? { type: 'success', idToken: 'google-id-token' }),
+    signOut: () => {
       google.signOuts += 1;
+      return Promise.resolve();
     },
   };
   return google;

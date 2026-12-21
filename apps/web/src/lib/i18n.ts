@@ -2,17 +2,13 @@ import i18next, { type i18n } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 
-import { resources as sharedResources } from '@shelf/shared';
+import { languages, resources as sharedResources, type Language } from '@shelf/shared';
 
-import { en } from '@/locales/en';
-import { fr } from '@/locales/fr';
-
-export const languages = ['fr', 'en'] as const;
-export type Language = (typeof languages)[number];
-
-export function isLanguage(value: unknown): value is Language {
-  return languages.includes(value as Language);
-}
+import * as app from '@/components/strings';
+import * as admin from '@/features/admin/strings';
+import * as login from '@/features/auth/strings';
+import * as displayName from '@/features/display-name/strings';
+import * as home from '@/features/home/strings';
 
 /** Where the User's choice of language is kept on this browser (read by the detector). */
 const choiceKey = 'i18nextLng';
@@ -30,15 +26,18 @@ export function chooseLanguage(instance: i18n, language: Language): void {
   void instance.changeLanguage(language);
 }
 
-/** Per language: the shared `domain` and `errors` namespaces, then the app's own. */
+/**
+ * Per language: the shared `domain` and `errors` namespaces, then one namespace per feature,
+ * from the `strings.ts` next to it (French is the reference, `en` satisfies its shape).
+ */
 export const resources = {
-  fr: { ...sharedResources.fr, ...fr },
-  en: { ...sharedResources.en, ...en },
+  fr: { ...sharedResources.fr, app: app.fr, login: login.fr, displayName: displayName.fr, home: home.fr, admin: admin.fr },
+  en: { ...sharedResources.en, app: app.en, login: login.en, displayName: displayName.en, home: home.en, admin: admin.en },
 } as const;
 
 declare module 'i18next' {
   interface CustomTypeOptions {
-    defaultNS: 'common';
+    defaultNS: 'app';
     resources: (typeof resources)['fr'];
   }
 }
@@ -64,7 +63,7 @@ export function createI18n(): i18n {
       load: 'languageOnly',
       fallbackLng: 'fr',
       ns: Object.keys(resources.fr),
-      defaultNS: 'common',
+      defaultNS: 'app',
       interpolation: { escapeValue: false }, // React escapes
       detection: {
         order: ['localStorage', 'navigator'],

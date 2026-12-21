@@ -1,0 +1,44 @@
+import type { TranslationsOf } from '@shelf/shared';
+
+/** The app frame's strings (namespace `app`): header, loading, language switcher, not found. */
+export const fr = {
+  appName: 'Shelf',
+  loading: 'Chargement…',
+  frame: {
+    navigation: 'Navigation',
+    userMenu: 'Menu utilisateur : {{name}}',
+    signOut: 'Se déconnecter',
+    signOutFailed: 'La déconnexion a échoué. Réessayez.',
+  },
+  language: {
+    // Starts with the code the button shows, so its name holds the visible text (WCAG 2.5.3).
+    switcher: '{{code}} (Langue : {{language}})',
+    // Each language by its own name, whatever the language in use.
+    names: { fr: 'Français', en: 'English' },
+  },
+  notFound: {
+    title: 'Page introuvable',
+    description: 'Cette adresse ne correspond à aucune page.',
+    backHome: 'Retour à l’accueil',
+  },
+} as const;
+
+export const en = {
+  appName: 'Shelf',
+  loading: 'Loading…',
+  frame: {
+    navigation: 'Navigation',
+    userMenu: 'User menu: {{name}}',
+    signOut: 'Sign out',
+    signOutFailed: 'Signing out failed. Try again.',
+  },
+  language: {
+    switcher: '{{code}} (Language: {{language}})',
+    names: { fr: 'Français', en: 'English' },
+  },
+  notFound: {
+    title: 'Page not found',
+    description: 'This address doesn’t lead to any page.',
+    backHome: 'Back to home',
+  },
+} as const satisfies TranslationsOf<typeof fr>;

@@ -27,11 +27,30 @@ updates:
         versions: [">=6.1.0 <7.0.0"]
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # apps/mobile pins these to what its Expo SDK expects (`expo install --check`); a bump
+      # outside an SDK upgrade fails expo-doctor. Bump mobile's with `npx expo install --fix` in
+      # apps/mobile at an SDK upgrade; web's react, react-dom and @types/react* are then bumped by
+      # hand to match, since this rule covers the whole workspace.
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "eslint-config-expo"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "@types/react"
+      - dependency-name: "@types/react-dom"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native/*"
+      # eslint-config-expo needs ESLint 9 on mobile while web is on 10: majors are by hand.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]
   - package-ecosystem: github-actions
-    directory: "/"
+    # The workflows, and the composite actions they share (.github/actions/*/action.yml).
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
     cooldown:

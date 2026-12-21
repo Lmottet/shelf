@@ -1,20 +1,19 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { me as fetchMe, googleMobile, logout, updateMe, type Me } from '@shelf/contract';
+import { getMe, googleMobile, logout, updateMe, type Me } from '@shelf/contract';
 import {
   ApiError,
   createUnwrap,
+  displayNameRefusal,
   isDisplayNameMissing,
-  isDisplayNameTaken,
-  meKeys,
-  meQueryOptions,
+  isUnauthorized,
   validateDisplayName,
-  type DisplayNameProblem,
+  type ApiConnection,
+  type DisplayNameRefusal,
 } from '@shelf/shared';
-
-import { attachSession } from '@/api';
 
 import type { GoogleSignInPort, SecureStore } from './types';
 
@@ -33,15 +32,12 @@ export type SessionStatus = 'loading' | 'signedOut' | 'needsDisplayName' | 'sign
  */
 export type SignInError = 'cancelled' | 'refused' | 'unavailable' | 'failed';
 
-/**
- * Why a display name was not saved: a `reason` to show on the field (refused by the shared rules,
- * or `taken` by another User), or any other `error` from the API, for the shared `errors` messages.
- */
-export type DisplayNameRefusal = { reason: DisplayNameProblem | 'taken' } | { error: unknown };
-
 export interface SessionState {
   status: SessionStatus;
-  /** The signed-in User; set in `needsDisplayName` and `signedIn`. */
+  /**
+   * The signed-in User; set in `needsDisplayName` and `signedIn`. The Session is Me's one owner on
+   * this app: screens read it here, never through the query cache.
+   */
   me?: Me;
   /** True while a sign-in runs: the button is disabled. */
   signingIn: boolean;
@@ -49,8 +45,11 @@ export interface SessionState {
   /** Why the User was returned to sign-in without asking to be. */
   notice?: 'sessionEnded';
 
-  /** Reads the stored Session at launch. */
-  bootstrap: () => Promise<void>;
+  /**
+   * Reads the stored Session at launch. Resolves once the launch status is shown; for a cached
+   * User that is at once, and `revalidated` settles when the background `/me` check is done.
+   */
+  bootstrap: () => Promise<{ revalidated: Promise<void> }>;
   /** Google picker, then the Session exchange, then `/me`. */
   signIn: () => Promise<void>;
   /**
@@ -62,18 +61,16 @@ export interface SessionState {
   signOut: () => Promise<void>;
   /** Re-reads `/me`; this is how a revoked Session is found out. Keeps what is shown when the API is unreachable. */
   revalidate: () => Promise<void>;
-  /**
-   * Resolves when the background revalidation started by `bootstrap` has finished. Test-only: the
-   * app never waits for it, but the harness needs it to assert what that revalidation did.
-   */
-  settled: () => Promise<void>;
 }
 
 export type Session = StoreApi<SessionState>;
 
 export interface SessionDeps {
+  /** The app's API connection: the Session attaches its token and its 401 handling to it. */
+  api: ApiConnection;
   google: GoogleSignInPort;
   store: SecureStore;
+  /** Cleared whenever the Session ends, so the next User sees nothing of this one's. */
   queryClient: QueryClient;
 }
 
@@ -81,9 +78,6 @@ const TOKEN_KEY = 'session.token';
 const ME_KEY = 'session.me';
 /** Sign-out never waits longer than this for the server; the Session is gone locally either way. */
 const LOGOUT_TIMEOUT_MS = 5000;
-
-/** Calls whose 401 is not "the Session ended": the sign-in refusal, and logout with a revoked token. */
-const unwrapQuiet = createUnwrap({ onUnauthorized: () => {} });
 
 /**
  * The one owner of being signed in. The bearer token lives in memory (the contract reads it
@@ -93,15 +87,16 @@ const unwrapQuiet = createUnwrap({ onUnauthorized: () => {} });
  * An epoch counter, bumped whenever a Session ends, stops a response that arrives afterwards
  * from restoring the old User or ending a newer Session.
  *
- * Attaches itself to the one API connection (module-global), so the last Session created wins.
+ * Attaches itself to the API connection it is given, replacing any Session attached before.
  * What a launch shows for each stored state: README, "Session at launch".
  */
-export function createSession({ google, store, queryClient }: SessionDeps): Session {
+export function createSession({ api, google, store, queryClient }: SessionDeps): Session {
   let token: string | undefined;
   let epoch = 0;
-  let pending: Promise<void> = Promise.resolve();
+  /** Calls whose 401 is not "the Session ended": the sign-in refusal, and logout with a revoked token. */
+  const unwrapQuiet = api.unwrapQuiet;
 
-  attachSession({
+  api.attachSession({
     token: () => token,
     // Screens' calls: a 401 while holding a token ends the Session; once signed out, it is old news.
     onUnauthorized: () => {
@@ -126,17 +121,16 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
         stored = null;
         cached = null;
       }
-      if (started !== epoch) return;
+      const nothingToRevalidate = { revalidated: Promise.resolve() };
+      if (started !== epoch) return nothingToRevalidate;
       if (!stored) {
         set({ status: 'signedOut' });
-        return;
+        return nothingToRevalidate;
       }
       token = stored;
       if (cached) {
-        queryClient.setQueryData(meKeys.detail(), cached);
         show(cached);
-        pending = get().revalidate();
-        return;
+        return { revalidated: get().revalidate() };
       }
       // Nothing cached: the app cannot show anything without knowing who this is.
       const result = await loadMe(started);
@@ -146,6 +140,7 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
         token = undefined;
         set({ status: 'signedOut', error: 'unavailable' });
       }
+      return nothingToRevalidate;
     },
 
     async signIn() {
@@ -168,13 +163,11 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
       try {
         me = await unwrapFor(started)(updateMe({ display_name: checked.value }));
       } catch (error) {
-        if (started !== epoch || (error instanceof ApiError && error.status === 401)) return undefined;
-        return isDisplayNameTaken(error) ? { reason: 'taken' } : { error };
+        if (started !== epoch || isUnauthorized(error)) return undefined;
+        return displayNameRefusal(error);
       }
       if (started !== epoch) return undefined;
       if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return undefined;
-      queryClient.setQueryData(meKeys.detail(), me);
-      void queryClient.invalidateQueries({ queryKey: meKeys.all });
       show(me);
       return undefined;
     },
@@ -184,8 +177,6 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
     async revalidate() {
       await loadMe(epoch);
     },
-
-    settled: () => pending,
   }));
 
   /** Returns why sign-in failed, or nothing when it succeeded or was overtaken by the end of the Session. */
@@ -219,15 +210,14 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
    * the Session that asked (`started`); anything else that fails is 'unreachable'.
    */
   async function loadMe(started: number): Promise<'ok' | 'ended' | 'unreachable'> {
-    const unwrap = unwrapFor(started);
     try {
-      const me = await queryClient.fetchQuery({ ...meQueryOptions((signal) => unwrap(fetchMe({ signal }))), staleTime: 0, retry: false });
+      const me = await unwrapFor(started)(getMe());
       if (started !== epoch) return 'ended';
       if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return 'ended';
       show(me);
       return 'ok';
     } catch (error) {
-      if (started !== epoch || (error instanceof ApiError && error.status === 401)) return 'ended';
+      if (started !== epoch || isUnauthorized(error)) return 'ended';
       return 'unreachable';
     }
   }
@@ -286,19 +276,31 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
   async function readCachedMe(): Promise<Me | null> {
     const raw = await store.get(ME_KEY);
     if (!raw) return null;
-    try {
-      const parsed = JSON.parse(raw) as Partial<Me>;
-      if (typeof parsed.id === 'string' && typeof parsed.email === 'string' && (parsed.role === 'admin' || parsed.role === 'member')) {
-        return parsed as Me;
-      }
-    } catch {
-      // An unreadable entry is the same as none.
-    }
+    const cached = cachedMeSchema.safeParse(parseJson(raw));
+    if (cached.success) return cached.data;
+    // An unreadable entry, or one from an older app version, is the same as none.
     await store.delete(ME_KEY);
     return null;
   }
 
   return session;
+}
+
+/** What a cached Me must hold to be shown before `/me` answers; `/me` then replaces it. */
+const cachedMeSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  role: z.enum(['admin', 'member']),
+  display_name: z.string().nullish(),
+  google_name: z.string().nullish(),
+}) satisfies z.ZodType<Me>;
+
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
 }
 
 function exchangeError(error: unknown): SignInError {
