@@ -70,7 +70,7 @@ export function DisplayNameScreen() {
         <Text>{saving ? t('saving') : t('save')}</Text>
       </Button>
       <Button variant='ghost' onPress={() => void session.getState().signOut()}>
-        <Text>{t('home:signOut')}</Text>
+        <Text>{t('signOut')}</Text>
       </Button>
     </Screen>
   );

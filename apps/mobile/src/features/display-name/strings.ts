@@ -4,12 +4,14 @@ export const en = {
   label: 'Display name',
   save: 'Continue',
   saving: 'Saving…',
+  signOut: 'Sign out',
 };
 
 export const fr: typeof en = {
   title: 'Choisissez un nom d’affichage',
-  description: 'Les autres utilisateurs verront ce nom. Vous pouvez garder votre nom Google ou en choisir un autre.',
+  description: 'Les autres Utilisateurs verront ce nom. Vous pouvez garder votre nom Google ou en choisir un autre.',
   label: 'Nom d’affichage',
   save: 'Continuer',
   saving: 'Enregistrement…',
+  signOut: 'Se déconnecter',
 };
