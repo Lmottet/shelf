@@ -17,7 +17,7 @@ use uuid::Uuid;
 use crate::{
     auth::{AdminUser, AuthUser},
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Patch, Path},
     ids::{EditionId, UserId},
     isbn::Isbn13,
     state::AppState,
@@ -406,33 +406,24 @@ pub async fn get(
         .ok_or(ApiError::NotFound)
 }
 
-/// Distinguishes an absent field (outer `None`) from an explicit `null`.
-pub(crate) fn present<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    Option::<T>::deserialize(d).map(Some)
-}
-
 /// An Admin's correction. Absent fields stay; `null` clears the optional ones.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CorrectEdition {
     /// Cannot be cleared: an explicit null is a 422.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<String>)]
-    title: Option<Option<String>>,
+    title: Patch<String>,
     authors: Option<Vec<String>>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<String>)]
-    cover_url: Option<Option<String>>,
-    #[serde(default, deserialize_with = "present")]
+    cover_url: Patch<String>,
+    #[serde(default)]
     #[schema(value_type = Option<i32>)]
-    publication_year: Option<Option<i32>>,
-    #[serde(default, deserialize_with = "present")]
+    publication_year: Patch<i32>,
+    #[serde(default)]
     #[schema(value_type = Option<String>)]
-    language: Option<Option<String>>,
+    language: Patch<String>,
     format: Option<Format>,
 }
 
@@ -459,18 +450,15 @@ pub async fn correct(
     Path(id): Path<Uuid>,
     Json(input): Json<CorrectEdition>,
 ) -> Result<Json<Edition>, ApiError> {
-    let title = match &input.title {
-        None => None,
-        Some(None) => return Err(ApiError::Validation("title cannot be cleared".into())),
-        Some(Some(t)) => Some(t.trim()),
-    };
+    let title = input.title.required("title")?;
+    let title = title.as_deref().map(str::trim);
     if title == Some("") {
         return Err(ApiError::Validation("title must not be empty".into()));
     }
     authors(input.authors.as_deref().unwrap_or_default())?;
-    let new_cover = cover_url(input.cover_url.as_ref().and_then(|c| c.as_deref()))?;
-    let new_year = year(input.publication_year.flatten())?;
-    let new_language = language(input.language.as_ref().and_then(|l| l.as_deref()))?;
+    let new_cover = cover_url(input.cover_url.as_value().map(String::as_str))?;
+    let new_year = year(input.publication_year.as_value().copied())?;
+    let new_language = language(input.language.as_value().map(String::as_str))?;
     let edition = edition_query!(
         r#"UPDATE editions SET
                title = COALESCE($2, title),
@@ -487,11 +475,11 @@ pub async fn correct(
         id,
         title,
         input.authors.as_deref(),
-        input.cover_url.is_some(),
+        input.cover_url.is_given(),
         new_cover as Option<CoverUrl>,
-        input.publication_year.is_some(),
+        input.publication_year.is_given(),
         new_year as Option<Year>,
-        input.language.is_some(),
+        input.language.is_given(),
         new_language as Option<Language>,
         input.format as Option<Format>,
         state.clock.now(),
