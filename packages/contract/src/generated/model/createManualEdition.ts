@@ -15,7 +15,8 @@ export interface CreateManualEdition {
   cover_url?: string | null;
   format: Format;
   /**
-     * Optional ISBN-13 you know; kept apart from the shared catalogue.
+     * Optional ISBN you know, as ISBN-13 or ISBN-10 (hyphens allowed); stored
+     * as ISBN-13, kept apart from the shared catalogue.
      * @nullable
      */
   isbn13?: string | null;

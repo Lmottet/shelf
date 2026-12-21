@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::AdminUser,
+    email::Email,
     error::{ApiError, Problem},
     extract::{Json, Path},
     state::AppState,
@@ -43,20 +44,6 @@ pub struct NewInvitation {
     email: String,
 }
 
-/// A deliberately loose shape check: Google has verified the real address.
-fn valid_email(email: &str) -> bool {
-    let Some((local, domain)) = email.split_once('@') else {
-        return false;
-    };
-    email.len() <= 254
-        && !local.is_empty()
-        && domain.contains('.')
-        && !domain.starts_with('.')
-        && !domain.ends_with('.')
-        && !domain.contains('@')
-        && !email.chars().any(|c| c.is_whitespace() || c.is_control())
-}
-
 /// Invite an email address.
 ///
 /// Admin only. At most one pending Invitation exists per email; an email that
@@ -77,10 +64,8 @@ pub async fn create(
     State(state): State<AppState>,
     Json(input): Json<NewInvitation>,
 ) -> Result<(StatusCode, Json<Invitation>), ApiError> {
-    let email = input.email.trim().to_lowercase();
-    if !valid_email(&email) {
-        return Err(ApiError::Validation("email is not valid".into()));
-    }
+    let email = Email::parse(&input.email)
+        .ok_or_else(|| ApiError::Validation("email is not valid".into()))?;
     let invitation = sqlx::query_as!(
         Invitation,
         r#"INSERT INTO invitations (id, email, status, invited_at, invited_by)
@@ -90,7 +75,7 @@ pub async fn create(
            RETURNING id, email::text AS "email!", status AS "status: InvitationStatus",
                      invited_at, accepted_at"#,
         Uuid::now_v7(),
-        email,
+        email.as_str(),
         state.clock.now(),
         admin.id,
     )

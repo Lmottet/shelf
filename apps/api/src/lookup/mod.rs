@@ -20,8 +20,9 @@ use uuid::Uuid;
 use crate::{
     clock::Clock,
     config::Config,
-    editions::{Edition, Format, Source, manual_by_isbn, normalize_isbn, shared_by_isbn},
+    editions::{CoverUrl, Edition, Format, Language, Source, Year, manual_by_isbn, shared_by_isbn},
     error::ApiError,
+    isbn::Isbn13,
     ratelimit::RateLimiter,
 };
 
@@ -45,9 +46,9 @@ pub struct Candidate {
     source: Source,
     title: String,
     authors: Vec<String>,
-    cover_url: Option<String>,
-    publication_year: Option<i32>,
-    language: Option<String>,
+    cover_url: Option<CoverUrl>,
+    publication_year: Option<Year>,
+    language: Option<Language>,
     format: Format,
 }
 
@@ -65,7 +66,7 @@ enum Answer<T> {
 pub enum Resolved {
     Found(Edition),
     /// Google Books knows this ISBN-13. Not saved until the User confirms.
-    NeedsConfirm(String, Candidate),
+    NeedsConfirm(Isbn13, Candidate),
     NotFound,
     Unavailable,
 }
@@ -174,18 +175,17 @@ impl IsbnLookup {
     }
 
     /// Spend one of the User's lookups and normalise what they scanned.
-    fn admit(&self, user: Uuid, raw: &str) -> Result<String, ApiError> {
+    fn admit(&self, user: Uuid, raw: &str) -> Result<Isbn13, ApiError> {
         self.per_user.check(&user.to_string())?;
-        normalize_isbn(raw).ok_or_else(|| {
-            ApiError::Validation("isbn must be a valid ISBN-13 (978 or 979) or ISBN-10".into())
-        })
+        Isbn13::parse(raw)
+            .ok_or_else(|| ApiError::Validation(format!("isbn must be {}", Isbn13::EXPECTED)))
     }
 
     /// The answer, if it takes no provider to give it.
     async fn known(
         &self,
         user: Uuid,
-        isbn: &str,
+        isbn: &Isbn13,
         retry_miss: bool,
     ) -> Result<Option<Resolved>, ApiError> {
         if let Some(edition) = shared_by_isbn(&self.db, isbn).await? {
@@ -198,12 +198,12 @@ impl IsbnLookup {
             return Ok(Some(Resolved::NotFound));
         }
         let held = self.to_confirm.get(isbn, self.clock.now());
-        Ok(held.map(|candidate| Resolved::NeedsConfirm(isbn.to_string(), candidate)))
+        Ok(held.map(|candidate| Resolved::NeedsConfirm(isbn.clone(), candidate)))
     }
 
-    fn turn(&self, isbn: &str) -> Arc<tokio::sync::Mutex<()>> {
+    fn turn(&self, isbn: &Isbn13) -> Arc<tokio::sync::Mutex<()>> {
         let mut asking = self.asking.lock().expect("asking lock");
-        if let Some(turn) = asking.get(isbn).and_then(Weak::upgrade) {
+        if let Some(turn) = asking.get(isbn.as_str()).and_then(Weak::upgrade) {
             return turn;
         }
         asking.retain(|_, turn| turn.strong_count() > 0);
@@ -214,7 +214,7 @@ impl IsbnLookup {
 
     /// Google Books is only asked when Open Library has no hit. The ISBN is
     /// unknown only if both say so.
-    async fn ask_both(&self, isbn: &str) -> Answer<Hit> {
+    async fn ask_both(&self, isbn: &Isbn13) -> Answer<Hit> {
         let first = match self.open_library.find(isbn).await {
             Answer::Known(candidate) => return Answer::Known(Hit::Open(candidate)),
             Answer::Unknown => Answer::Unknown,
@@ -229,7 +229,7 @@ impl IsbnLookup {
 
     /// Insert-or-ignore then re-read, so simultaneous scans of a new ISBN both
     /// succeed and share one row. An existing row (possibly Admin-locked) wins.
-    async fn save(&self, isbn: &str, c: &Candidate) -> Result<Edition, ApiError> {
+    async fn save(&self, isbn: &Isbn13, c: &Candidate) -> Result<Edition, ApiError> {
         sqlx::query!(
             r#"INSERT INTO editions
                  (id, title, authors, cover_url, publication_year, language, format,
@@ -239,11 +239,11 @@ impl IsbnLookup {
             Uuid::now_v7(),
             c.title,
             &c.authors,
-            c.cover_url,
-            c.publication_year,
-            c.language,
+            &c.cover_url as &Option<CoverUrl>,
+            c.publication_year as Option<Year>,
+            &c.language as &Option<Language>,
             c.format as Format,
-            isbn,
+            isbn as &Isbn13,
             c.source as Source,
             self.clock.now(),
         )
@@ -255,10 +255,10 @@ impl IsbnLookup {
         })
     }
 
-    async fn recently_missed(&self, isbn: &str) -> Result<bool, ApiError> {
+    async fn recently_missed(&self, isbn: &Isbn13) -> Result<bool, ApiError> {
         let row = sqlx::query_scalar!(
             r#"SELECT true AS "hit!" FROM isbn_lookup_miss WHERE isbn13 = $1 AND missed_at > $2"#,
-            isbn,
+            isbn as &Isbn13,
             self.clock.now() - MISS_TTL,
         )
         .fetch_optional(&self.db)
@@ -266,11 +266,11 @@ impl IsbnLookup {
         Ok(row.is_some())
     }
 
-    async fn record_miss(&self, isbn: &str) -> Result<(), ApiError> {
+    async fn record_miss(&self, isbn: &Isbn13) -> Result<(), ApiError> {
         sqlx::query!(
             "INSERT INTO isbn_lookup_miss (isbn13, missed_at) VALUES ($1, $2)
              ON CONFLICT (isbn13) DO UPDATE SET missed_at = EXCLUDED.missed_at",
-            isbn,
+            isbn as &Isbn13,
             self.clock.now(),
         )
         .execute(&self.db)
@@ -278,10 +278,13 @@ impl IsbnLookup {
         Ok(())
     }
 
-    async fn forget_miss(&self, isbn: &str) -> Result<(), ApiError> {
-        sqlx::query!("DELETE FROM isbn_lookup_miss WHERE isbn13 = $1", isbn)
-            .execute(&self.db)
-            .await?;
+    async fn forget_miss(&self, isbn: &Isbn13) -> Result<(), ApiError> {
+        sqlx::query!(
+            "DELETE FROM isbn_lookup_miss WHERE isbn13 = $1",
+            isbn as &Isbn13
+        )
+        .execute(&self.db)
+        .await?;
         Ok(())
     }
 }

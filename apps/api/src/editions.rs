@@ -2,8 +2,9 @@
 //!
 //! Shared Editions (from a provider, later) are visible to every User and only
 //! an Admin can correct them. Manual Editions belong to the User who created
-//! them; nobody else can see or use them, and their ISBN lives in
-//! `manual_isbn13` so it never occupies the shared ISBN slot.
+//! them: nobody else can find or add them, viewers of a visible Library see
+//! them without their ISBN, and that ISBN lives in `manual_isbn13` so it
+//! never occupies the shared ISBN slot.
 
 use std::collections::HashMap;
 
@@ -17,6 +18,7 @@ use crate::{
     auth::{AdminUser, AuthUser},
     error::{ApiError, Problem},
     extract::{Json, Path},
+    isbn::Isbn13,
     state::AppState,
 };
 
@@ -107,12 +109,12 @@ pub(crate) async fn by_ids(
 /// The shared Edition for an ISBN-13.
 pub(crate) async fn shared_by_isbn(
     db: &sqlx::PgPool,
-    isbn: &str,
+    isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
     Ok(edition_query!(
         "SELECT",
         "FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
-        isbn
+        isbn as &Isbn13
     )
     .fetch_optional(db)
     .await?)
@@ -122,13 +124,13 @@ pub(crate) async fn shared_by_isbn(
 pub(crate) async fn manual_by_isbn(
     db: &sqlx::PgPool,
     user: Uuid,
-    isbn: &str,
+    isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
     Ok(edition_query!(
         "SELECT",
         "FROM editions WHERE manual_isbn13 = $1 AND created_by = $2
          ORDER BY created_at DESC LIMIT 1",
-        isbn,
+        isbn as &Isbn13,
         user
     )
     .fetch_optional(db)
@@ -141,105 +143,100 @@ impl Edition {
     }
 }
 
-/// Whether `s` is a well-formed ISBN-13: 978 or 979 prefix and a valid check
-/// digit. ISBN-10 is not accepted here.
-pub fn is_valid_isbn13(s: &str) -> bool {
-    let digits: Vec<u32> = s.chars().filter_map(|c| c.to_digit(10)).collect();
-    if s.len() != 13 || digits.len() != 13 || !s.starts_with("97") || !matches!(digits[2], 8 | 9) {
-        return false;
-    }
-    let sum: u32 = digits
-        .iter()
-        .enumerate()
-        .map(|(i, d)| if i % 2 == 0 { *d } else { d * 3 })
-        .sum();
-    sum.is_multiple_of(10)
-}
+// ---- Field values ------------------------------------------------------------
+//
+// One parser per Edition field invariant, shared by manual create, the Admin
+// correction and the provider adapters, and matching the table's CHECKs, so
+// no source can store a value the database would refuse.
 
-/// Normalise scanned or typed input to an ISBN-13: hyphens and spaces are
-/// dropped, a valid ISBN-10 is converted, and only 978/979 ISBN-13s pass.
-pub fn normalize_isbn(input: &str) -> Option<String> {
-    let s: String = input
-        .chars()
-        .filter(|c| *c != '-' && !c.is_whitespace())
-        .collect();
-    match s.len() {
-        13 if is_valid_isbn13(&s) => Some(s),
-        10 => isbn10_to_13(&s),
-        _ => None,
+/// An absolute https cover URL of at most 2048 characters, stored and
+/// rendered as-is.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct CoverUrl(String);
+
+impl CoverUrl {
+    const MAX_LEN: usize = 2048;
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        let ok = raw.len() <= Self::MAX_LEN
+            && url::Url::parse(raw).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some());
+        ok.then(|| Self(raw.to_string()))
+    }
+
+    pub fn into_inner(self) -> String {
+        self.0
     }
 }
 
-fn isbn10_to_13(s: &str) -> Option<String> {
-    let b = s.as_bytes();
-    if !b[..9].iter().all(u8::is_ascii_digit) {
-        return None;
-    }
-    let check = match b[9] {
-        b'X' | b'x' => 10,
-        d if d.is_ascii_digit() => u32::from(d - b'0'),
-        _ => return None,
-    };
-    let sum: u32 = b[..9]
-        .iter()
-        .enumerate()
-        .map(|(i, d)| u32::from(d - b'0') * (10 - i as u32))
-        .sum::<u32>()
-        + check;
-    if !sum.is_multiple_of(11) {
-        return None;
-    }
-    let body = format!("978{}", &s[..9]);
-    let total: u32 = body
-        .bytes()
-        .enumerate()
-        .map(|(i, d)| u32::from(d - b'0') * if i % 2 == 0 { 1 } else { 3 })
-        .sum();
-    Some(format!("{body}{}", (10 - total % 10) % 10))
-}
+/// A 3-letter lowercase language code (`eng`, `fre`).
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct Language(String);
 
-const MAX_COVER_URL_LEN: usize = 2048;
+impl Language {
+    pub fn parse(raw: &str) -> Option<Self> {
+        (raw.len() == 3 && raw.bytes().all(|b| b.is_ascii_lowercase()))
+            .then(|| Self(raw.to_string()))
+    }
 
-/// Cover URLs are stored and rendered as-is, so only absolute https URLs of
-/// reasonable length are accepted.
-fn validate_cover_url(url: Option<&str>) -> Result<(), ApiError> {
-    let Some(url) = url else { return Ok(()) };
-    let ok = url.len() <= MAX_COVER_URL_LEN
-        && url::Url::parse(url).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some());
-    if ok {
-        Ok(())
-    } else {
-        Err(ApiError::Validation(
-            "cover_url must be an https URL of at most 2048 characters".into(),
-        ))
+    pub fn into_inner(self) -> String {
+        self.0
     }
 }
 
-fn validate_fields(
-    authors: &[String],
-    cover_url: Option<&str>,
-    year: Option<i32>,
-    language: Option<&str>,
-    isbn13: Option<&str>,
-) -> Result<(), ApiError> {
-    validate_cover_url(cover_url)?;
-    if authors.iter().any(|a| a.trim().is_empty()) {
+/// A publication year, 1 to 9999.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct Year(i32);
+
+impl Year {
+    pub fn new(year: i32) -> Option<Self> {
+        (1..=9999).contains(&year).then_some(Self(year))
+    }
+
+    pub fn get(self) -> i32 {
+        self.0
+    }
+}
+
+/// Parse an optional field, or answer 422 with `message`.
+fn field<T>(
+    raw: Option<&str>,
+    parse: impl Fn(&str) -> Option<T>,
+    message: &str,
+) -> Result<Option<T>, ApiError> {
+    raw.map(|r| parse(r).ok_or_else(|| ApiError::Validation(message.into())))
+        .transpose()
+}
+
+fn cover_url(raw: Option<&str>) -> Result<Option<CoverUrl>, ApiError> {
+    field(
+        raw,
+        CoverUrl::parse,
+        "cover_url must be an https URL of at most 2048 characters",
+    )
+}
+
+fn language(raw: Option<&str>) -> Result<Option<Language>, ApiError> {
+    field(
+        raw,
+        Language::parse,
+        "language must be a 3-letter lowercase code",
+    )
+}
+
+fn year(raw: Option<i32>) -> Result<Option<Year>, ApiError> {
+    raw.map(|y| {
+        Year::new(y)
+            .ok_or_else(|| ApiError::Validation("publication_year must be 1 to 9999".into()))
+    })
+    .transpose()
+}
+
+fn authors(raw: &[String]) -> Result<(), ApiError> {
+    if raw.iter().any(|a| a.trim().is_empty()) {
         return Err(ApiError::Validation("authors must not be blank".into()));
-    }
-    if year.is_some_and(|y| !(1..=9999).contains(&y)) {
-        return Err(ApiError::Validation(
-            "publication_year must be 1 to 9999".into(),
-        ));
-    }
-    if language.is_some_and(|l| l.len() != 3 || !l.bytes().all(|b| b.is_ascii_lowercase())) {
-        return Err(ApiError::Validation(
-            "language must be a 3-letter lowercase code".into(),
-        ));
-    }
-    if isbn13.is_some_and(|i| !is_valid_isbn13(i)) {
-        return Err(ApiError::Validation(
-            "isbn13 must be a valid ISBN-13 starting 978 or 979, digits only".into(),
-        ));
     }
     Ok(())
 }
@@ -256,7 +253,8 @@ pub struct CreateManualEdition {
     /// 3-letter language code, e.g. `eng`.
     language: Option<String>,
     format: Format,
-    /// Optional ISBN-13 you know; kept apart from the shared catalogue.
+    /// Optional ISBN you know, as ISBN-13 or ISBN-10 (hyphens allowed); stored
+    /// as ISBN-13, kept apart from the shared catalogue.
     isbn13: Option<String>,
 }
 
@@ -285,12 +283,14 @@ pub async fn create_manual(
     if title.is_empty() {
         return Err(ApiError::Validation("title must not be empty".into()));
     }
-    validate_fields(
-        &input.authors,
-        input.cover_url.as_deref(),
-        input.publication_year,
-        input.language.as_deref(),
+    authors(&input.authors)?;
+    let cover_url = cover_url(input.cover_url.as_deref())?;
+    let publication_year = year(input.publication_year)?;
+    let language = language(input.language.as_deref())?;
+    let isbn13 = field(
         input.isbn13.as_deref(),
+        Isbn13::parse,
+        &format!("isbn13 must be {}", Isbn13::EXPECTED),
     )?;
     let id = Uuid::now_v7();
     let now = state.clock.now();
@@ -304,11 +304,11 @@ pub async fn create_manual(
         id,
         title,
         &input.authors,
-        input.cover_url,
-        input.publication_year,
-        input.language,
+        cover_url as Option<CoverUrl>,
+        publication_year as Option<Year>,
+        language as Option<Language>,
         input.format as Format,
-        input.isbn13,
+        isbn13 as Option<Isbn13>,
         user.id,
         now,
     )
@@ -423,13 +423,10 @@ pub async fn correct(
     if title == Some("") {
         return Err(ApiError::Validation("title must not be empty".into()));
     }
-    validate_fields(
-        input.authors.as_deref().unwrap_or_default(),
-        input.cover_url.as_ref().and_then(|c| c.as_deref()),
-        input.publication_year.flatten(),
-        input.language.as_ref().and_then(|l| l.as_deref()),
-        None,
-    )?;
+    authors(input.authors.as_deref().unwrap_or_default())?;
+    let new_cover = cover_url(input.cover_url.as_ref().and_then(|c| c.as_deref()))?;
+    let new_year = year(input.publication_year.flatten())?;
+    let new_language = language(input.language.as_ref().and_then(|l| l.as_deref()))?;
     let edition = edition_query!(
         r#"UPDATE editions SET
                title = COALESCE($2, title),
@@ -447,11 +444,11 @@ pub async fn correct(
         title,
         input.authors.as_deref(),
         input.cover_url.is_some(),
-        input.cover_url.flatten(),
+        new_cover as Option<CoverUrl>,
         input.publication_year.is_some(),
-        input.publication_year.flatten(),
+        new_year as Option<Year>,
         input.language.is_some(),
-        input.language.flatten(),
+        new_language as Option<Language>,
         input.format as Option<Format>,
         state.clock.now(),
     )
@@ -459,50 +456,4 @@ pub async fn correct(
     .await?
     .ok_or(ApiError::NotFound)?;
     Ok(Json(edition))
-}
-
-#[cfg(test)]
-mod isbn_tests {
-    use super::*;
-
-    #[test]
-    fn isbn13_passes_through_and_isbn10_is_converted() {
-        assert_eq!(
-            normalize_isbn("9780140328721").as_deref(),
-            Some("9780140328721")
-        );
-        assert_eq!(
-            normalize_isbn("0-14-032872-6").as_deref(),
-            Some("9780140328721")
-        );
-        assert_eq!(
-            normalize_isbn("0140328726").as_deref(),
-            Some("9780140328721")
-        );
-        // Check digit X (10): 080442957X is a valid ISBN-10.
-        assert_eq!(
-            normalize_isbn("080442957X").as_deref(),
-            Some("9780804429573")
-        );
-        assert_eq!(
-            normalize_isbn("080442957x").as_deref(),
-            Some("9780804429573")
-        );
-    }
-
-    #[test]
-    fn bad_isbns_are_refused() {
-        for bad in [
-            "",
-            "9780140328722", // bad ISBN-13 check digit
-            "0140328727",    // bad ISBN-10 check digit
-            "9770140328720", // 977 prefix (ISSN), valid checksum or not
-            "97801403287",   // wrong length
-            "978014032872X", // X only valid in ISBN-10
-            "abcdefghij",
-            "01403287２6", // non-ASCII digit
-        ] {
-            assert_eq!(normalize_isbn(bad), None, "{bad:?}");
-        }
-    }
 }
