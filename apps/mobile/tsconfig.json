@@ -3,6 +3,9 @@
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    // app.config.ts imports src/config/env.ts with its extension: Node loads it by stripping types.
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseEnv, resolveApiUrl } from './env';
+import { envProblems, parseEnv, resolveApiUrl } from './env';
 
 const valid: Record<string, string | undefined> = {
   EXPO_PUBLIC_API_URL: 'https://shelf-api.example.com',
@@ -29,12 +29,34 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, EXPO_PUBLIC_API_URL: 'not a url' })).toThrow('EXPO_PUBLIC_API_URL must be a URL');
   });
 
+  it('rejects a client ID that is not a Google web client ID', () => {
+    expect(() => parseEnv({ ...valid, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 'REPLACE_ME.apps.googleusercontent.com' })).toThrow(
+      'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID must be the Google web client ID',
+    );
+  });
+
   it('reports every problem at once', () => {
     expect(() => parseEnv({})).toThrow(/EXPO_PUBLIC_API_URL[\s\S]*EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID/);
   });
 
   it('drops a trailing slash, since the contract appends paths that start with one', () => {
     expect(parseEnv({ ...valid, EXPO_PUBLIC_API_URL: 'https://shelf-api.example.com/' }).apiUrl).toBe('https://shelf-api.example.com');
+  });
+});
+
+describe('envProblems', () => {
+  it('finds none in a complete configuration', () => {
+    expect(envProblems(valid)).toEqual([]);
+  });
+
+  it('accepts a local http API outside production', () => {
+    expect(envProblems({ ...valid, EXPO_PUBLIC_API_URL: 'http://localhost:8080' })).toEqual([]);
+  });
+
+  it('requires an https API in production, so a release never points at a local API', () => {
+    expect(envProblems({ ...valid, EXPO_PUBLIC_API_URL: 'http://localhost:8080' }, { production: true })).toEqual([
+      'EXPO_PUBLIC_API_URL must be an https:// URL',
+    ]);
   });
 });
 
