@@ -74,6 +74,7 @@ async fn insert(
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NewTag {
     /// Unique ignoring case, up to 50 characters.
     name: String,
@@ -141,6 +142,7 @@ pub async fn list_tags(
 
 /// A change to a Tag; absent fields stay.
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateTag {
     name: Option<String>,
     is_spoiler: Option<bool>,
@@ -322,6 +324,7 @@ pub struct TagSuggestion {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NewSuggestion {
     /// Up to 50 characters.
     name: String,
@@ -432,6 +435,7 @@ pub async fn list_pending_suggestions(
 
 /// How to turn a Suggestion into a Tag; every field is optional.
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AcceptSuggestion {
     /// Replaces the suggested name.
     name: Option<String>,

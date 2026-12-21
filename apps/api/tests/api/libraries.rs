@@ -341,6 +341,8 @@ async fn the_migration_backfills_a_private_library_for_existing_users(pool: PgPo
 // ---- Library Items in a viewed Library ----------------------------------------
 
 const SECRET: &str = "my private thoughts";
+/// The ISBN Ann gave her manual Edition: hers alone, like her notes.
+const MANUAL_ISBN: &str = "9781861972712";
 
 /// Give Ann three items, each with notes: owned, Wishlist and manual.
 async fn add_items_with_notes(u: &Users, pool: &PgPool) {
@@ -351,7 +353,7 @@ async fn add_items_with_notes(u: &Users, pool: &PgPool) {
         "POST",
         "/editions",
         Some(&u.ann),
-        Some(json!({ "title": "Manual Audio", "format": "audio" })),
+        Some(json!({ "title": "Manual Audio", "format": "audio", "isbn13": MANUAL_ISBN })),
     )
     .await;
     for (edition, ownership) in [
@@ -398,6 +400,29 @@ async fn a_viewer_sees_edition_metadata_ownership_and_rating(pool: PgPool) {
     assert_eq!(items[0]["tags"], json!([]));
     assert_eq!(items[1]["ownership"], "wishlist");
     assert_eq!(items[2]["edition"]["title"], "Manual Audio");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_viewer_sees_a_manual_edition_but_never_its_isbn(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    add_items_with_notes(&u, &pool).await;
+    let ann_lib = own_id(&u.app, &u.ann).await;
+    set_visibility(&u.app, &u.ann, "visible").await;
+    let (_, view) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
+    let manual = &view["items"][2]["edition"];
+    assert_eq!(manual["title"], "Manual Audio");
+    assert_eq!(manual["is_manual"], true);
+    assert!(manual["isbn13"].is_null(), "{manual}");
+    // Shared Editions keep their ISBN for viewers.
+    assert_eq!(view["items"][0]["edition"]["isbn13"], "9780140328721");
+    // Ann still sees it on her own items, and Bob cannot fetch the Edition itself.
+    let (_, own) = get_json(&u.app, "/me/library/items", &u.ann).await;
+    assert!(own.to_string().contains(MANUAL_ISBN));
+    let id = manual["id"].as_str().unwrap();
+    assert_eq!(
+        get_json(&u.app, &format!("/editions/{id}"), &u.bob).await.0,
+        404
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
