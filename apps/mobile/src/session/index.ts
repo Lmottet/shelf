@@ -7,6 +7,8 @@ import { createGoogleSignIn } from './google';
 import { secureStore } from './secure-store';
 import { createSession, type SessionState } from './session';
 
+export type { DisplayNameRefusal } from './session';
+
 /** The app's one Session. Screens call its operations: `session.getState().signIn()`. */
 export const session = createSession({
   google: createGoogleSignIn(env.googleWebClientId),

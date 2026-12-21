@@ -2,8 +2,17 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { me as fetchMe, googleMobile, logout, type Me } from '@shelf/contract';
-import { ApiError, createUnwrap, isDisplayNameMissing, meKeys, meQueryOptions } from '@shelf/shared';
+import { me as fetchMe, googleMobile, logout, updateMe, type Me } from '@shelf/contract';
+import {
+  ApiError,
+  createUnwrap,
+  isDisplayNameMissing,
+  isDisplayNameTaken,
+  meKeys,
+  meQueryOptions,
+  validateDisplayName,
+  type DisplayNameProblem,
+} from '@shelf/shared';
 
 import { attachSession } from '@/api';
 
@@ -24,6 +33,13 @@ export type SessionStatus = 'loading' | 'signedOut' | 'needsDisplayName' | 'sign
  */
 export type SignInError = 'cancelled' | 'refused' | 'unavailable' | 'failed';
 
+/**
+ * Why a display name was not saved: a 
+eason to show on the field (refused by the shared rules,
+ * or 	aken by another User), or any other rror from the API, for the shared rrors messages.
+ */
+export type DisplayNameRefusal = { reason: DisplayNameProblem | 'taken' } | { error: unknown };
+
 export interface SessionState {
   status: SessionStatus;
   /** The signed-in User; set in `needsDisplayName` and `signedIn`. */
@@ -38,6 +54,11 @@ export interface SessionState {
   bootstrap: () => Promise<void>;
   /** Google picker, then the Session exchange, then `/me`. */
   signIn: () => Promise<void>;
+  /**
+   * Checks the name with the shared rules, then saves it (`PATCH /me`) and shows home. Resolves to
+   * why it was not saved, or nothing when it was (or the Session ended meanwhile).
+   */
+  chooseDisplayName: (input: string) => Promise<DisplayNameRefusal | undefined>;
   /** Revokes the Session on the server (best effort) and always ends signed out locally. */
   signOut: () => Promise<void>;
   /** Re-reads `/me`; this is how a revoked Session is found out. Keeps what is shown when the API is unreachable. */
@@ -132,6 +153,36 @@ export function createSession({ google, store, queryClient }: SessionDeps): Sess
       } finally {
         set({ signingIn: false });
       }
+    },
+
+    async chooseDisplayName(input) {
+      const checked = validateDisplayName(input);
+      if (!checked.ok) return { reason: checked.reason };
+      const started = epoch;
+      // Like `loadMe`: a 401 ends the Session only if it is still the one that asked.
+      const unwrap = createUnwrap({
+        onUnauthorized: () => {
+          if (started === epoch) void endSession('sessionEnded');
+        },
+      });
+      let me: Me;
+      try {
+        me = await unwrap(updateMe({ display_name: checked.value }));
+      } catch (error) {
+        if (started !== epoch || (error instanceof ApiError && error.status === 401)) return undefined;
+        return isDisplayNameTaken(error) ? { reason: 'taken' } : { error };
+      }
+      if (started !== epoch) return undefined;
+      await store.set(ME_KEY, JSON.stringify(me));
+      if (started !== epoch) {
+        // Signed out while the write was pending: remove what landed after its delete.
+        await store.delete(ME_KEY);
+        return undefined;
+      }
+      queryClient.setQueryData(meKeys.detail(), me);
+      void queryClient.invalidateQueries({ queryKey: meKeys.all });
+      show(me);
+      return undefined;
     },
 
     signOut: () => endSession(),

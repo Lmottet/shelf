@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { healthz, type Me } from '@shelf/contract';
-import { meKeys } from '@shelf/shared';
+import { ApiError, meKeys } from '@shelf/shared';
 
 import { connectApi, unwrap } from '@/api';
 import { deferred, fakeGoogle, memoryStore } from '@/test/fakes';
@@ -28,7 +28,7 @@ const problem = (status: number, code: string) =>
     { status, headers: { 'content-type': 'application/problem+json' } },
   );
 
-type Route = 'POST /auth/google/mobile' | 'GET /me' | 'POST /auth/logout' | 'GET /healthz';
+type Route = 'POST /auth/google/mobile' | 'GET /me' | 'PATCH /me' | 'POST /auth/logout' | 'GET /healthz';
 type Answer = () => Response | Promise<Response>;
 
 /**
@@ -45,6 +45,7 @@ function harness({
   const answers: Record<Route, Answer> = {
     'POST /auth/google/mobile': () => Response.json({ token: TOKEN, expires_at: '2027-06-01T00:00:00Z' }),
     'GET /me': () => Response.json(me),
+    'PATCH /me': () => Response.json({ ...me, display_name: 'Ada' }),
     'POST /auth/logout': () => new Response(null, { status: 204 }),
     'GET /healthz': () => Response.json({ status: 'ok', sha: 'abc1234' }),
   };
@@ -374,6 +375,101 @@ describe('an ended Session', () => {
 
     expect(h.state()).toMatchObject({ status: 'signedOut', me: undefined });
     expect(h.store.data.size).toBe(0);
+  });
+});
+
+describe('choosing a display name', () => {
+  async function needingAName() {
+    const h = harness({ me: NEWCOMER });
+    await h.state().signIn();
+    h.calls.length = 0;
+    return h;
+  }
+
+  it.each([
+    ['empty', '   '],
+    ['too_long', 'a'.repeat(41)],
+    ['control_characters', 'Ada\u0007'],
+  ])('refuses a name that is %s without calling the API', async (reason, input) => {
+    const h = await needingAName();
+
+    expect(await h.state().chooseDisplayName(input)).toEqual({ reason });
+    expect(h.calls).toEqual([]);
+    expect(h.state().status).toBe('needsDisplayName');
+  });
+
+  it('saves the trimmed name, refreshes the User everywhere and shows home', async () => {
+    const h = await needingAName();
+    h.answers['PATCH /me'] = () => Response.json({ ...NEWCOMER, display_name: 'Ada L.' });
+
+    expect(await h.state().chooseDisplayName('  Ada L. ')).toBeUndefined();
+
+    expect(h.calls).toEqual([{ route: 'PATCH /me', authorization: `Bearer ${TOKEN}`, body: { display_name: 'Ada L.' } }]);
+    expect(h.state()).toMatchObject({ status: 'signedIn', me: { display_name: 'Ada L.' } });
+    expect(JSON.parse(h.store.data.get('session.me')!)).toMatchObject({ display_name: 'Ada L.' });
+    expect(h.queryClient.getQueryState(meKeys.detail())?.isInvalidated).toBe(true);
+  });
+
+  it('shows "name taken" on a 409 and stays on the step', async () => {
+    const h = await needingAName();
+    h.answers['PATCH /me'] = () => problem(409, 'conflict');
+
+    expect(await h.state().chooseDisplayName('Ada')).toEqual({ reason: 'taken' });
+    expect(h.state()).toMatchObject({ status: 'needsDisplayName', me: NEWCOMER });
+  });
+
+  it.each([
+    ['the API fails', () => problem(500, 'internal'), 'internal'],
+    ['the API cannot be reached', unreachable, undefined],
+  ])('hands back the error when %s', async (_, answer, code) => {
+    const h = await needingAName();
+    h.answers['PATCH /me'] = answer;
+
+    const refusal = await h.state().chooseDisplayName('Ada');
+    expect(refusal).toEqual({ error: expect.any(ApiError) });
+    expect((refusal as { error: ApiError }).error.code).toBe(code);
+    expect(h.state().status).toBe('needsDisplayName');
+  });
+
+  it('ends the Session on a 401', async () => {
+    const h = await needingAName();
+    h.answers['PATCH /me'] = () => problem(401, 'unauthenticated');
+
+    expect(await h.state().chooseDisplayName('Ada')).toBeUndefined();
+    expect(h.state()).toMatchObject({ status: 'signedOut', notice: 'sessionEnded' });
+    expect(h.store.data.size).toBe(0);
+  });
+
+  it('a name saved after sign-out does not restore the User', async () => {
+    const h = await needingAName();
+    const held = deferred<Response>();
+    h.answers['PATCH /me'] = () => held.promise;
+    const choosing = h.state().chooseDisplayName('Ada');
+    await vi.waitFor(() => expect(h.routes()).toContain('PATCH /me'));
+    await h.state().signOut();
+    held.resolve(Response.json(ADA));
+
+    expect(await choosing).toBeUndefined();
+    expect(h.state()).toMatchObject({ status: 'signedOut', me: undefined });
+    expect(h.store.data.size).toBe(0);
+    expect(h.queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('a 401 answering after sign-out does not end the next Session', async () => {
+    const h = await needingAName();
+    const held = deferred<Response>();
+    h.answers['PATCH /me'] = () => held.promise;
+    const choosing = h.state().chooseDisplayName('Ada');
+    await vi.waitFor(() => expect(h.routes()).toContain('PATCH /me'));
+    await h.state().signOut();
+    h.answers['GET /me'] = () => Response.json(ADA);
+    await h.state().signIn();
+    held.resolve(problem(401, 'unauthenticated'));
+    await choosing;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(h.state()).toMatchObject({ status: 'signedIn', notice: undefined });
+    expect(h.store.data.get('session.token')).toBe(TOKEN);
   });
 });
 

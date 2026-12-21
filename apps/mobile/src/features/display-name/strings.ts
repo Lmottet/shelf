@@ -1,10 +1,15 @@
-// Placeholder until the display-name step (#56) replaces this screen.
 export const en = {
   title: 'Choose a display name',
-  pending: 'Choosing a display name arrives in the next version of the app.',
+  description: 'Other Users will see this name. You can accept your Google name or pick another.',
+  label: 'Display name',
+  save: 'Continue',
+  saving: 'Saving…',
 };
 
 export const fr: typeof en = {
   title: 'Choisissez un nom d’affichage',
-  pending: 'Le choix du nom d’affichage arrive dans la prochaine version de l’app.',
+  description: 'Les autres utilisateurs verront ce nom. Vous pouvez garder votre nom Google ou en choisir un autre.',
+  label: 'Nom d’affichage',
+  save: 'Continuer',
+  saving: 'Enregistrement…',
 };
