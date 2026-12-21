@@ -109,6 +109,10 @@ An Edition linked from a Blog Post, shown with the same metadata a Library shows
 A Discord server that the Shelf bot is in, or has been in. Its settings are its own: which fun features are on and the channel for its timed posts.
 _Avoid_: Server, Discord server
 
+**Reaction**:
+Anything the bot does on its own after a message, as opposed to answering a slash command.
+_Avoid_: Auto-reply, auto-response
+
 **Song**:
 A named text that the bot can post on request or at a random time.
 _Avoid_: Lyrics, tune
