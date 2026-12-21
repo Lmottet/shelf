@@ -36,7 +36,7 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 
 ## Database and tests
 
-- Local Postgres 18 (matches Neon) on `localhost:5432`, role `shelf`/`shelf` with `CREATEDB`: either `docker compose up -d db` or a native Postgres 18 install (some dev machines cannot run Docker; there, never try Docker, use the native server). Put `DATABASE_URL=postgres://shelf:shelf@localhost:5432/shelf` in `.env`, then `cargo sqlx migrate run` from `apps/api`. The pool is lazy; the app and `/healthz` work with Postgres down.
+- Local Postgres 18 (matches Neon), role/password/db `shelf`: `docker compose up -d db` (port 5432), or on a machine without Docker a portable Postgres 18 cluster (`initdb -U shelf`, `pg_ctl -o "-p 5433" start`). `.env` holds the `DATABASE_URL` that matches the machine; read it before assuming a port. Then `cargo sqlx migrate run` from `apps/api`. The pool is lazy; the app and `/healthz` work with Postgres down.
 - Use `query!`/`query_as!`. After changing any SQL or migration run `cargo sqlx prepare --workspace` and commit `.sqlx/`; CI runs `--check`. Builds without a DB use `SQLX_OFFLINE=true`.
 - Tests: `#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]` gives a fresh database per test; `TestApp::new(pool)` (in `tests/api/support`) gives the Router, pool, `Clock` (adjustable) and a wiremock `mock` server whose URL fills `config`'s external base URLs. `Clock` lives in `AppState`; never call `now()` on system time elsewhere.
 
