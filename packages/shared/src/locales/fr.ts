@@ -1,0 +1,52 @@
+// French is the reference language: en.ts must have exactly these keys.
+export const fr = {
+  domain: {
+    user: 'Utilisateur',
+    admin: 'Administrateur',
+    library: 'Bibliothèque',
+    libraryItem: 'Livre de la bibliothèque',
+    edition: 'Édition',
+    wishlist: 'Liste d’envies',
+    reading: 'Lecture',
+    tag: 'Étiquette',
+    readingStatus: {
+      not_started: 'Pas commencé',
+      reading: 'En cours',
+      finished: 'Terminé',
+      abandoned: 'Abandonné',
+    },
+    format: {
+      physical: 'Papier',
+      ebook: 'Livre numérique',
+      audio: 'Livre audio',
+    },
+  },
+  errors: {
+    generic: 'Une erreur est survenue. Réessayez.',
+    network: 'Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.',
+    validation: 'Certaines informations ne sont pas valides.',
+    bad_request: 'La requête n’est pas valide.',
+    malformed_json: 'La requête n’est pas valide.',
+    unsupported_media_type: 'La requête n’est pas valide.',
+    payload_too_large: 'Le contenu envoyé est trop volumineux.',
+    unauthenticated: 'Votre session a expiré. Reconnectez-vous.',
+    forbidden: 'Vous n’avez pas accès à cette action.',
+    not_found: 'Introuvable.',
+    method_not_allowed: 'Cette action n’est pas possible.',
+    timeout: 'Le serveur a mis trop de temps à répondre. Réessayez.',
+    conflict: 'Cet élément existe déjà.',
+    rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
+    upstream: 'Un service externe est indisponible. Réessayez plus tard.',
+    internal: 'Une erreur est survenue sur le serveur. Réessayez plus tard.',
+    displayName: {
+      empty: 'Saisissez un nom d’affichage.',
+      too_long: 'Le nom d’affichage ne doit pas dépasser 40 caractères.',
+      control_characters: 'Le nom d’affichage contient des caractères non autorisés.',
+      taken: 'Ce nom d’affichage est déjà pris.',
+    },
+  },
+} as const;
+
+/** The shape every language must have: the same keys as French, with any wording. */
+export type Translations = Widen<typeof fr>;
+type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };

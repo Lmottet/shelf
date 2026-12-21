@@ -1,0 +1,104 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+
+import type { Me, meResponse, Problem, updateMeResponse } from '@shelf/contract';
+
+import { ApiError, createUnwrap } from './index';
+
+const me = { id: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', email: 'ada@example.com', role: 'member', display_name: 'Ada' } as const;
+
+const problem = (status: number, code: string): Problem => ({
+  type: `urn:shelf:problem:${code}`,
+  title: 'Conflict',
+  status,
+  detail: 'this display name is taken',
+  code,
+  request_id: 'req-123',
+});
+
+/** The rejection of a promise that must reject. */
+async function thrownBy(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('expected the promise to reject');
+}
+
+describe('unwrap', () => {
+  it('returns the data of a successful response', async () => {
+    const unwrap = createUnwrap();
+    const call: Promise<meResponse> = Promise.resolve({ status: 200, data: me, headers: new Headers() });
+
+    expectTypeOf(unwrap(call)).resolves.toEqualTypeOf<Me>();
+    await expect(unwrap(call)).resolves.toEqual(me);
+  });
+
+  it('throws an ApiError that keeps the Problem code, status, title, detail and request id', async () => {
+    const unwrap = createUnwrap();
+    const call: Promise<updateMeResponse> = Promise.resolve({ status: 409, data: problem(409, 'conflict'), headers: new Headers() });
+
+    const error = await thrownBy(unwrap(call));
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      kind: 'problem',
+      status: 409,
+      code: 'conflict',
+      title: 'Conflict',
+      detail: 'this display name is taken',
+      requestId: 'req-123',
+    });
+  });
+
+  it('reports a 401 to the callback the app supplied, then throws', async () => {
+    const reported: unknown[] = [];
+    const unwrap = createUnwrap({
+      onUnauthorized: (error) => {
+        reported.push(error);
+      },
+    });
+    const call: Promise<meResponse> = Promise.resolve({ status: 401, data: problem(401, 'unauthenticated'), headers: new Headers() });
+
+    const error = await thrownBy(unwrap(call));
+
+    expect(error).toMatchObject({ kind: 'problem', status: 401, code: 'unauthenticated' });
+    expect(reported).toEqual([error]);
+  });
+
+  it('does not call the 401 callback for other errors', async () => {
+    const reported: unknown[] = [];
+    const unwrap = createUnwrap({
+      onUnauthorized: (error) => {
+        reported.push(error);
+      },
+    });
+    const call: Promise<updateMeResponse> = Promise.resolve({ status: 403, data: problem(403, 'forbidden'), headers: new Headers() });
+
+    await thrownBy(unwrap(call));
+
+    expect(reported).toEqual([]);
+  });
+
+  it('throws an unexpected-response ApiError when the error body is not a Problem', async () => {
+    const unwrap = createUnwrap();
+    // What Render's edge sends while the API is waking up; the contract mutator hands it over as text.
+    const html = '<html><body>502 Bad Gateway</body></html>';
+    const call = Promise.resolve({ status: 502, data: html, headers: new Headers() }) as unknown as Promise<meResponse>;
+
+    const error = await thrownBy(unwrap(call));
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ kind: 'unexpected_response', status: 502, code: undefined, requestId: undefined, body: html });
+  });
+
+  it('throws a network ApiError when the call never got a response', async () => {
+    const unwrap = createUnwrap();
+    const cause = new TypeError('Failed to fetch');
+
+    const error = await thrownBy(unwrap(Promise.reject(cause)));
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ kind: 'network', status: undefined, code: undefined, cause });
+  });
+});
