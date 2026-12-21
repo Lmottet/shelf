@@ -29,7 +29,8 @@ use crate::{
 
 /// Failures of the callback and of the mobile exchange take at least this long.
 const FAILURE_FLOOR: Duration = Duration::from_millis(300);
-/// Web paths a sign-in may return to. Anything else means `/`.
+/// Web paths a sign-in may return to. Anything else means `/`. The web app keeps a copy
+/// (`apiReturnPaths`, apps/web/src/lib/return-path.ts); its test fails when they differ.
 const RETURN_PATHS: [&str; 5] = ["/", "/library", "/libraries", "/admin", "/settings"];
 
 fn return_path(requested: Option<&str>) -> &'static str {

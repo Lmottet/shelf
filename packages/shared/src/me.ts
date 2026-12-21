@@ -49,6 +49,14 @@ export function isDisplayNameMissing(me: Me): boolean {
   return me.display_name == null;
 }
 
+/**
+ * The name to show for the signed-in User: their display name, or, until they pick one, their
+ * Google name, else their email.
+ */
+export function nameToShow(me: Me): string {
+  return me.display_name ?? me.google_name ?? me.email;
+}
+
 export function isAdmin(me: Me): boolean {
   return me.role === 'admin';
 }
