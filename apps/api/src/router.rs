@@ -152,8 +152,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(readings::update_reading, readings::remove_reading))
         .routes(routes!(tags::list_tags))
         .routes(routes!(tags::apply_tag, tags::detach_tag))
-        .routes(routes!(tags::suggest_tag))
-        .routes(routes!(tags::list_own_suggestions))
+        .routes(routes!(tags::suggestions::suggest_tag))
+        .routes(routes!(tags::suggestions::list_own_suggestions))
         .routes(routes!(editions::create_manual))
         .routes(routes!(editions::get))
         .routes(routes!(lookup::routes::lookup))
@@ -167,9 +167,9 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(invitations::revoke))
         .routes(routes!(tags::create_tag))
         .routes(routes!(tags::update_tag, tags::delete_tag))
-        .routes(routes!(tags::list_pending_suggestions))
-        .routes(routes!(tags::accept_suggestion))
-        .routes(routes!(tags::reject_suggestion));
+        .routes(routes!(tags::suggestions::list_pending_suggestions))
+        .routes(routes!(tags::suggestions::accept_suggestion))
+        .routes(routes!(tags::suggestions::reject_suggestion));
 
     Routes::new(ApiDoc::openapi())
         .group(Policy::PROBE, anyone)
