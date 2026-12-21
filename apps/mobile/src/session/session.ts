@@ -1,0 +1,245 @@
+import type { QueryClient } from '@tanstack/react-query';
+
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import { me as fetchMe, googleMobile, logout, type Me } from '@shelf/contract';
+import { ApiError, createUnwrap, isDisplayNameMissing, meKeys, meQueryOptions } from '@shelf/shared';
+
+import { attachSession } from '@/api';
+
+import type { GoogleSignInPort, SecureStore } from './types';
+
+/**
+ * - `loading`: launch, until the stored Session is read (and, without a cached Me, checked).
+ * - `signedOut`: the sign-in screen.
+ * - `needsDisplayName`: signed in, but the User has not chosen a display name yet (#56).
+ * - `signedIn`: the app.
+ */
+export type SessionStatus = 'loading' | 'signedOut' | 'needsDisplayName' | 'signedIn';
+
+/**
+ * Why sign-in did not complete; cleared when the User tries again. `cancelled` shows no message.
+ * `refused`: the API's 401 (not invited, or Google's token was not accepted); `unavailable`: Google
+ * or the API could not be reached; `failed`: anything else.
+ */
+export type SignInError = 'cancelled' | 'refused' | 'unavailable' | 'failed';
+
+export interface SessionState {
+  status: SessionStatus;
+  /** The signed-in User; set in `needsDisplayName` and `signedIn`. */
+  me?: Me;
+  /** True while a sign-in runs: the button is disabled. */
+  signingIn: boolean;
+  error?: SignInError;
+  /** Why the User was returned to sign-in without asking to be. */
+  notice?: 'sessionEnded';
+
+  /** Reads the stored Session at launch. */
+  bootstrap: () => Promise<void>;
+  /** Google picker, then the Session exchange, then `/me`. */
+  signIn: () => Promise<void>;
+  /** Revokes the Session on the server (best effort) and always ends signed out locally. */
+  signOut: () => Promise<void>;
+  /** Re-reads `/me`; this is how a revoked Session is found out. Keeps what is shown when the API is unreachable. */
+  revalidate: () => Promise<void>;
+  /** Resolves when the background revalidation started by `bootstrap` has finished. */
+  settled: () => Promise<void>;
+}
+
+export type Session = StoreApi<SessionState>;
+
+export interface SessionDeps {
+  google: GoogleSignInPort;
+  store: SecureStore;
+  queryClient: QueryClient;
+}
+
+const TOKEN_KEY = 'session.token';
+const ME_KEY = 'session.me';
+/** Sign-out never waits longer than this for the server; the Session is gone locally either way. */
+const LOGOUT_TIMEOUT_MS = 5000;
+
+/** Calls whose 401 is not "the Session ended": the sign-in refusal, and logout with a revoked token. */
+const unwrapQuiet = createUnwrap({ onUnauthorized: () => {} });
+
+/**
+ * The one owner of being signed in. The bearer token lives in memory (the contract reads it
+ * synchronously on every request) and in secure storage (to survive restarts).
+ *
+ * There is no silent re-authentication: any 401 on an authenticated call ends the Session.
+ * An epoch counter, bumped whenever a Session ends, stops a response that arrives afterwards
+ * from restoring the old User or ending a newer Session.
+ */
+export function createSession({ google, store, queryClient }: SessionDeps): Session {
+  let token: string | undefined;
+  let epoch = 0;
+  let pending: Promise<void> = Promise.resolve();
+
+  attachSession({
+    token: () => token,
+    // Screens' calls: a 401 while holding a token ends the Session; once signed out, it is old news.
+    onUnauthorized: () => {
+      if (token !== undefined) void endSession('sessionEnded');
+    },
+  });
+
+  const session = createStore<SessionState>((set, get) => ({
+    status: 'loading',
+    signingIn: false,
+
+    async bootstrap() {
+      const started = epoch;
+      const stored = await store.get(TOKEN_KEY);
+      if (started !== epoch) return;
+      if (!stored) {
+        set({ status: 'signedOut' });
+        return;
+      }
+      token = stored;
+      const cached = await readCachedMe();
+      if (started !== epoch) return;
+      if (cached) {
+        queryClient.setQueryData(meKeys.detail(), cached);
+        show(cached);
+        pending = get().revalidate();
+        return;
+      }
+      // Nothing cached: the app cannot show anything without knowing who this is.
+      const result = await loadMe(started);
+      // Unreachable: keep the token (an outage is not a sign-out), so the next launch tries again.
+      if (result === 'unreachable' && started === epoch) set({ status: 'signedOut', error: 'unavailable' });
+    },
+
+    async signIn() {
+      if (get().signingIn) return;
+      set({ signingIn: true, error: undefined, notice: undefined });
+      const started = epoch;
+      try {
+        const error = await signInOnce(started);
+        if (error) set({ status: 'signedOut', error });
+      } finally {
+        set({ signingIn: false });
+      }
+    },
+
+    signOut: () => endSession(),
+
+    async revalidate() {
+      await loadMe(epoch);
+    },
+
+    settled: () => pending,
+  }));
+
+  /** Returns why sign-in failed, or nothing when it succeeded or was overtaken by the end of the Session. */
+  async function signInOnce(started: number): Promise<SignInError | undefined> {
+    const picked = await google.signIn();
+    if (picked.type === 'cancelled') return 'cancelled';
+    if (picked.type === 'error') return picked.reason;
+
+    let issued: string;
+    try {
+      const body = picked.nonce ? { id_token: picked.idToken, nonce: picked.nonce } : { id_token: picked.idToken };
+      issued = (await unwrapQuiet(googleMobile(body))).token;
+    } catch (error) {
+      // The legacy Google client reuses the last account without a picker: forget it so the User can choose another.
+      await forgetGoogleAccount();
+      return exchangeError(error);
+    }
+    if (started !== epoch) return undefined;
+
+    token = issued;
+    await store.set(TOKEN_KEY, issued);
+    if (started !== epoch) {
+      await store.delete(TOKEN_KEY);
+      return undefined;
+    }
+    const result = await loadMe(started);
+    if (result !== 'unreachable' || started !== epoch) return undefined;
+    // Signed in to Shelf, but `/me` failed: give the Session back rather than keep a half sign-in.
+    await endSession();
+    return 'unavailable';
+  }
+
+  /**
+   * Fetches `/me` and shows the status it calls for. A 401 ends the Session only if it belongs to
+   * the Session that asked (`started`); anything else that fails is 'unreachable'.
+   */
+  async function loadMe(started: number): Promise<'ok' | 'ended' | 'unreachable'> {
+    const unwrap = createUnwrap({
+      onUnauthorized: () => {
+        if (started === epoch) void endSession('sessionEnded');
+      },
+    });
+    try {
+      const me = await queryClient.fetchQuery({ ...meQueryOptions((signal) => unwrap(fetchMe({ signal }))), staleTime: 0, retry: false });
+      if (started !== epoch) return 'ended';
+      await store.set(ME_KEY, JSON.stringify(me));
+      if (started !== epoch) {
+        // Signed out while the write was pending: its delete may have run first, so remove what landed after it.
+        await store.delete(ME_KEY);
+        return 'ended';
+      }
+      show(me);
+      return 'ok';
+    } catch (error) {
+      if (started !== epoch || (error instanceof ApiError && error.status === 401)) return 'ended';
+      return 'unreachable';
+    }
+  }
+
+  function show(me: Me) {
+    session.setState({ status: isDisplayNameMissing(me) ? 'needsDisplayName' : 'signedIn', me });
+  }
+
+  /** Clears everything about the Session at once, then tells the server and Google (best effort). */
+  async function endSession(notice?: 'sessionEnded') {
+    epoch += 1;
+    const ending = token;
+    token = undefined;
+    queryClient.clear();
+    session.setState({ status: 'signedOut', me: undefined, error: undefined, notice });
+    await Promise.all([store.delete(TOKEN_KEY), store.delete(ME_KEY)]);
+    // The bearer getter is already empty, so the ended token goes in the header itself.
+    if (ending && notice === undefined) {
+      try {
+        await unwrapQuiet(logout({ headers: { Authorization: `Bearer ${ending}` }, signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS) }));
+      } catch {
+        // Best effort: the Session is gone from this phone whatever the server said.
+      }
+    }
+    await forgetGoogleAccount();
+  }
+
+  async function forgetGoogleAccount() {
+    try {
+      await google.signOut();
+    } catch {
+      // Only affects which account the picker preselects next time.
+    }
+  }
+
+  async function readCachedMe(): Promise<Me | null> {
+    const raw = await store.get(ME_KEY);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as Partial<Me>;
+      if (typeof parsed.id === 'string' && typeof parsed.email === 'string' && (parsed.role === 'admin' || parsed.role === 'member')) {
+        return parsed as Me;
+      }
+    } catch {
+      // An unreadable entry is the same as none.
+    }
+    await store.delete(ME_KEY);
+    return null;
+  }
+
+  return session;
+}
+
+function exchangeError(error: unknown): SignInError {
+  if (!(error instanceof ApiError)) return 'failed';
+  if (error.status === 401) return 'refused';
+  if (error.kind === 'network' || error.status === 502) return 'unavailable';
+  return 'failed';
+}

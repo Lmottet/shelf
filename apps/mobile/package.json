@@ -14,6 +14,7 @@
     "doctor": "expo-doctor"
   },
   "dependencies": {
+    "@react-native-google-signin/google-signin": "17.0.0",
     "@rn-primitives/slot": "1.5.2",
     "@shelf/contract": "workspace:*",
     "@shelf/shared": "workspace:*",
@@ -27,6 +28,7 @@
     "expo-linking": "58.0.17",
     "expo-localization": "58.0.5",
     "expo-router": "58.1.1",
+    "expo-secure-store": "58.0.4",
     "expo-splash-screen": "58.0.15",
     "expo-status-bar": "58.0.6",
     "expo-system-ui": "58.0.7",
@@ -40,7 +42,8 @@
     "tailwind-merge": "3.7.0",
     "tailwindcss": "4.3.3",
     "uniwind": "1.14.0",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@react-native/metro-config": "0.88.2",
