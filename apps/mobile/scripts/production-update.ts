@@ -7,16 +7,21 @@ type Profile = { channel?: string; env?: Record<string, string> };
 type EasJson = { build?: Record<string, Profile | undefined> };
 type Env = Record<string, string | undefined>;
 
-export function productionUpdate(easJson: EasJson, shellEnv: Env): { args: string[]; env: Env } {
+export function productionUpdate(easJson: EasJson, shellEnv: Env, message: string): { command: string; env: Env } {
   const profile = easJson.build?.production;
   if (!profile?.channel) throw new Error('eas.json has no production build profile with a channel');
   if (profile.env?.APP_VARIANT !== 'production') {
     throw new Error('eas.json build.production.env must set APP_VARIANT to "production"');
   }
+  // Run through a shell (eas is eas.cmd on Windows), so the message loses what cmd or sh would read.
+  const safeMessage = message
+    .replace(/["%$`\\!]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return {
-    // The channel the production APKs were built on. --auto takes the message from the last commit;
-    // eas-cli requires --environment for SDK 55 and later.
-    args: ['update', '--channel', profile.channel, '--environment', 'production', '--platform', 'android', '--auto'],
+    // The channel the production APKs were built on (not --auto, which would pick the EAS branch
+    // from the git branch). eas-cli requires --environment for SDK 55 and later.
+    command: `eas update --channel "${profile.channel}" --environment production --platform android --non-interactive --message "${safeMessage}"`,
     // Values already set beat .env files in Expo CLI; EXPO_NO_DOTENV makes sure none is read at all.
     env: { ...shellEnv, ...profile.env, EXPO_NO_DOTENV: '1' },
   };

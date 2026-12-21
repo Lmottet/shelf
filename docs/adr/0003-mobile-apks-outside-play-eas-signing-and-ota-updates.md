@@ -65,6 +65,9 @@ company, and one maintainer who builds releases by hand.
 - The keystore backup is a step a human must do once, after the first production build, and its
   date is recorded in `infra/BACKUPS.md`. If the key leaks, there is no rotation: tell Users, and
   publish a new APK under a new key that each User installs after uninstalling.
+- Over-the-air updates are not code-signed here (EAS Update code signing is a paid feature). Whoever
+  controls the Expo account can push JavaScript to every installed app without the keystore, so
+  that account needs a strong password and two-factor authentication.
 - The production Android OAuth client names the EAS keystore's SHA-1 (`infra/SETUP.md`).
 - The production `EXPO_PUBLIC_*` values live in `eas.json`, committed. They are public anyway (the
   APK carries them). `eas update` must not be run directly; `update:production` exists for that.

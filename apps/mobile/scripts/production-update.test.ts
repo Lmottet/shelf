@@ -23,7 +23,7 @@ const devShell = {
 
 describe('productionUpdate', () => {
   it("bundles with the production profile's values, whatever the shell holds", () => {
-    const { env } = productionUpdate(easJson, devShell);
+    const { env } = productionUpdate(easJson, devShell, 'Fix the sign-in screen (#55)');
     expect(env).toMatchObject({
       PATH: '/usr/bin',
       APP_VARIANT: 'production',
@@ -33,25 +33,22 @@ describe('productionUpdate', () => {
   });
 
   it('keeps a local .env out of the bundle', () => {
-    expect(productionUpdate(easJson, devShell).env.EXPO_NO_DOTENV).toBe('1');
+    expect(productionUpdate(easJson, devShell, 'Fix the sign-in screen (#55)').env.EXPO_NO_DOTENV).toBe('1');
   });
 
-  it('publishes to the channel production builds listen on', () => {
-    expect(productionUpdate(easJson, devShell).args).toEqual([
-      'update',
-      '--channel',
-      'production',
-      '--environment',
-      'production',
-      '--platform',
-      'android',
-      '--auto',
-    ]);
+  it("publishes to the channel production builds listen on, with the commit's message", () => {
+    expect(productionUpdate(easJson, devShell, 'Fix the sign-in screen (#55)').command).toBe(
+      'eas update --channel "production" --environment production --platform android --non-interactive --message "Fix the sign-in screen (#55)"',
+    );
+  });
+
+  it('drops the characters a shell would interpret from the message', () => {
+    expect(productionUpdate(easJson, devShell, 'Say "hi" $HOME %PATH% `x` \\ !').command).toMatch(/--message "Say hi HOME PATH x"$/);
   });
 
   it('refuses a production profile that does not build the production variant', () => {
     const wrong = { build: { production: { ...easJson.build.production, env: { APP_VARIANT: 'development' } } } };
-    expect(() => productionUpdate(wrong, devShell)).toThrow('APP_VARIANT');
-    expect(() => productionUpdate({ build: {} }, devShell)).toThrow('production');
+    expect(() => productionUpdate(wrong, devShell, 'm')).toThrow('APP_VARIANT');
+    expect(() => productionUpdate({ build: {} }, devShell, 'm')).toThrow('production');
   });
 });
