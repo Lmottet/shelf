@@ -15,9 +15,9 @@ use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
-    editions::{self, Edition, present},
+    editions::{self, Edition},
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Patch, Path},
     ids::{EditionId, LibraryItemId, UserId},
     libraries::ReadableLibrary,
     state::AppState,
@@ -287,17 +287,17 @@ pub async fn list_own(
 #[serde(deny_unknown_fields)]
 pub struct UpdateItem {
     /// Move between Wishlist and owned. Not nullable.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<Ownership>)]
-    ownership: Option<Option<Ownership>>,
+    ownership: Patch<Ownership>,
     /// 1 to 5, or null to clear.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<i16>)]
-    rating: Option<Option<i16>>,
+    rating: Patch<i16>,
     /// Private text up to 20000 characters, or null to clear.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<String>)]
-    notes: Option<Option<String>>,
+    notes: Patch<String>,
 }
 
 /// Update one of your Library Items.
@@ -322,22 +322,17 @@ pub async fn update(
     Path(id): Path<LibraryItemId>,
     Json(input): Json<UpdateItem>,
 ) -> Result<Json<OwnLibraryItem>, ApiError> {
-    let ownership = match input.ownership {
-        None => None,
-        Some(None) => return Err(ApiError::Validation("ownership cannot be cleared".into())),
-        Some(Some(o)) => Some(o),
-    };
+    let ownership = input.ownership.required("ownership")?;
     if input
         .rating
-        .flatten()
-        .is_some_and(|r| !(1..=5).contains(&r))
+        .as_value()
+        .is_some_and(|r| !(1..=5).contains(r))
     {
         return Err(ApiError::Validation("rating must be 1 to 5".into()));
     }
     if input
         .notes
-        .as_ref()
-        .and_then(|n| n.as_deref())
+        .as_value()
         .is_some_and(|n| n.chars().count() > MAX_NOTES_CHARS)
     {
         return Err(ApiError::Validation(format!(
@@ -354,10 +349,10 @@ pub async fn update(
         id.get(),
         user.id.get(),
         ownership as Option<Ownership>,
-        input.rating.is_some(),
-        input.rating.flatten(),
-        input.notes.is_some(),
-        input.notes.flatten(),
+        input.rating.is_given(),
+        input.rating.as_value().copied(),
+        input.notes.is_given(),
+        input.notes.as_value(),
         state.clock.now(),
     )
     .execute(&state.db)

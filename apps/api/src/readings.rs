@@ -18,9 +18,8 @@ use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
-    editions::present,
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Patch, Path},
     ids::{LibraryItemId, ReadingId},
     items::require_own_item,
     state::AppState,
@@ -218,16 +217,16 @@ pub async fn list_readings(
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateReading {
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<String>, format = Date)]
-    started_on: Option<Option<Day>>,
-    #[serde(default, deserialize_with = "present")]
+    started_on: Patch<Day>,
+    #[serde(default)]
     #[schema(value_type = Option<String>, format = Date)]
-    finished_on: Option<Option<Day>>,
+    finished_on: Patch<Day>,
     /// Needs a finish date. Null resets to `finished`.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<Outcome>)]
-    outcome: Option<Option<Outcome>>,
+    outcome: Patch<Outcome>,
 }
 
 /// Edit one of your Readings.
@@ -270,13 +269,11 @@ pub async fn update_reading(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let started = input.started_on.unwrap_or(current.started_on);
-    let finished = input.finished_on.unwrap_or(current.finished_on);
-    let outcome = match input.outcome {
-        Some(given) => given,
-        // An outcome only survives while there is still a finish date.
-        None => current.outcome.filter(|_| finished.is_some()),
-    };
+    let started = input.started_on.or(current.started_on);
+    let finished = input.finished_on.or(current.finished_on);
+    // An outcome only survives while there is still a finish date.
+    let kept = current.outcome.filter(|_| finished.is_some());
+    let outcome = input.outcome.or(kept);
     let outcome = settle(started, finished, outcome)?;
     let updated = reading_query!(
         "UPDATE readings r
