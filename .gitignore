@@ -29,3 +29,6 @@ rustc-ice-*.txt
 .env.*.local
 node_modules
 .scratch/
+
+# Build output
+dist
