@@ -403,9 +403,6 @@ pub struct CorrectEdition {
     request_body = CorrectEdition,
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
-        // The path is shared with `get`, so it sits under the signed-in policy;
-        // the Admin check is this handler's own.
-        (status = 403, description = "Not an Admin, or a cookie-authenticated call without the web Origin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid field", body = Problem, content_type = "application/problem+json"),
     )
