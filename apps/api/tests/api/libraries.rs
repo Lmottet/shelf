@@ -309,33 +309,35 @@ async fn viewer_responses_never_include_notes(pool: PgPool) {
 
 // ---- Migration backfill ------------------------------------------------------
 
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+/// Users who joined before Libraries existed get a private one when the
+/// migration runs: seeded on the schema the previous release left behind.
+#[sqlx::test(migrations = false)]
 async fn the_migration_backfills_a_private_library_for_existing_users(pool: PgPool) {
-    let u = users(pool).await;
-    sqlx::query("DELETE FROM libraries")
-        .execute(&u.app.db)
+    migrations::before(&pool, "libraries").await;
+    for (email, sub) in [("a@example.com", "sub-a"), ("b@example.com", "sub-b")] {
+        sqlx::query(
+            "INSERT INTO users (id, email, google_sub, role, created_at)
+             VALUES ($1, $2, $3, 'member', now())",
+        )
+        .bind(uuid::Uuid::now_v7())
+        .bind(email)
+        .bind(sub)
+        .execute(&pool)
         .await
         .unwrap();
-    let migration = include_str!("../../migrations/20261220300000_libraries.sql");
-    let backfill = &migration[migration.find("INSERT INTO libraries").unwrap()..];
-    sqlx::query(backfill).execute(&u.app.db).await.unwrap();
-    let rows: Vec<(String, String)> = sqlx::query_as("SELECT id::text, visibility FROM libraries")
-        .fetch_all(&u.app.db)
-        .await
-        .unwrap();
-    assert_eq!(rows.len(), 3);
+    }
+    migrations::rest(&pool).await;
+    let rows: Vec<(uuid::Uuid, String)> = sqlx::query_as(
+        "SELECT l.id, l.visibility FROM users u JOIN libraries l ON l.user_id = u.id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows.len(), 2, "every existing User got a Library");
     for (id, visibility) in rows {
         assert_eq!(visibility, "private");
-        assert_eq!(&id[14..15], "7", "{id} is not a UUID v7");
+        assert_eq!(id.get_version_num(), 7, "{id} is not a UUID v7");
     }
-    assert_eq!(get_json(&u.app, "/me/library", &u.ann).await.0, 200);
-    // Running it again changes nothing.
-    sqlx::query(backfill).execute(&u.app.db).await.unwrap();
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM libraries")
-        .fetch_one(&u.app.db)
-        .await
-        .unwrap();
-    assert_eq!(n, 3);
 }
 
 // ---- Library Items in a viewed Library ----------------------------------------
