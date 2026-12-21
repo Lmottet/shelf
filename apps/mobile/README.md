@@ -24,6 +24,22 @@ Google sign-in needs an Android OAuth client matching the build's package and si
 (`infra/SETUP.md`, Google Cloud). On Android the library autolinks and needs no config plugin: its
 plugin only sets up Firebase or the iOS URL scheme, neither used here.
 
+## Session at launch
+
+`src/session/session.ts` decides what a launch shows from what secure storage holds:
+
+- No token: sign-in.
+- A token and a cached Me: that User at once, then `/me` re-read in the background (a 401 there
+  ends the Session; an unreachable API keeps what is shown).
+- A token but no cached Me: the app must ask `/me` first. If the API cannot be reached, sign-in
+  shows "unavailable" and the token is **kept** in storage, since an outage is not a sign-out, so
+  the next launch tries again. It is no longer sent, though: signing in from that screen starts a
+  fresh Session.
+
+`createSession` sets module-global state: it attaches its token and 401 handler to the one API
+connection (`attachSession` in `src/api`), so the last Session created wins. The app creates one;
+tests create one per harness, after `connectApi`.
+
 ## Android toolchain (Windows)
 
 Uses Android Studio's SDK and its bundled Java (JBR), not a system JDK. Set once, at user level

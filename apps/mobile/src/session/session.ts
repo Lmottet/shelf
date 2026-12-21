@@ -92,6 +92,9 @@ const unwrapQuiet = createUnwrap({ onUnauthorized: () => {} });
  * There is no silent re-authentication: any 401 on an authenticated call ends the Session.
  * An epoch counter, bumped whenever a Session ends, stops a response that arrives afterwards
  * from restoring the old User or ending a newer Session.
+ *
+ * Attaches itself to the one API connection (module-global), so the last Session created wins.
+ * What a launch shows for each stored state: README, "Session at launch".
  */
 export function createSession({ google, store, queryClient }: SessionDeps): Session {
   let token: string | undefined;
