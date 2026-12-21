@@ -122,6 +122,20 @@ impl TestApp {
         self.router = build_router(self.state.clone());
         self
     }
+
+    /// Replace the overall lookup deadline (500 ms by default). A test that
+    /// needs a scan to succeed in time under load gives it more room.
+    pub fn with_lookup_deadline(mut self, deadline: Duration) -> Self {
+        self.config.isbn_lookup_deadline = deadline;
+        self.state.isbn_lookup = Arc::new(IsbnLookup::new(
+            &self.config,
+            self.db.clone(),
+            self.clock.clone(),
+            RateLimiter::lookup_default(),
+        ));
+        self.router = build_router(self.state.clone());
+        self
+    }
 }
 
 /// The usual cast: an Admin and two ordinary Users, each with a bearer Session.
