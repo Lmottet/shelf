@@ -34,6 +34,18 @@ _Avoid_: Collection, shelf, bookcase
 A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language). Shared by all Users. A manual Edition has no ISBN and belongs to the User who created it.
 _Avoid_: Book (too vague), title, ISBN record
 
+**Author**:
+A person who wrote Editions, shared by all Users. An Edition lists its Authors in order; translators and illustrators are not Authors.
+_Avoid_: Writer, contributor, creator
+
+**Series**:
+A named, ordered set of Editions that belong together, shared by all Users and curated by them. An Edition can belong to several Series.
+_Avoid_: Saga, cycle, collection
+
+**Series position**:
+Where an Edition sits in a Series: an optional decimal number that sets the order (0.5, 1, 4.1), plus an optional label as printed ("T4 – partie 1"). Editions of the same book, such as a collector's and a standard, can share a position. Editions at the same position in a Series are the same tome, whatever their language.
+_Avoid_: Volume, tome, number
+
 **Library Item**:
 One Edition placed in one Library, carrying the owner's personal data. It is owned, borrowed or on the Wishlist. A Library holds at most one Library Item per Edition. A collector's and a standard Edition of the same work are different Editions, so both can be present.
 _Avoid_: Entry, copy, book
