@@ -5,9 +5,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Edition } from './edition';
-import type { ItemTag } from './itemTag';
 import type { Ownership } from './ownership';
 import type { ReadingStatus } from './readingStatus';
+import type { Tag } from './tag';
 
 /**
  * One of your own Library Items, with your private notes.
@@ -29,5 +29,5 @@ export interface OwnLibraryItem {
   rating?: number | null;
   /** Derived from the latest Reading. */
   reading_status: ReadingStatus;
-  tags: ItemTag[];
+  tags: Tag[];
 }
