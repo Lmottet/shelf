@@ -9,6 +9,7 @@ pub mod editions;
 pub mod email;
 pub mod error;
 pub mod extract;
+pub mod ids;
 pub mod invitations;
 pub mod isbn;
 pub mod items;

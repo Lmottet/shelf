@@ -22,6 +22,7 @@ use crate::{
     config::Config,
     editions::{CoverUrl, Edition, Format, Language, Source, Year, manual_by_isbn, shared_by_isbn},
     error::ApiError,
+    ids::UserId,
     isbn::Isbn13,
     ratelimit::RateLimiter,
 };
@@ -109,7 +110,7 @@ impl IsbnLookup {
     /// Look `raw` up for `user`. A recent miss is trusted unless `retry_miss`.
     pub async fn resolve(
         &self,
-        user: Uuid,
+        user: UserId,
         raw: &str,
         retry_miss: bool,
     ) -> Result<Resolved, ApiError> {
@@ -148,7 +149,7 @@ impl IsbnLookup {
 
     /// Save the Google Books candidate `user` was shown, or ask Google again
     /// if it is no longer held. An existing shared Edition wins.
-    pub async fn confirm(&self, user: Uuid, raw: &str) -> Result<Edition, ApiError> {
+    pub async fn confirm(&self, user: UserId, raw: &str) -> Result<Edition, ApiError> {
         let isbn = self.admit(user, raw)?;
         if let Some(edition) = shared_by_isbn(&self.db, &isbn).await? {
             self.to_confirm.remove(&isbn);
@@ -175,7 +176,7 @@ impl IsbnLookup {
     }
 
     /// Spend one of the User's lookups and normalise what they scanned.
-    fn admit(&self, user: Uuid, raw: &str) -> Result<Isbn13, ApiError> {
+    fn admit(&self, user: UserId, raw: &str) -> Result<Isbn13, ApiError> {
         self.per_user.check(&user.to_string())?;
         Isbn13::parse(raw)
             .ok_or_else(|| ApiError::Validation(format!("isbn must be {}", Isbn13::EXPECTED)))
@@ -184,7 +185,7 @@ impl IsbnLookup {
     /// The answer, if it takes no provider to give it.
     async fn known(
         &self,
-        user: Uuid,
+        user: UserId,
         isbn: &Isbn13,
         retry_miss: bool,
     ) -> Result<Option<Resolved>, ApiError> {

@@ -13,6 +13,7 @@ use crate::{
     email::Email,
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::UserId,
     state::AppState,
     users::{self, NewUser},
 };
@@ -77,7 +78,7 @@ pub async fn create(
         Uuid::now_v7(),
         email.as_str(),
         state.clock.now(),
-        admin.id,
+        admin.id.get(),
     )
     .fetch_optional(&state.db)
     .await?
@@ -151,7 +152,7 @@ pub async fn redeem(
     tx: &mut PgConnection,
     new: NewUser<'_>,
     now: OffsetDateTime,
-) -> Result<Option<Uuid>, sqlx::Error> {
+) -> Result<Option<UserId>, sqlx::Error> {
     let Some(invitation) = sqlx::query_scalar!(
         "UPDATE invitations SET status = 'accepted', accepted_at = $2
          WHERE email = $1 AND status = 'pending'
@@ -170,7 +171,7 @@ pub async fn redeem(
     sqlx::query!(
         "UPDATE invitations SET accepted_by = $2 WHERE id = $1",
         invitation,
-        user
+        user.get()
     )
     .execute(&mut *tx)
     .await?;

@@ -20,6 +20,7 @@ use crate::{
     editions::{self, Edition, present},
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::{EditionId, LibraryItemId, UserId},
     state::AppState,
 };
 
@@ -165,14 +166,14 @@ pub async fn view_items(
 /// rows" from "not yours"; a write puts the owner in its own WHERE clause.
 pub(crate) async fn require_own_item(
     db: &sqlx::PgPool,
-    user: Uuid,
-    item: Uuid,
+    user: UserId,
+    item: LibraryItemId,
 ) -> Result<(), ApiError> {
     sqlx::query_scalar!(
         "SELECT i.id FROM library_items i JOIN libraries l ON l.id = i.library_id
          WHERE i.id = $1 AND l.user_id = $2",
-        item,
-        user,
+        item.get(),
+        user.get(),
     )
     .fetch_optional(db)
     .await?
@@ -183,8 +184,8 @@ pub(crate) async fn require_own_item(
 /// `user`'s own items (with notes), all of them or just `item`.
 async fn own_items(
     db: &sqlx::PgPool,
-    user: Uuid,
-    item: Option<Uuid>,
+    user: UserId,
+    item: Option<LibraryItemId>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
@@ -194,8 +195,8 @@ async fn own_items(
            JOIN library_item_reading_status s ON s.library_item_id = i.id
            WHERE l.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
            ORDER BY i.created_at, i.id"#,
-        user,
-        item,
+        user.get(),
+        item.map(LibraryItemId::get),
     )
     .fetch_all(db)
     .await?;
@@ -219,8 +220,8 @@ async fn own_items(
 
 pub(crate) async fn own_item(
     db: &sqlx::PgPool,
-    user: Uuid,
-    item: Uuid,
+    user: UserId,
+    item: LibraryItemId,
 ) -> Result<OwnLibraryItem, ApiError> {
     own_items(db, user, Some(item))
         .await?
@@ -232,7 +233,8 @@ pub(crate) async fn own_item(
 #[serde(deny_unknown_fields)]
 pub struct AddItem {
     /// A shared Edition, or one of your own manual Editions.
-    edition_id: Uuid,
+    #[schema(value_type = Uuid)]
+    edition_id: EditionId,
     ownership: Ownership,
 }
 
@@ -261,15 +263,15 @@ pub async fn add(
     editions::visible(&state.db, user.id, input.edition_id)
         .await?
         .ok_or(ApiError::NotFound)?;
-    let id = Uuid::now_v7();
+    let id = LibraryItemId::new();
     let now = state.clock.now();
     let inserted = sqlx::query!(
         "INSERT INTO library_items (id, library_id, edition_id, ownership, created_at, updated_at)
          SELECT $1, l.id, $3, $4, $5, $5 FROM libraries l WHERE l.user_id = $2
          ON CONFLICT (library_id, edition_id) DO NOTHING",
-        id,
-        user.id,
-        input.edition_id,
+        id.get(),
+        user.id.get(),
+        input.edition_id.get(),
         input.ownership as Ownership,
         now,
     )
@@ -342,7 +344,7 @@ pub struct UpdateItem {
 pub async fn update(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<LibraryItemId>,
     Json(input): Json<UpdateItem>,
 ) -> Result<Json<OwnLibraryItem>, ApiError> {
     let ownership = match input.ownership {
@@ -375,8 +377,8 @@ pub async fn update(
              updated_at = $8
          FROM libraries l
          WHERE i.id = $1 AND l.id = i.library_id AND l.user_id = $2",
-        id,
-        user.id,
+        id.get(),
+        user.id.get(),
         ownership as Option<Ownership>,
         input.rating.is_some(),
         input.rating.flatten(),
@@ -408,13 +410,13 @@ pub async fn update(
 pub async fn remove(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<LibraryItemId>,
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!(
         "DELETE FROM library_items i USING libraries l
          WHERE i.id = $1 AND l.id = i.library_id AND l.user_id = $2",
-        id,
-        user.id,
+        id.get(),
+        user.id.get(),
     )
     .execute(&state.db)
     .await?;

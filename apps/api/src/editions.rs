@@ -18,6 +18,7 @@ use crate::{
     auth::{AdminUser, AuthUser},
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::{EditionId, UserId},
     isbn::Isbn13,
     state::AppState,
 };
@@ -123,7 +124,7 @@ pub(crate) async fn shared_by_isbn(
 /// This User's newest manual Edition for an ISBN-13.
 pub(crate) async fn manual_by_isbn(
     db: &sqlx::PgPool,
-    user: Uuid,
+    user: UserId,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
     Ok(edition_query!(
@@ -131,7 +132,7 @@ pub(crate) async fn manual_by_isbn(
         "FROM editions WHERE manual_isbn13 = $1 AND created_by = $2
          ORDER BY created_at DESC LIMIT 1",
         isbn as &Isbn13,
-        user
+        user.get()
     )
     .fetch_optional(db)
     .await?)
@@ -309,7 +310,7 @@ pub async fn create_manual(
         language as Option<Language>,
         input.format as Format,
         isbn13 as Option<Isbn13>,
-        user.id,
+        user.id.get(),
         now,
     )
     .fetch_one(&state.db)
@@ -321,14 +322,14 @@ pub async fn create_manual(
 /// one. Anything else is absent, so the caller answers 404.
 pub async fn visible(
     db: &sqlx::PgPool,
-    viewer: Uuid,
-    id: Uuid,
+    viewer: UserId,
+    id: EditionId,
 ) -> Result<Option<Edition>, ApiError> {
     Ok(edition_query!(
         "SELECT",
         "FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
-        id,
-        viewer
+        id.get(),
+        viewer.get()
     )
     .fetch_optional(db)
     .await?)
@@ -351,7 +352,7 @@ pub async fn visible(
 pub async fn get(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<EditionId>,
 ) -> Result<Json<Edition>, ApiError> {
     visible(&state.db, user.id, id)
         .await?
