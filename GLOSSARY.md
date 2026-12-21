@@ -116,3 +116,7 @@ _Avoid_: Random response, random message
 **Command reply**:
 A line the bot can answer with when a given fun slash command is used.
 _Avoid_: Canned response
+
+**Birthday**:
+A day and month with a text the bot posts that day in the Guilds it is limited to. Written by an Admin and tied to no User or Discord identity.
+_Avoid_: Anniversary, birthday wish
