@@ -4,6 +4,7 @@
 //! `AuthUser`, `AdminUser` or the explicit `Public` marker to say what they
 //! rely on; one that asks for more than its route's policy checked is refused.
 
+pub mod attempts;
 pub mod google;
 pub mod routes;
 pub mod sessions;
