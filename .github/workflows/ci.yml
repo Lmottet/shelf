@@ -146,6 +146,38 @@ jobs:
       - name: Build
         run: pnpm --filter @shelf/web build
 
+  mobile:
+    name: Mobile app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm --filter @shelf/mobile lint
+      # Starts Metro briefly to generate the typed-routes types, then runs tsc.
+      - name: Type-check
+        run: pnpm --filter @shelf/mobile typecheck
+      - name: Test
+        run: pnpm --filter @shelf/mobile test
+      # `run`: a bare `pnpm doctor` is pnpm's own command. It needs Expo's API, which
+      # sometimes drops the connection, so it gets three tries before failing ci-ok.
+      - name: Expo doctor
+        run: |
+          for attempt in 1 2 3; do
+            pnpm --filter @shelf/mobile run doctor && exit 0
+            echo "::warning::expo-doctor attempt $attempt failed"
+            sleep $((attempt * 15))
+          done
+          exit 1
+
   supply-chain:
     name: Supply chain
     runs-on: ubuntu-latest
@@ -196,7 +228,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [rust, contract, shared, web, supply-chain, migrations]
+    needs: [rust, contract, shared, web, mobile, supply-chain, migrations]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

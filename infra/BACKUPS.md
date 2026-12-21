@@ -36,6 +36,31 @@ Rehearse again after large schema changes. Record each rehearsal:
 |---|---|---|
 | 2026-12-20 | `shelf-2026-12-20.dump.age` (workflow run, 44 KB encrypted, 42,691 bytes plain) | Decrypted with the private key, restored into an empty local Postgres 18.7 with `pg_restore --exit-on-error`: no errors, 14 public tables, 9 migrations recorded (last `20261221200000`), `citext` present. Production had 0 Users and 0 items at that point, so this proves the pipeline, not data volume. |
 
+## Android release keystore (once, human)
+
+EAS generates and holds the key that signs production APKs. Phones install an update only when it carries the same signature, so losing the key forces every User to uninstall and reinstall, and a leaked key lets anyone sign a fake update (ADR 0003). Keep one encrypted copy offline, made once, after the first production build:
+
+```bash
+# 1. In apps/mobile, logged in to Expo. Pick: Android > production > credentials.json >
+#    "Download credentials from EAS to credentials.json". This writes credentials.json (keystore
+#    password, key alias, key password) and credentials/android/keystore.jks. Both are gitignored.
+eas credentials -p android
+# 2. Encrypt both to the same age public key as the database backups (AGE_PUBLIC_KEY in shelf-ops).
+tar -czf - credentials.json credentials | age -r <age1… public key> -o shelf-android-keystore.tar.gz.age
+# 3. Check that it decrypts and holds both files, with the private key from your password manager.
+age -d -i <keyfile> shelf-android-keystore.tar.gz.age | tar -tzf -
+# 4. Delete the plain files (and the key file); keep only the .age file.
+rm -r credentials.json credentials
+```
+
+Store `shelf-android-keystore.tar.gz.age` offline (a USB drive kept apart from the computer, and an attachment in the password manager). Never commit it, encrypted or not: `.gitignore` refuses `*.jks`, `*.keystore`, `credentials.json`, `credentials/` and `*.age`. Write the date here when done:
+
+| Date | Keystore SHA-1 (from `eas credentials`) | Copies |
+|---|---|---|
+| not done | | |
+
+If EAS ever loses the key, decrypt the archive in `apps/mobile` and use `eas credentials -p android` > production > credentials.json > "Upload credentials from credentials.json to EAS". Never let EAS generate a new keystore for `dev.lmottet.shelf`: every installed APK would refuse the next update.
+
 ## Local prod copy (anonymised)
 
 `infra/pull-prod.sh` dumps Neon straight into a local database `shelf_prod_copy`:

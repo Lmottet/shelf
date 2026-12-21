@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-/* The tokens shared with mobile: plain CSS variables in :root and .dark. */
+/* The tokens shared with mobile: plain CSS variables in :root and :root:where(.dark), inside @layer theme. */
 @import '@shelf/shared/tokens.css';
 
 /* Dark mode is the .dark class (set from prefers-color-scheme, see src/lib/color-scheme.ts). */
