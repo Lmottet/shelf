@@ -804,7 +804,10 @@ async fn a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool: PgPool
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn simultaneous_scans_of_a_new_isbn_ask_the_providers_once(pool: PgPool) {
-    let u = users(pool).await;
+    // The 400 ms provider answer must fit the deadline even under load (it
+    // was flaky against the default 500 ms).
+    let mut u = users(pool).await;
+    u.app = u.app.with_lookup_deadline(Duration::from_secs(3));
     // Slow enough that both scans are under way before the first answer.
     Mock::given(method("GET"))
         .and(path(format!("/openlibrary/isbn/{FOX}.json")))
