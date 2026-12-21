@@ -16,7 +16,7 @@ import { session, useSession, type DisplayNameRefusal } from '@/session';
  * Google name; the Session checks it with the shared rules before sending it.
  */
 export function DisplayNameScreen() {
-  const { t } = useTranslation(['displayName', 'errors', 'home']);
+  const { t } = useTranslation(['displayName', 'errors']);
   const googleName = useSession((s) => s.me?.google_name);
   const [name, setName] = useState(googleName ?? '');
   const [saving, setSaving] = useState(false);
