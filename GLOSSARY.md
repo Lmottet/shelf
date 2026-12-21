@@ -138,7 +138,7 @@ _Avoid_: Cover (that belongs to an Edition), banner
 ## Discord
 
 **Guild**:
-A Discord server that the Shelf bot is in, or has been in. Its settings are its own: which fun features are on and the channel for its timed posts.
+A Discord server that the Shelf bot is in, or has been in. Its settings are its own: which fun features and book club posts are on, and the channel for its timed posts.
 _Avoid_: Server, Discord server
 
 **Reaction**:
@@ -168,6 +168,10 @@ _Avoid_: Anniversary, birthday wish
 **Timed post**:
 A Birthday or a random Song that the bot posts on its own, at a set time, in a Guild's post channel. Unlike a Reaction, it answers no message.
 _Avoid_: Scheduled message, announcement
+
+**Meeting post**:
+A message the bot posts in a Guild's post channel about a Meeting: when it is announced, changed or cancelled, and the evening before it. Only in Guilds that have book club posts switched on. Names no one, pings no one, and does not replace the notifications Users get in the app.
+_Avoid_: Meeting announcement, event post
 
 **Discord link**:
 The pairing of one Discord identity with one User, so the bot knows whose Library a Library command is about. One-to-one in both directions. Made by the User on the web, ended by the User, and gone when the User is removed.
