@@ -9,20 +9,23 @@
 use shelf_api::db::MIGRATOR;
 use sqlx::PgPool;
 
-/// The version of the one migration whose file name contains `name`.
+/// The version of the migration named `name`: its file name without the
+/// version and extension, e.g. `"library_items_owner"`.
 pub fn version_of(name: &str) -> i64 {
+    // sqlx keeps the name with its underscores turned into spaces.
+    let description = name.replace('_', " ");
     let found: Vec<i64> = MIGRATOR
         .iter()
-        .filter(|m| m.description.contains(name))
+        .filter(|m| m.description == description)
         .map(|m| m.version)
         .collect();
     match found.as_slice() {
         [v] => *v,
-        _ => panic!("expected one migration named like {name:?}, found {found:?}"),
+        _ => panic!("expected one migration named {name:?}, found {found:?}"),
     }
 }
 
-/// Apply every migration older than the one named like `name`.
+/// Apply every migration older than the one named `name`.
 pub async fn before(pool: &PgPool, name: &str) {
     let target = version_of(name);
     let previous = MIGRATOR
