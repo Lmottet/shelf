@@ -28,6 +28,12 @@ const BASE_SLUG = 'shelf';
 const BASE_SCHEME = 'shelf';
 const BASE_PACKAGE = 'dev.lmottet.shelf';
 
+/**
+ * The EAS project that builds and updates are published to. `eas init` cannot edit a dynamic
+ * config: run it, then paste the id it prints here (README, "Releases"). Not a secret.
+ */
+const EAS_PROJECT_ID: string | undefined = undefined;
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const variant = resolveVariant();
   const v = VARIANTS[variant];
@@ -54,12 +60,19 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     android: {
       package: `${BASE_PACKAGE}${v.suffix}`,
     },
+    // Over-the-air updates: production only, on the channel its EAS build profile sets (eas.json).
+    // An update reaches only APKs whose native code has the same fingerprint (ADR 0003).
+    runtimeVersion: { policy: 'fingerprint' },
+    updates:
+      variant === 'production'
+        ? { enabled: true, url: EAS_PROJECT_ID && `https://u.expo.dev/${EAS_PROJECT_ID}` }
+        : { enabled: false },
     plugins: [
       'expo-router',
       ['expo-localization', { supportedLocales: LANGUAGES }],
       ['expo-build-properties', { android: { usesCleartextTraffic: allowCleartext } }],
     ],
     experiments: { typedRoutes: true },
-    extra: { variant },
+    extra: { variant, eas: { projectId: EAS_PROJECT_ID } },
   };
 };

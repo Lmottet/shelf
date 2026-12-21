@@ -65,3 +65,15 @@ it('declares French and English for Android per-app language settings', () => {
   const localization = plugins.find((p) => Array.isArray(p) && p[0] === 'expo-localization') as [string, { supportedLocales: string[] }] | undefined;
   expect(localization?.[1].supportedLocales).toEqual(['en', 'fr']);
 });
+
+describe('over-the-air updates', () => {
+  it('are on in production, keyed to the native code by its fingerprint', () => {
+    const { config } = build('production');
+    expect(config.updates?.enabled).toBe(true);
+    expect(config.runtimeVersion).toEqual({ policy: 'fingerprint' });
+  });
+
+  it('are off in development, which reloads from Metro instead', () => {
+    expect(build('development').config.updates?.enabled).toBe(false);
+  });
+});
