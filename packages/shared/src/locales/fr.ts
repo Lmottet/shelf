@@ -8,7 +8,7 @@ export const fr = {
     edition: 'Édition',
     wishlist: 'Liste d’envies',
     reading: 'Lecture',
-    tag: 'Étiquette',
+    tag: 'Tag',
     readingStatus: {
       not_started: 'Pas commencé',
       reading: 'En cours',
