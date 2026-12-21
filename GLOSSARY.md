@@ -116,11 +116,16 @@ _Avoid_: Alert
 ## Blog
 
 **Blog Post**:
-A public article written by the Admin, with a draft or published state. May reference an Edition.
+A public article written by one Admin, its author, in one language, with a draft or published state. May carry its own rating, which has nothing to do with any Library, and a Poster.
 _Avoid_: Article, entry
 
-**Referenced Edition**:
-An Edition linked from a Blog Post, shown with the same metadata a Library shows.
+**Reference**:
+A Blog Post's link to an Edition, a Series or an Author, shown with the catalogue's metadata and never with anyone's Library data. A Blog Post lists its References in order.
+_Avoid_: Referenced Edition, link, mention
+
+**Poster**:
+The headline image of a Blog Post, uploaded by an Admin.
+_Avoid_: Cover (that belongs to an Edition), banner
 
 ## Discord
 
