@@ -313,6 +313,7 @@ pub struct CreateManualEdition {
 /// blocks anyone else's lookup of that ISBN.
 #[utoipa::path(
     post,
+    operation_id = "create_edition",
     path = "/editions",
     tag = "editions",
     request_body = CreateManualEdition,
@@ -387,6 +388,7 @@ pub async fn visible(
 /// Edition answers 404, for Admins too.
 #[utoipa::path(
     get,
+    operation_id = "get_edition",
     path = "/editions/{id}",
     tag = "editions",
     params(("id" = Uuid, Path, description = "Edition id")),
@@ -434,6 +436,7 @@ pub struct CorrectEdition {
 /// Editions are not an Admin's to edit (404).
 #[utoipa::path(
     patch,
+    operation_id = "correct_edition",
     path = "/editions/{id}",
     tag = "editions",
     params(("id" = Uuid, Path, description = "Edition id")),

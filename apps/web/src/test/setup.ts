@@ -3,8 +3,6 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
-import { resetUnauthorizedHandler } from '@/lib/api';
-
 import { server } from './server';
 
 // The first render of a file loads lazy route chunks; on a cold or busy machine that can pass the
@@ -24,7 +22,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
-  resetUnauthorizedHandler();
   localStorage.clear();
   sessionStorage.clear();
 });

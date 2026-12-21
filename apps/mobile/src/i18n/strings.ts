@@ -8,8 +8,8 @@ import { en as signInEn, fr as signInFr } from '@/features/sign-in/strings';
  * `@shelf/shared`.
  */
 export const appStrings = {
-  en: { home: homeEn, signIn: signInEn, displayName: displayNameEn },
   fr: { home: homeFr, signIn: signInFr, displayName: displayNameFr },
+  en: { home: homeEn, signIn: signInEn, displayName: displayNameEn },
 };
 
-export const appNamespaces = Object.keys(appStrings.en) as (keyof typeof appStrings.en)[];
+export const appNamespaces = Object.keys(appStrings.fr) as (keyof typeof appStrings.fr)[];

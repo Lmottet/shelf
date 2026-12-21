@@ -235,7 +235,7 @@
         ],
         "summary": "Create a manual Edition.",
         "description": "For ebooks, audiobooks and books no provider knows. Only you can find and\nadd it; other Users see it only inside your Library when that is visible,\nand never its ISBN. A given ISBN-13 is stored on the manual Edition only and never\nblocks anyone else's lookup of that ISBN.",
-        "operationId": "create_manual",
+        "operationId": "create_edition",
         "requestBody": {
           "content": {
             "application/json": {
@@ -335,7 +335,7 @@
         ],
         "summary": "Look up an ISBN.",
         "description": "Checks the shared Editions, then your own manual Edition, then the 7-day\nmiss cache, then the providers, all within about 8 seconds. A hit from a\nprovider is saved as a shared Edition for everyone. Never changes your\nLibrary: adding the Edition is a separate step. Rate limited per User.",
-        "operationId": "lookup",
+        "operationId": "lookup_isbn",
         "requestBody": {
           "content": {
             "application/json": {
@@ -435,7 +435,7 @@
         ],
         "summary": "Confirm a Google Books candidate.",
         "description": "Saves the candidate shown by a lookup as a shared Edition (source `google`)\nusing the copy held on the server, or asks Google again if that copy has\nexpired (about 10 minutes). If a shared Edition for the ISBN already\nexists, it is returned unchanged. Never changes your Library. Rate limited\nper User with lookups.",
-        "operationId": "confirm",
+        "operationId": "confirm_lookup",
         "requestBody": {
           "content": {
             "application/json": {
@@ -555,7 +555,7 @@
         ],
         "summary": "Get an Edition.",
         "description": "Shared Editions and your own manual Editions. Another User's manual\nEdition answers 404, for Admins too.",
-        "operationId": "get",
+        "operationId": "get_edition",
         "parameters": [
           {
             "name": "id",
@@ -645,7 +645,7 @@
         ],
         "summary": "Correct a shared Edition (Admin).",
         "description": "Fixes metadata for everyone and sets `admin_locked`, so a later refresh\nkeeps the correction. Users cannot edit shared Editions, and manual\nEditions are not an Admin's to edit (404).",
-        "operationId": "correct",
+        "operationId": "correct_edition",
         "parameters": [
           {
             "name": "id",
@@ -799,7 +799,7 @@
         ],
         "summary": "List every Invitation, newest first.",
         "description": "Admin only. Includes accepted and revoked ones.",
-        "operationId": "list",
+        "operationId": "list_invitations",
         "responses": {
           "200": {
             "description": "All Invitations, newest first",
@@ -870,7 +870,7 @@
         ],
         "summary": "Invite an email address.",
         "description": "Admin only. At most one pending Invitation exists per email; an email that\nalready belongs to a User cannot be invited.",
-        "operationId": "create",
+        "operationId": "create_invitation",
         "requestBody": {
           "content": {
             "application/json": {
@@ -980,7 +980,7 @@
         ],
         "summary": "Revoke a pending Invitation.",
         "description": "Admin only. The email can be invited again afterwards.",
-        "operationId": "revoke",
+        "operationId": "revoke_invitation",
         "parameters": [
           {
             "name": "id",
@@ -1075,7 +1075,7 @@
         ],
         "summary": "List the visible Libraries.",
         "description": "Every Library whose owner made it visible, yours included when it is.\nPrivate Libraries never appear.",
-        "operationId": "directory",
+        "operationId": "list_libraries",
         "responses": {
           "200": {
             "description": "Visible Libraries, oldest first",
@@ -1138,7 +1138,7 @@
         ],
         "summary": "View a Library.",
         "description": "Read-only, never with notes. Another User's private Library, for Admins\ntoo, answers 404 exactly like a Library that does not exist.",
-        "operationId": "view",
+        "operationId": "view_library",
         "parameters": [
           {
             "name": "id",
@@ -1230,7 +1230,7 @@
         ],
         "summary": "The signed-in User.",
         "description": "Works with the session cookie or a bearer token.",
-        "operationId": "me",
+        "operationId": "get_me",
         "responses": {
           "200": {
             "description": "The signed-in User",
@@ -1398,7 +1398,7 @@
         ],
         "summary": "Get your own Library.",
         "description": "Created at first login, private until you change it.",
-        "operationId": "get_own",
+        "operationId": "get_own_library",
         "responses": {
           "200": {
             "description": "Your Library",
@@ -1456,7 +1456,7 @@
         ],
         "summary": "Make your Library private or visible.",
         "description": "Visible means every logged-in User can browse it; private means only you.",
-        "operationId": "update_own",
+        "operationId": "update_own_library",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1556,7 +1556,7 @@
         ],
         "summary": "List your Library Items.",
         "description": "Oldest first, with your private notes, which no one else ever receives.",
-        "operationId": "list_own",
+        "operationId": "list_library_items",
         "responses": {
           "200": {
             "description": "Your Library Items",
@@ -1617,7 +1617,7 @@
         ],
         "summary": "Add an Edition to your Library.",
         "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nAnother User's manual Edition is a 404.",
-        "operationId": "add",
+        "operationId": "add_library_item",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1737,7 +1737,7 @@
         ],
         "summary": "Remove one of your Library Items.",
         "description": "The Edition itself stays in the catalogue. Another User's item is a 404.",
-        "operationId": "remove",
+        "operationId": "remove_library_item",
         "parameters": [
           {
             "name": "id",
@@ -1830,7 +1830,7 @@
         ],
         "summary": "Update one of your Library Items.",
         "description": "Move Wishlist to owned, set or clear the rating (1 to 5), set or clear the\nprivate notes. Another User's item is a 404.",
-        "operationId": "update",
+        "operationId": "update_library_item",
         "parameters": [
           {
             "name": "id",

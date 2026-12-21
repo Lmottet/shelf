@@ -11,9 +11,11 @@
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
     "typecheck": "node ../../scripts/tsc.mjs @typescript/native --noEmit",
     "typecheck:ts6": "node ../../scripts/tsc.mjs typescript --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@shelf/contract": "workspace:*",

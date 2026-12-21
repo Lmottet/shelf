@@ -1,6 +1,8 @@
-// The few fetch types @shelf/contract's signatures name, declared here so that this package's
-// tsconfig can leave the DOM lib out (ADR 0002: a DOM type must fail the build). They match
-// lib.dom's shapes for the members used; browsers and React Native both provide them at runtime.
+// The few fetch types this package names, declared here so that its tsconfig can leave the DOM
+// lib out (ADR 0002: a DOM type must fail the build). Source imports only @shelf/contract/model
+// (types, no client), but a query's AbortSignal is one of them, and the tests hold unwrap to the
+// real generated responses, whose signatures name the rest. They match lib.dom's shapes for the
+// members used; browsers and React Native both provide them at runtime.
 // Only tsconfig.json includes this file: nothing in src imports or references it, so apps that
 // load lib.dom never see a second declaration.
 

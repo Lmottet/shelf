@@ -51,6 +51,7 @@ pub struct NewInvitation {
 /// already belongs to a User cannot be invited.
 #[utoipa::path(
     post,
+    operation_id = "create_invitation",
     path = "/invitations",
     tag = "invitations",
     request_body = NewInvitation,
@@ -91,6 +92,7 @@ pub async fn create(
 /// Admin only. Includes accepted and revoked ones.
 #[utoipa::path(
     get,
+    operation_id = "list_invitations",
     path = "/invitations",
     tag = "invitations",
     responses(
@@ -117,6 +119,7 @@ pub async fn list(
 /// Admin only. The email can be invited again afterwards.
 #[utoipa::path(
     delete,
+    operation_id = "revoke_invitation",
     path = "/invitations/{id}",
     tag = "invitations",
     params(("id" = Uuid, Path, description = "Invitation id")),

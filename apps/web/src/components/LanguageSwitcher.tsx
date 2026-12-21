@@ -1,9 +1,11 @@
 import { Languages } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { isLanguage, languages, type Language } from '@shelf/shared';
+
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { chooseLanguage, isLanguage, languages, type Language } from '@/lib/i18n';
+import { chooseLanguage } from '@/lib/i18n';
 
 /** Lets the User pick French or English (in the header and on /login). The choice is kept on this browser. */
 export function LanguageSwitcher() {

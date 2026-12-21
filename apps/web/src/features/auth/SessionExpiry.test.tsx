@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { meKeys } from '@shelf/shared';
 
-import { meQuery } from '@/lib/me';
+import { meQuery } from '@/lib/session';
 import { aMe, aProblem, meHandler } from '@/test/api';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';

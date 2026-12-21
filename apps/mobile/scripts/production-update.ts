@@ -3,8 +3,13 @@
 // EXPO_PUBLIC_* from the shell or the local .env, which hold development values. So the update runs
 // with the production profile's env instead, and carries exactly what the production APK was built with.
 
-type Profile = { channel?: string; env?: Record<string, string> };
-type EasJson = { build?: Record<string, Profile | undefined> };
+interface Profile {
+  channel?: string;
+  env?: Record<string, string>;
+}
+interface EasJson {
+  build?: Record<string, Profile | undefined>;
+}
 type Env = Record<string, string | undefined>;
 
 export function productionUpdate(easJson: EasJson, shellEnv: Env, message: string): { command: string; env: Env } {

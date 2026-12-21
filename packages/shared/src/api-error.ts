@@ -83,7 +83,7 @@ export type Unwrap = <R extends ContractResult>(call: Promise<R>) => Promise<Suc
 
 /**
  * Builds the one function that turns a generated `@shelf/contract` call into its data, or a thrown {@link ApiError}.
- * Pass it the promise itself (`unwrap(me())`), so that a request that never got a response becomes a `network` ApiError.
+ * Pass it the promise itself (`unwrap(getMe())`), so that a request that never got a response becomes a `network` ApiError.
  */
 export function createUnwrap({ onUnauthorized }: UnwrapOptions): Unwrap {
   return async function unwrap<R extends ContractResult>(call: Promise<R>): Promise<Success<R>['data']> {

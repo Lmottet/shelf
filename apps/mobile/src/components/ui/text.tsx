@@ -42,7 +42,7 @@ function Text({
   ...props
 }: React.ComponentProps<typeof RNText> & TextVariantProps & React.RefAttributes<RNText> & { asChild?: boolean }) {
   const textClass = React.useContext(TextClassContext);
-  const Component = asChild ? Slot.Text : RNText;
+  const Component = asChild ? Slot.Slot : RNText;
   return (
     <Component
       className={cn(textVariants({ variant }), textClass, className)}

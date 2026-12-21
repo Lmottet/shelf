@@ -7,14 +7,14 @@ import { CenteredPage } from '@/components/CenteredPage';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { env } from '@/lib/env';
-import { meQuery } from '@/lib/me';
 import { apiReturnPath } from '@/lib/return-path';
+import { meQuery } from '@/lib/session';
 
 const route = getRouteApi('/login');
 
 /** The sign-in page: one Google button, and why the last attempt failed, if it did. */
 export function LoginPage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['login', 'app']);
   const { redirect, error } = route.useSearch();
   // Shown at once; a User who is already signed in moves on as soon as the API answers.
   const signedIn = useQuery({ ...meQuery, retry: false, retryOnMount: false, refetchOnWindowFocus: false });
@@ -26,12 +26,12 @@ export function LoginPage() {
   return (
     <CenteredPage>
       <div className='flex flex-col gap-2'>
-        <h1 className='text-2xl font-semibold'>{t('appName')}</h1>
-        <p className='text-muted-foreground'>{t('login.intro')}</p>
+        <h1 className='text-2xl font-semibold'>{t('app:appName')}</h1>
+        <p className='text-muted-foreground'>{t('intro')}</p>
       </div>
-      {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('login.googleUnavailable') : t('login.refused')}</ErrorAlert>}
+      {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('googleUnavailable') : t('refused')}</ErrorAlert>}
       <Button asChild size='lg'>
-        <a href={googleStart}>{t('login.signInWithGoogle')}</a>
+        <a href={googleStart}>{t('signInWithGoogle')}</a>
       </Button>
     </CenteredPage>
   );

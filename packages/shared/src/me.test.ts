@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Me } from '@shelf/contract';
+import type { Me } from '@shelf/contract/model';
 
-import { ApiError, DISPLAY_NAME_MAX_LENGTH, isAdmin, isDisplayNameMissing, isDisplayNameTaken, nameToShow, validateDisplayName } from './index';
+import {
+  ApiError,
+  DISPLAY_NAME_MAX_LENGTH,
+  displayNameRefusal,
+  isAdmin,
+  isDisplayNameMissing,
+  isDisplayNameTaken,
+  nameToShow,
+  validateDisplayName,
+} from './index';
 
 const problem = (status: number, code: string) => new ApiError({ kind: 'problem', status, code, title: 'x', detail: 'x', requestId: 'req-1' });
 const me = (fields: Partial<Me>): Me => ({ id: 'u1', email: 'ada@example.com', role: 'member', ...fields });
@@ -54,6 +63,17 @@ describe('isDisplayNameTaken', () => {
     expect(isDisplayNameTaken(problem(422, 'validation'))).toBe(false);
     expect(isDisplayNameTaken(new ApiError({ kind: 'network', cause: undefined }))).toBe(false);
     expect(isDisplayNameTaken(new Error('conflict'))).toBe(false);
+  });
+});
+
+describe('displayNameRefusal', () => {
+  it('shows a taken name on the field', () => {
+    expect(displayNameRefusal(problem(409, 'conflict'))).toEqual({ reason: 'taken' });
+  });
+
+  it('passes any other error on, for its own message', () => {
+    const error = problem(429, 'rate_limited');
+    expect(displayNameRefusal(error)).toEqual({ error });
   });
 });
 

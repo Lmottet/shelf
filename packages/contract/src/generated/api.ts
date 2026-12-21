@@ -252,51 +252,51 @@ export const logoutAll = async ( options?: Parameters<typeof kyFetch>[1]): Promi
 
 
 
-export type createManualResponse201 = {
+export type createEditionResponse201 = {
   data: Edition
   status: 201
 }
 
-export type createManualResponse400 = {
+export type createEditionResponse400 = {
   data: Problem
   status: 400
 }
 
-export type createManualResponse401 = {
+export type createEditionResponse401 = {
   data: Problem
   status: 401
 }
 
-export type createManualResponse403 = {
+export type createEditionResponse403 = {
   data: Problem
   status: 403
 }
 
-export type createManualResponse422 = {
+export type createEditionResponse422 = {
   data: Problem
   status: 422
 }
 
-export type createManualResponse429 = {
+export type createEditionResponse429 = {
   data: Problem
   status: 429
 }
 
-export type createManualResponse500 = {
+export type createEditionResponse500 = {
   data: Problem
   status: 500
 }
 
-export type createManualResponseSuccess = (createManualResponse201) & {
+export type createEditionResponseSuccess = (createEditionResponse201) & {
   headers: Headers;
 };
-export type createManualResponseError = (createManualResponse400 | createManualResponse401 | createManualResponse403 | createManualResponse422 | createManualResponse429 | createManualResponse500) & {
+export type createEditionResponseError = (createEditionResponse400 | createEditionResponse401 | createEditionResponse403 | createEditionResponse422 | createEditionResponse429 | createEditionResponse500) & {
   headers: Headers;
 };
 
-export type createManualResponse = (createManualResponseSuccess | createManualResponseError)
+export type createEditionResponse = (createEditionResponseSuccess | createEditionResponseError)
 
-export const getCreateManualUrl = () => {
+export const getCreateEditionUrl = () => {
 
 
 
@@ -311,9 +311,9 @@ export const getCreateManualUrl = () => {
  * blocks anyone else's lookup of that ISBN.
  * @summary Create a manual Edition.
  */
-export const createManual = async (createManualEdition: CreateManualEdition, options?: Parameters<typeof kyFetch>[1]): Promise<createManualResponse> => {
+export const createEdition = async (createManualEdition: CreateManualEdition, options?: Parameters<typeof kyFetch>[1]): Promise<createEditionResponse> => {
 
-  return kyFetch<createManualResponse>(getCreateManualUrl(),
+  return kyFetch<createEditionResponse>(getCreateEditionUrl(),
   {
     ...options,
     ...jsonRequestOptions('POST', createManualEdition, options?.headers)
@@ -322,51 +322,51 @@ export const createManual = async (createManualEdition: CreateManualEdition, opt
 
 
 
-export type lookupResponse200 = {
+export type lookupIsbnResponse200 = {
   data: LookupResult
   status: 200
 }
 
-export type lookupResponse400 = {
+export type lookupIsbnResponse400 = {
   data: Problem
   status: 400
 }
 
-export type lookupResponse401 = {
+export type lookupIsbnResponse401 = {
   data: Problem
   status: 401
 }
 
-export type lookupResponse403 = {
+export type lookupIsbnResponse403 = {
   data: Problem
   status: 403
 }
 
-export type lookupResponse422 = {
+export type lookupIsbnResponse422 = {
   data: Problem
   status: 422
 }
 
-export type lookupResponse429 = {
+export type lookupIsbnResponse429 = {
   data: Problem
   status: 429
 }
 
-export type lookupResponse500 = {
+export type lookupIsbnResponse500 = {
   data: Problem
   status: 500
 }
 
-export type lookupResponseSuccess = (lookupResponse200) & {
+export type lookupIsbnResponseSuccess = (lookupIsbnResponse200) & {
   headers: Headers;
 };
-export type lookupResponseError = (lookupResponse400 | lookupResponse401 | lookupResponse403 | lookupResponse422 | lookupResponse429 | lookupResponse500) & {
+export type lookupIsbnResponseError = (lookupIsbnResponse400 | lookupIsbnResponse401 | lookupIsbnResponse403 | lookupIsbnResponse422 | lookupIsbnResponse429 | lookupIsbnResponse500) & {
   headers: Headers;
 };
 
-export type lookupResponse = (lookupResponseSuccess | lookupResponseError)
+export type lookupIsbnResponse = (lookupIsbnResponseSuccess | lookupIsbnResponseError)
 
-export const getLookupUrl = () => {
+export const getLookupIsbnUrl = () => {
 
 
 
@@ -381,9 +381,9 @@ export const getLookupUrl = () => {
  * Library: adding the Edition is a separate step. Rate limited per User.
  * @summary Look up an ISBN.
  */
-export const lookup = async (lookupRequest: LookupRequest, options?: Parameters<typeof kyFetch>[1]): Promise<lookupResponse> => {
+export const lookupIsbn = async (lookupRequest: LookupRequest, options?: Parameters<typeof kyFetch>[1]): Promise<lookupIsbnResponse> => {
 
-  return kyFetch<lookupResponse>(getLookupUrl(),
+  return kyFetch<lookupIsbnResponse>(getLookupIsbnUrl(),
   {
     ...options,
     ...jsonRequestOptions('POST', lookupRequest, options?.headers)
@@ -392,61 +392,61 @@ export const lookup = async (lookupRequest: LookupRequest, options?: Parameters<
 
 
 
-export type confirmResponse200 = {
+export type confirmLookupResponse200 = {
   data: Edition
   status: 200
 }
 
-export type confirmResponse400 = {
+export type confirmLookupResponse400 = {
   data: Problem
   status: 400
 }
 
-export type confirmResponse401 = {
+export type confirmLookupResponse401 = {
   data: Problem
   status: 401
 }
 
-export type confirmResponse403 = {
+export type confirmLookupResponse403 = {
   data: Problem
   status: 403
 }
 
-export type confirmResponse404 = {
+export type confirmLookupResponse404 = {
   data: Problem
   status: 404
 }
 
-export type confirmResponse422 = {
+export type confirmLookupResponse422 = {
   data: Problem
   status: 422
 }
 
-export type confirmResponse429 = {
+export type confirmLookupResponse429 = {
   data: Problem
   status: 429
 }
 
-export type confirmResponse500 = {
+export type confirmLookupResponse500 = {
   data: Problem
   status: 500
 }
 
-export type confirmResponse502 = {
+export type confirmLookupResponse502 = {
   data: Problem
   status: 502
 }
 
-export type confirmResponseSuccess = (confirmResponse200) & {
+export type confirmLookupResponseSuccess = (confirmLookupResponse200) & {
   headers: Headers;
 };
-export type confirmResponseError = (confirmResponse400 | confirmResponse401 | confirmResponse403 | confirmResponse404 | confirmResponse422 | confirmResponse429 | confirmResponse500 | confirmResponse502) & {
+export type confirmLookupResponseError = (confirmLookupResponse400 | confirmLookupResponse401 | confirmLookupResponse403 | confirmLookupResponse404 | confirmLookupResponse422 | confirmLookupResponse429 | confirmLookupResponse500 | confirmLookupResponse502) & {
   headers: Headers;
 };
 
-export type confirmResponse = (confirmResponseSuccess | confirmResponseError)
+export type confirmLookupResponse = (confirmLookupResponseSuccess | confirmLookupResponseError)
 
-export const getConfirmUrl = () => {
+export const getConfirmLookupUrl = () => {
 
 
 
@@ -462,9 +462,9 @@ export const getConfirmUrl = () => {
  * per User with lookups.
  * @summary Confirm a Google Books candidate.
  */
-export const confirm = async (confirmRequest: ConfirmRequest, options?: Parameters<typeof kyFetch>[1]): Promise<confirmResponse> => {
+export const confirmLookup = async (confirmRequest: ConfirmRequest, options?: Parameters<typeof kyFetch>[1]): Promise<confirmLookupResponse> => {
 
-  return kyFetch<confirmResponse>(getConfirmUrl(),
+  return kyFetch<confirmLookupResponse>(getConfirmLookupUrl(),
   {
     ...options,
     ...jsonRequestOptions('POST', confirmRequest, options?.headers)
@@ -473,46 +473,46 @@ export const confirm = async (confirmRequest: ConfirmRequest, options?: Paramete
 
 
 
-export type getResponse200 = {
+export type getEditionResponse200 = {
   data: Edition
   status: 200
 }
 
-export type getResponse400 = {
+export type getEditionResponse400 = {
   data: Problem
   status: 400
 }
 
-export type getResponse401 = {
+export type getEditionResponse401 = {
   data: Problem
   status: 401
 }
 
-export type getResponse404 = {
+export type getEditionResponse404 = {
   data: Problem
   status: 404
 }
 
-export type getResponse429 = {
+export type getEditionResponse429 = {
   data: Problem
   status: 429
 }
 
-export type getResponse500 = {
+export type getEditionResponse500 = {
   data: Problem
   status: 500
 }
 
-export type getResponseSuccess = (getResponse200) & {
+export type getEditionResponseSuccess = (getEditionResponse200) & {
   headers: Headers;
 };
-export type getResponseError = (getResponse400 | getResponse401 | getResponse404 | getResponse429 | getResponse500) & {
+export type getEditionResponseError = (getEditionResponse400 | getEditionResponse401 | getEditionResponse404 | getEditionResponse429 | getEditionResponse500) & {
   headers: Headers;
 };
 
-export type getResponse = (getResponseSuccess | getResponseError)
+export type getEditionResponse = (getEditionResponseSuccess | getEditionResponseError)
 
-export const getGetUrl = (id: string,) => {
+export const getGetEditionUrl = (id: string,) => {
 
 
 
@@ -525,9 +525,9 @@ export const getGetUrl = (id: string,) => {
  * Edition answers 404, for Admins too.
  * @summary Get an Edition.
  */
-export const get = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getResponse> => {
+export const getEdition = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionResponse> => {
 
-  return kyFetch<getResponse>(getGetUrl(id),
+  return kyFetch<getEditionResponse>(getGetEditionUrl(id),
   {
     ...options,
     method: 'GET'
@@ -538,56 +538,56 @@ export const get = async (id: string, options?: Parameters<typeof kyFetch>[1]): 
 
 
 
-export type correctResponse200 = {
+export type correctEditionResponse200 = {
   data: Edition
   status: 200
 }
 
-export type correctResponse400 = {
+export type correctEditionResponse400 = {
   data: Problem
   status: 400
 }
 
-export type correctResponse401 = {
+export type correctEditionResponse401 = {
   data: Problem
   status: 401
 }
 
-export type correctResponse403 = {
+export type correctEditionResponse403 = {
   data: Problem
   status: 403
 }
 
-export type correctResponse404 = {
+export type correctEditionResponse404 = {
   data: Problem
   status: 404
 }
 
-export type correctResponse422 = {
+export type correctEditionResponse422 = {
   data: Problem
   status: 422
 }
 
-export type correctResponse429 = {
+export type correctEditionResponse429 = {
   data: Problem
   status: 429
 }
 
-export type correctResponse500 = {
+export type correctEditionResponse500 = {
   data: Problem
   status: 500
 }
 
-export type correctResponseSuccess = (correctResponse200) & {
+export type correctEditionResponseSuccess = (correctEditionResponse200) & {
   headers: Headers;
 };
-export type correctResponseError = (correctResponse400 | correctResponse401 | correctResponse403 | correctResponse404 | correctResponse422 | correctResponse429 | correctResponse500) & {
+export type correctEditionResponseError = (correctEditionResponse400 | correctEditionResponse401 | correctEditionResponse403 | correctEditionResponse404 | correctEditionResponse422 | correctEditionResponse429 | correctEditionResponse500) & {
   headers: Headers;
 };
 
-export type correctResponse = (correctResponseSuccess | correctResponseError)
+export type correctEditionResponse = (correctEditionResponseSuccess | correctEditionResponseError)
 
-export const getCorrectUrl = (id: string,) => {
+export const getCorrectEditionUrl = (id: string,) => {
 
 
 
@@ -601,13 +601,13 @@ export const getCorrectUrl = (id: string,) => {
  * Editions are not an Admin's to edit (404).
  * @summary Correct a shared Edition (Admin).
  */
-export const correct = async (id: string,
-    correctEdition: CorrectEdition, options?: Parameters<typeof kyFetch>[1]): Promise<correctResponse> => {
+export const correctEdition = async (id: string,
+    correctEditionBody: CorrectEdition, options?: Parameters<typeof kyFetch>[1]): Promise<correctEditionResponse> => {
 
-  return kyFetch<correctResponse>(getCorrectUrl(id),
+  return kyFetch<correctEditionResponse>(getCorrectEditionUrl(id),
   {
     ...options,
-    ...jsonRequestOptions('PATCH', correctEdition, options?.headers)
+    ...jsonRequestOptions('PATCH', correctEditionBody, options?.headers)
   }
 );}
 
@@ -657,41 +657,41 @@ export const healthz = async ( options?: Parameters<typeof kyFetch>[1]): Promise
 
 
 
-export type listResponse200 = {
+export type listInvitationsResponse200 = {
   data: Invitation[]
   status: 200
 }
 
-export type listResponse401 = {
+export type listInvitationsResponse401 = {
   data: Problem
   status: 401
 }
 
-export type listResponse403 = {
+export type listInvitationsResponse403 = {
   data: Problem
   status: 403
 }
 
-export type listResponse429 = {
+export type listInvitationsResponse429 = {
   data: Problem
   status: 429
 }
 
-export type listResponse500 = {
+export type listInvitationsResponse500 = {
   data: Problem
   status: 500
 }
 
-export type listResponseSuccess = (listResponse200) & {
+export type listInvitationsResponseSuccess = (listInvitationsResponse200) & {
   headers: Headers;
 };
-export type listResponseError = (listResponse401 | listResponse403 | listResponse429 | listResponse500) & {
+export type listInvitationsResponseError = (listInvitationsResponse401 | listInvitationsResponse403 | listInvitationsResponse429 | listInvitationsResponse500) & {
   headers: Headers;
 };
 
-export type listResponse = (listResponseSuccess | listResponseError)
+export type listInvitationsResponse = (listInvitationsResponseSuccess | listInvitationsResponseError)
 
-export const getListUrl = () => {
+export const getListInvitationsUrl = () => {
 
 
 
@@ -703,9 +703,9 @@ export const getListUrl = () => {
  * Admin only. Includes accepted and revoked ones.
  * @summary List every Invitation, newest first.
  */
-export const list = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listResponse> => {
+export const listInvitations = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listInvitationsResponse> => {
 
-  return kyFetch<listResponse>(getListUrl(),
+  return kyFetch<listInvitationsResponse>(getListInvitationsUrl(),
   {
     ...options,
     method: 'GET'
@@ -716,56 +716,56 @@ export const list = async ( options?: Parameters<typeof kyFetch>[1]): Promise<li
 
 
 
-export type createResponse201 = {
+export type createInvitationResponse201 = {
   data: Invitation
   status: 201
 }
 
-export type createResponse400 = {
+export type createInvitationResponse400 = {
   data: Problem
   status: 400
 }
 
-export type createResponse401 = {
+export type createInvitationResponse401 = {
   data: Problem
   status: 401
 }
 
-export type createResponse403 = {
+export type createInvitationResponse403 = {
   data: Problem
   status: 403
 }
 
-export type createResponse409 = {
+export type createInvitationResponse409 = {
   data: Problem
   status: 409
 }
 
-export type createResponse422 = {
+export type createInvitationResponse422 = {
   data: Problem
   status: 422
 }
 
-export type createResponse429 = {
+export type createInvitationResponse429 = {
   data: Problem
   status: 429
 }
 
-export type createResponse500 = {
+export type createInvitationResponse500 = {
   data: Problem
   status: 500
 }
 
-export type createResponseSuccess = (createResponse201) & {
+export type createInvitationResponseSuccess = (createInvitationResponse201) & {
   headers: Headers;
 };
-export type createResponseError = (createResponse400 | createResponse401 | createResponse403 | createResponse409 | createResponse422 | createResponse429 | createResponse500) & {
+export type createInvitationResponseError = (createInvitationResponse400 | createInvitationResponse401 | createInvitationResponse403 | createInvitationResponse409 | createInvitationResponse422 | createInvitationResponse429 | createInvitationResponse500) & {
   headers: Headers;
 };
 
-export type createResponse = (createResponseSuccess | createResponseError)
+export type createInvitationResponse = (createInvitationResponseSuccess | createInvitationResponseError)
 
-export const getCreateUrl = () => {
+export const getCreateInvitationUrl = () => {
 
 
 
@@ -778,9 +778,9 @@ export const getCreateUrl = () => {
  * already belongs to a User cannot be invited.
  * @summary Invite an email address.
  */
-export const create = async (newInvitation: NewInvitation, options?: Parameters<typeof kyFetch>[1]): Promise<createResponse> => {
+export const createInvitation = async (newInvitation: NewInvitation, options?: Parameters<typeof kyFetch>[1]): Promise<createInvitationResponse> => {
 
-  return kyFetch<createResponse>(getCreateUrl(),
+  return kyFetch<createInvitationResponse>(getCreateInvitationUrl(),
   {
     ...options,
     ...jsonRequestOptions('POST', newInvitation, options?.headers)
@@ -789,51 +789,51 @@ export const create = async (newInvitation: NewInvitation, options?: Parameters<
 
 
 
-export type revokeResponse204 = {
+export type revokeInvitationResponse204 = {
   data: void
   status: 204
 }
 
-export type revokeResponse400 = {
+export type revokeInvitationResponse400 = {
   data: Problem
   status: 400
 }
 
-export type revokeResponse401 = {
+export type revokeInvitationResponse401 = {
   data: Problem
   status: 401
 }
 
-export type revokeResponse403 = {
+export type revokeInvitationResponse403 = {
   data: Problem
   status: 403
 }
 
-export type revokeResponse404 = {
+export type revokeInvitationResponse404 = {
   data: Problem
   status: 404
 }
 
-export type revokeResponse429 = {
+export type revokeInvitationResponse429 = {
   data: Problem
   status: 429
 }
 
-export type revokeResponse500 = {
+export type revokeInvitationResponse500 = {
   data: Problem
   status: 500
 }
 
-export type revokeResponseSuccess = (revokeResponse204) & {
+export type revokeInvitationResponseSuccess = (revokeInvitationResponse204) & {
   headers: Headers;
 };
-export type revokeResponseError = (revokeResponse400 | revokeResponse401 | revokeResponse403 | revokeResponse404 | revokeResponse429 | revokeResponse500) & {
+export type revokeInvitationResponseError = (revokeInvitationResponse400 | revokeInvitationResponse401 | revokeInvitationResponse403 | revokeInvitationResponse404 | revokeInvitationResponse429 | revokeInvitationResponse500) & {
   headers: Headers;
 };
 
-export type revokeResponse = (revokeResponseSuccess | revokeResponseError)
+export type revokeInvitationResponse = (revokeInvitationResponseSuccess | revokeInvitationResponseError)
 
-export const getRevokeUrl = (id: string,) => {
+export const getRevokeInvitationUrl = (id: string,) => {
 
 
 
@@ -845,9 +845,9 @@ export const getRevokeUrl = (id: string,) => {
  * Admin only. The email can be invited again afterwards.
  * @summary Revoke a pending Invitation.
  */
-export const revoke = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<revokeResponse> => {
+export const revokeInvitation = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<revokeInvitationResponse> => {
 
-  return kyFetch<revokeResponse>(getRevokeUrl(id),
+  return kyFetch<revokeInvitationResponse>(getRevokeInvitationUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -858,36 +858,36 @@ export const revoke = async (id: string, options?: Parameters<typeof kyFetch>[1]
 
 
 
-export type directoryResponse200 = {
+export type listLibrariesResponse200 = {
   data: Library[]
   status: 200
 }
 
-export type directoryResponse401 = {
+export type listLibrariesResponse401 = {
   data: Problem
   status: 401
 }
 
-export type directoryResponse429 = {
+export type listLibrariesResponse429 = {
   data: Problem
   status: 429
 }
 
-export type directoryResponse500 = {
+export type listLibrariesResponse500 = {
   data: Problem
   status: 500
 }
 
-export type directoryResponseSuccess = (directoryResponse200) & {
+export type listLibrariesResponseSuccess = (listLibrariesResponse200) & {
   headers: Headers;
 };
-export type directoryResponseError = (directoryResponse401 | directoryResponse429 | directoryResponse500) & {
+export type listLibrariesResponseError = (listLibrariesResponse401 | listLibrariesResponse429 | listLibrariesResponse500) & {
   headers: Headers;
 };
 
-export type directoryResponse = (directoryResponseSuccess | directoryResponseError)
+export type listLibrariesResponse = (listLibrariesResponseSuccess | listLibrariesResponseError)
 
-export const getDirectoryUrl = () => {
+export const getListLibrariesUrl = () => {
 
 
 
@@ -900,9 +900,9 @@ export const getDirectoryUrl = () => {
  * Private Libraries never appear.
  * @summary List the visible Libraries.
  */
-export const directory = async ( options?: Parameters<typeof kyFetch>[1]): Promise<directoryResponse> => {
+export const listLibraries = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listLibrariesResponse> => {
 
-  return kyFetch<directoryResponse>(getDirectoryUrl(),
+  return kyFetch<listLibrariesResponse>(getListLibrariesUrl(),
   {
     ...options,
     method: 'GET'
@@ -913,46 +913,46 @@ export const directory = async ( options?: Parameters<typeof kyFetch>[1]): Promi
 
 
 
-export type viewResponse200 = {
+export type viewLibraryResponse200 = {
   data: LibraryView
   status: 200
 }
 
-export type viewResponse400 = {
+export type viewLibraryResponse400 = {
   data: Problem
   status: 400
 }
 
-export type viewResponse401 = {
+export type viewLibraryResponse401 = {
   data: Problem
   status: 401
 }
 
-export type viewResponse404 = {
+export type viewLibraryResponse404 = {
   data: Problem
   status: 404
 }
 
-export type viewResponse429 = {
+export type viewLibraryResponse429 = {
   data: Problem
   status: 429
 }
 
-export type viewResponse500 = {
+export type viewLibraryResponse500 = {
   data: Problem
   status: 500
 }
 
-export type viewResponseSuccess = (viewResponse200) & {
+export type viewLibraryResponseSuccess = (viewLibraryResponse200) & {
   headers: Headers;
 };
-export type viewResponseError = (viewResponse400 | viewResponse401 | viewResponse404 | viewResponse429 | viewResponse500) & {
+export type viewLibraryResponseError = (viewLibraryResponse400 | viewLibraryResponse401 | viewLibraryResponse404 | viewLibraryResponse429 | viewLibraryResponse500) & {
   headers: Headers;
 };
 
-export type viewResponse = (viewResponseSuccess | viewResponseError)
+export type viewLibraryResponse = (viewLibraryResponseSuccess | viewLibraryResponseError)
 
-export const getViewUrl = (id: string,) => {
+export const getViewLibraryUrl = (id: string,) => {
 
 
 
@@ -965,9 +965,9 @@ export const getViewUrl = (id: string,) => {
  * too, answers 404 exactly like a Library that does not exist.
  * @summary View a Library.
  */
-export const view = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<viewResponse> => {
+export const viewLibrary = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<viewLibraryResponse> => {
 
-  return kyFetch<viewResponse>(getViewUrl(id),
+  return kyFetch<viewLibraryResponse>(getViewLibraryUrl(id),
   {
     ...options,
     method: 'GET'
@@ -978,36 +978,36 @@ export const view = async (id: string, options?: Parameters<typeof kyFetch>[1]):
 
 
 
-export type meResponse200 = {
+export type getMeResponse200 = {
   data: Me
   status: 200
 }
 
-export type meResponse401 = {
+export type getMeResponse401 = {
   data: Problem
   status: 401
 }
 
-export type meResponse429 = {
+export type getMeResponse429 = {
   data: Problem
   status: 429
 }
 
-export type meResponse500 = {
+export type getMeResponse500 = {
   data: Problem
   status: 500
 }
 
-export type meResponseSuccess = (meResponse200) & {
+export type getMeResponseSuccess = (getMeResponse200) & {
   headers: Headers;
 };
-export type meResponseError = (meResponse401 | meResponse429 | meResponse500) & {
+export type getMeResponseError = (getMeResponse401 | getMeResponse429 | getMeResponse500) & {
   headers: Headers;
 };
 
-export type meResponse = (meResponseSuccess | meResponseError)
+export type getMeResponse = (getMeResponseSuccess | getMeResponseError)
 
-export const getMeUrl = () => {
+export const getGetMeUrl = () => {
 
 
 
@@ -1019,9 +1019,9 @@ export const getMeUrl = () => {
  * Works with the session cookie or a bearer token.
  * @summary The signed-in User.
  */
-export const me = async ( options?: Parameters<typeof kyFetch>[1]): Promise<meResponse> => {
+export const getMe = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getMeResponse> => {
 
-  return kyFetch<meResponse>(getMeUrl(),
+  return kyFetch<getMeResponse>(getGetMeUrl(),
   {
     ...options,
     method: 'GET'
@@ -1106,36 +1106,36 @@ export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<type
 
 
 
-export type getOwnResponse200 = {
+export type getOwnLibraryResponse200 = {
   data: Library
   status: 200
 }
 
-export type getOwnResponse401 = {
+export type getOwnLibraryResponse401 = {
   data: Problem
   status: 401
 }
 
-export type getOwnResponse429 = {
+export type getOwnLibraryResponse429 = {
   data: Problem
   status: 429
 }
 
-export type getOwnResponse500 = {
+export type getOwnLibraryResponse500 = {
   data: Problem
   status: 500
 }
 
-export type getOwnResponseSuccess = (getOwnResponse200) & {
+export type getOwnLibraryResponseSuccess = (getOwnLibraryResponse200) & {
   headers: Headers;
 };
-export type getOwnResponseError = (getOwnResponse401 | getOwnResponse429 | getOwnResponse500) & {
+export type getOwnLibraryResponseError = (getOwnLibraryResponse401 | getOwnLibraryResponse429 | getOwnLibraryResponse500) & {
   headers: Headers;
 };
 
-export type getOwnResponse = (getOwnResponseSuccess | getOwnResponseError)
+export type getOwnLibraryResponse = (getOwnLibraryResponseSuccess | getOwnLibraryResponseError)
 
-export const getGetOwnUrl = () => {
+export const getGetOwnLibraryUrl = () => {
 
 
 
@@ -1147,9 +1147,9 @@ export const getGetOwnUrl = () => {
  * Created at first login, private until you change it.
  * @summary Get your own Library.
  */
-export const getOwn = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnResponse> => {
+export const getOwnLibrary = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryResponse> => {
 
-  return kyFetch<getOwnResponse>(getGetOwnUrl(),
+  return kyFetch<getOwnLibraryResponse>(getGetOwnLibraryUrl(),
   {
     ...options,
     method: 'GET'
@@ -1160,51 +1160,51 @@ export const getOwn = async ( options?: Parameters<typeof kyFetch>[1]): Promise<
 
 
 
-export type updateOwnResponse200 = {
+export type updateOwnLibraryResponse200 = {
   data: Library
   status: 200
 }
 
-export type updateOwnResponse400 = {
+export type updateOwnLibraryResponse400 = {
   data: Problem
   status: 400
 }
 
-export type updateOwnResponse401 = {
+export type updateOwnLibraryResponse401 = {
   data: Problem
   status: 401
 }
 
-export type updateOwnResponse403 = {
+export type updateOwnLibraryResponse403 = {
   data: Problem
   status: 403
 }
 
-export type updateOwnResponse422 = {
+export type updateOwnLibraryResponse422 = {
   data: Problem
   status: 422
 }
 
-export type updateOwnResponse429 = {
+export type updateOwnLibraryResponse429 = {
   data: Problem
   status: 429
 }
 
-export type updateOwnResponse500 = {
+export type updateOwnLibraryResponse500 = {
   data: Problem
   status: 500
 }
 
-export type updateOwnResponseSuccess = (updateOwnResponse200) & {
+export type updateOwnLibraryResponseSuccess = (updateOwnLibraryResponse200) & {
   headers: Headers;
 };
-export type updateOwnResponseError = (updateOwnResponse400 | updateOwnResponse401 | updateOwnResponse403 | updateOwnResponse422 | updateOwnResponse429 | updateOwnResponse500) & {
+export type updateOwnLibraryResponseError = (updateOwnLibraryResponse400 | updateOwnLibraryResponse401 | updateOwnLibraryResponse403 | updateOwnLibraryResponse422 | updateOwnLibraryResponse429 | updateOwnLibraryResponse500) & {
   headers: Headers;
 };
 
-export type updateOwnResponse = (updateOwnResponseSuccess | updateOwnResponseError)
+export type updateOwnLibraryResponse = (updateOwnLibraryResponseSuccess | updateOwnLibraryResponseError)
 
-export const getUpdateOwnUrl = () => {
+export const getUpdateOwnLibraryUrl = () => {
 
 
 
@@ -1216,9 +1216,9 @@ export const getUpdateOwnUrl = () => {
  * Visible means every logged-in User can browse it; private means only you.
  * @summary Make your Library private or visible.
  */
-export const updateOwn = async (updateLibrary: UpdateLibrary, options?: Parameters<typeof kyFetch>[1]): Promise<updateOwnResponse> => {
+export const updateOwnLibrary = async (updateLibrary: UpdateLibrary, options?: Parameters<typeof kyFetch>[1]): Promise<updateOwnLibraryResponse> => {
 
-  return kyFetch<updateOwnResponse>(getUpdateOwnUrl(),
+  return kyFetch<updateOwnLibraryResponse>(getUpdateOwnLibraryUrl(),
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateLibrary, options?.headers)
@@ -1227,36 +1227,36 @@ export const updateOwn = async (updateLibrary: UpdateLibrary, options?: Paramete
 
 
 
-export type listOwnResponse200 = {
+export type listLibraryItemsResponse200 = {
   data: OwnLibraryItem[]
   status: 200
 }
 
-export type listOwnResponse401 = {
+export type listLibraryItemsResponse401 = {
   data: Problem
   status: 401
 }
 
-export type listOwnResponse429 = {
+export type listLibraryItemsResponse429 = {
   data: Problem
   status: 429
 }
 
-export type listOwnResponse500 = {
+export type listLibraryItemsResponse500 = {
   data: Problem
   status: 500
 }
 
-export type listOwnResponseSuccess = (listOwnResponse200) & {
+export type listLibraryItemsResponseSuccess = (listLibraryItemsResponse200) & {
   headers: Headers;
 };
-export type listOwnResponseError = (listOwnResponse401 | listOwnResponse429 | listOwnResponse500) & {
+export type listLibraryItemsResponseError = (listLibraryItemsResponse401 | listLibraryItemsResponse429 | listLibraryItemsResponse500) & {
   headers: Headers;
 };
 
-export type listOwnResponse = (listOwnResponseSuccess | listOwnResponseError)
+export type listLibraryItemsResponse = (listLibraryItemsResponseSuccess | listLibraryItemsResponseError)
 
-export const getListOwnUrl = () => {
+export const getListLibraryItemsUrl = () => {
 
 
 
@@ -1268,9 +1268,9 @@ export const getListOwnUrl = () => {
  * Oldest first, with your private notes, which no one else ever receives.
  * @summary List your Library Items.
  */
-export const listOwn = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnResponse> => {
+export const listLibraryItems = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemsResponse> => {
 
-  return kyFetch<listOwnResponse>(getListOwnUrl(),
+  return kyFetch<listLibraryItemsResponse>(getListLibraryItemsUrl(),
   {
     ...options,
     method: 'GET'
@@ -1281,61 +1281,61 @@ export const listOwn = async ( options?: Parameters<typeof kyFetch>[1]): Promise
 
 
 
-export type addResponse201 = {
+export type addLibraryItemResponse201 = {
   data: OwnLibraryItem
   status: 201
 }
 
-export type addResponse400 = {
+export type addLibraryItemResponse400 = {
   data: Problem
   status: 400
 }
 
-export type addResponse401 = {
+export type addLibraryItemResponse401 = {
   data: Problem
   status: 401
 }
 
-export type addResponse403 = {
+export type addLibraryItemResponse403 = {
   data: Problem
   status: 403
 }
 
-export type addResponse404 = {
+export type addLibraryItemResponse404 = {
   data: Problem
   status: 404
 }
 
-export type addResponse409 = {
+export type addLibraryItemResponse409 = {
   data: Problem
   status: 409
 }
 
-export type addResponse422 = {
+export type addLibraryItemResponse422 = {
   data: Problem
   status: 422
 }
 
-export type addResponse429 = {
+export type addLibraryItemResponse429 = {
   data: Problem
   status: 429
 }
 
-export type addResponse500 = {
+export type addLibraryItemResponse500 = {
   data: Problem
   status: 500
 }
 
-export type addResponseSuccess = (addResponse201) & {
+export type addLibraryItemResponseSuccess = (addLibraryItemResponse201) & {
   headers: Headers;
 };
-export type addResponseError = (addResponse400 | addResponse401 | addResponse403 | addResponse404 | addResponse409 | addResponse422 | addResponse429 | addResponse500) & {
+export type addLibraryItemResponseError = (addLibraryItemResponse400 | addLibraryItemResponse401 | addLibraryItemResponse403 | addLibraryItemResponse404 | addLibraryItemResponse409 | addLibraryItemResponse422 | addLibraryItemResponse429 | addLibraryItemResponse500) & {
   headers: Headers;
 };
 
-export type addResponse = (addResponseSuccess | addResponseError)
+export type addLibraryItemResponse = (addLibraryItemResponseSuccess | addLibraryItemResponseError)
 
-export const getAddUrl = () => {
+export const getAddLibraryItemUrl = () => {
 
 
 
@@ -1349,9 +1349,9 @@ export const getAddUrl = () => {
  * Another User's manual Edition is a 404.
  * @summary Add an Edition to your Library.
  */
-export const add = async (addItem: AddItem, options?: Parameters<typeof kyFetch>[1]): Promise<addResponse> => {
+export const addLibraryItem = async (addItem: AddItem, options?: Parameters<typeof kyFetch>[1]): Promise<addLibraryItemResponse> => {
 
-  return kyFetch<addResponse>(getAddUrl(),
+  return kyFetch<addLibraryItemResponse>(getAddLibraryItemUrl(),
   {
     ...options,
     ...jsonRequestOptions('POST', addItem, options?.headers)
@@ -1360,51 +1360,51 @@ export const add = async (addItem: AddItem, options?: Parameters<typeof kyFetch>
 
 
 
-export type removeResponse204 = {
+export type removeLibraryItemResponse204 = {
   data: void
   status: 204
 }
 
-export type removeResponse400 = {
+export type removeLibraryItemResponse400 = {
   data: Problem
   status: 400
 }
 
-export type removeResponse401 = {
+export type removeLibraryItemResponse401 = {
   data: Problem
   status: 401
 }
 
-export type removeResponse403 = {
+export type removeLibraryItemResponse403 = {
   data: Problem
   status: 403
 }
 
-export type removeResponse404 = {
+export type removeLibraryItemResponse404 = {
   data: Problem
   status: 404
 }
 
-export type removeResponse429 = {
+export type removeLibraryItemResponse429 = {
   data: Problem
   status: 429
 }
 
-export type removeResponse500 = {
+export type removeLibraryItemResponse500 = {
   data: Problem
   status: 500
 }
 
-export type removeResponseSuccess = (removeResponse204) & {
+export type removeLibraryItemResponseSuccess = (removeLibraryItemResponse204) & {
   headers: Headers;
 };
-export type removeResponseError = (removeResponse400 | removeResponse401 | removeResponse403 | removeResponse404 | removeResponse429 | removeResponse500) & {
+export type removeLibraryItemResponseError = (removeLibraryItemResponse400 | removeLibraryItemResponse401 | removeLibraryItemResponse403 | removeLibraryItemResponse404 | removeLibraryItemResponse429 | removeLibraryItemResponse500) & {
   headers: Headers;
 };
 
-export type removeResponse = (removeResponseSuccess | removeResponseError)
+export type removeLibraryItemResponse = (removeLibraryItemResponseSuccess | removeLibraryItemResponseError)
 
-export const getRemoveUrl = (id: string,) => {
+export const getRemoveLibraryItemUrl = (id: string,) => {
 
 
 
@@ -1416,9 +1416,9 @@ export const getRemoveUrl = (id: string,) => {
  * The Edition itself stays in the catalogue. Another User's item is a 404.
  * @summary Remove one of your Library Items.
  */
-export const remove = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeResponse> => {
+export const removeLibraryItem = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeLibraryItemResponse> => {
 
-  return kyFetch<removeResponse>(getRemoveUrl(id),
+  return kyFetch<removeLibraryItemResponse>(getRemoveLibraryItemUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -1429,56 +1429,56 @@ export const remove = async (id: string, options?: Parameters<typeof kyFetch>[1]
 
 
 
-export type updateResponse200 = {
+export type updateLibraryItemResponse200 = {
   data: OwnLibraryItem
   status: 200
 }
 
-export type updateResponse400 = {
+export type updateLibraryItemResponse400 = {
   data: Problem
   status: 400
 }
 
-export type updateResponse401 = {
+export type updateLibraryItemResponse401 = {
   data: Problem
   status: 401
 }
 
-export type updateResponse403 = {
+export type updateLibraryItemResponse403 = {
   data: Problem
   status: 403
 }
 
-export type updateResponse404 = {
+export type updateLibraryItemResponse404 = {
   data: Problem
   status: 404
 }
 
-export type updateResponse422 = {
+export type updateLibraryItemResponse422 = {
   data: Problem
   status: 422
 }
 
-export type updateResponse429 = {
+export type updateLibraryItemResponse429 = {
   data: Problem
   status: 429
 }
 
-export type updateResponse500 = {
+export type updateLibraryItemResponse500 = {
   data: Problem
   status: 500
 }
 
-export type updateResponseSuccess = (updateResponse200) & {
+export type updateLibraryItemResponseSuccess = (updateLibraryItemResponse200) & {
   headers: Headers;
 };
-export type updateResponseError = (updateResponse400 | updateResponse401 | updateResponse403 | updateResponse404 | updateResponse422 | updateResponse429 | updateResponse500) & {
+export type updateLibraryItemResponseError = (updateLibraryItemResponse400 | updateLibraryItemResponse401 | updateLibraryItemResponse403 | updateLibraryItemResponse404 | updateLibraryItemResponse422 | updateLibraryItemResponse429 | updateLibraryItemResponse500) & {
   headers: Headers;
 };
 
-export type updateResponse = (updateResponseSuccess | updateResponseError)
+export type updateLibraryItemResponse = (updateLibraryItemResponseSuccess | updateLibraryItemResponseError)
 
-export const getUpdateUrl = (id: string,) => {
+export const getUpdateLibraryItemUrl = (id: string,) => {
 
 
 
@@ -1491,10 +1491,10 @@ export const getUpdateUrl = (id: string,) => {
  * private notes. Another User's item is a 404.
  * @summary Update one of your Library Items.
  */
-export const update = async (id: string,
-    updateItem: UpdateItem, options?: Parameters<typeof kyFetch>[1]): Promise<updateResponse> => {
+export const updateLibraryItem = async (id: string,
+    updateItem: UpdateItem, options?: Parameters<typeof kyFetch>[1]): Promise<updateLibraryItemResponse> => {
 
-  return kyFetch<updateResponse>(getUpdateUrl(id),
+  return kyFetch<updateLibraryItemResponse>(getUpdateLibraryItemUrl(id),
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateItem, options?.headers)

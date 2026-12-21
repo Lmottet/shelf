@@ -47,6 +47,11 @@ export const fr = {
   },
 } as const;
 
-/** The shape every language must have: the same keys as French, with any wording. */
-export type Translations = Widen<typeof fr>;
-type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
+/**
+ * The shape a translation of `T` must have: the same keys, with any wording. French is the
+ * reference language everywhere: `en satisfies TranslationsOf<typeof fr>`.
+ */
+export type TranslationsOf<T> = { readonly [K in keyof T]: T[K] extends string ? string : TranslationsOf<T[K]> };
+
+/** The shape of the shared namespaces in every language. */
+export type Translations = TranslationsOf<typeof fr>;

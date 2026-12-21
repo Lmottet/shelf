@@ -28,6 +28,11 @@ const platformGlobals = [
   'alert',
 ].map((name) => ({ name, message: '@shelf/shared is platform-neutral: inject it from the app instead.' }));
 
+const platformImports = [
+  { group: ['react', 'react-*', 'react/*', '@tanstack/react-*'], message: '@shelf/shared imports no React.' },
+  { group: ['vite', 'vite/*', 'expo', 'expo-*'], message: '@shelf/shared imports no bundler or platform code.' },
+];
+
 export default defineConfig([
   globalIgnores(['node_modules/**', 'scripts/**', '*.config.*']),
 
@@ -54,10 +59,9 @@ export default defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            { group: ['react', 'react-*', 'react/*', '@tanstack/react-*'], message: '@shelf/shared imports no React.' },
-            { group: ['vite', 'vite/*', 'expo', 'expo-*'], message: '@shelf/shared imports no bundler or platform code.' },
-          ],
+          // The contract's client (and its fetch glue) belongs to the apps: this package only knows its types.
+          paths: [{ name: '@shelf/contract', message: 'Import types from @shelf/contract/model; calling the API is the app’s job.' }],
+          patterns: platformImports,
         },
       ],
     },
@@ -68,6 +72,8 @@ export default defineConfig([
     rules: {
       // Escapes such as \u{85} are the test data itself.
       'unicorn/no-magic-escape-sequences': 'off',
+      // Tests hold unwrap to the real generated responses.
+      'no-restricted-imports': ['error', { patterns: platformImports }],
     },
   },
 

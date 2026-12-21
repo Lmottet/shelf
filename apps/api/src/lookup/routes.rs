@@ -62,6 +62,7 @@ pub enum LookupResult {
 /// Library: adding the Edition is a separate step. Rate limited per User.
 #[utoipa::path(
     post,
+    operation_id = "lookup_isbn",
     path = "/editions/lookup",
     tag = "editions",
     request_body = LookupRequest,
@@ -123,6 +124,7 @@ pub struct ConfirmRequest {
 /// per User with lookups.
 #[utoipa::path(
     post,
+    operation_id = "confirm_lookup",
     path = "/editions/lookup/confirm",
     tag = "editions",
     request_body = ConfirmRequest,

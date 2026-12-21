@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { healthz } from '@shelf/contract';
 import { ApiError } from '@shelf/shared';
 
-import { attachSession, connectApi, unwrap } from './index';
+import { connectApi, connection, unwrap } from './index';
 
 /** Answers every request with `status` and `body`, recording what was sent. */
 function stubApi(status: number, body: unknown) {
   const requests: Request[] = [];
-  vi.stubGlobal('fetch', async (input: Request) => {
+  vi.stubGlobal('fetch', (input: Request) => {
     requests.push(input);
-    return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
   });
   return requests;
 }
@@ -37,7 +37,7 @@ describe('the API connection', () => {
   it("sends the attached Session's token as a bearer", async () => {
     const requests = stubApi(200, { status: 'ok', sha: 'abc' });
     connectApi('https://api.example.com');
-    detach = attachSession({ token: () => 'tok-1', onUnauthorized: () => {} });
+    detach = connection.attachSession({ token: () => 'tok-1', onUnauthorized: () => undefined });
 
     await unwrap(healthz());
     expect(requests[0]?.headers.get('authorization')).toBe('Bearer tok-1');
@@ -47,7 +47,7 @@ describe('the API connection', () => {
     stubApi(401, problem);
     connectApi('https://api.example.com');
     const ended: ApiError[] = [];
-    detach = attachSession({ token: () => 'revoked', onUnauthorized: (error) => ended.push(error) });
+    detach = connection.attachSession({ token: () => 'revoked', onUnauthorized: (error) => ended.push(error) });
 
     await expect(unwrap(healthz())).rejects.toBeInstanceOf(ApiError);
     expect(ended.map((e) => e.code)).toEqual(['unauthenticated']);
@@ -56,7 +56,7 @@ describe('the API connection', () => {
   it('stops sending the token once the Session is detached', async () => {
     const requests = stubApi(200, { status: 'ok', sha: 'abc' });
     connectApi('https://api.example.com');
-    attachSession({ token: () => 'tok-1', onUnauthorized: () => {} })();
+    connection.attachSession({ token: () => 'tok-1', onUnauthorized: () => undefined })();
 
     await unwrap(healthz());
     expect(requests[0]?.headers.get('authorization')).toBeNull();

@@ -15,7 +15,7 @@ afterEach(() => {
 function build(variant: string | undefined, env: Record<string, string | undefined> = PRODUCTION_ENV) {
   vi.stubEnv('APP_VARIANT', variant);
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
-  const config = createConfig({ config: {} as never, projectRoot: '.', staticConfigPath: null, packageJsonPath: null });
+  const config = createConfig({ config: {}, projectRoot: '.', staticConfigPath: null, packageJsonPath: null });
   const plugins = (config.plugins ?? []) as unknown[];
   const buildProps = plugins.find((p) => Array.isArray(p) && p[0] === 'expo-build-properties') as
     [string, { android: { usesCleartextTraffic: boolean } }] | undefined;
@@ -54,7 +54,7 @@ describe('the production variant', () => {
 
 describe('iOS local networking', () => {
   it('is allowed in development only', () => {
-    const ats = (v: string) => build(v).config.ios?.infoPlist?.NSAppTransportSecurity;
+    const ats = (v: string): unknown => build(v).config.ios?.infoPlist?.NSAppTransportSecurity;
     expect(ats('development')).toEqual({ NSAllowsLocalNetworking: true });
     expect(ats('production')).toBeUndefined();
   });

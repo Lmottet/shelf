@@ -48,3 +48,17 @@ an error, a label or a colour is, without forcing them to share UI code that doe
   TS 7-only feature or a DOM type fails the build.
 - New shared concerns (more entities' query options, more strings) go into `@shelf/shared` only when
   both apps need them; app screens keep their own strings and code.
+
+## Amendment (2026-12-21)
+
+- **Domain rules mirrored from the API may land ahead of their first screen.** The ISBN helpers and
+  the Reading status and Format label keys are in `@shelf/shared` before either app shows them. They
+  copy rules the API already enforces, so there is one place to keep them in step with it, and they
+  are tested there. Screen code and app-only strings still wait until both apps need them.
+- **The API connection is shared too.** `createApiConnection` holds the late-bound Session hooks and
+  the two `unwrap`s, and `queryDefaults` the retry policy. Both apps had written their own and
+  drifted (mobile gave up on a cold API after 10 s and retried a 401). Each app still calls the
+  contract's `configure` itself, with its own credentials (cookie on the web, bearer on mobile).
+- **Shared source imports only types from the contract** (`@shelf/contract/model`), never its client:
+  lint enforces it. The fetch types in `types/fetch.d.ts` remain for a query's `AbortSignal` and for
+  the tests that hold `unwrap` to the generated responses.

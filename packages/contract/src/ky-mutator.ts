@@ -1,13 +1,16 @@
-import ky, { HTTPError } from 'ky';
+import ky from 'ky';
 
 // Minimal glue: the generated code calls kyFetch(url, init) and expects the
 // { data, status, headers } shape for every response (including errors).
 let baseUrl = '';
 let credentials: RequestCredentials = 'include';
 let bearer: (() => string | undefined) | undefined;
-// ky's default, 10 s. A host waking from sleep can take about a minute: apps raise it (or pass false).
-const defaultTimeout = 10_000;
+// The API host sleeps when idle and takes about a minute to wake: ky's own default (10 s) would
+// give up first, so every app gets this one unless it passes its own (or false).
+const defaultTimeout = 90_000;
 let timeout: number | false = defaultTimeout;
+
+/** Points every generated call at the API. Call it once, at startup, before the first call. */
 export const configure = (c: { baseUrl: string; credentials?: RequestCredentials; bearer?: () => string | undefined; timeout?: number | false }) => {
   baseUrl = c.baseUrl;
   credentials = c.credentials ?? 'include';
@@ -25,5 +28,3 @@ export const kyFetch = async <T>(url: string, init: RequestInit): Promise<T> => 
   const data = text && /json/.test(ct) ? JSON.parse(text) : text || undefined;
   return { data, status: res.status, headers: res.headers } as T;
 };
-export type ErrorType<E> = E;
-export { HTTPError };

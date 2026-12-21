@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { displayNameMessageKey, errorMessageKey } from '@shelf/shared';
+import { displayNameRefusalMessageKey, type DisplayNameRefusal } from '@shelf/shared';
 
+import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
-import { session, useSession, type DisplayNameRefusal } from '@/session';
+import { chooseDisplayName, signOut, useSession } from '@/session';
 
 /**
  * The display-name step: a User without one stays here until they choose one. Pre-filled with the
@@ -28,13 +28,13 @@ export function DisplayNameScreen() {
     setRefusal(undefined);
     try {
       // On success the root layout moves to home and this screen goes away.
-      setRefusal(await session.getState().chooseDisplayName(name));
+      setRefusal(await chooseDisplayName(name));
     } finally {
       setSaving(false);
     }
   }
 
-  const message = refusal && ('reason' in refusal ? t(displayNameMessageKey(refusal.reason)) : t(errorMessageKey(refusal.error)));
+  const message = refusal && t(displayNameRefusalMessageKey(refusal));
 
   return (
     <Screen className='justify-center'>
@@ -69,7 +69,7 @@ export function DisplayNameScreen() {
       <Button size='lg' disabled={saving} onPress={() => void save()}>
         <Text>{saving ? t('saving') : t('save')}</Text>
       </Button>
-      <Button variant='ghost' onPress={() => void session.getState().signOut()}>
+      <Button variant='ghost' onPress={() => void signOut()}>
         <Text>{t('signOut')}</Text>
       </Button>
     </Screen>
