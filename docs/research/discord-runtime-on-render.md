@@ -208,8 +208,8 @@ duplicate commands. The 40060 rule makes that advantage small. Not worth it.
 | `MESSAGE_CONTENT` | Text of messages that don't mention the bot: greeting, repeater, keyword triggers | **Yes** |
 | `DIRECT_MESSAGES` | Only if the bot reacts in DMs (#86) | No |
 
-Source: [gateway][dc-gateway]. `GUILD_MEMBERS` and `GUILD_PRESENCES` are not needed by anything in
-the map today. Without Message Content the text fields are empty, except in DMs, in messages that
+Source: [gateway][dc-gateway]. `GUILD_MEMBERS` and `GUILD_PRESENCES` are not needed by anything
+decided so far; #89 (birthdays) may need `GUILD_MEMBERS`, also privileged. Without Message Content the text fields are empty, except in DMs, in messages that
 mention the bot, and in the bot's own messages. Asking for it without enabling it in the Developer
 Portal closes the connection with 4014. Slash commands need no intent.
 
@@ -269,6 +269,8 @@ mean "no bot", so local runs and CI start without Discord.
 - #85: in-process is all but forced by the $0 constraint. A bot failure must not take the API down.
 - #86, #87: server settings and content are cached in memory and refreshed on Admin writes.
 - #88, #90: persist "silence"; decide what a missed or duplicated timed post looks like.
+- #89: does it need `GUILD_MEMBERS` (member list, someone leaving a server)? It is privileged too.
+- #86: public or private bot, and what an unknown server gets.
 - Developing and testing: a second bot application is needed anyway, because a local run on the
   production token would be one more live bot answering.
 
