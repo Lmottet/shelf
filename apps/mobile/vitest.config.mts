@@ -8,6 +8,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Vitest blanks CSS imports, even `?raw` ones; theme.test.ts reads the stylesheets' text.
+    css: { include: [/\.css\?raw$/] },
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 });

@@ -8,19 +8,22 @@ import { Text as RNText, type Role } from 'react-native';
 
 import { cn } from '@/lib/cn';
 
-const textVariants = cva('text-base text-foreground', {
+// Faces by family, never by weight (see src/global.css): Playfair for page headings and book
+// titles (h1-h3), Inter for everything else.
+const textVariants = cva('font-sans text-base text-foreground', {
   variants: {
     variant: {
       default: '',
-      h1: 'text-center text-4xl font-extrabold tracking-tight',
-      h2: 'border-b border-border pb-2 text-3xl font-semibold tracking-tight',
-      h3: 'text-2xl font-semibold tracking-tight',
-      h4: 'text-xl font-semibold tracking-tight',
-      p: 'mt-3 leading-7 sm:mt-6',
-      lead: 'text-xl text-muted-foreground',
-      large: 'text-lg font-semibold',
-      small: 'text-sm leading-none font-medium',
-      muted: 'text-sm text-muted-foreground',
+      h1: 'font-serif text-4xl leading-tight tracking-tight',
+      h2: 'font-serif text-3xl leading-tight tracking-tight',
+      h3: 'font-serif text-2xl leading-snug',
+      h4: 'font-sans-semibold text-lg leading-snug',
+      p: 'leading-7',
+      lead: 'text-lg leading-7 text-muted-foreground',
+      large: 'font-sans-semibold text-lg',
+      small: 'font-sans-medium text-sm leading-none',
+      muted: 'text-sm leading-5 text-muted-foreground',
+      quote: 'font-serif-italic text-lg leading-7',
     },
   },
   defaultVariants: { variant: 'default' },

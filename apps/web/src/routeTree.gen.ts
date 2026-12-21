@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as SpecimenRouteImport } from './routes/specimen'
 import { Route as AuthenticatedFrameRouteImport } from './routes/_authenticated/_frame'
 import { Route as AuthenticatedDisplayNameRouteImport } from './routes/_authenticated/display-name'
 import { Route as AuthenticatedFrameIndexRouteImport } from './routes/_authenticated/_frame/index'
@@ -24,6 +25,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpecimenRoute = SpecimenRouteImport.update({
+  id: '/specimen',
+  path: '/specimen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedFrameRoute = AuthenticatedFrameRouteImport.update({
@@ -56,6 +62,7 @@ const AuthenticatedFrameAdminIndexRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedFrameIndexRoute
   '/login': typeof LoginRoute
+  '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
   '/admin': typeof AuthenticatedFrameAdminRouteWithChildren
   '/admin/': typeof AuthenticatedFrameAdminIndexRoute
@@ -63,6 +70,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedFrameIndexRoute
   '/login': typeof LoginRoute
+  '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
   '/admin': typeof AuthenticatedFrameAdminIndexRoute
 }
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
+  '/specimen': typeof SpecimenRoute
   '/_authenticated/_frame': typeof AuthenticatedFrameRouteWithChildren
   '/_authenticated/display-name': typeof AuthenticatedDisplayNameRoute
   '/_authenticated/_frame/admin': typeof AuthenticatedFrameAdminRouteWithChildren
@@ -78,13 +87,15 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/display-name' | '/admin' | '/admin/'
+  fullPaths:
+    '/' | '/login' | '/specimen' | '/display-name' | '/admin' | '/admin/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/display-name' | '/admin'
+  to: '/' | '/login' | '/specimen' | '/display-name' | '/admin'
   id:
     | '__root__'
     | '/_authenticated'
     | '/login'
+    | '/specimen'
     | '/_authenticated/_frame'
     | '/_authenticated/display-name'
     | '/_authenticated/_frame/admin'
@@ -95,6 +106,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
+  SpecimenRoute: typeof SpecimenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -111,6 +123,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/specimen': {
+      id: '/specimen'
+      path: '/specimen'
+      fullPath: '/specimen'
+      preLoaderRoute: typeof SpecimenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/_frame': {
@@ -195,6 +214,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
+  SpecimenRoute: SpecimenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
