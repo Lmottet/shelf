@@ -20,6 +20,12 @@ export const en = {
       signOut: 'Sign out',
       signOutFailed: 'Signing out failed. Try again.',
     },
+    displayName: {
+      title: 'Choose your display name',
+      intro: 'This is the name other Users will see.',
+      label: 'Display name',
+      submit: 'Continue',
+    },
     notFound: {
       title: 'Page not found',
       description: 'This address doesn’t lead to any page.',

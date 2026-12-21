@@ -19,6 +19,12 @@ export const fr = {
       signOut: 'Se déconnecter',
       signOutFailed: 'La déconnexion a échoué. Réessayez.',
     },
+    displayName: {
+      title: 'Choisissez votre nom d’affichage',
+      intro: 'C’est le nom que les autres utilisateurs verront.',
+      label: 'Nom d’affichage',
+      submit: 'Continuer',
+    },
     notFound: {
       title: 'Page introuvable',
       description: 'Cette adresse ne correspond à aucune page.',

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedFrameRouteImport } from './routes/_authenticated/_frame'
+import { Route as AuthenticatedDisplayNameRouteImport } from './routes/_authenticated/display-name'
 import { Route as AuthenticatedFrameIndexRouteImport } from './routes/_authenticated/_frame/index'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -27,6 +28,12 @@ const AuthenticatedFrameRoute = AuthenticatedFrameRouteImport.update({
   id: '/_frame',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedDisplayNameRoute =
+  AuthenticatedDisplayNameRouteImport.update({
+    id: '/display-name',
+    path: '/display-name',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedFrameIndexRoute = AuthenticatedFrameIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -36,28 +43,32 @@ const AuthenticatedFrameIndexRoute = AuthenticatedFrameIndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedFrameIndexRoute
   '/login': typeof LoginRoute
+  '/display-name': typeof AuthenticatedDisplayNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedFrameIndexRoute
   '/login': typeof LoginRoute
+  '/display-name': typeof AuthenticatedDisplayNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
   '/_authenticated/_frame': typeof AuthenticatedFrameRouteWithChildren
+  '/_authenticated/display-name': typeof AuthenticatedDisplayNameRoute
   '/_authenticated/_frame/': typeof AuthenticatedFrameIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login'
+  fullPaths: '/' | '/login' | '/display-name'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login'
+  to: '/' | '/login' | '/display-name'
   id:
     | '__root__'
     | '/_authenticated'
     | '/login'
     | '/_authenticated/_frame'
+    | '/_authenticated/display-name'
     | '/_authenticated/_frame/'
   fileRoutesById: FileRoutesById
 }
@@ -89,6 +100,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/display-name': {
+      id: '/_authenticated/display-name'
+      path: '/display-name'
+      fullPath: '/display-name'
+      preLoaderRoute: typeof AuthenticatedDisplayNameRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_frame/': {
       id: '/_authenticated/_frame/'
       path: '/'
@@ -112,10 +130,12 @@ const AuthenticatedFrameRouteWithChildren =
 
 interface AuthenticatedRouteChildren {
   AuthenticatedFrameRoute: typeof AuthenticatedFrameRouteWithChildren
+  AuthenticatedDisplayNameRoute: typeof AuthenticatedDisplayNameRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedFrameRoute: AuthenticatedFrameRouteWithChildren,
+  AuthenticatedDisplayNameRoute: AuthenticatedDisplayNameRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
