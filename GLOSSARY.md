@@ -39,8 +39,8 @@ A person who wrote Editions, shared by all Users. An Edition lists its Authors i
 _Avoid_: Writer, contributor, creator
 
 **Series**:
-A named, ordered set of Editions that belong together, shared by all Users and curated by them. An Edition can belong to several Series.
-_Avoid_: Saga, cycle, collection
+A named, ordered set of Editions that belong together, shared by all Users and curated by them. An Edition can belong to several Series. A shared world spanning other Series, or one reading order of them (publication, chronological), is a Series too.
+_Avoid_: Saga, cycle, collection, universe, reading order
 
 **Series position**:
 Where an Edition sits in a Series: an optional decimal number that sets the order (0.5, 1, 4.1), plus an optional label as printed ("T4 – partie 1"). Editions of the same book, such as a collector's and a standard, can share a position. Editions at the same position in a Series are the same tome, whatever their language.
