@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO readings AS r\n             (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)\n         SELECT $1, i.id, $4, $5, $6, $7, $7\n         FROM library_items i JOIN libraries l ON l.id = i.library_id\n         WHERE i.id = $2 AND l.user_id = $3\n         RETURNING r.id, r.library_item_id, r.started_on AS \"started_on: Day\",\n                      r.finished_on AS \"finished_on: Day\",\n                      r.outcome AS \"outcome: Outcome\", r.created_at ",
+  "query": "INSERT INTO readings AS r\n             (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)\n         SELECT $1, i.id, $4, $5, $6, $7, $7\n         FROM library_items i\n         WHERE i.id = $2 AND i.user_id = $3\n         RETURNING r.id, r.library_item_id, r.started_on AS \"started_on: Day\",\n                      r.finished_on AS \"finished_on: Day\",\n                      r.outcome AS \"outcome: Outcome\", r.created_at ",
   "describe": {
     "columns": [
       {
@@ -90,5 +90,5 @@
       false
     ]
   },
-  "hash": "0f7fc1dfd03baed8af5c7a614bc750c23da5a8b364a036eecec747e8324a2cf3"
+  "hash": "c222954cdf7ae614b62fe629b46e458db546964aae82d099d9c0980872170fc2"
 }

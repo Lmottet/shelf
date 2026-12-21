@@ -162,8 +162,8 @@ pub async fn create_reading(
         "INSERT INTO readings AS r
              (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)
          SELECT $1, i.id, $4, $5, $6, $7, $7
-         FROM library_items i JOIN libraries l ON l.id = i.library_id
-         WHERE i.id = $2 AND l.user_id = $3
+         FROM library_items i
+         WHERE i.id = $2 AND i.user_id = $3
          RETURNING",
         "",
         Uuid::now_v7(),
@@ -261,8 +261,7 @@ pub async fn update_reading(
         "SELECT",
         "FROM readings r
          JOIN library_items i ON i.id = r.library_item_id
-         JOIN libraries l ON l.id = i.library_id
-         WHERE r.id = $1 AND i.id = $2 AND l.user_id = $3
+         WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3
          FOR UPDATE OF r",
         reading.get(),
         item.get(),
@@ -320,9 +319,9 @@ pub async fn remove_reading(
     Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!(
-        "DELETE FROM readings r USING library_items i, libraries l
+        "DELETE FROM readings r USING library_items i
          WHERE r.id = $1 AND r.library_item_id = $2
-           AND i.id = r.library_item_id AND l.id = i.library_id AND l.user_id = $3",
+           AND i.id = r.library_item_id AND i.user_id = $3",
         reading.get(),
         item.get(),
         user.id.get(),

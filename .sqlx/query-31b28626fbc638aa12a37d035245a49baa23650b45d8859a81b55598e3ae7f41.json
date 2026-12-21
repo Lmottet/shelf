@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.id, r.library_item_id, r.started_on AS \"started_on: Day\",\n                      r.finished_on AS \"finished_on: Day\",\n                      r.outcome AS \"outcome: Outcome\", r.created_at FROM readings r\n         JOIN library_items i ON i.id = r.library_item_id\n         JOIN libraries l ON l.id = i.library_id\n         WHERE r.id = $1 AND i.id = $2 AND l.user_id = $3\n         FOR UPDATE OF r",
+  "query": "SELECT r.id, r.library_item_id, r.started_on AS \"started_on: Day\",\n                      r.finished_on AS \"finished_on: Day\",\n                      r.outcome AS \"outcome: Outcome\", r.created_at FROM readings r\n         JOIN library_items i ON i.id = r.library_item_id\n         WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3\n         FOR UPDATE OF r",
   "describe": {
     "columns": [
       {
@@ -86,5 +86,5 @@
       false
     ]
   },
-  "hash": "b549f3b9b0eb401a62185c18f84997679f22a65af413b4c8d0f14b32ccdf5903"
+  "hash": "31b28626fbc638aa12a37d035245a49baa23650b45d8859a81b55598e3ae7f41"
 }
