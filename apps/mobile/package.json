@@ -46,7 +46,7 @@
     "react-native-screens": "4.31.0",
     "tailwind-merge": "catalog:",
     "tailwindcss": "catalog:",
-    "uniwind": "1.14.0",
+    "uniwind": "1.14.1",
     "zod": "catalog:",
     "zustand": "5.1.0"
   },

@@ -49,6 +49,10 @@ How an Edition is consumed: physical, ebook or audio.
 One pass through a Library Item, with a start date and a finish date. For an abandoned Reading (DNF) the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once.
 _Avoid_: Read, session
 
+**Quote**:
+A passage a User copies from a book into one of their Library Items, with an optional location (a page or a chapter), an optional private comment and a spoiler flag. Visible with the Library, except the comment, which no one else ever sees.
+_Avoid_: Citation, excerpt, highlight
+
 **Reading status**:
 Where a Library Item stands now, derived from its Readings (not started, reading, finished, abandoned).
 
