@@ -101,9 +101,7 @@ pub async fn purge_expired(state: &AppState) -> Result<(), ApiError> {
     )
     .execute(&state.db)
     .await?;
-    sqlx::query!("DELETE FROM login_attempts WHERE expires_at <= $1", now)
-        .execute(&state.db)
-        .await?;
+    super::attempts::purge_expired(&state.db, now).await?;
     Ok(())
 }
 
