@@ -31,7 +31,7 @@ async fn extra_session(app: &TestApp, email: &str) -> String {
         .fetch_one(&app.db)
         .await
         .unwrap();
-    shelf_api::auth::sessions::create(&app.state, id, shelf_api::auth::sessions::Kind::Web)
+    shelf_api::auth::sessions::create(&app.state, id.into(), shelf_api::auth::sessions::Kind::Web)
         .await
         .unwrap()
         .token

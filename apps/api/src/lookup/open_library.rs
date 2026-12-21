@@ -10,7 +10,7 @@ use super::{Answer, Candidate, MAX_AUTHORS, MAX_HOLD, first_year, held::Held, ou
 use crate::{
     clock::Clock,
     config::Config,
-    editions::{Format, Source},
+    editions::{CoverUrl, Format, Language, Source, Year},
 };
 
 /// Books fetched at once. Each takes several calls, so letting every scan of a
@@ -104,14 +104,19 @@ impl OpenLibrary {
                 .iter()
                 .flatten()
                 .find(|id| **id > 0)
-                .map(|id| format!("https://covers.openlibrary.org/b/id/{id}-L.jpg")),
-            publication_year: doc.publish_date.as_deref().and_then(first_year),
+                .and_then(|id| {
+                    CoverUrl::parse(&format!("https://covers.openlibrary.org/b/id/{id}-L.jpg"))
+                }),
+            publication_year: doc
+                .publish_date
+                .as_deref()
+                .and_then(first_year)
+                .and_then(Year::new),
             language: doc
                 .languages
                 .iter()
                 .find_map(|l| l.key.strip_prefix("/languages/"))
-                .filter(|l| l.len() == 3 && l.bytes().all(|b| b.is_ascii_lowercase()))
-                .map(str::to_string),
+                .and_then(Language::parse),
             format: Format::Physical,
         })
     }

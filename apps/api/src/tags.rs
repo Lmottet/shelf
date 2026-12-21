@@ -13,6 +13,7 @@ use crate::{
     auth::{AdminUser, AuthUser},
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::{LibraryItemId, TagId},
     items::{self, OwnLibraryItem},
     state::AppState,
 };
@@ -168,7 +169,7 @@ pub struct UpdateTag {
 pub async fn update_tag(
     _admin: AdminUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<TagId>,
     Json(input): Json<UpdateTag>,
 ) -> Result<Json<Tag>, ApiError> {
     let name = input.name.as_deref().map(clean_name).transpose()?;
@@ -182,7 +183,7 @@ pub async fn update_tag(
                updated_at = $5
            WHERE id = $1
            RETURNING id, name::text AS "name!", is_spoiler, color"#,
-        id,
+        id.get(),
         name,
         input.is_spoiler,
         color,
@@ -210,9 +211,9 @@ pub async fn update_tag(
 pub async fn delete_tag(
     _admin: AdminUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<TagId>,
 ) -> Result<StatusCode, ApiError> {
-    let done = sqlx::query!("DELETE FROM tags WHERE id = $1", id)
+    let done = sqlx::query!("DELETE FROM tags WHERE id = $1", id.get())
         .execute(&state.db)
         .await?;
     if done.rows_affected() == 0 {
@@ -240,7 +241,7 @@ pub async fn delete_tag(
 pub async fn apply_tag(
     user: AuthUser,
     State(state): State<AppState>,
-    Path((item, tag)): Path<(Uuid, Uuid)>,
+    Path((item, tag)): Path<(LibraryItemId, TagId)>,
 ) -> Result<Json<OwnLibraryItem>, ApiError> {
     // Applying it twice still touches a row, so no row means no such item in
     // the caller's Library, or no such Tag.
@@ -252,9 +253,9 @@ pub async fn apply_tag(
          JOIN tags t ON t.id = $2
          WHERE i.id = $1
          ON CONFLICT (library_item_id, tag_id) DO UPDATE SET tag_id = EXCLUDED.tag_id",
-        item,
-        tag,
-        user.id,
+        item.get(),
+        tag.get(),
+        user.id.get(),
     )
     .execute(&state.db)
     .await?;
@@ -283,15 +284,15 @@ pub async fn apply_tag(
 pub async fn detach_tag(
     user: AuthUser,
     State(state): State<AppState>,
-    Path((item, tag)): Path<(Uuid, Uuid)>,
+    Path((item, tag)): Path<(LibraryItemId, TagId)>,
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!(
         "DELETE FROM item_tags it USING library_items i, libraries l
          WHERE it.library_item_id = $1 AND it.tag_id = $2
            AND i.id = it.library_item_id AND l.id = i.library_id AND l.user_id = $3",
-        item,
-        tag,
-        user.id,
+        item.get(),
+        tag.get(),
+        user.id.get(),
     )
     .execute(&state.db)
     .await?;
@@ -370,7 +371,7 @@ pub async fn suggest_tag(
          VALUES ($1, $2, $3, $4, 'pending', $5)
          RETURNING id, suggested_by, name, note, status AS "status: SuggestionStatus", created_at"#,
         Uuid::now_v7(),
-        user.id,
+        user.id.get(),
         name,
         note,
         state.clock.now(),
@@ -400,7 +401,7 @@ pub async fn list_own_suggestions(
         r#"SELECT id, suggested_by, name, note, status AS "status: SuggestionStatus", created_at
          FROM tag_suggestions WHERE suggested_by = $1
          ORDER BY created_at DESC, id DESC"#,
-        user.id
+        user.id.get()
     )
     .fetch_all(&state.db)
     .await?;

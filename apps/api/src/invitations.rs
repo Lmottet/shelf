@@ -10,8 +10,10 @@ use uuid::Uuid;
 
 use crate::{
     auth::AdminUser,
+    email::Email,
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::UserId,
     state::AppState,
     users::{self, NewUser},
 };
@@ -43,20 +45,6 @@ pub struct NewInvitation {
     email: String,
 }
 
-/// A deliberately loose shape check: Google has verified the real address.
-fn valid_email(email: &str) -> bool {
-    let Some((local, domain)) = email.split_once('@') else {
-        return false;
-    };
-    email.len() <= 254
-        && !local.is_empty()
-        && domain.contains('.')
-        && !domain.starts_with('.')
-        && !domain.ends_with('.')
-        && !domain.contains('@')
-        && !email.chars().any(|c| c.is_whitespace() || c.is_control())
-}
-
 /// Invite an email address.
 ///
 /// Admin only. At most one pending Invitation exists per email; an email that
@@ -77,10 +65,8 @@ pub async fn create(
     State(state): State<AppState>,
     Json(input): Json<NewInvitation>,
 ) -> Result<(StatusCode, Json<Invitation>), ApiError> {
-    let email = input.email.trim().to_lowercase();
-    if !valid_email(&email) {
-        return Err(ApiError::Validation("email is not valid".into()));
-    }
+    let email = Email::parse(&input.email)
+        .ok_or_else(|| ApiError::Validation("email is not valid".into()))?;
     let invitation = sqlx::query_as!(
         Invitation,
         r#"INSERT INTO invitations (id, email, status, invited_at, invited_by)
@@ -90,9 +76,9 @@ pub async fn create(
            RETURNING id, email::text AS "email!", status AS "status: InvitationStatus",
                      invited_at, accepted_at"#,
         Uuid::now_v7(),
-        email,
+        email.as_str(),
         state.clock.now(),
-        admin.id,
+        admin.id.get(),
     )
     .fetch_optional(&state.db)
     .await?
@@ -166,7 +152,7 @@ pub async fn redeem(
     tx: &mut PgConnection,
     new: NewUser<'_>,
     now: OffsetDateTime,
-) -> Result<Option<Uuid>, sqlx::Error> {
+) -> Result<Option<UserId>, sqlx::Error> {
     let Some(invitation) = sqlx::query_scalar!(
         "UPDATE invitations SET status = 'accepted', accepted_at = $2
          WHERE email = $1 AND status = 'pending'
@@ -185,7 +171,7 @@ pub async fn redeem(
     sqlx::query!(
         "UPDATE invitations SET accepted_by = $2 WHERE id = $1",
         invitation,
-        user
+        user.get()
     )
     .execute(&mut *tx)
     .await?;

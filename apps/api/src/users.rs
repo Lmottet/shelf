@@ -16,6 +16,7 @@ use crate::{
     auth::{AuthUser, Role},
     error::{ApiError, Problem},
     extract::Json,
+    ids::UserId,
     libraries,
     state::AppState,
 };
@@ -39,13 +40,13 @@ pub async fn create(
     tx: &mut PgConnection,
     new: NewUser<'_>,
     now: OffsetDateTime,
-) -> Result<Option<Uuid>, sqlx::Error> {
-    let id = Uuid::now_v7();
+) -> Result<Option<UserId>, sqlx::Error> {
+    let id = UserId::new();
     let inserted = sqlx::query!(
         "INSERT INTO users (id, email, google_sub, google_name, role, created_at)
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT DO NOTHING",
-        id,
+        id.get(),
         new.email,
         new.google_sub,
         new.google_name,
@@ -62,10 +63,11 @@ pub async fn create(
 }
 
 /// The User bound to a Google identity. Email plays no part: it can change.
-pub async fn by_google_sub(db: &PgPool, sub: &str) -> Result<Option<Uuid>, sqlx::Error> {
-    sqlx::query_scalar!("SELECT id FROM users WHERE google_sub = $1", sub)
+pub async fn by_google_sub(db: &PgPool, sub: &str) -> Result<Option<UserId>, sqlx::Error> {
+    let id = sqlx::query_scalar!("SELECT id FROM users WHERE google_sub = $1", sub)
         .fetch_optional(db)
-        .await
+        .await?;
+    Ok(id.map(UserId::from))
 }
 
 #[derive(Serialize, ToSchema)]
@@ -94,12 +96,12 @@ pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me
     let row = sqlx::query!(
         r#"SELECT email::text AS "email!", display_name::text AS display_name, google_name
            FROM users WHERE id = $1"#,
-        user.id
+        user.id.get()
     )
     .fetch_one(&state.db)
     .await?;
     Ok(Json(Me {
-        id: user.id,
+        id: user.id.get(),
         email: row.email,
         display_name: row.display_name,
         google_name: row.google_name,
@@ -147,7 +149,7 @@ pub async fn update_me(
     sqlx::query!(
         "UPDATE users SET display_name = $1 WHERE id = $2",
         name,
-        user.id
+        user.id.get()
     )
     .execute(&state.db)
     .await?;

@@ -10,7 +10,7 @@ use url::Url;
 use super::{Answer, Candidate, MAX_AUTHORS, first_year, outbound::Outbound};
 use crate::{
     config::Config,
-    editions::{Format, Source},
+    editions::{CoverUrl, Format, Language, Source, Year},
 };
 
 #[derive(Debug)]
@@ -131,9 +131,18 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
         cover_url: info
             .image_links
             .and_then(|l| l.thumbnail.or(l.small_thumbnail))
-            .and_then(|u| https_cover(&u)),
-        publication_year: info.published_date.as_deref().and_then(first_year),
-        language: info.language.as_deref().and_then(iso639_3),
+            .and_then(|u| https_cover(&u))
+            .and_then(|u| CoverUrl::parse(&u)),
+        publication_year: info
+            .published_date
+            .as_deref()
+            .and_then(first_year)
+            .and_then(Year::new),
+        language: info
+            .language
+            .as_deref()
+            .and_then(iso639_3)
+            .and_then(|l| Language::parse(&l)),
         format: Format::Physical,
     })
 }

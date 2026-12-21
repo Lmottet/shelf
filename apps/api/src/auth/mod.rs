@@ -21,7 +21,7 @@ use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{error::ApiError, state::AppState};
+use crate::{error::ApiError, ids::UserId, state::AppState};
 
 pub const SESSION_COOKIE: &str = "shelf_session";
 pub const LOGIN_COOKIE: &str = "shelf_login";
@@ -51,7 +51,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Public {
 /// A signed-in User, via the session cookie (web) or a bearer token (mobile).
 #[derive(Debug, Clone)]
 pub struct AuthUser {
-    pub id: Uuid,
+    pub id: UserId,
     pub role: Role,
     pub session_id: Uuid,
 }
