@@ -151,3 +151,7 @@ _Avoid_: Connection, Discord account (the thing linked is an identity, not an ac
 **Link request**:
 A `/link` that has been asked for and not yet confirmed. Carries a one-time web address that lives ten minutes and works once; a newer one from the same Discord person replaces it.
 _Avoid_: Link token, pairing code
+
+**Library command**:
+A slash command that answers a question about Libraries (who owns a book, what a member is reading, what is on their Wishlist), for a User with a Discord link. Answers in the channel, except about your own private Library, which only you see.
+_Avoid_: Query, lookup
