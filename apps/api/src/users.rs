@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AuthUser, Role},
-    error::{ApiError, Problem},
+    error::{self, ApiError, Problem},
     extract::Json,
     ids::UserId,
     libraries,
@@ -152,6 +152,10 @@ pub async fn update_me(
         user.id.get()
     )
     .execute(&state.db)
-    .await?;
+    .await
+    .map_err(error::taken(
+        "users_display_name_key",
+        "this display name is taken",
+    ))?;
     me(user, State(state)).await
 }

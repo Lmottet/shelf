@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AdminUser, AuthUser},
-    error::{ApiError, Problem},
+    error::{self, ApiError, Problem},
     extract::{Json, Path},
     ids::{LibraryItemId, TagId},
     items::{self, OwnLibraryItem},
@@ -101,6 +101,11 @@ fn clean_color(raw: &str) -> Result<String, ApiError> {
     Ok(c)
 }
 
+/// A taken name (any case) is a conflict, for insert and rename alike.
+fn name_taken() -> impl Fn(sqlx::Error) -> ApiError {
+    error::taken("tags_name_key", "a Tag with this name already exists")
+}
+
 /// Insert a Tag; a taken name (any case) is a conflict.
 async fn insert(
     db: &mut sqlx::PgConnection,
@@ -109,7 +114,7 @@ async fn insert(
     is_spoiler: bool,
     color: &str,
 ) -> Result<Tag, ApiError> {
-    Ok(tag_query!(
+    tag_query!(
         Tag,
         "INSERT INTO tags AS t (id, name, is_spoiler, color, created_at)
          VALUES ($1, $2, $3, $4, $5)
@@ -122,7 +127,8 @@ async fn insert(
         now,
     )
     .fetch_one(db)
-    .await?)
+    .await
+    .map_err(name_taken())
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -239,7 +245,8 @@ pub async fn update_tag(
         state.clock.now(),
     )
     .fetch_optional(&state.db)
-    .await?
+    .await
+    .map_err(name_taken())?
     .ok_or(ApiError::NotFound)?;
     Ok(Json(tag))
 }
