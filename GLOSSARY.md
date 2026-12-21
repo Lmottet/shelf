@@ -9,7 +9,7 @@ A person who has signed in with Google after being invited. Every User has exact
 _Avoid_: Account, member, customer
 
 **Admin**:
-A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people and manages Tags. Cannot be removed through the app.
+A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people, manages Tags and organises Meetings. Cannot be removed through the app.
 _Avoid_: Owner, superuser
 
 **Session**:
@@ -59,6 +59,16 @@ _Avoid_: Category, label, genre
 **Tag Suggestion**:
 A User's request to add a Tag to the Admin's list, reviewed by the Admin on a dedicated page.
 _Avoid_: Tag request
+
+## Book club
+
+**Meeting**:
+A book club gathering organised by an Admin, open to every User, at a set time and optionally a place, an online link and the books it discusses. Can be cancelled, which keeps it in the club's history.
+_Avoid_: Event, session, club
+
+**Answer**:
+A User's reply to a Meeting: going or not going. A User with no Answer has not replied. An Admin can set or change anyone's Answer.
+_Avoid_: RSVP, attendance, registration
 
 ## Blog
 
