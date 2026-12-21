@@ -5,14 +5,19 @@ import { NotFound } from '@/components/NotFound';
 import { PageLoading } from '@/components/PageLoading';
 import { routeTree } from '@/routeTree.gen';
 
+import { signOutOnUnauthorized } from './session-expiry';
+
 /** What every route's `beforeLoad` and `loader` receive. */
 export interface RouterContext {
   queryClient: QueryClient;
 }
 
-/** The app's router (one per app, one per test). Tests pass a memory history. */
+/**
+ * The app's router (one per app, one per test). Tests pass a memory history. From now on a 401
+ * from any request sends the User to /login (see `signOutOnUnauthorized`).
+ */
 export function createAppRouter({ queryClient, history }: { queryClient: QueryClient; history?: RouterHistory }) {
-  return createRouter({
+  const router = createRouter({
     routeTree,
     history,
     context: { queryClient } satisfies RouterContext,
@@ -23,6 +28,8 @@ export function createAppRouter({ queryClient, history }: { queryClient: QueryCl
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
   });
+  signOutOnUnauthorized(router, queryClient);
+  return router;
 }
 
 declare module '@tanstack/react-router' {

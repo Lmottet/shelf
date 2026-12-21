@@ -7,6 +7,18 @@ export const fr = {
       title: 'Accueil',
       placeholder: 'Votre bibliothèque arrive bientôt ici.',
     },
+    login: {
+      intro: 'Connectez-vous pour retrouver votre bibliothèque.',
+      signInWithGoogle: 'Se connecter avec Google',
+      refused: 'Nous n’avons pas pu vous connecter.',
+      googleUnavailable: 'Google est indisponible pour le moment. Réessayez dans quelques instants.',
+    },
+    frame: {
+      navigation: 'Compte et navigation',
+      userMenu: 'Menu du compte : {{name}}',
+      signOut: 'Se déconnecter',
+      signOutFailed: 'La déconnexion a échoué. Réessayez.',
+    },
     notFound: {
       title: 'Page introuvable',
       description: 'Cette adresse ne correspond à aucune page.',
