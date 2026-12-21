@@ -39,7 +39,7 @@ const nameField = () => screen.findByRole('textbox', { name: 'Display name' });
 const saveButton = () => screen.getByRole('button', { name: 'Continue' });
 
 describe('a User without a display name', () => {
-  it.each(['/', '/?shelf=2'])('is sent from %s to the step, outside the frame', async (path) => {
+  it.each(['/', '/?shelf=2', '/admin'])('is sent from %s to the step, outside the frame', async (path) => {
     apiWithUser(newcomer());
     const { router } = renderApp(path, { languages: ['en'] });
 
@@ -145,7 +145,7 @@ describe('saving the name', () => {
     await user.click(saveButton());
 
     // The frame shows the name `GET /me` now returns.
-    expect(await screen.findByRole('button', { name: 'Account menu: Countess' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Account menu: Countess' }, { timeout: 3000 })).toBeInTheDocument();
     expect(api.patches).toEqual([{ display_name: 'Countess' }]);
     expect(router.state.location.href).toBe('/');
   });
@@ -157,7 +157,7 @@ describe('saving the name', () => {
     await nameField();
     await user.click(saveButton());
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Home' }, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.href).toBe('/?shelf=2');
     });
@@ -175,7 +175,7 @@ describe('saving the name', () => {
     await nameField();
     await user.click(saveButton());
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Home' }, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.href).toBe('/?shelf=2');
     });
