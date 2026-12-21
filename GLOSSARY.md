@@ -132,3 +132,7 @@ _Avoid_: Canned response
 **Birthday**:
 A day and month with a text the bot posts that day in the Guilds it is limited to. Written by an Admin and tied to no User or Discord identity.
 _Avoid_: Anniversary, birthday wish
+
+**Timed post**:
+A Birthday or a random Song that the bot posts on its own, at a set time, in a Guild's post channel. Unlike a Reaction, it answers no message.
+_Avoid_: Scheduled message, announcement
