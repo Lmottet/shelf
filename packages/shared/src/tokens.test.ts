@@ -12,8 +12,8 @@ describe('tokens.css', () => {
   });
 
   it('puts light values on :root and dark values on :root:where(.dark)', () => {
-    expect(css).toMatch(/:root\s*\{[^}]*--background:\s*oklch\(1 0 0\)/);
-    expect(css).toMatch(/:root:where\(\.dark\)\s*\{[^}]*--background:\s*oklch\(0\.145 0 0\)/);
+    expect(css).toMatch(/:root\s*\{[^}]*--background:\s*#faf7f2/);
+    expect(css).toMatch(/:root:where\(\.dark\)\s*\{[^}]*--background:\s*#1c1613/);
   });
 
   it('has no bare .dark rule, which Uniwind would take for a utility class', () => {

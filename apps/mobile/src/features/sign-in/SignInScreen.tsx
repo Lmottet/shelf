@@ -16,7 +16,9 @@ export function SignInScreen() {
   return (
     <Screen className='justify-center'>
       <View className='gap-2'>
-        <Text variant='h1'>{t('title')}</Text>
+        <Text variant='h1' className='text-center'>
+          {t('title')}
+        </Text>
         <Text variant='lead' className='text-center'>
           {t('tagline')}
         </Text>

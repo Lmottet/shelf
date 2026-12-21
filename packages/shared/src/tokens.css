@@ -1,9 +1,14 @@
 /*
- * shelf design tokens: shadcn/ui's semantic set, shared by the web app (Tailwind v4) and the
- * mobile app (Uniwind), which import this file as is. Plain CSS variables only: no @apply and
- * no other Tailwind-only rules. Each app maps these to its own theme (web: `@theme inline`).
- * The values are placeholders (shadcn's neutral palette) until a design pass changes them;
- * a redesign changes tokens here, not components.
+ * shelf design tokens: shadcn/ui's semantic set plus a few of Shelf's own, shared by the web app
+ * (Tailwind v4) and the mobile app (Uniwind), which import this file as is. Plain CSS variables
+ * only: no @apply and no other Tailwind-only rules. Each app maps these to its own theme (web and
+ * mobile: `@theme inline`); a variable added here needs a line in both mappings, or its class
+ * silently does nothing on the platform that lacks it. Fonts are not here: each platform names
+ * its loaded faces differently (see each app's CSS). DESIGN.md says what each token is for.
+ *
+ * The world is a reading room: warm paper, walnut ink, a sage the colour of old cloth bindings
+ * and a terracotta used sparingly. Every text pair meets WCAG 2.2 AA (4.5:1) in both modes, and
+ * `--input` meets 3:1 against the surfaces it sits on, so form fields stay findable.
  *
  * Why `@layer theme` and `:root:where(.dark)`, not a bare `.dark { … }`: Uniwind only reads a
  * theme written this way. It takes a bare `.dark` rule for a utility class named `dark`, so the
@@ -13,48 +18,95 @@
 
 @layer theme {
   :root {
-    --radius: 0.625rem;
+    --radius: 0.75rem;
 
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.985 0 0);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    /* Paper, and the ink written on it. */
+    --background: #faf7f2;
+    --foreground: #2c221e;
+    --card: #fffdf9;
+    --card-foreground: #2c221e;
+    --popover: #fffdf9;
+    --popover-foreground: #2c221e;
+
+    /* Sage: primary actions, current selection, focus. Readable as text on every surface. */
+    --primary: #55705a;
+    --primary-foreground: #fffdf9;
+    /* Hover and press: darker in light mode, so the label keeps its contrast (a /90 tint would fail AA). */
+    --primary-hover: #48604a;
+    --primary-soft: #e4e7dc;
+    --primary-soft-foreground: #48604a;
+
+    /* Linen: the second neutral layer (toolbars, segmented controls, hover fills). */
+    --secondary: #f1ebe1;
+    --secondary-foreground: #2c221e;
+    --muted: #f1ebe1;
+    --muted-foreground: #6e5e55;
+    --accent: #f1ebe1;
+    --accent-foreground: #2c221e;
+
+    /* Terracotta: one warm highlight per view (the Wishlist, a call to add a book). Never decoration. */
+    --highlight: #a04d35;
+    --highlight-foreground: #fffdf9;
+    --highlight-soft: #f3e0d5;
+    --highlight-soft-foreground: #8e4430;
+
+    /* Crimson, kept clearly apart from terracotta so a warning never reads as a highlight. */
+    --destructive: #a3243f;
+    --destructive-foreground: #fffdf9;
+
+    --border: #e5dccf;
+    --input: #958376;
+    --ring: #55705a;
+
+    /* The walnut shelf books stand on (a ledge under a row of covers). */
+    --shelf: #6d503a;
+    --shelf-edge: #4a362c;
+
+    /* Placeholder covers: a missing cover is the normal case. Each passes 4.5:1 under --cover-ink. */
+    --cover-ink: #fffdf9;
+    --cover-1: #8e4430;
+    --cover-2: #3f5a45;
+    --cover-3: #2f4560;
+    --cover-4: #6b2f3a;
+    --cover-5: #5b4a6b;
+    --cover-6: #3e2d26;
   }
 
+  /* The same room by lamplight: walnut surfaces, the inks softened, never pure black or white. */
   :root:where(.dark) {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --destructive-foreground: oklch(0.985 0 0);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --background: #1c1613;
+    --foreground: #f1ebe1;
+    --card: #271f1b;
+    --card-foreground: #f1ebe1;
+    --popover: #271f1b;
+    --popover-foreground: #f1ebe1;
+
+    --primary: #8fb092;
+    --primary-foreground: #1c1613;
+    --primary-hover: #a6c3a8;
+    --primary-soft: #2a322a;
+    --primary-soft-foreground: #a9c4ab;
+
+    --secondary: #332924;
+    --secondary-foreground: #f1ebe1;
+    --muted: #332924;
+    --muted-foreground: #b5a597;
+    --accent: #332924;
+    --accent-foreground: #f1ebe1;
+
+    --highlight: #e0896b;
+    --highlight-foreground: #1c1613;
+    --highlight-soft: #3b2820;
+    --highlight-soft-foreground: #eba58d;
+
+    --destructive: #f08aa0;
+    --destructive-foreground: #1c1613;
+
+    --border: #3a2f29;
+    --input: #7a6a5f;
+    --ring: #8fb092;
+
+    --shelf: #5c4434;
+    --shelf-edge: #3a2a22;
   }
 }

@@ -41,6 +41,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      // Vitest blanks CSS imports, even `?raw` ones; theme.test.ts reads the stylesheets' text.
+      css: { include: [/\.css\?raw$/] },
       env: { VITE_API_URL: 'http://api.test' },
       clearMocks: true,
       restoreMocks: true,

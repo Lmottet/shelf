@@ -15,6 +15,8 @@
     "update:production": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/publish-update.mjs"
   },
   "dependencies": {
+    "@expo-google-fonts/inter": "0.4.3",
+    "@expo-google-fonts/playfair-display": "0.4.2",
     "@react-native-google-signin/google-signin": "17.0.0",
     "@rn-primitives/slot": "1.5.2",
     "@shelf/contract": "workspace:*",
@@ -26,6 +28,7 @@
     "expo-build-properties": "58.0.12",
     "expo-constants": "58.0.16",
     "expo-dev-client": "58.0.23",
+    "expo-font": "58.0.12",
     "expo-linking": "58.0.17",
     "expo-localization": "58.0.5",
     "expo-router": "58.1.1",

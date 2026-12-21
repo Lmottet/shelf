@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { isAdmin } from '@shelf/shared';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
@@ -21,9 +22,9 @@ export function HomeScreen() {
         <View className='flex-row flex-wrap items-center gap-2'>
           <Text>{t('signedInAs', { name: me.display_name })}</Text>
           {isAdmin(me) && (
-            <View className='rounded-full bg-primary px-2.5 py-0.5'>
-              <Text className='text-xs font-semibold text-primary-foreground'>{t('domain:admin')}</Text>
-            </View>
+            <Badge variant='solid'>
+              <Text>{t('domain:admin')}</Text>
+            </Badge>
           )}
         </View>
       )}
