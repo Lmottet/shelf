@@ -35,12 +35,19 @@ A specific published version of a book, identified by its ISBN, holding the desc
 _Avoid_: Book (too vague), title, ISBN record
 
 **Library Item**:
-One Edition placed in one Library, carrying the owner's personal data. It is either owned or on the Wishlist. A Library holds at most one Library Item per Edition. A collector's and a standard Edition of the same work are different Editions, so both can be present.
+One Edition placed in one Library, carrying the owner's personal data. It is owned, borrowed or on the Wishlist. A Library holds at most one Library Item per Edition. A collector's and a standard Edition of the same work are different Editions, so both can be present.
 _Avoid_: Entry, copy, book
 
 **Wishlist**:
 The Library Items a User wants but does not own yet.
 _Avoid_: Wanted list, to-buy
+
+**Borrowed**:
+Said of a Library Item the User has or had in hand without owning it, from another person or a public library. It stays in the Library after it goes back.
+
+**Loan**:
+A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User or just a name. It ends when the book is returned; a Library Item keeps its past Loans and has at most one open.
+_Avoid_: Lending, borrowing (as nouns)
 
 **Format**:
 How an Edition is consumed: physical, ebook or audio.
