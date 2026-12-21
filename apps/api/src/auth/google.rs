@@ -1,12 +1,13 @@
-//! Verifying Google ID tokens (signature via cached JWKS, `iss`, `aud`, `exp`,
-//! `email_verified`, optional nonce) and the authorization-code exchange.
+//! Google sign-in: [`GoogleSignIn`] owns the HTTP client, the cached signing
+//! keys (JWKS), Google's endpoints and our client credentials, and turns what
+//! the browser or the app brings back into a verified [`Identity`]: the
+//! authorization-code exchange, then the ID token check (signature, `iss`,
+//! `aud`, `exp`, `email_verified`, nonce).
 //!
 //! Uses `jsonwebtoken` rather than `openidconnect`: the same verifier must
 //! accept raw mobile ID tokens, and the fallback named in the spec avoids
 //! discovery and a heavier OAuth stack. `exp` is checked against the app
 //! `Clock`, not the system time.
-
-use std::sync::Arc;
 
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, jwk::JwkSet};
 use serde::Deserialize;
@@ -14,8 +15,12 @@ use subtle::ConstantTimeEq;
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Mutex;
 
-use crate::state::AppState;
+use secrecy::{ExposeSecret, SecretString};
+use url::Url;
 
+use crate::{clock::Clock, config::Config};
+
+const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const ISSUERS: [&str; 2] = ["https://accounts.google.com", "accounts.google.com"];
 /// Allowed clock skew when checking `exp`.
 const LEEWAY_SECS: i64 = 30;
@@ -89,19 +94,96 @@ struct Cache {
     fetched: Option<OffsetDateTime>,
 }
 
-#[derive(Clone, Default)]
-pub struct JwksCache(Arc<Mutex<Cache>>);
+/// Google as our identity provider. Two adapters sit behind it: Google itself,
+/// and the tests' FakeGoogle, reached through the configured URLs.
+pub struct GoogleSignIn {
+    /// Redirects are disabled: an unexpected redirect from an identity
+    /// provider is never followed.
+    http: reqwest::Client,
+    clock: Clock,
+    keys: Mutex<Cache>,
+    jwks_url: Url,
+    token_url: Url,
+    client_id: String,
+    client_secret: SecretString,
+    /// The audience a native app's ID token is issued for.
+    mobile_aud: String,
+    /// Where Google sends the browser back: built once, used by the
+    /// authorization request and the code exchange alike.
+    redirect_uri: Url,
+}
 
-impl std::fmt::Debug for JwksCache {
+impl std::fmt::Debug for GoogleSignIn {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("JwksCache")
+        f.write_str("GoogleSignIn")
     }
 }
 
-impl JwksCache {
-    async fn key(&self, state: &AppState, kid: &str) -> Result<DecodingKey, Refusal> {
-        let mut cache = self.0.lock().await;
-        let now = state.clock.now();
+impl GoogleSignIn {
+    pub fn new(config: &Config, clock: Clock) -> Self {
+        let http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .expect("static reqwest client configuration");
+        let redirect_uri = config
+            .public_api_url
+            .join("auth/google/callback")
+            .expect("an http(s) URL takes a relative path");
+        Self {
+            http,
+            clock,
+            keys: Mutex::default(),
+            jwks_url: config.google_jwks_url.clone(),
+            token_url: config.google_token_url.clone(),
+            client_id: config.google_client_id.clone(),
+            client_secret: config.google_client_secret.clone(),
+            mobile_aud: config.google_mobile_aud.clone(),
+            redirect_uri,
+        }
+    }
+
+    /// Where to send the browser to sign in, for this attempt's `state`,
+    /// `nonce` and PKCE `challenge`.
+    pub fn authorize_url(&self, state: &str, nonce: &str, challenge: &str) -> Url {
+        let mut url = Url::parse(AUTH_URL).expect("static URL");
+        url.query_pairs_mut()
+            .append_pair("client_id", &self.client_id)
+            .append_pair("redirect_uri", self.redirect_uri.as_str())
+            .append_pair("response_type", "code")
+            .append_pair("scope", "openid email profile")
+            .append_pair("state", state)
+            .append_pair("nonce", nonce)
+            .append_pair("code_challenge", challenge)
+            .append_pair("code_challenge_method", "S256")
+            .append_pair("prompt", "select_account");
+        url
+    }
+
+    /// The browser came back with `code`: exchange it (with the attempt's PKCE
+    /// verifier) and verify the ID token, which must carry the attempt's nonce.
+    pub async fn web_identity(
+        &self,
+        code: &str,
+        pkce_verifier: &str,
+        nonce: &str,
+    ) -> Result<Identity, Refusal> {
+        let id_token = self.exchange_code(code, pkce_verifier).await?;
+        self.verify(&id_token, &self.client_id, Some(nonce)).await
+    }
+
+    /// A native app sent an ID token, with the nonce it asked for if any.
+    pub async fn mobile_identity(
+        &self,
+        id_token: &str,
+        nonce: Option<&str>,
+    ) -> Result<Identity, Refusal> {
+        self.verify(id_token, &self.mobile_aud, nonce).await
+    }
+
+    async fn key(&self, kid: &str) -> Result<DecodingKey, Refusal> {
+        let mut cache = self.keys.lock().await;
+        let now = self.clock.now();
         let age = cache.fetched.map(|at| now - at);
         let mut jwk = find(&cache.set, kid);
         let due = match &jwk {
@@ -109,7 +191,7 @@ impl JwksCache {
             None => age.is_none_or(|a| a >= JWKS_MIN_REFETCH),
         };
         if due {
-            match fetch_jwks(state).await {
+            match self.fetch_jwks().await {
                 Ok(set) => {
                     cache.set = Some(set);
                     cache.fetched = Some(now);
@@ -123,131 +205,118 @@ impl JwksCache {
         let jwk = jwk.ok_or(Refusal::UnknownKey)?;
         DecodingKey::from_jwk(&jwk).map_err(|_| Refusal::UnknownKey)
     }
+
+    async fn fetch_jwks(&self) -> Result<JwkSet, Refusal> {
+        let res = self
+            .http
+            .get(self.jwks_url.clone())
+            .send()
+            .await
+            .map_err(|_| Refusal::GoogleUnavailable)?;
+        if !res.status().is_success() {
+            return Err(Refusal::GoogleUnavailable);
+        }
+        res.json::<JwkSet>()
+            .await
+            .map_err(|_| Refusal::GoogleUnavailable)
+    }
+
+    /// Verify `token` for `audience`. When `nonce` is given the token must
+    /// carry exactly that nonce.
+    async fn verify(
+        &self,
+        token: &str,
+        audience: &str,
+        nonce: Option<&str>,
+    ) -> Result<Identity, Refusal> {
+        let header = jsonwebtoken::decode_header(token).map_err(|_| Refusal::MalformedToken)?;
+        if header.alg != Algorithm::RS256 {
+            return Err(Refusal::MalformedToken);
+        }
+        let kid = header.kid.ok_or(Refusal::MalformedToken)?;
+        let key = self.key(&kid).await?;
+
+        let mut validation = Validation::new(Algorithm::RS256);
+        validation.set_audience(&[audience]);
+        validation.set_issuer(&ISSUERS);
+        validation.set_required_spec_claims(&["exp", "aud", "iss", "sub"]);
+        validation.validate_exp = false; // checked below against the app Clock
+        let claims = jsonwebtoken::decode::<Claims>(token, &key, &validation)
+            .map_err(|e| {
+                use jsonwebtoken::errors::ErrorKind::*;
+                match e.kind() {
+                    InvalidAudience | InvalidIssuer | MissingRequiredClaim(_) => {
+                        Refusal::WrongIssuerOrAudience
+                    }
+                    InvalidSignature | InvalidRsaKey(_) | InvalidAlgorithm => Refusal::BadSignature,
+                    _ => Refusal::MalformedToken,
+                }
+            })?
+            .claims;
+
+        if claims.exp + LEEWAY_SECS <= self.clock.now().unix_timestamp() {
+            return Err(Refusal::Expired);
+        }
+        if let Some(expected) = nonce {
+            let got = claims.nonce.as_deref().unwrap_or("");
+            if !bool::from(got.as_bytes().ct_eq(expected.as_bytes())) {
+                return Err(Refusal::NonceMismatch);
+            }
+        }
+        let verified = match &claims.email_verified {
+            Some(serde_json::Value::Bool(b)) => *b,
+            Some(serde_json::Value::String(s)) => s == "true",
+            _ => false,
+        };
+        if !verified {
+            return Err(Refusal::EmailUnverified);
+        }
+        let email = claims
+            .email
+            .filter(|e| !e.is_empty())
+            .ok_or(Refusal::EmailUnverified)?;
+        Ok(Identity {
+            sub: claims.sub,
+            email,
+            name: claims.name,
+        })
+    }
+
+    /// Exchange the authorization code (with the PKCE verifier) for an ID token.
+    async fn exchange_code(&self, code: &str, pkce_verifier: &str) -> Result<String, Refusal> {
+        let res = self
+            .http
+            .post(self.token_url.clone())
+            .form(&[
+                ("grant_type", "authorization_code"),
+                ("code", code),
+                ("redirect_uri", self.redirect_uri.as_str()),
+                ("client_id", self.client_id.as_str()),
+                ("client_secret", self.client_secret.expose_secret()),
+                ("code_verifier", pkce_verifier),
+            ])
+            .send()
+            .await
+            .map_err(|_| Refusal::GoogleUnavailable)?;
+        if res.status().is_server_error() {
+            return Err(Refusal::GoogleUnavailable);
+        }
+        if !res.status().is_success() {
+            return Err(Refusal::ExchangeFailed);
+        }
+        Ok(res
+            .json::<TokenResponse>()
+            .await
+            .map_err(|_| Refusal::ExchangeFailed)?
+            .id_token)
+    }
 }
 
 fn find(set: &Option<JwkSet>, kid: &str) -> Option<jsonwebtoken::jwk::Jwk> {
     set.as_ref()?.find(kid).cloned()
 }
 
-async fn fetch_jwks(state: &AppState) -> Result<JwkSet, Refusal> {
-    let res = state
-        .http
-        .get(state.config.google_jwks_url.clone())
-        .send()
-        .await
-        .map_err(|_| Refusal::GoogleUnavailable)?;
-    if !res.status().is_success() {
-        return Err(Refusal::GoogleUnavailable);
-    }
-    res.json::<JwkSet>()
-        .await
-        .map_err(|_| Refusal::GoogleUnavailable)
-}
-
-/// Verify `token` for one of `audiences`. When `nonce` is given the token must
-/// carry exactly that nonce.
-pub async fn verify_id_token(
-    state: &AppState,
-    token: &str,
-    audiences: &[&str],
-    nonce: Option<&str>,
-) -> Result<Identity, Refusal> {
-    let header = jsonwebtoken::decode_header(token).map_err(|_| Refusal::MalformedToken)?;
-    if header.alg != Algorithm::RS256 {
-        return Err(Refusal::MalformedToken);
-    }
-    let kid = header.kid.ok_or(Refusal::MalformedToken)?;
-    let key = state.jwks.key(state, &kid).await?;
-
-    let mut validation = Validation::new(Algorithm::RS256);
-    validation.set_audience(audiences);
-    validation.set_issuer(&ISSUERS);
-    validation.set_required_spec_claims(&["exp", "aud", "iss", "sub"]);
-    validation.validate_exp = false; // checked below against the app Clock
-    let claims = jsonwebtoken::decode::<Claims>(token, &key, &validation)
-        .map_err(|e| {
-            use jsonwebtoken::errors::ErrorKind::*;
-            match e.kind() {
-                InvalidAudience | InvalidIssuer | MissingRequiredClaim(_) => {
-                    Refusal::WrongIssuerOrAudience
-                }
-                InvalidSignature | InvalidRsaKey(_) | InvalidAlgorithm => Refusal::BadSignature,
-                _ => Refusal::MalformedToken,
-            }
-        })?
-        .claims;
-
-    if claims.exp + LEEWAY_SECS <= state.clock.now().unix_timestamp() {
-        return Err(Refusal::Expired);
-    }
-    if let Some(expected) = nonce {
-        let got = claims.nonce.as_deref().unwrap_or("");
-        if !bool::from(got.as_bytes().ct_eq(expected.as_bytes())) {
-            return Err(Refusal::NonceMismatch);
-        }
-    }
-    let verified = match &claims.email_verified {
-        Some(serde_json::Value::Bool(b)) => *b,
-        Some(serde_json::Value::String(s)) => s == "true",
-        _ => false,
-    };
-    if !verified {
-        return Err(Refusal::EmailUnverified);
-    }
-    let email = claims
-        .email
-        .filter(|e| !e.is_empty())
-        .ok_or(Refusal::EmailUnverified)?;
-    Ok(Identity {
-        sub: claims.sub,
-        email,
-        name: claims.name,
-    })
-}
-
 #[derive(Deserialize)]
 struct TokenResponse {
     id_token: String,
-}
-
-/// Exchange the authorization code (with the PKCE verifier) for an ID token.
-pub async fn exchange_code(
-    state: &AppState,
-    code: &str,
-    pkce_verifier: &str,
-) -> Result<String, Refusal> {
-    use secrecy::ExposeSecret;
-    let redirect_uri = state
-        .config
-        .public_api_url
-        .join("auth/google/callback")
-        .map_err(|_| Refusal::ExchangeFailed)?;
-    let res = state
-        .http
-        .post(state.config.google_token_url.clone())
-        .form(&[
-            ("grant_type", "authorization_code"),
-            ("code", code),
-            ("redirect_uri", redirect_uri.as_str()),
-            ("client_id", state.config.google_client_id.as_str()),
-            (
-                "client_secret",
-                state.config.google_client_secret.expose_secret(),
-            ),
-            ("code_verifier", pkce_verifier),
-        ])
-        .send()
-        .await
-        .map_err(|_| Refusal::GoogleUnavailable)?;
-    if res.status().is_server_error() {
-        return Err(Refusal::GoogleUnavailable);
-    }
-    if !res.status().is_success() {
-        return Err(Refusal::ExchangeFailed);
-    }
-    Ok(res
-        .json::<TokenResponse>()
-        .await
-        .map_err(|_| Refusal::ExchangeFailed)?
-        .id_token)
 }

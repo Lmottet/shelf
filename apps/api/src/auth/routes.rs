@@ -9,18 +9,14 @@ use axum::{
     http::{HeaderMap, header},
     response::{IntoResponse, Redirect, Response},
 };
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
-use time::Duration as TimeDuration;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::{
-    LOGIN_COOKIE, Public, SESSION_COOKIE, cookie_value,
-    google::{self, Refusal},
-    hash_token, random_token, sessions,
+    LOGIN_COOKIE, Public, SESSION_COOKIE, attempts, cookie_value,
+    google::Refusal,
+    sessions,
     sessions::Kind,
     set_cookie,
     signin::{SignInError, sign_in},
@@ -33,8 +29,6 @@ use crate::{
 
 /// Failures of the callback and of the mobile exchange take at least this long.
 const FAILURE_FLOOR: Duration = Duration::from_millis(300);
-const ATTEMPT_TTL_MINUTES: i64 = 10;
-const GOOGLE_AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 /// Web paths a sign-in may return to. Anything else means `/`.
 const RETURN_PATHS: [&str; 5] = ["/", "/library", "/libraries", "/admin", "/settings"];
 
@@ -73,42 +67,10 @@ pub async fn google_start(
         .map(|(_, v)| v);
     let path = return_path(requested.as_deref());
 
-    let cookie_token = random_token();
-    let (oauth_state, nonce, verifier) = (random_token(), random_token(), random_token());
-    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
-    let now = state.clock.now();
-    sqlx::query!(
-        "INSERT INTO login_attempts
-            (id, token_hash, state, nonce, pkce_verifier, redirect_path, created_at, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        Uuid::now_v7(),
-        hash_token(&cookie_token),
-        oauth_state,
-        nonce,
-        verifier,
-        path,
-        now,
-        now + TimeDuration::minutes(ATTEMPT_TTL_MINUTES),
-    )
-    .execute(&state.db)
-    .await?;
-
-    let redirect_uri = state
-        .config
-        .public_api_url
-        .join("auth/google/callback")
-        .map_err(|e| ApiError::Internal(anyhow::anyhow!("redirect uri: {e}")))?;
-    let mut url = url::Url::parse(GOOGLE_AUTH_URL).expect("static URL");
-    url.query_pairs_mut()
-        .append_pair("client_id", &state.config.google_client_id)
-        .append_pair("redirect_uri", redirect_uri.as_str())
-        .append_pair("response_type", "code")
-        .append_pair("scope", "openid email profile")
-        .append_pair("state", &oauth_state)
-        .append_pair("nonce", &nonce)
-        .append_pair("code_challenge", &challenge)
-        .append_pair("code_challenge_method", "S256")
-        .append_pair("prompt", "select_account");
+    let attempt = attempts::begin(&state.db, path, state.clock.now()).await?;
+    let url = state
+        .google
+        .authorize_url(&attempt.state, &attempt.nonce, &attempt.challenge);
 
     let mut res = Redirect::to(url.as_str()).into_response();
     res.headers_mut().append(
@@ -116,41 +78,15 @@ pub async fn google_start(
         set_cookie(
             &state,
             LOGIN_COOKIE,
-            &cookie_token,
+            &attempt.cookie_token,
             "/auth/google",
-            ATTEMPT_TTL_MINUTES * 60,
+            attempts::TTL.whole_seconds(),
         ),
     );
     Ok(res)
 }
 
 // ---- web: callback ----------------------------------------------------------
-
-struct Attempt {
-    state: String,
-    nonce: String,
-    pkce_verifier: String,
-    redirect_path: String,
-}
-
-/// Consume the Login attempt for this cookie (single use, even on failure).
-async fn take_attempt(state: &AppState, headers: &HeaderMap) -> Result<Option<Attempt>, ApiError> {
-    let token = cookie_value(headers, LOGIN_COOKIE).unwrap_or_default();
-    let row = sqlx::query!(
-        "DELETE FROM login_attempts WHERE token_hash = $1 AND expires_at > $2
-         RETURNING state, nonce, pkce_verifier, redirect_path",
-        hash_token(&token),
-        state.clock.now(),
-    )
-    .fetch_optional(&state.db)
-    .await?;
-    Ok(row.map(|r| Attempt {
-        state: r.state,
-        nonce: r.nonce,
-        pkce_verifier: r.pkce_verifier,
-        redirect_path: r.redirect_path,
-    }))
-}
 
 /// Finish the Google sign-in and redirect back to the web app.
 pub async fn google_callback(
@@ -195,7 +131,8 @@ async fn callback_inner(
     headers: &HeaderMap,
     raw: &Option<String>,
 ) -> Result<(String, sessions::NewSession), SignInError> {
-    let attempt = take_attempt(state, headers).await?;
+    let cookie_token = cookie_value(headers, LOGIN_COOKIE).unwrap_or_default();
+    let attempt = attempts::take(&state.db, &cookie_token, state.clock.now()).await?;
     let params = query_pairs(raw);
     let param = |name: &str| {
         params
@@ -212,17 +149,11 @@ async fn callback_inner(
         (None, Some(code)) => code,
         _ => return Err(SignInError::Refused(Refusal::BadRequest)),
     };
-    let id_token = google::exchange_code(state, code, &attempt.pkce_verifier)
+    let identity = state
+        .google
+        .web_identity(code, &attempt.pkce_verifier, &attempt.nonce)
         .await
         .map_err(SignInError::Refused)?;
-    let identity = google::verify_id_token(
-        state,
-        &id_token,
-        &[state.config.google_client_id.as_str()],
-        Some(&attempt.nonce),
-    )
-    .await
-    .map_err(SignInError::Refused)?;
     let session = sign_in(state, &identity, Kind::Web).await?;
     Ok((attempt.redirect_path, session))
 }
@@ -288,14 +219,11 @@ async fn mobile_inner(state: &AppState, body: &[u8]) -> Result<sessions::NewSess
     // Parsed by hand so a malformed body is refused like any other failure.
     let req: MobileSignIn =
         serde_json::from_slice(body).map_err(|_| SignInError::Refused(Refusal::BadRequest))?;
-    let identity = google::verify_id_token(
-        state,
-        &req.id_token,
-        &[state.config.google_mobile_aud.as_str()],
-        req.nonce.as_deref(),
-    )
-    .await
-    .map_err(SignInError::Refused)?;
+    let identity = state
+        .google
+        .mobile_identity(&req.id_token, req.nonce.as_deref())
+        .await
+        .map_err(SignInError::Refused)?;
     sign_in(state, &identity, Kind::Mobile).await
 }
 
