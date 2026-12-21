@@ -49,19 +49,27 @@ pub enum ApiError {
     Internal(anyhow::Error),
 }
 
-/// Unique constraints a User can run into, and what to tell them. Breaking any
-/// other is a bug in our SQL, so it stays a 500.
-const TAKEN: [(&str, &str); 2] = [
-    ("users_display_name_key", "this display name is taken"),
-    ("tags_name_key", "a Tag with this name already exists"),
-];
-
+/// A failed query is a bug in our SQL or an outage: a 500. A constraint a
+/// User can run into is mapped where the statement is written, with
+/// [`taken`].
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> Self {
+        ApiError::Internal(anyhow::Error::new(e).context("database"))
+    }
+}
+
+/// For `.map_err` on a statement that can break the unique `constraint`: a
+/// 409 saying `detail`, and any other failure as usual.
+pub(crate) fn taken(
+    constraint: &'static str,
+    detail: &'static str,
+) -> impl Fn(sqlx::Error) -> ApiError {
+    move |e| {
         let broken = e.as_database_error().and_then(|d| d.constraint());
-        match TAKEN.iter().find(|(name, _)| Some(*name) == broken) {
-            Some((_, detail)) => ApiError::Conflict((*detail).to_string()),
-            None => ApiError::Internal(anyhow::Error::new(e).context("database")),
+        if broken == Some(constraint) {
+            ApiError::Conflict(detail.to_string())
+        } else {
+            e.into()
         }
     }
 }
