@@ -11,7 +11,7 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use futures_util::FutureExt;
+use tracing::Instrument;
 
 use crate::{
     access::policy_of,
@@ -29,8 +29,9 @@ fn is_acceptable_id(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Generate or propagate `x-request-id`, make it available to error bodies
-/// and echo it on the response.
+/// Generate or propagate `x-request-id`, make it available to error bodies,
+/// echo it on the response, and open the request's span: every log line
+/// written while handling it (the access line, a 500's cause) carries it.
 pub async fn request_id(req: Request, next: Next) -> Response {
     let id = req
         .headers()
@@ -39,7 +40,11 @@ pub async fn request_id(req: Request, next: Next) -> Response {
         .filter(|s| is_acceptable_id(s))
         .map(str::to_owned)
         .unwrap_or_else(|| uuid::Uuid::now_v7().to_string());
-    let mut res = REQUEST_ID.scope(id.clone(), next.run(req)).await;
+    let span = tracing::info_span!("request", request_id = %id);
+    let mut res = REQUEST_ID
+        .scope(id.clone(), next.run(req))
+        .instrument(span)
+        .await;
     if let Ok(v) = HeaderValue::from_str(&id) {
         res.headers_mut()
             .insert(HeaderName::from_static(REQUEST_ID_HEADER), v);
@@ -72,35 +77,26 @@ pub async fn log_requests(req: Request, next: Next) -> Response {
     let start = Instant::now();
     let res = next.run(req).await;
     if route != "/healthz" {
-        let request_id = REQUEST_ID.try_with(Clone::clone).unwrap_or_default();
         tracing::info!(
             %method,
             route,
             status = res.status().as_u16(),
             latency_ms = start.elapsed().as_millis() as u64,
-            request_id,
             "request"
         );
     }
     res
 }
 
-/// Map a panic in any inner layer or handler to the generic 500.
-pub async fn catch_panic(req: Request, next: Next) -> Response {
-    match std::panic::AssertUnwindSafe(next.run(req))
-        .catch_unwind()
-        .await
-    {
-        Ok(res) => res,
-        Err(payload) => {
-            let msg = payload
-                .downcast_ref::<&str>()
-                .map(|s| (*s).to_string())
-                .or_else(|| payload.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "non-string panic payload".to_string());
-            ApiError::Internal(anyhow::anyhow!("panic: {msg}")).into_response()
-        }
-    }
+/// For tower-http's `CatchPanicLayer`: a panic in any inner layer or handler
+/// becomes the generic 500, its message logged.
+pub fn panic_response(payload: Box<dyn std::any::Any + Send>) -> Response {
+    let msg = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-string panic payload".to_string());
+    ApiError::Internal(anyhow::anyhow!("panic: {msg}")).into_response()
 }
 
 /// Security headers on every response. `Cache-Control` is only defaulted, so

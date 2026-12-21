@@ -11,6 +11,7 @@ use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tower_http::{
+    catch_panic::CatchPanicLayer,
     cors::{AllowOrigin, CorsLayer},
     limit::RequestBodyLimitLayer,
     timeout::TimeoutLayer,
@@ -100,7 +101,7 @@ pub fn apply_middleware(
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
             limits.timeout,
         ))
-        .layer(from_fn(middleware::catch_panic))
+        .layer(CatchPanicLayer::custom(middleware::panic_response))
         .layer(from_fn(middleware::log_requests))
         .layer(from_fn(middleware::problem_json))
         .layer(from_fn(middleware::request_id))
