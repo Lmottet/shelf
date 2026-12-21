@@ -51,6 +51,7 @@ Until this is done, put any non-empty placeholder in the four Google variables: 
    - **Development** (local builds of `apps/mobile`): package `dev.lmottet.shelf.dev`, with the SHA-1 of the debug keystore that `expo prebuild` writes to `apps/mobile/android/app/debug.keystore` (React Native's public template key, not `~/.android/debug.keystore`). Read it after a prebuild, in PowerShell:
      `& "$env:JAVA_HOME\bin\keytool" -list -v -keystore apps\mobile\android\app\debug.keystore -alias androiddebugkey -storepass android -keypass android`
      (or `./gradlew signingReport` in `apps/mobile/android`). Expected today: `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`. That key is public, which is acceptable for a client that only ever signs in the development build.
+   - **Production** (`dev.lmottet.shelf`, EAS release key): see "Google Cloud: production Android client" below.
 
 No iOS client: the app is Android only for now.
 
