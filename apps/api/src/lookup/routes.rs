@@ -14,6 +14,7 @@ use crate::{
 };
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct LookupRequest {
     /// An ISBN-13 (978/979) or ISBN-10; hyphens and spaces are ignored.
     isbn: String,

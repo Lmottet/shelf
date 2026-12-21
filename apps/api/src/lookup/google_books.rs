@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use secrecy::ExposeSecret;
+use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use url::Url;
 
@@ -16,7 +16,7 @@ use crate::{
 #[derive(Debug)]
 pub struct GoogleBooks {
     base: Url,
-    key: String,
+    key: SecretString,
     http: Outbound,
 }
 
@@ -70,7 +70,7 @@ impl GoogleBooks {
                 config.provider_timeout,
                 config.provider_min_interval,
             ),
-            key: config.google_books_api_key.expose_secret().to_string(),
+            key: config.google_books_api_key.clone(),
             base,
         }
     }
@@ -84,7 +84,7 @@ impl GoogleBooks {
         url.query_pairs_mut()
             .append_pair("q", &format!("isbn:{isbn13}"))
             .append_pair("maxResults", "5")
-            .append_pair("key", &self.key);
+            .append_pair("key", self.key.expose_secret());
         match self.http.get_json_cached::<Volumes>(url).await {
             Answer::Known((volumes, max_age)) => {
                 let found = volumes

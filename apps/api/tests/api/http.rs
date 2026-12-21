@@ -121,8 +121,8 @@ async fn slow_requests_time_out_as_problem_json() {
         ..Limits::default()
     };
     let res = get(app_with_test_routes(limits), "/slow").await;
-    assert_eq!(res.status(), 408);
-    assert_problem(&json_body(res).await, 408, "timeout");
+    assert_eq!(res.status(), 503);
+    assert_problem(&json_body(res).await, 503, "timeout");
 }
 
 #[tokio::test]
@@ -159,7 +159,7 @@ async fn time_spent_queueing_counts_against_the_timeout() {
         start.elapsed()
     );
     assert!(all.iter().any(|r| r.status() == 200));
-    assert!(all.iter().any(|r| r.status() == 408));
+    assert!(all.iter().any(|r| r.status() == 503));
 }
 
 #[tokio::test]

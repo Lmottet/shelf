@@ -54,6 +54,7 @@ pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateMe {
     /// 1 to 40 characters, unique case-insensitively among Users.
     display_name: String,

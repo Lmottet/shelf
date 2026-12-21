@@ -305,8 +305,9 @@ export const getCreateManualUrl = () => {
 }
 
 /**
- * For ebooks, audiobooks and books no provider knows. Only you can see and
- * use it. A given ISBN-13 is stored on the manual Edition only and never
+ * For ebooks, audiobooks and books no provider knows. Only you can find and
+ * add it; other Users see it only inside your Library when that is visible,
+ * and never its ISBN. A given ISBN-13 is stored on the manual Edition only and never
  * blocks anyone else's lookup of that ISBN.
  * @summary Create a manual Edition.
  */

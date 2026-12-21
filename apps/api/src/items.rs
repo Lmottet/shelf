@@ -150,7 +150,7 @@ pub async fn view_items(
         .map(|r| {
             Ok(LibraryItemView {
                 id: r.id,
-                edition: take_edition(&mut editions, r.edition_id)?,
+                edition: take_edition(&mut editions, r.edition_id)?.for_viewer(),
                 ownership: r.ownership,
                 reading_status: r.reading_status,
                 rating: r.rating,
@@ -229,6 +229,7 @@ pub(crate) async fn own_item(
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AddItem {
     /// A shared Edition, or one of your own manual Editions.
     edition_id: Uuid,
@@ -306,6 +307,7 @@ pub async fn list_own(
 /// A change to one of your items. Absent fields stay; `null` clears the
 /// rating or the notes.
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateItem {
     /// Move between Wishlist and owned. Not nullable.
     #[serde(default, deserialize_with = "present")]

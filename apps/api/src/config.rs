@@ -14,7 +14,7 @@ pub enum LogFormat {
     Pretty,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
     pub database_url: SecretString,
     pub public_api_url: Url,
@@ -39,6 +39,44 @@ pub struct Config {
     pub port: u16,
     pub log_format: LogFormat,
     pub git_sha: String,
+}
+
+/// Written by hand so a `{:?}` of the config (or of `AppState`) never prints
+/// an email address: secrets are `SecretString` already, but the contact and
+/// Admin emails are PII.
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("database_url", &self.database_url)
+            .field("public_api_url", &self.public_api_url.as_str())
+            .field("web_origin", &self.web_origin.as_str())
+            .field("google_client_id", &self.google_client_id)
+            .field("google_client_secret", &self.google_client_secret)
+            .field("google_mobile_aud", &self.google_mobile_aud)
+            .field("google_books_api_key", &self.google_books_api_key)
+            .field("open_library_contact_email", &"[redacted]")
+            .field(
+                "admin_emails",
+                &format_args!("[{} redacted]", self.admin_emails.len()),
+            )
+            .field(
+                "open_library_base_url",
+                &self.open_library_base_url.as_str(),
+            )
+            .field(
+                "google_books_base_url",
+                &self.google_books_base_url.as_str(),
+            )
+            .field("google_jwks_url", &self.google_jwks_url.as_str())
+            .field("google_token_url", &self.google_token_url.as_str())
+            .field("isbn_lookup_deadline", &self.isbn_lookup_deadline)
+            .field("provider_timeout", &self.provider_timeout)
+            .field("provider_min_interval", &self.provider_min_interval)
+            .field("port", &self.port)
+            .field("log_format", &self.log_format)
+            .field("git_sha", &self.git_sha)
+            .finish()
+    }
 }
 
 /// Every problem found, one entry per variable.
@@ -295,6 +333,14 @@ mod tests {
         assert_eq!(c.admin_emails, ["a@example.com", "b@example.com"]);
         assert_eq!(c.open_library_base_url.as_str(), "https://openlibrary.org/");
         assert_eq!(c.google_client_secret.expose_secret(), "s3cr3t-value");
+    }
+
+    #[test]
+    fn debug_output_holds_no_secret_and_no_email() {
+        let printed = format!("{:?}", load(&valid()).unwrap());
+        for leak in ["hunter2", "s3cr3t-value", "books-key", "example.com"] {
+            assert!(!printed.contains(leak), "{leak} leaked: {printed}");
+        }
     }
 
     #[test]

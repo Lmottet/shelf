@@ -137,6 +137,17 @@ async fn the_item_endpoints_require_login(pool: PgPool) {
 // ---- PATCH /me/library/items/{id} --------------------------------------------
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_misspelled_field_is_refused_not_ignored(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let a = shared_edition(&pool, "9780140328721", "Book").await;
+    let item = add_ok(&u, &u.ann, a, "owned").await;
+    let (status, body) = patch(&u, Some(&u.ann), &item, json!({ "ratting": 4 })).await;
+    assert_eq!(status, 422, "{body}");
+    let (_, got) = patch(&u, Some(&u.ann), &item, json!({})).await;
+    assert_eq!(got["rating"], json!(null), "nothing changed");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_moves_wishlist_to_owned_rates_and_takes_notes(pool: PgPool) {
     let u = users(pool.clone()).await;
     let a = shared_edition(&pool, "9780140328721", "Book").await;

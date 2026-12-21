@@ -104,7 +104,7 @@ pub(crate) fn problem_response(
 }
 
 /// Generic problem for a bare status produced outside our handlers
-/// (router 404/405, body-limit 413, timeout 408, ...).
+/// (router 404/405, body-limit 413, timeout 503, ...).
 pub(crate) fn problem_for_status(status: StatusCode) -> Response {
     let (code, detail) = match status {
         StatusCode::NOT_FOUND => ("not_found", "The requested resource was not found."),
@@ -112,7 +112,7 @@ pub(crate) fn problem_for_status(status: StatusCode) -> Response {
             "method_not_allowed",
             "This method is not allowed for the resource.",
         ),
-        StatusCode::REQUEST_TIMEOUT => ("timeout", "The request took too long to complete."),
+        StatusCode::SERVICE_UNAVAILABLE => ("timeout", "The request took too long to complete."),
         StatusCode::PAYLOAD_TOO_LARGE => ("payload_too_large", "The request body is too large."),
         StatusCode::TOO_MANY_REQUESTS => ("rate_limited", "Too many requests."),
         s if s.is_server_error() => ("internal", "An internal error occurred."),

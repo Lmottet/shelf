@@ -234,7 +234,7 @@
           "editions"
         ],
         "summary": "Create a manual Edition.",
-        "description": "For ebooks, audiobooks and books no provider knows. Only you can see and\nuse it. A given ISBN-13 is stored on the manual Edition only and never\nblocks anyone else's lookup of that ISBN.",
+        "description": "For ebooks, audiobooks and books no provider knows. Only you can find and\nadd it; other Users see it only inside your Library when that is visible,\nand never its ISBN. A given ISBN-13 is stored on the manual Edition only and never\nblocks anyone else's lookup of that ISBN.",
         "operationId": "create_manual",
         "requestBody": {
           "content": {
@@ -700,7 +700,7 @@
             }
           },
           "403": {
-            "description": "A cookie-authenticated call without the web Origin",
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3677,7 +3677,8 @@
             ],
             "description": "Replaces the suggested name."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "AddItem": {
         "type": "object",
@@ -3694,7 +3695,8 @@
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "CandidateView": {
         "type": "object",
@@ -3810,7 +3812,8 @@
             ],
             "description": "Cannot be cleared: an explicit null is a 422."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "CreateManualEdition": {
         "type": "object",
@@ -3859,7 +3862,8 @@
           "title": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "Edition": {
         "type": "object",
@@ -3906,14 +3910,14 @@
           },
           "is_manual": {
             "type": "boolean",
-            "description": "True when only its creator can see it."
+            "description": "Created by one User. Others never find or add it; they only see it\ninside that User's visible Library, without its ISBN."
           },
           "isbn13": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The ISBN-13: the shared one, or a manual Edition's own."
+            "description": "The ISBN-13: the shared one, or a manual Edition's own (shown to its\ncreator only; null in another User's view of a Library)."
           },
           "language": {
             "type": [
@@ -4132,7 +4136,8 @@
             "type": "string",
             "description": "An ISBN-13 (978/979) or ISBN-10; hyphens and spaces are ignored."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "LookupResult": {
         "oneOf": [
@@ -4280,7 +4285,8 @@
             ],
             "description": "The nonce the app asked Google to embed; when sent, the token must carry exactly it."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "NewInvitation": {
         "type": "object",
@@ -4291,7 +4297,8 @@
           "email": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "NewReading": {
         "type": "object",
@@ -4323,7 +4330,8 @@
             "format": "date",
             "description": "`YYYY-MM-DD`."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "NewSuggestion": {
         "type": "object",
@@ -4342,7 +4350,8 @@
             ],
             "description": "Optional context for the Admin, up to 1000 characters."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "NewTag": {
         "type": "object",
@@ -4363,7 +4372,8 @@
             "type": "string",
             "description": "Unique ignoring case, up to 50 characters."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "Outcome": {
         "type": "string",
@@ -4698,7 +4708,8 @@
             "format": "int32",
             "description": "1 to 5, or null to clear."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "UpdateLibrary": {
         "type": "object",
@@ -4709,7 +4720,8 @@
           "visibility": {
             "$ref": "#/components/schemas/Visibility"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "UpdateMe": {
         "type": "object",
@@ -4721,7 +4733,8 @@
             "type": "string",
             "description": "1 to 40 characters, unique case-insensitively among Users."
           }
-        }
+        },
+        "additionalProperties": false
       },
       "UpdateReading": {
         "type": "object",
@@ -4752,7 +4765,8 @@
             ],
             "format": "date"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "UpdateTag": {
         "type": "object",
@@ -4776,7 +4790,8 @@
               "null"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "Visibility": {
         "type": "string",
