@@ -249,9 +249,8 @@ pub async fn apply_tag(
         "INSERT INTO item_tags (library_item_id, tag_id)
          SELECT i.id, t.id
          FROM library_items i
-         JOIN libraries l ON l.id = i.library_id AND l.user_id = $3
          JOIN tags t ON t.id = $2
-         WHERE i.id = $1
+         WHERE i.id = $1 AND i.user_id = $3
          ON CONFLICT (library_item_id, tag_id) DO UPDATE SET tag_id = EXCLUDED.tag_id",
         item.get(),
         tag.get(),
@@ -287,9 +286,9 @@ pub async fn detach_tag(
     Path((item, tag)): Path<(LibraryItemId, TagId)>,
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!(
-        "DELETE FROM item_tags it USING library_items i, libraries l
+        "DELETE FROM item_tags it USING library_items i
          WHERE it.library_item_id = $1 AND it.tag_id = $2
-           AND i.id = it.library_item_id AND l.id = i.library_id AND l.user_id = $3",
+           AND i.id = it.library_item_id AND i.user_id = $3",
         item.get(),
         tag.get(),
         user.id.get(),

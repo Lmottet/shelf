@@ -242,3 +242,106 @@ async fn a_user_removes_an_item_and_may_add_it_again(pool: PgPool) {
         .unwrap();
     assert_eq!(n, 1);
 }
+
+// ---- The owner on the row (migration library_items_owner) --------------------
+
+/// Seed a User, their Library and a shared Edition with plain SQL, as any
+/// release would. Returns (user, library, edition).
+async fn seed_owner(pool: &PgPool, n: u8) -> (uuid::Uuid, uuid::Uuid, uuid::Uuid) {
+    let (user, library, edition) = (
+        uuid::Uuid::now_v7(),
+        uuid::Uuid::now_v7(),
+        uuid::Uuid::now_v7(),
+    );
+    sqlx::query(
+        "INSERT INTO users (id, email, google_sub, role, created_at)
+         VALUES ($1, $2, $3, 'member', now())",
+    )
+    .bind(user)
+    .bind(format!("owner{n}@example.com"))
+    .bind(format!("sub-owner-{n}"))
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO libraries (id, user_id, visibility, created_at)
+         VALUES ($1, $2, 'private', now())",
+    )
+    .bind(library)
+    .bind(user)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO editions (id, title, source, created_at, updated_at) VALUES ($1, 'T', 'open_library', now(), now())")
+        .bind(edition)
+        .execute(pool)
+        .await
+        .unwrap();
+    (user, library, edition)
+}
+
+/// An INSERT as the previous release writes it: no user_id.
+async fn insert_item_without_owner(
+    pool: &PgPool,
+    library: uuid::Uuid,
+    edition: uuid::Uuid,
+) -> uuid::Uuid {
+    let id = uuid::Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO library_items (id, library_id, edition_id, ownership, created_at, updated_at)
+         VALUES ($1, $2, $3, 'owned', now(), now())",
+    )
+    .bind(id)
+    .bind(library)
+    .bind(edition)
+    .execute(pool)
+    .await
+    .unwrap();
+    id
+}
+
+async fn owner_of(pool: &PgPool, item: uuid::Uuid) -> Option<uuid::Uuid> {
+    sqlx::query_scalar("SELECT user_id FROM library_items WHERE id = $1")
+        .bind(item)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_migration_gives_existing_items_their_owner(pool: PgPool) {
+    migrations::before(&pool, "library_items_owner").await;
+    let (user, library, edition) = seed_owner(&pool, 1).await;
+    let item = insert_item_without_owner(&pool, library, edition).await;
+    migrations::rest(&pool).await;
+    assert_eq!(owner_of(&pool, item).await, Some(user));
+}
+
+/// While the previous release still runs, its INSERTs (without user_id) get
+/// the owner filled in.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_item_inserted_by_the_previous_release_gets_its_owner(pool: PgPool) {
+    let (user, library, edition) = seed_owner(&pool, 1).await;
+    let item = insert_item_without_owner(&pool, library, edition).await;
+    assert_eq!(owner_of(&pool, item).await, Some(user));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_item_cannot_name_an_owner_other_than_its_librarys(pool: PgPool) {
+    let (_, library, edition) = seed_owner(&pool, 1).await;
+    let (stranger, _, _) = seed_owner(&pool, 2).await;
+    let err = sqlx::query(
+        "INSERT INTO library_items
+             (id, library_id, user_id, edition_id, ownership, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'owned', now(), now())",
+    )
+    .bind(uuid::Uuid::now_v7())
+    .bind(library)
+    .bind(stranger)
+    .bind(edition)
+    .execute(&pool)
+    .await
+    .unwrap_err();
+    let code = err.as_database_error().and_then(|e| e.code()).unwrap();
+    assert_eq!(code, "23503", "expected a foreign key violation, got {err}");
+}

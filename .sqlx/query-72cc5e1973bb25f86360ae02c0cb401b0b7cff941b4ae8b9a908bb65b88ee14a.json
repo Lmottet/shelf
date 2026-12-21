@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM readings r USING library_items i\n         WHERE r.id = $1 AND r.library_item_id = $2\n           AND i.id = r.library_item_id AND i.user_id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "72cc5e1973bb25f86360ae02c0cb401b0b7cff941b4ae8b9a908bb65b88ee14a"
+}

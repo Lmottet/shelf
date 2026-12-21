@@ -170,8 +170,7 @@ pub(crate) async fn require_own_item(
     item: LibraryItemId,
 ) -> Result<(), ApiError> {
     sqlx::query_scalar!(
-        "SELECT i.id FROM library_items i JOIN libraries l ON l.id = i.library_id
-         WHERE i.id = $1 AND l.user_id = $2",
+        "SELECT id FROM library_items WHERE id = $1 AND user_id = $2",
         item.get(),
         user.get(),
     )
@@ -191,9 +190,8 @@ async fn own_items(
         r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
                   i.notes, i.created_at, s.status AS "reading_status!: ReadingStatus"
            FROM library_items i
-           JOIN libraries l ON l.id = i.library_id
            JOIN library_item_reading_status s ON s.library_item_id = i.id
-           WHERE l.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
+           WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
            ORDER BY i.created_at, i.id"#,
         user.get(),
         item.map(LibraryItemId::get),
@@ -266,8 +264,9 @@ pub async fn add(
     let id = LibraryItemId::new();
     let now = state.clock.now();
     let inserted = sqlx::query!(
-        "INSERT INTO library_items (id, library_id, edition_id, ownership, created_at, updated_at)
-         SELECT $1, l.id, $3, $4, $5, $5 FROM libraries l WHERE l.user_id = $2
+        "INSERT INTO library_items
+             (id, library_id, user_id, edition_id, ownership, created_at, updated_at)
+         SELECT $1, l.id, l.user_id, $3, $4, $5, $5 FROM libraries l WHERE l.user_id = $2
          ON CONFLICT (library_id, edition_id) DO NOTHING",
         id.get(),
         user.id.get(),
@@ -375,8 +374,7 @@ pub async fn update(
              rating = CASE WHEN $4 THEN $5 ELSE rating END,
              notes = CASE WHEN $6 THEN $7 ELSE notes END,
              updated_at = $8
-         FROM libraries l
-         WHERE i.id = $1 AND l.id = i.library_id AND l.user_id = $2",
+         WHERE i.id = $1 AND i.user_id = $2",
         id.get(),
         user.id.get(),
         ownership as Option<Ownership>,
@@ -413,8 +411,7 @@ pub async fn remove(
     Path(id): Path<LibraryItemId>,
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!(
-        "DELETE FROM library_items i USING libraries l
-         WHERE i.id = $1 AND l.id = i.library_id AND l.user_id = $2",
+        "DELETE FROM library_items WHERE id = $1 AND user_id = $2",
         id.get(),
         user.id.get(),
     )
