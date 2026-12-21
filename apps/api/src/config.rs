@@ -8,6 +8,8 @@ use std::{fmt, time::Duration};
 use secrecy::SecretString;
 use url::Url;
 
+use crate::email::Email;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogFormat {
     Json,
@@ -24,7 +26,7 @@ pub struct Config {
     pub google_mobile_aud: String,
     pub google_books_api_key: SecretString,
     pub open_library_contact_email: String,
-    pub admin_emails: Vec<String>,
+    pub admin_emails: Vec<Email>,
     pub open_library_base_url: Url,
     pub google_books_base_url: Url,
     pub google_jwks_url: Url,
@@ -172,15 +174,6 @@ fn placeholder_url() -> Url {
     Url::parse("http://invalid.invalid").expect("static URL")
 }
 
-fn looks_like_email(s: &str) -> bool {
-    match s.split_once('@') {
-        Some((local, domain)) => {
-            !local.is_empty() && domain.contains('.') && !s.contains(char::is_whitespace)
-        }
-        None => false,
-    }
-}
-
 impl Config {
     /// Build from the process environment.
     pub fn from_env() -> Result<Self, ConfigError> {
@@ -206,20 +199,22 @@ impl Config {
         let google_mobile_aud = r.required("GOOGLE_MOBILE_AUD");
         let google_books_api_key = r.required("GOOGLE_BOOKS_API_KEY");
         let open_library_contact_email = r.required("OPEN_LIBRARY_CONTACT_EMAIL");
-        if !open_library_contact_email.is_empty() && !looks_like_email(&open_library_contact_email)
+        if !open_library_contact_email.is_empty()
+            && Email::parse(&open_library_contact_email).is_none()
         {
             r.problems
                 .push("OPEN_LIBRARY_CONTACT_EMAIL must be an email address".into());
         }
 
         let admin_raw = r.required("ADMIN_EMAILS");
-        let admin_emails: Vec<String> = admin_raw
+        let parsed: Vec<Option<Email>> = admin_raw
             .split(',')
-            .map(|e| e.trim().to_lowercase())
-            .filter(|e| !e.is_empty())
+            .filter(|e| !e.trim().is_empty())
+            .map(Email::parse)
             .collect();
+        let admin_emails: Vec<Email> = parsed.iter().flatten().cloned().collect();
         if !admin_raw.is_empty() {
-            if admin_emails.iter().any(|e| !looks_like_email(e)) {
+            if parsed.iter().any(Option::is_none) {
                 r.problems
                     .push("ADMIN_EMAILS must be a comma-separated list of email addresses".into());
             } else if admin_emails.len() > 2 {
@@ -330,7 +325,8 @@ mod tests {
         assert_eq!(c.port, 8080);
         assert_eq!(c.log_format, LogFormat::Json);
         assert_eq!(c.git_sha, "dev");
-        assert_eq!(c.admin_emails, ["a@example.com", "b@example.com"]);
+        let admins: Vec<&str> = c.admin_emails.iter().map(Email::as_str).collect();
+        assert_eq!(admins, ["a@example.com", "b@example.com"]);
         assert_eq!(c.open_library_base_url.as_str(), "https://openlibrary.org/");
         assert_eq!(c.google_client_secret.expose_secret(), "s3cr3t-value");
     }

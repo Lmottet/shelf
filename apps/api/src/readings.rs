@@ -21,6 +21,7 @@ use crate::{
     editions::present,
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::{LibraryItemId, ReadingId},
     items::require_own_item,
     state::AppState,
 };
@@ -153,7 +154,7 @@ pub struct NewReading {
 pub async fn create_reading(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(item): Path<Uuid>,
+    Path(item): Path<LibraryItemId>,
     Json(input): Json<NewReading>,
 ) -> Result<(StatusCode, Json<Reading>), ApiError> {
     let outcome = settle(input.started_on, input.finished_on, input.outcome)?;
@@ -166,8 +167,8 @@ pub async fn create_reading(
          RETURNING",
         "",
         Uuid::now_v7(),
-        item,
-        user.id,
+        item.get(),
+        user.id.get(),
         input.started_on as Option<Day>,
         input.finished_on as Option<Day>,
         outcome as Option<Outcome>,
@@ -196,7 +197,7 @@ pub async fn create_reading(
 pub async fn list_readings(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(item): Path<Uuid>,
+    Path(item): Path<LibraryItemId>,
 ) -> Result<Json<Vec<Reading>>, ApiError> {
     require_own_item(&state.db, user.id, item).await?;
     let readings = reading_query!(
@@ -204,7 +205,7 @@ pub async fn list_readings(
         "FROM readings r WHERE r.library_item_id = $1
          ORDER BY COALESCE(r.started_on, r.finished_on) DESC NULLS FIRST,
                   r.created_at DESC, r.id DESC",
-        item
+        item.get()
     )
     .fetch_all(&state.db)
     .await?;
@@ -250,7 +251,7 @@ pub struct UpdateReading {
 pub async fn update_reading(
     user: AuthUser,
     State(state): State<AppState>,
-    Path((item, reading)): Path<(Uuid, Uuid)>,
+    Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
     Json(input): Json<UpdateReading>,
 ) -> Result<Json<Reading>, ApiError> {
     // Locked until the write below, so a simultaneous edit merges with this
@@ -263,9 +264,9 @@ pub async fn update_reading(
          JOIN libraries l ON l.id = i.library_id
          WHERE r.id = $1 AND i.id = $2 AND l.user_id = $3
          FOR UPDATE OF r",
-        reading,
-        item,
-        user.id
+        reading.get(),
+        item.get(),
+        user.id.get()
     )
     .fetch_optional(&mut *tx)
     .await?
@@ -284,7 +285,7 @@ pub async fn update_reading(
          WHERE r.id = $1
          RETURNING",
         "",
-        reading,
+        reading.get(),
         started as Option<Day>,
         finished as Option<Day>,
         outcome as Option<Outcome>,
@@ -316,15 +317,15 @@ pub async fn update_reading(
 pub async fn remove_reading(
     user: AuthUser,
     State(state): State<AppState>,
-    Path((item, reading)): Path<(Uuid, Uuid)>,
+    Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!(
         "DELETE FROM readings r USING library_items i, libraries l
          WHERE r.id = $1 AND r.library_item_id = $2
            AND i.id = r.library_item_id AND l.id = i.library_id AND l.user_id = $3",
-        reading,
-        item,
-        user.id,
+        reading.get(),
+        item.get(),
+        user.id.get(),
     )
     .execute(&state.db)
     .await?;

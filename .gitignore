@@ -27,3 +27,6 @@ rustc-ice-*.txt
 .env
 node_modules
 .scratch/
+
+# Agent worktrees created inside the repo
+.claude/worktrees/

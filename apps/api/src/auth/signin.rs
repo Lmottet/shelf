@@ -9,7 +9,9 @@ use super::{
     sessions::{self, Kind, NewSession},
 };
 use crate::{
+    email::Email,
     error::ApiError,
+    ids::UserId,
     invitations,
     state::AppState,
     users::{self, NewUser},
@@ -59,11 +61,14 @@ pub async fn sign_in(
 /// someone else) ends in the same refusal after the same work. When nothing
 /// was created, a concurrent first login of this same identity may have won
 /// the race, so the `sub` is looked up once more before refusing.
-async fn join(state: &AppState, identity: &Identity) -> Result<uuid::Uuid, SignInError> {
-    let email = identity.email.trim().to_lowercase();
+async fn join(state: &AppState, identity: &Identity) -> Result<UserId, SignInError> {
+    // Google verified it; one that does not even parse cannot match anything.
+    let Some(email) = Email::parse(&identity.email) else {
+        return Err(SignInError::Refused(Refusal::NotInvited));
+    };
     let is_admin = state.config.admin_emails.contains(&email);
     let new = NewUser {
-        email: &email,
+        email: email.as_str(),
         google_sub: &identity.sub,
         google_name: identity.name.as_deref(),
         role: if is_admin { Role::Admin } else { Role::Member },

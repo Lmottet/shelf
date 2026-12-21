@@ -1,0 +1,59 @@
+//! Typed ids, so a User's id cannot be passed where a Library Item's is
+//! expected. On the wire and in SQL every id is a plain UUID v7: response
+//! types keep `Uuid` fields, and queries bind `id.get()`.
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+macro_rules! id {
+    ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {$(
+        $(#[$doc])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+        #[serde(transparent)]
+        pub struct $name(Uuid);
+
+        impl $name {
+            /// A fresh UUID v7 id.
+            pub fn new() -> Self {
+                Self(Uuid::now_v7())
+            }
+
+            pub fn get(self) -> Uuid {
+                self.0
+            }
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
+
+        impl From<Uuid> for $name {
+            fn from(id: Uuid) -> Self {
+                Self(id)
+            }
+        }
+
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.0.fmt(f)
+            }
+        }
+    )+};
+}
+
+id! {
+    /// A User.
+    UserId,
+    /// A Library.
+    LibraryId,
+    /// A Library Item.
+    LibraryItemId,
+    /// An Edition, shared or manual.
+    EditionId,
+    /// A Reading.
+    ReadingId,
+    /// A Tag.
+    TagId,
+}
