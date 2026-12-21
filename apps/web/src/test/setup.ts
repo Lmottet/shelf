@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
+import { resetUnauthorizedHandler } from '@/lib/api';
+
 import { server } from './server';
 
 // A request no handler answers fails the test: every API call a screen makes must be declared.
@@ -18,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  resetUnauthorizedHandler();
   localStorage.clear();
   sessionStorage.clear();
 });

@@ -15,7 +15,8 @@ configure({
 
 type UnauthorizedHandler = (error: ApiError) => void;
 // Until the app sets one, a 401 is only the thrown ApiError.
-const unauthorized: { handler: UnauthorizedHandler } = { handler: () => undefined };
+const noHandler: UnauthorizedHandler = () => undefined;
+const unauthorized: { handler: UnauthorizedHandler } = { handler: noHandler };
 
 /**
  * Sets what a 401 from any call does (the app sends the User to /login). Returns a function that
@@ -27,6 +28,11 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): () => void
   return () => {
     unauthorized.handler = previous;
   };
+}
+
+/** Forgets the handler, e.g. between tests (src/test/setup.ts). */
+export function resetUnauthorizedHandler(): void {
+  unauthorized.handler = noHandler;
 }
 
 /**

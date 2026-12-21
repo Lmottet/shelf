@@ -40,12 +40,11 @@ describe('the configured API client', () => {
 
   it('reports a 401 to the unauthorized handler', async () => {
     const onUnauthorized = vi.fn();
-    const restore = setUnauthorizedHandler(onUnauthorized);
+    setUnauthorizedHandler(onUnauthorized);
     server.use(meHandler(aProblem(401, 'unauthenticated')));
 
     await expect(unwrap(me())).rejects.toMatchObject({ status: 401, code: 'unauthenticated' });
     expect(onUnauthorized).toHaveBeenCalledOnce();
-    restore();
   });
 
   it('turns no response into a network ApiError', async () => {
