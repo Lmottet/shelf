@@ -36,3 +36,6 @@ credentials/
 
 # Agent worktrees created inside the repo
 .claude/worktrees/
+
+# Browser-automation screenshots and snapshots
+.playwright-mcp/

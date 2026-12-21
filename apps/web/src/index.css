@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+/* Self-hosted variable faces (latin covers French: accents, œ, guillemets). No font CDN. */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/playfair-display';
+@import '@fontsource-variable/playfair-display/wght-italic.css';
 /* The tokens shared with mobile: plain CSS variables in :root and :root:where(.dark), inside @layer theme. */
 @import '@shelf/shared/tokens.css';
 
@@ -16,17 +20,33 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-highlight-soft-foreground: var(--highlight-soft-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-shelf: var(--shelf);
+  --color-shelf-edge: var(--shelf-edge);
+  --color-cover-ink: var(--cover-ink);
+  --color-cover-1: var(--cover-1);
+  --color-cover-2: var(--cover-2);
+  --color-cover-3: var(--cover-3);
+  --color-cover-4: var(--cover-4);
+  --color-cover-5: var(--cover-5);
+  --color-cover-6: var(--cover-6);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -34,11 +54,69 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Web faces. Mobile names its own (per-weight families), see apps/mobile/src/global.css. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Playfair Display Variable', Georgia, serif;
+
+  /* Shadows are warm (ink, never black) and always offset downward: light falls from above. */
+  --shadow-xs: 0 1px 2px rgb(44 34 30 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(44 34 30 / 0.06), 0 2px 6px -2px rgb(44 34 30 / 0.08);
+  --shadow-md: 0 2px 4px rgb(44 34 30 / 0.06), 0 8px 20px -6px rgb(44 34 30 / 0.14);
+  --shadow-lg: 0 4px 8px rgb(44 34 30 / 0.08), 0 24px 48px -12px rgb(44 34 30 / 0.24);
+  /* A book standing on a shelf: cast left and down, with a light on the spine. */
+  --shadow-cover:
+    -4px 6px 14px rgb(44 34 30 / 0.22), -1px 2px 3px rgb(44 34 30 / 0.14), inset 3px 0 6px rgb(255 255 255 / 0.16), inset -2px 0 4px rgb(0 0 0 / 0.12);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  html {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    color-scheme: light;
+    scrollbar-color: var(--input) transparent;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   body {
     @apply bg-background text-foreground;
+    caret-color: var(--primary);
   }
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+    color: var(--foreground);
+  }
+  /* Playfair carries page headings and book titles only (add `font-serif` to a section h2 or a
+     book title); UI text, dialog titles included, stays in Inter. */
+  h1 {
+    @apply font-serif;
+    text-wrap: balance;
+  }
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+  /* Counts, page numbers, ISBNs: figures that line up. */
+  .tabular,
+  table,
+  [data-slot='badge'] {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* A sheet of paper: a faint dot grid, the mockup's texture, for full-page grounds only. */
+@utility bg-paper {
+  background-color: var(--background);
+  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 4%, transparent) 1px, transparent 0);
+  background-size: 22px 22px;
 }

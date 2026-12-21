@@ -19,7 +19,10 @@ export function AppHeader() {
   return (
     <header className='border-b'>
       <div className='mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4 sm:px-6'>
-        <Link to='/' className='focus-visible:ring-ring/50 shrink-0 rounded-sm text-lg font-semibold outline-none focus-visible:ring-[3px]'>
+        <Link
+          to='/'
+          className='focus-visible:ring-ring focus-visible:ring-offset-background shrink-0 rounded-sm font-serif text-xl font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
+        >
           {t('appName')}
         </Link>
         <nav aria-label={t('frame.navigation')} className='ml-auto flex min-w-0 items-center gap-1'>
