@@ -19,6 +19,14 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # packages/shared keeps `typescript` on 6.0.x on purpose: it is the version Expo supports
+    # and the one typescript-eslint can load (its TS 7 is `@typescript/native`). TS majors are
+    # bumped by hand everywhere.
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=6.1.0 <7.0.0"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]

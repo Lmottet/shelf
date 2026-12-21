@@ -1,0 +1,21 @@
+# lockfiles
+pnpm-lock.yaml
+**/package-lock.json
+
+# generated
+openapi.json
+packages/contract/src/generated
+**/routeTree.gen.ts
+.sqlx
+
+# build outputs
+target
+**/dist
+**/out
+
+# TanStack cache
+**/.tanstack
+
+# IDE
+**/.vscode
+**/.idea
