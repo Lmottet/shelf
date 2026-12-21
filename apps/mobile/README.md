@@ -60,8 +60,27 @@ cd apps/mobile/android
 ./gradlew app:assembleDebug   # APK in app/build/outputs/apk/debug/
 ```
 
-If Gradle or CMake fail with path-length errors, build from a short drive letter:
-`subst S: <repo root>`, then build from `S:\apps\mobile`.
+### Native builds need a newer ninja (Windows)
+
+The SDK's CMake 3.22.1 ships ninja 1.10.2, which cannot handle paths over 260 characters, even
+with Windows long paths enabled. With pnpm, the C++ object paths of `react-native-screens` and
+`react-native-worklets` contain their `node_modules\.pnpm\<package>@<version>_<hash>` folder twice
+and pass 260 from any checkout root. The build then fails with `ninja: error: manifest
+'build.ninja' still dirty after 100 tries` or `ninja: error: mkdir(...): No such file or
+directory`. A shorter path or a `subst` drive does not fix it: pnpm's links resolve to the real
+path.
+
+What works: a copy of that CMake with a newer `ninja.exe` (1.13.2 verified), pointed at from
+`android/local.properties`:
+
+1. Copy `%LOCALAPPDATA%\Android\Sdk\cmake\3.22.1` to a folder of your own, for example
+   `%LOCALAPPDATA%\shelf-cmake`.
+2. Download `ninja-win.zip` from the ninja-build/ninja GitHub releases, and replace `bin\ninja.exe`
+   in the copy with the one from the zip.
+3. Add `cmake.dir=C\:/Users/<you>/AppData/Local/shelf-cmake` to `apps/mobile/android/local.properties`.
+   Add it again after `expo prebuild --clean`, which regenerates `android/`.
+4. If a build already failed, delete the stale `android\.cxx` folders under `node_modules\.pnpm\`,
+   then rebuild.
 
 ## Checks
 
