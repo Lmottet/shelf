@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE editions SET\n               title = COALESCE($2, title),\n               authors = COALESCE($3, authors),\n               cover_url = CASE WHEN $4 THEN $5 ELSE cover_url END,\n               publication_year = CASE WHEN $6 THEN $7 ELSE publication_year END,\n               language = CASE WHEN $8 THEN $9 ELSE language END,\n               format = COALESCE($10, format),\n               admin_locked = true,\n               updated_at = $11\n           WHERE id = $1 AND created_by IS NULL\n           RETURNING id, title, authors, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      source = 'manual' AS \"is_manual!\",\n                      admin_locked, fetched_at ",
+  "query": "SELECT id, title, authors, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      created_by IS NOT NULL AS \"is_manual!\",\n                      admin_locked, fetched_at FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
   "describe": {
     "columns": [
       {
@@ -129,16 +129,7 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Text",
-        "TextArray",
-        "Bool",
-        "Text",
-        "Bool",
-        "Int4",
-        "Bool",
-        "Text",
-        "Text",
-        "Timestamptz"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -156,5 +147,5 @@
       true
     ]
   },
-  "hash": "00871b54e9751a0400f27341267701560b2d680239043e9dde7d34083dc8a7f4"
+  "hash": "997a36a8cce144daf9d244eeee8283a1547d8766ef1150d9cb7f2b5d68500da3"
 }
