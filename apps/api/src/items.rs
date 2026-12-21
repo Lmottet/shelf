@@ -7,8 +7,6 @@
 //! shape is read for a Library that `libraries::read` let the caller see; the
 //! owner's shape and every write name the owner in their own WHERE clause.
 
-use std::collections::HashMap;
-
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -23,6 +21,7 @@ use crate::{
     ids::{EditionId, LibraryItemId, UserId},
     libraries::ReadableLibrary,
     state::AppState,
+    tags::{self, Tag},
 };
 
 const MAX_NOTES_CHARS: usize = 20_000;
@@ -48,17 +47,6 @@ pub enum Ownership {
     Wishlist,
 }
 
-/// A Tag applied to a Library Item. Viewers get the spoiler flag so clients
-/// can blur it.
-#[derive(Serialize, ToSchema)]
-pub struct ItemTag {
-    pub(crate) id: Uuid,
-    pub(crate) name: String,
-    pub(crate) is_spoiler: bool,
-    /// `#rrggbb`.
-    pub(crate) color: String,
-}
-
 /// One Library Item as a viewer sees it: Edition metadata, ownership
 /// (Wishlist marked), rating and Tags, and never notes.
 #[derive(Serialize, ToSchema)]
@@ -70,7 +58,7 @@ pub struct LibraryItemView {
     reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
-    tags: Vec<ItemTag>,
+    tags: Vec<Tag>,
 }
 
 /// One of your own Library Items, with your private notes.
@@ -85,48 +73,35 @@ pub struct OwnLibraryItem {
     rating: Option<i16>,
     /// Only ever returned to you.
     notes: Option<String>,
-    tags: Vec<ItemTag>,
+    tags: Vec<Tag>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
 }
 
-/// The Editions and the Tags (alphabetical) of some items, by Edition and item.
-async fn details(
+/// Turn item rows into items of either shape: fetch every row's Edition and
+/// Tags (alphabetical) in two queries, then `build` each item. `ids` gives a
+/// row's item and Edition ids.
+async fn assemble<R, T>(
     db: &sqlx::PgPool,
-    items: &[Uuid],
-    editions: &[Uuid],
-) -> Result<(HashMap<Uuid, Edition>, HashMap<Uuid, Vec<ItemTag>>), ApiError> {
-    tokio::try_join!(editions::by_ids(db, editions), tags_of(db, items))
-}
-
-async fn tags_of(
-    db: &sqlx::PgPool,
-    items: &[Uuid],
-) -> Result<HashMap<Uuid, Vec<ItemTag>>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT it.library_item_id, t.id, t.name::text AS "name!", t.is_spoiler, t.color
-           FROM item_tags it JOIN tags t ON t.id = it.tag_id
-           WHERE it.library_item_id = ANY($1)
-           ORDER BY t.name, t.id"#,
-        items,
-    )
-    .fetch_all(db)
-    .await?;
-    let mut by_item: HashMap<Uuid, Vec<ItemTag>> = HashMap::new();
-    for r in rows {
-        by_item.entry(r.library_item_id).or_default().push(ItemTag {
-            id: r.id,
-            name: r.name,
-            is_spoiler: r.is_spoiler,
-            color: r.color,
-        });
-    }
-    Ok(by_item)
-}
-
-fn take_edition(editions: &mut HashMap<Uuid, Edition>, id: Uuid) -> Result<Edition, ApiError> {
-    let gone = || ApiError::Internal(anyhow::anyhow!("item refers to a missing Edition"));
-    editions.remove(&id).ok_or_else(gone)
+    rows: Vec<R>,
+    ids: impl Fn(&R) -> (Uuid, Uuid),
+    mut build: impl FnMut(R, Edition, Vec<Tag>) -> T,
+) -> Result<Vec<T>, ApiError> {
+    let (item_ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(&ids).unzip();
+    let (mut editions, mut tags) = tokio::try_join!(
+        editions::by_ids(db, &edition_ids),
+        tags::of_items(db, &item_ids)
+    )?;
+    rows.into_iter()
+        .map(|r| {
+            let (item, edition) = ids(&r);
+            let edition = editions.remove(&edition).ok_or_else(|| {
+                ApiError::Internal(anyhow::anyhow!("item refers to a missing Edition"))
+            })?;
+            let tags = tags.remove(&item).unwrap_or_default();
+            Ok(build(r, edition, tags))
+        })
+        .collect()
 }
 
 /// The items of a Library the viewer may read, in the viewer's shape: no
@@ -146,20 +121,20 @@ pub async fn view_items(
     )
     .fetch_all(db)
     .await?;
-    let (ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(|r| (r.id, r.edition_id)).unzip();
-    let (mut editions, mut tags) = details(db, &ids, &edition_ids).await?;
-    rows.into_iter()
-        .map(|r| {
-            Ok(LibraryItemView {
-                id: r.id,
-                edition: take_edition(&mut editions, r.edition_id)?.for_viewer(),
-                ownership: r.ownership,
-                reading_status: r.reading_status,
-                rating: r.rating,
-                tags: tags.remove(&r.id).unwrap_or_default(),
-            })
-        })
-        .collect()
+    assemble(
+        db,
+        rows,
+        |r| (r.id, r.edition_id),
+        |r, edition, tags| LibraryItemView {
+            id: r.id,
+            edition: edition.for_viewer(),
+            ownership: r.ownership,
+            reading_status: r.reading_status,
+            rating: r.rating,
+            tags,
+        },
+    )
+    .await
 }
 
 /// The usual 404 unless `item` is in `user`'s Library. Another User's item
@@ -199,22 +174,22 @@ async fn own_items(
     )
     .fetch_all(db)
     .await?;
-    let (ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(|r| (r.id, r.edition_id)).unzip();
-    let (mut editions, mut tags) = details(db, &ids, &edition_ids).await?;
-    rows.into_iter()
-        .map(|r| {
-            Ok(OwnLibraryItem {
-                id: r.id,
-                edition: take_edition(&mut editions, r.edition_id)?,
-                ownership: r.ownership,
-                reading_status: r.reading_status,
-                rating: r.rating,
-                notes: r.notes,
-                tags: tags.remove(&r.id).unwrap_or_default(),
-                created_at: r.created_at,
-            })
-        })
-        .collect()
+    assemble(
+        db,
+        rows,
+        |r| (r.id, r.edition_id),
+        |r, edition, tags| OwnLibraryItem {
+            id: r.id,
+            edition,
+            ownership: r.ownership,
+            reading_status: r.reading_status,
+            rating: r.rating,
+            notes: r.notes,
+            tags,
+            created_at: r.created_at,
+        },
+    )
+    .await
 }
 
 pub(crate) async fn own_item(

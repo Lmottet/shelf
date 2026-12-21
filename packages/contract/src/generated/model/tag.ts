@@ -6,7 +6,7 @@
  */
 
 /**
- * A Tag on the global list.
+ * A Tag on the global list, or applied to a Library Item.
  */
 export interface Tag {
   /** `#rrggbb`. */

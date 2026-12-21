@@ -4005,32 +4005,6 @@
           "revoked"
         ]
       },
-      "ItemTag": {
-        "type": "object",
-        "description": "A Tag applied to a Library Item. Viewers get the spoiler flag so clients\ncan blur it.",
-        "required": [
-          "id",
-          "name",
-          "is_spoiler",
-          "color"
-        ],
-        "properties": {
-          "color": {
-            "type": "string",
-            "description": "`#rrggbb`."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "is_spoiler": {
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          }
-        }
-      },
       "Library": {
         "type": "object",
         "description": "A Library's header: who owns it and who can see it.",
@@ -4098,7 +4072,7 @@
           "tags": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ItemTag"
+              "$ref": "#/components/schemas/Tag"
             }
           }
         }
@@ -4430,7 +4404,7 @@
           "tags": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ItemTag"
+              "$ref": "#/components/schemas/Tag"
             }
           }
         }
@@ -4615,7 +4589,7 @@
       },
       "Tag": {
         "type": "object",
-        "description": "A Tag on the global list.",
+        "description": "A Tag on the global list, or applied to a Library Item.",
         "required": [
           "id",
           "name",
