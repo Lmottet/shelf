@@ -78,7 +78,8 @@ describe('label keys', () => {
 });
 
 describe('error messages', () => {
-  // Every code the API sends (apps/api/src/error.rs, extract.rs, middleware.rs).
+  // Every code the API sends (apps/api/src/error.rs, extract.rs, middleware.rs). Listed by hand:
+  // openapi.json types Problem.code as a plain string, with no enum or examples to read them from.
   const apiCodes = [
     'validation',
     'bad_request',
@@ -118,6 +119,10 @@ describe('error messages', () => {
 
   it('does not treat inherited object keys as codes', () => {
     expect(errorMessageKey(problem(400, 'toString'))).toBe('errors:generic');
+  });
+
+  it('does not treat the display-name group as a code', () => {
+    expect(errorMessageKey(problem(400, 'displayName'))).toBe('errors:generic');
   });
 
   it('has a message for each display-name problem and for a taken name', () => {

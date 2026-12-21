@@ -4,7 +4,7 @@ import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { Me } from '@shelf/contract';
 
-import { meQueryKey, meQueryOptions } from './index';
+import { meKeys, meQueryOptions } from './index';
 
 const ada: Me = { id: 'u1', email: 'ada@example.com', role: 'member', display_name: 'Ada' };
 
@@ -25,16 +25,24 @@ describe('meQueryOptions', () => {
     expect(signals).toHaveLength(1);
   });
 
-  it('caches the User under the me key, typed as Me', async () => {
+  it('caches the User under the detail key, typed as Me', async () => {
     await client.query(meQueryOptions(() => Promise.resolve(ada)));
 
-    const cached = client.getQueryData(meQueryKey);
+    const cached = client.getQueryData(meKeys.detail());
     expectTypeOf(cached).toEqualTypeOf<Me | undefined>();
     expect(cached).toEqual(ada);
   });
 
-  it('uses the same key for every app, so invalidating it refreshes the User', () => {
-    expect(meQueryKey).toEqual(['me']);
-    expect(meQueryOptions(() => Promise.resolve(ada)).queryKey).toEqual(meQueryKey);
+  it('uses the same key in every app', () => {
+    expect(meKeys.detail()).toEqual(['me', 'detail']);
+    expect(meQueryOptions(() => Promise.resolve(ada)).queryKey).toEqual(meKeys.detail());
+  });
+
+  it('marks the User stale when the app invalidates every me query', async () => {
+    await client.query(meQueryOptions(() => Promise.resolve(ada)));
+
+    await client.invalidateQueries({ queryKey: meKeys.all });
+
+    expect(client.getQueryState(meKeys.detail())?.isInvalidated).toBe(true);
   });
 });

@@ -7,8 +7,15 @@ import type { ApiError } from './api-error';
 // Plain option objects typed with query-core: react-query's `queryOptions()` is an identity
 // function, so apps can pass these to `useQuery` as they are, or wrap them to add options.
 
-/** The cache key of the signed-in User (`GET /me`). Invalidate it after `PATCH /me`; clear the cache on sign-out. */
-export const meQueryKey = ['me'] as const as DataTag<readonly ['me'], Me, ApiError>;
+type MeDetailKey = DataTag<readonly ['me', 'detail'], Me, ApiError>;
+
+/** Cache keys for the signed-in User. Clear the whole cache on sign-out. */
+export const meKeys = {
+  /** Prefix of every query about the signed-in User: invalidate it after `PATCH /me`. */
+  all: ['me'] as const,
+  /** The signed-in User (`GET /me`); `getQueryData` on it is typed as `Me`. */
+  detail: () => [...meKeys.all, 'detail'] as const as MeDetailKey,
+};
 
 /**
  * Query options for the signed-in User. `fetchMe` is the app's configured call,
@@ -16,7 +23,7 @@ export const meQueryKey = ['me'] as const as DataTag<readonly ['me'], Me, ApiErr
  */
 export function meQueryOptions(fetchMe: (signal: AbortSignal) => Promise<Me>) {
   return {
-    queryKey: meQueryKey,
-    queryFn: ({ signal }: QueryFunctionContext<typeof meQueryKey>) => fetchMe(signal),
-  } satisfies QueryObserverOptions<Me, ApiError, Me, Me, typeof meQueryKey>;
+    queryKey: meKeys.detail(),
+    queryFn: ({ signal }: QueryFunctionContext<MeDetailKey>) => fetchMe(signal),
+  } satisfies QueryObserverOptions<Me, ApiError, Me, Me, MeDetailKey>;
 }

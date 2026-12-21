@@ -8,8 +8,8 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 // The package runs in browsers (web) and React Native (mobile), so it must not reach for
-// anything only one of them has. The tsconfig includes the DOM lib for @shelf/contract's
-// types, so the compiler would not catch these.
+// anything only one of them has. The tsconfig leaves the DOM lib out, so the compiler rejects
+// these too; this rule says why, and still holds if a dependency ever declares one of them.
 const platformGlobals = [
   'window',
   'document',
@@ -49,7 +49,7 @@ export default defineConfig([
       '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: true }],
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', ignoreRestSiblings: true }], // rest siblings: dropping a key by destructuring
 
       'unicorn/filename-case': ['error', { case: 'kebabCase' }],
       'unicorn/no-null': 'off', // the API sends null

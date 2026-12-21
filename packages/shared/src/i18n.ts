@@ -21,7 +21,9 @@ export function formatLabelKey(format: Format) {
   return `domain:format.${format}` as const;
 }
 
-type ErrorCode = Exclude<keyof typeof fr.errors, 'displayName'>;
+// Every `errors` message but the display-name group is a Problem code's.
+const { displayName: _, ...codeMessages } = fr.errors;
+type ErrorCode = keyof typeof codeMessages;
 
 /**
  * The `errors` key for any thrown value: the Problem's code when there is a message for it,
@@ -31,7 +33,7 @@ export function errorMessageKey(error: unknown): `errors:${ErrorCode}` {
   if (!(error instanceof ApiError)) return 'errors:generic';
   if (error.kind === 'network') return 'errors:network';
   const { code } = error;
-  return code !== undefined && code !== 'displayName' && Object.hasOwn(fr.errors, code) ? `errors:${code as ErrorCode}` : 'errors:generic';
+  return code !== undefined && Object.hasOwn(codeMessages, code) ? `errors:${code as ErrorCode}` : 'errors:generic';
 }
 
 /** The message for a display name refused by {@link validateDisplayName}, or taken (see {@link isDisplayNameTaken}). */

@@ -29,24 +29,34 @@ export class ApiError extends Error {
   override readonly name = 'ApiError';
   readonly kind: ApiErrorFields['kind'];
   /** HTTP status; undefined for a network failure. */
-  readonly status: number | undefined;
+  readonly status?: number;
   /** The Problem's stable code; undefined when there was no Problem body. */
-  readonly code: string | undefined;
-  readonly title: string | undefined;
-  readonly detail: string | undefined;
+  readonly code?: string;
+  readonly title?: string;
+  readonly detail?: string;
   /** The Problem's `request_id`, for support. */
-  readonly requestId: string | undefined;
-  readonly body: unknown;
+  readonly requestId?: string;
+  /** The response body when it was not a Problem. */
+  readonly body?: unknown;
 
   constructor(fields: ApiErrorFields) {
     super(describe(fields), fields.kind === 'network' ? { cause: fields.cause } : undefined);
     this.kind = fields.kind;
-    this.status = fields.kind === 'network' ? undefined : fields.status;
-    this.code = fields.kind === 'problem' ? fields.code : undefined;
-    this.title = fields.kind === 'problem' ? fields.title : undefined;
-    this.detail = fields.kind === 'problem' ? fields.detail : undefined;
-    this.requestId = fields.kind === 'problem' ? fields.requestId : undefined;
-    this.body = fields.kind === 'unexpected_response' ? fields.body : undefined;
+    switch (fields.kind) {
+      case 'problem':
+        this.status = fields.status;
+        this.code = fields.code;
+        this.title = fields.title;
+        this.detail = fields.detail;
+        this.requestId = fields.requestId;
+        break;
+      case 'unexpected_response':
+        this.status = fields.status;
+        this.body = fields.body;
+        break;
+      case 'network':
+        break;
+    }
   }
 }
 
@@ -64,9 +74,9 @@ function describe(fields: ApiErrorFields): string {
 export interface UnwrapOptions {
   /**
    * Called with the error on every 401, before it is thrown: the Session is missing or expired.
-   * Each app decides what that means (web: go to the sign-in page; mobile: forget the stored token).
+   * Each app decides what that means (web: go to the sign-in page; mobile: forget the stored Session).
    */
-  onUnauthorized?: (error: ApiError) => void;
+  onUnauthorized: (error: ApiError) => void;
 }
 
 export type Unwrap = <R extends ContractResult>(call: Promise<R>) => Promise<Success<R>['data']>;
@@ -75,7 +85,7 @@ export type Unwrap = <R extends ContractResult>(call: Promise<R>) => Promise<Suc
  * Builds the one function that turns a generated `@shelf/contract` call into its data, or a thrown {@link ApiError}.
  * Pass it the promise itself (`unwrap(me())`), so that a request that never got a response becomes a `network` ApiError.
  */
-export function createUnwrap(options: UnwrapOptions = {}): Unwrap {
+export function createUnwrap({ onUnauthorized }: UnwrapOptions): Unwrap {
   return async function unwrap<R extends ContractResult>(call: Promise<R>): Promise<Success<R>['data']> {
     let result: R;
     try {
@@ -86,7 +96,7 @@ export function createUnwrap(options: UnwrapOptions = {}): Unwrap {
     if (result.status >= 200 && result.status < 300) return result.data as Success<R>['data'];
 
     const error = toApiError(result);
-    if (result.status === 401) options.onUnauthorized?.(error);
+    if (result.status === 401) onUnauthorized(error);
     throw error;
   };
 }

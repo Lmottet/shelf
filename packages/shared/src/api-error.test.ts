@@ -15,6 +15,8 @@ const problem = (status: number, code: string): Problem => ({
   request_id: 'req-123',
 });
 
+const ignore = () => undefined;
+
 /** The rejection of a promise that must reject. */
 async function thrownBy(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -27,7 +29,7 @@ async function thrownBy(promise: Promise<unknown>): Promise<unknown> {
 
 describe('unwrap', () => {
   it('returns the data of a successful response', async () => {
-    const unwrap = createUnwrap();
+    const unwrap = createUnwrap({ onUnauthorized: ignore });
     const call: Promise<meResponse> = Promise.resolve({ status: 200, data: me, headers: new Headers() });
 
     expectTypeOf(unwrap(call)).resolves.toEqualTypeOf<Me>();
@@ -35,7 +37,7 @@ describe('unwrap', () => {
   });
 
   it('throws an ApiError that keeps the Problem code, status, title, detail and request id', async () => {
-    const unwrap = createUnwrap();
+    const unwrap = createUnwrap({ onUnauthorized: ignore });
     const call: Promise<updateMeResponse> = Promise.resolve({ status: 409, data: problem(409, 'conflict'), headers: new Headers() });
 
     const error = await thrownBy(unwrap(call));
@@ -81,7 +83,7 @@ describe('unwrap', () => {
   });
 
   it('throws an unexpected-response ApiError when the error body is not a Problem', async () => {
-    const unwrap = createUnwrap();
+    const unwrap = createUnwrap({ onUnauthorized: ignore });
     // What Render's edge sends while the API is waking up; the contract mutator hands it over as text.
     const html = '<html><body>502 Bad Gateway</body></html>';
     const call = Promise.resolve({ status: 502, data: html, headers: new Headers() }) as unknown as Promise<meResponse>;
@@ -93,12 +95,24 @@ describe('unwrap', () => {
   });
 
   it('throws a network ApiError when the call never got a response', async () => {
-    const unwrap = createUnwrap();
+    const unwrap = createUnwrap({ onUnauthorized: ignore });
     const cause = new TypeError('Failed to fetch');
 
     const error = await thrownBy(unwrap(Promise.reject(cause)));
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ kind: 'network', status: undefined, code: undefined, cause });
+  });
+});
+
+// Type-level: both compilers check test files, so these fail the build if the option turns optional again.
+// @ts-expect-error onUnauthorized is required: an app that left it out would keep a User on an expired Session.
+const withoutOptions = () => createUnwrap();
+// @ts-expect-error same, with an options object that leaves it out.
+const withoutCallback = () => createUnwrap({});
+
+describe('createUnwrap', () => {
+  it('makes each app say what a 401 means for it', () => {
+    expect([withoutOptions, withoutCallback]).toHaveLength(2);
   });
 });
