@@ -15,6 +15,7 @@ mod app;
 mod auth;
 mod google;
 mod library;
+pub mod migrations;
 pub use app::{TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users};
 pub use auth::*;
 pub use google::{CLIENT_ID, FakeGoogle, IdToken};
