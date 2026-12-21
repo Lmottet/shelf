@@ -88,3 +88,19 @@ An Edition linked from a Blog Post, shown with the same metadata a Library shows
 **Guild**:
 A Discord server that the Shelf bot is in, or has been in. Its settings are its own: which fun features are on and the channel for its timed posts.
 _Avoid_: Server, Discord server
+
+**Song**:
+A named text that the bot can post on request or at a random time.
+_Avoid_: Lyrics, tune
+
+**Trigger**:
+Keywords and the reply the bot posts when a message contains one of them.
+_Avoid_: Auto-response, keyword rule
+
+**Random reply**:
+A reply the bot now and then posts after a message, whatever the message says.
+_Avoid_: Random response, random message
+
+**Command reply**:
+A line the bot can answer with when a given fun slash command is used.
+_Avoid_: Canned response
