@@ -11,15 +11,17 @@ export const Route = createFileRoute('/_authenticated')({
   beforeLoad: async ({ context, location, preload }) => {
     let me;
     try {
-      // From the cache once loaded: navigating between signed-in pages costs no request.
-      me = await context.queryClient.query({ ...meQuery, staleTime: 'static' });
+      // From the cache once loaded, so navigating costs no request; invalidating `meKeys.all`
+      // (after `PATCH /me`) makes the next navigation fetch it again.
+      me = await context.queryClient.query({ ...meQuery, staleTime: Infinity });
     } catch {
       // No Session, or no API: the User signs in again, then comes back here.
       throw redirect({ to: '/login', search: { redirect: location.href }, replace: true });
     }
 
     // #35: the display-name step goes here, before the return path is used, so that the step
-    // can continue to it (`isDisplayNameMissing(me)` from @shelf/shared).
+    // can continue to it (`isDisplayNameMissing(me)` from @shelf/shared). The step's own route
+    // sits under this one, so while on it skip both that redirect and `takeReturnPath()` below.
 
     if (!preload) {
       const returnPath = takeReturnPath();

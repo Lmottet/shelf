@@ -80,18 +80,21 @@ describe('/login', () => {
     expect(await screen.findByRole('link', { name: 'Se connecter avec Google' })).toHaveAttribute('href', googleStart('/'));
   });
 
-  it('ignores a return path on another origin', async () => {
-    server.use(signedOut());
-    const first = renderApp('/login?redirect=//evil.example/');
-    await screen.findByRole('link', { name: 'Se connecter avec Google' });
-    first.unmount();
-    server.use(meHandler(aMe()));
+  it.each(['//evil.example/', String.raw`/\evil.example/`, '/%09/evil.example', '/%0A/evil.example', 'https://evil.example/'])(
+    'ignores a return path on another origin (%s)',
+    async (redirect) => {
+      server.use(signedOut());
+      const first = renderApp(`/login?redirect=${redirect}`);
+      await screen.findByRole('link', { name: 'Se connecter avec Google' });
+      first.unmount();
+      server.use(meHandler(aMe()));
 
-    const { router } = renderApp('/');
+      const { router } = renderApp('/');
 
-    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
-    expect(router.state.location.href).toBe('/');
-  });
+      expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+      expect(router.state.location.href).toBe('/');
+    },
+  );
 
   it('shows one neutral message when sign-in was refused', async () => {
     server.use(signedOut());

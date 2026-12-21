@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { getLogoutUrl, getMeUrl, type Me } from '@shelf/contract';
 import { meKeys } from '@shelf/shared';
 
-import { aMe, apiUrl, aProblem, problemResponse } from '@/test/api';
+import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -49,6 +49,18 @@ describe('the signed-in frame', () => {
     await user.keyboard('{Enter}');
 
     expect(await screen.findByRole('menuitem', { name: 'Se déconnecter' })).toBeInTheDocument();
+  });
+
+  it('shows the new name once the User is refreshed (after PATCH /me, say)', async () => {
+    apiWithSession(aMe({ display_name: 'Ada' }));
+    const { router, queryClient } = renderApp('/', { languages: ['en'] });
+    await screen.findByRole('button', { name: 'Account menu: Ada' });
+
+    server.use(meHandler(aMe({ display_name: 'Countess' })));
+    await queryClient.invalidateQueries({ queryKey: meKeys.all });
+    await router.navigate({ to: '/', search: { x: 1 } });
+
+    expect(await screen.findByRole('button', { name: 'Account menu: Countess' })).toBeInTheDocument();
   });
 });
 

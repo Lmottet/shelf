@@ -7,13 +7,21 @@ const storageKey = 'shelf.returnPath';
 const apiReturnPaths: ReadonlySet<string> = new Set(['/', '/library', '/libraries', '/admin', '/settings']);
 
 /**
- * A path on this origin that is safe to navigate to after sign-in, or undefined. Refuses other
- * origins (`//host`, `/\host`) and /login itself.
+ * A path on this origin that is safe to navigate to after sign-in, or undefined. Parsed as a URL,
+ * as the browser would (which drops tabs and newlines, so `/\t/host` means `//host`): anything on
+ * another origin, and /login itself, is refused.
  */
 export function safeReturnPath(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return undefined;
-  const pathname = value.split(/[?#]/, 1)[0] ?? '';
-  return pathname === '/login' || pathname.startsWith('/login/') ? undefined : value;
+  if (typeof value !== 'string' || !value.startsWith('/')) return undefined;
+  const { origin } = globalThis.location;
+  let url: URL;
+  try {
+    url = new URL(value, origin);
+  } catch {
+    return undefined;
+  }
+  const isElsewhere = url.origin !== origin || url.pathname === '/login' || url.pathname.startsWith('/login/');
+  return isElsewhere ? undefined : url.pathname + url.search + url.hash;
 }
 
 /** What to send as `redirect` to the API: the path itself when the API accepts it, else `/`. */

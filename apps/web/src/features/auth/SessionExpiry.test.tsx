@@ -27,6 +27,20 @@ describe('a Session that expires while the User is signed in', () => {
     expect(queryClient.getQueryData(meKeys.detail())).toBeUndefined();
   });
 
+  it('also when the 401 comes while a signed-in page loads', async () => {
+    server.use(meHandler(aMe()));
+    const { router, queryClient } = renderApp('/', { languages: ['en'] });
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+
+    server.use(meHandler(aProblem(401, 'unauthenticated')));
+    await queryClient.invalidateQueries({ queryKey: meKeys.all });
+    await router.navigate({ to: '/', search: { shelf: 3 } });
+
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ redirect: '/?shelf=3' });
+    expect(queryClient.getQueryData(meKeys.detail())).toBeUndefined();
+  });
+
   it('asks the API for /me only once when there was no Session to begin with', async () => {
     let calls = 0;
     server.use(meHandler(aProblem(401, 'unauthenticated')));

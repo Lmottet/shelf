@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 
+import { meKeys } from '@shelf/shared';
+
 import { setUnauthorizedHandler } from './api';
 
 /**
@@ -10,9 +12,10 @@ import { setUnauthorizedHandler } from './api';
  */
 export function signOutOnUnauthorized(router: AnyRouter, queryClient: QueryClient): () => void {
   return setUnauthorizedHandler(() => {
-    // While a route loads, its own `beforeLoad` decides (the signed-in guard redirects itself),
-    // and /login expects a 401 from its "already signed in?" check.
-    if (router.state.isLoading || router.latestLocation.pathname === '/login') return;
+    // Nobody was signed in yet: the signed-in guard is finding out and redirects itself, and
+    // /login expects a 401 from its "already signed in?" check.
+    const wasSignedIn = queryClient.getQueryData(meKeys.detail()) !== undefined;
+    if (!wasSignedIn || router.latestLocation.pathname === '/login') return;
     queryClient.clear();
     void router.navigate({ to: '/login', search: { redirect: router.latestLocation.href }, replace: true });
   });
