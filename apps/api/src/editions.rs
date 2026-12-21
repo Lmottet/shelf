@@ -87,12 +87,58 @@ macro_rules! edition_query {
                       format AS "format: Format",
                       COALESCE(isbn13, manual_isbn13) AS isbn13,
                       source AS "source: Source",
-                      source = 'manual' AS "is_manual!",
+                      created_by IS NOT NULL AS "is_manual!",
                       admin_locked, fetched_at "#
                 + $after,
             $($arg),*
         )
     };
+}
+
+/// What a provider knows about one ISBN, ready to become a shared Edition.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Candidate {
+    pub(crate) source: Source,
+    pub(crate) title: String,
+    pub(crate) authors: Vec<String>,
+    pub(crate) cover_url: Option<CoverUrl>,
+    pub(crate) publication_year: Option<Year>,
+    pub(crate) language: Option<Language>,
+    pub(crate) format: Format,
+}
+
+/// Save a provider's answer as the shared Edition of `isbn`, and return
+/// that Edition. Insert-or-ignore then re-read, so simultaneous scans of a new
+/// ISBN both succeed and share one row; an existing row (possibly
+/// Admin-locked) wins.
+pub(crate) async fn insert_shared(
+    db: &sqlx::PgPool,
+    isbn: &Isbn13,
+    c: &Candidate,
+    now: OffsetDateTime,
+) -> Result<Edition, ApiError> {
+    sqlx::query!(
+        r#"INSERT INTO editions
+             (id, title, authors, cover_url, publication_year, language, format,
+              isbn13, source, fetched_at, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+           ON CONFLICT (isbn13) DO NOTHING"#,
+        EditionId::new().get(),
+        c.title,
+        &c.authors,
+        &c.cover_url as &Option<CoverUrl>,
+        c.publication_year as Option<Year>,
+        &c.language as &Option<Language>,
+        c.format as Format,
+        isbn as &Isbn13,
+        c.source as Source,
+        now,
+    )
+    .execute(db)
+    .await?;
+    shared_by_isbn(db, isbn)
+        .await?
+        .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("shared edition missing after upsert")))
 }
 
 /// Every one of these Editions, by id. Who may see them is the caller's call;
@@ -293,7 +339,7 @@ pub async fn create_manual(
         Isbn13::parse,
         &format!("isbn13 must be {}", Isbn13::EXPECTED),
     )?;
-    let id = Uuid::now_v7();
+    let id = EditionId::new().get();
     let now = state.clock.now();
     let edition = edition_query!(
         "INSERT INTO editions

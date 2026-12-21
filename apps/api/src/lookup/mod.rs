@@ -15,12 +15,11 @@ use std::{
 
 use sqlx::PgPool;
 use tokio::time::{Instant, timeout_at};
-use uuid::Uuid;
 
 use crate::{
     clock::Clock,
     config::Config,
-    editions::{CoverUrl, Edition, Format, Language, Source, Year, manual_by_isbn, shared_by_isbn},
+    editions::{Edition, insert_shared, manual_by_isbn, shared_by_isbn},
     error::ApiError,
     ids::UserId,
     isbn::Isbn13,
@@ -41,17 +40,7 @@ const MISS_TTL: time::Duration = time::Duration::days(7);
 const MAX_HOLD: Duration = Duration::from_secs(10 * 60);
 const MAX_AUTHORS: usize = 3;
 
-/// What a provider knows about one ISBN, ready to become an Edition.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Candidate {
-    source: Source,
-    title: String,
-    authors: Vec<String>,
-    cover_url: Option<CoverUrl>,
-    publication_year: Option<Year>,
-    language: Option<Language>,
-    format: Format,
-}
+pub use crate::editions::Candidate;
 
 /// What a provider said.
 #[derive(Debug, PartialEq, Eq)]
@@ -231,29 +220,9 @@ impl IsbnLookup {
     /// Insert-or-ignore then re-read, so simultaneous scans of a new ISBN both
     /// succeed and share one row. An existing row (possibly Admin-locked) wins.
     async fn save(&self, isbn: &Isbn13, c: &Candidate) -> Result<Edition, ApiError> {
-        sqlx::query!(
-            r#"INSERT INTO editions
-                 (id, title, authors, cover_url, publication_year, language, format,
-                  isbn13, source, fetched_at, created_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
-               ON CONFLICT (isbn13) DO NOTHING"#,
-            Uuid::now_v7(),
-            c.title,
-            &c.authors,
-            &c.cover_url as &Option<CoverUrl>,
-            c.publication_year as Option<Year>,
-            &c.language as &Option<Language>,
-            c.format as Format,
-            isbn as &Isbn13,
-            c.source as Source,
-            self.clock.now(),
-        )
-        .execute(&self.db)
-        .await?;
+        let edition = insert_shared(&self.db, isbn, c, self.clock.now()).await?;
         self.forget_miss(isbn).await?;
-        shared_by_isbn(&self.db, isbn).await?.ok_or_else(|| {
-            ApiError::Internal(anyhow::anyhow!("shared edition missing after upsert"))
-        })
+        Ok(edition)
     }
 
     async fn recently_missed(&self, isbn: &Isbn13) -> Result<bool, ApiError> {
