@@ -97,6 +97,13 @@ pub fn test_routes_on(state: shelf_api::state::AppState, limits: Limits) -> Rout
             "/member-only",
             get_route(|_: AuthUser| async { "member" }),
         )
+        // Declared for any User by mistake: the handler needs an Admin.
+        .undocumented(
+            Policy::SIGNED_IN,
+            Method::GET,
+            "/wrong-admin",
+            get_route(|_: AdminUser| async { "oops" }),
+        )
         // Declared open by mistake: the handler needs a User.
         .undocumented(
             Policy::PUBLIC,

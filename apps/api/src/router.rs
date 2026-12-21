@@ -155,11 +155,14 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(tags::suggest_tag))
         .routes(routes!(tags::list_own_suggestions))
         .routes(routes!(editions::create_manual))
-        .routes(routes!(editions::get, editions::correct))
+        .routes(routes!(editions::get))
         .routes(routes!(lookup::routes::lookup))
         .routes(routes!(lookup::routes::confirm));
 
+    // A path may serve callers of both kinds (GET /editions/{id} is any
+    // User's, PATCH is an Admin's): each operation sits in its own group.
     let admin = OpenApiRouter::new()
+        .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))
         .routes(routes!(tags::create_tag))
