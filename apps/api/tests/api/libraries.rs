@@ -1,33 +1,11 @@
 //! Libraries and their visibility, over the real HTTP surface.
 
 use crate::support::*;
-use axum::{body::Body, http::Request, response::Response};
+use axum::response::Response;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-async fn call(
-    app: &TestApp,
-    method: &str,
-    path: &str,
-    bearer: Option<&str>,
-    body: Option<Value>,
-) -> Response {
-    let mut req = Request::builder().method(method).uri(path);
-    // Without a bearer token the web Origin is required (CSRF check), so a
-    // missing login shows up as 401 rather than 403.
-    req = match bearer {
-        Some(t) => req.header("authorization", format!("Bearer {t}")),
-        None => req.header("origin", WEB_ORIGIN),
-    };
-    let body = match body {
-        Some(b) => {
-            req = req.header("content-type", "application/json");
-            Body::from(b.to_string())
-        }
-        None => Body::empty(),
-    };
-    send(app.router.clone(), req.body(body).unwrap()).await
-}
+use crate::support::api_raw as call;
 
 async fn get_json(app: &TestApp, path: &str, bearer: &str) -> (u16, Value) {
     let res = call(app, "GET", path, Some(bearer), None).await;
