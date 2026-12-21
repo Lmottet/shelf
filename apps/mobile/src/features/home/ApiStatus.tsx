@@ -14,6 +14,8 @@ import { Text } from '@/components/ui/text';
 export function ApiStatus() {
   const { t } = useTranslation(['home', 'errors']);
   const health = useQuery({
+    // Local on purpose: only this app queries /healthz. @shelf/shared holds what both apps use
+    // (ADR 0002); move the key there when the web app needs it too.
     queryKey: ['healthz'],
     queryFn: ({ signal }) => unwrap(healthz({ signal })),
     // Render's free tier wakes up slowly; one retry covers most cold starts.
