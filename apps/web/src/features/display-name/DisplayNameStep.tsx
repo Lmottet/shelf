@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { updateMe } from '@shelf/contract';
 import { displayNameMessageKey, errorMessageKey, isDisplayNameTaken, meKeys, validateDisplayName } from '@shelf/shared';
 
+import { CenteredPage } from '@/components/CenteredPage';
+import { ErrorAlert } from '@/components/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -57,7 +59,7 @@ export function DisplayNameStep() {
   const failure = save.error === null || isDisplayNameTaken(save.error) ? undefined : save.error;
 
   return (
-    <main className='mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center gap-6 p-6'>
+    <CenteredPage>
       <div className='flex flex-col gap-2'>
         <h1 className='text-2xl font-semibold'>{t('displayName.title')}</h1>
         <p className='text-muted-foreground'>{t('displayName.intro')}</p>
@@ -78,16 +80,12 @@ export function DisplayNameStep() {
               </FormItem>
             )}
           />
-          {failure === undefined ? null : (
-            <p role='alert' className='border-destructive/50 text-destructive rounded-md border p-3 text-sm'>
-              {t(errorMessageKey(failure))}
-            </p>
-          )}
+          {failure === undefined ? null : <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert>}
           <Button type='submit' size='lg' disabled={save.isPending}>
             {t('displayName.submit')}
           </Button>
         </form>
       </Form>
-    </main>
+    </CenteredPage>
   );
 }

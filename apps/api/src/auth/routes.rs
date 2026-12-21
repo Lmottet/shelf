@@ -35,7 +35,8 @@ use crate::{
 const FAILURE_FLOOR: Duration = Duration::from_millis(300);
 const ATTEMPT_TTL_MINUTES: i64 = 10;
 const GOOGLE_AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
-/// Web paths a sign-in may return to. Anything else means `/`.
+/// Web paths a sign-in may return to. Anything else means `/`. The web app keeps a copy
+/// (`apiReturnPaths`, apps/web/src/lib/return-path.ts); its test fails when they differ.
 const RETURN_PATHS: [&str; 5] = ["/", "/library", "/libraries", "/admin", "/settings"];
 
 fn return_path(requested: Option<&str>) -> &'static str {

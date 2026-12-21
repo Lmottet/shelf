@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Me } from '@shelf/contract';
 
-import { ApiError, DISPLAY_NAME_MAX_LENGTH, isAdmin, isDisplayNameMissing, isDisplayNameTaken, validateDisplayName } from './index';
+import { ApiError, DISPLAY_NAME_MAX_LENGTH, isAdmin, isDisplayNameMissing, isDisplayNameTaken, nameToShow, validateDisplayName } from './index';
 
 const problem = (status: number, code: string) => new ApiError({ kind: 'problem', status, code, title: 'x', detail: 'x', requestId: 'req-1' });
 const me = (fields: Partial<Me>): Me => ({ id: 'u1', email: 'ada@example.com', role: 'member', ...fields });
@@ -67,5 +67,19 @@ describe('Me helpers', () => {
   it('only the admin role is Admin', () => {
     expect(isAdmin(me({ role: 'admin' }))).toBe(true);
     expect(isAdmin(me({ role: 'member' }))).toBe(false);
+  });
+});
+
+describe('nameToShow', () => {
+  it('is the display name once the User has one', () => {
+    expect(nameToShow(me({ display_name: 'Countess', google_name: 'Ada Lovelace' }))).toBe('Countess');
+  });
+
+  it('is the Google name while the User has no display name yet', () => {
+    expect(nameToShow(me({ display_name: null, google_name: 'Ada Lovelace' }))).toBe('Ada Lovelace');
+  });
+
+  it('is the email when Google gave no name either', () => {
+    expect(nameToShow(me({ display_name: null, google_name: null }))).toBe('ada@example.com');
   });
 });

@@ -35,16 +35,15 @@ describe('followColorScheme', () => {
     expect(root).not.toHaveClass('dark');
   });
 
-  it('follows the system when it changes, until stopped', () => {
+  it('follows the system when it changes', () => {
     const root = document.createElement('html');
     const scheme = new SystemScheme(false);
-    const stop = followColorScheme({ root, query: scheme });
+    followColorScheme({ root, query: scheme });
 
     scheme.change(true);
     expect(root).toHaveClass('dark');
 
-    stop();
     scheme.change(false);
-    expect(root).toHaveClass('dark');
+    expect(root).not.toHaveClass('dark');
   });
 });

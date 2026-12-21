@@ -1,5 +1,6 @@
 import { Link, useRouteContext } from '@tanstack/react-router';
 
+import { ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { isAdmin } from '@shelf/shared';
@@ -13,8 +14,12 @@ export function AdminLink() {
   if (!isAdmin(me)) return null;
 
   return (
-    <Button variant='ghost' asChild>
-      <Link to='/admin'>{t('admin.link')}</Link>
+    <Button variant='ghost' className='max-sm:px-2' asChild>
+      <Link to='/admin'>
+        <ShieldCheck aria-hidden />
+        {/* Icon only on a phone, where the header is narrow; the label stays the link's name. */}
+        <span className='max-sm:sr-only'>{t('admin.link')}</span>
+      </Link>
     </Button>
   );
 }

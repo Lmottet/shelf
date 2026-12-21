@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 
 import { LoginPage } from '@/features/auth/LoginPage';
-import { rememberReturnPath, safeReturnPath } from '@/lib/return-path';
+import { forgetReturnPath, rememberReturnPath, safeReturnPath } from '@/lib/return-path';
 
 const loginSearch = z.object({
   /** Where to go once signed in: a path on this origin. Anything else is dropped. */
@@ -20,8 +20,12 @@ const loginSearch = z.object({
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearch,
   beforeLoad: ({ search, preload }) => {
+    if (preload) return;
     // Kept in this tab for after Google, which only returns to a few exact paths.
-    if (!preload && search.redirect !== undefined) rememberReturnPath(search.redirect);
+    if (search.redirect !== undefined) rememberReturnPath(search.redirect);
+    // A plain visit starts afresh: a path kept from an abandoned sign-in would send the User
+    // somewhere stale later. The API's `?error=` return is the same attempt, so it keeps the path.
+    else if (search.error === undefined) forgetReturnPath();
   },
   component: LoginPage,
 });

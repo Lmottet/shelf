@@ -10,13 +10,15 @@ export function LanguageSwitcher() {
   const { t, i18n } = useTranslation();
   const current: Language = isLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'fr';
   const name = t(`language.names.${current}`);
+  // In the DOM as shown (not uppercased by CSS), so the accessible name starts with the visible text.
+  const code = current.toUpperCase();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant='ghost' aria-label={t('language.switcher', { language: name })}>
+        <Button variant='ghost' className='max-sm:px-2' aria-label={t('language.switcher', { code, language: name })}>
           <Languages aria-hidden />
-          <span className='uppercase'>{current}</span>
+          <span>{code}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>

@@ -18,16 +18,9 @@ type UnauthorizedHandler = (error: ApiError) => void;
 const noHandler: UnauthorizedHandler = () => undefined;
 const unauthorized: { handler: UnauthorizedHandler } = { handler: noHandler };
 
-/**
- * Sets what a 401 from any call does (the app sends the User to /login). Returns a function that
- * puts the previous handler back.
- */
-export function setUnauthorizedHandler(handler: UnauthorizedHandler): () => void {
-  const previous = unauthorized.handler;
+/** Sets what a 401 from any call does (the app sends the User to /login). */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
   unauthorized.handler = handler;
-  return () => {
-    unauthorized.handler = previous;
-  };
 }
 
 /** Forgets the handler, e.g. between tests (src/test/setup.ts). */

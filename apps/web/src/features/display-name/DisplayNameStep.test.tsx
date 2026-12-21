@@ -55,6 +55,17 @@ describe('a User without a display name', () => {
     expect(await nameField()).toHaveValue('Ada Lovelace');
   });
 
+  it('can switch the language there, its first screen', async () => {
+    apiWithUser(newcomer());
+    const { user } = renderApp('/', { languages: ['fr-FR', 'fr'] });
+
+    await user.click(await screen.findByRole('button', { name: 'FR (Langue : Français)' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
+
+    expect(await screen.findByRole('heading', { name: 'Choose your display name' })).toBeInTheDocument();
+    expect(await nameField()).toHaveValue('Ada Lovelace');
+  });
+
   it('finds the field empty when Google gave no name', async () => {
     apiWithUser(aMe({ display_name: null, google_name: null }));
     renderApp('/', { languages: ['en'] });
@@ -145,7 +156,7 @@ describe('saving the name', () => {
     await user.click(saveButton());
 
     // The frame shows the name `GET /me` now returns.
-    expect(await screen.findByRole('button', { name: 'Account menu: Countess' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'User menu: Countess' }, { timeout: 3000 })).toBeInTheDocument();
     expect(api.patches).toEqual([{ display_name: 'Countess' }]);
     expect(router.state.location.href).toBe('/');
   });

@@ -6,17 +6,17 @@ export const en = {
     loading: 'Loading…',
     home: {
       title: 'Home',
-      placeholder: 'Your Library will be here soon.',
+      placeholder: 'Your $t(domain:library) will be here soon.',
     },
     login: {
-      intro: 'Sign in to get to your Library.',
+      intro: 'Sign in to get to your $t(domain:library).',
       signInWithGoogle: 'Sign in with Google',
       refused: 'We couldn’t sign you in.',
       googleUnavailable: 'Google is unavailable right now. Try again in a moment.',
     },
     frame: {
-      navigation: 'Account and navigation',
-      userMenu: 'Account menu: {{name}}',
+      navigation: 'Navigation',
+      userMenu: 'User menu: {{name}}',
       signOut: 'Sign out',
       signOutFailed: 'Signing out failed. Try again.',
     },
@@ -27,7 +27,8 @@ export const en = {
       submit: 'Continue',
     },
     language: {
-      switcher: 'Language: {{language}}',
+      // Starts with the code the button shows, so its name holds the visible text (WCAG 2.5.3).
+      switcher: '{{code}} (Language: {{language}})',
       // Each language by its own name, whatever the language in use.
       names: { fr: 'Français', en: 'English' },
     },

@@ -35,18 +35,19 @@ describe('the signed-in frame', () => {
 
     const header = await screen.findByRole('banner');
     expect(within(header).getByRole('link', { name: 'Shelf' })).toHaveAttribute('href', '/');
-    expect(within(header).getByRole('button', { name: 'Account menu: Ada' })).toHaveTextContent('Ada');
+    expect(within(header).getByRole('navigation', { name: 'Navigation' })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'User menu: Ada' })).toHaveTextContent('Ada');
   });
 
   it('opens the user menu from the keyboard', async () => {
     apiWithSession();
     const { user } = renderApp('/');
 
-    await screen.findByRole('button', { name: 'Menu du compte : Ada' });
+    await screen.findByRole('button', { name: 'Menu utilisateur : Ada' });
     await user.tab(); // the app name
     await user.tab(); // the language switcher
     await user.tab(); // the user menu
-    expect(screen.getByRole('button', { name: 'Menu du compte : Ada' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Menu utilisateur : Ada' })).toHaveFocus();
     await user.keyboard('{Enter}');
 
     expect(await screen.findByRole('menuitem', { name: 'Se déconnecter' })).toBeInTheDocument();
@@ -55,13 +56,13 @@ describe('the signed-in frame', () => {
   it('shows the new name once the User is refreshed (after PATCH /me, say)', async () => {
     apiWithSession(aMe({ display_name: 'Ada' }));
     const { router, queryClient } = renderApp('/', { languages: ['en'] });
-    await screen.findByRole('button', { name: 'Account menu: Ada' });
+    await screen.findByRole('button', { name: 'User menu: Ada' });
 
     server.use(meHandler(aMe({ display_name: 'Countess' })));
     await queryClient.invalidateQueries({ queryKey: meKeys.all });
     await router.navigate({ to: '/', search: { x: 1 } });
 
-    expect(await screen.findByRole('button', { name: 'Account menu: Countess' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'User menu: Countess' })).toBeInTheDocument();
   });
 });
 
@@ -70,7 +71,7 @@ describe('signing out', () => {
     const api = apiWithSession();
     const { router, queryClient, user } = renderApp('/', { languages: ['en'] });
 
-    await user.click(await screen.findByRole('button', { name: 'Account menu: Ada' }));
+    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
@@ -84,7 +85,7 @@ describe('signing out', () => {
     apiWithSession(aMe(), () => problemResponse(aProblem(401, 'unauthenticated')));
     const { router, user } = renderApp('/', { languages: ['en'] });
 
-    await user.click(await screen.findByRole('button', { name: 'Account menu: Ada' }));
+    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
@@ -97,7 +98,7 @@ describe('signing out', () => {
     apiWithSession(aMe(), () => problemResponse(aProblem(500, 'internal')));
     const { router, user } = renderApp('/', { languages: ['en'] });
 
-    await user.click(await screen.findByRole('button', { name: 'Account menu: Ada' }));
+    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Signing out failed. Try again.');

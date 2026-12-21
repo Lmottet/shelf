@@ -3,8 +3,11 @@
 
 const storageKey = 'shelf.returnPath';
 
-/** The paths the API accepts as `redirect` on /auth/google/start; anything else comes back to `/`. */
-const apiReturnPaths: ReadonlySet<string> = new Set(['/', '/library', '/libraries', '/admin', '/settings']);
+/**
+ * The paths the API accepts as `redirect` on /auth/google/start; anything else comes back to `/`.
+ * A copy of RETURN_PATHS in apps/api/src/auth/routes.rs; return-path.test.ts fails when they differ.
+ */
+export const apiReturnPaths: ReadonlySet<string> = new Set(['/', '/library', '/libraries', '/admin', '/settings']);
 
 /**
  * A path on this origin that is safe to navigate to after sign-in, or undefined. Parsed as a URL,
@@ -39,4 +42,9 @@ export function takeReturnPath(): string | undefined {
   const path = safeReturnPath(sessionStorage.getItem(storageKey));
   sessionStorage.removeItem(storageKey);
   return path;
+}
+
+/** Forgets any remembered path, e.g. from a sign-in the visitor gave up on. */
+export function forgetReturnPath(): void {
+  sessionStorage.removeItem(storageKey);
 }

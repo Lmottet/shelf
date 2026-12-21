@@ -1,7 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
-import { NotFound } from '@/components/NotFound';
 import { PageLoading } from '@/components/PageLoading';
 import { routeTree } from '@/routeTree.gen';
 
@@ -21,7 +20,6 @@ export function createAppRouter({ queryClient, history }: { queryClient: QueryCl
     routeTree,
     history,
     context: { queryClient } satisfies RouterContext,
-    defaultNotFoundComponent: NotFound,
     defaultPendingComponent: PageLoading,
     defaultPreload: 'intent',
     // Route loaders read through the query cache, which decides freshness.

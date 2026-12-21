@@ -96,6 +96,40 @@ describe('/login', () => {
     },
   );
 
+  it('forgets a return path from an abandoned sign-in when opened on its own', async () => {
+    server.use(signedOut());
+    const abandoned = renderApp('/login?redirect=/?shelf=2');
+    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    abandoned.unmount();
+    const plain = renderApp('/login');
+    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    plain.unmount();
+    server.use(meHandler(aMe()));
+
+    const { router } = renderApp('/');
+
+    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+    expect(router.state.location.href).toBe('/');
+  });
+
+  it('keeps the return path when the API sends the User back after a failed sign-in', async () => {
+    server.use(signedOut());
+    const first = renderApp('/login?redirect=/?shelf=2');
+    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    first.unmount();
+    // Google was unreachable: the API answers /login?error=unavailable, with no `redirect`.
+    const failed = renderApp('/login?error=unavailable');
+    await screen.findByRole('alert');
+    failed.unmount();
+    server.use(meHandler(aMe()));
+
+    const { router } = renderApp('/');
+
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/?shelf=2');
+    });
+  });
+
   it('shows one neutral message when sign-in was refused', async () => {
     server.use(signedOut());
     renderApp('/login?error=1', { languages: ['en'] });

@@ -1,7 +1,9 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { aMe, meHandler } from '@/test/api';
 import { renderApp } from '@/test/render-app';
+import { server } from '@/test/server';
 
 describe('an unknown path', () => {
   it('shows "page not found" in French to a French browser', async () => {
@@ -35,5 +37,21 @@ describe('an unknown path', () => {
     await user.click(await screen.findByRole('link', { name: 'Back to home' }));
 
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('is the page’s one main landmark outside the frame', async () => {
+    renderApp('/no-such-page', { languages: ['en'] });
+
+    await screen.findByRole('heading', { name: 'Page not found' });
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+  });
+
+  it('is the page’s one main landmark inside the signed-in frame', async () => {
+    server.use(meHandler(aMe({ role: 'admin' })));
+    renderApp('/admin/no-such-page', { languages: ['en'] });
+
+    await screen.findByRole('heading', { name: 'Page not found' });
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getAllByRole('main')).toHaveLength(1);
   });
 });

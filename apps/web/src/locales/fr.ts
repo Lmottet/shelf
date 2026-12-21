@@ -5,17 +5,17 @@ export const fr = {
     loading: 'Chargement…',
     home: {
       title: 'Accueil',
-      placeholder: 'Votre bibliothèque arrive bientôt ici.',
+      placeholder: 'Votre $t(domain:library, lowercase) arrive bientôt ici.',
     },
     login: {
-      intro: 'Connectez-vous pour retrouver votre bibliothèque.',
+      intro: 'Connectez-vous pour retrouver votre $t(domain:library, lowercase).',
       signInWithGoogle: 'Se connecter avec Google',
       refused: 'Nous n’avons pas pu vous connecter.',
       googleUnavailable: 'Google est indisponible pour le moment. Réessayez dans quelques instants.',
     },
     frame: {
-      navigation: 'Compte et navigation',
-      userMenu: 'Menu du compte : {{name}}',
+      navigation: 'Navigation',
+      userMenu: 'Menu utilisateur : {{name}}',
       signOut: 'Se déconnecter',
       signOutFailed: 'La déconnexion a échoué. Réessayez.',
     },
@@ -26,7 +26,8 @@ export const fr = {
       submit: 'Continuer',
     },
     language: {
-      switcher: 'Langue : {{language}}',
+      // Starts with the code the button shows, so its name holds the visible text (WCAG 2.5.3).
+      switcher: '{{code}} (Langue : {{language}})',
       // Each language by its own name, whatever the language in use.
       names: { fr: 'Français', en: 'English' },
     },

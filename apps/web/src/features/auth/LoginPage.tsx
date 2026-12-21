@@ -3,7 +3,8 @@ import { getRouteApi, Navigate } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { CenteredPage } from '@/components/CenteredPage';
+import { ErrorAlert } from '@/components/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { env } from '@/lib/env';
 import { meQuery } from '@/lib/me';
@@ -23,22 +24,15 @@ export function LoginPage() {
   const googleStart = `${env.VITE_API_URL}/auth/google/start?redirect=${encodeURIComponent(apiReturnPath(redirect))}`;
 
   return (
-    <main className='mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center gap-6 p-6'>
-      <div className='flex justify-end'>
-        <LanguageSwitcher />
-      </div>
+    <CenteredPage>
       <div className='flex flex-col gap-2'>
         <h1 className='text-2xl font-semibold'>{t('appName')}</h1>
         <p className='text-muted-foreground'>{t('login.intro')}</p>
       </div>
-      {error === undefined ? null : (
-        <p role='alert' className='border-destructive/50 text-destructive rounded-md border p-3 text-sm'>
-          {error === 'unavailable' ? t('login.googleUnavailable') : t('login.refused')}
-        </p>
-      )}
+      {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('login.googleUnavailable') : t('login.refused')}</ErrorAlert>}
       <Button asChild size='lg'>
         <a href={googleStart}>{t('login.signInWithGoogle')}</a>
       </Button>
-    </main>
+    </CenteredPage>
   );
 }
