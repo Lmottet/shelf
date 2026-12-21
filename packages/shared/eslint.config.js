@@ -1,11 +1,12 @@
-// Self-contained on purpose: the template's rules minus React, Query and Router plugins,
-// since this package is platform-neutral TypeScript. apps/web extends these rules with its own.
+// The repo's shared rules (eslint.rules.mjs), plus the guards that keep this package platform-neutral.
 import eslint from '@eslint/js';
 import prettier from 'eslint-plugin-prettier/recommended';
 import sonarjs from 'eslint-plugin-sonarjs';
 import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+
+import { styleRules, typescriptRules } from '../../eslint.rules.mjs';
 
 // The package runs in browsers (web) and React Native (mobile), so it must not reach for
 // anything only one of them has. The tsconfig leaves the DOM lib out, so the compiler rejects
@@ -45,26 +46,9 @@ export default defineConfig([
       },
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: true }],
-      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-      '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', ignoreRestSiblings: true }], // rest siblings: dropping a key by destructuring
-
+      ...typescriptRules,
+      ...styleRules,
       'unicorn/filename-case': ['error', { case: 'kebabCase' }],
-      'unicorn/no-null': 'off', // the API sends null
-      'unicorn/no-array-reduce': 'off',
-      'unicorn/switch-case-braces': 'off',
-      'unicorn/number-literal-case': 'off',
-      'unicorn/prevent-abbreviations': 'off',
-      'unicorn/name-replacements': 'off',
-      'unicorn/single-line-block-comment-style': 'off',
-      'unicorn/no-asterisk-prefix-in-documentation-comments': 'off', // conventional JSDoc
-      // Fights @typescript-eslint/no-misused-spread on strings; `Array.from(text)` reads as "code points, on purpose".
-      'unicorn/prefer-spread': 'off',
-
-      'sonarjs/todo-tag': 'warn',
-      'sonarjs/no-commented-code': 'warn',
 
       'no-restricted-globals': ['error', ...platformGlobals],
       'no-restricted-imports': [
@@ -76,7 +60,6 @@ export default defineConfig([
           ],
         },
       ],
-      'no-restricted-syntax': ['error', { selector: 'TSEnumDeclaration', message: 'Prefer union types or `as const`.' }],
     },
   },
 

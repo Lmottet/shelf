@@ -14,27 +14,32 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 ## One-time setup
 
 ### Neon
+
 - Project `shelf`, region AWS Europe Central 1 (Frankfurt), Free plan, branch `production`.
 - Postgres major version: **18** (default at creation, 2026-12-20). Re-check if Neon changes the default.
 - Two URLs from the project's Connect dialog: **direct** (for migrations) and **pooled** (for the API at runtime; decide after the `connect_lazy`/`statement_timeout` check from the spec).
 
 ### GitHub (`<owner>/shelf`)
+
 - Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`).
 - Actions variable: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash).
 - After the first push, set the `shelf-api` package on ghcr.io to **public** so Render can pull it without a registry credential (the repo is public and the image holds no secrets).
 
 ### Branch protection (human step, Settings > Rules / Branches)
+
 - Repo Settings > General > Pull Requests: allow **squash merging only**; disable merge commits and rebase merging.
 - Protect `main` with a ruleset: require a pull request, require status check **`ci-ok`** (the aggregate job of `ci.yml`; run CI once on a PR so GitHub lists it), require branches to be up to date, block force pushes and deletion.
 - Do not require the individual jobs (Rust, Contract, Supply chain): `ci-ok` covers them, so jobs can be renamed without touching the rule.
 - Settings > Actions > General: default workflow token permissions **read**; Dependabot is configured in `.github/dependabot.yml` (cargo, npm, github-actions, docker).
 
 ### Render
+
 - Retire any pre-existing free web service first (only one fits the free hours budget).
 - New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names).
 - Copy the service's Deploy Hook into the `RENDER_DEPLOY_HOOK` secret of the `production` Environment.
 
 ### Google Cloud (sign-in and Books)
+
 Until this is done, put any non-empty placeholder in the four Google variables: the API starts, but Google sign-in and the Google Books fallback fail.
 
 1. In the Google Cloud console, create a project (e.g. `shelf`).
@@ -56,6 +61,7 @@ Until this is done, put any non-empty placeholder in the four Google variables: 
 No iOS client: the app is Android only for now.
 
 ### Google Cloud: production Android client (mobile release)
+
 Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in the project names that package and the SHA-1 of the key that signs it, which is the EAS release keystore. Do this once EAS holds that keystore (after the first production build, `apps/mobile/README.md`, "Releases"):
 
 1. Read the SHA-1: in `apps/mobile`, run `eas credentials -p android` and pick the **production** profile. It lists the keystore with its **SHA1 Fingerprint**. (Not the debug keystore's: that one belongs to the development client.)
@@ -69,6 +75,7 @@ Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in
 If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new SHA-1 to this client.
 
 ### Domain and uptime
+
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
 - Then move the mobile app to it: `EXPO_PUBLIC_API_URL` in the production profile of `apps/mobile/eas.json`, shipped as an over-the-air update (`apps/mobile/README.md`, "Releases"). Keep the `onrender.com` address working until installed apps have taken the update.
 - Uptime ping on `https://api.<your-domain>/healthz` every 5 minutes (keeps the free instance warm).
@@ -93,14 +100,14 @@ Actions > **Rollback** > Run workflow with the 40-character SHA of an older comm
 
 Results go here, with the date:
 
-| Check | Result | Date |
-|---|---|---|
-| `X-Forwarded-For` | Rate-limit bucket follows the entry Render appends, not a client-supplied one. `GET /auth/google/start` (auth limiter, burst 10) was called 30 times per run: with no header, one forged value repeated, and a different forged leftmost value each time, all gave ~11 allowed and ~19 `429`. One early run with varying values gave 22/8 and did not reproduce (cause unknown; a limiter reset from an instance restart is the likely one). The raw header was not observed, so which hop Render appends is inferred, not seen. Unknown routes (the 404 fallback) did not get a `429` in 200 parallel requests, so the global limiter may not cover them. | 2026-12-20 |
-| Image size | 16.0 MB compressed, linux/amd64 (sum of the layers in the ghcr manifest). Anonymous pull works, so the package is public. | 2026-12-20 |
-| Memory | Not measured: Render shows memory and CPU only on paid plans. No crash or out-of-memory restart in the 12 hours of the service's event timeline. | 2026-12-20 |
-| Rollback | Ran **Rollback** to the previous image `sha-b05745a` while `ccc56ee` was live: 27 s, no rebuild, no migration, `/healthz` reported `b05745a`. Rolled forward to `ccc56ee` the same way (27 s, `/healthz` reported `ccc56ee`). | 2026-12-20 |
-| Failing migration | Not run: it needs a deliberately broken migration deployed to production. | not done |
-| Web sign-in end to end | Not run: the web app is not deployed yet. | not done |
+| Check                  | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Date       |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `X-Forwarded-For`      | Rate-limit bucket follows the entry Render appends, not a client-supplied one. `GET /auth/google/start` (auth limiter, burst 10) was called 30 times per run: with no header, one forged value repeated, and a different forged leftmost value each time, all gave ~11 allowed and ~19 `429`. One early run with varying values gave 22/8 and did not reproduce (cause unknown; a limiter reset from an instance restart is the likely one). The raw header was not observed, so which hop Render appends is inferred, not seen. Unknown routes (the 404 fallback) did not get a `429` in 200 parallel requests, so the global limiter may not cover them. | 2026-12-20 |
+| Image size             | 16.0 MB compressed, linux/amd64 (sum of the layers in the ghcr manifest). Anonymous pull works, so the package is public.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 2026-12-20 |
+| Memory                 | Not measured: Render shows memory and CPU only on paid plans. No crash or out-of-memory restart in the 12 hours of the service's event timeline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2026-12-20 |
+| Rollback               | Ran **Rollback** to the previous image `sha-b05745a` while `ccc56ee` was live: 27 s, no rebuild, no migration, `/healthz` reported `b05745a`. Rolled forward to `ccc56ee` the same way (27 s, `/healthz` reported `ccc56ee`).                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-12-20 |
+| Failing migration      | Not run: it needs a deliberately broken migration deployed to production.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | not done   |
+| Web sign-in end to end | Not run: the web app is not deployed yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | not done   |
 
 ## Google mobile sign-in (spike outcome, #10)
 

@@ -32,4 +32,7 @@ export default {
     '',
     String.raw`\.css$`,
   ],
+
+  // YAML keeps the double quotes GitHub's and Docker's own examples use.
+  overrides: [{ files: ['*.yml', '*.yaml'], options: { singleQuote: false } }],
 };

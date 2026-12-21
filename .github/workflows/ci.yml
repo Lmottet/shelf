@@ -75,12 +75,7 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/node-setup
       - name: Regenerate the contract
         run: cargo xtask contract
       - name: Generated contract is committed
@@ -105,12 +100,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/node-setup
+      # Every file Prettier knows (JSON, Markdown, YAML, CSS too), not only what ESLint lints.
+      - name: Formatting
+        run: pnpm format:check
       - name: Lint
         run: pnpm --filter @shelf/shared lint
       - name: Type-check (TypeScript 7)
@@ -131,12 +124,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/node-setup
       - name: Lint
         run: pnpm --filter @shelf/web lint
       - name: Type-check (TypeScript 7)
@@ -145,6 +133,13 @@ jobs:
         run: pnpm --filter @shelf/web test
       - name: Build
         run: pnpm --filter @shelf/web build
+      # The build regenerates the committed route tree; a diff means a route changed without it.
+      - name: Route tree is committed
+        run: |
+          git diff --exit-code apps/web/src/routeTree.gen.ts || {
+            echo "::error::apps/web/src/routeTree.gen.ts is stale. Run the web build or dev server and commit it." >&2
+            exit 1
+          }
 
   mobile:
     name: Mobile app
@@ -154,12 +149,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/node-setup
       - name: Lint
         run: pnpm --filter @shelf/mobile lint
       # Starts Metro briefly to generate the typed-routes types, then runs tsc.
@@ -167,9 +157,23 @@ jobs:
         run: pnpm --filter @shelf/mobile typecheck
       - name: Test
         run: pnpm --filter @shelf/mobile test
-      # `run`: a bare `pnpm doctor` is pnpm's own command. It needs Expo's API, which
-      # sometimes drops the connection, so it gets three tries before failing ci-ok.
+      # Only on pull requests that change dependencies: what it checks (versions against the Expo
+      # SDK) can't change otherwise, and it needs Expo's API, which an outage would turn into a
+      # blocked merge or deploy. `run`: a bare `pnpm doctor` is pnpm's own command.
+      - name: Dependencies changed
+        id: deps
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          if git diff --quiet "$BASE" HEAD -- apps/mobile/package.json pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Expo doctor
+        if: steps.deps.outputs.changed == 'true'
         run: |
           for attempt in 1 2 3; do
             pnpm --filter @shelf/mobile run doctor && exit 0

@@ -1,1 +1,9 @@
 * text=auto eol=lf
+
+# Generated: collapsed in GitHub diffs and left out of language stats. Never edit them by hand.
+openapi.json linguist-generated=true
+packages/contract/src/generated/** linguist-generated=true
+.sqlx/** linguist-generated=true
+**/routeTree.gen.ts linguist-generated=true
+pnpm-lock.yaml linguist-generated=true -diff
+Cargo.lock linguist-generated=true

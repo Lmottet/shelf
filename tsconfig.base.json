@@ -1,0 +1,15 @@
+{
+  // The strictness every TypeScript package shares. Each package keeps its own target, lib,
+  // module and paths, since they differ by platform (web, React Native, platform-neutral).
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}

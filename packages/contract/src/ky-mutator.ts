@@ -8,13 +8,11 @@ let bearer: (() => string | undefined) | undefined;
 // ky's default, 10 s. A host waking from sleep can take about a minute: apps raise it (or pass false).
 const defaultTimeout = 10_000;
 let timeout: number | false = defaultTimeout;
-export const configure = (c: {
-  baseUrl: string;
-  credentials?: RequestCredentials;
-  bearer?: () => string | undefined;
-  timeout?: number | false;
-}) => {
-  baseUrl = c.baseUrl; credentials = c.credentials ?? 'include'; bearer = c.bearer; timeout = c.timeout ?? defaultTimeout;
+export const configure = (c: { baseUrl: string; credentials?: RequestCredentials; bearer?: () => string | undefined; timeout?: number | false }) => {
+  baseUrl = c.baseUrl;
+  credentials = c.credentials ?? 'include';
+  bearer = c.bearer;
+  timeout = c.timeout ?? defaultTimeout;
 };
 
 export const kyFetch = async <T>(url: string, init: RequestInit): Promise<T> => {

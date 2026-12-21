@@ -30,7 +30,7 @@ Generic checks for any crate: its crates.io page (release cadence, yanks, owners
   - global per client IP: burst 50, then 10 requests per second, every route except `/healthz`;
   - `/auth/*` per IP: burst 10, then one every 6 s;
   - ISBN lookup per User: burst 30, then one every 2 s.
-  The client IP is the rightmost `X-Forwarded-For` entry (the hop our own proxy appended), else the socket peer.
+    The client IP is the rightmost `X-Forwarded-For` entry (the hop our own proxy appended), else the socket peer.
 - Evaluate: confirm Render appends to `X-Forwarded-For` as assumed (one request with a forged leftmost entry, see the checklist in `infra/SETUP.md`); never trust a forwarded-IP header without knowing which hop adds it. The tests in `apps/api/tests/api.rs` and `auth.rs` exercise the limiters with small bursts. Alternative: `tower-governor` (more features, another dependency).
 
 ## Contract pipeline (utoipa, OpenAPI, orval-style generated TypeScript)
