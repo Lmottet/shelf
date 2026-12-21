@@ -56,6 +56,18 @@ _Avoid_: Citation, excerpt, highlight
 **Reading status**:
 Where a Library Item stands now, derived from its Readings (not started, reading, finished, abandoned).
 
+**Reading goal**:
+A target a User sets for one calendar year, in books finished or in pages read. Optional, and set again each year.
+_Avoid_: Challenge, target
+
+**Streak**:
+The run of consecutive days on which a User logged progress, started or finished a Reading. Still alive until the end of the day after the last such day.
+_Avoid_: Chain, combo
+
+**Badge**:
+A mark a User earns once when their reading meets a fixed condition, such as a number of books finished or a Reading goal reached. Visible with the Library.
+_Avoid_: Achievement, trophy, success
+
 **Tag**:
 A label defined by the Admin and applied by Users to their Library Items. Carries metadata such as whether it is a spoiler.
 _Avoid_: Category, label, genre
