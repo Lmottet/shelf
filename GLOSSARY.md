@@ -31,8 +31,20 @@ The one collection of Library Items that belongs to a User. It is either `privat
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
-A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language). Shared by all Users. A manual Edition has no ISBN and belongs to the User who created it.
+A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition has no ISBN and belongs to the User who created it.
 _Avoid_: Book (too vague), title, ISBN record
+
+**Author**:
+A person who wrote Editions, shared by all Users. An Edition lists its Authors in order; translators and illustrators are not Authors.
+_Avoid_: Writer, contributor, creator
+
+**Series**:
+A named, ordered set of Editions that belong together, shared by all Users and curated by them. An Edition can belong to several Series. A shared world spanning other Series, or one reading order of them (publication, chronological), is a Series too.
+_Avoid_: Saga, cycle, collection, universe, reading order
+
+**Series position**:
+Where an Edition sits in a Series: an optional decimal number that sets the order (0.5, 1, 4.1), plus an optional label as printed ("T4 – partie 1"). Editions of the same book, such as a collector's and a standard, can share a position. Editions at the same position in a Series are the same tome, whatever their language.
+_Avoid_: Volume, tome, number
 
 **Library Item**:
 One Edition placed in one Library, carrying the owner's personal data. It is owned, borrowed or on the Wishlist. A Library holds at most one Library Item per Edition. A collector's and a standard Edition of the same work are different Editions, so both can be present.
@@ -55,6 +67,14 @@ How an Edition is consumed: physical, ebook or audio.
 **Reading**:
 One pass through a Library Item, with a start date and a finish date. For an abandoned Reading (DNF) the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once.
 _Avoid_: Read, session
+
+**Length**:
+How long an Edition is, in the unit its Format uses: a page count for physical, a chapter count for ebook, a duration for audio. Shared by all Users; may be unknown.
+_Avoid_: Size, page total
+
+**Progress entry**:
+Where a User stood in a Reading on a given day: the page reached (physical), the chapter being read (ebook) or the time remaining (audio). A Reading keeps all its Progress entries; the latest is its current position. Logging progress never starts or finishes a Reading.
+_Avoid_: Bookmark, checkpoint, update
 
 **Quote**:
 A passage a User copies from a book into one of their Library Items, with an optional location (a page or a chapter), an optional private comment and a spoiler flag. Visible with the Library, except the comment, which no one else ever sees.
@@ -104,11 +124,16 @@ _Avoid_: Alert
 ## Blog
 
 **Blog Post**:
-A public article written by the Admin, with a draft or published state. May reference an Edition.
+A public article written by one Admin, its author, in one language, with a draft or published state. May carry its own rating, which has nothing to do with any Library, and a Poster.
 _Avoid_: Article, entry
 
-**Referenced Edition**:
-An Edition linked from a Blog Post, shown with the same metadata a Library shows.
+**Reference**:
+A Blog Post's link to an Edition, a Series or an Author, shown with the catalogue's metadata and never with anyone's Library data. A Blog Post lists its References in order.
+_Avoid_: Referenced Edition, link, mention
+
+**Poster**:
+The headline image of a Blog Post, uploaded by an Admin.
+_Avoid_: Cover (that belongs to an Edition), banner
 
 ## Discord
 

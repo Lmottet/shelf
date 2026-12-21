@@ -26,11 +26,11 @@ Shelf is a closed, invite-only space for one reading group, not a public social 
 
 ## Capabilities and Constraints
 
-- Vocabulary follows `GLOSSARY.md`: User, Admin, Library, Edition, Library Item, Wishlist, Format, Reading, Reading status, Tag, Tag Suggestion, Blog Post, Referenced Edition. UI copy uses these terms, not their "avoid" synonyms.
+- Vocabulary follows `GLOSSARY.md`: User, Admin, Library, Edition, Library Item, Wishlist, Format, Reading, Reading status, Tag, Tag Suggestion, Blog Post, Reference, Poster. UI copy uses these terms, not their "avoid" synonyms.
 - ISBN lookup takes up to about 8 s and answers `found`, `not_found` or `unavailable`. The UI must handle all three. A book that can't be found can be added as a manual Edition, and "try again" bypasses the 7-day miss cache. Looking up a book never adds it: adding to the Library is a separate, explicit step.
 - Reading status (not started, reading, finished, abandoned) is derived from the Readings, never set by hand.
 - Spoiler Tags are blurred for viewers. Another User's private Library looks like it doesn't exist (404). Admins cannot read private Libraries.
-- Covers are third-party URLs and are often missing, so a placeholder cover is a normal case, not an edge case. Shelf hosts no images.
+- Covers are third-party URLs and are often missing, so a placeholder cover is a normal case, not an edge case. Shelf hosts no images, except the images Admins upload for Blog Posts (ADR 0005).
 - The backend is a Rust API with a generated TS client, `@shelf/contract`. It runs on free tiers ($0/month), so cold starts and slow first responses happen.
 - Undecided: the product name. "shelf" is a placeholder.
 
