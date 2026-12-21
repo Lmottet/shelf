@@ -5,7 +5,7 @@ A site where invited people catalogue the books they own in a personal library, 
 ## People
 
 **User**:
-A person who has signed in with Google after being invited. Every User has exactly one Library.
+A person who has signed in with Google after being invited. Every User has exactly one Library. Has a language (French or English) used for the apps and everything Shelf sends them.
 _Avoid_: Account, member, customer
 
 **Admin**:
@@ -74,6 +74,14 @@ _Avoid_: Event, session, club
 A User's reply to a Meeting: going or not going. A User with no Answer has not replied. An Admin can set or change anyone's Answer.
 _Avoid_: RSVP, attendance, registration
 
+**Answer request**:
+A notification asking a User who has not answered a Meeting yet whether they are going. Sent a few times as the Meeting approaches.
+_Avoid_: Nudge, RSVP reminder
+
+**Reminder**:
+A notification the evening before a Meeting, sent to the Users going.
+_Avoid_: Alert
+
 ## Blog
 
 **Blog Post**:
@@ -88,6 +96,10 @@ An Edition linked from a Blog Post, shown with the same metadata a Library shows
 **Guild**:
 A Discord server that the Shelf bot is in, or has been in. Its settings are its own: which fun features are on and the channel for its timed posts.
 _Avoid_: Server, Discord server
+
+**Reaction**:
+Anything the bot does on its own after a message, as opposed to answering a slash command.
+_Avoid_: Auto-reply, auto-response
 
 **Song**:
 A named text that the bot can post on request or at a random time.
@@ -104,3 +116,7 @@ _Avoid_: Random response, random message
 **Command reply**:
 A line the bot can answer with when a given fun slash command is used.
 _Avoid_: Canned response
+
+**Birthday**:
+A day and month with a text the bot posts that day in the Guilds it is limited to. Written by an Admin and tied to no User or Discord identity.
+_Avoid_: Anniversary, birthday wish
