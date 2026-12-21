@@ -31,7 +31,7 @@ The one collection of Library Items that belongs to a User. It is either `privat
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
-A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language). Shared by all Users. A manual Edition has no ISBN and belongs to the User who created it.
+A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition has no ISBN and belongs to the User who created it.
 _Avoid_: Book (too vague), title, ISBN record
 
 **Author**:
@@ -67,6 +67,14 @@ How an Edition is consumed: physical, ebook or audio.
 **Reading**:
 One pass through a Library Item, with a start date and a finish date. For an abandoned Reading (DNF) the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once.
 _Avoid_: Read, session
+
+**Length**:
+How long an Edition is, in the unit its Format uses: a page count for physical, a chapter count for ebook, a duration for audio. Shared by all Users; may be unknown.
+_Avoid_: Size, page total
+
+**Progress entry**:
+Where a User stood in a Reading on a given day: the page reached (physical), the chapter being read (ebook) or the time remaining (audio). A Reading keeps all its Progress entries; the latest is its current position. Logging progress never starts or finishes a Reading.
+_Avoid_: Bookmark, checkpoint, update
 
 **Quote**:
 A passage a User copies from a book into one of their Library Items, with an optional location (a page or a chapter), an optional private comment and a spoiler flag. Visible with the Library, except the comment, which no one else ever sees.
