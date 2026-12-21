@@ -127,6 +127,17 @@ impl TestApp {
     /// needs a scan to succeed in time under load gives it more room.
     pub fn with_lookup_deadline(mut self, deadline: Duration) -> Self {
         self.config.isbn_lookup_deadline = deadline;
+        self.rebuild_lookup()
+    }
+
+    /// Replace how long one provider call may take (4 s by default, so it
+    /// usually loses to the 500 ms lookup deadline).
+    pub fn with_provider_timeout(mut self, timeout: Duration) -> Self {
+        self.config.provider_timeout = timeout;
+        self.rebuild_lookup()
+    }
+
+    fn rebuild_lookup(mut self) -> Self {
         self.state.isbn_lookup = Arc::new(IsbnLookup::new(
             &self.config,
             self.db.clone(),
