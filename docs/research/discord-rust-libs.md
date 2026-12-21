@@ -10,7 +10,7 @@ The deciding constraint is `deny.toml`: of the options compared, only twilight i
 
 The price is that there is no command framework. Dispatching commands and button clicks, and reporting their errors, is our own code.
 
-Look again if serenity publishes its next release (0.13, the `next` branch) on crates.io: its advisories are already clean, and poise would give us a framework.
+Look again if serenity releases its `next` branch on crates.io: its advisories are already clean, and poise would give us a framework.
 
 ## Options
 
@@ -85,6 +85,6 @@ With any library, keeping the decisions (what to answer, when to react) in funct
 
 ## Memory
 
-**Not measured**: that needs a bot token and a live connection. No project publishes a figure we could rely on.
+**Not measured**: that needs a bot token and a live connection. We found no published figure.
 
-What can be said: twilight caches nothing unless [`twilight-cache-inmemory`](https://crates.io/crates/twilight-cache-inmemory) is added, and that cache can be limited by [resource type](https://docs.rs/twilight-cache-inmemory/0.18.0/twilight_cache_inmemory/struct.ConfigBuilder.html). serenity's `cache` feature is on by default and can be disabled. Whether the bot fits in Render's limit belongs to [#84](https://github.com/Lmottet/shelf/issues/84), ideally by measuring a prototype.
+What can be said: twilight caches nothing unless [`twilight-cache-inmemory`](https://crates.io/crates/twilight-cache-inmemory) is added, and that cache can be limited by [resource type](https://docs.rs/twilight-cache-inmemory/0.18.0/twilight_cache_inmemory/struct.InMemoryCacheBuilder.html). serenity's `cache` feature is on by default and can be disabled. Whether the bot fits in Render's limit belongs to [#84](https://github.com/Lmottet/shelf/issues/84), ideally by measuring a prototype.
