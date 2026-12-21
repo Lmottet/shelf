@@ -1,7 +1,14 @@
-//! Users: the signed-in User and their display name.
+//! Users: who they are, how one comes to exist, and their display name.
+//!
+//! [`create`] is the only way a User is made: the row and its private
+//! Library, in the caller's transaction. Sign-in decides *whether* someone may
+//! join (`auth::signin`, `invitations::redeem`); this module decides *what*
+//! joining means.
 
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
+use sqlx::{PgConnection, PgPool};
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -9,10 +16,57 @@ use crate::{
     auth::{AuthUser, Role},
     error::{ApiError, Problem},
     extract::Json,
+    libraries,
     state::AppState,
 };
 
 const MAX_NAME_CHARS: usize = 40;
+
+/// Who is joining: a Google identity with a verified, lower-cased email.
+pub struct NewUser<'a> {
+    pub email: &'a str,
+    pub google_sub: &'a str,
+    pub google_name: Option<&'a str>,
+    pub role: Role,
+}
+
+/// Create a User and their private Library inside `tx`.
+///
+/// `None` when the email or the Google `sub` already belongs to a User (a
+/// concurrent first login, or an address bound to another identity); nothing
+/// is written then, and the caller decides what that means.
+pub async fn create(
+    tx: &mut PgConnection,
+    new: NewUser<'_>,
+    now: OffsetDateTime,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    let id = Uuid::now_v7();
+    let inserted = sqlx::query!(
+        "INSERT INTO users (id, email, google_sub, google_name, role, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT DO NOTHING",
+        id,
+        new.email,
+        new.google_sub,
+        new.google_name,
+        new.role as Role,
+        now,
+    )
+    .execute(&mut *tx)
+    .await?;
+    if inserted.rows_affected() == 0 {
+        return Ok(None);
+    }
+    libraries::create_for(tx, id, now).await?;
+    Ok(Some(id))
+}
+
+/// The User bound to a Google identity. Email plays no part: it can change.
+pub async fn by_google_sub(db: &PgPool, sub: &str) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!("SELECT id FROM users WHERE google_sub = $1", sub)
+        .fetch_optional(db)
+        .await
+}
 
 #[derive(Serialize, ToSchema)]
 pub struct Me {

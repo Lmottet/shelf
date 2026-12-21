@@ -113,9 +113,9 @@ pub async fn read(db: &PgPool, viewer: Uuid, scope: Scope) -> Result<Vec<Library
         .collect())
 }
 
-/// Give a new User their private Library. Callers run it in the same
-/// transaction as the User insert.
-pub async fn create_for(
+/// Give a new User their private Library; only [`crate::users::create`]
+/// calls it, in the transaction that inserts the User.
+pub(crate) async fn create_for(
     tx: &mut PgConnection,
     user_id: Uuid,
     now: OffsetDateTime,
