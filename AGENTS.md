@@ -4,7 +4,7 @@ Vocabulary: `GLOSSARY.md`. Decisions: GitHub issue #1 (spec) and its sub-issues.
 
 ## Folder map
 
-- `apps/api/` Rust crate `shelf-api` (axum, lib + `server` bin). `apps/web/`, `apps/mobile/` reserved, empty.
+- `apps/api/` Rust crate `shelf-api` (axum, lib + `server` bin). `apps/mobile/` Expo app `@shelf/mobile` (see "Mobile app"). `apps/web/` reserved, empty.
 - `packages/contract/` TS contract package `@shelf/contract`; `xtask/` repo automation (`cargo xtask contract`).
 - `packages/shared/` `@shelf/shared`, platform-neutral TS for web and mobile (see `docs/adr/0002-one-web-app-and-shared-package.md`).
 - `infra/` Render Blueprint, `SETUP.md`, runbooks. `.github/workflows/` CI.
@@ -33,6 +33,18 @@ Added with the contract-pipeline ticket: never hand-edit generated files; regene
 - Wire rules: UUID v7 string ids, RFC 3339 UTC timestamps, no JSON number above 2^53, errors are `Problem` bodies with a stable `code` and `request_id`.
 - Generated functions return `{ data, status, headers }` for every response, including errors: check `status` before using `data`.
 - The spec is built with no DB or network (`emit-spec` bin) and is not served in production.
+
+## Mobile app
+
+`apps/mobile/` is an Expo app (SDK 58, React Native, expo-router), Android only for now. Toolchain and local builds: `apps/mobile/README.md`.
+
+- Folders: `app/` routes only (thin files re-exporting screens); `src/api/` the one API connection (`connectApi`, `unwrap`, `attachSession` for the Session); `src/config/` build variants and startup env validation; `src/features/<feature>/` screens plus their `strings.ts`; `src/components/ui/` react-native-reusables copies (owned, edit freely); `src/i18n/` i18next setup; `src/global.css` Uniwind with the shared tokens.
+- Commands: `pnpm --filter @shelf/mobile <script>` with `start`, `android`, `typecheck`, `lint`, `test`, `run doctor` (`run`: bare `doctor` is pnpm's own).
+- Call the API only through `@shelf/contract`'s generated functions wrapped in `unwrap` from `@/api`; errors are `@shelf/shared`'s `ApiError`. Shared logic (query keys, validation, error messages) comes from `@shelf/shared`; no app copies.
+- No silent re-authentication: a 401 ends the Session.
+- Every string goes in both `en` and `fr` with identical keys (a test checks); use `GLOSSARY.md` terms in copy. Shared `domain`/`errors` namespaces come from `@shelf/shared`.
+- TypeScript is pinned to 6.0.x, the version Expo supports; do not align it with the contract's TS 7. Expo SDK packages are pinned to the versions `expo install --check` expects.
+- `android/` and `ios/` are generated (`expo prebuild`) and gitignored; native config lives in `app.config.ts`.
 
 ## Database and tests
 
