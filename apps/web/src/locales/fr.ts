@@ -24,6 +24,11 @@ export const fr = {
       // Each language by its own name, whatever the language in use.
       names: { fr: 'Français', en: 'English' },
     },
+    admin: {
+      link: 'Administration',
+      title: 'Administration',
+      placeholder: 'Les invitations, les Tags, les suggestions de Tags, les utilisateurs et les corrections d’éditions arriveront ici.',
+    },
     notFound: {
       title: 'Page introuvable',
       description: 'Cette adresse ne correspond à aucune page.',
