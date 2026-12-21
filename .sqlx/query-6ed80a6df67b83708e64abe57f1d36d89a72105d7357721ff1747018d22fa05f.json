@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO tags (id, name, is_spoiler, color, created_at)\n           VALUES ($1, $2, $3, $4, $5)\n           RETURNING id, name::text AS \"name!\", is_spoiler, color",
+  "query": "INSERT INTO tags AS t (id, name, is_spoiler, color, created_at)\n         VALUES ($1, $2, $3, $4, $5)\n         RETURNING t.id, t.name::text AS \"name!\", t.is_spoiler, t.color ",
   "describe": {
     "columns": [
       {
@@ -64,5 +64,5 @@
       false
     ]
   },
-  "hash": "8cec9e957520993564fa60853fc86488e750972637ab53f9497ee415a226e1c8"
+  "hash": "6ed80a6df67b83708e64abe57f1d36d89a72105d7357721ff1747018d22fa05f"
 }

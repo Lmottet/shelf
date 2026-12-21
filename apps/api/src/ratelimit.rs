@@ -1,4 +1,9 @@
 //! In-memory per-key token bucket. State resets on restart (accepted).
+//!
+//! Memory is bounded: past [`MAX_KEYS`] keys, buckets back at full burst
+//! (indistinguishable from new) are swept, at most once per
+//! [`SWEEP_EVERY`]; keys that still do not fit share one overflow bucket,
+//! so a flood of new keys is limited together instead of growing the map.
 
 use std::{
     collections::HashMap,
@@ -14,17 +19,25 @@ use crate::error::ApiError;
 pub struct RateLimiter {
     burst: f64,
     refill_per_sec: f64,
-    buckets: Mutex<HashMap<String, (f64, Instant)>>,
+    state: Mutex<Buckets>,
+}
+
+#[derive(Debug, Default)]
+struct Buckets {
+    by_key: HashMap<String, (f64, Instant)>,
+    overflow: Option<(f64, Instant)>,
+    last_sweep: Option<Instant>,
 }
 
 const MAX_KEYS: usize = 10_000;
+const SWEEP_EVERY: Duration = Duration::from_secs(1);
 
 impl RateLimiter {
     pub fn new(burst: u32, refill_every: Duration) -> Self {
         Self {
             burst: f64::from(burst),
             refill_per_sec: 1.0 / refill_every.as_secs_f64(),
-            buckets: Mutex::default(),
+            state: Mutex::default(),
         }
     }
 
@@ -46,14 +59,27 @@ impl RateLimiter {
     /// Spend a token, or refuse and say when to retry.
     pub fn check(&self, key: &str) -> Result<(), ApiError> {
         let now = Instant::now();
-        let mut buckets = self.buckets.lock().expect("limiter lock");
-        if buckets.len() >= MAX_KEYS {
+        // Nothing panics while the lock is held; a poisoned one still holds
+        // consistent buckets.
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let state = &mut *state;
+        let full = state.by_key.len() >= MAX_KEYS && !state.by_key.contains_key(key);
+        if full && state.last_sweep.is_none_or(|at| now - at >= SWEEP_EVERY) {
             let (burst, rate) = (self.burst, self.refill_per_sec);
-            buckets.retain(|_, (tokens, at)| {
-                tokens.min(burst) + at.elapsed().as_secs_f64() * rate < burst
+            state.by_key.retain(|_, (tokens, at)| {
+                *tokens + now.duration_since(*at).as_secs_f64() * rate < burst
             });
+            state.last_sweep = Some(now);
         }
-        let (tokens, at) = buckets.entry(key.to_string()).or_insert((self.burst, now));
+        let bucket = if state.by_key.len() < MAX_KEYS || state.by_key.contains_key(key) {
+            state
+                .by_key
+                .entry(key.to_string())
+                .or_insert((self.burst, now))
+        } else {
+            state.overflow.get_or_insert((self.burst, now))
+        };
+        let (tokens, at) = (&mut bucket.0, &mut bucket.1);
         *tokens = (*tokens + at.elapsed().as_secs_f64() * self.refill_per_sec).min(self.burst);
         *at = now;
         if *tokens >= 1.0 {
@@ -62,7 +88,8 @@ impl RateLimiter {
         } else {
             let wait = (1.0 - *tokens) / self.refill_per_sec;
             Err(ApiError::RateLimited {
-                retry_after_secs: wait.max(1.0) as u64,
+                // Round up: a client that waits exactly this long must get a token.
+                retry_after_secs: wait.ceil().max(1.0) as u64,
             })
         }
     }
@@ -107,5 +134,19 @@ mod tests {
             "{refusal}"
         );
         assert!(l.check("b").is_ok(), "keys are independent");
+    }
+
+    #[test]
+    fn a_flood_of_new_keys_shares_one_bucket_instead_of_growing_the_map() {
+        let l = RateLimiter::new(2, Duration::from_secs(60));
+        for i in 0..MAX_KEYS {
+            assert!(l.check(&format!("k{i}")).is_ok());
+        }
+        // Every bucket was spent, so the sweep frees nothing.
+        assert!(l.check("new-1").is_ok());
+        assert!(l.check("new-2").is_ok());
+        assert!(l.check("new-3").is_err(), "the overflow bucket is shared");
+        assert_eq!(l.state.lock().unwrap().by_key.len(), MAX_KEYS);
+        assert!(l.check("k0").is_ok(), "a known key keeps its own bucket");
     }
 }

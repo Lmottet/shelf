@@ -1,7 +1,7 @@
 //! Readings: many passes through one Library Item, each with optional start
 //! and finish dates and an outcome. Reading status is derived from the latest
-//! Reading by the `library_item_reading_status` view (see its migration for
-//! the exact definition of "latest"; the newest migration redefining it wins).
+//! Reading: rank 1 in the `reading_rank` view, which both the status view and
+//! the Readings list read, so "latest" has one definition.
 //!
 //! Outcome semantics: `finished` and `abandoned` (did not finish, DNF) both
 //! need `finished_on`. For an abandoned Reading it is the date the User
@@ -18,9 +18,9 @@ use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
-    editions::present,
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Patch, Path},
+    ids::{LibraryItemId, ReadingId},
     items::require_own_item,
     state::AppState,
 };
@@ -120,6 +120,7 @@ fn settle(
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NewReading {
     /// `YYYY-MM-DD`.
     #[schema(value_type = Option<String>, format = Date)]
@@ -152,7 +153,7 @@ pub struct NewReading {
 pub async fn create_reading(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(item): Path<Uuid>,
+    Path(item): Path<LibraryItemId>,
     Json(input): Json<NewReading>,
 ) -> Result<(StatusCode, Json<Reading>), ApiError> {
     let outcome = settle(input.started_on, input.finished_on, input.outcome)?;
@@ -160,13 +161,13 @@ pub async fn create_reading(
         "INSERT INTO readings AS r
              (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)
          SELECT $1, i.id, $4, $5, $6, $7, $7
-         FROM library_items i JOIN libraries l ON l.id = i.library_id
-         WHERE i.id = $2 AND l.user_id = $3
+         FROM library_items i
+         WHERE i.id = $2 AND i.user_id = $3
          RETURNING",
         "",
         Uuid::now_v7(),
-        item,
-        user.id,
+        item.get(),
+        user.id.get(),
         input.started_on as Option<Day>,
         input.finished_on as Option<Day>,
         outcome as Option<Outcome>,
@@ -195,15 +196,15 @@ pub async fn create_reading(
 pub async fn list_readings(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(item): Path<Uuid>,
+    Path(item): Path<LibraryItemId>,
 ) -> Result<Json<Vec<Reading>>, ApiError> {
     require_own_item(&state.db, user.id, item).await?;
     let readings = reading_query!(
         "SELECT",
-        "FROM readings r WHERE r.library_item_id = $1
-         ORDER BY COALESCE(r.started_on, r.finished_on) DESC NULLS FIRST,
-                  r.created_at DESC, r.id DESC",
-        item
+        "FROM readings r JOIN reading_rank k ON k.id = r.id
+         WHERE r.library_item_id = $1
+         ORDER BY k.rank",
+        item.get()
     )
     .fetch_all(&state.db)
     .await?;
@@ -214,17 +215,18 @@ pub async fn list_readings(
 /// date. Clearing `finished_on` puts the Reading back in progress and drops
 /// its outcome.
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateReading {
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<String>, format = Date)]
-    started_on: Option<Option<Day>>,
-    #[serde(default, deserialize_with = "present")]
+    started_on: Patch<Day>,
+    #[serde(default)]
     #[schema(value_type = Option<String>, format = Date)]
-    finished_on: Option<Option<Day>>,
+    finished_on: Patch<Day>,
     /// Needs a finish date. Null resets to `finished`.
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default)]
     #[schema(value_type = Option<Outcome>)]
-    outcome: Option<Option<Outcome>>,
+    outcome: Patch<Outcome>,
 }
 
 /// Edit one of your Readings.
@@ -248,7 +250,7 @@ pub struct UpdateReading {
 pub async fn update_reading(
     user: AuthUser,
     State(state): State<AppState>,
-    Path((item, reading)): Path<(Uuid, Uuid)>,
+    Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
     Json(input): Json<UpdateReading>,
 ) -> Result<Json<Reading>, ApiError> {
     // Locked until the write below, so a simultaneous edit merges with this
@@ -258,23 +260,20 @@ pub async fn update_reading(
         "SELECT",
         "FROM readings r
          JOIN library_items i ON i.id = r.library_item_id
-         JOIN libraries l ON l.id = i.library_id
-         WHERE r.id = $1 AND i.id = $2 AND l.user_id = $3
+         WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3
          FOR UPDATE OF r",
-        reading,
-        item,
-        user.id
+        reading.get(),
+        item.get(),
+        user.id.get()
     )
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let started = input.started_on.unwrap_or(current.started_on);
-    let finished = input.finished_on.unwrap_or(current.finished_on);
-    let outcome = match input.outcome {
-        Some(given) => given,
-        // An outcome only survives while there is still a finish date.
-        None => current.outcome.filter(|_| finished.is_some()),
-    };
+    let started = input.started_on.or(current.started_on);
+    let finished = input.finished_on.or(current.finished_on);
+    // An outcome only survives while there is still a finish date.
+    let kept = current.outcome.filter(|_| finished.is_some());
+    let outcome = input.outcome.or(kept);
     let outcome = settle(started, finished, outcome)?;
     let updated = reading_query!(
         "UPDATE readings r
@@ -282,7 +281,7 @@ pub async fn update_reading(
          WHERE r.id = $1
          RETURNING",
         "",
-        reading,
+        reading.get(),
         started as Option<Day>,
         finished as Option<Day>,
         outcome as Option<Outcome>,
@@ -314,15 +313,15 @@ pub async fn update_reading(
 pub async fn remove_reading(
     user: AuthUser,
     State(state): State<AppState>,
-    Path((item, reading)): Path<(Uuid, Uuid)>,
+    Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
 ) -> Result<StatusCode, ApiError> {
     let done = sqlx::query!(
-        "DELETE FROM readings r USING library_items i, libraries l
+        "DELETE FROM readings r USING library_items i
          WHERE r.id = $1 AND r.library_item_id = $2
-           AND i.id = r.library_item_id AND l.id = i.library_id AND l.user_id = $3",
-        reading,
-        item,
-        user.id,
+           AND i.id = r.library_item_id AND i.user_id = $3",
+        reading.get(),
+        item.get(),
+        user.id.get(),
     )
     .execute(&state.db)
     .await?;

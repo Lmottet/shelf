@@ -1,18 +1,74 @@
-//! Users: the signed-in User and their display name.
+//! Users: who they are, how one comes to exist, and their display name.
+//!
+//! [`create`] is the only way a User is made: the row and its private
+//! Library, in the caller's transaction. Sign-in decides *whether* someone may
+//! join (`auth::signin`, `invitations::redeem`); this module decides *what*
+//! joining means.
 
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
+use sqlx::{PgConnection, PgPool};
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
     auth::{AuthUser, Role},
-    error::{ApiError, Problem},
+    error::{self, ApiError, Problem},
     extract::Json,
+    ids::UserId,
+    libraries,
     state::AppState,
 };
 
 const MAX_NAME_CHARS: usize = 40;
+
+/// Who is joining: a Google identity with a verified, lower-cased email.
+pub struct NewUser<'a> {
+    pub email: &'a str,
+    pub google_sub: &'a str,
+    pub google_name: Option<&'a str>,
+    pub role: Role,
+}
+
+/// Create a User and their private Library inside `tx`.
+///
+/// `None` when the email or the Google `sub` already belongs to a User (a
+/// concurrent first login, or an address bound to another identity); nothing
+/// is written then, and the caller decides what that means.
+pub async fn create(
+    tx: &mut PgConnection,
+    new: NewUser<'_>,
+    now: OffsetDateTime,
+) -> Result<Option<UserId>, sqlx::Error> {
+    let id = UserId::new();
+    let inserted = sqlx::query!(
+        "INSERT INTO users (id, email, google_sub, google_name, role, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT DO NOTHING",
+        id.get(),
+        new.email,
+        new.google_sub,
+        new.google_name,
+        new.role as Role,
+        now,
+    )
+    .execute(&mut *tx)
+    .await?;
+    if inserted.rows_affected() == 0 {
+        return Ok(None);
+    }
+    libraries::create_for(tx, id, now).await?;
+    Ok(Some(id))
+}
+
+/// The User bound to a Google identity. Email plays no part: it can change.
+pub async fn by_google_sub(db: &PgPool, sub: &str) -> Result<Option<UserId>, sqlx::Error> {
+    let id = sqlx::query_scalar!("SELECT id FROM users WHERE google_sub = $1", sub)
+        .fetch_optional(db)
+        .await?;
+    Ok(id.map(UserId::from))
+}
 
 #[derive(Serialize, ToSchema)]
 pub struct Me {
@@ -40,12 +96,12 @@ pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me
     let row = sqlx::query!(
         r#"SELECT email::text AS "email!", display_name::text AS display_name, google_name
            FROM users WHERE id = $1"#,
-        user.id
+        user.id.get()
     )
     .fetch_one(&state.db)
     .await?;
     Ok(Json(Me {
-        id: user.id,
+        id: user.id.get(),
         email: row.email,
         display_name: row.display_name,
         google_name: row.google_name,
@@ -54,6 +110,7 @@ pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateMe {
     /// 1 to 40 characters, unique case-insensitively among Users.
     display_name: String,
@@ -92,9 +149,13 @@ pub async fn update_me(
     sqlx::query!(
         "UPDATE users SET display_name = $1 WHERE id = $2",
         name,
-        user.id
+        user.id.get()
     )
     .execute(&state.db)
-    .await?;
+    .await
+    .map_err(error::taken(
+        "users_display_name_key",
+        "this display name is taken",
+    ))?;
     me(user, State(state)).await
 }

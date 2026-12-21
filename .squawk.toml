@@ -1,0 +1,18 @@
+# Migration lint (squawk). CI runs it on the migrations a change adds; the
+# rules that matter here are the deploy-safety ones (a required column added,
+# a column renamed, dropped or retyped), which stay on.
+pg_version = "18.0"
+# sqlx runs each migration inside a transaction.
+assume_in_transaction = true
+excluded_rules = [
+  # Re-running a half-applied migration cannot happen: each runs in one transaction.
+  "prefer-robust-stmts",
+  # CREATE INDEX CONCURRENTLY cannot run inside a transaction; tables are small.
+  "require-concurrent-index-creation",
+  # The pool and sqlx-cli sessions are short; tables hold thousands of rows.
+  "require-statement-timeout",
+  "require-lock-timeout",
+  # Ratings and years fit their types by CHECK.
+  "prefer-bigint-over-int",
+  "prefer-bigint-over-smallint",
+]

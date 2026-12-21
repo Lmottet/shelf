@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO editions\n             (id, title, authors, cover_url, publication_year, language, format,\n              manual_isbn13, source, created_by, created_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'manual', $9, $10)\n         RETURNING id, title, authors, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      source = 'manual' AS \"is_manual!\",\n                      admin_locked, fetched_at ",
+  "query": "UPDATE editions SET\n               title = COALESCE($2, title),\n               authors = COALESCE($3, authors),\n               cover_url = CASE WHEN $4 THEN $5 ELSE cover_url END,\n               publication_year = CASE WHEN $6 THEN $7 ELSE publication_year END,\n               language = CASE WHEN $8 THEN $9 ELSE language END,\n               format = COALESCE($10, format),\n               admin_locked = true,\n               updated_at = $11\n           WHERE id = $1 AND created_by IS NULL\n           RETURNING id, title, authors, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      created_by IS NOT NULL AS \"is_manual!\",\n                      admin_locked, fetched_at ",
   "describe": {
     "columns": [
       {
@@ -131,12 +131,13 @@
         "Uuid",
         "Text",
         "TextArray",
+        "Bool",
         "Text",
+        "Bool",
         "Int4",
+        "Bool",
         "Text",
         "Text",
-        "Text",
-        "Uuid",
         "Timestamptz"
       ]
     },
@@ -155,5 +156,5 @@
       true
     ]
   },
-  "hash": "20db6c243f048e266e35f34f147c369fc8832c9cf2b3d0f572e5acd249526749"
+  "hash": "086d4093421e8f71bfd0b97f96a4f51917b35ffaa19f0d3db6c425b46c0ba2f4"
 }

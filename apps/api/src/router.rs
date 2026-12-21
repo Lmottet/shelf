@@ -11,6 +11,7 @@ use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tower_http::{
+    catch_panic::CatchPanicLayer,
     cors::{AllowOrigin, CorsLayer},
     limit::RequestBodyLimitLayer,
     timeout::TimeoutLayer,
@@ -96,10 +97,11 @@ pub fn apply_middleware(
         ))
         .layer(from_fn_with_state(policies, access::find_policy))
         .layer(TimeoutLayer::with_status_code(
-            axum::http::StatusCode::REQUEST_TIMEOUT,
+            // 503, not 408: 408 says the client was slow, and clients may resend it.
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
             limits.timeout,
         ))
-        .layer(from_fn(middleware::catch_panic))
+        .layer(CatchPanicLayer::custom(middleware::panic_response))
         .layer(from_fn(middleware::log_requests))
         .layer(from_fn(middleware::problem_json))
         .layer(from_fn(middleware::request_id))
@@ -151,21 +153,24 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(readings::update_reading, readings::remove_reading))
         .routes(routes!(tags::list_tags))
         .routes(routes!(tags::apply_tag, tags::detach_tag))
-        .routes(routes!(tags::suggest_tag))
-        .routes(routes!(tags::list_own_suggestions))
+        .routes(routes!(tags::suggestions::suggest_tag))
+        .routes(routes!(tags::suggestions::list_own_suggestions))
         .routes(routes!(editions::create_manual))
-        .routes(routes!(editions::get, editions::correct))
+        .routes(routes!(editions::get))
         .routes(routes!(lookup::routes::lookup))
         .routes(routes!(lookup::routes::confirm));
 
+    // A path may serve callers of both kinds (GET /editions/{id} is any
+    // User's, PATCH is an Admin's): each operation sits in its own group.
     let admin = OpenApiRouter::new()
+        .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))
         .routes(routes!(tags::create_tag))
         .routes(routes!(tags::update_tag, tags::delete_tag))
-        .routes(routes!(tags::list_pending_suggestions))
-        .routes(routes!(tags::accept_suggestion))
-        .routes(routes!(tags::reject_suggestion));
+        .routes(routes!(tags::suggestions::list_pending_suggestions))
+        .routes(routes!(tags::suggestions::accept_suggestion))
+        .routes(routes!(tags::suggestions::reject_suggestion));
 
     Routes::new(ApiDoc::openapi())
         .group(Policy::PROBE, anyone)

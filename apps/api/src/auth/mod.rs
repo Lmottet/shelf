@@ -4,6 +4,7 @@
 //! `AuthUser`, `AdminUser` or the explicit `Public` marker to say what they
 //! rely on; one that asks for more than its route's policy checked is refused.
 
+pub mod attempts;
 pub mod google;
 pub mod routes;
 pub mod sessions;
@@ -21,7 +22,7 @@ use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{error::ApiError, state::AppState};
+use crate::{error::ApiError, ids::UserId, state::AppState};
 
 pub const SESSION_COOKIE: &str = "shelf_session";
 pub const LOGIN_COOKIE: &str = "shelf_login";
@@ -51,7 +52,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Public {
 /// A signed-in User, via the session cookie (web) or a bearer token (mobile).
 #[derive(Debug, Clone)]
 pub struct AuthUser {
-    pub id: Uuid,
+    pub id: UserId,
     pub role: Role,
     pub session_id: Uuid,
 }
@@ -78,7 +79,10 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
     }
 }
 
-/// A signed-in User who is an Admin.
+/// A signed-in User who is an Admin. Evidence of the route's `Policy::ADMIN`,
+/// which already refused everyone else: taken on a route registered under
+/// another policy, it answers 500, so the mismatch shows in the first test
+/// that calls the route rather than as a 403 the contract does not list.
 #[derive(Debug, Clone)]
 pub struct AdminUser(pub AuthUser);
 
@@ -87,10 +91,12 @@ impl<S: Send + Sync> FromRequestParts<S> for AdminUser {
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let user = AuthUser::from_request_parts(parts, state).await?;
-        match user.role {
-            Role::Admin => Ok(AdminUser(user)),
-            Role::Member => Err(ApiError::Forbidden),
+        if !crate::access::declared_admin(&parts.extensions) {
+            return Err(ApiError::Internal(anyhow::anyhow!(
+                "AdminUser taken on a route not registered under Policy::ADMIN"
+            )));
         }
+        Ok(AdminUser(user))
     }
 }
 

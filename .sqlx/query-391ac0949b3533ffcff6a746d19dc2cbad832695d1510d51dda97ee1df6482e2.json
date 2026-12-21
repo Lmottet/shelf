@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, title, authors, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      source = 'manual' AS \"is_manual!\",\n                      admin_locked, fetched_at FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
+  "query": "INSERT INTO editions\n             (id, title, authors, cover_url, publication_year, language, format,\n              manual_isbn13, source, created_by, created_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'manual', $9, $10)\n         RETURNING id, title, authors, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      created_by IS NOT NULL AS \"is_manual!\",\n                      admin_locked, fetched_at ",
   "describe": {
     "columns": [
       {
@@ -128,7 +128,16 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Uuid",
+        "Text",
+        "TextArray",
+        "Text",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -146,5 +155,5 @@
       true
     ]
   },
-  "hash": "8b5ea3cf533a587aadebb056a57adfb3d3085a4ba1f621093bb2198655d72da8"
+  "hash": "391ac0949b3533ffcff6a746d19dc2cbad832695d1510d51dda97ee1df6482e2"
 }

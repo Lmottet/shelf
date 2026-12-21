@@ -13,8 +13,10 @@ use tower::ServiceExt;
 
 mod app;
 mod auth;
+pub mod contract;
 mod google;
 mod library;
+pub mod migrations;
 pub use app::{TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users};
 pub use auth::*;
 pub use google::{CLIENT_ID, FakeGoogle, IdToken};
@@ -95,6 +97,13 @@ pub fn test_routes_on(state: shelf_api::state::AppState, limits: Limits) -> Rout
             Method::GET,
             "/member-only",
             get_route(|_: AuthUser| async { "member" }),
+        )
+        // Declared for any User by mistake: the handler needs an Admin.
+        .undocumented(
+            Policy::SIGNED_IN,
+            Method::GET,
+            "/wrong-admin",
+            get_route(|_: AdminUser| async { "oops" }),
         )
         // Declared open by mistake: the handler needs a User.
         .undocumented(

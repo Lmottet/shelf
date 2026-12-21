@@ -8,13 +8,15 @@ use std::{fmt, time::Duration};
 use secrecy::SecretString;
 use url::Url;
 
+use crate::email::Email;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogFormat {
     Json,
     Pretty,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
     pub database_url: SecretString,
     pub public_api_url: Url,
@@ -24,7 +26,7 @@ pub struct Config {
     pub google_mobile_aud: String,
     pub google_books_api_key: SecretString,
     pub open_library_contact_email: String,
-    pub admin_emails: Vec<String>,
+    pub admin_emails: Vec<Email>,
     pub open_library_base_url: Url,
     pub google_books_base_url: Url,
     pub google_jwks_url: Url,
@@ -39,6 +41,44 @@ pub struct Config {
     pub port: u16,
     pub log_format: LogFormat,
     pub git_sha: String,
+}
+
+/// Written by hand so a `{:?}` of the config (or of `AppState`) never prints
+/// an email address: secrets are `SecretString` already, but the contact and
+/// Admin emails are PII.
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("database_url", &self.database_url)
+            .field("public_api_url", &self.public_api_url.as_str())
+            .field("web_origin", &self.web_origin.as_str())
+            .field("google_client_id", &self.google_client_id)
+            .field("google_client_secret", &self.google_client_secret)
+            .field("google_mobile_aud", &self.google_mobile_aud)
+            .field("google_books_api_key", &self.google_books_api_key)
+            .field("open_library_contact_email", &"[redacted]")
+            .field(
+                "admin_emails",
+                &format_args!("[{} redacted]", self.admin_emails.len()),
+            )
+            .field(
+                "open_library_base_url",
+                &self.open_library_base_url.as_str(),
+            )
+            .field(
+                "google_books_base_url",
+                &self.google_books_base_url.as_str(),
+            )
+            .field("google_jwks_url", &self.google_jwks_url.as_str())
+            .field("google_token_url", &self.google_token_url.as_str())
+            .field("isbn_lookup_deadline", &self.isbn_lookup_deadline)
+            .field("provider_timeout", &self.provider_timeout)
+            .field("provider_min_interval", &self.provider_min_interval)
+            .field("port", &self.port)
+            .field("log_format", &self.log_format)
+            .field("git_sha", &self.git_sha)
+            .finish()
+    }
 }
 
 /// Every problem found, one entry per variable.
@@ -134,15 +174,6 @@ fn placeholder_url() -> Url {
     Url::parse("http://invalid.invalid").expect("static URL")
 }
 
-fn looks_like_email(s: &str) -> bool {
-    match s.split_once('@') {
-        Some((local, domain)) => {
-            !local.is_empty() && domain.contains('.') && !s.contains(char::is_whitespace)
-        }
-        None => false,
-    }
-}
-
 impl Config {
     /// Build from the process environment.
     pub fn from_env() -> Result<Self, ConfigError> {
@@ -168,20 +199,22 @@ impl Config {
         let google_mobile_aud = r.required("GOOGLE_MOBILE_AUD");
         let google_books_api_key = r.required("GOOGLE_BOOKS_API_KEY");
         let open_library_contact_email = r.required("OPEN_LIBRARY_CONTACT_EMAIL");
-        if !open_library_contact_email.is_empty() && !looks_like_email(&open_library_contact_email)
+        if !open_library_contact_email.is_empty()
+            && Email::parse(&open_library_contact_email).is_none()
         {
             r.problems
                 .push("OPEN_LIBRARY_CONTACT_EMAIL must be an email address".into());
         }
 
         let admin_raw = r.required("ADMIN_EMAILS");
-        let admin_emails: Vec<String> = admin_raw
+        let parsed: Vec<Option<Email>> = admin_raw
             .split(',')
-            .map(|e| e.trim().to_lowercase())
-            .filter(|e| !e.is_empty())
+            .filter(|e| !e.trim().is_empty())
+            .map(Email::parse)
             .collect();
+        let admin_emails: Vec<Email> = parsed.iter().flatten().cloned().collect();
         if !admin_raw.is_empty() {
-            if admin_emails.iter().any(|e| !looks_like_email(e)) {
+            if parsed.iter().any(Option::is_none) {
                 r.problems
                     .push("ADMIN_EMAILS must be a comma-separated list of email addresses".into());
             } else if admin_emails.len() > 2 {
@@ -292,9 +325,18 @@ mod tests {
         assert_eq!(c.port, 8080);
         assert_eq!(c.log_format, LogFormat::Json);
         assert_eq!(c.git_sha, "dev");
-        assert_eq!(c.admin_emails, ["a@example.com", "b@example.com"]);
+        let admins: Vec<&str> = c.admin_emails.iter().map(Email::as_str).collect();
+        assert_eq!(admins, ["a@example.com", "b@example.com"]);
         assert_eq!(c.open_library_base_url.as_str(), "https://openlibrary.org/");
         assert_eq!(c.google_client_secret.expose_secret(), "s3cr3t-value");
+    }
+
+    #[test]
+    fn debug_output_holds_no_secret_and_no_email() {
+        let printed = format!("{:?}", load(&valid()).unwrap());
+        for leak in ["hunter2", "s3cr3t-value", "books-key", "example.com"] {
+            assert!(!printed.contains(leak), "{leak} leaked: {printed}");
+        }
     }
 
     #[test]

@@ -16,6 +16,7 @@ use super::{AuthUser, Role, SESSION_COOKIE, hash_token, random_token, set_cookie
 use crate::{
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::UserId,
     state::AppState,
 };
 
@@ -40,14 +41,14 @@ pub struct NewSession {
     pub expires_at: OffsetDateTime,
 }
 
-pub async fn create(state: &AppState, user_id: Uuid, kind: Kind) -> Result<NewSession, ApiError> {
+pub async fn create(state: &AppState, user_id: UserId, kind: Kind) -> Result<NewSession, ApiError> {
     let now = state.clock.now();
     let token = random_token();
     sqlx::query!(
         "INSERT INTO sessions (id, user_id, token_hash, kind, created_at, last_used_at)
          VALUES ($1, $2, $3, $4, $5, $5)",
         Uuid::now_v7(),
-        user_id,
+        user_id.get(),
         hash_token(&token),
         kind as Kind,
         now,
@@ -84,7 +85,7 @@ pub async fn authenticate(state: &AppState, token: &str) -> Result<Option<AuthUs
         .await?;
     }
     Ok(Some(AuthUser {
-        id: row.user_id,
+        id: row.user_id.into(),
         role: row.role,
         session_id: row.id,
     }))
@@ -100,9 +101,7 @@ pub async fn purge_expired(state: &AppState) -> Result<(), ApiError> {
     )
     .execute(&state.db)
     .await?;
-    sqlx::query!("DELETE FROM login_attempts WHERE expires_at <= $1", now)
-        .execute(&state.db)
-        .await?;
+    super::attempts::purge_expired(&state.db, now).await?;
     Ok(())
 }
 
@@ -164,7 +163,7 @@ pub async fn list_sessions(
         "SELECT id, kind, created_at, last_used_at FROM sessions
          WHERE user_id = $1 AND last_used_at > $2 AND created_at > $3
          ORDER BY created_at DESC, id DESC",
-        user.id,
+        user.id.get(),
         now - IDLE,
         now - ABSOLUTE,
     )
@@ -205,7 +204,7 @@ pub async fn revoke_session(
     let done = sqlx::query!(
         "DELETE FROM sessions WHERE id = $1 AND user_id = $2",
         id,
-        user.id
+        user.id.get()
     )
     .execute(&state.db)
     .await?;
@@ -233,7 +232,7 @@ pub async fn logout_all(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Response, ApiError> {
-    sqlx::query!("DELETE FROM sessions WHERE user_id = $1", user.id)
+    sqlx::query!("DELETE FROM sessions WHERE user_id = $1", user.id.get())
         .execute(&state.db)
         .await?;
     Ok(signed_out(&state))

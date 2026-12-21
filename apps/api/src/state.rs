@@ -1,9 +1,9 @@
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use sqlx::PgPool;
 
 use crate::{
-    auth::google::JwksCache, clock::Clock, config::Config, lookup::IsbnLookup,
+    auth::google::GoogleSignIn, clock::Clock, config::Config, lookup::IsbnLookup,
     ratelimit::RateLimiter,
 };
 
@@ -17,10 +17,7 @@ pub struct AppState {
     pub db: PgPool,
     /// Source of "now"; real in production, adjustable in tests.
     pub clock: Clock,
-    /// Outbound HTTP (Google). Redirects are disabled: an unexpected redirect
-    /// from an identity provider is never followed.
-    pub http: reqwest::Client,
-    pub jwks: JwksCache,
+    pub google: Arc<GoogleSignIn>,
     /// Per-IP limiter for `/auth/*`.
     pub auth_limiter: Arc<RateLimiter>,
     /// Global per-IP limiter for every route except `/healthz`.
@@ -30,11 +27,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(config: Arc<Config>, db: PgPool, clock: Clock) -> Self {
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(5))
-            .build()
-            .expect("static reqwest client configuration");
+        let google = Arc::new(GoogleSignIn::new(&config, clock.clone()));
         let per_user = RateLimiter::lookup_default();
         let isbn_lookup = IsbnLookup::new(&config, db.clone(), clock.clone(), per_user);
         Self {
@@ -42,8 +35,7 @@ impl AppState {
             config,
             db,
             clock,
-            http,
-            jwks: JwksCache::default(),
+            google,
             auth_limiter: Arc::new(RateLimiter::auth_default()),
             ip_limiter: Arc::new(RateLimiter::ip_default()),
             isbn_lookup: Arc::new(isbn_lookup),

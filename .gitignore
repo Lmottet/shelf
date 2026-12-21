@@ -32,3 +32,6 @@ node_modules
 
 # Build output
 dist
+
+# Agent worktrees created inside the repo
+.claude/worktrees/

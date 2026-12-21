@@ -18,10 +18,13 @@ pub async fn api(
 ) -> (u16, Value) {
     let res = api_raw(app, method, path, bearer, body).await;
     let status = res.status().as_u16();
-    if status == 204 {
-        return (status, Value::Null);
-    }
-    (status, json_body(res).await)
+    let body = if status == 204 {
+        Value::Null
+    } else {
+        json_body(res).await
+    };
+    super::contract::check(method, path, status, &body);
+    (status, body)
 }
 
 pub async fn api_raw(

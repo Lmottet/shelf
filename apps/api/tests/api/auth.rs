@@ -684,6 +684,24 @@ async fn a_handler_that_needs_a_user_fails_closed_on_an_open_route() {
     assert!(!body.contains("oops"));
 }
 
+/// The extractor is evidence of the route's policy, not a second check: an
+/// Admin-only handler registered for any User fails closed, Admins included,
+/// so the first test that calls it finds the mistake.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_admin_handler_under_a_signed_in_policy_fails_closed(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let router = test_routes_on(app.state.clone(), Default::default());
+    let admin = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    let req = Request::get("/wrong-admin")
+        .header("cookie", admin)
+        .body(Body::empty())
+        .unwrap();
+    let res = send(router, req).await;
+    assert_eq!(res.status(), 500);
+    let body = serde_json::to_string(&json_body(res).await).unwrap();
+    assert!(!body.contains("oops"));
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn admin_user_extractor_admits_only_admins(pool: PgPool) {
     let (app, google) = setup(pool).await;
