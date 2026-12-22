@@ -99,6 +99,10 @@ _Avoid_: Achievement, trophy, success
 A label defined by the Admin and applied by Users to their Library Items. Carries metadata such as whether it is a spoiler.
 _Avoid_: Category, label, genre
 
+**Mood**:
+A Tag that says how a book feels to read, such as cosy, dark or fast-paced. Applied like any Tag, and shown apart from the others.
+_Avoid_: Vibe, atmosphere, feeling
+
 **Tag Suggestion**:
 A User's request to add a Tag to the Admin's list, reviewed by the Admin on a dedicated page.
 _Avoid_: Tag request
