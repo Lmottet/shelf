@@ -31,9 +31,11 @@ SET notes = NULL
 WHERE notes IS NOT NULL
   AND library_id NOT IN (SELECT l.id FROM libraries l JOIN keep k ON k.id = l.user_id);
 
+-- name is NOT NULL and non-blank, so it gets a placeholder.
 UPDATE tag_suggestions
-SET note = NULL
-WHERE note IS NOT NULL AND suggested_by NOT IN (SELECT id FROM keep);
+SET name = 'redacted',
+    note = NULL
+WHERE suggested_by NOT IN (SELECT id FROM keep);
 
 -- Prove it: fail (and roll back) if anything real is left.
 DO $$
@@ -53,8 +55,8 @@ BEGIN
     IF n > 0 THEN RAISE EXCEPTION '% notes of non-kept Users remain', n; END IF;
 
     SELECT count(*) INTO n FROM tag_suggestions
-    WHERE note IS NOT NULL AND suggested_by NOT IN (SELECT id FROM keep);
-    IF n > 0 THEN RAISE EXCEPTION '% Tag Suggestion notes of non-kept Users remain', n; END IF;
+    WHERE (name <> 'redacted' OR note IS NOT NULL) AND suggested_by NOT IN (SELECT id FROM keep);
+    IF n > 0 THEN RAISE EXCEPTION '% Tag Suggestions of non-kept Users keep their words', n; END IF;
 
     SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM invitations)
          + (SELECT count(*) FROM login_attempts) INTO n;

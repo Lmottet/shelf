@@ -1,0 +1,176 @@
+//! The local copy of production (`infra/pull-prod.sh`, `infra/scrub.sql`) must
+//! not carry anyone's words. Every column that can hold text is listed here as
+//! scrubbed, never dumped, or harmless.
+
+use std::collections::BTreeSet;
+
+use sqlx::{AssertSqlSafe, PgPool};
+
+const PULL_SCRIPT: &str = include_str!("../../../../infra/pull-prod.sh");
+const SCRUB_SQL: &str = include_str!("../../../../infra/scrub.sql");
+
+/// Rewritten by `infra/scrub.sql` for every User but the kept ones.
+const SCRUBBED: &[(&str, &str)] = &[
+    ("users", "email"),
+    ("users", "google_sub"),
+    ("users", "google_name"),
+    ("users", "display_name"),
+    ("library_items", "notes"),
+    ("tag_suggestions", "name"),
+    ("tag_suggestions", "note"),
+];
+
+/// Kept as it is in production, with why that is safe.
+const ALLOWED: &[(&str, &str, &str)] = &[
+    ("users", "role", "one of two fixed values"),
+    ("libraries", "visibility", "one of two fixed values"),
+    ("editions", "title", "book metadata, manual Editions too"),
+    ("editions", "authors", "book metadata, manual Editions too"),
+    (
+        "editions",
+        "cover_url",
+        "book metadata, manual Editions too",
+    ),
+    ("editions", "language", "3-letter code"),
+    ("editions", "format", "fixed values"),
+    ("editions", "isbn13", "ISBN"),
+    ("editions", "manual_isbn13", "ISBN"),
+    ("editions", "source", "fixed values"),
+    ("library_items", "ownership", "fixed values"),
+    ("readings", "outcome", "fixed values"),
+    ("isbn_lookup_miss", "isbn13", "ISBN"),
+    (
+        "tags",
+        "name",
+        "Admin-approved (maybe a suggestion's words), shown to everyone",
+    ),
+    ("tags", "color", "a colour code"),
+    ("tag_suggestions", "status", "fixed values"),
+    ("_sqlx_migrations", "description", "migration file names"),
+];
+
+/// Tables whose rows `pg_dump` leaves in production.
+fn never_dumped() -> BTreeSet<&'static str> {
+    PULL_SCRIPT
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("--exclude-table-data="))
+        .map(|t| t.trim_end_matches('\\').trim())
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn every_text_column_is_accounted_for(pool: PgPool) {
+    let columns: Vec<(String, String)> = sqlx::query_as(
+        "SELECT c.table_name::text, c.column_name::text
+         FROM information_schema.columns c
+         JOIN information_schema.tables t USING (table_schema, table_name)
+         WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+           AND c.udt_name IN ('text', 'citext', 'varchar', 'bpchar', 'json', 'jsonb',
+                              '_text', '_citext', '_varchar', '_bpchar')",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let excluded = never_dumped();
+    assert!(
+        !excluded.is_empty(),
+        "no --exclude-table-data in the script"
+    );
+    let listed: BTreeSet<(&str, &str)> = SCRUBBED
+        .iter()
+        .copied()
+        .chain(ALLOWED.iter().map(|&(t, c, _)| (t, c)))
+        .collect();
+
+    let unlisted: Vec<String> = columns
+        .iter()
+        .filter(|(t, c)| {
+            !excluded.contains(t.as_str()) && !listed.contains(&(t.as_str(), c.as_str()))
+        })
+        .map(|(t, c)| format!("{t}.{c}"))
+        .collect();
+    assert!(
+        unlisted.is_empty(),
+        "{unlisted:?} can hold text and would reach the local prod copy. Scrub it in \
+         infra/scrub.sql and list it in SCRUBBED, or list it in ALLOWED with why it is safe."
+    );
+
+    let stale: Vec<&(&str, &str)> = listed
+        .iter()
+        .filter(|(t, c)| !columns.iter().any(|(ct, cc)| ct == t && cc == c))
+        .collect();
+    assert!(stale.is_empty(), "listed but not in the schema: {stale:?}");
+}
+
+/// Runs the scrub itself (as `psql` would, variable filled in) over a User who
+/// wrote `REAL` in every column listed as scrubbed.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
+    sqlx::raw_sql(
+        "INSERT INTO users (id, email, google_sub, google_name, display_name, role, created_at)
+         VALUES
+           ('00000000-0000-7000-8000-000000000001', 'keep@example.test', 'keep-sub',
+            'Keep', 'Keeper', 'admin', now()),
+           ('00000000-0000-7000-8000-000000000002', 'REAL@example.test', 'REAL-sub',
+            'REAL name', 'REAL reader', 'member', now());
+         INSERT INTO libraries (id, user_id, created_at)
+         VALUES ('00000000-0000-7000-8000-000000000003',
+                 '00000000-0000-7000-8000-000000000002', now());
+         INSERT INTO editions (id, title, source, created_at)
+         VALUES ('00000000-0000-7000-8000-000000000004', 'A book', 'open_library', now());
+         INSERT INTO library_items
+           (id, library_id, edition_id, ownership, notes, created_at, updated_at)
+         VALUES ('00000000-0000-7000-8000-000000000005',
+                 '00000000-0000-7000-8000-000000000003',
+                 '00000000-0000-7000-8000-000000000004', 'owned', 'REAL note', now(), now());
+         INSERT INTO tag_suggestions (id, suggested_by, name, note, created_at)
+         VALUES ('00000000-0000-7000-8000-000000000006',
+                 '00000000-0000-7000-8000-000000000002', 'REAL tag', 'REAL why', now()),
+                ('00000000-0000-7000-8000-000000000007',
+                 '00000000-0000-7000-8000-000000000001', 'Kept tag', 'Kept why', now());",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    for &(table, column) in SCRUBBED {
+        assert!(
+            count_real(&pool, table, column).await > 0,
+            "seed {table}.{column}"
+        );
+    }
+
+    let sql: String = SCRUB_SQL
+        .lines()
+        .filter(|l| !l.starts_with('\\'))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .replace(":'keep_emails'", "'keep@example.test'");
+    sqlx::raw_sql(AssertSqlSafe(sql))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    for &(table, column) in SCRUBBED {
+        assert_eq!(
+            count_real(&pool, table, column).await,
+            0,
+            "{table}.{column}"
+        );
+    }
+    let kept: (String, String) = sqlx::query_as(
+        "SELECT name, note FROM tag_suggestions
+         WHERE suggested_by = '00000000-0000-7000-8000-000000000001'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(kept, ("Kept tag".into(), "Kept why".into()));
+}
+
+async fn count_real(pool: &PgPool, table: &str, column: &str) -> i64 {
+    let sql = format!("SELECT count(*) FROM {table} WHERE {column}::text LIKE '%REAL%'");
+    sqlx::query_scalar(AssertSqlSafe(sql))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}

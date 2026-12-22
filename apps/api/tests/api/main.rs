@@ -12,6 +12,7 @@ mod items;
 mod libraries;
 mod logs;
 mod lookup;
+mod prod_copy;
 mod readings;
 mod sessions;
 mod tags;

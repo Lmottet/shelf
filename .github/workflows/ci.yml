@@ -73,6 +73,9 @@ jobs:
               # The Rust job tests the release's migration check: it has Postgres and sqlx.
               - infra/try-migrations*.mjs
               - .nvmrc
+              # prod_copy.rs includes them.
+              - infra/pull-prod.sh
+              - infra/scrub.sql
             js-root: &js
               - *ci
               - package.json
