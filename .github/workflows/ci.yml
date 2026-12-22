@@ -100,8 +100,8 @@ jobs:
               - *js
               - *packages
               - apps/mobile/**
+            # Dependency files only: Expo's patch releases would otherwise fail an unrelated CI change.
             mobile-deps:
-              - *ci
               - apps/mobile/package.json
               - pnpm-lock.yaml
               - pnpm-workspace.yaml
