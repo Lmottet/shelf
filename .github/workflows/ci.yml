@@ -321,7 +321,9 @@ jobs:
           persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
-          command: check
+          # A Deploy skips advisories: one published overnight must not block a fix or a revert.
+          # Pull requests and advisories.yml check them.
+          command: ${{ github.event_name == 'pull_request' && 'check' || 'check bans licenses sources' }}
 
   migrations:
     name: Migrations
@@ -347,16 +349,14 @@ jobs:
             echo "::error::Merged migrations were changed or removed: $changed" >&2
             exit 1
           fi
-      # Deploy-safety lint (.squawk.toml): a required column, a rename, a drop.
+      # Deploy-safety lint (.squawk.toml): a required column, a rename, a drop. A migration is judged
+      # once, before merge: a newer squawk must not fail a Deploy over a file nobody may edit.
       - name: Lint migrations
+        if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -n "$BASE" ]; then
-            files=$(git diff --name-only --diff-filter=A "$BASE"...HEAD -- 'apps/api/migrations/*.sql')
-          else
-            files=$(ls apps/api/migrations/*.sql)
-          fi
+          files=$(git diff --name-only --diff-filter=A "$BASE"...HEAD -- 'apps/api/migrations/*.sql')
           [ -z "$files" ] && { echo "No new migrations."; exit 0; }
           # One argument per file: migration names have no spaces.
           # shellcheck disable=SC2086
