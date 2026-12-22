@@ -293,4 +293,11 @@ mod tests {
         assert_eq!(first_year("May"), None);
         assert_eq!(first_year("0000"), None);
     }
+
+    proptest::proptest! {
+        #[test]
+        fn no_publish_date_makes_the_year_panic(date in proptest::prelude::any::<String>()) {
+            first_year(&date);
+        }
+    }
 }

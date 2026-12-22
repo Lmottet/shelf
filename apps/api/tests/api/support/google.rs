@@ -12,9 +12,11 @@ use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use wiremock::{
-    Mock, MockServer, Request, Respond, ResponseTemplate,
+    Mock, Request, Respond, ResponseTemplate,
     matchers::{method, path},
 };
+
+use super::TestApp;
 
 const PRIVATE_KEY_PEM: &str = include_str!("test_rsa_key.pem");
 const PUBLIC_MODULUS: &str = include_str!("test_rsa_n.txt");
@@ -107,12 +109,23 @@ impl IdToken {
 #[derive(Clone, Default)]
 pub struct FakeGoogle {
     codes: Arc<Mutex<HashMap<String, (String, String)>>>,
+    /// The only `redirect_uri` the token endpoint accepts, as registered at Google.
+    redirect_uri: String,
 }
 
 impl FakeGoogle {
-    /// Serve the JWKS and the token endpoint on `mock`.
-    pub async fn mount(mock: &MockServer) -> Self {
-        let fake = FakeGoogle::default();
+    /// Serve the JWKS and the token endpoint on `app`'s mock server.
+    pub async fn mount(app: &TestApp) -> Self {
+        let mock = &app.mock;
+        let redirect_uri = app
+            .config
+            .public_api_url
+            .join("auth/google/callback")
+            .unwrap();
+        let fake = FakeGoogle {
+            redirect_uri: redirect_uri.to_string(),
+            ..FakeGoogle::default()
+        };
         Mock::given(method("GET"))
             .and(path("/google/jwks"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({"keys": [{
@@ -150,8 +163,7 @@ impl Respond for TokenEndpoint {
         let secret_ok = form.get("client_secret").map(String::as_str) == Some("test-client-secret")
             && form.get("client_id").map(String::as_str) == Some(CLIENT_ID)
             && form.get("grant_type").map(String::as_str) == Some("authorization_code")
-            && form.get("redirect_uri").map(String::as_str)
-                == Some("http://localhost:8080/auth/google/callback");
+            && form.get("redirect_uri") == Some(&self.0.redirect_uri);
         let Some((challenge, id_token)) = form
             .get("code")
             .and_then(|c| self.0.codes.lock().unwrap().get(c).cloned())

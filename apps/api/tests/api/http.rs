@@ -1,4 +1,7 @@
 use crate::support::*;
+use axum::{body::Body, http::Request};
+use shelf_api::{ratelimit::RateLimiter, router::Limits};
+use std::time::{Duration, Instant};
 
 #[tokio::test]
 async fn healthz_reports_ok_and_the_commit_sha() {
@@ -7,10 +10,6 @@ async fn healthz_reports_ok_and_the_commit_sha() {
     let body = json_body(res).await;
     assert_eq!(body, serde_json::json!({"status": "ok", "sha": TEST_SHA}));
 }
-
-use axum::{body::Body, http::Request};
-use shelf_api::router::Limits;
-use std::time::{Duration, Instant};
 
 fn assert_problem(body: &serde_json::Value, status: u16, code: &str) {
     assert_eq!(body["status"], status);
@@ -300,7 +299,6 @@ async fn mock_server_can_delay_responses(pool: sqlx::PgPool) {
 
 #[tokio::test]
 async fn a_global_per_ip_limit_answers_429_but_spares_healthz() {
-    use shelf_api::ratelimit::RateLimiter;
     let mut state = unreachable_state();
     state.ip_limiter = std::sync::Arc::new(RateLimiter::new(3, Duration::from_secs(60)));
     let router = shelf_api::router::build_router(state);
@@ -325,4 +323,19 @@ async fn a_global_per_ip_limit_answers_429_but_spares_healthz() {
     }
     let res = send(router.clone(), from("2.2.2.2", "/nope")).await;
     assert_eq!(res.status(), 404);
+}
+
+/// Their values are pinned beside the limiter; this pins which one goes where.
+#[tokio::test]
+async fn the_app_is_built_with_the_production_rate_limiters() {
+    let state = unreachable_state();
+    let unused = |l: &RateLimiter| format!("{l:?}");
+    assert_eq!(
+        unused(&state.ip_limiter),
+        unused(&RateLimiter::ip_default())
+    );
+    assert_eq!(
+        unused(&state.auth_limiter),
+        unused(&RateLimiter::auth_default())
+    );
 }

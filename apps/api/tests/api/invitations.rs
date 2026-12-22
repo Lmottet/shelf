@@ -10,7 +10,7 @@ const ADMIN: &str = "admin@example.com";
 
 async fn setup(pool: PgPool) -> (TestApp, FakeGoogle, String) {
     let app = TestApp::new(pool).await;
-    let google = FakeGoogle::mount(&app.mock).await;
+    let google = FakeGoogle::mount(&app).await;
     let admin = bearer_for(&app, "sub-admin", ADMIN, "admin").await;
     (app, google, admin)
 }
