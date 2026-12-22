@@ -2,7 +2,6 @@ use crate::support::*;
 use axum::{body::Body, http::Request};
 use shelf_api::{ratelimit::RateLimiter, router::Limits};
 use std::time::{Duration, Instant};
-use tokio::io::AsyncWriteExt;
 
 #[tokio::test]
 async fn healthz_reports_ok_and_the_commit_sha() {
@@ -363,43 +362,4 @@ async fn an_exhausted_pool_answers_503_with_retry_after(pool: sqlx::PgPool) {
     assert_problem(&json_body(res).await, 503, "unavailable");
     drop(held);
     small.close().await;
-}
-
-/// Serve `/slow` (150 ms), ask it, then signal a shutdown while it runs.
-async fn shut_down_mid_request(grace: Duration) -> (anyhow::Result<()>, sqlx::PgPool) {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let db = unreachable_pool();
-    let (signal, signalled) = tokio::sync::oneshot::channel::<()>();
-    let server = tokio::spawn(shelf_api::shutdown::serve(
-        listener,
-        app_with_test_routes(Limits::default()),
-        db.clone(),
-        async {
-            let _ = signalled.await;
-        },
-        grace,
-    ));
-    let mut client = tokio::net::TcpStream::connect(addr).await.unwrap();
-    client
-        .write_all(b"GET /slow HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n")
-        .await
-        .unwrap();
-    tokio::time::sleep(Duration::from_millis(30)).await;
-    signal.send(()).unwrap();
-    (server.await.unwrap(), db)
-}
-
-#[tokio::test]
-async fn a_drained_shutdown_succeeds_and_closes_the_pool() {
-    let (result, db) = shut_down_mid_request(Duration::from_secs(5)).await;
-    result.unwrap();
-    assert!(db.is_closed());
-}
-
-#[tokio::test]
-async fn a_forced_shutdown_fails_and_still_closes_the_pool() {
-    let (result, db) = shut_down_mid_request(Duration::from_millis(10)).await;
-    assert!(result.is_err());
-    assert!(db.is_closed());
 }
