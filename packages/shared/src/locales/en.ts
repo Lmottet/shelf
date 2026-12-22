@@ -35,6 +35,7 @@ export const en = {
     not_found: 'Not found.',
     method_not_allowed: 'This action is not possible.',
     timeout: 'The server took too long to answer. Please try again.',
+    unavailable: 'The service is busy. Please try again in a moment.',
     conflict: 'This already exists.',
     rate_limited: 'Too many requests. Wait a moment, then try again.',
     upstream: 'An outside service is unavailable. Please try again later.',

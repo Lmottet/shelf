@@ -99,7 +99,7 @@ pub(crate) fn panic_response(payload: Box<dyn std::any::Any + Send>) -> Response
         .map(|s| (*s).to_string())
         .or_else(|| payload.downcast_ref::<String>().cloned())
         .unwrap_or_else(|| "non-string panic payload".to_string());
-    ApiError::Internal(anyhow::anyhow!("panic: {msg}")).into_response()
+    ApiError::from(anyhow::anyhow!("panic: {msg}")).into_response()
 }
 
 /// Security headers on every response. `Cache-Control` is only defaulted, so

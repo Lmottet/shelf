@@ -12,7 +12,7 @@ use axum::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ProblemCode};
 
 #[derive(Debug)]
 pub(crate) struct Json<T>(pub T);
@@ -72,10 +72,12 @@ impl<T: DeserializeOwned + Send, S: Send + Sync> FromRequestParts<S> for Path<T>
 impl From<JsonRejection> for ApiError {
     fn from(rejection: JsonRejection) -> Self {
         let code = match &rejection {
-            JsonRejection::JsonSyntaxError(_) => "malformed_json",
-            JsonRejection::MissingJsonContentType(_) => "unsupported_media_type",
-            other if other.status() == StatusCode::PAYLOAD_TOO_LARGE => "payload_too_large",
-            _ => "bad_request",
+            JsonRejection::JsonSyntaxError(_) => ProblemCode::MalformedJson,
+            JsonRejection::MissingJsonContentType(_) => ProblemCode::UnsupportedMediaType,
+            other if other.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+                ProblemCode::PayloadTooLarge
+            }
+            _ => ProblemCode::BadRequest,
         };
         ApiError::Unreadable {
             status: rejection.status(),
@@ -92,7 +94,7 @@ impl From<PathRejection> for ApiError {
         }
         ApiError::Unreadable {
             status: rejection.status(),
-            code: "bad_request",
+            code: ProblemCode::BadRequest,
             detail: rejection.body_text(),
         }
     }

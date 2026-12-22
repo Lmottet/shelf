@@ -124,6 +124,12 @@ impl Policy {
             add("400", "A parameter could not be read");
         }
         add("500", "Unexpected failure");
+        if self.limited {
+            add(
+                "503",
+                "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            );
+        }
     }
 }
 
@@ -297,7 +303,7 @@ pub(crate) async fn enforce(
             return res;
         }
         Some(Declared::Nothing) => {
-            let mut res = ApiError::Internal(anyhow::anyhow!("route registered without a policy"))
+            let mut res = ApiError::from(anyhow::anyhow!("route registered without a policy"))
                 .into_response();
             res.extensions_mut().insert(Undeclared);
             return res;

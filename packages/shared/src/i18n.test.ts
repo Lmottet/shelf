@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Format, ReadingStatus } from '@shelf/contract/model';
+import { Format, ProblemCode, ReadingStatus } from '@shelf/contract/model';
 
 import {
   ApiError,
@@ -80,26 +80,7 @@ describe('label keys', () => {
 });
 
 describe('error messages', () => {
-  // Every code the API sends (apps/api/src/error.rs, extract.rs, middleware.rs). Listed by hand:
-  // openapi.json types Problem.code as a plain string, with no enum or examples to read them from.
-  const apiCodes = [
-    'validation',
-    'bad_request',
-    'malformed_json',
-    'unsupported_media_type',
-    'payload_too_large',
-    'unauthenticated',
-    'forbidden',
-    'not_found',
-    'method_not_allowed',
-    'timeout',
-    'conflict',
-    'rate_limited',
-    'upstream',
-    'internal',
-  ];
-
-  it.each(apiCodes)('has a message for the Problem code %s in both languages', (code) => {
+  it.each(Object.values(ProblemCode))('has a message for the Problem code %s in both languages', (code) => {
     const key = errorMessageKey(problem(400, code));
     expect(key).toBe(`errors:${code}`);
     for (const language of languages) expect(translate(language, key)).toEqual(expect.any(String));

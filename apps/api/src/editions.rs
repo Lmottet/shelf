@@ -138,7 +138,7 @@ pub(crate) async fn insert_shared(
     .await?;
     shared_by_isbn(db, isbn)
         .await?
-        .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("shared edition missing after upsert")))
+        .ok_or_else(|| anyhow::anyhow!("shared edition missing after upsert").into())
 }
 
 /// Every one of these Editions, by id. Who may see them is the caller's call;

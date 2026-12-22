@@ -99,10 +99,15 @@ export type googleMobileResponse502 = {
   status: 502
 }
 
+export type googleMobileResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type googleMobileResponseSuccess = (googleMobileResponse200) & {
   headers: Headers;
 };
-export type googleMobileResponseError = (googleMobileResponse400 | googleMobileResponse401 | googleMobileResponse422 | googleMobileResponse429 | googleMobileResponse500 | googleMobileResponse502) & {
+export type googleMobileResponseError = (googleMobileResponse400 | googleMobileResponse401 | googleMobileResponse422 | googleMobileResponse429 | googleMobileResponse500 | googleMobileResponse502 | googleMobileResponse503) & {
   headers: Headers;
 };
 
@@ -158,10 +163,15 @@ export type logoutResponse500 = {
   status: 500
 }
 
+export type logoutResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type logoutResponseSuccess = (logoutResponse204) & {
   headers: Headers;
 };
-export type logoutResponseError = (logoutResponse401 | logoutResponse403 | logoutResponse429 | logoutResponse500) & {
+export type logoutResponseError = (logoutResponse401 | logoutResponse403 | logoutResponse429 | logoutResponse500 | logoutResponse503) & {
   headers: Headers;
 };
 
@@ -218,10 +228,15 @@ export type logoutAllResponse500 = {
   status: 500
 }
 
+export type logoutAllResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type logoutAllResponseSuccess = (logoutAllResponse204) & {
   headers: Headers;
 };
-export type logoutAllResponseError = (logoutAllResponse401 | logoutAllResponse403 | logoutAllResponse429 | logoutAllResponse500) & {
+export type logoutAllResponseError = (logoutAllResponse401 | logoutAllResponse403 | logoutAllResponse429 | logoutAllResponse500 | logoutAllResponse503) & {
   headers: Headers;
 };
 
@@ -287,10 +302,15 @@ export type createEditionResponse500 = {
   status: 500
 }
 
+export type createEditionResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type createEditionResponseSuccess = (createEditionResponse201) & {
   headers: Headers;
 };
-export type createEditionResponseError = (createEditionResponse400 | createEditionResponse401 | createEditionResponse403 | createEditionResponse422 | createEditionResponse429 | createEditionResponse500) & {
+export type createEditionResponseError = (createEditionResponse400 | createEditionResponse401 | createEditionResponse403 | createEditionResponse422 | createEditionResponse429 | createEditionResponse500 | createEditionResponse503) & {
   headers: Headers;
 };
 
@@ -357,10 +377,15 @@ export type lookupIsbnResponse500 = {
   status: 500
 }
 
+export type lookupIsbnResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type lookupIsbnResponseSuccess = (lookupIsbnResponse200) & {
   headers: Headers;
 };
-export type lookupIsbnResponseError = (lookupIsbnResponse400 | lookupIsbnResponse401 | lookupIsbnResponse403 | lookupIsbnResponse422 | lookupIsbnResponse429 | lookupIsbnResponse500) & {
+export type lookupIsbnResponseError = (lookupIsbnResponse400 | lookupIsbnResponse401 | lookupIsbnResponse403 | lookupIsbnResponse422 | lookupIsbnResponse429 | lookupIsbnResponse500 | lookupIsbnResponse503) & {
   headers: Headers;
 };
 
@@ -437,10 +462,15 @@ export type confirmLookupResponse502 = {
   status: 502
 }
 
+export type confirmLookupResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type confirmLookupResponseSuccess = (confirmLookupResponse200) & {
   headers: Headers;
 };
-export type confirmLookupResponseError = (confirmLookupResponse400 | confirmLookupResponse401 | confirmLookupResponse403 | confirmLookupResponse404 | confirmLookupResponse422 | confirmLookupResponse429 | confirmLookupResponse500 | confirmLookupResponse502) & {
+export type confirmLookupResponseError = (confirmLookupResponse400 | confirmLookupResponse401 | confirmLookupResponse403 | confirmLookupResponse404 | confirmLookupResponse422 | confirmLookupResponse429 | confirmLookupResponse500 | confirmLookupResponse502 | confirmLookupResponse503) & {
   headers: Headers;
 };
 
@@ -503,10 +533,15 @@ export type getEditionResponse500 = {
   status: 500
 }
 
+export type getEditionResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type getEditionResponseSuccess = (getEditionResponse200) & {
   headers: Headers;
 };
-export type getEditionResponseError = (getEditionResponse400 | getEditionResponse401 | getEditionResponse404 | getEditionResponse429 | getEditionResponse500) & {
+export type getEditionResponseError = (getEditionResponse400 | getEditionResponse401 | getEditionResponse404 | getEditionResponse429 | getEditionResponse500 | getEditionResponse503) & {
   headers: Headers;
 };
 
@@ -578,10 +613,15 @@ export type correctEditionResponse500 = {
   status: 500
 }
 
+export type correctEditionResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type correctEditionResponseSuccess = (correctEditionResponse200) & {
   headers: Headers;
 };
-export type correctEditionResponseError = (correctEditionResponse400 | correctEditionResponse401 | correctEditionResponse403 | correctEditionResponse404 | correctEditionResponse422 | correctEditionResponse429 | correctEditionResponse500) & {
+export type correctEditionResponseError = (correctEditionResponse400 | correctEditionResponse401 | correctEditionResponse403 | correctEditionResponse404 | correctEditionResponse422 | correctEditionResponse429 | correctEditionResponse500 | correctEditionResponse503) & {
   headers: Headers;
 };
 
@@ -682,10 +722,15 @@ export type listInvitationsResponse500 = {
   status: 500
 }
 
+export type listInvitationsResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type listInvitationsResponseSuccess = (listInvitationsResponse200) & {
   headers: Headers;
 };
-export type listInvitationsResponseError = (listInvitationsResponse401 | listInvitationsResponse403 | listInvitationsResponse429 | listInvitationsResponse500) & {
+export type listInvitationsResponseError = (listInvitationsResponse401 | listInvitationsResponse403 | listInvitationsResponse429 | listInvitationsResponse500 | listInvitationsResponse503) & {
   headers: Headers;
 };
 
@@ -756,10 +801,15 @@ export type createInvitationResponse500 = {
   status: 500
 }
 
+export type createInvitationResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type createInvitationResponseSuccess = (createInvitationResponse201) & {
   headers: Headers;
 };
-export type createInvitationResponseError = (createInvitationResponse400 | createInvitationResponse401 | createInvitationResponse403 | createInvitationResponse409 | createInvitationResponse422 | createInvitationResponse429 | createInvitationResponse500) & {
+export type createInvitationResponseError = (createInvitationResponse400 | createInvitationResponse401 | createInvitationResponse403 | createInvitationResponse409 | createInvitationResponse422 | createInvitationResponse429 | createInvitationResponse500 | createInvitationResponse503) & {
   headers: Headers;
 };
 
@@ -824,10 +874,15 @@ export type revokeInvitationResponse500 = {
   status: 500
 }
 
+export type revokeInvitationResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type revokeInvitationResponseSuccess = (revokeInvitationResponse204) & {
   headers: Headers;
 };
-export type revokeInvitationResponseError = (revokeInvitationResponse400 | revokeInvitationResponse401 | revokeInvitationResponse403 | revokeInvitationResponse404 | revokeInvitationResponse429 | revokeInvitationResponse500) & {
+export type revokeInvitationResponseError = (revokeInvitationResponse400 | revokeInvitationResponse401 | revokeInvitationResponse403 | revokeInvitationResponse404 | revokeInvitationResponse429 | revokeInvitationResponse500 | revokeInvitationResponse503) & {
   headers: Headers;
 };
 
@@ -878,10 +933,15 @@ export type listLibrariesResponse500 = {
   status: 500
 }
 
+export type listLibrariesResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type listLibrariesResponseSuccess = (listLibrariesResponse200) & {
   headers: Headers;
 };
-export type listLibrariesResponseError = (listLibrariesResponse401 | listLibrariesResponse429 | listLibrariesResponse500) & {
+export type listLibrariesResponseError = (listLibrariesResponse401 | listLibrariesResponse429 | listLibrariesResponse500 | listLibrariesResponse503) & {
   headers: Headers;
 };
 
@@ -943,10 +1003,15 @@ export type viewLibraryResponse500 = {
   status: 500
 }
 
+export type viewLibraryResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type viewLibraryResponseSuccess = (viewLibraryResponse200) & {
   headers: Headers;
 };
-export type viewLibraryResponseError = (viewLibraryResponse400 | viewLibraryResponse401 | viewLibraryResponse404 | viewLibraryResponse429 | viewLibraryResponse500) & {
+export type viewLibraryResponseError = (viewLibraryResponse400 | viewLibraryResponse401 | viewLibraryResponse404 | viewLibraryResponse429 | viewLibraryResponse500 | viewLibraryResponse503) & {
   headers: Headers;
 };
 
@@ -998,10 +1063,15 @@ export type getMeResponse500 = {
   status: 500
 }
 
+export type getMeResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type getMeResponseSuccess = (getMeResponse200) & {
   headers: Headers;
 };
-export type getMeResponseError = (getMeResponse401 | getMeResponse429 | getMeResponse500) & {
+export type getMeResponseError = (getMeResponse401 | getMeResponse429 | getMeResponse500 | getMeResponse503) & {
   headers: Headers;
 };
 
@@ -1072,10 +1142,15 @@ export type updateMeResponse500 = {
   status: 500
 }
 
+export type updateMeResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type updateMeResponseSuccess = (updateMeResponse200) & {
   headers: Headers;
 };
-export type updateMeResponseError = (updateMeResponse400 | updateMeResponse401 | updateMeResponse403 | updateMeResponse409 | updateMeResponse422 | updateMeResponse429 | updateMeResponse500) & {
+export type updateMeResponseError = (updateMeResponse400 | updateMeResponse401 | updateMeResponse403 | updateMeResponse409 | updateMeResponse422 | updateMeResponse429 | updateMeResponse500 | updateMeResponse503) & {
   headers: Headers;
 };
 
@@ -1126,10 +1201,15 @@ export type getOwnLibraryResponse500 = {
   status: 500
 }
 
+export type getOwnLibraryResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type getOwnLibraryResponseSuccess = (getOwnLibraryResponse200) & {
   headers: Headers;
 };
-export type getOwnLibraryResponseError = (getOwnLibraryResponse401 | getOwnLibraryResponse429 | getOwnLibraryResponse500) & {
+export type getOwnLibraryResponseError = (getOwnLibraryResponse401 | getOwnLibraryResponse429 | getOwnLibraryResponse500 | getOwnLibraryResponse503) & {
   headers: Headers;
 };
 
@@ -1195,10 +1275,15 @@ export type updateOwnLibraryResponse500 = {
   status: 500
 }
 
+export type updateOwnLibraryResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type updateOwnLibraryResponseSuccess = (updateOwnLibraryResponse200) & {
   headers: Headers;
 };
-export type updateOwnLibraryResponseError = (updateOwnLibraryResponse400 | updateOwnLibraryResponse401 | updateOwnLibraryResponse403 | updateOwnLibraryResponse422 | updateOwnLibraryResponse429 | updateOwnLibraryResponse500) & {
+export type updateOwnLibraryResponseError = (updateOwnLibraryResponse400 | updateOwnLibraryResponse401 | updateOwnLibraryResponse403 | updateOwnLibraryResponse422 | updateOwnLibraryResponse429 | updateOwnLibraryResponse500 | updateOwnLibraryResponse503) & {
   headers: Headers;
 };
 
@@ -1247,10 +1332,15 @@ export type listLibraryItemsResponse500 = {
   status: 500
 }
 
+export type listLibraryItemsResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type listLibraryItemsResponseSuccess = (listLibraryItemsResponse200) & {
   headers: Headers;
 };
-export type listLibraryItemsResponseError = (listLibraryItemsResponse401 | listLibraryItemsResponse429 | listLibraryItemsResponse500) & {
+export type listLibraryItemsResponseError = (listLibraryItemsResponse401 | listLibraryItemsResponse429 | listLibraryItemsResponse500 | listLibraryItemsResponse503) & {
   headers: Headers;
 };
 
@@ -1326,10 +1416,15 @@ export type addLibraryItemResponse500 = {
   status: 500
 }
 
+export type addLibraryItemResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type addLibraryItemResponseSuccess = (addLibraryItemResponse201) & {
   headers: Headers;
 };
-export type addLibraryItemResponseError = (addLibraryItemResponse400 | addLibraryItemResponse401 | addLibraryItemResponse403 | addLibraryItemResponse404 | addLibraryItemResponse409 | addLibraryItemResponse422 | addLibraryItemResponse429 | addLibraryItemResponse500) & {
+export type addLibraryItemResponseError = (addLibraryItemResponse400 | addLibraryItemResponse401 | addLibraryItemResponse403 | addLibraryItemResponse404 | addLibraryItemResponse409 | addLibraryItemResponse422 | addLibraryItemResponse429 | addLibraryItemResponse500 | addLibraryItemResponse503) & {
   headers: Headers;
 };
 
@@ -1395,10 +1490,15 @@ export type removeLibraryItemResponse500 = {
   status: 500
 }
 
+export type removeLibraryItemResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type removeLibraryItemResponseSuccess = (removeLibraryItemResponse204) & {
   headers: Headers;
 };
-export type removeLibraryItemResponseError = (removeLibraryItemResponse400 | removeLibraryItemResponse401 | removeLibraryItemResponse403 | removeLibraryItemResponse404 | removeLibraryItemResponse429 | removeLibraryItemResponse500) & {
+export type removeLibraryItemResponseError = (removeLibraryItemResponse400 | removeLibraryItemResponse401 | removeLibraryItemResponse403 | removeLibraryItemResponse404 | removeLibraryItemResponse429 | removeLibraryItemResponse500 | removeLibraryItemResponse503) & {
   headers: Headers;
 };
 
@@ -1469,10 +1569,15 @@ export type updateLibraryItemResponse500 = {
   status: 500
 }
 
+export type updateLibraryItemResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type updateLibraryItemResponseSuccess = (updateLibraryItemResponse200) & {
   headers: Headers;
 };
-export type updateLibraryItemResponseError = (updateLibraryItemResponse400 | updateLibraryItemResponse401 | updateLibraryItemResponse403 | updateLibraryItemResponse404 | updateLibraryItemResponse422 | updateLibraryItemResponse429 | updateLibraryItemResponse500) & {
+export type updateLibraryItemResponseError = (updateLibraryItemResponse400 | updateLibraryItemResponse401 | updateLibraryItemResponse403 | updateLibraryItemResponse404 | updateLibraryItemResponse422 | updateLibraryItemResponse429 | updateLibraryItemResponse500 | updateLibraryItemResponse503) & {
   headers: Headers;
 };
 
@@ -1533,10 +1638,15 @@ export type listReadingsResponse500 = {
   status: 500
 }
 
+export type listReadingsResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type listReadingsResponseSuccess = (listReadingsResponse200) & {
   headers: Headers;
 };
-export type listReadingsResponseError = (listReadingsResponse400 | listReadingsResponse401 | listReadingsResponse404 | listReadingsResponse429 | listReadingsResponse500) & {
+export type listReadingsResponseError = (listReadingsResponse400 | listReadingsResponse401 | listReadingsResponse404 | listReadingsResponse429 | listReadingsResponse500 | listReadingsResponse503) & {
   headers: Headers;
 };
 
@@ -1608,10 +1718,15 @@ export type createReadingResponse500 = {
   status: 500
 }
 
+export type createReadingResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type createReadingResponseSuccess = (createReadingResponse201) & {
   headers: Headers;
 };
-export type createReadingResponseError = (createReadingResponse400 | createReadingResponse401 | createReadingResponse403 | createReadingResponse404 | createReadingResponse422 | createReadingResponse429 | createReadingResponse500) & {
+export type createReadingResponseError = (createReadingResponse400 | createReadingResponse401 | createReadingResponse403 | createReadingResponse404 | createReadingResponse422 | createReadingResponse429 | createReadingResponse500 | createReadingResponse503) & {
   headers: Headers;
 };
 
@@ -1677,10 +1792,15 @@ export type removeReadingResponse500 = {
   status: 500
 }
 
+export type removeReadingResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type removeReadingResponseSuccess = (removeReadingResponse204) & {
   headers: Headers;
 };
-export type removeReadingResponseError = (removeReadingResponse400 | removeReadingResponse401 | removeReadingResponse403 | removeReadingResponse404 | removeReadingResponse429 | removeReadingResponse500) & {
+export type removeReadingResponseError = (removeReadingResponse400 | removeReadingResponse401 | removeReadingResponse403 | removeReadingResponse404 | removeReadingResponse429 | removeReadingResponse500 | removeReadingResponse503) & {
   headers: Headers;
 };
 
@@ -1754,10 +1874,15 @@ export type updateReadingResponse500 = {
   status: 500
 }
 
+export type updateReadingResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type updateReadingResponseSuccess = (updateReadingResponse200) & {
   headers: Headers;
 };
-export type updateReadingResponseError = (updateReadingResponse400 | updateReadingResponse401 | updateReadingResponse403 | updateReadingResponse404 | updateReadingResponse422 | updateReadingResponse429 | updateReadingResponse500) & {
+export type updateReadingResponseError = (updateReadingResponse400 | updateReadingResponse401 | updateReadingResponse403 | updateReadingResponse404 | updateReadingResponse422 | updateReadingResponse429 | updateReadingResponse500 | updateReadingResponse503) & {
   headers: Headers;
 };
 
@@ -1824,10 +1949,15 @@ export type applyTagResponse500 = {
   status: 500
 }
 
+export type applyTagResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type applyTagResponseSuccess = (applyTagResponse200) & {
   headers: Headers;
 };
-export type applyTagResponseError = (applyTagResponse400 | applyTagResponse401 | applyTagResponse403 | applyTagResponse404 | applyTagResponse429 | applyTagResponse500) & {
+export type applyTagResponseError = (applyTagResponse400 | applyTagResponse401 | applyTagResponse403 | applyTagResponse404 | applyTagResponse429 | applyTagResponse500 | applyTagResponse503) & {
   headers: Headers;
 };
 
@@ -1895,10 +2025,15 @@ export type detachTagResponse500 = {
   status: 500
 }
 
+export type detachTagResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type detachTagResponseSuccess = (detachTagResponse204) & {
   headers: Headers;
 };
-export type detachTagResponseError = (detachTagResponse400 | detachTagResponse401 | detachTagResponse403 | detachTagResponse404 | detachTagResponse429 | detachTagResponse500) & {
+export type detachTagResponseError = (detachTagResponse400 | detachTagResponse401 | detachTagResponse403 | detachTagResponse404 | detachTagResponse429 | detachTagResponse500 | detachTagResponse503) & {
   headers: Headers;
 };
 
@@ -1951,10 +2086,15 @@ export type listSessionsResponse500 = {
   status: 500
 }
 
+export type listSessionsResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type listSessionsResponseSuccess = (listSessionsResponse200) & {
   headers: Headers;
 };
-export type listSessionsResponseError = (listSessionsResponse401 | listSessionsResponse429 | listSessionsResponse500) & {
+export type listSessionsResponseError = (listSessionsResponse401 | listSessionsResponse429 | listSessionsResponse500 | listSessionsResponse503) & {
   headers: Headers;
 };
 
@@ -2020,10 +2160,15 @@ export type revokeSessionResponse500 = {
   status: 500
 }
 
+export type revokeSessionResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type revokeSessionResponseSuccess = (revokeSessionResponse204) & {
   headers: Headers;
 };
-export type revokeSessionResponseError = (revokeSessionResponse400 | revokeSessionResponse401 | revokeSessionResponse403 | revokeSessionResponse404 | revokeSessionResponse429 | revokeSessionResponse500) & {
+export type revokeSessionResponseError = (revokeSessionResponse400 | revokeSessionResponse401 | revokeSessionResponse403 | revokeSessionResponse404 | revokeSessionResponse429 | revokeSessionResponse500 | revokeSessionResponse503) & {
   headers: Headers;
 };
 
@@ -2075,10 +2220,15 @@ export type listOwnSuggestionsResponse500 = {
   status: 500
 }
 
+export type listOwnSuggestionsResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type listOwnSuggestionsResponseSuccess = (listOwnSuggestionsResponse200) & {
   headers: Headers;
 };
-export type listOwnSuggestionsResponseError = (listOwnSuggestionsResponse401 | listOwnSuggestionsResponse429 | listOwnSuggestionsResponse500) & {
+export type listOwnSuggestionsResponseError = (listOwnSuggestionsResponse401 | listOwnSuggestionsResponse429 | listOwnSuggestionsResponse500 | listOwnSuggestionsResponse503) & {
   headers: Headers;
 };
 
@@ -2134,10 +2284,15 @@ export type listPendingSuggestionsResponse500 = {
   status: 500
 }
 
+export type listPendingSuggestionsResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type listPendingSuggestionsResponseSuccess = (listPendingSuggestionsResponse200) & {
   headers: Headers;
 };
-export type listPendingSuggestionsResponseError = (listPendingSuggestionsResponse401 | listPendingSuggestionsResponse403 | listPendingSuggestionsResponse429 | listPendingSuggestionsResponse500) & {
+export type listPendingSuggestionsResponseError = (listPendingSuggestionsResponse401 | listPendingSuggestionsResponse403 | listPendingSuggestionsResponse429 | listPendingSuggestionsResponse500 | listPendingSuggestionsResponse503) & {
   headers: Headers;
 };
 
@@ -2203,10 +2358,15 @@ export type suggestTagResponse500 = {
   status: 500
 }
 
+export type suggestTagResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type suggestTagResponseSuccess = (suggestTagResponse201) & {
   headers: Headers;
 };
-export type suggestTagResponseError = (suggestTagResponse400 | suggestTagResponse401 | suggestTagResponse403 | suggestTagResponse422 | suggestTagResponse429 | suggestTagResponse500) & {
+export type suggestTagResponseError = (suggestTagResponse400 | suggestTagResponse401 | suggestTagResponse403 | suggestTagResponse422 | suggestTagResponse429 | suggestTagResponse500 | suggestTagResponse503) & {
   headers: Headers;
 };
 
@@ -2281,10 +2441,15 @@ export type acceptSuggestionResponse500 = {
   status: 500
 }
 
+export type acceptSuggestionResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type acceptSuggestionResponseSuccess = (acceptSuggestionResponse201) & {
   headers: Headers;
 };
-export type acceptSuggestionResponseError = (acceptSuggestionResponse400 | acceptSuggestionResponse401 | acceptSuggestionResponse403 | acceptSuggestionResponse404 | acceptSuggestionResponse409 | acceptSuggestionResponse422 | acceptSuggestionResponse429 | acceptSuggestionResponse500) & {
+export type acceptSuggestionResponseError = (acceptSuggestionResponse400 | acceptSuggestionResponse401 | acceptSuggestionResponse403 | acceptSuggestionResponse404 | acceptSuggestionResponse409 | acceptSuggestionResponse422 | acceptSuggestionResponse429 | acceptSuggestionResponse500 | acceptSuggestionResponse503) & {
   headers: Headers;
 };
 
@@ -2356,10 +2521,15 @@ export type rejectSuggestionResponse500 = {
   status: 500
 }
 
+export type rejectSuggestionResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type rejectSuggestionResponseSuccess = (rejectSuggestionResponse200) & {
   headers: Headers;
 };
-export type rejectSuggestionResponseError = (rejectSuggestionResponse400 | rejectSuggestionResponse401 | rejectSuggestionResponse403 | rejectSuggestionResponse404 | rejectSuggestionResponse409 | rejectSuggestionResponse429 | rejectSuggestionResponse500) & {
+export type rejectSuggestionResponseError = (rejectSuggestionResponse400 | rejectSuggestionResponse401 | rejectSuggestionResponse403 | rejectSuggestionResponse404 | rejectSuggestionResponse409 | rejectSuggestionResponse429 | rejectSuggestionResponse500 | rejectSuggestionResponse503) & {
   headers: Headers;
 };
 
@@ -2410,10 +2580,15 @@ export type listTagsResponse500 = {
   status: 500
 }
 
+export type listTagsResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type listTagsResponseSuccess = (listTagsResponse200) & {
   headers: Headers;
 };
-export type listTagsResponseError = (listTagsResponse401 | listTagsResponse429 | listTagsResponse500) & {
+export type listTagsResponseError = (listTagsResponse401 | listTagsResponse429 | listTagsResponse500 | listTagsResponse503) & {
   headers: Headers;
 };
 
@@ -2484,10 +2659,15 @@ export type createTagResponse500 = {
   status: 500
 }
 
+export type createTagResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type createTagResponseSuccess = (createTagResponse201) & {
   headers: Headers;
 };
-export type createTagResponseError = (createTagResponse400 | createTagResponse401 | createTagResponse403 | createTagResponse409 | createTagResponse422 | createTagResponse429 | createTagResponse500) & {
+export type createTagResponseError = (createTagResponse400 | createTagResponse401 | createTagResponse403 | createTagResponse409 | createTagResponse422 | createTagResponse429 | createTagResponse500 | createTagResponse503) & {
   headers: Headers;
 };
 
@@ -2551,10 +2731,15 @@ export type deleteTagResponse500 = {
   status: 500
 }
 
+export type deleteTagResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type deleteTagResponseSuccess = (deleteTagResponse204) & {
   headers: Headers;
 };
-export type deleteTagResponseError = (deleteTagResponse400 | deleteTagResponse401 | deleteTagResponse403 | deleteTagResponse404 | deleteTagResponse429 | deleteTagResponse500) & {
+export type deleteTagResponseError = (deleteTagResponse400 | deleteTagResponse401 | deleteTagResponse403 | deleteTagResponse404 | deleteTagResponse429 | deleteTagResponse500 | deleteTagResponse503) & {
   headers: Headers;
 };
 
@@ -2630,10 +2815,15 @@ export type updateTagResponse500 = {
   status: 500
 }
 
+export type updateTagResponse503 = {
+  data: Problem
+  status: 503
+}
+
 export type updateTagResponseSuccess = (updateTagResponse200) & {
   headers: Headers;
 };
-export type updateTagResponseError = (updateTagResponse400 | updateTagResponse401 | updateTagResponse403 | updateTagResponse404 | updateTagResponse409 | updateTagResponse422 | updateTagResponse429 | updateTagResponse500) & {
+export type updateTagResponseError = (updateTagResponse400 | updateTagResponse401 | updateTagResponse403 | updateTagResponse404 | updateTagResponse409 | updateTagResponse422 | updateTagResponse429 | updateTagResponse500 | updateTagResponse503) & {
   headers: Headers;
 };
 
