@@ -24,7 +24,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum Visibility {
+pub(crate) enum Visibility {
     /// Only the owner can see it.
     Private,
     /// Every logged-in User can see it.
@@ -32,7 +32,7 @@ pub enum Visibility {
 }
 
 #[derive(Serialize, ToSchema)]
-pub struct Owner {
+pub(crate) struct Owner {
     id: Uuid,
     /// Null until the owner has chosen one.
     display_name: Option<String>,
@@ -40,7 +40,7 @@ pub struct Owner {
 
 /// A Library's header: who owns it and who can see it.
 #[derive(Serialize, ToSchema)]
-pub struct Library {
+pub(crate) struct Library {
     id: Uuid,
     owner: Owner,
     visibility: Visibility,
@@ -52,20 +52,20 @@ pub struct Library {
 
 /// A Library as seen by another User: the header and its items.
 #[derive(Serialize, ToSchema)]
-pub struct LibraryView {
+pub(crate) struct LibraryView {
     library: Library,
     items: Vec<crate::items::LibraryItemView>,
 }
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct UpdateLibrary {
+pub(crate) struct UpdateLibrary {
     visibility: Visibility,
 }
 
 /// Which Libraries a read is after. Whatever the scope, the result only holds
 /// Libraries the viewer may see.
-pub enum Scope {
+pub(crate) enum Scope {
     /// The viewer's own Library.
     Own,
     /// One Library by id.
@@ -76,7 +76,11 @@ pub enum Scope {
 
 /// The single read path for Libraries. `viewer` sees their own Library and
 /// every `visible` one; role plays no part, so Admins get no extra access.
-pub async fn read(db: &PgPool, viewer: UserId, scope: Scope) -> Result<Vec<Library>, ApiError> {
+pub(crate) async fn read(
+    db: &PgPool,
+    viewer: UserId,
+    scope: Scope,
+) -> Result<Vec<Library>, ApiError> {
     let (id, own_only, visible_only) = match scope {
         Scope::Own => (None, true, false),
         Scope::One(id) => (Some(id.get()), false, false),
@@ -137,17 +141,17 @@ pub(crate) async fn create_for(
 /// one out, after the visibility check. Anything that shows a Library's
 /// contents to a viewer takes one, so it cannot skip the check.
 #[derive(Debug, Clone, Copy)]
-pub struct ReadableLibrary(LibraryId);
+pub(crate) struct ReadableLibrary(LibraryId);
 
 impl ReadableLibrary {
-    pub fn id(self) -> LibraryId {
+    pub(crate) fn id(self) -> LibraryId {
         self.0
     }
 }
 
 /// One Library `viewer` may see, with the proof that they may read it; the
 /// usual 404 otherwise.
-pub async fn read_one(
+pub(crate) async fn read_one(
     db: &PgPool,
     viewer: UserId,
     id: LibraryId,
@@ -176,7 +180,7 @@ async fn one(db: &PgPool, viewer: UserId, scope: Scope) -> Result<Library, ApiEr
         (status = 200, description = "Your Library", body = Library),
     )
 )]
-pub async fn get_own(
+pub(crate) async fn get_own(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Library>, ApiError> {
@@ -197,7 +201,7 @@ pub async fn get_own(
         (status = 422, description = "Unknown visibility", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn update_own(
+pub(crate) async fn update_own(
     user: AuthUser,
     State(state): State<AppState>,
     Json(input): Json<UpdateLibrary>,
@@ -228,7 +232,7 @@ pub async fn update_own(
         (status = 200, description = "Visible Libraries, oldest first", body = Vec<Library>),
     )
 )]
-pub async fn directory(
+pub(crate) async fn directory(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Library>>, ApiError> {
@@ -250,7 +254,7 @@ pub async fn directory(
         (status = 404, description = "No such Library, or it is private and not yours", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn view(
+pub(crate) async fn view(
     user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<LibraryId>,

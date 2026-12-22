@@ -65,7 +65,10 @@ async fn inviting_requires_login_and_an_admin(pool: PgPool) {
     let member = bearer_for(&app, "sub-m", "m@example.com", "member").await;
     let res = call(&app, "POST", "/invitations", Some(&member), body).await;
     assert_eq!(res.status(), 403);
-    assert!(invitation_status(&app, "x@example.com").await.is_empty());
+    assert_eq!(
+        invitation_status(&app, "x@example.com").await,
+        [] as [std::string::String; 0]
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

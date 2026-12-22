@@ -76,7 +76,7 @@ pub(crate) fn taken(
 
 /// RFC 9457 problem+json body returned for every error.
 #[derive(Serialize, ToSchema)]
-pub struct Problem {
+pub(crate) struct Problem {
     /// Stable URN identifying the problem type.
     #[serde(rename = "type")]
     type_: String,

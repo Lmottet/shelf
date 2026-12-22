@@ -32,14 +32,13 @@ fn is_acceptable_id(s: &str) -> bool {
 /// Generate or propagate `x-request-id`, make it available to error bodies,
 /// echo it on the response, and open the request's span: every log line
 /// written while handling it (the access line, a 500's cause) carries it.
-pub async fn request_id(req: Request, next: Next) -> Response {
+pub(crate) async fn request_id(req: Request, next: Next) -> Response {
     let id = req
         .headers()
         .get(REQUEST_ID_HEADER)
         .and_then(|v| v.to_str().ok())
         .filter(|s| is_acceptable_id(s))
-        .map(str::to_owned)
-        .unwrap_or_else(|| uuid::Uuid::now_v7().to_string());
+        .map_or_else(|| uuid::Uuid::now_v7().to_string(), str::to_owned);
     let span = tracing::info_span!("request", request_id = %id);
     let mut res = REQUEST_ID
         .scope(id.clone(), next.run(req))
@@ -53,7 +52,7 @@ pub async fn request_id(req: Request, next: Next) -> Response {
 }
 
 /// Turn any bare 4xx/5xx (router 404/405, body limit, timeout...) into problem+json.
-pub async fn problem_json(req: Request, next: Next) -> Response {
+pub(crate) async fn problem_json(req: Request, next: Next) -> Response {
     let res = next.run(req).await;
     let status = res.status();
     let is_problem = res
@@ -68,7 +67,7 @@ pub async fn problem_json(req: Request, next: Next) -> Response {
 
 /// One log line per request: method, matched route, status, latency.
 /// No PII. `/healthz` is excluded.
-pub async fn log_requests(req: Request, next: Next) -> Response {
+pub(crate) async fn log_requests(req: Request, next: Next) -> Response {
     let method = req.method().clone();
     let route = req
         .extensions()
@@ -81,7 +80,7 @@ pub async fn log_requests(req: Request, next: Next) -> Response {
             %method,
             route,
             status = res.status().as_u16(),
-            latency_ms = start.elapsed().as_millis() as u64,
+            latency_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
             "request"
         );
     }
@@ -90,7 +89,11 @@ pub async fn log_requests(req: Request, next: Next) -> Response {
 
 /// For tower-http's `CatchPanicLayer`: a panic in any inner layer or handler
 /// becomes the generic 500, its message logged.
-pub fn panic_response(payload: Box<dyn std::any::Any + Send>) -> Response {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "CatchPanicLayer calls it with an owned payload"
+)]
+pub(crate) fn panic_response(payload: Box<dyn std::any::Any + Send>) -> Response {
     let msg = payload
         .downcast_ref::<&str>()
         .map(|s| (*s).to_string())
@@ -101,7 +104,7 @@ pub fn panic_response(payload: Box<dyn std::any::Any + Send>) -> Response {
 
 /// Security headers on every response. `Cache-Control` is only defaulted, so
 /// public endpoints may override it.
-pub async fn security_headers(req: Request, next: Next) -> Response {
+pub(crate) async fn security_headers(req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
     let h = res.headers_mut();
     for (name, value) in [
@@ -126,7 +129,7 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
 /// Cap in-flight requests; excess requests queue. The timeout layer sits
 /// outside this one, so queueing counts against it. The health probe never
 /// queues: a busy app must not look dead.
-pub async fn limit_concurrency(
+pub(crate) async fn limit_concurrency(
     State(permits): State<Arc<Semaphore>>,
     req: Request,
     next: Next,
@@ -140,7 +143,11 @@ pub async fn limit_concurrency(
 
 /// CSRF: an unsafe method must carry the web `Origin`, unless it authenticates
 /// with a bearer token (no ambient credentials, so there is nothing to forge).
-pub async fn csrf_origin(State(state): State<AppState>, req: Request, next: Next) -> Response {
+pub(crate) async fn csrf_origin(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
     let bearer = req
         .headers()
         .get(header::AUTHORIZATION)
@@ -163,7 +170,11 @@ pub async fn csrf_origin(State(state): State<AppState>, req: Request, next: Next
 }
 
 /// Per-IP limits: the stricter one on signing in and out, and the global one.
-pub async fn rate_limit(State(state): State<AppState>, req: Request, next: Next) -> Response {
+pub(crate) async fn rate_limit(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
     let policy = policy_of(&req);
     if policy.is_none_or(|p| p.limited) {
         let ip = client_ip(&req);

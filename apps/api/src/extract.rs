@@ -22,7 +22,7 @@ type Raw = axum::Json<Box<RawValue>>;
 
 impl<T: DeserializeOwned> Json<T> {
     /// Reading the syntax first tells "not JSON" from "JSON of the wrong
-    /// shape". serde_json alone does not: it calls a number where an enum
+    /// shape". `serde_json` alone does not: it calls a number where an enum
     /// belongs a syntax error.
     fn from_raw(axum::Json(raw): Raw) -> Result<Self, ApiError> {
         match axum::Json::from_bytes(raw.get().as_bytes()) {
@@ -102,7 +102,7 @@ impl From<PathRejection> for ApiError {
 /// `null` (clear it), or a value. Declare it `#[serde(default)]`, with
 /// `#[schema(value_type = Option<T>)]` for the contract.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum Patch<T> {
+pub(crate) enum Patch<T> {
     #[default]
     Keep,
     Clear,
@@ -111,20 +111,12 @@ pub enum Patch<T> {
 
 impl<T> Patch<T> {
     /// Whether the body named the field (as a value or as `null`).
-    pub fn is_given(&self) -> bool {
+    pub(crate) fn is_given(&self) -> bool {
         !matches!(self, Patch::Keep)
     }
 
     /// The value, if one was given.
-    pub fn as_value(&self) -> Option<&T> {
-        match self {
-            Patch::Set(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    /// The value, if one was given.
-    pub fn value(self) -> Option<T> {
+    pub(crate) fn as_value(&self) -> Option<&T> {
         match self {
             Patch::Set(v) => Some(v),
             _ => None,
@@ -132,7 +124,7 @@ impl<T> Patch<T> {
     }
 
     /// For a field that cannot be cleared: `null` is a 422.
-    pub fn required(self, field: &str) -> Result<Option<T>, ApiError> {
+    pub(crate) fn required(self, field: &str) -> Result<Option<T>, ApiError> {
         match self {
             Patch::Keep => Ok(None),
             Patch::Clear => Err(ApiError::Validation(format!("{field} cannot be cleared"))),
@@ -141,7 +133,7 @@ impl<T> Patch<T> {
     }
 
     /// The field's new state, given what it holds now.
-    pub fn or(self, current: Option<T>) -> Option<T> {
+    pub(crate) fn or(self, current: Option<T>) -> Option<T> {
         match self {
             Patch::Keep => current,
             Patch::Clear => None,

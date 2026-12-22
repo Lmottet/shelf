@@ -5,6 +5,8 @@
 //! join (`auth::signin`, `invitations::redeem`); this module decides *what*
 //! joining means.
 
+use std::fmt;
+
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
@@ -29,6 +31,15 @@ pub struct NewUser<'a> {
     pub google_sub: &'a str,
     pub google_name: Option<&'a str>,
     pub role: Role,
+}
+
+/// Written by hand: every field but the role is personal data.
+impl fmt::Debug for NewUser<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NewUser")
+            .field("role", &self.role)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Create a User and their private Library inside `tx`.
@@ -81,6 +92,16 @@ pub struct Me {
     role: Role,
 }
 
+/// Written by hand: the email and the names are personal data.
+impl fmt::Debug for Me {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Me")
+            .field("id", &self.id)
+            .field("role", &self.role)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The signed-in User.
 ///
 /// Works with the session cookie or a bearer token.
@@ -115,6 +136,13 @@ pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me
 pub struct UpdateMe {
     /// 1 to 40 characters, unique case-insensitively among Users.
     display_name: String,
+}
+
+/// Written by hand: a display name is personal data.
+impl fmt::Debug for UpdateMe {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UpdateMe").finish_non_exhaustive()
+    }
 }
 
 /// Choose or change your display name.
@@ -159,4 +187,33 @@ pub async fn update_me(
         "this display name is taken",
     ))?;
     me(user, State(state)).await
+}
+
+#[cfg(test)]
+mod debug_tests {
+    use super::*;
+
+    #[test]
+    fn debug_output_holds_no_personal_data() {
+        let new = NewUser {
+            email: "ada@example.com",
+            google_sub: "sub-12345",
+            google_name: Some("Ada Lovelace"),
+            role: Role::Member,
+        };
+        let me = Me {
+            id: Uuid::nil(),
+            email: "ada@example.com".into(),
+            display_name: Some("Countess".into()),
+            google_name: Some("Ada Lovelace".into()),
+            role: Role::Member,
+        };
+        let update = UpdateMe {
+            display_name: "Countess".into(),
+        };
+        let printed = format!("{new:?} {me:?} {update:?}");
+        for secret in ["ada@", "sub-12345", "Ada", "Countess"] {
+            assert!(!printed.contains(secret), "{printed}");
+        }
+    }
 }

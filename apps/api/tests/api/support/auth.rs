@@ -9,10 +9,10 @@ use super::{
     send,
 };
 
-pub const WEB_ORIGIN: &str = "http://localhost:5173";
+pub(crate) const WEB_ORIGIN: &str = "http://localhost:5173";
 
 /// What the browser keeps after `/auth/google/start`.
-pub struct Attempt {
+pub(crate) struct Attempt {
     /// `shelf_login=<value>` as a Cookie header value.
     pub cookie: String,
     pub state: String,
@@ -21,7 +21,7 @@ pub struct Attempt {
     pub location: url::Url,
 }
 
-pub fn set_cookies(res: &Response) -> Vec<String> {
+pub(crate) fn set_cookies(res: &Response) -> Vec<String> {
     res.headers()
         .get_all("set-cookie")
         .iter()
@@ -30,18 +30,18 @@ pub fn set_cookies(res: &Response) -> Vec<String> {
 }
 
 /// `name=value` of the first Set-Cookie with this name, as a Cookie header value.
-pub fn cookie_pair(res: &Response, name: &str) -> Option<String> {
+pub(crate) fn cookie_pair(res: &Response, name: &str) -> Option<String> {
     set_cookies(res)
         .into_iter()
         .find(|c| c.starts_with(&format!("{name}=")))
         .map(|c| c.split(';').next().unwrap().to_string())
 }
 
-pub fn location(res: &Response) -> String {
+pub(crate) fn location(res: &Response) -> String {
     res.headers()["location"].to_str().unwrap().to_string()
 }
 
-pub async fn start(app: &TestApp, redirect: Option<&str>) -> Attempt {
+pub(crate) async fn start(app: &TestApp, redirect: Option<&str>) -> Attempt {
     let uri = match redirect {
         Some(r) => format!("/auth/google/start?redirect={}", urlencode(r)),
         None => "/auth/google/start".to_string(),
@@ -57,8 +57,7 @@ pub async fn start(app: &TestApp, redirect: Option<&str>) -> Attempt {
         location
             .query_pairs()
             .find(|(n, _)| n == k)
-            .map(|(_, v)| v.into_owned())
-            .unwrap_or_else(|| panic!("no {k} in {location}"))
+            .map_or_else(|| panic!("no {k} in {location}"), |(_, v)| v.into_owned())
     };
     Attempt {
         cookie: cookie_pair(&res, "shelf_login").expect("login attempt cookie"),
@@ -73,7 +72,12 @@ fn urlencode(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
-pub async fn callback(app: &TestApp, cookie: Option<&str>, code: &str, state: &str) -> Response {
+pub(crate) async fn callback(
+    app: &TestApp,
+    cookie: Option<&str>,
+    code: &str,
+    state: &str,
+) -> Response {
     let mut req = Request::get(format!(
         "/auth/google/callback?code={}&state={}",
         urlencode(code),
@@ -87,12 +91,12 @@ pub async fn callback(app: &TestApp, cookie: Option<&str>, code: &str, state: &s
 
 /// start -> Google approves `token` -> callback. The token gets the attempt's
 /// nonce unless it already carries one.
-pub async fn web_login(app: &TestApp, google: &FakeGoogle, token: IdToken) -> Response {
+pub(crate) async fn web_login(app: &TestApp, google: &FakeGoogle, token: IdToken) -> Response {
     let attempt = start(app, None).await;
     complete(app, google, &attempt, token).await
 }
 
-pub async fn complete(
+pub(crate) async fn complete(
     app: &TestApp,
     google: &FakeGoogle,
     attempt: &Attempt,
@@ -105,7 +109,7 @@ pub async fn complete(
     callback(app, Some(&attempt.cookie), &code, &attempt.state).await
 }
 
-pub async fn get_with(app: &TestApp, path: &str, header: (&str, &str)) -> Response {
+pub(crate) async fn get_with(app: &TestApp, path: &str, header: (&str, &str)) -> Response {
     send(
         app.router.clone(),
         Request::get(path)
@@ -116,7 +120,7 @@ pub async fn get_with(app: &TestApp, path: &str, header: (&str, &str)) -> Respon
     .await
 }
 
-pub async fn post_with(app: &TestApp, path: &str, headers: &[(&str, &str)]) -> Response {
+pub(crate) async fn post_with(app: &TestApp, path: &str, headers: &[(&str, &str)]) -> Response {
     let mut req = Request::post(path);
     for (k, v) in headers {
         req = req.header(*k, *v);
@@ -125,7 +129,12 @@ pub async fn post_with(app: &TestApp, path: &str, headers: &[(&str, &str)]) -> R
 }
 
 /// Sign in a User over the web and return the `shelf_session=...` cookie.
-pub async fn session_for(app: &TestApp, google: &FakeGoogle, sub: &str, email: &str) -> String {
+pub(crate) async fn session_for(
+    app: &TestApp,
+    google: &FakeGoogle,
+    sub: &str,
+    email: &str,
+) -> String {
     let res = web_login(app, google, IdToken::new(sub, email)).await;
     cookie_pair(&res, "shelf_session").expect("sign-in should set a session cookie")
 }
@@ -133,7 +142,7 @@ pub async fn session_for(app: &TestApp, google: &FakeGoogle, sub: &str, email: &
 /// Create a User through the production `users::create` (skipping only the
 /// Invitation and Google steps) and give them a bearer-token Session; returns
 /// the raw token.
-pub async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str) -> String {
+pub(crate) async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str) -> String {
     let role = match role {
         "admin" => shelf_api::auth::Role::Admin,
         "member" => shelf_api::auth::Role::Member,

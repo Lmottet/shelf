@@ -9,7 +9,7 @@ use super::{TestApp, WEB_ORIGIN, json_body, send};
 
 /// Call the API; without a bearer the web Origin is sent so a missing login
 /// shows up as 401 rather than a CSRF 403.
-pub async fn api(
+pub(crate) async fn api(
     app: &TestApp,
     method: &str,
     path: &str,
@@ -27,7 +27,7 @@ pub async fn api(
     (status, body)
 }
 
-pub async fn api_raw(
+pub(crate) async fn api_raw(
     app: &TestApp,
     method: &str,
     path: &str,
@@ -51,7 +51,7 @@ pub async fn api_raw(
 
 /// A shared Edition as the ISBN lookup ticket will create them. Tests insert
 /// it directly because no endpoint creates shared Editions yet.
-pub async fn shared_edition(pool: &PgPool, isbn13: &str, title: &str) -> Uuid {
+pub(crate) async fn shared_edition(pool: &PgPool, isbn13: &str, title: &str) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
         "INSERT INTO editions (id, title, authors, format, isbn13, source, fetched_at, created_at)

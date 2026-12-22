@@ -281,7 +281,7 @@ async fn seed_owner(pool: &PgPool, n: u8) -> (uuid::Uuid, uuid::Uuid, uuid::Uuid
     (user, library, edition)
 }
 
-/// An INSERT as the previous release writes it: no user_id.
+/// An INSERT as the previous release writes it: no `user_id`.
 async fn insert_item_without_owner(
     pool: &PgPool,
     library: uuid::Uuid,
@@ -318,7 +318,7 @@ async fn the_migration_gives_existing_items_their_owner(pool: PgPool) {
     assert_eq!(owner_of(&pool, item).await, Some(user));
 }
 
-/// While the previous release still runs, its INSERTs (without user_id) get
+/// While the previous release still runs, its INSERTs (without `user_id`) get
 /// the owner filled in.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_item_inserted_by_the_previous_release_gets_its_owner(pool: PgPool) {
@@ -343,6 +343,9 @@ async fn an_item_cannot_name_an_owner_other_than_its_librarys(pool: PgPool) {
     .execute(&pool)
     .await
     .unwrap_err();
-    let code = err.as_database_error().and_then(|e| e.code()).unwrap();
+    let code = err
+        .as_database_error()
+        .and_then(sqlx::error::DatabaseError::code)
+        .unwrap();
     assert_eq!(code, "23503", "expected a foreign key violation, got {err}");
 }

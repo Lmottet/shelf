@@ -148,6 +148,14 @@ pub struct Routes {
     policies: HashMap<String, HashMap<Method, Policy>>,
 }
 
+impl std::fmt::Debug for Routes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Routes")
+            .field("policies", &self.policies)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Routes {
     pub fn new(doc: OpenApi) -> Self {
         Self {
@@ -157,6 +165,7 @@ impl Routes {
     }
 
     /// Register documented routes that share `policy`.
+    #[must_use]
     pub fn group(mut self, policy: Policy, mut group: OpenApiRouter<AppState>) -> Self {
         for (path, item) in &mut group.get_openapi_mut().paths.paths {
             for (method, op) in [
@@ -177,6 +186,7 @@ impl Routes {
     }
 
     /// Register a route that stays out of the contract.
+    #[must_use]
     pub fn undocumented(
         mut self,
         policy: Policy,
@@ -250,14 +260,15 @@ pub(crate) async fn find_policy(
         };
         let declared = match policies.0.get(path.as_str()) {
             None => Declared::Nothing,
-            Some(methods) => match methods.get(method) {
-                Some(policy) => Declared::Policy(*policy),
-                None => {
+            Some(methods) => {
+                if let Some(policy) = methods.get(method) {
+                    Declared::Policy(*policy)
+                } else {
                     let mut allow: Vec<&str> = methods.keys().map(Method::as_str).collect();
                     allow.sort_unstable();
                     Declared::OtherMethods(allow.join(","))
                 }
-            },
+            }
         };
         req.extensions_mut().insert(declared);
     }

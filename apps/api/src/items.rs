@@ -30,7 +30,7 @@ const MAX_NOTES_CHARS: usize = 20_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
-pub enum ReadingStatus {
+pub(crate) enum ReadingStatus {
     NotStarted,
     Reading,
     Finished,
@@ -41,7 +41,7 @@ pub enum ReadingStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum Ownership {
+pub(crate) enum Ownership {
     Owned,
     /// Wanted but not owned yet.
     Wishlist,
@@ -50,7 +50,7 @@ pub enum Ownership {
 /// One Library Item as a viewer sees it: Edition metadata, ownership
 /// (Wishlist marked), rating and Tags, and never notes.
 #[derive(Serialize, ToSchema)]
-pub struct LibraryItemView {
+pub(crate) struct LibraryItemView {
     id: Uuid,
     edition: Edition,
     ownership: Ownership,
@@ -63,7 +63,7 @@ pub struct LibraryItemView {
 
 /// One of your own Library Items, with your private notes.
 #[derive(Serialize, ToSchema)]
-pub struct OwnLibraryItem {
+pub(crate) struct OwnLibraryItem {
     id: Uuid,
     edition: Edition,
     ownership: Ownership,
@@ -106,7 +106,7 @@ async fn assemble<R, T>(
 
 /// The items of a Library the viewer may read, in the viewer's shape: no
 /// notes column, and manual Editions without their ISBN.
-pub async fn view_items(
+pub(crate) async fn view_items(
     db: &sqlx::PgPool,
     library: ReadableLibrary,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
@@ -205,7 +205,7 @@ pub(crate) async fn own_item(
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AddItem {
+pub(crate) struct AddItem {
     /// A shared Edition, or one of your own manual Editions.
     #[schema(value_type = Uuid)]
     edition_id: EditionId,
@@ -230,7 +230,7 @@ pub struct AddItem {
         (status = 422, description = "Unknown ownership", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn add(
+pub(crate) async fn add(
     user: AuthUser,
     State(state): State<AppState>,
     Json(input): Json<AddItem>,
@@ -276,7 +276,7 @@ pub async fn add(
         (status = 200, description = "Your Library Items", body = Vec<OwnLibraryItem>),
     )
 )]
-pub async fn list_own(
+pub(crate) async fn list_own(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<OwnLibraryItem>>, ApiError> {
@@ -287,7 +287,7 @@ pub async fn list_own(
 /// rating or the notes.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct UpdateItem {
+pub(crate) struct UpdateItem {
     /// Move between Wishlist and owned. Not nullable.
     #[serde(default)]
     #[schema(value_type = Option<Ownership>)]
@@ -319,7 +319,7 @@ pub struct UpdateItem {
         (status = 422, description = "Rating outside 1 to 5, notes too long, or ownership null", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn update(
+pub(crate) async fn update(
     user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<LibraryItemId>,
@@ -380,7 +380,7 @@ pub async fn update(
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn remove(
+pub(crate) async fn remove(
     user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<LibraryItemId>,

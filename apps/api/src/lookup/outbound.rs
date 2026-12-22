@@ -15,13 +15,13 @@ use super::Answer;
 /// A waiter holds the lock while it sleeps and books nothing in advance, so
 /// one that is cancelled (its lookup ran out of time) leaves no gap behind.
 #[derive(Debug)]
-pub struct SlotLimiter {
+pub(super) struct SlotLimiter {
     interval: Duration,
     next: Mutex<Instant>,
 }
 
 impl SlotLimiter {
-    pub fn new(interval: Duration) -> Self {
+    pub(super) fn new(interval: Duration) -> Self {
         Self {
             interval,
             next: Mutex::new(Instant::now()),
@@ -29,7 +29,7 @@ impl SlotLimiter {
     }
 
     /// Wait for the next free slot.
-    pub async fn acquire(&self) {
+    pub(super) async fn acquire(&self) {
         let mut next = self.next.lock().await;
         tokio::time::sleep_until(*next).await;
         *next = Instant::now() + self.interval;
@@ -37,7 +37,7 @@ impl SlotLimiter {
 }
 
 #[derive(Debug)]
-pub struct Outbound {
+pub(super) struct Outbound {
     client: reqwest::Client,
     limiter: SlotLimiter,
 }
@@ -45,8 +45,17 @@ pub struct Outbound {
 impl Outbound {
     /// Redirects are followed only within `base`'s own host (Open Library
     /// answers `/isbn/..` with a redirect to the edition document).
-    pub fn new(base: &Url, user_agent: String, timeout: Duration, interval: Duration) -> Self {
+    pub(super) fn new(
+        base: &Url,
+        user_agent: String,
+        timeout: Duration,
+        interval: Duration,
+    ) -> Self {
         let host = base.host_str().map(str::to_owned);
+        #[allow(
+            clippy::expect_used,
+            reason = "the builder fails only if TLS cannot start"
+        )]
         let client = reqwest::Client::builder()
             .user_agent(user_agent)
             .timeout(timeout)
@@ -65,7 +74,7 @@ impl Outbound {
         }
     }
 
-    pub async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Answer<T> {
+    pub(super) async fn get_json<T: DeserializeOwned>(&self, url: Url) -> Answer<T> {
         match self.get_json_cached(url).await {
             Answer::Known((body, _)) => Answer::Known(body),
             Answer::Unknown => Answer::Unknown,
@@ -75,7 +84,7 @@ impl Outbound {
 
     /// Like [`Self::get_json`], also returning the response's `Cache-Control`
     /// max-age (`None` when absent, `no-store` or unparsable).
-    pub async fn get_json_cached<T: DeserializeOwned>(
+    pub(super) async fn get_json_cached<T: DeserializeOwned>(
         &self,
         url: Url,
     ) -> Answer<(T, Option<Duration>)> {

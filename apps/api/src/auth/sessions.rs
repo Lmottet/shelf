@@ -41,6 +41,15 @@ pub struct NewSession {
     pub expires_at: OffsetDateTime,
 }
 
+/// Written by hand: the token is a credential.
+impl std::fmt::Debug for NewSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewSession")
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
+}
+
 pub async fn create(state: &AppState, user_id: UserId, kind: Kind) -> Result<NewSession, ApiError> {
     let now = state.clock.now();
     let token = random_token();
@@ -130,7 +139,7 @@ pub async fn logout(user: AuthUser, State(state): State<AppState>) -> Result<Res
     Ok(signed_out(&state))
 }
 
-#[derive(Serialize, ToSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct SessionInfo {
     id: Uuid,
     /// `web` (cookie) or `mobile` (bearer token).
@@ -236,4 +245,18 @@ pub async fn logout_all(
         .execute(&state.db)
         .await?;
     Ok(signed_out(&state))
+}
+
+#[cfg(test)]
+mod debug_tests {
+    use super::*;
+
+    #[test]
+    fn debug_output_holds_no_token() {
+        let session = NewSession {
+            token: "raw-token".into(),
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+        };
+        assert!(!format!("{session:?}").contains("raw-token"));
+    }
 }

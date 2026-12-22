@@ -24,7 +24,7 @@ use crate::{
 const MAX_BOOKS_IN_FLIGHT: usize = 4;
 
 #[derive(Debug)]
-pub struct OpenLibrary {
+pub(super) struct OpenLibrary {
     base: Url,
     http: Outbound,
     in_flight: Semaphore,
@@ -74,7 +74,7 @@ struct AuthorDoc {
 }
 
 impl OpenLibrary {
-    pub fn new(config: &Config, clock: Clock) -> Self {
+    pub(super) fn new(config: &Config, clock: Clock) -> Self {
         let base = config.open_library_base_url.clone();
         let user_agent = format!("shelf-api ({})", config.open_library_contact_email);
         Self {
@@ -93,7 +93,7 @@ impl OpenLibrary {
         }
     }
 
-    pub async fn find(&self, isbn13: &str) -> Answer<Candidate> {
+    pub(super) async fn find(&self, isbn13: &str) -> Answer<Candidate> {
         let _permit = self.in_flight.acquire().await;
         let doc = match self.book(isbn13).await {
             Answer::Known(doc) => doc,

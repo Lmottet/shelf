@@ -40,7 +40,9 @@ fn template_of(path: &str) -> Option<&'static str> {
 }
 
 fn validator(key: String, schema: &Value) -> Arc<jsonschema::Validator> {
-    let mut cache = VALIDATORS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cache = VALIDATORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     cache
         .entry(key)
         .or_insert_with(|| {
@@ -56,7 +58,7 @@ fn validator(key: String, schema: &Value) -> Arc<jsonschema::Validator> {
 
 /// Panic unless `status` and `body` are what the contract says `method path`
 /// may answer.
-pub fn check(method: &str, path: &str, status: u16, body: &Value) {
+pub(crate) fn check(method: &str, path: &str, status: u16, body: &Value) {
     let Some(template) = template_of(path) else {
         return;
     };

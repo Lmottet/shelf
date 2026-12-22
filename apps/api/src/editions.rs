@@ -26,7 +26,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum Format {
+pub(crate) enum Format {
     Physical,
     Ebook,
     Audio,
@@ -200,18 +200,18 @@ impl Edition {
 /// rendered as-is.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
-pub struct CoverUrl(String);
+pub(crate) struct CoverUrl(String);
 
 impl CoverUrl {
     const MAX_LEN: usize = 2048;
 
-    pub fn parse(raw: &str) -> Option<Self> {
+    pub(crate) fn parse(raw: &str) -> Option<Self> {
         let ok = raw.len() <= Self::MAX_LEN
             && url::Url::parse(raw).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some());
         ok.then(|| Self(raw.to_string()))
     }
 
-    pub fn into_inner(self) -> String {
+    pub(crate) fn into_inner(self) -> String {
         self.0
     }
 }
@@ -219,15 +219,15 @@ impl CoverUrl {
 /// A 3-letter lowercase language code (`eng`, `fre`).
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
-pub struct Language(String);
+pub(crate) struct Language(String);
 
 impl Language {
-    pub fn parse(raw: &str) -> Option<Self> {
+    pub(crate) fn parse(raw: &str) -> Option<Self> {
         (raw.len() == 3 && raw.bytes().all(|b| b.is_ascii_lowercase()))
             .then(|| Self(raw.to_string()))
     }
 
-    pub fn into_inner(self) -> String {
+    pub(crate) fn into_inner(self) -> String {
         self.0
     }
 }
@@ -235,14 +235,14 @@ impl Language {
 /// A publication year, 1 to 9999.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
-pub struct Year(i32);
+pub(crate) struct Year(i32);
 
 impl Year {
-    pub fn new(year: i32) -> Option<Self> {
+    pub(crate) fn new(year: i32) -> Option<Self> {
         (1..=9999).contains(&year).then_some(Self(year))
     }
 
-    pub fn get(self) -> i32 {
+    pub(crate) fn get(self) -> i32 {
         self.0
     }
 }
@@ -291,7 +291,7 @@ fn authors(raw: &[String]) -> Result<(), ApiError> {
 /// A manual Edition, private to you.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct CreateManualEdition {
+pub(crate) struct CreateManualEdition {
     title: String,
     #[serde(default)]
     authors: Vec<String>,
@@ -322,7 +322,7 @@ pub struct CreateManualEdition {
         (status = 422, description = "Invalid title, year, language or ISBN-13", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn create_manual(
+pub(crate) async fn create_manual(
     user: AuthUser,
     State(state): State<AppState>,
     Json(input): Json<CreateManualEdition>,
@@ -367,7 +367,7 @@ pub async fn create_manual(
 
 /// Fetch an Edition the viewer may see: any shared one, or their own manual
 /// one. Anything else is absent, so the caller answers 404.
-pub async fn visible(
+pub(crate) async fn visible(
     db: &sqlx::PgPool,
     viewer: UserId,
     id: EditionId,
@@ -397,7 +397,7 @@ pub async fn visible(
         (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn get(
+pub(crate) async fn get(
     user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<EditionId>,
@@ -411,7 +411,7 @@ pub async fn get(
 /// An Admin's correction. Absent fields stay; `null` clears the optional ones.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct CorrectEdition {
+pub(crate) struct CorrectEdition {
     /// Cannot be cleared: an explicit null is a 422.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
@@ -447,7 +447,7 @@ pub struct CorrectEdition {
         (status = 422, description = "Invalid field", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn correct(
+pub(crate) async fn correct(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,

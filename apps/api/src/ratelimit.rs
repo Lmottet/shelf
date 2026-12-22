@@ -1,13 +1,13 @@
 //! In-memory per-key token bucket. State resets on restart (accepted).
 //!
-//! Memory is bounded: past [`MAX_KEYS`] keys, buckets back at full burst
+//! Memory is bounded: past `MAX_KEYS` keys, buckets back at full burst
 //! (indistinguishable from new) are swept, at most once per
-//! [`SWEEP_EVERY`]; keys that still do not fit share one overflow bucket,
+//! `SWEEP_EVERY`; keys that still do not fit share one overflow bucket,
 //! so a flood of new keys is limited together instead of growing the map.
 
 use std::{
     collections::HashMap,
-    sync::Mutex,
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -61,7 +61,7 @@ impl RateLimiter {
         let now = Instant::now();
         // Nothing panics while the lock is held; a poisoned one still holds
         // consistent buckets.
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let state = &mut *state;
         let full = state.by_key.len() >= MAX_KEYS && !state.by_key.contains_key(key);
         if full && state.last_sweep.is_none_or(|at| now - at >= SWEEP_EVERY) {
@@ -88,6 +88,11 @@ impl RateLimiter {
         } else {
             let wait = (1.0 - *tokens) / self.refill_per_sec;
             Err(ApiError::RateLimited {
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "at least 1, and `as` saturates"
+                )]
                 // Round up: a client that waits exactly this long must get a token.
                 retry_after_secs: wait.ceil().max(1.0) as u64,
             })

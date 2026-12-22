@@ -5,7 +5,7 @@
 //! same clock held in app state, so expiry logic can be exercised without
 //! sleeping.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use time::{Duration, OffsetDateTime};
 
@@ -21,17 +21,22 @@ impl Clock {
     }
 
     pub fn now(&self) -> OffsetDateTime {
-        OffsetDateTime::now_utc() + *self.offset.lock().expect("clock lock")
+        OffsetDateTime::now_utc() + *self.offset()
     }
 
     /// Move time forward (or back, with a negative duration).
     pub fn advance(&self, by: Duration) {
-        *self.offset.lock().expect("clock lock") += by;
+        *self.offset() += by;
     }
 
     /// Make `now()` read `at`, then keep ticking from there.
     pub fn set(&self, at: OffsetDateTime) {
-        *self.offset.lock().expect("clock lock") = at - OffsetDateTime::now_utc();
+        *self.offset() = at - OffsetDateTime::now_utc();
+    }
+
+    #[allow(clippy::expect_used, reason = "nothing panics while the lock is held")]
+    fn offset(&self) -> MutexGuard<'_, Duration> {
+        self.offset.lock().expect("clock lock")
     }
 }
 

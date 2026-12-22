@@ -21,7 +21,7 @@ const MAX_NOTE_CHARS: usize = 1_000;
 #[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum SuggestionStatus {
+pub(crate) enum SuggestionStatus {
     Pending,
     Accepted,
     Rejected,
@@ -29,7 +29,7 @@ pub enum SuggestionStatus {
 
 /// A User's request to add a Tag to the list.
 #[derive(Serialize, ToSchema)]
-pub struct TagSuggestion {
+pub(crate) struct TagSuggestion {
     id: Uuid,
     /// The User who suggested it.
     suggested_by: Uuid,
@@ -42,7 +42,7 @@ pub struct TagSuggestion {
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct NewSuggestion {
+pub(crate) struct NewSuggestion {
     /// Up to 50 characters.
     name: String,
     /// Optional context for the Admin, up to 1000 characters.
@@ -63,7 +63,7 @@ pub struct NewSuggestion {
         (status = 422, description = "Invalid name or note", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn suggest_tag(
+pub(crate) async fn suggest_tag(
     user: AuthUser,
     State(state): State<AppState>,
     Json(input): Json<NewSuggestion>,
@@ -108,7 +108,7 @@ pub async fn suggest_tag(
         (status = 200, description = "Your Suggestions", body = Vec<TagSuggestion>),
     )
 )]
-pub async fn list_own_suggestions(
+pub(crate) async fn list_own_suggestions(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<TagSuggestion>>, ApiError> {
@@ -135,7 +135,7 @@ pub async fn list_own_suggestions(
         (status = 200, description = "Pending Suggestions", body = Vec<TagSuggestion>),
     )
 )]
-pub async fn list_pending_suggestions(
+pub(crate) async fn list_pending_suggestions(
     _admin: AdminUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<TagSuggestion>>, ApiError> {
@@ -153,7 +153,7 @@ pub async fn list_pending_suggestions(
 /// How to turn a Suggestion into a Tag; every field is optional.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AcceptSuggestion {
+pub(crate) struct AcceptSuggestion {
     /// Replaces the suggested name.
     name: Option<String>,
     /// Defaults to false.
@@ -214,7 +214,7 @@ async fn decide(
         (status = 422, description = "Invalid name or colour", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn accept_suggestion(
+pub(crate) async fn accept_suggestion(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -256,7 +256,7 @@ pub async fn accept_suggestion(
         (status = 409, description = "Already decided", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn reject_suggestion(
+pub(crate) async fn reject_suggestion(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,

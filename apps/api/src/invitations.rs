@@ -21,14 +21,14 @@ use crate::{
 #[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum InvitationStatus {
+pub(crate) enum InvitationStatus {
     Pending,
     Accepted,
     Revoked,
 }
 
 #[derive(Serialize, ToSchema)]
-pub struct Invitation {
+pub(crate) struct Invitation {
     id: Uuid,
     /// Lower-cased; matched case-insensitively against the Google email.
     email: String,
@@ -41,7 +41,7 @@ pub struct Invitation {
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct NewInvitation {
+pub(crate) struct NewInvitation {
     email: String,
 }
 
@@ -61,7 +61,7 @@ pub struct NewInvitation {
         (status = 422, description = "Not an email address", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn create(
+pub(crate) async fn create(
     AdminUser(admin): AdminUser,
     State(state): State<AppState>,
     Json(input): Json<NewInvitation>,
@@ -99,7 +99,7 @@ pub async fn create(
         (status = 200, description = "All Invitations, newest first", body = Vec<Invitation>),
     )
 )]
-pub async fn list(
+pub(crate) async fn list(
     _admin: AdminUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Invitation>>, ApiError> {
@@ -128,7 +128,7 @@ pub async fn list(
         (status = 404, description = "No pending Invitation with this id", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn revoke(
+pub(crate) async fn revoke(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -151,7 +151,7 @@ pub async fn revoke(
 /// `None` when there is no pending Invitation for that email, or the User
 /// could not be created (the email or Google identity is already taken). The
 /// caller must then roll `tx` back so the Invitation stays pending.
-pub async fn redeem(
+pub(crate) async fn redeem(
     tx: &mut PgConnection,
     new: NewUser<'_>,
     now: OffsetDateTime,

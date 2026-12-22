@@ -119,14 +119,15 @@ impl Reader<'_> {
     fn millis(&mut self, name: &str, default: u64) -> Duration {
         match self.raw(name) {
             None => Duration::from_millis(default),
-            Some(v) => match v.parse::<u64>() {
-                Ok(ms) => Duration::from_millis(ms),
-                Err(_) => {
+            Some(v) => {
+                if let Ok(ms) = v.parse::<u64>() {
+                    Duration::from_millis(ms)
+                } else {
                     self.problems
                         .push(format!("{name} must be a number of milliseconds"));
                     Duration::from_millis(default)
                 }
-            },
+            }
         }
     }
 
@@ -144,13 +145,14 @@ impl Reader<'_> {
     fn url(&mut self, name: &str, default: Option<&str>, schemes: &[&str]) -> Url {
         let value = match self.raw(name) {
             Some(v) => v,
-            None => match default {
-                Some(d) => d.to_string(),
-                None => {
+            None => {
+                if let Some(d) = default {
+                    d.to_string()
+                } else {
                     self.problems.push(format!("{name} is missing"));
                     return placeholder_url();
                 }
-            },
+            }
         };
         match Url::parse(&value) {
             Ok(u) if schemes.contains(&u.scheme()) && u.host_str().is_some() => u,
@@ -170,6 +172,7 @@ impl Reader<'_> {
     }
 }
 
+#[allow(clippy::expect_used, reason = "a literal URL always parses")]
 fn placeholder_url() -> Url {
     Url::parse("http://invalid.invalid").expect("static URL")
 }
@@ -312,7 +315,7 @@ mod tests {
     }
 
     fn load(vars: &HashMap<&str, &str>) -> Result<Config, ConfigError> {
-        Config::from_lookup(&|n| vars.get(n).map(|v| v.to_string()))
+        Config::from_lookup(&|n| vars.get(n).map(ToString::to_string))
     }
 
     fn problems(vars: &HashMap<&str, &str>) -> String {

@@ -2,6 +2,7 @@
 //! account's protection.
 
 use super::*;
+use shelf_api::router::Limits;
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn admin_accounts_cannot_be_removed_or_demoted(pool: PgPool) {
@@ -168,7 +169,7 @@ fn operations() -> Vec<(String, String, Value)> {
 
 /// The status `method path` answers to a call with these headers and no body.
 async fn probe(app: &TestApp, method: &str, path: &str, headers: &[(&str, &str)]) -> u16 {
-    let path = path.replace("{", "").replace("}", "");
+    let path = path.replace(['{', '}'], "");
     let mut req = Request::builder().method(method).uri(&path);
     for (name, value) in headers {
         req = req.header(*name, *value);
@@ -224,7 +225,7 @@ fn the_contract_lists_the_failures_any_route_can_answer() {
 
 #[tokio::test]
 async fn a_route_without_a_policy_is_refused_before_it_runs() {
-    let app = app_with_test_routes(Default::default());
+    let app = app_with_test_routes(Limits::default());
     let res = get(app, "/no-policy").await;
     assert_eq!(res.status(), 500);
     assert!(
@@ -237,7 +238,7 @@ async fn a_route_without_a_policy_is_refused_before_it_runs() {
 
 #[tokio::test]
 async fn a_handler_that_needs_a_user_fails_closed_on_an_open_route() {
-    let res = get(app_with_test_routes(Default::default()), "/wrong-policy").await;
+    let res = get(app_with_test_routes(Limits::default()), "/wrong-policy").await;
     assert_eq!(res.status(), 500);
     let body = serde_json::to_string(&json_body(res).await).unwrap();
     assert!(!body.contains("oops"));
@@ -249,7 +250,7 @@ async fn a_handler_that_needs_a_user_fails_closed_on_an_open_route() {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_admin_handler_under_a_signed_in_policy_fails_closed(pool: PgPool) {
     let (app, google) = setup(pool).await;
-    let router = test_routes_on(app.state.clone(), Default::default());
+    let router = test_routes_on(app.state.clone(), Limits::default());
     let admin = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
     let req = Request::get("/wrong-admin")
         .header("cookie", admin)
@@ -264,7 +265,7 @@ async fn an_admin_handler_under_a_signed_in_policy_fails_closed(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn admin_user_extractor_admits_only_admins(pool: PgPool) {
     let (app, google) = setup(pool).await;
-    let router = test_routes_on(app.state.clone(), Default::default());
+    let router = test_routes_on(app.state.clone(), Limits::default());
     let admin = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
     let member = bearer_for(&app, "sub-m", "m@example.com", "member").await;
     let req = |h: (&str, String)| {

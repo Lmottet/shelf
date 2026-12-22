@@ -17,7 +17,7 @@ use crate::{
     users::{self, NewUser},
 };
 
-pub enum SignInError {
+pub(crate) enum SignInError {
     /// Anything the client must not be able to tell apart.
     Refused(Refusal),
     Internal(ApiError),
@@ -40,7 +40,7 @@ impl From<sqlx::Error> for SignInError {
 /// Known Google `sub`: that User, whatever their email is now. Otherwise only
 /// an email listed in `ADMIN_EMAILS` may join, as an Admin, with no
 /// Invitation. Otherwise a pending Invitation for the verified email is redeemed.
-pub async fn sign_in(
+pub(crate) async fn sign_in(
     state: &AppState,
     identity: &Identity,
     kind: Kind,

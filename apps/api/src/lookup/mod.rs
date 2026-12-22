@@ -4,7 +4,7 @@
 //! [`IsbnLookup`] owns everything in between: the order of the sources (shared
 //! Edition, the User's own manual Edition, the miss table, Open Library, Google
 //! Books), the per-User limit, the overall deadline, the spacing of outbound
-//! calls and what is held in memory. The handlers in [`routes`] only translate.
+//! calls and what is held in memory. The handlers in `routes` only translate.
 //! Nothing here ever changes anyone's Library.
 
 use std::{
@@ -30,14 +30,14 @@ mod google_books;
 mod held;
 mod open_library;
 mod outbound;
-pub mod routes;
+pub(crate) mod routes;
 
 use held::Held;
 
 /// How long a recorded miss keeps providers from being asked again.
 const MISS_TTL: time::Duration = time::Duration::days(7);
 /// Longest anything from a provider is held in memory.
-const MAX_HOLD: Duration = Duration::from_secs(10 * 60);
+const MAX_HOLD: Duration = Duration::from_mins(10);
 const MAX_AUTHORS: usize = 3;
 
 pub use crate::editions::Candidate;
@@ -53,6 +53,7 @@ enum Answer<T> {
 }
 
 /// What a lookup came to.
+#[derive(Debug)]
 pub enum Resolved {
     Found(Edition),
     /// Google Books knows this ISBN-13. Not saved until the User confirms.
@@ -192,6 +193,7 @@ impl IsbnLookup {
     }
 
     fn turn(&self, isbn: &Isbn13) -> Arc<tokio::sync::Mutex<()>> {
+        #[allow(clippy::expect_used, reason = "nothing panics while the lock is held")]
         let mut asking = self.asking.lock().expect("asking lock");
         if let Some(turn) = asking.get(isbn.as_str()).and_then(Weak::upgrade) {
             return turn;

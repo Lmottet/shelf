@@ -16,7 +16,7 @@ use crate::{
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct LookupRequest {
+pub(crate) struct LookupRequest {
     /// An ISBN-13 (978/979) or ISBN-10; hyphens and spaces are ignored.
     isbn: String,
     /// "Try again": ask the providers even if the ISBN was recently missed.
@@ -26,7 +26,7 @@ pub struct LookupRequest {
 
 /// Metadata Google Books returned for an ISBN, not yet an Edition.
 #[derive(Serialize, ToSchema)]
-pub struct CandidateView {
+pub(crate) struct CandidateView {
     source: Source,
     isbn13: String,
     title: String,
@@ -42,7 +42,7 @@ pub struct CandidateView {
 /// The outcome of a lookup. Always a 200; check `status`.
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
-pub enum LookupResult {
+pub(crate) enum LookupResult {
     /// The Edition and where it came from.
     Found { edition: Edition, source: Source },
     /// Google Books knows it. Show it to the User; nothing is saved until they
@@ -72,7 +72,7 @@ pub enum LookupResult {
         (status = 429, description = "Too many lookups; see Retry-After", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn lookup(
+pub(crate) async fn lookup(
     user: AuthUser,
     State(state): State<AppState>,
     Json(input): Json<LookupRequest>,
@@ -87,14 +87,14 @@ pub async fn lookup(
             edition,
         },
         Resolved::NeedsConfirm(isbn13, candidate) => LookupResult::Candidate {
-            candidate: view(isbn13, candidate),
+            candidate: view(&isbn13, candidate),
         },
         Resolved::NotFound => LookupResult::NotFound,
         Resolved::Unavailable => LookupResult::Unavailable,
     }))
 }
 
-fn view(isbn13: Isbn13, c: Candidate) -> CandidateView {
+fn view(isbn13: &Isbn13, c: Candidate) -> CandidateView {
     CandidateView {
         source: c.source,
         isbn13: isbn13.to_string(),
@@ -109,7 +109,7 @@ fn view(isbn13: Isbn13, c: Candidate) -> CandidateView {
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ConfirmRequest {
+pub(crate) struct ConfirmRequest {
     /// The ISBN of a `candidate` this User was shown. Nothing else is accepted:
     /// the Edition's fields always come from the provider, never the client.
     isbn: String,
@@ -136,7 +136,7 @@ pub struct ConfirmRequest {
         (status = 502, description = "Google could not be reached to re-check; try again", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn confirm(
+pub(crate) async fn confirm(
     user: AuthUser,
     State(state): State<AppState>,
     Json(input): Json<ConfirmRequest>,
