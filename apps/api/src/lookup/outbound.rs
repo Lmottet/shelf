@@ -146,7 +146,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn slots_are_spaced_by_the_interval() {
+    async fn timing_slots_are_spaced_by_the_interval() {
         let limiter = SlotLimiter::new(Duration::from_millis(60));
         let started = std::time::Instant::now();
         for _ in 0..3 {

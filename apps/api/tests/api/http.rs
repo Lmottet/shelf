@@ -143,7 +143,7 @@ async fn concurrency_is_capped() {
 }
 
 #[tokio::test]
-async fn time_spent_queueing_counts_against_the_timeout() {
+async fn timing_time_spent_queueing_counts_against_the_timeout() {
     let limits = Limits {
         timeout: Duration::from_millis(400),
         max_concurrency: 1,
@@ -163,7 +163,7 @@ async fn time_spent_queueing_counts_against_the_timeout() {
 }
 
 #[tokio::test]
-async fn healthz_answers_while_every_slot_is_taken() {
+async fn timing_healthz_answers_while_every_slot_is_taken() {
     let limits = Limits {
         timeout: Duration::from_millis(200),
         max_concurrency: 0,

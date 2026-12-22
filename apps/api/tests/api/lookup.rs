@@ -258,7 +258,7 @@ async fn a_failing_work_falls_back_to_the_edition_records_authors(pool: PgPool) 
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_work_too_slow_for_the_provider_timeout_falls_back(pool: PgPool) {
+async fn timing_a_work_too_slow_for_the_provider_timeout_falls_back(pool: PgPool) {
     let mut w = users(pool).await;
     w.app = w
         .app
@@ -322,7 +322,7 @@ async fn an_edition_without_a_work_keeps_its_own_authors(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_retry_does_not_ask_for_the_work_again(pool: PgPool) {
+async fn timing_a_retry_does_not_ask_for_the_work_again(pool: PgPool) {
     // The first scan gets the Work but runs out of time on an author; the
     // retry finds the Work held and asks only for what is missing.
     let mut u = users(pool).await;
@@ -453,7 +453,7 @@ async fn a_4xx_other_than_404_is_not_retried(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_slow_provider_is_unavailable_within_the_deadline(pool: PgPool) {
+async fn timing_a_slow_provider_is_unavailable_within_the_deadline(pool: PgPool) {
     let w = users(pool).await;
     Mock::given(method("GET"))
         .respond_with(json_response(EDITION_FIXTURE).set_delay(Duration::from_secs(3)))
@@ -941,7 +941,7 @@ async fn a_burst_of_scans_makes_progress_and_does_not_block_the_next_one(pool: P
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool: PgPool) {
+async fn timing_a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool: PgPool) {
     // The retry must finish within the deadline even on a loaded machine
     // (it was flaky at 500 ms); the slow author stays well past it.
     let mut u = users(pool).await;
@@ -966,7 +966,7 @@ async fn a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool: PgPool
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn simultaneous_scans_of_a_new_isbn_ask_the_providers_once(pool: PgPool) {
+async fn timing_simultaneous_scans_of_a_new_isbn_ask_the_providers_once(pool: PgPool) {
     // The 400 ms provider answer must fit the deadline even under load (it
     // was flaky against the default 500 ms).
     let mut u = users(pool).await;
