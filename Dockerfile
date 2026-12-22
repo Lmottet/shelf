@@ -14,6 +14,7 @@ ENV SQLX_OFFLINE=true
 COPY rust-toolchain.toml ./
 # renovate: datasource=crate depName=cargo-chef versioning=semver
 ARG CARGO_CHEF_VERSION=0.1.79
+RUN exit 1
 RUN rustup toolchain install \
     && cargo install --locked cargo-chef@${CARGO_CHEF_VERSION}
 
