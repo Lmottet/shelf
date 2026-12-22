@@ -9,7 +9,7 @@ WORKDIR /src
 # sqlx macros use the committed .sqlx/ cache; there is no database in the build.
 ENV SQLX_OFFLINE=true
 # rust-toolchain.toml decides the compiler: rustup installs its version whatever the base image
-# ships (a matching image only saves that download; Renovate moves both together).
+# ships (a matching image only saves that download; one Renovate group, the image may trail).
 # First, so that the recipe, the dependencies and the binary come from the same toolchain.
 COPY rust-toolchain.toml ./
 # renovate: datasource=crate depName=cargo-chef versioning=semver

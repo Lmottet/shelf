@@ -83,7 +83,7 @@
     // One version in several files: a group per tool, so they are never bumped apart.
     {
       // rust-toolchain.toml is the version CI, the image and local builds use; the Dockerfile's
-      // base image follows it.
+      // base image follows it, possibly a release behind: that only costs a download.
       matchDepNames: ['rust'],
       groupName: 'Rust toolchain',
     },
