@@ -23,6 +23,7 @@ Shelf is a closed, invite-only space for one reading group, not a public social 
 - Mobile: a native app for iOS and Android. Members use it with books in hand, at home or in a shop, to scan ISBNs (sometimes a queue of them), add books, log Readings and browse.
 - Web: a full client with every member feature, plus the Admin pages (Invitations, Tags, Tag Suggestions, Users, Edition corrections) and the public blog.
 - Sign-in is Google only, after an Admin has sent an Invitation. There are no passwords.
+- Discord: one Shelf bot lives in the group's Guilds. It has fun features (slash commands, Reactions, Timed posts) switched on per Guild, Meeting posts for the book club, and Library commands for a User with a Discord link.
 
 ## Capabilities and Constraints
 
@@ -30,6 +31,7 @@ Shelf is a closed, invite-only space for one reading group, not a public social 
 - ISBN lookup takes up to about 8 s and answers `found`, `not_found` or `unavailable`. The UI must handle all three. A book that can't be found can be added as a manual Edition, and "try again" bypasses the 7-day miss cache. Looking up a book never adds it: adding to the Library is a separate, explicit step.
 - Reading status (not started, reading, finished, abandoned) is derived from the Readings, never set by hand.
 - Spoiler Tags are blurred for viewers. Another User's private Library looks like it doesn't exist (404). Admins cannot read private Libraries.
+- A Library command answers in the channel, so people there who are not Users can read what it shows about visible Libraries. This is chosen knowingly. Notes are never shown, and a private Library is only ever shown to its owner.
 - Covers are third-party URLs and are often missing, so a placeholder cover is a normal case, not an edge case. Shelf hosts no images, except the images Admins upload for Blog Posts (ADR 0005).
 - The backend is a Rust API with a generated TS client, `@shelf/contract`. It runs on free tiers ($0/month), so cold starts and slow first responses happen.
 - Undecided: the product name. "shelf" is a placeholder.
