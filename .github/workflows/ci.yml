@@ -154,8 +154,8 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        # Keep in step with docker-compose.yml and Neon's major version.
-        image: postgres:18
+        # Same as docker-compose.yml (Renovate moves both), on Neon's major.
+        image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_USER: shelf
           POSTGRES_PASSWORD: shelf
@@ -327,6 +327,9 @@ jobs:
     name: Migrations
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # renovate: datasource=npm depName=squawk-cli
+      SQUAWK_VERSION: 2.75.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -357,7 +360,7 @@ jobs:
           [ -z "$files" ] && { echo "No new migrations."; exit 0; }
           # One argument per file: migration names have no spaces.
           # shellcheck disable=SC2086
-          npx --yes squawk-cli@2.75.0 $files
+          npx --yes "squawk-cli@$SQUAWK_VERSION" $files
 
   # Pull requests only. Inside a called workflow `github.event_name` is the caller's, so Deploy
   # (a push) skips it: its image job builds right after.

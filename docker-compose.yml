@@ -1,9 +1,9 @@
 # Local Postgres for development and tests. `docker compose up -d db`.
-# Neon's major version is 18 (verified on the first real project, 2026-12-20;
-# keep this, CI and the backup client in step if it changes).
+# Neon's major version is 18 (verified on the first real project, 2026-12-20; if it changes,
+# move this, CI and the backup client by hand). Renovate moves this image and CI's together.
 services:
   db:
-    image: postgres:18
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     environment:
       POSTGRES_USER: shelf
       POSTGRES_PASSWORD: shelf

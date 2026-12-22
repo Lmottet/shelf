@@ -1,0 +1,169 @@
+// Version updates for every pinned version. Dependabot only keeps its security alerts (a repo
+// setting). Validate after a change: `npx --yes --package renovate renovate-config-validator --strict`.
+// In packageRules a later rule wins: groups first, then the holds.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    // `# renovate:` annotations above `*_VERSION` in workflows and Dockerfiles.
+    'customManagers:githubActionsVersions',
+    'customManagers:dockerfileVersions',
+  ],
+
+  // Never: every merge to `main` deploys.
+  automerge: false,
+
+  // Weekly. All of Monday (UTC) with no hourly cap, so the week's pull requests aren't rationed by
+  // how often Renovate happens to run.
+  schedule: ['* * * * 1'],
+  prHourlyLimit: 0,
+
+  // A week for a bad release to be noticed and pulled.
+  minimumReleaseAge: '7 days',
+
+  // The backup workflow's template lives outside .github/.
+  'github-actions': {
+    managerFilePatterns: ['/^infra/backup/backup\\.yml$/'],
+  },
+
+  customManagers: [
+    // EAS can't be pointed at .nvmrc and packageManager for both, so it has copies: the Node and
+    // pnpm groups below keep them in step.
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^apps/mobile/eas\\.json$/'],
+      matchStrings: ['"node": "(?<currentValue>[^"]+)"'],
+      depNameTemplate: 'node',
+      datasourceTemplate: 'node-version',
+      versioningTemplate: 'node',
+    },
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^apps/mobile/eas\\.json$/'],
+      matchStrings: ['"pnpm": "(?<currentValue>[^"]+)"'],
+      depNameTemplate: 'pnpm',
+      datasourceTemplate: 'npm',
+    },
+    // A release asset and its checksum move together.
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^infra/backup/backup\\.yml$/'],
+      matchStrings: [
+        '# renovate: datasource=github-release-attachments depName=(?<depName>\\S+)\\s+AGE_VERSION: (?<currentValue>\\S+)\\s+AGE_SHA256: (?<currentDigest>[a-f0-9]{64})',
+      ],
+      datasourceTemplate: 'github-release-attachments',
+    },
+  ],
+
+  packageRules: [
+    // Minor and patch updates arrive together, one pull request per ecosystem. Each major stays on
+    // its own, so it can be read and reverted alone.
+    {
+      matchManagers: ['cargo'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'cargo minor and patch',
+    },
+    {
+      matchManagers: ['npm'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'npm minor and patch',
+    },
+    {
+      // Includes the composite actions under .github/actions/ and the tools workflows install.
+      matchManagers: ['github-actions', 'custom.regex'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'actions and CI tools minor and patch',
+    },
+    {
+      matchManagers: ['dockerfile', 'docker-compose'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'docker minor and patch',
+    },
+
+    // One version in several files: a group per tool, so they are never bumped apart.
+    {
+      // rust-toolchain.toml is the version CI, the image and local builds use; the Dockerfile's
+      // base image follows it.
+      matchDepNames: ['rust'],
+      groupName: 'Rust toolchain',
+    },
+    {
+      // .nvmrc and apps/mobile/eas.json.
+      matchDepNames: ['node'],
+      groupName: 'Node',
+    },
+    {
+      // packageManager and apps/mobile/eas.json.
+      matchDepNames: ['pnpm'],
+      groupName: 'pnpm',
+    },
+    {
+      // docker-compose.yml and the CI service.
+      matchDepNames: ['postgres'],
+      groupName: 'Postgres',
+    },
+
+    // Only Docker Hub dates its images. Without this, gcr.io digests would wait forever for an age.
+    {
+      matchPackageNames: ['gcr.io/**'],
+      minimumReleaseAgeBehaviour: 'timestamp-optional',
+    },
+
+    // Held: what follows is bumped by hand.
+    {
+      // Production runs Neon's major.
+      matchDepNames: ['postgres'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    {
+      // Below 1.0 a minor breaks (axum, sqlx): those are manual and planned. Matched on the
+      // version in use, so a new 0.x crate is covered. Tools from crates.io too: sqlx-cli has to
+      // stay with sqlx.
+      matchDatasources: ['crate'],
+      matchCurrentVersion: '/^0\\./',
+      matchUpdateTypes: ['minor', 'major'],
+      enabled: false,
+    },
+    {
+      // packages/shared keeps `typescript` on 6.0.x on purpose: it is the version Expo supports
+      // and the one typescript-eslint can load. By dependency name: its TS 7 is the alias
+      // `@typescript/native`, which keeps getting minors.
+      matchDepNames: ['typescript'],
+      allowedVersions: '<6.1.0',
+    },
+    {
+      // TS majors are bumped by hand everywhere.
+      matchDepNames: ['typescript', '@typescript/native'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    {
+      // apps/mobile pins these to what its Expo SDK expects (`expo install --check`); a bump
+      // outside an SDK upgrade fails expo-doctor. Bump mobile's with `npx expo install --fix` in
+      // apps/mobile at an SDK upgrade; web's react, react-dom and @types/react* are then bumped by
+      // hand to match, since this rule covers the whole workspace.
+      matchManagers: ['npm'],
+      matchDepNames: [
+        'expo',
+        'expo-*',
+        '@expo/*',
+        'eslint-config-expo',
+        'react',
+        'react-dom',
+        '@types/react',
+        '@types/react-dom',
+        'react-native',
+        'react-native-*',
+        '@react-native/*',
+      ],
+      enabled: false,
+    },
+    {
+      // eslint-config-expo needs ESLint 9 on mobile while web is on 10: majors are by hand.
+      matchDepNames: ['eslint'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+  ],
+}

@@ -8,6 +8,7 @@ Vocabulary: `GLOSSARY.md`. Decisions: GitHub issue #1 (spec) and its sub-issues.
 - `packages/contract/` TS contract package `@shelf/contract`; `xtask/` repo automation (`cargo xtask contract`).
 - `packages/shared/` `@shelf/shared`, platform-neutral TS for web and mobile (see `docs/adr/0002-one-web-app-and-shared-package.md`).
 - `infra/` `SETUP.md`, runbooks, backups; the Render Blueprint is `render.yaml` at the root. `.github/workflows/` CI.
+- Tool versions are declared once (`rust-toolchain.toml`, `.nvmrc`, `packageManager`, `tool@version` or `*_VERSION` under a `# renovate:` comment). Where a copy is unavoidable, a group in `.github/renovate.json5` moves both.
 - Root TypeScript tooling: `tsconfig.base.json` (strictness every package extends), `eslint.rules.mjs` (rule settings every ESLint config spreads), `scripts/tsc.mjs` (runs TS 6 or TS 7 explicitly), `.prettierrc.mjs`.
 
 ## TypeScript workspace

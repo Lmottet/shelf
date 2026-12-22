@@ -172,8 +172,8 @@ computed on EAS's Linux builders (unverified until the first update).
 
 ### pnpm workspace on EAS (unverified)
 
-EAS builds from the repo root's `pnpm-lock.yaml`; `eas.json` pins Node 26.15.1 and pnpm 12.30.1
-(the versions in `.nvmrc` and `packageManager`). No EAS build has run yet. If EAS cannot install
+EAS builds from the repo root's `pnpm-lock.yaml`; `eas.json` pins the Node of `.nvmrc` and the
+pnpm of `packageManager` (Renovate bumps them together). No EAS build has run yet. If EAS cannot install
 or build the workspace, the fallback in ADR 0003 applies: take `apps/mobile` out of the
 workspace with its own lockfile, `@shelf/shared` and `@shelf/contract` copied in or packed, and
 record it in the ADR.

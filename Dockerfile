@@ -8,10 +8,14 @@ FROM rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e
 WORKDIR /src
 # sqlx macros use the committed .sqlx/ cache; there is no database in the build.
 ENV SQLX_OFFLINE=true
+# rust-toolchain.toml decides the compiler: rustup installs its version whatever the base image
+# ships (a matching image only saves that download; Renovate moves both together).
 # First, so that the recipe, the dependencies and the binary come from the same toolchain.
 COPY rust-toolchain.toml ./
+# renovate: datasource=crate depName=cargo-chef versioning=semver
+ARG CARGO_CHEF_VERSION=0.1.79
 RUN rustup toolchain install \
-    && cargo install --locked cargo-chef@0.1.79
+    && cargo install --locked cargo-chef@${CARGO_CHEF_VERSION}
 
 FROM chef AS planner
 COPY . .

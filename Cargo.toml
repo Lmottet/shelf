@@ -4,8 +4,6 @@ members = ["apps/api", "xtask"]
 
 [workspace.package]
 edition = "2024"
-# Keep in step with rust-toolchain.toml and the Dockerfile.
-rust-version = "1.100"
 license = "MIT"
 publish = false
 
