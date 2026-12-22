@@ -102,7 +102,7 @@ impl RateLimiter {
 
 /// The client IP behind Render's proxy: the rightmost `X-Forwarded-For` entry
 /// (the one our own proxy appended), else the socket peer, else "unknown".
-pub fn client_ip<B>(req: &Request<B>) -> String {
+pub(crate) fn client_ip<B>(req: &Request<B>) -> String {
     forwarded_ip(req.headers())
         .or_else(|| {
             req.extensions()

@@ -40,7 +40,7 @@ const MISS_TTL: time::Duration = time::Duration::days(7);
 const MAX_HOLD: Duration = Duration::from_mins(10);
 const MAX_AUTHORS: usize = 3;
 
-pub use crate::editions::Candidate;
+pub(crate) use crate::editions::Candidate;
 
 /// What a provider said.
 #[derive(Debug, PartialEq, Eq)]

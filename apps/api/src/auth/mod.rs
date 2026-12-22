@@ -24,8 +24,8 @@ use uuid::Uuid;
 
 use crate::{error::ApiError, ids::UserId, state::AppState};
 
-pub const SESSION_COOKIE: &str = "shelf_session";
-pub const LOGIN_COOKIE: &str = "shelf_login";
+pub(crate) const SESSION_COOKIE: &str = "shelf_session";
+pub(crate) const LOGIN_COOKIE: &str = "shelf_login";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
@@ -145,7 +145,6 @@ pub(crate) fn hash_token(token: &str) -> Vec<u8> {
 }
 
 /// A `Set-Cookie` value: always HttpOnly and SameSite=Lax, Secure on https.
-#[allow(clippy::expect_used, reason = "names, tokens and paths are ASCII")]
 pub(crate) fn set_cookie(
     state: &AppState,
     name: &str,
@@ -158,8 +157,10 @@ pub(crate) fn set_cookie(
     } else {
         ""
     };
-    HeaderValue::from_str(&format!(
+    #[allow(clippy::expect_used, reason = "names, tokens and paths are ASCII")]
+    let cookie = HeaderValue::from_str(&format!(
         "{name}={value}; Path={path}; Max-Age={max_age_secs}; HttpOnly; SameSite=Lax{secure}"
     ))
-    .expect("cookie values are ASCII")
+    .expect("cookie values are ASCII");
+    cookie
 }

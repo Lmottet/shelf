@@ -15,7 +15,7 @@ use serde_json::value::RawValue;
 use crate::error::ApiError;
 
 #[derive(Debug)]
-pub struct Json<T>(pub T);
+pub(crate) struct Json<T>(pub T);
 
 /// JSON known to be well formed, but not yet read as any type.
 type Raw = axum::Json<Box<RawValue>>;
@@ -57,7 +57,7 @@ impl<T: Serialize> IntoResponse for Json<T> {
 }
 
 #[derive(Debug)]
-pub struct Path<T>(pub T);
+pub(crate) struct Path<T>(pub T);
 
 impl<T: DeserializeOwned + Send, S: Send + Sync> FromRequestParts<S> for Path<T> {
     type Rejection = ApiError;

@@ -8,8 +8,15 @@
 
 use std::{fmt, ops::Deref};
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Email(String);
+
+/// Written by hand: an address is personal data.
+impl fmt::Debug for Email {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Email").finish_non_exhaustive()
+    }
+}
 
 impl Email {
     pub fn parse(raw: &str) -> Option<Self> {
