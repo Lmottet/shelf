@@ -89,7 +89,7 @@ Actions > **Rollback** > Run workflow with the 40-character SHA of an older comm
 
 Nothing freezes deploys. The `production` lock holds one running release and **one waiting**:
 
-- A run that asks for the lock while another is already waiting cancels the waiting one, without failing loudly. A Deploy can cancel a waiting Rollback this way (for example while an earlier Rollback holds the lock).
+- A run that asks for the lock while another is already waiting cancels the waiting one, without failing loudly. A Deploy can cancel a waiting Rollback this way, which takes an earlier Rollback still holding the lock.
 - A Deploy that was already running, or that a merge starts, releases whatever `main` holds, after the Rollback. That puts the bad commit back, and moves `:latest` back, unless it has been reverted.
 
 So, in order:
