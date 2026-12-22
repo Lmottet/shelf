@@ -18,8 +18,124 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  # Which areas a pull request touches. Every other event (Deploy on main) filters nothing: the
+  # filter step is skipped and every job's `if` passes, so a path missing below is caught there.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      contract: ${{ steps.filter.outputs.contract }}
+      shared: ${{ steps.filter.outputs.shared }}
+      web: ${{ steps.filter.outputs.web }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+      mobile-deps: ${{ steps.filter.outputs.mobile-deps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          # Empty: diff with git instead of the API, so no `pull-requests: read` is needed here
+          # or from Deploy, which calls this workflow.
+          token: ""
+          # A file another area reads (include_str!, an import across packages) belongs in that
+          # area's list too.
+          filters: |
+            ci: &ci
+              - .github/workflows/ci.yml
+            rust-sources: &rust
+              - *ci
+              - Cargo.toml
+              - Cargo.lock
+              - rust-toolchain.toml
+              - apps/api/**
+              - xtask/**
+              - .sqlx/**
+              - .cargo/**
+              - .config/**
+              # The API's contract tests include it.
+              - openapi.json
+            js-root: &js
+              - *ci
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - tsconfig.base.json
+              - eslint.rules.mjs
+              - .prettierrc.mjs
+              - .prettierignore
+              - scripts/**
+              - .nvmrc
+              - .github/actions/node-setup/**
+            packages: &packages
+              - packages/shared/**
+              - packages/contract/**
+            rust:
+              - *rust
+            contract:
+              - *rust
+              - *js
+              - packages/contract/**
+            shared:
+              - *js
+              - *packages
+            web:
+              - *js
+              - *packages
+              - apps/web/**
+              # return-path.test.ts reads it.
+              - apps/api/src/auth/routes.rs
+            mobile:
+              - *js
+              - *packages
+              - apps/mobile/**
+            mobile-deps:
+              - *ci
+              - apps/mobile/package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+
+  # Every file Prettier knows (JSON, Markdown, YAML, CSS too), not only what ESLint lints.
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+      - run: pnpm format:check
+
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The image brings shellcheck, which actionlint runs over every `run` block.
+      - name: actionlint
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: zizmor@1.33.1
+      # Offline: an advisory published overnight must not block a deploy.
+      - name: zizmor
+        run: zizmor --offline .github/
+
   rust:
     name: Rust
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -45,11 +161,13 @@ jobs:
           persist-credentials: false
       - name: Install the pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Install sqlx-cli
-        run: command -v sqlx || cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
+      # First: seconds, before anything is installed or compiled.
       - name: fmt
         run: cargo fmt --all --check
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: sqlx-cli@0.9.1,cargo-nextest@0.9.152
       # Before anything compiles: sqlx checks every query against this database.
       - name: Migrate a fresh database
         run: sqlx migrate run --source apps/api/migrations
@@ -61,11 +179,17 @@ jobs:
             echo "::error::.sqlx/ is stale. Run 'cargo sqlx prepare --workspace' against a migrated local database and commit .sqlx/." >&2
             exit 1
           }
+      # Timing tests run alone: .config/nextest.toml.
       - name: Tests
-        run: cargo test --workspace --locked
+        run: cargo nextest run --workspace --locked
+      # nextest does not run doc tests.
+      - name: Doc tests
+        run: cargo test --doc --workspace --locked
 
   contract:
     name: Contract
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.contract == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -94,6 +218,8 @@ jobs:
 
   shared:
     name: Shared package
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -101,9 +227,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/node-setup
-      # Every file Prettier knows (JSON, Markdown, YAML, CSS too), not only what ESLint lints.
-      - name: Formatting
-        run: pnpm format:check
       - name: Lint
         run: pnpm --filter @shelf/shared lint
       - name: Type-check (TypeScript 7)
@@ -115,6 +238,8 @@ jobs:
 
   web:
     name: Web app
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -143,6 +268,8 @@ jobs:
 
   mobile:
     name: Mobile app
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -160,20 +287,8 @@ jobs:
       # Only on pull requests that change dependencies: what it checks (versions against the Expo
       # SDK) can't change otherwise, and it needs Expo's API, which an outage would turn into a
       # blocked merge or deploy. `run`: a bare `pnpm doctor` is pnpm's own command.
-      - name: Dependencies changed
-        id: deps
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
-          if git diff --quiet "$BASE" HEAD -- apps/mobile/package.json pnpm-lock.yaml pnpm-workspace.yaml; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Expo doctor
-        if: steps.deps.outputs.changed == 'true'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile-deps == 'true'
         run: |
           for attempt in 1 2 3; do
             pnpm --filter @shelf/mobile run doctor && exit 0
@@ -226,21 +341,31 @@ jobs:
             files=$(ls apps/api/migrations/*.sql)
           fi
           [ -z "$files" ] && { echo "No new migrations."; exit 0; }
+          # One argument per file: migration names have no spaces.
+          # shellcheck disable=SC2086
           npx --yes squawk-cli@2.75.0 $files
 
   # The single check to require in branch protection (see infra/SETUP.md).
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [rust, contract, shared, web, mobile, supply-chain, migrations]
+    needs: [changes, format, workflow-lint, rust, contract, shared, web, mobile, supply-chain, migrations]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: All jobs succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        # Only a path-filtered job may be skipped, and only on a pull request. A new job is
+        # required to succeed unless it is added to that list.
         run: |
-          echo "job results: $RESULTS"
-          for r in $RESULTS; do
-            [ "$r" = success ] || { echo "a required job did not succeed" >&2; exit 1; }
-          done
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e --arg event "$EVENT" '
+            ["rust", "contract", "shared", "web", "mobile"] as $filtered
+            | to_entries
+            | all(
+                .value.result == "success"
+                or (.value.result == "skipped" and $event == "pull_request" and (.key | IN($filtered[])))
+              )
+          ' > /dev/null || { echo "a required job did not succeed" >&2; exit 1; }

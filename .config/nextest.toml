@@ -1,0 +1,23 @@
+# Tests that measure real time (an upper bound, or a short real timeout) run one at a time and
+# with nothing else beside them: a loaded machine must not fail them. A new timing test goes here.
+[test-groups]
+timing = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = '''
+binary_id(shelf-api::api) & (
+    test(=http::time_spent_queueing_counts_against_the_timeout)
+    | test(=http::healthz_answers_while_every_slot_is_taken)
+    | test(=auth::callback_failures_are_byte_identical_and_slow)
+    | test(=auth::successful_sign_in_is_not_delayed)
+    | test(=auth::mobile_failures_are_byte_identical_slow_and_create_nothing)
+    | test(=lookup::a_slow_provider_is_unavailable_within_the_deadline)
+    | test(=lookup::a_work_too_slow_for_the_provider_timeout_falls_back)
+    | test(=lookup::a_retry_does_not_ask_for_the_work_again)
+    | test(=lookup::a_retry_reuses_what_the_timed_out_scan_had_already_fetched)
+    | test(=lookup::simultaneous_scans_of_a_new_isbn_ask_the_providers_once)
+) | test(=lookup::outbound::tests::slots_are_spaced_by_the_interval)
+'''
+test-group = "timing"
+# max-threads only serialises within the group; this also keeps every other test off.
+threads-required = "num-test-threads"

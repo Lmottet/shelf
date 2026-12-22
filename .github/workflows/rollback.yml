@@ -20,7 +20,7 @@ jobs:
     steps:
       - env:
           SHA: ${{ inputs.sha }}
-        run: echo "$SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "sha must be 40 hex chars" >&2; exit 1; }
+        run: grep -Eq '^[0-9a-f]{40}$' <<<"$SHA" || { echo "sha must be 40 hex chars" >&2; exit 1; }
 
   release:
     needs: check
@@ -28,4 +28,4 @@ jobs:
     with:
       sha: ${{ inputs.sha }}
       migrate: false
-    secrets: inherit
+    secrets: inherit # zizmor: ignore[secrets-inherit] naming the secrets is #208
