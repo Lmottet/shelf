@@ -1,7 +1,9 @@
 name: Rollback
 
-# Manual: run an image that was already published for an older commit.
-# No rebuild and no migration (migrations are expand-then-contract, see AGENTS.md).
+# Manual: run an image that was already published for an older commit, then
+# point `:latest` at it. No rebuild and no migration (migrations are
+# expand-then-contract, see AGENTS.md). Read "Rollback" in infra/SETUP.md first:
+# a later Deploy brings the bad commit back unless it is reverted.
 on:
   workflow_dispatch:
     inputs:
@@ -17,10 +19,40 @@ jobs:
     name: Check the SHA
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SHA: ${{ inputs.sha }}
+      OWNER: ${{ github.repository_owner }}
     steps:
-      - env:
-          SHA: ${{ inputs.sha }}
-        run: grep -Eq '^[0-9a-f]{40}$' <<<"$SHA" || { echo "sha must be 40 hex chars" >&2; exit 1; }
+      - name: The SHA is 40 hex chars
+        run: |
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be 40 hex chars" >&2; exit 1; }
+      # Full history of main, whatever branch the run was started from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The commit is on main
+        run: |
+          git merge-base --is-ancestor "$SHA" origin/main || {
+            echo "::error::$SHA is not on main" >&2
+            exit 1
+          }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: The image was published
+        run: |
+          image="ghcr.io/${OWNER,,}/shelf-api:sha-${SHA}"
+          docker manifest inspect "$image" > /dev/null || {
+            echo "::error::There is no image $image, or the registry could not be read (see above)" >&2
+            exit 1
+          }
 
   release:
     needs: check
@@ -28,4 +60,32 @@ jobs:
     with:
       sha: ${{ inputs.sha }}
       migrate: false
-    secrets: inherit # zizmor: ignore[secrets-inherit] naming the secrets is #208
+    secrets:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+
+  # So that a Blueprint sync, which reads `:latest`, can't bring the bad image back.
+  retag:
+    name: Retag latest
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      SHA: ${{ inputs.sha }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Copies the manifest in the registry: no layer is pulled, and both tags
+      # keep the same digest.
+      - name: Point :latest at this image
+        run: |
+          image="ghcr.io/${OWNER,,}/shelf-api"
+          docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image:sha-$SHA"
+          want="$(docker buildx imagetools inspect "$image:sha-$SHA" --format '{{.Manifest.Digest}}')"
+          got="$(docker buildx imagetools inspect "$image:latest" --format '{{.Manifest.Digest}}')"
+          [ "$got" = "$want" ] || { echo "::error::latest has digest $got, not $want" >&2; exit 1; }

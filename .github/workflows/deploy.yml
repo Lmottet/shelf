@@ -60,4 +60,6 @@ jobs:
     with:
       sha: ${{ github.sha }}
       migrate: true
-    secrets: inherit # zizmor: ignore[secrets-inherit] naming the secrets is #208
+    secrets:
+      NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
