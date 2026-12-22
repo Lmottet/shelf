@@ -4,12 +4,13 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 
 ## Pipeline
 
-1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`.
-2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>` and `:latest`, then calls `release.yml`, which migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA.
+1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
+2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image.
 3. A failing migration stops the job before the hook, so the previous version keeps serving.
-4. `Rollback` calls the same `release.yml` without migrating. Both use the `production` lock, so two releases never overlap.
+4. `Rollback` calls the same `release.yml` without migrating, so `:latest` moves to the rolled-back image. Deploy passes it `NEON_DIRECT_URL` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
+5. Both release through the `production` lock, so only one of them migrates or calls Render at a time. That is all it does: it does not stop a later Deploy from releasing over a Rollback, and it keeps only one run waiting (see "Rollback").
 
-`:latest` exists only because `render.yaml` must name an image that exists when the Blueprint is created. Releases always name the commit.
+`:latest` exists only because `render.yaml` must name an image that exists when the Blueprint is created or synced. Releases always name the commit. `:latest` moves only as the last step of a release, inside the lock, so it names the last image that was released and answered `/healthz`. If only that step fails, the run is red although the release is live: re-run the failed job, unless a newer release has run since.
 
 ## One-time setup
 
@@ -30,11 +31,13 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 - Repo Settings > General > Pull Requests: allow **squash merging only**; disable merge commits and rebase merging.
 - Protect `main` with a ruleset: require a pull request, require status check **`ci-ok`** (the aggregate job of `ci.yml`; run CI once on a PR so GitHub lists it), require branches to be up to date, block force pushes and deletion.
 - Do not require the individual jobs (Rust, Contract, Supply chain): `ci-ok` covers them, so jobs can be renamed without touching the rule.
-- Settings > Actions > General: default workflow token permissions **read**; Dependabot is configured in `.github/dependabot.yml` (cargo, npm, github-actions, docker).
+- Settings > Actions > General: default workflow token permissions **read**; version updates come from Renovate (`.github/renovate.json5`), not Dependabot. Keep Dependabot **alerts** on.
+- Install the [Renovate GitHub App](https://github.com/apps/renovate) on the repository (merge its onboarding pull request if it opens one). Its "Dependency Dashboard" issue should list `rust-toolchain.toml`, the Dockerfile images, `docker-compose.yml`, the CI Postgres service, `.nvmrc`, `packageManager` and the tool versions in the workflows.
 
 ### Render
 
 - Retire any pre-existing free web service first (only one fits the free hours budget).
+- Setting up from scratch only: the Blueprint needs `:latest` before any release can create it. Let one `Deploy` build the image (its release fails while the hook secret is missing), then, logged in to ghcr.io with a token that can write packages, run `docker buildx imagetools create --tag ghcr.io/<owner>/shelf-api:latest ghcr.io/<owner>/shelf-api:sha-<commit>`.
 - New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names).
 - Copy the service's Deploy Hook into the `RENDER_DEPLOY_HOOK` secret of the `production` Environment.
 
@@ -82,7 +85,20 @@ If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new 
 
 ## Rollback
 
-Actions > **Rollback** > Run workflow with the 40-character SHA of an older commit. It redeploys the already-published image (no rebuild, no migration) and waits for `/healthz` to report that SHA. Only SHAs that passed through `Deploy` have an image.
+Actions > **Rollback** > Run workflow with the 40-character SHA of an older commit. It redeploys the already-published image (no rebuild, no migration), waits for `/healthz` to report that SHA, then points `:latest` at it (the same last step as a Deploy). It refuses a commit that is not on `main` or has no image, before touching Render. Only SHAs that passed through `Deploy` have an image.
+
+### Deploy and Rollback can race
+
+Nothing freezes deploys. The `production` lock holds one running release and **one waiting**:
+
+- A run that asks for the lock while another is already waiting cancels the waiting one, without failing loudly. A Deploy can cancel a waiting Rollback this way, which takes an earlier Rollback still holding the lock.
+- A Deploy that was already running, or that a merge starts, releases whatever `main` holds, after the Rollback. That puts the bad commit back, and moves `:latest` back, unless it has been reverted.
+
+So, in order:
+
+1. Before starting a Rollback, look in Actions for a running or queued **Deploy**, and cancel it (not while its release job is migrating; let that finish).
+2. **Do not merge** while a Rollback is queued or running.
+3. After the Rollback, check the run is green (not cancelled), then **revert the bad commit on `main` before merging anything else**. If that commit added a migration, keep the migration file and revert the rest: CI refuses a removed migration, and sqlx refuses to run when an applied one is missing.
 
 ## Checks to record after the first real deploy
 

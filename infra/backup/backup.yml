@@ -36,11 +36,15 @@ jobs:
 
       # Ubuntu packages an old age that cannot read post-quantum (age1pq1...) recipients,
       # so fetch a pinned release and check its hash.
-      - name: Install age 1.4.0
+      - name: Install age
+        env:
+          # renovate: datasource=github-release-attachments depName=FiloSottile/age
+          AGE_VERSION: v1.4.0
+          AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
         run: |
           set -euo pipefail
-          curl -fsSL -o age.tgz https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
-          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tgz" | sha256sum -c -
+          curl -fsSL -o age.tgz https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz
+          echo "$AGE_SHA256  age.tgz" | sha256sum -c -
           sudo tar -xzf age.tgz -C /usr/local/bin --strip-components=1 age/age
           rm age.tgz
           age --version

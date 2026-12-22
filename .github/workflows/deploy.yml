@@ -21,6 +21,9 @@ jobs:
   image:
     name: Image
     needs: ci
+    # Explicit, here and below: CI skips its `docker` job on a push, and the implicit `success()`
+    # can count a skipped job anywhere up the chain, which would skip the deploy without failing.
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -40,24 +43,28 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # `latest` is only for render.yaml: a Blueprint needs an image that
-      # exists before the first deploy. Releases always name the commit.
+      # Only the commit's tag: release.yml moves `:latest` once the release is healthy.
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
           build-args: GIT_SHA=${{ github.sha }}
-          tags: |
-            ${{ env.IMAGE }}:sha-${{ github.sha }}
-            ${{ env.IMAGE }}:latest
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   release:
     needs: image
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
+    # release.yml moves `:latest`; a called workflow can't grant itself more than its caller does.
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/release.yml
     with:
       sha: ${{ github.sha }}
       migrate: true
-    secrets: inherit
+    secrets:
+      NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}

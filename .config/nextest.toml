@@ -1,0 +1,11 @@
+# Tests that measure real time (an upper bound, or a short real timeout) run one at a time and
+# with nothing else beside them: a loaded machine must not fail them. Such a test says so in its
+# name, `timing_…`.
+[test-groups]
+timing = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'test(/(^|::)timing_/)'
+test-group = "timing"
+# max-threads only serialises within the group; this also keeps every other test off.
+threads-required = "num-test-threads"

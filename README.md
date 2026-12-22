@@ -32,7 +32,7 @@ pnpm --filter @shelf/web dev      # http://localhost:5173
 
 ```sh
 pnpm check                        # formatting, then lint, type-check and tests in every TS package
-cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked
+cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo nextest run --workspace --locked   # cargo-nextest: https://nexte.st
 ```
 
-CI runs the same, plus the generated-files checks, in one required `ci-ok` job.
+CI runs the same, plus the generated-files checks and a lint of the workflows, behind one required `ci-ok` job. On a pull request it skips the areas the change does not touch.

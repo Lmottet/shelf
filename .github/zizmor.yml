@@ -1,0 +1,5 @@
+rules:
+  # It asks for `uses: $/...` in place of `./...`. actionlint, which also lints these files,
+  # rejects that form, and `./` after our own checkout names the same files.
+  self-repository:
+    disable: true

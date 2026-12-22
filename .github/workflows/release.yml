@@ -2,6 +2,8 @@ name: Release
 
 # The one way an image reaches production. Deploy and Rollback both call it, so
 # they share one lock: only one of them touches the database or Render at a time.
+# The lock doesn't order them or keep a newer Deploy from undoing a Rollback:
+# see "Rollback" in infra/SETUP.md.
 on:
   workflow_call:
     inputs:
@@ -13,6 +15,14 @@ on:
         description: Apply that commit's migrations first
         type: boolean
         required: true
+    # Passed by name; the values come from the `production` environment below.
+    secrets:
+      RENDER_DEPLOY_HOOK:
+        description: Render deploy hook URL
+        required: true
+      NEON_DIRECT_URL:
+        description: Direct database URL, needed when migrate is true
+        required: false
 
 permissions:
   contents: read
@@ -20,8 +30,14 @@ permissions:
 jobs:
   release:
     name: Release
+    # The callers decide whether to release. Without this, a job they skipped further up could skip
+    # this one too (see deploy.yml).
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     environment: production
     concurrency:
       group: production
@@ -29,21 +45,32 @@ jobs:
     env:
       SHA: ${{ inputs.sha }}
     steps:
+      # Before anything runs: a secret that wasn't passed or set is just empty.
+      - name: Secrets are there
+        env:
+          MIGRATE: ${{ inputs.migrate }}
+          NEON_DIRECT_URL: ${{ inputs.migrate && secrets.NEON_DIRECT_URL || '' }}
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::RENDER_DEPLOY_HOOK is empty. Set it in the production environment." >&2
+            exit 1
+          fi
+          if [ "$MIGRATE" = true ] && [ -z "$NEON_DIRECT_URL" ]; then
+            echo "::error::NEON_DIRECT_URL is empty and migrate is true. Set it in the production environment." >&2
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: inputs.migrate
         with:
           ref: ${{ inputs.sha }}
           persist-credentials: false
 
-      # Keeps the compiled sqlx-cli in ~/.cargo/bin between runs.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         if: inputs.migrate
         with:
-          shared-key: sqlx-cli
-          cache-targets: false
-      - name: Install sqlx-cli
-        if: inputs.migrate
-        run: command -v sqlx || cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
+          tool: sqlx-cli@0.9.1
 
       # Over Neon's direct (non-pooled) URL. A failure stops here, before the
       # Render hook, so the old version keeps serving.
@@ -65,12 +92,37 @@ jobs:
       - name: Wait for /healthz to report this SHA
         env:
           URL: ${{ vars.API_BASE_URL }}
+          # Seconds of wall-clock time, however long each attempt takes.
+          HEALTH_TIMEOUT: "600"
         run: |
-          for i in $(seq 1 60); do
-            got="$(curl -fsS --max-time 20 "$URL/healthz" 2>/dev/null | jq -r '.sha // empty' || true)"
-            echo "attempt $i: ${got:-no answer}"
+          deadline=$((SECONDS + HEALTH_TIMEOUT))
+          attempt=0
+          while left=$((deadline - SECONDS)); [ "$left" -gt 0 ]; do
+            attempt=$((attempt + 1))
+            got="$(curl -fsS --max-time "$((left < 20 ? left : 20))" "$URL/healthz" 2>/dev/null | jq -r '.sha // empty' || true)"
+            echo "attempt $attempt: ${got:-no answer}"
             [ "$got" = "$SHA" ] && exit 0
-            sleep 10
+            left=$((deadline - SECONDS))
+            sleep "$((left < 0 ? 0 : left < 10 ? left : 10))"
           done
-          echo "healthz never reported $SHA" >&2
+          echo "healthz never reported $SHA within ${HEALTH_TIMEOUT}s" >&2
           exit 1
+
+      # Last, and inside the lock: `:latest` is what a Blueprint sync runs (render.yaml), so it only
+      # ever names an image that was released and answered.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Copies the manifest in the registry: no layer is pulled, and both tags
+      # keep the same digest.
+      - name: Point :latest at this image
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          image="ghcr.io/${OWNER,,}/shelf-api"
+          docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image:sha-$SHA"
+          want="$(docker buildx imagetools inspect "$image:sha-$SHA" --format '{{.Manifest.Digest}}')"
+          got="$(docker buildx imagetools inspect "$image:latest" --format '{{.Manifest.Digest}}')"
+          [ "$got" = "$want" ] || { echo "::error::latest has digest $got, not $want" >&2; exit 1; }
