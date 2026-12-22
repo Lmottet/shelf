@@ -1,7 +1,7 @@
 name: Rollback
 
-# Manual: run an image that was already published for an older commit, then
-# point `:latest` at it. No rebuild and no migration (migrations are
+# Manual: run an image that was already published for an older commit (which
+# also moves `:latest` to it). No rebuild and no migration (migrations are
 # expand-then-contract, see AGENTS.md). Read "Rollback" in infra/SETUP.md first:
 # a later Deploy brings the bad commit back unless it is reverted.
 on:
@@ -56,36 +56,12 @@ jobs:
 
   release:
     needs: check
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/release.yml
     with:
       sha: ${{ inputs.sha }}
       migrate: false
     secrets:
       RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-
-  # So that a Blueprint sync, which reads `:latest`, can't bring the bad image back.
-  retag:
-    name: Retag latest
-    needs: release
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      packages: write
-    env:
-      SHA: ${{ inputs.sha }}
-      OWNER: ${{ github.repository_owner }}
-    steps:
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # Copies the manifest in the registry: no layer is pulled, and both tags
-      # keep the same digest.
-      - name: Point :latest at this image
-        run: |
-          image="ghcr.io/${OWNER,,}/shelf-api"
-          docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image:sha-$SHA"
-          want="$(docker buildx imagetools inspect "$image:sha-$SHA" --format '{{.Manifest.Digest}}')"
-          got="$(docker buildx imagetools inspect "$image:latest" --format '{{.Manifest.Digest}}')"
-          [ "$got" = "$want" ] || { echo "::error::latest has digest $got, not $want" >&2; exit 1; }

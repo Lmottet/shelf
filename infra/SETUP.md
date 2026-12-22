@@ -5,12 +5,12 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 ## Pipeline
 
 1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
-2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>` and `:latest`, then calls `release.yml`, which migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA.
+2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image.
 3. A failing migration stops the job before the hook, so the previous version keeps serving.
-4. `Rollback` calls the same `release.yml` without migrating, then points `:latest` at the rolled-back image. Deploy passes it `NEON_DIRECT_URL` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
+4. `Rollback` calls the same `release.yml` without migrating, so `:latest` moves to the rolled-back image. Deploy passes it `NEON_DIRECT_URL` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
 5. Both release through the `production` lock, so only one of them migrates or calls Render at a time. That is all it does: it does not stop a later Deploy from releasing over a Rollback, and it keeps only one run waiting (see "Rollback").
 
-`:latest` exists only because `render.yaml` must name an image that exists when the Blueprint is created or synced. Releases always name the commit. Deploy pushes `:latest` when it builds the image, and Rollback moves it after its release, both outside the lock: while runs are in flight, or if one of them fails part way, `:latest` can differ from what is live.
+`:latest` exists only because `render.yaml` must name an image that exists when the Blueprint is created or synced. Releases always name the commit. `:latest` moves only as the last step of a release, inside the lock, so it names the last image that was released and answered `/healthz`. If only that step fails, the run is red although the release is live: re-run the failed job, unless a newer release has run since.
 
 ## One-time setup
 
@@ -38,6 +38,7 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 
 - Retire any pre-existing free web service first (only one fits the free hours budget).
 - New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names).
+- Setting up from scratch only: the Blueprint needs `:latest` before any release can create it. Let one `Deploy` build the image (its release fails while the hook secret is missing), then, logged in to ghcr.io with a token that can write packages, run `docker buildx imagetools create --tag ghcr.io/<owner>/shelf-api:latest ghcr.io/<owner>/shelf-api:sha-<commit>`.
 - Copy the service's Deploy Hook into the `RENDER_DEPLOY_HOOK` secret of the `production` Environment.
 
 ### Google Cloud (sign-in and Books)
@@ -84,7 +85,7 @@ If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new 
 
 ## Rollback
 
-Actions > **Rollback** > Run workflow with the 40-character SHA of an older commit. It redeploys the already-published image (no rebuild, no migration), waits for `/healthz` to report that SHA, then points `:latest` at it. It refuses a commit that is not on `main` or has no image, before touching Render. Only SHAs that passed through `Deploy` have an image. If only the last job (`Retag latest`) fails, re-run the failed job.
+Actions > **Rollback** > Run workflow with the 40-character SHA of an older commit. It redeploys the already-published image (no rebuild, no migration), waits for `/healthz` to report that SHA, then points `:latest` at it (the same last step as a Deploy). It refuses a commit that is not on `main` or has no image, before touching Render. Only SHAs that passed through `Deploy` have an image.
 
 ### Deploy and Rollback can race
 

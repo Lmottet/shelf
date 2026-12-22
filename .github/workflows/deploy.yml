@@ -43,23 +43,24 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # `latest` is only for render.yaml: a Blueprint needs an image that
-      # exists before the first deploy. Releases always name the commit.
+      # Only the commit's tag: release.yml moves `:latest` once the release is healthy.
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
           build-args: GIT_SHA=${{ github.sha }}
-          tags: |
-            ${{ env.IMAGE }}:sha-${{ github.sha }}
-            ${{ env.IMAGE }}:latest
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   release:
     needs: image
     if: ${{ !cancelled() && needs.image.result == 'success' }}
+    # release.yml moves `:latest`; a called workflow can't grant itself more than its caller does.
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/release.yml
     with:
       sha: ${{ github.sha }}

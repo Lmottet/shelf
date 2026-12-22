@@ -35,6 +35,9 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     environment: production
     concurrency:
       group: production
@@ -104,3 +107,22 @@ jobs:
           done
           echo "healthz never reported $SHA within ${HEALTH_TIMEOUT}s" >&2
           exit 1
+
+      # Last, and inside the lock: `:latest` is what a Blueprint sync runs (render.yaml), so it only
+      # ever names an image that was released and answered.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Copies the manifest in the registry: no layer is pulled, and both tags
+      # keep the same digest.
+      - name: Point :latest at this image
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          image="ghcr.io/${OWNER,,}/shelf-api"
+          docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image:sha-$SHA"
+          want="$(docker buildx imagetools inspect "$image:sha-$SHA" --format '{{.Manifest.Digest}}')"
+          got="$(docker buildx imagetools inspect "$image:latest" --format '{{.Manifest.Digest}}')"
+          [ "$got" = "$want" ] || { echo "::error::latest has digest $got, not $want" >&2; exit 1; }
