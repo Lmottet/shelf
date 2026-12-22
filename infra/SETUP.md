@@ -4,7 +4,7 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 
 ## Pipeline
 
-1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`.
+1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
 2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>` and `:latest`, then calls `release.yml`, which migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA.
 3. A failing migration stops the job before the hook, so the previous version keeps serving.
 4. `Rollback` calls the same `release.yml` without migrating, then points `:latest` at the rolled-back image. Deploy passes it `NEON_DIRECT_URL` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.

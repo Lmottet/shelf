@@ -21,6 +21,9 @@ jobs:
   image:
     name: Image
     needs: ci
+    # Explicit, here and below: CI skips its `docker` job on a push, and the implicit `success()`
+    # can count a skipped job anywhere up the chain, which would skip the deploy without failing.
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -56,6 +59,7 @@ jobs:
 
   release:
     needs: image
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     uses: ./.github/workflows/release.yml
     with:
       sha: ${{ github.sha }}

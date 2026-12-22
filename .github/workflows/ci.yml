@@ -20,6 +20,7 @@ env:
 jobs:
   # Which areas a pull request touches. Every other event (Deploy on main) filters nothing: the
   # filter step is skipped and every job's `if` passes, so a path missing below is caught there.
+  # `docker` is the exception: Deploy's image job builds the image itself.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -31,6 +32,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       mobile: ${{ steps.filter.outputs.mobile }}
       mobile-deps: ${{ steps.filter.outputs.mobile-deps }}
+      docker: ${{ steps.filter.outputs.docker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,6 +101,18 @@ jobs:
               - apps/mobile/package.json
               - pnpm-lock.yaml
               - pnpm-workspace.yaml
+            # What the image is built from: the .dockerignore allowlist and the Dockerfile.
+            docker:
+              - *ci
+              - Cargo.toml
+              - Cargo.lock
+              - rust-toolchain.toml
+              - apps/api/**
+              - xtask/**
+              - .sqlx/**
+              - .cargo/**
+              - Dockerfile
+              - .dockerignore
 
   # Every file Prettier knows (JSON, Markdown, YAML, CSS too), not only what ESLint lints.
   format:
@@ -345,11 +359,64 @@ jobs:
           # shellcheck disable=SC2086
           npx --yes squawk-cli@2.75.0 $files
 
+  # Pull requests only. Inside a called workflow `github.event_name` is the caller's, so Deploy
+  # (a push) skips it: its image job builds right after.
+  docker:
+    name: Docker image
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: Dockerfile
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Same gha cache (default scope) as Deploy's image job. A pull request reads main's cache;
+      # what it writes is visible to that pull request only.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: shelf-api:ci
+          build-args: GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # Placeholder config: the database pool is lazy and /healthz needs no Postgres.
+      - name: Smoke run
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          docker run --detach --name api --publish 8080:8080 \
+            --env DATABASE_URL=postgres://shelf:shelf@localhost:5432/shelf \
+            --env PUBLIC_API_URL=http://localhost:8080 \
+            --env WEB_ORIGIN=http://localhost:5173 \
+            --env GOOGLE_CLIENT_ID=placeholder \
+            --env GOOGLE_CLIENT_SECRET=placeholder \
+            --env GOOGLE_MOBILE_AUD=placeholder \
+            --env GOOGLE_BOOKS_API_KEY=placeholder \
+            --env OPEN_LIBRARY_CONTACT_EMAIL=ci@example.com \
+            --env ADMIN_EMAILS=ci@example.com \
+            shelf-api:ci
+          for _ in $(seq 30); do
+            got="$(curl -fsS --max-time 2 http://localhost:8080/healthz 2>/dev/null | jq -r '.sha // empty' || true)"
+            [ "$got" = "$SHA" ] && exit 0
+            sleep 1
+          done
+          docker logs api
+          echo "::error::/healthz never reported $SHA (last answer: ${got:-none})" >&2
+          exit 1
+
   # The single check to require in branch protection (see infra/SETUP.md).
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, format, workflow-lint, rust, contract, shared, web, mobile, supply-chain, migrations]
+    needs: [changes, format, workflow-lint, rust, contract, shared, web, mobile, supply-chain, migrations, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -357,15 +424,16 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
-        # Only a path-filtered job may be skipped, and only on a pull request. A new job is
-        # required to succeed unless it is added to that list.
+        # Only a path-filtered job may be skipped, and only on a pull request; `docker` also on a
+        # push, where it never runs. A new job is required to succeed unless it is listed here.
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$NEEDS" | jq -e --arg event "$EVENT" '
-            ["rust", "contract", "shared", "web", "mobile"] as $filtered
+            ["rust", "contract", "shared", "web", "mobile", "docker"] as $filtered
             | to_entries
             | all(
                 .value.result == "success"
                 or (.value.result == "skipped" and $event == "pull_request" and (.key | IN($filtered[])))
+                or (.value.result == "skipped" and $event == "push" and .key == "docker")
               )
           ' > /dev/null || { echo "a required job did not succeed" >&2; exit 1; }

@@ -1,14 +1,14 @@
-# The image builds only the Rust API (Dockerfile): everything else stays out of the context, so a
-# web or mobile change neither bloats it nor invalidates the cached Rust build.
-target
-.git
-.github
-.claude
-.env
-.scratch
-**/node_modules
-apps/web
-apps/mobile
-packages
-docs
-infra
+# An allowlist: the context holds only what the API's image build reads, so a web, mobile or docs
+# change invalidates no layer. A new workspace member or build input is added here.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!apps/api
+!xtask
+!.sqlx
+!.cargo
+# Never, even inside those: the build stages are cached in CI.
+**/.env
+**/.env.*
+**/target

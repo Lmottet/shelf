@@ -30,6 +30,9 @@ permissions:
 jobs:
   release:
     name: Release
+    # The callers decide whether to release. Without this, a job they skipped further up could skip
+    # this one too (see deploy.yml).
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
