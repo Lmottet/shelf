@@ -18,21 +18,22 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # Which areas a pull request touches. Every other event (Deploy on main) filters nothing: the
-  # filter step is skipped and every job's `if` passes, so a path missing below is caught there.
-  # `docker` is the exception: Deploy's image job builds the image itself.
+  # Decides which jobs run: 'true' or 'false' under each filtered job's name, which is all a job and
+  # ci-ok read. Every other event (Deploy on main) runs everything, so a path missing below is caught
+  # there. `docker` is the exception: Deploy's image job builds the image itself.
   changes:
     name: Changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      rust: ${{ steps.filter.outputs.rust }}
-      contract: ${{ steps.filter.outputs.contract }}
-      shared: ${{ steps.filter.outputs.shared }}
-      web: ${{ steps.filter.outputs.web }}
-      mobile: ${{ steps.filter.outputs.mobile }}
+      rust: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.rust }}
+      contract: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.contract }}
+      shared: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.shared }}
+      web: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.web }}
+      mobile: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.mobile }}
+      docker: ${{ github.event_name == 'pull_request' && steps.filter.outputs.docker }}
+      # Not a job: only the Expo doctor step, on pull requests.
       mobile-deps: ${{ steps.filter.outputs.mobile-deps }}
-      docker: ${{ steps.filter.outputs.docker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,7 +51,8 @@ jobs:
           filters: |
             ci: &ci
               - .github/workflows/ci.yml
-            rust-sources: &rust
+            # What the image and the Rust jobs both compile; .dockerignore allows the same.
+            image-sources: &image
               - *ci
               - Cargo.toml
               - Cargo.lock
@@ -59,6 +61,8 @@ jobs:
               - xtask/**
               - .sqlx/**
               - .cargo/**
+            rust-sources: &rust
+              - *image
               - .config/**
               # The API's contract tests include it.
               - openapi.json
@@ -101,16 +105,8 @@ jobs:
               - apps/mobile/package.json
               - pnpm-lock.yaml
               - pnpm-workspace.yaml
-            # What the image is built from: the .dockerignore allowlist and the Dockerfile.
             docker:
-              - *ci
-              - Cargo.toml
-              - Cargo.lock
-              - rust-toolchain.toml
-              - apps/api/**
-              - xtask/**
-              - .sqlx/**
-              - .cargo/**
+              - *image
               - Dockerfile
               - .dockerignore
 
@@ -149,7 +145,7 @@ jobs:
   rust:
     name: Rust
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -206,7 +202,7 @@ jobs:
   contract:
     name: Contract
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.contract == 'true'
+    if: needs.changes.outputs.contract == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -239,7 +235,7 @@ jobs:
   shared:
     name: Shared package
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.shared == 'true'
+    if: needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -259,7 +255,7 @@ jobs:
   web:
     name: Web app
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.web == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -289,7 +285,7 @@ jobs:
   mobile:
     name: Mobile app
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.mobile == 'true'
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -368,12 +364,11 @@ jobs:
           # shellcheck disable=SC2086
           npx --yes "squawk-cli@$SQUAWK_VERSION" $files
 
-  # Pull requests only. Inside a called workflow `github.event_name` is the caller's, so Deploy
-  # (a push) skips it: its image job builds right after.
+  # Pull requests only (see `changes`): Deploy's image job builds right after its CI.
   docker:
     name: Docker image
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.docker == 'true'
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -431,17 +426,12 @@ jobs:
       - name: All jobs succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
-          EVENT: ${{ github.event_name }}
-        # Only a path-filtered job may be skipped, and only on a pull request; `docker` also on a
-        # push, where it never runs. A new job is required to succeed unless it is listed here.
+        # A job may be skipped only if `changes` answered 'false' under its name. Any other job, and
+        # every job if `changes` gave no answer, is required to succeed.
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$NEEDS" | jq -e --arg event "$EVENT" '
-            ["rust", "contract", "shared", "web", "mobile", "docker"] as $filtered
+          echo "$NEEDS" | jq -e '
+            .changes.outputs as $run
             | to_entries
-            | all(
-                .value.result == "success"
-                or (.value.result == "skipped" and $event == "pull_request" and (.key | IN($filtered[])))
-                or (.value.result == "skipped" and $event == "push" and .key == "docker")
-              )
+            | all(.value.result == "success" or (.value.result == "skipped" and $run[.key] == "false"))
           ' > /dev/null || { echo "a required job did not succeed" >&2; exit 1; }
