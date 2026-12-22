@@ -44,6 +44,8 @@ jobs:
       cancel-in-progress: false
     env:
       SHA: ${{ inputs.sha }}
+      # renovate: datasource=crate depName=sqlx-cli versioning=semver
+      SQLX_CLI_VERSION: 0.9.1
     steps:
       # Before anything runs: a secret that wasn't passed or set is just empty.
       - name: Secrets are there
@@ -67,10 +69,16 @@ jobs:
           ref: ${{ inputs.sha }}
           persist-credentials: false
 
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      # Built from source, not downloaded: it gets the database URL (docs/adr/0007).
+      # The cache keeps the compiled binary in ~/.cargo/bin between runs.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: inputs.migrate
         with:
-          tool: sqlx-cli@0.9.1
+          shared-key: sqlx-cli
+          cache-targets: false
+      - name: Install sqlx-cli
+        if: inputs.migrate
+        run: command -v sqlx || cargo install sqlx-cli --version "$SQLX_CLI_VERSION" --locked --no-default-features --features rustls,postgres
 
       # Over Neon's direct (non-pooled) URL. A failure stops here, before the
       # Render hook, so the old version keeps serving.
