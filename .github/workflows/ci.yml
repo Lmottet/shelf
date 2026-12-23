@@ -80,6 +80,8 @@ jobs:
               # prod_copy.rs includes them.
               - infra/pull-prod.sh
               - infra/scrub.sql
+              # rule_examples.rs includes it.
+              - packages/shared/src/rule-examples.json
             js-root: &js
               - *ci
               - package.json

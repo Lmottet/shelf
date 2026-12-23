@@ -14,6 +14,7 @@ import type {
   CreateManualEdition,
   Edition,
   EditionAuthors,
+  GetSeriesParams,
   Health,
   Invitation,
   Library,
@@ -32,8 +33,11 @@ import type {
   Problem,
   Reading,
   SearchAuthorsParams,
+  SearchSeriesParams,
   Series,
+  SeriesPage,
   SeriesPlace,
+  SeriesRename,
   SessionInfo,
   Tag,
   TagSuggestion,
@@ -86,6 +90,16 @@ export type googleMobileResponse401 = {
   status: 401
 }
 
+export type googleMobileResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type googleMobileResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type googleMobileResponse422 = {
   data: Problem
   status: 422
@@ -114,7 +128,7 @@ export type googleMobileResponse503 = {
 export type googleMobileResponseSuccess = (googleMobileResponse200) & {
   headers: Headers;
 };
-export type googleMobileResponseError = (googleMobileResponse400 | googleMobileResponse401 | googleMobileResponse422 | googleMobileResponse429 | googleMobileResponse500 | googleMobileResponse502 | googleMobileResponse503) & {
+export type googleMobileResponseError = (googleMobileResponse400 | googleMobileResponse401 | googleMobileResponse413 | googleMobileResponse415 | googleMobileResponse422 | googleMobileResponse429 | googleMobileResponse500 | googleMobileResponse502 | googleMobileResponse503) & {
   headers: Headers;
 };
 
@@ -442,6 +456,16 @@ export type createEditionResponse403 = {
   status: 403
 }
 
+export type createEditionResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createEditionResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type createEditionResponse422 = {
   data: Problem
   status: 422
@@ -465,7 +489,7 @@ export type createEditionResponse503 = {
 export type createEditionResponseSuccess = (createEditionResponse201) & {
   headers: Headers;
 };
-export type createEditionResponseError = (createEditionResponse400 | createEditionResponse401 | createEditionResponse403 | createEditionResponse422 | createEditionResponse429 | createEditionResponse500 | createEditionResponse503) & {
+export type createEditionResponseError = (createEditionResponse400 | createEditionResponse401 | createEditionResponse403 | createEditionResponse413 | createEditionResponse415 | createEditionResponse422 | createEditionResponse429 | createEditionResponse500 | createEditionResponse503) & {
   headers: Headers;
 };
 
@@ -517,6 +541,16 @@ export type lookupIsbnResponse403 = {
   status: 403
 }
 
+export type lookupIsbnResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type lookupIsbnResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type lookupIsbnResponse422 = {
   data: Problem
   status: 422
@@ -540,7 +574,7 @@ export type lookupIsbnResponse503 = {
 export type lookupIsbnResponseSuccess = (lookupIsbnResponse200) & {
   headers: Headers;
 };
-export type lookupIsbnResponseError = (lookupIsbnResponse400 | lookupIsbnResponse401 | lookupIsbnResponse403 | lookupIsbnResponse422 | lookupIsbnResponse429 | lookupIsbnResponse500 | lookupIsbnResponse503) & {
+export type lookupIsbnResponseError = (lookupIsbnResponse400 | lookupIsbnResponse401 | lookupIsbnResponse403 | lookupIsbnResponse413 | lookupIsbnResponse415 | lookupIsbnResponse422 | lookupIsbnResponse429 | lookupIsbnResponse500 | lookupIsbnResponse503) & {
   headers: Headers;
 };
 
@@ -597,6 +631,16 @@ export type confirmLookupResponse404 = {
   status: 404
 }
 
+export type confirmLookupResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type confirmLookupResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type confirmLookupResponse422 = {
   data: Problem
   status: 422
@@ -625,7 +669,7 @@ export type confirmLookupResponse503 = {
 export type confirmLookupResponseSuccess = (confirmLookupResponse200) & {
   headers: Headers;
 };
-export type confirmLookupResponseError = (confirmLookupResponse400 | confirmLookupResponse401 | confirmLookupResponse403 | confirmLookupResponse404 | confirmLookupResponse422 | confirmLookupResponse429 | confirmLookupResponse500 | confirmLookupResponse502 | confirmLookupResponse503) & {
+export type confirmLookupResponseError = (confirmLookupResponse400 | confirmLookupResponse401 | confirmLookupResponse403 | confirmLookupResponse404 | confirmLookupResponse413 | confirmLookupResponse415 | confirmLookupResponse422 | confirmLookupResponse429 | confirmLookupResponse500 | confirmLookupResponse502 | confirmLookupResponse503) & {
   headers: Headers;
 };
 
@@ -753,6 +797,16 @@ export type correctEditionResponse404 = {
   status: 404
 }
 
+export type correctEditionResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type correctEditionResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type correctEditionResponse422 = {
   data: Problem
   status: 422
@@ -776,7 +830,7 @@ export type correctEditionResponse503 = {
 export type correctEditionResponseSuccess = (correctEditionResponse200) & {
   headers: Headers;
 };
-export type correctEditionResponseError = (correctEditionResponse400 | correctEditionResponse401 | correctEditionResponse403 | correctEditionResponse404 | correctEditionResponse422 | correctEditionResponse429 | correctEditionResponse500 | correctEditionResponse503) & {
+export type correctEditionResponseError = (correctEditionResponse400 | correctEditionResponse401 | correctEditionResponse403 | correctEditionResponse404 | correctEditionResponse413 | correctEditionResponse415 | correctEditionResponse422 | correctEditionResponse429 | correctEditionResponse500 | correctEditionResponse503) & {
   headers: Headers;
 };
 
@@ -833,6 +887,16 @@ export type setEditionAuthorsResponse404 = {
   status: 404
 }
 
+export type setEditionAuthorsResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setEditionAuthorsResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type setEditionAuthorsResponse422 = {
   data: Problem
   status: 422
@@ -856,7 +920,7 @@ export type setEditionAuthorsResponse503 = {
 export type setEditionAuthorsResponseSuccess = (setEditionAuthorsResponse200) & {
   headers: Headers;
 };
-export type setEditionAuthorsResponseError = (setEditionAuthorsResponse400 | setEditionAuthorsResponse401 | setEditionAuthorsResponse403 | setEditionAuthorsResponse404 | setEditionAuthorsResponse422 | setEditionAuthorsResponse429 | setEditionAuthorsResponse500 | setEditionAuthorsResponse503) & {
+export type setEditionAuthorsResponseError = (setEditionAuthorsResponse400 | setEditionAuthorsResponse401 | setEditionAuthorsResponse403 | setEditionAuthorsResponse404 | setEditionAuthorsResponse413 | setEditionAuthorsResponse415 | setEditionAuthorsResponse422 | setEditionAuthorsResponse429 | setEditionAuthorsResponse500 | setEditionAuthorsResponse503) & {
   headers: Headers;
 };
 
@@ -912,6 +976,16 @@ export type setEditionSeriesResponse404 = {
   status: 404
 }
 
+export type setEditionSeriesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setEditionSeriesResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type setEditionSeriesResponse422 = {
   data: Problem
   status: 422
@@ -935,7 +1009,7 @@ export type setEditionSeriesResponse503 = {
 export type setEditionSeriesResponseSuccess = (setEditionSeriesResponse200) & {
   headers: Headers;
 };
-export type setEditionSeriesResponseError = (setEditionSeriesResponse400 | setEditionSeriesResponse401 | setEditionSeriesResponse403 | setEditionSeriesResponse404 | setEditionSeriesResponse422 | setEditionSeriesResponse429 | setEditionSeriesResponse500 | setEditionSeriesResponse503) & {
+export type setEditionSeriesResponseError = (setEditionSeriesResponse400 | setEditionSeriesResponse401 | setEditionSeriesResponse403 | setEditionSeriesResponse404 | setEditionSeriesResponse413 | setEditionSeriesResponse415 | setEditionSeriesResponse422 | setEditionSeriesResponse429 | setEditionSeriesResponse500 | setEditionSeriesResponse503) & {
   headers: Headers;
 };
 
@@ -1178,6 +1252,16 @@ export type createInvitationResponse409 = {
   status: 409
 }
 
+export type createInvitationResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createInvitationResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type createInvitationResponse422 = {
   data: Problem
   status: 422
@@ -1201,7 +1285,7 @@ export type createInvitationResponse503 = {
 export type createInvitationResponseSuccess = (createInvitationResponse201) & {
   headers: Headers;
 };
-export type createInvitationResponseError = (createInvitationResponse400 | createInvitationResponse401 | createInvitationResponse403 | createInvitationResponse409 | createInvitationResponse422 | createInvitationResponse429 | createInvitationResponse500 | createInvitationResponse503) & {
+export type createInvitationResponseError = (createInvitationResponse400 | createInvitationResponse401 | createInvitationResponse403 | createInvitationResponse409 | createInvitationResponse413 | createInvitationResponse415 | createInvitationResponse422 | createInvitationResponse429 | createInvitationResponse500 | createInvitationResponse503) & {
   headers: Headers;
 };
 
@@ -1519,6 +1603,16 @@ export type updateMeResponse409 = {
   status: 409
 }
 
+export type updateMeResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateMeResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type updateMeResponse422 = {
   data: Problem
   status: 422
@@ -1542,7 +1636,7 @@ export type updateMeResponse503 = {
 export type updateMeResponseSuccess = (updateMeResponse200) & {
   headers: Headers;
 };
-export type updateMeResponseError = (updateMeResponse400 | updateMeResponse401 | updateMeResponse403 | updateMeResponse409 | updateMeResponse422 | updateMeResponse429 | updateMeResponse500 | updateMeResponse503) & {
+export type updateMeResponseError = (updateMeResponse400 | updateMeResponse401 | updateMeResponse403 | updateMeResponse409 | updateMeResponse413 | updateMeResponse415 | updateMeResponse422 | updateMeResponse429 | updateMeResponse500 | updateMeResponse503) & {
   headers: Headers;
 };
 
@@ -1652,6 +1746,16 @@ export type updateOwnLibraryResponse403 = {
   status: 403
 }
 
+export type updateOwnLibraryResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateOwnLibraryResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type updateOwnLibraryResponse422 = {
   data: Problem
   status: 422
@@ -1675,7 +1779,7 @@ export type updateOwnLibraryResponse503 = {
 export type updateOwnLibraryResponseSuccess = (updateOwnLibraryResponse200) & {
   headers: Headers;
 };
-export type updateOwnLibraryResponseError = (updateOwnLibraryResponse400 | updateOwnLibraryResponse401 | updateOwnLibraryResponse403 | updateOwnLibraryResponse422 | updateOwnLibraryResponse429 | updateOwnLibraryResponse500 | updateOwnLibraryResponse503) & {
+export type updateOwnLibraryResponseError = (updateOwnLibraryResponse400 | updateOwnLibraryResponse401 | updateOwnLibraryResponse403 | updateOwnLibraryResponse413 | updateOwnLibraryResponse415 | updateOwnLibraryResponse422 | updateOwnLibraryResponse429 | updateOwnLibraryResponse500 | updateOwnLibraryResponse503) & {
   headers: Headers;
 };
 
@@ -1793,6 +1897,16 @@ export type addLibraryItemResponse409 = {
   status: 409
 }
 
+export type addLibraryItemResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type addLibraryItemResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type addLibraryItemResponse422 = {
   data: Problem
   status: 422
@@ -1816,7 +1930,7 @@ export type addLibraryItemResponse503 = {
 export type addLibraryItemResponseSuccess = (addLibraryItemResponse201) & {
   headers: Headers;
 };
-export type addLibraryItemResponseError = (addLibraryItemResponse400 | addLibraryItemResponse401 | addLibraryItemResponse403 | addLibraryItemResponse404 | addLibraryItemResponse409 | addLibraryItemResponse422 | addLibraryItemResponse429 | addLibraryItemResponse500 | addLibraryItemResponse503) & {
+export type addLibraryItemResponseError = (addLibraryItemResponse400 | addLibraryItemResponse401 | addLibraryItemResponse403 | addLibraryItemResponse404 | addLibraryItemResponse409 | addLibraryItemResponse413 | addLibraryItemResponse415 | addLibraryItemResponse422 | addLibraryItemResponse429 | addLibraryItemResponse500 | addLibraryItemResponse503) & {
   headers: Headers;
 };
 
@@ -1946,6 +2060,16 @@ export type updateLibraryItemResponse404 = {
   status: 404
 }
 
+export type updateLibraryItemResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateLibraryItemResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type updateLibraryItemResponse422 = {
   data: Problem
   status: 422
@@ -1969,7 +2093,7 @@ export type updateLibraryItemResponse503 = {
 export type updateLibraryItemResponseSuccess = (updateLibraryItemResponse200) & {
   headers: Headers;
 };
-export type updateLibraryItemResponseError = (updateLibraryItemResponse400 | updateLibraryItemResponse401 | updateLibraryItemResponse403 | updateLibraryItemResponse404 | updateLibraryItemResponse422 | updateLibraryItemResponse429 | updateLibraryItemResponse500 | updateLibraryItemResponse503) & {
+export type updateLibraryItemResponseError = (updateLibraryItemResponse400 | updateLibraryItemResponse401 | updateLibraryItemResponse403 | updateLibraryItemResponse404 | updateLibraryItemResponse413 | updateLibraryItemResponse415 | updateLibraryItemResponse422 | updateLibraryItemResponse429 | updateLibraryItemResponse500 | updateLibraryItemResponse503) & {
   headers: Headers;
 };
 
@@ -2095,6 +2219,16 @@ export type createReadingResponse404 = {
   status: 404
 }
 
+export type createReadingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createReadingResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type createReadingResponse422 = {
   data: Problem
   status: 422
@@ -2118,7 +2252,7 @@ export type createReadingResponse503 = {
 export type createReadingResponseSuccess = (createReadingResponse201) & {
   headers: Headers;
 };
-export type createReadingResponseError = (createReadingResponse400 | createReadingResponse401 | createReadingResponse403 | createReadingResponse404 | createReadingResponse422 | createReadingResponse429 | createReadingResponse500 | createReadingResponse503) & {
+export type createReadingResponseError = (createReadingResponse400 | createReadingResponse401 | createReadingResponse403 | createReadingResponse404 | createReadingResponse413 | createReadingResponse415 | createReadingResponse422 | createReadingResponse429 | createReadingResponse500 | createReadingResponse503) & {
   headers: Headers;
 };
 
@@ -2251,6 +2385,16 @@ export type updateReadingResponse404 = {
   status: 404
 }
 
+export type updateReadingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateReadingResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type updateReadingResponse422 = {
   data: Problem
   status: 422
@@ -2274,7 +2418,7 @@ export type updateReadingResponse503 = {
 export type updateReadingResponseSuccess = (updateReadingResponse200) & {
   headers: Headers;
 };
-export type updateReadingResponseError = (updateReadingResponse400 | updateReadingResponse401 | updateReadingResponse403 | updateReadingResponse404 | updateReadingResponse422 | updateReadingResponse429 | updateReadingResponse500 | updateReadingResponse503) & {
+export type updateReadingResponseError = (updateReadingResponse400 | updateReadingResponse401 | updateReadingResponse403 | updateReadingResponse404 | updateReadingResponse413 | updateReadingResponse415 | updateReadingResponse422 | updateReadingResponse429 | updateReadingResponse500 | updateReadingResponse503) & {
   headers: Headers;
 };
 
@@ -2651,6 +2795,84 @@ export const listOwnSuggestions = async ( options?: Parameters<typeof kyFetch>[1
 
 
 
+export type searchSeriesResponse200 = {
+  data: Series[]
+  status: 200
+}
+
+export type searchSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type searchSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type searchSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type searchSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type searchSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type searchSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchSeriesResponseSuccess = (searchSeriesResponse200) & {
+  headers: Headers;
+};
+export type searchSeriesResponseError = (searchSeriesResponse400 | searchSeriesResponse401 | searchSeriesResponse422 | searchSeriesResponse429 | searchSeriesResponse500 | searchSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type searchSeriesResponse = (searchSeriesResponseSuccess | searchSeriesResponseError)
+
+export const getSearchSeriesUrl = (params: SearchSeriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/series?${stringifiedParams}` : `/series`
+}
+
+/**
+ * The Series whose name contains `q`, ignoring case, accents and spacing:
+ * those starting with it first, then alphabetically, at most 20. Look here
+ * before creating a new Series.
+ * @summary Suggest Series.
+ */
+export const searchSeries = async (params: SearchSeriesParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchSeriesResponse> => {
+
+  return kyFetch<searchSeriesResponse>(getSearchSeriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type createSeriesResponse201 = {
   data: Series
   status: 201
@@ -2669,6 +2891,16 @@ export type createSeriesResponse401 = {
 export type createSeriesResponse403 = {
   data: Problem
   status: 403
+}
+
+export type createSeriesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createSeriesResponse415 = {
+  data: Problem
+  status: 415
 }
 
 export type createSeriesResponse422 = {
@@ -2694,7 +2926,7 @@ export type createSeriesResponse503 = {
 export type createSeriesResponseSuccess = (createSeriesResponse201) & {
   headers: Headers;
 };
-export type createSeriesResponseError = (createSeriesResponse400 | createSeriesResponse401 | createSeriesResponse403 | createSeriesResponse422 | createSeriesResponse429 | createSeriesResponse500 | createSeriesResponse503) & {
+export type createSeriesResponseError = (createSeriesResponse400 | createSeriesResponse401 | createSeriesResponse403 | createSeriesResponse413 | createSeriesResponse415 | createSeriesResponse422 | createSeriesResponse429 | createSeriesResponse500 | createSeriesResponse503) & {
   headers: Headers;
 };
 
@@ -2718,6 +2950,179 @@ export const createSeries = async (newSeries: NewSeries, options?: Parameters<ty
   {
     ...options,
     ...jsonRequestOptions('POST', newSeries, options?.headers)
+  }
+);}
+
+
+
+export type getSeriesResponse200 = {
+  data: SeriesPage
+  status: 200
+}
+
+export type getSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getSeriesResponseSuccess = (getSeriesResponse200) & {
+  headers: Headers;
+};
+export type getSeriesResponseError = (getSeriesResponse400 | getSeriesResponse401 | getSeriesResponse404 | getSeriesResponse422 | getSeriesResponse429 | getSeriesResponse500 | getSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type getSeriesResponse = (getSeriesResponseSuccess | getSeriesResponseError)
+
+export const getGetSeriesUrl = (id: string,
+    params?: GetSeriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/series/${id}?${stringifiedParams}` : `/series/${id}`
+}
+
+/**
+ * The Series with every shared Edition in it, and your own manual ones, one
+ * row per position. Another User's manual Editions are never shown, to Admins
+ * either.
+ * @summary Get a Series.
+ */
+export const getSeries = async (id: string,
+    params?: GetSeriesParams, options?: Parameters<typeof kyFetch>[1]): Promise<getSeriesResponse> => {
+
+  return kyFetch<getSeriesResponse>(getGetSeriesUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type renameSeriesResponse200 = {
+  data: Series
+  status: 200
+}
+
+export type renameSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type renameSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type renameSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type renameSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type renameSeriesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type renameSeriesResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type renameSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type renameSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type renameSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type renameSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type renameSeriesResponseSuccess = (renameSeriesResponse200) & {
+  headers: Headers;
+};
+export type renameSeriesResponseError = (renameSeriesResponse400 | renameSeriesResponse401 | renameSeriesResponse403 | renameSeriesResponse404 | renameSeriesResponse413 | renameSeriesResponse415 | renameSeriesResponse422 | renameSeriesResponse429 | renameSeriesResponse500 | renameSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type renameSeriesResponse = (renameSeriesResponseSuccess | renameSeriesResponseError)
+
+export const getRenameSeriesUrl = (id: string,) => {
+
+
+
+
+  return `/series/${id}`
+}
+
+/**
+ * Any User may, and the name need not be new.
+ * @summary Rename a Series.
+ */
+export const renameSeries = async (id: string,
+    seriesRename: SeriesRename, options?: Parameters<typeof kyFetch>[1]): Promise<renameSeriesResponse> => {
+
+  return kyFetch<renameSeriesResponse>(getRenameSeriesUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', seriesRename, options?.headers)
   }
 );}
 
@@ -2807,6 +3212,16 @@ export type suggestTagResponse403 = {
   status: 403
 }
 
+export type suggestTagResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type suggestTagResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type suggestTagResponse422 = {
   data: Problem
   status: 422
@@ -2830,7 +3245,7 @@ export type suggestTagResponse503 = {
 export type suggestTagResponseSuccess = (suggestTagResponse201) & {
   headers: Headers;
 };
-export type suggestTagResponseError = (suggestTagResponse400 | suggestTagResponse401 | suggestTagResponse403 | suggestTagResponse422 | suggestTagResponse429 | suggestTagResponse500 | suggestTagResponse503) & {
+export type suggestTagResponseError = (suggestTagResponse400 | suggestTagResponse401 | suggestTagResponse403 | suggestTagResponse413 | suggestTagResponse415 | suggestTagResponse422 | suggestTagResponse429 | suggestTagResponse500 | suggestTagResponse503) & {
   headers: Headers;
 };
 
@@ -2890,6 +3305,16 @@ export type acceptSuggestionResponse409 = {
   status: 409
 }
 
+export type acceptSuggestionResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type acceptSuggestionResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type acceptSuggestionResponse422 = {
   data: Problem
   status: 422
@@ -2913,7 +3338,7 @@ export type acceptSuggestionResponse503 = {
 export type acceptSuggestionResponseSuccess = (acceptSuggestionResponse201) & {
   headers: Headers;
 };
-export type acceptSuggestionResponseError = (acceptSuggestionResponse400 | acceptSuggestionResponse401 | acceptSuggestionResponse403 | acceptSuggestionResponse404 | acceptSuggestionResponse409 | acceptSuggestionResponse422 | acceptSuggestionResponse429 | acceptSuggestionResponse500 | acceptSuggestionResponse503) & {
+export type acceptSuggestionResponseError = (acceptSuggestionResponse400 | acceptSuggestionResponse401 | acceptSuggestionResponse403 | acceptSuggestionResponse404 | acceptSuggestionResponse409 | acceptSuggestionResponse413 | acceptSuggestionResponse415 | acceptSuggestionResponse422 | acceptSuggestionResponse429 | acceptSuggestionResponse500 | acceptSuggestionResponse503) & {
   headers: Headers;
 };
 
@@ -3108,6 +3533,16 @@ export type createTagResponse409 = {
   status: 409
 }
 
+export type createTagResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createTagResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type createTagResponse422 = {
   data: Problem
   status: 422
@@ -3131,7 +3566,7 @@ export type createTagResponse503 = {
 export type createTagResponseSuccess = (createTagResponse201) & {
   headers: Headers;
 };
-export type createTagResponseError = (createTagResponse400 | createTagResponse401 | createTagResponse403 | createTagResponse409 | createTagResponse422 | createTagResponse429 | createTagResponse500 | createTagResponse503) & {
+export type createTagResponseError = (createTagResponse400 | createTagResponse401 | createTagResponse403 | createTagResponse409 | createTagResponse413 | createTagResponse415 | createTagResponse422 | createTagResponse429 | createTagResponse500 | createTagResponse503) & {
   headers: Headers;
 };
 
@@ -3264,6 +3699,16 @@ export type updateTagResponse409 = {
   status: 409
 }
 
+export type updateTagResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateTagResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type updateTagResponse422 = {
   data: Problem
   status: 422
@@ -3287,7 +3732,7 @@ export type updateTagResponse503 = {
 export type updateTagResponseSuccess = (updateTagResponse200) & {
   headers: Headers;
 };
-export type updateTagResponseError = (updateTagResponse400 | updateTagResponse401 | updateTagResponse403 | updateTagResponse404 | updateTagResponse409 | updateTagResponse422 | updateTagResponse429 | updateTagResponse500 | updateTagResponse503) & {
+export type updateTagResponseError = (updateTagResponse400 | updateTagResponse401 | updateTagResponse403 | updateTagResponse404 | updateTagResponse409 | updateTagResponse413 | updateTagResponse415 | updateTagResponse422 | updateTagResponse429 | updateTagResponse500 | updateTagResponse503) & {
   headers: Headers;
 };
 

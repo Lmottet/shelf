@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { isbn10To13, isValidIsbn13, normalizeIsbn } from './index';
+import examples from './rule-examples.json';
 
 // Worked examples with published check digits, so no expected value is computed here.
 describe('isValidIsbn13', () => {
@@ -41,16 +42,11 @@ describe('isbn10To13', () => {
 });
 
 describe('normalizeIsbn', () => {
-  it('drops hyphens and spaces, as the API does', () => {
-    expect(normalizeIsbn('978-0-306-40615-7')).toBe('9780306406157');
-    expect(normalizeIsbn(' 978 0306 40615 7 ')).toBe('9780306406157');
+  it.each(examples.isbn.accepted)('normalises $input as the API does', ({ input, value }) => {
+    expect(normalizeIsbn(input)).toBe(value);
   });
 
-  it('converts an ISBN-10 to ISBN-13', () => {
-    expect(normalizeIsbn('0-8044-2957-X')).toBe('9780804429573');
-  });
-
-  it.each(['9780306406158', '9771234567003', '0306406153', '', 'not an isbn'])('refuses what the API would refuse (%j)', (input) => {
+  it.each(examples.isbn.refused)('refuses %j, as the API does', (input) => {
     expect(normalizeIsbn(input)).toBeNull();
   });
 });

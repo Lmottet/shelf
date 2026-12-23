@@ -191,7 +191,7 @@ async fn decide(
         .fetch_optional(&mut *db)
         .await?;
     match exists {
-        Some(_) => Err(ApiError::Conflict(
+        Some(_) => Err(ApiError::AlreadyDecided(
             "this Suggestion is already decided".into(),
         )),
         None => Err(ApiError::NotFound),

@@ -75,7 +75,9 @@ async fn unsafe_methods_need_the_web_origin_unless_bearer(pool: PgPool) {
         200
     );
     // An unknown route with an unsafe method is rejected too.
-    assert_eq!(post_with(&app, "/nope", &[]).await.status(), 403);
+    let unknown = Request::post("/nope").body(Body::empty()).unwrap();
+    let res = send_unchecked(app.router.clone(), unknown).await;
+    assert_eq!(res.status(), 403);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -90,10 +92,10 @@ async fn cors_allows_only_the_web_origin_with_credentials(pool: PgPool) {
             .body(Body::empty())
             .unwrap()
     };
-    let ok = send(app.router.clone(), preflight(WEB_ORIGIN)).await;
+    let ok = send_unchecked(app.router.clone(), preflight(WEB_ORIGIN)).await;
     assert_eq!(ok.headers()["access-control-allow-origin"], WEB_ORIGIN);
     assert_eq!(ok.headers()["access-control-allow-credentials"], "true");
-    let evil = send(app.router.clone(), preflight("https://evil.example")).await;
+    let evil = send_unchecked(app.router.clone(), preflight("https://evil.example")).await;
     assert!(evil.headers().get("access-control-allow-origin").is_none());
 
     let req = Request::get("/me")
@@ -226,7 +228,7 @@ fn the_contract_lists_the_failures_any_route_can_answer() {
 #[tokio::test]
 async fn a_route_without_a_policy_is_refused_before_it_runs() {
     let app = app_with_test_routes(Limits::default());
-    let res = get(app, "/no-policy").await;
+    let res = get_unchecked(app, "/no-policy").await;
     assert_eq!(res.status(), 500);
     assert!(
         res.extensions()
@@ -238,7 +240,7 @@ async fn a_route_without_a_policy_is_refused_before_it_runs() {
 
 #[tokio::test]
 async fn a_handler_that_needs_a_user_fails_closed_on_an_open_route() {
-    let res = get(app_with_test_routes(Limits::default()), "/wrong-policy").await;
+    let res = get_unchecked(app_with_test_routes(Limits::default()), "/wrong-policy").await;
     assert_eq!(res.status(), 500);
     let body = serde_json::to_string(&json_body(res).await).unwrap();
     assert!(!body.contains("oops"));
@@ -256,7 +258,7 @@ async fn an_admin_handler_under_a_signed_in_policy_fails_closed(pool: PgPool) {
         .header("cookie", admin)
         .body(Body::empty())
         .unwrap();
-    let res = send(router, req).await;
+    let res = send_unchecked(router, req).await;
     assert_eq!(res.status(), 500);
     let body = serde_json::to_string(&json_body(res).await).unwrap();
     assert!(!body.contains("oops"));
@@ -276,13 +278,13 @@ async fn admin_user_extractor_admits_only_admins(pool: PgPool) {
     };
 
     assert_eq!(
-        send(router.clone(), req(("cookie", admin.clone())))
+        send_unchecked(router.clone(), req(("cookie", admin.clone())))
             .await
             .status(),
         200
     );
     assert_eq!(
-        send(
+        send_unchecked(
             router.clone(),
             req(("authorization", format!("Bearer {member}")))
         )
@@ -291,13 +293,13 @@ async fn admin_user_extractor_admits_only_admins(pool: PgPool) {
         403
     );
     let anon = Request::get("/admin-only").body(Body::empty()).unwrap();
-    assert_eq!(send(router.clone(), anon).await.status(), 401);
+    assert_eq!(send_unchecked(router.clone(), anon).await.status(), 401);
     // A member route admits both.
     let m = Request::get("/member-only")
         .header("cookie", admin)
         .body(Body::empty())
         .unwrap();
-    assert_eq!(send(router, m).await.status(), 200);
+    assert_eq!(send_unchecked(router, m).await.status(), 200);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

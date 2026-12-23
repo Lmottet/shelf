@@ -22,7 +22,7 @@ fn assert_problem(body: &serde_json::Value, status: u16, code: &str) {
 
 #[tokio::test]
 async fn unknown_route_is_problem_json_with_matching_request_id() {
-    let res = get(app(), "/nope").await;
+    let res = get_unchecked(app(), "/nope").await;
     assert_eq!(res.status(), 404);
     assert_eq!(res.headers()["content-type"], "application/problem+json");
     let header_id = res.headers()["x-request-id"].to_str().unwrap().to_string();
@@ -37,7 +37,7 @@ async fn wrong_method_is_problem_json() {
         .header("origin", "http://localhost:5173")
         .body(Body::empty())
         .unwrap();
-    let res = send(app(), req).await;
+    let res = send_unchecked(app(), req).await;
     assert_eq!(res.status(), 405);
     assert_problem(&json_body(res).await, 405, "method_not_allowed");
 }
@@ -48,7 +48,7 @@ async fn a_sane_incoming_request_id_is_propagated_and_a_hostile_one_replaced() {
         .header("x-request-id", "client-id-42")
         .body(Body::empty())
         .unwrap();
-    let res = send(app(), req).await;
+    let res = send_unchecked(app(), req).await;
     assert_eq!(res.headers()["x-request-id"], "client-id-42");
     assert_eq!(json_body(res).await["request_id"], "client-id-42");
 
@@ -56,13 +56,13 @@ async fn a_sane_incoming_request_id_is_propagated_and_a_hostile_one_replaced() {
         .header("x-request-id", "bad id\twith spaces")
         .body(Body::empty())
         .unwrap();
-    let res = send(app(), req).await;
+    let res = send_unchecked(app(), req).await;
     assert_ne!(res.headers()["x-request-id"], "bad id\twith spaces");
 }
 
 #[tokio::test]
 async fn a_panicking_handler_becomes_the_generic_500() {
-    let res = get(app_with_test_routes(Limits::default()), "/boom").await;
+    let res = get_unchecked(app_with_test_routes(Limits::default()), "/boom").await;
     assert_eq!(res.status(), 500);
     assert_eq!(res.headers()["content-type"], "application/problem+json");
     let text = serde_json::to_string(&json_body(res).await).unwrap();
@@ -75,8 +75,8 @@ async fn a_panicking_handler_becomes_the_generic_500() {
 async fn security_headers_are_on_every_response() {
     for res in [
         get(app(), "/healthz").await,
-        get(app(), "/nope").await,
-        get(app_with_test_routes(Limits::default()), "/boom").await,
+        get_unchecked(app(), "/nope").await,
+        get_unchecked(app_with_test_routes(Limits::default()), "/boom").await,
     ] {
         let h = res.headers();
         assert_eq!(h["x-content-type-options"], "nosniff");
@@ -102,13 +102,13 @@ async fn oversized_bodies_are_rejected_as_problem_json() {
         .header("origin", "http://localhost:5173")
         .body(Body::from(vec![b'a'; 1024]))
         .unwrap();
-    assert_eq!(send(app.clone(), ok).await.status(), 200);
+    assert_eq!(send_unchecked(app.clone(), ok).await.status(), 200);
 
     let big = Request::post("/echo")
         .header("origin", "http://localhost:5173")
         .body(Body::from(vec![b'a'; 1025]))
         .unwrap();
-    let res = send(app, big).await;
+    let res = send_unchecked(app, big).await;
     assert_eq!(res.status(), 413);
     assert_problem(&json_body(res).await, 413, "payload_too_large");
 }
@@ -119,7 +119,7 @@ async fn slow_requests_time_out_as_problem_json() {
         timeout: Duration::from_millis(30),
         ..Limits::default()
     };
-    let res = get(app_with_test_routes(limits), "/slow").await;
+    let res = get_unchecked(app_with_test_routes(limits), "/slow").await;
     assert_eq!(res.status(), 503);
     assert_problem(&json_body(res).await, 503, "timeout");
 }
@@ -132,7 +132,10 @@ async fn concurrency_is_capped() {
     };
     let app = app_with_test_routes(limits);
     let start = Instant::now();
-    let (a, b) = tokio::join!(get(app.clone(), "/slow"), get(app.clone(), "/slow"));
+    let (a, b) = tokio::join!(
+        get_unchecked(app.clone(), "/slow"),
+        get_unchecked(app.clone(), "/slow")
+    );
     assert_eq!(a.status(), 200);
     assert_eq!(b.status(), 200);
     assert!(
@@ -151,7 +154,8 @@ async fn timing_time_spent_queueing_counts_against_the_timeout() {
     // `/slow` takes 150 ms, so the one slot serves about two within 400 ms.
     let app = app_with_test_routes(limits);
     let start = Instant::now();
-    let all = futures_util::future::join_all((0..10).map(|_| get(app.clone(), "/slow"))).await;
+    let all =
+        futures_util::future::join_all((0..10).map(|_| get_unchecked(app.clone(), "/slow"))).await;
     assert!(
         start.elapsed() < Duration::from_millis(1000),
         "queued requests outlived the timeout: {:?}",
@@ -309,10 +313,10 @@ async fn a_global_per_ip_limit_answers_429_but_spares_healthz() {
             .unwrap()
     };
     for _ in 0..3 {
-        let res = send(router.clone(), from("1.1.1.1", "/nope")).await;
+        let res = send_unchecked(router.clone(), from("1.1.1.1", "/nope")).await;
         assert_eq!(res.status(), 404);
     }
-    let res = send(router.clone(), from("1.1.1.1", "/nope")).await;
+    let res = send_unchecked(router.clone(), from("1.1.1.1", "/nope")).await;
     assert_eq!(res.status(), 429);
     assert!(res.headers().contains_key("retry-after"));
     assert_eq!(res.headers()["content-type"], "application/problem+json");
@@ -321,7 +325,7 @@ async fn a_global_per_ip_limit_answers_429_but_spares_healthz() {
         let res = send(router.clone(), from("1.1.1.1", "/healthz")).await;
         assert_eq!(res.status(), 200);
     }
-    let res = send(router.clone(), from("2.2.2.2", "/nope")).await;
+    let res = send_unchecked(router.clone(), from("2.2.2.2", "/nope")).await;
     assert_eq!(res.status(), 404);
 }
 

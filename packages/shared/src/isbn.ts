@@ -1,4 +1,4 @@
-// Mirrors apps/api/src/editions.rs, so the apps refuse what the API would refuse before calling it.
+// Mirrors apps/api/src/isbn.rs (rule-examples.json holds both to the same examples), so the apps refuse what the API would refuse before calling it.
 
 const isbn13Pattern = /^97[89]\d{10}$/;
 const isbn10Pattern = /^\d{9}[\dXx]$/;
