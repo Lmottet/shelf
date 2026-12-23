@@ -180,6 +180,8 @@ pub(crate) fn routes() -> Routes {
             blog::admin::update,
             blog::admin::delete
         ))
+        .routes(routes!(blog::images::sign))
+        .routes(routes!(blog::images::confirm))
         .routes(routes!(blog::lifecycle::publish))
         .routes(routes!(blog::lifecycle::unpublish))
         .routes(routes!(series::delete))

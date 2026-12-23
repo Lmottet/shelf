@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Language } from './language';
+import type { Poster } from './poster';
 
 /**
  * A published Blog Post as the list shows it.
@@ -15,6 +16,7 @@ export interface BlogPostSummary {
   /** What an Admin wrote, or else the start of the body as plain text. */
   excerpt: string;
   language: Language;
+  poster?: Poster | null;
   /** The first publication. */
   published_at: string;
   /**

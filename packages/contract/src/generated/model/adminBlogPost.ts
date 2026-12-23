@@ -4,8 +4,10 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { BlogImage } from './blogImage';
 import type { BlogPostStatus } from './blogPostStatus';
 import type { Language } from './language';
+import type { Poster } from './poster';
 
 /**
  * A Blog Post as Admins see it, drafts included.
@@ -24,12 +26,20 @@ export interface AdminBlogPost {
      */
   excerpt?: string | null;
   id: string;
+  /** Every image uploaded to the Post. */
+  images: BlogImage[];
   language: Language;
   /**
      * The summary the list shows: `excerpt`, or else the start of the body
      * as plain text.
      */
   list_excerpt: string;
+  poster?: Poster | null;
+  /**
+     * The image the Poster is.
+     * @nullable
+     */
+  poster_image_id?: string | null;
   /**
      * The first publication.
      * @nullable

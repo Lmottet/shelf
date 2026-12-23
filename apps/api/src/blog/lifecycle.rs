@@ -72,7 +72,7 @@ pub(crate) async fn publish(
     }
     // Before the view asks the pool for another connection.
     tx.commit().await?;
-    Ok(Json(view::one(&state.db, id).await?))
+    Ok(Json(view::one(&state, id).await?))
 }
 
 /// Unpublish a Blog Post.
@@ -102,5 +102,5 @@ pub(crate) async fn unpublish(
     .execute(&state.db)
     .await?;
     // No row: the view answers 404.
-    Ok(Json(view::one(&state.db, id).await?))
+    Ok(Json(view::one(&state, id).await?))
 }

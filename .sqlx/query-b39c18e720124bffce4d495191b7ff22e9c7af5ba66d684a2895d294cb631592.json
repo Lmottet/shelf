@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT title, slug, excerpt, body, language AS \"language: Language\", rating,\n                  published_at\n           FROM blog_posts WHERE id = $1 FOR UPDATE",
+  "query": "SELECT title, slug, excerpt, body, language AS \"language: Language\", rating,\n                  published_at, poster_image_id, poster_alt\n           FROM blog_posts WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,28 @@
             "name": "published_at"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "poster_image_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "poster_image_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "poster_alt",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "poster_alt"
+          }
+        }
       }
     ],
     "parameters": {
@@ -93,8 +115,10 @@
       false,
       false,
       true,
+      true,
+      true,
       true
     ]
   },
-  "hash": "deb2a6046fea6efa074572617114193bcde8a0ca8585ff901c6c22c3c929ca3b"
+  "hash": "b39c18e720124bffce4d495191b7ff22e9c7af5ba66d684a2895d294cb631592"
 }

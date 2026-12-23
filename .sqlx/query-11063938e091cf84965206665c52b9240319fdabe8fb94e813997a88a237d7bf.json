@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id, p.status AS \"status: BlogPostStatus\", p.slug, p.title, p.excerpt,\n                  p.list_excerpt, p.body, p.language AS \"language: Language\", p.rating,\n                  u.display_name::text AS author_name, p.published_at, p.edited_at\n           FROM blog_posts p JOIN users u ON u.id = p.author_id\n           WHERE $1::uuid IS NULL OR p.id = $1\n           ORDER BY p.edited_at DESC, p.id DESC",
+  "query": "SELECT p.id, p.title, p.slug, p.list_excerpt, p.language AS \"language: Language\",\n                  u.display_name::text AS \"author_name!\", p.published_at AS \"published_at!\",\n                  p.edited_at, p.rating,\n                  CASE WHEN $2::text IS NOT NULL THEN p.body END AS body,\n                  i.object_key AS \"poster_key?\", p.poster_alt\n           FROM blog_posts p JOIN users u ON u.id = p.author_id\n           LEFT JOIN blog_images i ON i.id = p.poster_image_id\n           WHERE p.status = $1\n             AND ($2::text IS NULL OR p.slug = $2)\n             AND ($3::text IS NULL OR p.language = $3)\n             AND ($4::timestamptz IS NULL OR (p.published_at, p.id) < ($4, $5::uuid))\n           ORDER BY p.published_at DESC, p.id DESC\n           LIMIT $6",
   "describe": {
     "columns": [
       {
@@ -16,12 +16,12 @@
       },
       {
         "ordinal": 1,
-        "name": "status: BlogPostStatus",
+        "name": "title",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "blog_posts",
-            "name": "status"
+            "name": "title"
           }
         }
       },
@@ -38,28 +38,6 @@
       },
       {
         "ordinal": 3,
-        "name": "title",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "blog_posts",
-            "name": "title"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
-        "name": "excerpt",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "blog_posts",
-            "name": "excerpt"
-          }
-        }
-      },
-      {
-        "ordinal": 5,
         "name": "list_excerpt",
         "type_info": "Text",
         "origin": {
@@ -70,24 +48,41 @@
         }
       },
       {
-        "ordinal": 6,
-        "name": "body",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "blog_posts",
-            "name": "body"
-          }
-        }
-      },
-      {
-        "ordinal": 7,
+        "ordinal": 4,
         "name": "language: Language",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "blog_posts",
             "name": "language"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "author_name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "published_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "published_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "edited_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "edited_at"
           }
         }
       },
@@ -104,36 +99,41 @@
       },
       {
         "ordinal": 9,
-        "name": "author_name",
+        "name": "body",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
         "ordinal": 10,
-        "name": "published_at",
-        "type_info": "Timestamptz",
+        "name": "poster_key?",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "blog_posts",
-            "name": "published_at"
+            "table": "blog_images",
+            "name": "object_key"
           }
         }
       },
       {
         "ordinal": 11,
-        "name": "edited_at",
-        "type_info": "Timestamptz",
+        "name": "poster_alt",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "blog_posts",
-            "name": "edited_at"
+            "name": "poster_alt"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
       ]
     },
     "nullable": [
@@ -141,15 +141,15 @@
       false,
       false,
       false,
+      false,
+      null,
       true,
-      false,
-      false,
       false,
       true,
       null,
-      true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "20c9d852aa44738d7a8f932442b00515e935b9e9b9e950750fefd6845c355de3"
+  "hash": "11063938e091cf84965206665c52b9240319fdabe8fb94e813997a88a237d7bf"
 }

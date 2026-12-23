@@ -1,5 +1,6 @@
 //! Blog Posts, written by Admins.
 
+mod images;
 mod lifecycle;
 mod posts;
 mod public;

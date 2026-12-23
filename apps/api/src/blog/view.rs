@@ -1,13 +1,15 @@
 //! The Admin's view of a Post.
 
 use serde::Serialize;
-use sqlx::PgPool;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{BlogPostStatus, Language};
-use crate::{error::ApiError, ids::BlogPostId};
+use super::{
+    BlogPostStatus, Language,
+    images::{self, BlogImage, Poster},
+};
+use crate::{error::ApiError, ids::BlogPostId, state::AppState};
 
 /// A Blog Post as Admins see it, drafts included.
 #[derive(Serialize, ToSchema)]
@@ -37,6 +39,12 @@ pub(crate) struct AdminBlogPost {
     /// The last edit, when it came after the first publication.
     #[serde(with = "time::serde::rfc3339::option")]
     updated_at: Option<OffsetDateTime>,
+    /// The image the Poster is.
+    poster_image_id: Option<Uuid>,
+    /// Null without one, and when the server has no image storage.
+    poster: Option<Poster>,
+    /// Every image uploaded to the Post.
+    images: Vec<BlogImage>,
 }
 
 /// The last edit, when it came after the first publication.
@@ -50,18 +58,23 @@ pub(super) fn updated_at(
 }
 
 /// Every Post, or the one with this id, most recently edited first.
-async fn load(db: &PgPool, id: Option<BlogPostId>) -> Result<Vec<AdminBlogPost>, ApiError> {
+async fn load(state: &AppState, id: Option<BlogPostId>) -> Result<Vec<AdminBlogPost>, ApiError> {
+    let storage = state.storage.as_deref();
     let rows = sqlx::query!(
         r#"SELECT p.id, p.status AS "status: BlogPostStatus", p.slug, p.title, p.excerpt,
                   p.list_excerpt, p.body, p.language AS "language: Language", p.rating,
-                  u.display_name::text AS author_name, p.published_at, p.edited_at
+                  u.display_name::text AS author_name, p.published_at, p.edited_at,
+                  p.poster_image_id, p.poster_alt, i.object_key AS "poster_key?"
            FROM blog_posts p JOIN users u ON u.id = p.author_id
+           LEFT JOIN blog_images i ON i.id = p.poster_image_id
            WHERE $1::uuid IS NULL OR p.id = $1
            ORDER BY p.edited_at DESC, p.id DESC"#,
         id.map(BlogPostId::get),
     )
-    .fetch_all(db)
+    .fetch_all(&state.db)
     .await?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let mut images = images::of_posts(&state.db, storage, &ids).await?;
     Ok(rows
         .into_iter()
         .map(|r| AdminBlogPost {
@@ -78,14 +91,17 @@ async fn load(db: &PgPool, id: Option<BlogPostId>) -> Result<Vec<AdminBlogPost>,
             author_name: r.author_name,
             published_at: r.published_at,
             updated_at: updated_at(r.published_at, r.edited_at),
+            poster_image_id: r.poster_image_id,
+            poster: images::poster(storage, r.poster_key, r.poster_alt),
+            images: images.remove(&r.id).unwrap_or_default(),
         })
         .collect())
 }
 
-pub(super) async fn all(db: &PgPool) -> Result<Vec<AdminBlogPost>, ApiError> {
-    load(db, None).await
+pub(super) async fn all(state: &AppState) -> Result<Vec<AdminBlogPost>, ApiError> {
+    load(state, None).await
 }
 
-pub(super) async fn one(db: &PgPool, id: BlogPostId) -> Result<AdminBlogPost, ApiError> {
-    load(db, Some(id)).await?.pop().ok_or(ApiError::NotFound)
+pub(super) async fn one(state: &AppState, id: BlogPostId) -> Result<AdminBlogPost, ApiError> {
+    load(state, Some(id)).await?.pop().ok_or(ApiError::NotFound)
 }

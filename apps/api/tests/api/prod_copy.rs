@@ -23,6 +23,7 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("blog_posts", "excerpt"),
     ("blog_posts", "list_excerpt"),
     ("blog_posts", "body"),
+    ("blog_posts", "poster_alt"),
 ];
 
 /// Kept as it is in production, with why that is safe.
@@ -64,6 +65,8 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("tag_suggestions", "status", "fixed values"),
     ("blog_posts", "status", "fixed values"),
     ("blog_posts", "language", "fixed values"),
+    ("blog_images", "object_key", "made from two ids"),
+    ("blog_images", "content_type", "fixed values"),
     ("_sqlx_migrations", "description", "migration file names"),
 ];
 
@@ -151,7 +154,14 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
             edited_at, created_at)
          VALUES ('00000000-0000-7000-8000-000000000008',
                  '00000000-0000-7000-8000-000000000002', 'draft', 'REAL title', 'real-slug',
-                 'REAL excerpt', 'REAL excerpt', 'REAL body', 'fr', now(), now());",
+                 'REAL excerpt', 'REAL excerpt', 'REAL body', 'fr', now(), now());
+         INSERT INTO blog_images
+           (id, post_id, object_key, content_type, declared_bytes, confirmed_at, created_at)
+         VALUES ('00000000-0000-7000-8000-000000000009',
+                 '00000000-0000-7000-8000-000000000008', 'blog/p/i.png', 'image/png', 1,
+                 now(), now());
+         UPDATE blog_posts
+         SET poster_image_id = '00000000-0000-7000-8000-000000000009', poster_alt = 'REAL alt';",
     )
     .execute(&pool)
     .await
