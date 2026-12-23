@@ -174,3 +174,155 @@ async fn the_migration_turns_author_strings_into_shared_authors(pool: PgPool) {
         ["VICTOR HÜGO", "christelle  dabos", "Victor Hugo"]
     );
 }
+
+// ---- GET /authors ------------------------------------------------------------
+
+/// The names suggested for `q`, percent-encoded as a client sends it.
+async fn suggested(u: &Users, q: &str) -> Value {
+    let q: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
+    let (status, found) = api(
+        &u.app,
+        "GET",
+        &format!("/authors?q={q}"),
+        Some(&u.bob),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{found}");
+    found
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["name"].clone())
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn typing_a_name_suggests_authors_prefix_matches_first(pool: PgPool) {
+    let u = users(pool).await;
+    let ed = manual(&u, &["Zoé Martin", "Anne Zoe", "Émile Zola", "Victor Hugo"]).await;
+
+    let zo = json!(["Zoé Martin", "Anne Zoe", "Émile Zola"]);
+    assert_eq!(suggested(&u, "zo").await, zo);
+    assert_eq!(suggested(&u, "  ZÓ ").await, zo);
+    assert_eq!(suggested(&u, "emile  zo").await, json!(["Émile Zola"]));
+    assert_eq!(suggested(&u, "nobody").await, json!([]));
+    // Not patterns: they match themselves only.
+    assert_eq!(suggested(&u, "%").await, json!([]));
+    assert_eq!(suggested(&u, "_").await, json!([]));
+
+    // Another User's manual Edition shows nothing but the name they share.
+    let (_, found) = api(&u.app, "GET", "/authors?q=hugo", Some(&u.bob), None).await;
+    assert_eq!(found, json!([ed["authors"][3]]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn at_most_twenty_authors_are_suggested(pool: PgPool) {
+    let u = users(pool).await;
+    let names: Vec<String> = (0..21).map(|n| format!("Writer {n:02}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    manual(&u, &names).await;
+    assert_eq!(suggested(&u, "writer").await, json!(names[..20]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_blank_query_is_refused_and_signing_in_is_required(pool: PgPool) {
+    let u = users(pool).await;
+    for q in ["", "%20%09%C2%A0"] {
+        let path = format!("/authors?q={q}");
+        let (status, body) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+        assert_eq!(
+            (status, &body["code"]),
+            (422, &json!("validation")),
+            "{body}"
+        );
+    }
+    let (status, _) = api(&u.app, "GET", "/authors", Some(&u.ann), None).await;
+    assert_eq!(status, 400);
+    let (status, _) = api(&u.app, "GET", "/authors?q=a", None, None).await;
+    assert_eq!(status, 401);
+}
+
+// ---- GET /authors/{id} -------------------------------------------------------
+
+/// A manual Edition by "Kept Writer".
+async fn by_kept_writer(u: &Users, bearer: &str, title: &str, year: Option<i32>) -> Value {
+    let body = json!({ "title": title, "format": "ebook", "publication_year": year,
+        "authors": ["Kept Writer"], "isbn13": "9780306406157" });
+    let (status, ed) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
+    assert_eq!(status, 201, "{ed}");
+    ed
+}
+
+/// A shared Edition by "Kept Writer".
+async fn shared_by_kept_writer(u: &Users, isbn13: &str, title: &str, year: i32) -> Value {
+    let id = shared_edition(&u.pool, isbn13, title).await;
+    let body = json!({ "authors": ["Kept Writer"], "publication_year": year });
+    let path = format!("/editions/{id}");
+    let (status, ed) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{ed}");
+    ed
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_author_page_lists_shared_and_own_manual_editions_by_year_then_title(pool: PgPool) {
+    let u = users(pool).await;
+    let undated = by_kept_writer(&u, &u.ann, "Aardvark", None).await;
+    let late = shared_by_kept_writer(&u, "9780140328721", "A", 2001).await;
+    let second = shared_by_kept_writer(&u, "9782070360024", "zebra", 1990).await;
+    let first = by_kept_writer(&u, &u.ann, "Étude", Some(1990)).await;
+    let bobs = by_kept_writer(&u, &u.bob, "Hidden", Some(1980)).await;
+    let author = &first["authors"][0];
+    let path = format!("/authors/{}", id_of(author));
+    let page = async |bearer: &str| {
+        let (status, page) = api(&u.app, "GET", &path, Some(bearer), None).await;
+        assert_eq!(status, 200, "{page}");
+        page
+    };
+
+    let anns = page(&u.ann).await;
+    assert_eq!(
+        anns,
+        json!({
+            "id": author["id"], "name": "Kept Writer",
+            "ol_author_id": null, "wikidata_id": null,
+            "editions": [first, second, late, undated],
+        })
+    );
+    assert_eq!(page(&u.bob).await["editions"], json!([bobs, second, late]));
+    assert_eq!(page(&u.admin).await["editions"], json!([second, late]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_author_page_shows_the_ids_shelf_knows(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO authors (id, name, ol_author_id, wikidata_id, created_at, updated_at)
+         VALUES ($1, 'Lonely Writer', 'OL23919A', 'Q34660', now(), now())",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let path = format!("/authors/{id}");
+    let (status, page) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(status, 200, "{page}");
+    assert_eq!(page["ol_author_id"], "OL23919A");
+    assert_eq!(page["wikidata_id"], "Q34660");
+    assert_eq!(page["editions"], json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_unknown_author_is_not_found_and_signing_in_is_required(pool: PgPool) {
+    let u = users(pool).await;
+    let path = format!("/authors/{}", Uuid::now_v7());
+    let (status, body) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(
+        (status, &body["code"]),
+        (404, &json!("not_found")),
+        "{body}"
+    );
+    let (status, _) = api(&u.app, "GET", &path, None, None).await;
+    assert_eq!(status, 401);
+}

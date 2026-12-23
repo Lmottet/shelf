@@ -7,6 +7,7 @@
 
 export * from './acceptSuggestion';
 export * from './addItem';
+export * from './authorPage';
 export * from './authorRef';
 export * from './candidateView';
 export * from './confirmRequest';
@@ -39,6 +40,7 @@ export * from './problemCode';
 export * from './reading';
 export * from './readingStatus';
 export * from './role';
+export * from './searchAuthorsParams';
 export * from './series';
 export * from './seriesMembership';
 export * from './seriesPlace';
