@@ -231,6 +231,10 @@ pub(crate) fn problem_for_status(status: StatusCode) -> Response {
     problem_response(status, code, title, detail)
 }
 
+fn conflict(code: ProblemCode, detail: &str) -> Response {
+    problem_response(StatusCode::CONFLICT, code, "Conflict", detail)
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match &self {
@@ -261,27 +265,15 @@ impl IntoResponse for ApiError {
                 "You are not allowed to do this.",
             ),
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
-            ApiError::Conflict(d) => {
-                problem_response(StatusCode::CONFLICT, ProblemCode::Conflict, "Conflict", d)
-            }
-            ApiError::AlreadyDecided(d) => problem_response(
-                StatusCode::CONFLICT,
-                ProblemCode::AlreadyDecided,
-                "Conflict",
-                d,
-            ),
-            ApiError::AuthorListed => problem_response(
-                StatusCode::CONFLICT,
+            ApiError::Conflict(d) => conflict(ProblemCode::Conflict, d),
+            ApiError::AlreadyDecided(d) => conflict(ProblemCode::AlreadyDecided, d),
+            ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
-                "Conflict",
                 "An Edition still lists this Author.",
             ),
-            ApiError::UserHasBlogPosts => problem_response(
-                StatusCode::CONFLICT,
-                ProblemCode::UserHasBlogPosts,
-                "Conflict",
-                "This User wrote Blog Posts.",
-            ),
+            ApiError::UserHasBlogPosts => {
+                conflict(ProblemCode::UserHasBlogPosts, "This User wrote Blog Posts.")
+            }
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
             }
