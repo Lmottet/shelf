@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { SessionKind } from './sessionKind';
 
 export interface SessionInfo {
   created_at: string;
@@ -11,6 +12,6 @@ export interface SessionInfo {
   current: boolean;
   id: string;
   /** `web` (cookie) or `mobile` (bearer token). */
-  kind: string;
+  kind: SessionKind;
   last_used_at: string;
 }

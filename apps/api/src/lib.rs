@@ -20,6 +20,7 @@ pub mod openapi;
 pub mod ratelimit;
 pub(crate) mod readings;
 pub mod router;
+pub mod shutdown;
 pub mod state;
 pub(crate) mod tags;
 pub mod users;

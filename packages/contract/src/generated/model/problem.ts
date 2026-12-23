@@ -4,13 +4,14 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProblemCode } from './problemCode';
 
 /**
  * RFC 9457 problem+json body returned for every error.
  */
 export interface Problem {
   /** Stable machine-readable error code. */
-  code: string;
+  code: ProblemCode;
   detail: string;
   /** Matches the `x-request-id` response header. */
   request_id: string;

@@ -7,6 +7,7 @@ use shelf_api::{
     config::{Config, LogFormat},
     db,
     router::build_router,
+    shutdown,
     state::AppState,
 };
 use tokio::{net::TcpListener, signal};
@@ -23,7 +24,7 @@ async fn main() -> anyhow::Result<()> {
     init_tracing(config.log_format);
 
     let db = db::connect_lazy(config.database_url.expose_secret())?;
-    let state = AppState::new(std::sync::Arc::new(config), db, Clock::real());
+    let state = AppState::new(std::sync::Arc::new(config), db.clone(), Clock::real());
     let git_sha = state.sha.clone();
     let port = state.config.port;
     let app = build_router(state);
@@ -33,13 +34,8 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("cannot bind {addr}"))?;
     tracing::info!(%addr, sha = %git_sha, "listening");
 
-    axum::serve(
-        listener,
-        app.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(shutdown_signal())
-    .await?;
-    Ok(())
+    // An error here is a non-zero exit.
+    shutdown::serve(listener, app, db, shutdown_signal(), SHUTDOWN_GRACE).await
 }
 
 fn init_tracing(format: LogFormat) {
@@ -52,8 +48,7 @@ fn init_tracing(format: LogFormat) {
     }
 }
 
-/// Resolves on SIGTERM/Ctrl-C and arms a hard exit so a stuck connection
-/// cannot hold the process past the grace period.
+/// Resolves on SIGTERM/Ctrl-C.
 async fn shutdown_signal() {
     #[cfg(unix)]
     {
@@ -76,11 +71,4 @@ async fn shutdown_signal() {
     {
         signal::ctrl_c().await.expect("install Ctrl-C handler");
     }
-
-    tracing::info!("shutdown signal received, draining");
-    tokio::spawn(async {
-        tokio::time::sleep(SHUTDOWN_GRACE).await;
-        tracing::warn!("grace period over, exiting");
-        std::process::exit(0);
-    });
 }

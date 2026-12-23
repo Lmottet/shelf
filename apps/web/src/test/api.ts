@@ -22,7 +22,7 @@ export function aMe(overrides: Partial<Me> = {}): Me {
 }
 
 /** A Problem body as the API sends it. */
-export function aProblem(status: number, code: string, overrides: Partial<Problem> = {}): Problem {
+export function aProblem(status: number, code: Problem['code'], overrides: Partial<Problem> = {}): Problem {
   return { type: `urn:shelf:problem:${code}`, status, code, title: code, detail: `${code} (test)`, request_id: 'req-test', ...overrides };
 }
 

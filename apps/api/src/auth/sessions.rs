@@ -27,8 +27,10 @@ const ABSOLUTE: Duration = Duration::days(180);
 /// Recording every use would turn every read into a database write.
 const RECORD_USE_EVERY: Duration = Duration::hours(1);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, ToSchema)]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
+#[schema(as = SessionKind)]
 pub enum Kind {
     Web,
     Mobile,
@@ -149,7 +151,7 @@ pub(crate) async fn logout(
 pub(crate) struct SessionInfo {
     id: Uuid,
     /// `web` (cookie) or `mobile` (bearer token).
-    kind: String,
+    kind: Kind,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
@@ -175,9 +177,9 @@ pub(crate) async fn list_sessions(
 ) -> Result<Json<Vec<SessionInfo>>, ApiError> {
     let now = state.clock.now();
     let rows = sqlx::query!(
-        "SELECT id, kind, created_at, last_used_at FROM sessions
+        r#"SELECT id, kind AS "kind: Kind", created_at, last_used_at FROM sessions
          WHERE user_id = $1 AND last_used_at > $2 AND created_at > $3
-         ORDER BY created_at DESC, id DESC",
+         ORDER BY created_at DESC, id DESC"#,
         user.id.get(),
         now - IDLE,
         now - ABSOLUTE,

@@ -6,6 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use std::fmt;
 use utoipa::ToSchema;
 
 tokio::task_local! {
@@ -19,6 +20,40 @@ fn current_request_id() -> String {
         .unwrap_or_else(|_| "unknown".to_string())
 }
 
+/// How long a client is asked to wait when no database connection was free.
+const POOL_RETRY_AFTER_SECS: u64 = 5;
+
+/// Every `code` a Problem can carry. The contract publishes this list; clients
+/// keep accepting codes they do not know, since older apps outlive it.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ProblemCode {
+    Validation,
+    BadRequest,
+    MalformedJson,
+    UnsupportedMediaType,
+    PayloadTooLarge,
+    Unauthenticated,
+    Forbidden,
+    NotFound,
+    MethodNotAllowed,
+    /// The request took too long.
+    Timeout,
+    /// No database connection was free; see `Retry-After`.
+    Unavailable,
+    Conflict,
+    RateLimited,
+    Upstream,
+    Internal,
+}
+
+/// The wire string, the same one serde writes.
+impl fmt::Display for ProblemCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(f)
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
     #[error("validation failed: {0}")]
@@ -27,7 +62,7 @@ pub enum ApiError {
     #[error("unreadable request: {detail}")]
     Unreadable {
         status: StatusCode,
-        code: &'static str,
+        code: ProblemCode,
         detail: String,
     },
     #[error("authentication required")]
@@ -41,20 +76,27 @@ pub enum ApiError {
     Conflict(String),
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
+    /// No database connection became free in time: worth retrying.
+    #[error("no database connection was free")]
+    Unavailable,
     #[error("upstream failure: {0}")]
     Upstream(String),
     /// The whole chain of causes is logged; the client only ever sees a
     /// generic body.
     #[error("internal error: {0:#}")]
-    Internal(anyhow::Error),
+    Internal(#[from] anyhow::Error),
 }
 
-/// A failed query is a bug in our SQL or an outage: a 500. A constraint a
+/// A failed query is a bug in our SQL or an outage: a 500, unless the pool
+/// had no connection to give, which is a 503. A constraint a
 /// User can run into is mapped where the statement is written, with
 /// [`taken`].
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> Self {
-        ApiError::Internal(anyhow::Error::new(e).context("database"))
+        match e {
+            sqlx::Error::PoolTimedOut => ApiError::Unavailable,
+            e => anyhow::Error::new(e).context("database").into(),
+        }
     }
 }
 
@@ -84,14 +126,14 @@ pub(crate) struct Problem {
     status: u16,
     detail: String,
     /// Stable machine-readable error code.
-    code: String,
+    code: ProblemCode,
     /// Matches the `x-request-id` response header.
     request_id: String,
 }
 
 pub(crate) fn problem_response(
     status: StatusCode,
-    code: &str,
+    code: ProblemCode,
     title: &str,
     detail: &str,
 ) -> Response {
@@ -100,7 +142,7 @@ pub(crate) fn problem_response(
         title: title.to_string(),
         status: status.as_u16(),
         detail: detail.to_string(),
-        code: code.to_string(),
+        code,
         request_id: current_request_id(),
     };
     let mut res = (status, Json(body)).into_response();
@@ -115,16 +157,28 @@ pub(crate) fn problem_response(
 /// (router 404/405, body-limit 413, timeout 503, ...).
 pub(crate) fn problem_for_status(status: StatusCode) -> Response {
     let (code, detail) = match status {
-        StatusCode::NOT_FOUND => ("not_found", "The requested resource was not found."),
+        StatusCode::NOT_FOUND => (
+            ProblemCode::NotFound,
+            "The requested resource was not found.",
+        ),
         StatusCode::METHOD_NOT_ALLOWED => (
-            "method_not_allowed",
+            ProblemCode::MethodNotAllowed,
             "This method is not allowed for the resource.",
         ),
-        StatusCode::SERVICE_UNAVAILABLE => ("timeout", "The request took too long to complete."),
-        StatusCode::PAYLOAD_TOO_LARGE => ("payload_too_large", "The request body is too large."),
-        StatusCode::TOO_MANY_REQUESTS => ("rate_limited", "Too many requests."),
-        s if s.is_server_error() => ("internal", "An internal error occurred."),
-        _ => ("bad_request", "The request could not be processed."),
+        StatusCode::SERVICE_UNAVAILABLE => (
+            ProblemCode::Timeout,
+            "The request took too long to complete.",
+        ),
+        StatusCode::PAYLOAD_TOO_LARGE => (
+            ProblemCode::PayloadTooLarge,
+            "The request body is too large.",
+        ),
+        StatusCode::TOO_MANY_REQUESTS => (ProblemCode::RateLimited, "Too many requests."),
+        s if s.is_server_error() => (ProblemCode::Internal, "An internal error occurred."),
+        _ => (
+            ProblemCode::BadRequest,
+            "The request could not be processed.",
+        ),
     };
     let title = status.canonical_reason().unwrap_or("Error");
     problem_response(status, code, title, detail)
@@ -135,7 +189,7 @@ impl IntoResponse for ApiError {
         match &self {
             ApiError::Validation(d) => problem_response(
                 StatusCode::UNPROCESSABLE_ENTITY,
-                "validation",
+                ProblemCode::Validation,
                 "Validation failed",
                 d,
             ),
@@ -145,23 +199,23 @@ impl IntoResponse for ApiError {
                 detail,
             } => {
                 let title = status.canonical_reason().unwrap_or("Error");
-                problem_response(*status, code, title, detail)
+                problem_response(*status, *code, title, detail)
             }
             ApiError::Unauthenticated => problem_response(
                 StatusCode::UNAUTHORIZED,
-                "unauthenticated",
+                ProblemCode::Unauthenticated,
                 "Unauthenticated",
                 "Authentication is required.",
             ),
             ApiError::Forbidden => problem_response(
                 StatusCode::FORBIDDEN,
-                "forbidden",
+                ProblemCode::Forbidden,
                 "Forbidden",
                 "You are not allowed to do this.",
             ),
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
             ApiError::Conflict(d) => {
-                problem_response(StatusCode::CONFLICT, "conflict", "Conflict", d)
+                problem_response(StatusCode::CONFLICT, ProblemCode::Conflict, "Conflict", d)
             }
             ApiError::RateLimited { retry_after_secs } => {
                 let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);
@@ -169,11 +223,25 @@ impl IntoResponse for ApiError {
                     .insert(header::RETRY_AFTER, HeaderValue::from(*retry_after_secs));
                 res
             }
+            ApiError::Unavailable => {
+                tracing::error!(error = %self, "database pool exhausted or unreachable");
+                let mut res = problem_response(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    ProblemCode::Unavailable,
+                    "Service Unavailable",
+                    "The service is temporarily unavailable.",
+                );
+                res.headers_mut().insert(
+                    header::RETRY_AFTER,
+                    HeaderValue::from(POOL_RETRY_AFTER_SECS),
+                );
+                res
+            }
             ApiError::Upstream(_) => {
                 tracing::error!(error = %self, "upstream failure");
                 problem_response(
                     StatusCode::BAD_GATEWAY,
-                    "upstream",
+                    ProblemCode::Upstream,
                     "Bad Gateway",
                     "An upstream service failed.",
                 )

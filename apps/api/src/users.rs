@@ -113,8 +113,10 @@ pub(crate) async fn me(
            FROM users WHERE id = $1"#,
         user.id.get()
     )
-    .fetch_one(&state.db)
-    .await?;
+    .fetch_optional(&state.db)
+    .await?
+    // Deleted since authentication: their Session went with them.
+    .ok_or(ApiError::Unauthenticated)?;
     Ok(Json(Me {
         id: user.id.get(),
         email: row.email,
@@ -191,5 +193,45 @@ mod debug_tests {
         for secret in ["ada@", "sub-12345", "Ada"] {
             assert!(!printed.contains(secret), "{printed}");
         }
+    }
+}
+
+#[cfg(test)]
+mod me_tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::{clock::Clock, config::Config, db};
+
+    /// Authentication and the handler are two reads, so the User can go in
+    /// between. Over HTTP their Session goes too, and authentication refuses
+    /// first: the handler has to be called directly.
+    #[sqlx::test(migrator = "db::MIGRATOR")]
+    async fn a_user_deleted_mid_request_is_unauthenticated(pool: PgPool) {
+        // Only what has no default.
+        let config = Config::from_lookup(&|name| {
+            let value = match name {
+                "DATABASE_URL" => "postgres://unused@localhost/unused",
+                "PUBLIC_API_URL" | "WEB_ORIGIN" => "http://localhost",
+                "ADMIN_EMAILS" | "OPEN_LIBRARY_CONTACT_EMAIL" => "admin@example.com",
+                "GOOGLE_CLIENT_ID"
+                | "GOOGLE_CLIENT_SECRET"
+                | "GOOGLE_MOBILE_AUD"
+                | "GOOGLE_BOOKS_API_KEY" => "unused",
+                _ => return None,
+            };
+            Some(value.to_string())
+        })
+        .unwrap();
+        let state = AppState::new(Arc::new(config), pool, Clock::real());
+        let gone = AuthUser {
+            id: UserId::new(),
+            role: Role::Member,
+            session_id: Uuid::now_v7(),
+        };
+
+        let refused = me(gone, State(state)).await;
+
+        assert!(matches!(refused, Err(ApiError::Unauthenticated)));
     }
 }

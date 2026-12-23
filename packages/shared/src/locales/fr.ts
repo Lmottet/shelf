@@ -34,6 +34,7 @@ export const fr = {
     not_found: 'Introuvable.',
     method_not_allowed: 'Cette action n’est pas possible.',
     timeout: 'Le serveur a mis trop de temps à répondre. Réessayez.',
+    unavailable: 'Le service est momentanément indisponible. Réessayez dans un instant.',
     conflict: 'Cet élément existe déjà.',
     rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
     upstream: 'Un service externe est indisponible. Réessayez plus tard.',

@@ -339,3 +339,27 @@ async fn the_app_is_built_with_the_production_rate_limiters() {
         unused(&RateLimiter::auth_default())
     );
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_exhausted_pool_answers_503_with_retry_after(pool: sqlx::PgPool) {
+    let mut app = TestApp::new(pool.clone()).await;
+    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
+
+    let small = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(1))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .unwrap();
+    app.state.db = small.clone();
+    app.router = shelf_api::router::build_router(app.state.clone());
+    let held = small.acquire().await.unwrap();
+
+    let res = api_raw(&app, "GET", "/me", Some(&ann), None).await;
+
+    assert_eq!(res.status(), 503);
+    assert_eq!(res.headers()["retry-after"], "5");
+    assert_problem(&json_body(res).await, 503, "unavailable");
+    drop(held);
+    small.close().await;
+}

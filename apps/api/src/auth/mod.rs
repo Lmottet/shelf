@@ -81,9 +81,7 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
     )]
     async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
         let user = parts.extensions.get::<AuthUser>().cloned();
-        user.ok_or_else(|| {
-            ApiError::Internal(anyhow::anyhow!("AuthUser taken on a route open to anyone"))
-        })
+        user.ok_or_else(|| anyhow::anyhow!("AuthUser taken on a route open to anyone").into())
     }
 }
 
@@ -100,9 +98,10 @@ impl<S: Send + Sync> FromRequestParts<S> for AdminUser {
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let user = AuthUser::from_request_parts(parts, state).await?;
         if !crate::access::declared_admin(&parts.extensions) {
-            return Err(ApiError::Internal(anyhow::anyhow!(
+            return Err(anyhow::anyhow!(
                 "AdminUser taken on a route not registered under Policy::ADMIN"
-            )));
+            )
+            .into());
         }
         Ok(AdminUser(user))
     }

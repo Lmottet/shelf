@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, kind, created_at, last_used_at FROM sessions\n         WHERE user_id = $1 AND last_used_at > $2 AND created_at > $3\n         ORDER BY created_at DESC, id DESC",
+  "query": "SELECT id, kind AS \"kind: Kind\", created_at, last_used_at FROM sessions\n         WHERE user_id = $1 AND last_used_at > $2 AND created_at > $3\n         ORDER BY created_at DESC, id DESC",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "kind",
+        "name": "kind: Kind",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -62,5 +62,5 @@
       false
     ]
   },
-  "hash": "2bab20e42f63a85201d19866018114608fb957ac4bfbb06fd43fcf738bafa598"
+  "hash": "56b915243fe2dd041ed361294ef4a22449f89421b39712d7cfead58d0cb67123"
 }

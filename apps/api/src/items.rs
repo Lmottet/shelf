@@ -96,7 +96,7 @@ async fn assemble<R, T>(
         .map(|r| {
             let (item, edition) = ids(&r);
             let edition = editions.remove(&edition).ok_or_else(|| {
-                ApiError::Internal(anyhow::anyhow!("item refers to a missing Edition"))
+                ApiError::from(anyhow::anyhow!("item refers to a missing Edition"))
             })?;
             let tags = tags.remove(&item).unwrap_or_default();
             Ok(build(r, edition, tags))
