@@ -49,12 +49,12 @@ function fakeNeon() {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(json));
     };
+    const refusal = fake.refuse(call);
+    if (refusal) return send(refusal.status, { code: 'REFUSED', message: refusal.message });
     if (req.method === 'GET' && url.pathname.endsWith('/endpoints')) {
       const host = server.hostname.split('.')[0];
       return send(200, { endpoints: [{ id: host, branch_id: 'br-production' }] });
     }
-    const refusal = fake.refuse(call);
-    if (refusal) return send(refusal.status, { code: 'REFUSED', message: refusal.message });
     if (req.method === 'POST') {
       fake.branches.push({ id: 'br-test', name: call.body.branch.name });
       if (fake.loseCreate) return res.destroy();
@@ -252,4 +252,12 @@ test('a cancelled run deletes the branch', { skip: process.platform === 'win32' 
   const { code, out } = await run({}, (started) => (child = started));
   assert.equal(code, 1, out);
   assert.equal(methods().at(-1), 'DELETE');
+});
+
+test('a refused key stops the deploy and names the call', async () => {
+  migration('2_add.sql', 'ALTER TABLE people ADD COLUMN name text;');
+  fake.refuse = () => ({ status: 401, message: 'bad key' });
+  const { code, out } = await run();
+  assert.equal(code, 1, out);
+  assert.match(out, /Neon API GET \/endpoints: 401 bad key/);
 });

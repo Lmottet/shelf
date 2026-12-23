@@ -38,6 +38,7 @@ When a release has migrations that production has not applied, `infra/try-migrat
 **When the check fails:**
 
 - "could not create the branch": the message is Neon's. At the branch limit, delete leftover `deploy-check-*` branches, then re-run the job.
+- "DATABASE_URL's host is no compute of project …": `NEON_DIRECT_URL` and `NEON_PROJECT_ID` must belong to the same Neon project.
 - "Could not connect to the branch": the new compute never answered. Re-run the job; if it persists, check Neon's status.
 - "Migration N failed on the branch": the database's message is left out of the log, because it can quote a row and the log is public. To read it, create a branch of `production` in the Neon console, run `DATABASE_URL='<its direct URL>' sqlx migrate run --source apps/api/migrations` from the released commit, then delete the branch. A migration that failed here never reached production, so the fix is to change it, which the CI `Migrations` job refuses for a merged file: that pull request needs a maintainer's decision.
 - "took more than 60 s": split the migration or batch its data change.

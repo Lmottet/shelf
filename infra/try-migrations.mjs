@@ -42,6 +42,17 @@ function sqlx(url, args, timeout) {
 
 /** One Neon API call. 423 (another operation holds the project) and 503 are safe to retry. */
 async function neon(method, path, body) {
+  try {
+    return await request(method, path, body);
+  } catch (error) {
+    // Says which call failed; the query string is left out.
+    const failed = new Error(`Neon API ${method} ${path.split('?')[0]}: ${error.message}`);
+    failed.status = error.status;
+    throw failed;
+  }
+}
+
+async function request(method, path, body) {
   for (let wait = 250; ; wait *= 2) {
     const response = await fetch(`${api}/projects/${env.NEON_PROJECT_ID}${path}`, {
       method,
