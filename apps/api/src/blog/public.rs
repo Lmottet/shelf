@@ -13,7 +13,11 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use super::{BlogPostStatus, Language, slug, view};
+use super::{
+    BlogPostStatus, Language,
+    references::{self, BlogReference},
+    slug, view,
+};
 use crate::{
     auth::Public,
     error::{ApiError, Problem, ProblemCode},
@@ -57,6 +61,8 @@ pub(crate) struct PublicBlogPost {
     summary: BlogPostSummary,
     /// Markdown.
     body: String,
+    /// In the order the Admin gave them.
+    references: Vec<BlogReference>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -265,9 +271,14 @@ pub(crate) async fn get(
         .body
         .take()
         .ok_or_else(|| anyhow::anyhow!("a Post read by slug without its body"))?;
+    let references = references::of_posts(&state.db, &[row.id])
+        .await?
+        .remove(&row.id)
+        .unwrap_or_default();
     let post = PublicBlogPost {
         summary: row.into(),
         body,
+        references,
     };
     Ok((CACHE, Json(post)))
 }

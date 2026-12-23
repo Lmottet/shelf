@@ -12,6 +12,7 @@ import type {
   AuthorRef,
   BlogPostChanges,
   BlogPostPage,
+  BlogReferenceInput,
   ConfirmRequest,
   CorrectEdition,
   CreateManualEdition,
@@ -551,6 +552,95 @@ export const publishBlogPost = async (id: string, options?: Parameters<typeof ky
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type setBlogPostReferencesResponse200 = {
+  data: AdminBlogPost
+  status: 200
+}
+
+export type setBlogPostReferencesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setBlogPostReferencesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setBlogPostReferencesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setBlogPostReferencesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type setBlogPostReferencesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setBlogPostReferencesResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setBlogPostReferencesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setBlogPostReferencesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setBlogPostReferencesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setBlogPostReferencesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setBlogPostReferencesResponseSuccess = (setBlogPostReferencesResponse200) & {
+  headers: Headers;
+};
+export type setBlogPostReferencesResponseError = (setBlogPostReferencesResponse400 | setBlogPostReferencesResponse401 | setBlogPostReferencesResponse403 | setBlogPostReferencesResponse404 | setBlogPostReferencesResponse413 | setBlogPostReferencesResponse415 | setBlogPostReferencesResponse422 | setBlogPostReferencesResponse429 | setBlogPostReferencesResponse500 | setBlogPostReferencesResponse503) & {
+  headers: Headers;
+};
+
+export type setBlogPostReferencesResponse = (setBlogPostReferencesResponseSuccess | setBlogPostReferencesResponseError)
+
+export const getSetBlogPostReferencesUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}/references`
+}
+
+/**
+ * The ordered list replaces the one the Post had. A target listed twice keeps
+ * its first place. At most 30.
+ * @summary Set a Blog Post's References.
+ */
+export const setBlogPostReferences = async (id: string,
+    blogReferenceInput: BlogReferenceInput[], options?: Parameters<typeof kyFetch>[1]): Promise<setBlogPostReferencesResponse> => {
+
+  return kyFetch<setBlogPostReferencesResponse>(getSetBlogPostReferencesUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', blogReferenceInput, options?.headers)
   }
 );}
 

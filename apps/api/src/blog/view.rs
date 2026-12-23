@@ -6,7 +6,10 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{BlogPostStatus, Language};
+use super::{
+    BlogPostStatus, Language,
+    references::{self, BlogReference},
+};
 use crate::{error::ApiError, ids::BlogPostId};
 
 /// A Blog Post as Admins see it, drafts included.
@@ -37,6 +40,8 @@ pub(crate) struct AdminBlogPost {
     /// The last edit, when it came after the first publication.
     #[serde(with = "time::serde::rfc3339::option")]
     updated_at: Option<OffsetDateTime>,
+    /// In the order the Admin gave them.
+    references: Vec<BlogReference>,
 }
 
 /// The last edit, when it came after the first publication.
@@ -62,6 +67,8 @@ async fn load(db: &PgPool, id: Option<BlogPostId>) -> Result<Vec<AdminBlogPost>,
     )
     .fetch_all(db)
     .await?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let mut references = references::of_posts(db, &ids).await?;
     Ok(rows
         .into_iter()
         .map(|r| AdminBlogPost {
@@ -78,6 +85,7 @@ async fn load(db: &PgPool, id: Option<BlogPostId>) -> Result<Vec<AdminBlogPost>,
             author_name: r.author_name,
             published_at: r.published_at,
             updated_at: updated_at(r.published_at, r.edited_at),
+            references: references.remove(&r.id).unwrap_or_default(),
         })
         .collect())
 }

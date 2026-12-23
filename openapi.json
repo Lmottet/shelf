@@ -728,6 +728,161 @@
         ]
       }
     },
+    "/admin/blog/posts/{id}/references": {
+      "put": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "Set a Blog Post's References.",
+        "description": "The ordered list replaces the one the Post had. A target listed twice keeps\nits first place. At most 30.",
+        "operationId": "set_blog_post_references",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Blog Post id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BlogReferenceInput"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Post with its new References",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBlogPost"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Post",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "More than 30 References, or one is not in the shared catalogue (`reference_not_found`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/admin/blog/posts/{id}/unpublish": {
       "post": {
         "tags": [
@@ -7217,7 +7372,8 @@
           "title",
           "list_excerpt",
           "body",
-          "language"
+          "language",
+          "references"
         ],
         "properties": {
           "author_name": {
@@ -7264,6 +7420,13 @@
             ],
             "format": "int32",
             "description": "The Post's own verdict, 1 to 5."
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogReference"
+            },
+            "description": "In the order the Admin gave them."
           },
           "slug": {
             "type": "string",
@@ -7508,6 +7671,108 @@
             ],
             "format": "date-time",
             "description": "The last edit, when it came after the first publication."
+          }
+        }
+      },
+      "BlogReference": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "edition",
+              "kind"
+            ],
+            "properties": {
+              "edition": {
+                "$ref": "#/components/schemas/Edition"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "edition"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "series",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "series"
+                ]
+              },
+              "series": {
+                "$ref": "#/components/schemas/BlogReferenceName"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "author",
+              "kind"
+            ],
+            "properties": {
+              "author": {
+                "$ref": "#/components/schemas/BlogReferenceName"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "author"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A Reference as its card: the catalogue's current metadata."
+      },
+      "BlogReferenceInput": {
+        "type": "object",
+        "description": "What an Admin points at.",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BlogReferenceKind"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BlogReferenceKind": {
+        "type": "string",
+        "enum": [
+          "edition",
+          "series",
+          "author"
+        ]
+      },
+      "BlogReferenceName": {
+        "type": "object",
+        "description": "A Series or an Author as a card names it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -8421,6 +8686,7 @@
           "slug_frozen",
           "post_body_blank",
           "author_unnamed",
+          "reference_not_found",
           "rate_limited",
           "upstream",
           "internal"
@@ -8434,12 +8700,20 @@
           {
             "type": "object",
             "required": [
-              "body"
+              "body",
+              "references"
             ],
             "properties": {
               "body": {
                 "type": "string",
                 "description": "Markdown."
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BlogReference"
+                },
+                "description": "In the order the Admin gave them."
               }
             }
           }

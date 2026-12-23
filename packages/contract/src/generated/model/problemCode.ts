@@ -30,6 +30,7 @@ export const ProblemCode = {
   slug_frozen: 'slug_frozen',
   post_body_blank: 'post_body_blank',
   author_unnamed: 'author_unnamed',
+  reference_not_found: 'reference_not_found',
   rate_limited: 'rate_limited',
   upstream: 'upstream',
   internal: 'internal',

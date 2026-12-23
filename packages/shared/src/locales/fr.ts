@@ -41,6 +41,7 @@ export const fr = {
     slug_frozen: 'L’adresse d’un billet de blog déjà publié ne change plus.',
     post_body_blank: 'Écrivez le texte du billet de blog avant de le publier.',
     author_unnamed: 'L’auteur doit choisir un nom d’affichage avant la publication.',
+    reference_not_found: 'Une référence ne correspond à rien dans le catalogue partagé.',
     rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
     upstream: 'Un service externe est indisponible. Réessayez plus tard.',
     internal: 'Une erreur est survenue sur le serveur. Réessayez plus tard.',

@@ -42,6 +42,7 @@ export const en = {
     slug_frozen: 'The address of a published Blog Post no longer changes.',
     post_body_blank: 'Write the Blog Post before publishing it.',
     author_unnamed: 'The author must choose a display name before publishing.',
+    reference_not_found: 'A Reference matches nothing in the shared catalogue.',
     rate_limited: 'Too many requests. Wait a moment, then try again.',
     upstream: 'An outside service is unavailable. Please try again later.',
     internal: 'Something went wrong on the server. Please try again later.',

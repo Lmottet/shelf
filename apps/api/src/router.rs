@@ -182,6 +182,7 @@ pub(crate) fn routes() -> Routes {
         ))
         .routes(routes!(blog::lifecycle::publish))
         .routes(routes!(blog::lifecycle::unpublish))
+        .routes(routes!(blog::references::set))
         .routes(routes!(series::delete))
         .routes(routes!(series::merge))
         .routes(routes!(editions::correct))

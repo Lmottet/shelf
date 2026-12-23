@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BlogPostStatus } from './blogPostStatus';
+import type { BlogReference } from './blogReference';
 import type { Language } from './language';
 
 /**
@@ -40,6 +41,8 @@ export interface AdminBlogPost {
      * @nullable
      */
   rating?: number | null;
+  /** In the order the Admin gave them. */
+  references: BlogReference[];
   /** The permalink. */
   slug: string;
   /** The Post has been published once, so its slug no longer changes. */

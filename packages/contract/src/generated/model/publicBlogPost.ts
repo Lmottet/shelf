@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BlogPostSummary } from './blogPostSummary';
+import type { BlogReference } from './blogReference';
 
 /**
  * A published Blog Post in full.
@@ -12,4 +13,6 @@ import type { BlogPostSummary } from './blogPostSummary';
 export type PublicBlogPost = BlogPostSummary & {
   /** Markdown. */
   body: string;
+  /** In the order the Admin gave them. */
+  references: BlogReference[];
 };
