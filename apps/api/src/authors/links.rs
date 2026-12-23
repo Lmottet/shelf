@@ -2,7 +2,7 @@
 //! writer of `edition_authors`. It knows nothing of [`crate::editions`], which
 //! builds on it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, hash_map::Entry};
 
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
@@ -30,7 +30,7 @@ pub(crate) enum AuthorInput {
     /// An existing Author.
     Id(Uuid),
     /// A new Author by this name, at most 500 characters, even if another
-    /// Author has it.
+    /// Author has it. The same name typed twice in one list is one Author.
     Name(String),
 }
 
@@ -85,7 +85,8 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 }
 
 /// The Author this identity names: by Open Library id, then Wikidata id, then
-/// name (the database's `match_key`), else a new one. A match by Wikidata id or
+/// name (the database's `match_key`), else a new one. A namesake with another
+/// Open Library or Wikidata id is someone else. A match by Wikidata id or
 /// name learns the ids the Author lacks. Nobody else can hold one of those,
 /// since its holder would have matched first. An Open Library match is left as
 /// it is: the Wikidata id it might lack can already be another Author's.
@@ -93,10 +94,13 @@ async fn match_or_create(
     tx: &mut PgConnection,
     who: &AuthorIdentity,
     now: OffsetDateTime,
-) -> Result<Uuid, ApiError> {
+) -> Result<AuthorId, ApiError> {
     let found = sqlx::query!(
         r#"SELECT id, (ol_author_id = $1) IS TRUE AS "by_ol_id!" FROM authors
-         WHERE ol_author_id = $1 OR wikidata_id = $2 OR match_key = match_key($3)
+         WHERE ol_author_id = $1 OR wikidata_id = $2
+            OR (match_key = match_key($3)
+                AND ($1::text IS NULL OR ol_author_id IS NULL OR ol_author_id = $1)
+                AND ($2::text IS NULL OR wikidata_id IS NULL OR wikidata_id = $2))
          ORDER BY (ol_author_id = $1) IS TRUE DESC, (wikidata_id = $2) IS TRUE DESC,
                   created_at, id
          LIMIT 1"#,
@@ -111,15 +115,15 @@ async fn match_or_create(
     };
     if !found.by_ol_id {
         let (ol, wikidata) = (who.ol_author_id.as_deref(), who.wikidata_id.as_deref());
-        fill_ids(tx, found.id, ol, wikidata, now).await?;
+        fill_ids(tx, found.id.into(), ol, wikidata, now).await?;
     }
-    Ok(found.id)
+    Ok(found.id.into())
 }
 
 /// Give the Author the ids they lack; one already set stays.
 async fn fill_ids(
     tx: &mut PgConnection,
-    author: Uuid,
+    author: AuthorId,
     ol_author_id: Option<&str>,
     wikidata_id: Option<&str>,
     now: OffsetDateTime,
@@ -132,7 +136,7 @@ async fn fill_ids(
          WHERE id = $1
            AND (ol_author_id IS NULL AND $2::text IS NOT NULL
                 OR wikidata_id IS NULL AND $3::text IS NOT NULL)",
-        author,
+        author.get(),
         ol_author_id,
         wikidata_id,
         now,
@@ -147,12 +151,12 @@ async fn create(
     tx: &mut PgConnection,
     who: &AuthorIdentity,
     now: OffsetDateTime,
-) -> Result<Uuid, ApiError> {
-    let id = AuthorId::new().get();
+) -> Result<AuthorId, ApiError> {
+    let id = AuthorId::new();
     sqlx::query!(
         "INSERT INTO authors (id, name, ol_author_id, wikidata_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $5)",
-        id,
+        id.get(),
         who.name.as_str(),
         who.ol_author_id,
         who.wikidata_id,
@@ -206,12 +210,18 @@ pub(crate) async fn set_as_given(
         return Err(ApiError::Validation(format!("no Author has the id {id}")));
     }
     let mut ids = Vec::with_capacity(authors.len());
+    let mut typed = HashMap::new();
     for author in authors {
         ids.push(match author {
-            AuthorInput::Id(id) => *id,
+            AuthorInput::Id(id) => AuthorId::from(*id),
             AuthorInput::Name(name) => {
                 let name = Name::typed(name, "an Author name")?;
-                create(tx, &AuthorIdentity::named(name), now).await?
+                match typed.entry(name.as_str().to_string()) {
+                    Entry::Occupied(known) => *known.get(),
+                    Entry::Vacant(new) => {
+                        *new.insert(create(tx, &AuthorIdentity::named(name), now).await?)
+                    }
+                }
             }
         });
     }
@@ -220,13 +230,17 @@ pub(crate) async fn set_as_given(
 
 /// Replace the Edition's Authors with these, in order; a repeat keeps its
 /// first place. The one write of an Edition's Authors.
-async fn set(tx: &mut PgConnection, edition: EditionId, authors: &[Uuid]) -> Result<(), ApiError> {
+async fn set(
+    tx: &mut PgConnection,
+    edition: EditionId,
+    authors: &[AuthorId],
+) -> Result<(), ApiError> {
     let edition = edition.get();
     let mut seen = HashSet::new();
     let authors: Vec<Uuid> = authors
         .iter()
-        .copied()
-        .filter(|a| seen.insert(*a))
+        .filter(|a| seen.insert(**a))
+        .map(|a| a.get())
         .collect();
     sqlx::query!("DELETE FROM edition_authors WHERE edition_id = $1", edition)
         .execute(&mut *tx)
@@ -301,7 +315,7 @@ pub(super) async fn merge(
     .await?
     .ok_or(ApiError::NotFound)?;
     let (ol, wikidata) = (merged.ol_author_id, merged.wikidata_id);
-    fill_ids(tx, into, ol.as_deref(), wikidata.as_deref(), now).await?;
+    fill_ids(tx, into.into(), ol.as_deref(), wikidata.as_deref(), now).await?;
     Ok(survivor)
 }
 

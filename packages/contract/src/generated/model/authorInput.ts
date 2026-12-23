@@ -14,7 +14,7 @@ export type AuthorInput = {
 } | {
   /**
      * A new Author by this name, at most 500 characters, even if another
-     * Author has it.
+     * Author has it. The same name typed twice in one list is one Author.
      */
   name: string;
 };

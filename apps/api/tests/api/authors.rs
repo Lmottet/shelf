@@ -97,6 +97,17 @@ async fn picked_and_typed_authors_keep_the_order_given(pool: PgPool) {
     assert_eq!(author_count(&pool).await, 3);
 }
 
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_name_typed_twice_is_one_new_author(pool: PgPool) {
+    let u = users(pool.clone()).await;
+
+    let authors = json!([{ "name": "Twice" }, { "name": "Other" }, { "name": " Twice " }]);
+    let ed = manual_by(&u, authors).await;
+
+    assert_eq!(author_names(&ed), json!(["Twice", "Other"]));
+    assert_eq!(author_count(&pool).await, 2);
+}
+
 /// Authors lists no write may accept: each answers 422.
 fn refused_authors() -> [Value; 6] {
     let unknown = json!({ "id": Uuid::now_v7() });
@@ -143,12 +154,12 @@ async fn a_name_finds_its_author_whatever_the_case_accents_or_spaces(pool: PgPoo
 async fn books_of_a_new_author_scanned_at_once_make_one_author(pool: PgPool) {
     let u = users(pool.clone()).await;
     let books = [
-        ("9780140328721", "OL1A"),
-        ("9782070360024", "OL2A"),
-        ("9780306406157", "OL3A"),
-        ("9781861972712", "OL4A"),
+        "9780140328721",
+        "9782070360024",
+        "9780306406157",
+        "9781861972712",
     ];
-    let scans = books.map(|(isbn, key)| scan(&u, isbn, key, "New Writer"));
+    let scans = books.map(|isbn| scan(&u, isbn, "OL1A", "New Writer"));
     futures_util::future::join_all(scans).await;
     assert_eq!(author_count(&pool).await, 1);
 }

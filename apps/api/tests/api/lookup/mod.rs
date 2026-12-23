@@ -167,14 +167,30 @@ async fn a_shared_edition_answers_without_a_provider_call(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_finds_their_own_manual_edition_but_not_anyone_elses(pool: PgPool) {
     let w = users(pool).await;
-    let mine = json!({ "title": "Ann's copy", "format": "physical", "isbn13": FOX });
+    let mine = json!({
+        "title": "Ann's copy", "format": "physical", "isbn13": FOX,
+        "authors": [{ "name": "Ann Author" }],
+    });
     let (_, created) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(mine)).await;
+    let cycle = json!({ "name": "Cycle" });
+    let (_, series) = api(&w.app, "POST", "/series", Some(&w.ann), Some(cycle)).await;
+    let at = format!(
+        "/editions/{}/series/{}",
+        created["id"].as_str().unwrap(),
+        series["id"].as_str().unwrap()
+    );
+    let place = json!({ "position": 2.0 });
+    let (status, placed) = api(&w.app, "PUT", &at, Some(&w.ann), Some(place)).await;
+    assert_eq!(status, 200, "{placed}");
 
     let (status, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["status"], "found");
     assert_eq!(body["source"], "manual");
     assert_eq!(body["edition"]["id"], created["id"]);
+    assert_eq!(body["edition"]["authors"][0]["name"], "Ann Author");
+    assert_eq!(body["edition"]["series"], placed["series"]);
+    assert_eq!(placed["series"][0]["series_id"], series["id"]);
     assert_eq!(provider_requests(&w.app).await, 0);
 
     // Bob's lookup of the same ISBN must reach the providers (and see nothing of Ann's).

@@ -6417,14 +6417,14 @@
           },
           {
             "type": "object",
-            "description": "A new Author by this name, at most 500 characters, even if another\nAuthor has it.",
+            "description": "A new Author by this name, at most 500 characters, even if another\nAuthor has it. The same name typed twice in one list is one Author.",
             "required": [
               "name"
             ],
             "properties": {
               "name": {
                 "type": "string",
-                "description": "A new Author by this name, at most 500 characters, even if another\nAuthor has it."
+                "description": "A new Author by this name, at most 500 characters, even if another\nAuthor has it. The same name typed twice in one list is one Author."
               }
             }
           }

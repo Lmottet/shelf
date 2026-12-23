@@ -7,7 +7,7 @@ Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](
 ## Pipeline
 
 1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
-2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which tries the pending migrations on a Neon branch (see "Trying migrations first"), migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image.
+2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which tries the pending migrations on a Neon branch (see "Trying migrations first"), migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image. After that, `deploy.yml` builds the web app and uploads it to Cloudflare (see "Web app").
 3. A failing migration stops the job before the hook, so the previous version keeps serving.
 4. `Rollback` calls the same `release.yml` without migrating, so `:latest` moves to the rolled-back image. Deploy passes it `NEON_DIRECT_URL`, `NEON_API_KEY` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
 5. Both release through the `production` lock, so only one of them migrates or calls Render at a time. That is all it does: it does not stop a later Deploy from releasing over a Rollback, and it keeps only one run waiting (see "Rollback").
@@ -24,8 +24,8 @@ Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](
 
 ### GitHub (`<owner>/shelf`)
 
-- Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`).
-- Actions variables: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash) and `NEON_PROJECT_ID` (Neon > Project settings).
+- Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`), `CLOUDFLARE_API_TOKEN` (see "Web app").
+- Actions variables: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash) `NEON_PROJECT_ID` (Neon > Project settings) and `CLOUDFLARE_ACCOUNT_ID`.
 - After the first push, set the `shelf-api` package on ghcr.io to **public** so Render can pull it without a registry credential (the repo is public and the image holds no secrets).
 
 ### Trying migrations first
@@ -105,6 +105,14 @@ Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in
 4. Install the production APK and sign in. A `DEVELOPER_ERROR` from Google sign-in means the package or SHA-1 does not match.
 
 If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new SHA-1 to this client.
+
+### Web app
+
+Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the custom domain). Every Deploy builds it with `API_BASE_URL` as `VITE_API_URL` and runs `wrangler deploy`, once the API release is healthy.
+
+- **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
+- Don't create an `app` DNS record: the first deploy creates it, and refuses to take over an existing one.
+- **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main`.
 
 ### Domain and uptime
 

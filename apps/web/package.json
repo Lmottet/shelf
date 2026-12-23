@@ -61,6 +61,7 @@
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
     "vite": "8.4.4",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wrangler": "4.177.0"
   }
 }
