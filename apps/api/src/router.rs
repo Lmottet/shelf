@@ -166,6 +166,8 @@ pub(crate) fn routes() -> Routes {
     // A path may serve callers of both kinds (GET /editions/{id} is any
     // User's, PATCH is an Admin's): each operation sits in its own group.
     let admin = OpenApiRouter::new()
+        .routes(routes!(series::delete))
+        .routes(routes!(series::merge))
         .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))

@@ -20,6 +20,7 @@ import type {
   LookupRequest,
   LookupResult,
   Me,
+  MergeSeries,
   MobileSession,
   MobileSignIn,
   NewInvitation,
@@ -2638,6 +2639,160 @@ export const createSeries = async (newSeries: NewSeries, options?: Parameters<ty
   {
     ...options,
     ...jsonRequestOptions('POST', newSeries, options?.headers)
+  }
+);}
+
+
+
+export type deleteSeriesResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteSeriesResponseSuccess = (deleteSeriesResponse204) & {
+  headers: Headers;
+};
+export type deleteSeriesResponseError = (deleteSeriesResponse400 | deleteSeriesResponse401 | deleteSeriesResponse403 | deleteSeriesResponse404 | deleteSeriesResponse429 | deleteSeriesResponse500 | deleteSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type deleteSeriesResponse = (deleteSeriesResponseSuccess | deleteSeriesResponseError)
+
+export const getDeleteSeriesUrl = (id: string,) => {
+
+
+
+
+  return `/series/${id}`
+}
+
+/**
+ * Its memberships go with it; every Edition stays.
+ * @summary Delete a Series (Admin).
+ */
+export const deleteSeries = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteSeriesResponse> => {
+
+  return kyFetch<deleteSeriesResponse>(getDeleteSeriesUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type mergeSeriesResponse200 = {
+  data: Series
+  status: 200
+}
+
+export type mergeSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type mergeSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type mergeSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type mergeSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type mergeSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type mergeSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type mergeSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type mergeSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type mergeSeriesResponseSuccess = (mergeSeriesResponse200) & {
+  headers: Headers;
+};
+export type mergeSeriesResponseError = (mergeSeriesResponse400 | mergeSeriesResponse401 | mergeSeriesResponse403 | mergeSeriesResponse404 | mergeSeriesResponse422 | mergeSeriesResponse429 | mergeSeriesResponse500 | mergeSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type mergeSeriesResponse = (mergeSeriesResponseSuccess | mergeSeriesResponseError)
+
+export const getMergeSeriesUrl = (id: string,) => {
+
+
+
+
+  return `/series/${id}/merge`
+}
+
+/**
+ * Every Edition in this Series is in `into` instead, at the same position and
+ * label; one that was in both keeps its place in `into`. `into` gets the Open
+ * Library key if it has none, and this Series is deleted.
+ * @summary Merge a Series into another (Admin).
+ */
+export const mergeSeries = async (id: string,
+    mergeSeriesBody: MergeSeries, options?: Parameters<typeof kyFetch>[1]): Promise<mergeSeriesResponse> => {
+
+  return kyFetch<mergeSeriesResponse>(getMergeSeriesUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', mergeSeriesBody, options?.headers)
   }
 );}
 

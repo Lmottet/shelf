@@ -24,6 +24,7 @@ export * from './libraryView';
 export * from './lookupRequest';
 export * from './lookupResult';
 export * from './me';
+export * from './mergeSeries';
 export * from './mobileSession';
 export * from './mobileSignIn';
 export * from './newInvitation';

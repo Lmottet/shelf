@@ -82,7 +82,7 @@ pub(crate) async fn set(
     let done = sqlx::query!(
         "INSERT INTO edition_series
              (edition_id, series_id, position_hundredths, label, added_by, created_at, updated_at)
-         SELECT $1, id, $3, $4, $5, $6, $6 FROM series WHERE id = $2
+         SELECT $1, id, $3, $4, $5, $6, $6 FROM series WHERE id = $2 FOR KEY SHARE
          ON CONFLICT (edition_id, series_id) DO UPDATE SET
              position_hundredths = EXCLUDED.position_hundredths,
              label = EXCLUDED.label,
@@ -113,6 +113,29 @@ pub(crate) async fn remove(
     .execute(tx)
     .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// Move every membership of `from` to `into`, as it is. An Edition already in
+/// `into` keeps that one, and its membership of `from` stays behind, to go with
+/// the Series.
+pub(super) async fn move_all(
+    tx: &mut PgConnection,
+    from: SeriesId,
+    into: SeriesId,
+    now: OffsetDateTime,
+) -> Result<(), ApiError> {
+    sqlx::query!(
+        "UPDATE edition_series m SET series_id = $2, updated_at = $3
+         WHERE m.series_id = $1
+           AND NOT EXISTS (SELECT 1 FROM edition_series kept
+                           WHERE kept.edition_id = m.edition_id AND kept.series_id = $2)",
+        from.get(),
+        into.get(),
+        now,
+    )
+    .execute(tx)
+    .await?;
+    Ok(())
 }
 
 /// The memberships of each of these Editions, by Series name; an Edition in no

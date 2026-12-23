@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM series WHERE id = $1 RETURNING ol_series_key",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ol_series_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "ol_series_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "b687435a69b36da1aa95610ad53894eaa92558c75e41fb5876abea3f69e3d8f0"
+}
