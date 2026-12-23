@@ -140,9 +140,10 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
          INSERT INTO editions (id, title, source, created_at)
          VALUES ('00000000-0000-7000-8000-000000000004', 'A book', 'open_library', now());
          INSERT INTO library_items
-           (id, library_id, edition_id, ownership, notes, created_at, updated_at)
+           (id, library_id, user_id, edition_id, ownership, notes, created_at, updated_at)
          VALUES ('00000000-0000-7000-8000-000000000005',
                  '00000000-0000-7000-8000-000000000003',
+                 '00000000-0000-7000-8000-000000000002',
                  '00000000-0000-7000-8000-000000000004', 'owned', 'REAL note', now(), now());
          INSERT INTO tag_suggestions (id, suggested_by, name, note, created_at)
          VALUES ('00000000-0000-7000-8000-000000000006',
