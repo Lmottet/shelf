@@ -2,6 +2,7 @@
 //! them. [`memberships`] owns which Editions are in one.
 
 pub(crate) mod memberships;
+pub(crate) mod seed;
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
