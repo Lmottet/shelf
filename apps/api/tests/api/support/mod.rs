@@ -34,10 +34,10 @@ pub(crate) async fn send(app: Router, req: Request<Body>) -> Response {
     let path = req.uri().path().to_string();
     let (parts, body) = send_unchecked(app, req).await.into_parts();
     let bytes = body.collect().await.unwrap().to_bytes();
-    let json = match bytes.is_empty() {
-        true => serde_json::Value::Null,
-        false => serde_json::from_slice(&bytes)
-            .unwrap_or_else(|_| String::from_utf8_lossy(&bytes).into()),
+    let json = if bytes.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap_or_else(|_| String::from_utf8_lossy(&bytes).into())
     };
     contract::check(&method, &path, parts.status.as_u16(), &json);
     Response::from_parts(parts, Body::from(bytes))
