@@ -1,0 +1,117 @@
+{
+  "about": "Rules the API enforces and @shelf/shared copies. Both test suites run these: apps/api (rule_examples.rs) and me.test.ts, isbn.test.ts. Change a rule by changing its examples first.",
+  "displayName": {
+    "accepted": [
+      {
+        "input": "Ada Lovelace",
+        "value": "Ada Lovelace"
+      },
+      {
+        "input": "  Ada Lovelace ",
+        "value": "Ada Lovelace"
+      },
+      {
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "input": "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ",
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "input": "📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚",
+        "value": "📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚"
+      },
+      {
+        "input": "Ada\u0085",
+        "value": "Ada"
+      },
+      {
+        "input": "\ufeffAda",
+        "value": "\ufeffAda"
+      }
+    ],
+    "refused": [
+      {
+        "input": "",
+        "reason": "empty"
+      },
+      {
+        "input": "   ",
+        "reason": "empty"
+      },
+      {
+        "input": "\t\n",
+        "reason": "empty"
+      },
+      {
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "reason": "too_long"
+      },
+      {
+        "input": "📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚",
+        "reason": "too_long"
+      },
+      {
+        "input": "Ada\u0000",
+        "reason": "control_characters"
+      },
+      {
+        "input": "A\nda",
+        "reason": "control_characters"
+      },
+      {
+        "input": "Ada\u007f",
+        "reason": "control_characters"
+      },
+      {
+        "input": "A\u0085da",
+        "reason": "control_characters"
+      }
+    ]
+  },
+  "isbn": {
+    "accepted": [
+      {
+        "input": "9780140328721",
+        "value": "9780140328721"
+      },
+      {
+        "input": "978-0-14-032872-1",
+        "value": "9780140328721"
+      },
+      {
+        "input": " 978 0 14 032872 1 ",
+        "value": "9780140328721"
+      },
+      {
+        "input": "0-14-032872-6",
+        "value": "9780140328721"
+      },
+      {
+        "input": "0140328726",
+        "value": "9780140328721"
+      },
+      {
+        "input": "080442957X",
+        "value": "9780804429573"
+      },
+      {
+        "input": "080442957x",
+        "value": "9780804429573"
+      }
+    ],
+    "refused": [
+      "",
+      "9780140328722",
+      "0140328727",
+      "9770140328720",
+      "97801403287",
+      "978014032872X",
+      "abcdefghij",
+      "01403287\uff126",
+      "978020000000X",
+      "000000000;"
+    ]
+  }
+}

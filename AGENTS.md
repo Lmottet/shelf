@@ -83,6 +83,7 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 ### Rules
 
 - Data access only through the contract's generated functions wrapped in `unwrap` from `lib/api.ts`, and query keys/options from `@shelf/shared`. No raw `fetch`/`ky`, no dev proxy.
+- A rule `@shelf/shared` copies from the API (display name, ISBN) is held to `packages/shared/src/rule-examples.json`, which the Rust and the TypeScript tests both run: change its examples with the rule.
 - `@shelf/shared` imports no DOM, Vite, React or React Native code (lint and tsconfig enforce it); platform behaviour is injected by the app (e.g. `onUnauthorized`).
 - `tokens.css` holds plain CSS variables only. The Tailwind `@theme inline` mapping lives in `apps/web/src/index.css`. Dark mode is the `.dark` class, following `prefers-color-scheme`.
 - Every string is translated in `fr` and `en`, in the feature's own `strings.ts` (identical keys; `en` `satisfies TranslationsOf<typeof fr>`). Domain terms and API error messages come from the shared `domain`/`errors` namespaces. French is the fallback.

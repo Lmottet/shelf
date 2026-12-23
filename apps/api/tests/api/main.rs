@@ -19,6 +19,7 @@ mod logs;
 mod lookup;
 mod prod_copy;
 mod readings;
+mod rule_examples;
 mod sessions;
 mod shutdown;
 mod tags;
