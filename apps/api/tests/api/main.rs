@@ -25,3 +25,4 @@ mod series;
 mod sessions;
 mod shutdown;
 mod tags;
+mod users;
