@@ -1,6 +1,7 @@
 //! Open Library: `/isbn/{isbn}.json` for the edition, then its Work for the
 //! authors, then up to three author documents in parallel (a failed author
-//! fetch just leaves that author out).
+//! fetch just leaves that author out). Each author is kept with their Open
+//! Library id and, when their document has one, Wikidata id.
 //!
 //! The authors come from the Work because an edition record often lists
 //! translators, unrelated people or duplicate author records (#81). The edition
@@ -14,6 +15,7 @@ use url::Url;
 
 use super::{Answer, Candidate, MAX_AUTHORS, MAX_HOLD, first_year, held::Held, outbound::Outbound};
 use crate::{
+    authors::links::AuthorIdentity,
     clock::Clock,
     config::Config,
     editions::{CoverUrl, Format, Language, Source, Title, Year},
@@ -33,7 +35,7 @@ pub(super) struct OpenLibrary {
     /// time only asks for what is missing.
     books: Held<EditionDoc>,
     work_authors: Held<Vec<KeyRef>>,
-    names: Held<String>,
+    people: Held<AuthorIdentity>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -71,6 +73,9 @@ struct WorkAuthor {
 #[derive(Deserialize)]
 struct AuthorDoc {
     name: Option<String>,
+    /// Free-form, so read loosely: an odd value must not cost the author.
+    #[serde(default)]
+    remote_ids: serde_json::Value,
 }
 
 impl OpenLibrary {
@@ -89,7 +94,7 @@ impl OpenLibrary {
             clock,
             books: Held::default(),
             work_authors: Held::default(),
-            names: Held::default(),
+            people: Held::default(),
         }
     }
 
@@ -112,7 +117,7 @@ impl OpenLibrary {
         if author_paths.is_empty() {
             author_paths = usable_author_paths(&doc.authors);
         }
-        let fetches = author_paths.into_iter().map(|p| self.author_name(p));
+        let fetches = author_paths.into_iter().map(|p| self.author(p));
         let authors = join_all(fetches).await.into_iter().flatten().collect();
 
         Answer::Known(Candidate {
@@ -173,22 +178,32 @@ impl OpenLibrary {
         keys
     }
 
-    async fn author_name(&self, path: String) -> Option<String> {
-        if let Some(name) = self.names.get(&path, self.clock.now()) {
-            return Some(name);
+    async fn author(&self, path: String) -> Option<AuthorIdentity> {
+        if let Some(who) = self.people.get(&path, self.clock.now()) {
+            return Some(who);
         }
         let url = self.base.join(&path).ok()?;
         let Answer::Known(author) = self.http.get_json::<AuthorDoc>(url).await else {
             return None;
         };
-        let name = author.name?.trim().to_string();
-        if name.is_empty() {
-            return None;
-        }
+        let name = author.name.filter(|n| !n.trim().is_empty())?;
+        let wikidata_id = author
+            .remote_ids
+            .get("wikidata")
+            .and_then(|id| id.as_str())
+            .filter(|id| is_wikidata_id(id));
+        let ol_author_id = path.strip_prefix("authors/")?.strip_suffix(".json")?;
+        let who = AuthorIdentity::from_open_library(&name, ol_author_id, wikidata_id);
         let now = self.clock.now();
-        self.names.put(&path, name.clone(), MAX_HOLD, now);
-        Some(name)
+        self.people.put(&path, who.clone(), MAX_HOLD, now);
+        Some(who)
     }
+}
+
+/// `Q<digits>`, Wikidata's item id.
+fn is_wikidata_id(id: &str) -> bool {
+    id.strip_prefix('Q')
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// The first [`MAX_AUTHORS`] keys that are plain author keys, as paths.

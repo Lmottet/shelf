@@ -120,7 +120,7 @@ macro_rules! edition_query {
 pub struct Candidate {
     pub(crate) source: Source,
     pub(crate) title: Title,
-    pub(crate) authors: Vec<String>,
+    pub(crate) authors: Vec<AuthorIdentity>,
     pub(crate) cover_url: Option<CoverUrl>,
     pub(crate) publication_year: Option<Year>,
     pub(crate) language: Option<Language>,
@@ -160,7 +160,7 @@ pub(crate) async fn insert_shared(
     .await?;
     // Only the scan that creates the Edition writes what hangs off it.
     if inserted.rows_affected() == 1 {
-        links::set_by_identity(&mut tx, id, &identities(&c.authors), now).await?;
+        links::set_by_identity(&mut tx, id, &c.authors, now).await?;
     }
     tx.commit().await?;
     shared_by_isbn(db, isbn)

@@ -83,18 +83,18 @@ async fn an_oversized_provider_body_is_unavailable(pool: PgPool) {
 // unrelated people next to Sarah J. Maas; its Work lists only her. Captured
 // from openlibrary.org on 2026-12-21.
 
-const PALAIS: &str = "9782732487595";
+pub(super) const PALAIS: &str = "9782732487595";
 
 const PALAIS_FIXTURE: &str =
     include_str!("../fixtures/open_library/edition_un_palais_d_epines.json");
 
-const ACOTAR_WORK_FIXTURE: &str =
+pub(super) const ACOTAR_WORK_FIXTURE: &str =
     include_str!("../fixtures/open_library/work_a_court_of_thorns_and_roses.json");
 
 const MAAS_FIXTURE: &str = include_str!("../fixtures/open_library/author_sarah_j_maas.json");
 
 /// The edition record and its three authors; the Work is mounted by each test.
-async fn mount_palais_edition(app: &TestApp) {
+pub(super) async fn mount_palais_edition(app: &TestApp) {
     Mock::given(method("GET"))
         .and(path(format!("/openlibrary/isbn/{PALAIS}.json")))
         .respond_with(json_response(PALAIS_FIXTURE))
@@ -116,7 +116,7 @@ async fn mount_palais_edition(app: &TestApp) {
     }
 }
 
-async fn mount_acotar_work(app: &TestApp, response: ResponseTemplate) {
+pub(super) async fn mount_acotar_work(app: &TestApp, response: ResponseTemplate) {
     Mock::given(method("GET"))
         .and(path("/openlibrary/works/OL17352669W.json"))
         .respond_with(response)
@@ -124,7 +124,7 @@ async fn mount_acotar_work(app: &TestApp, response: ResponseTemplate) {
         .await;
 }
 
-const EDITION_AUTHORS: [&str; 3] = ["Sarah J. Maas", "Lindsey Leavitt", "Robin Mellom"];
+pub(super) const EDITION_AUTHORS: [&str; 3] = ["Sarah J. Maas", "Lindsey Leavitt", "Robin Mellom"];
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_editions_authors_come_from_its_work(pool: PgPool) {

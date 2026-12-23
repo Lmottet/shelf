@@ -7,6 +7,7 @@ use utoipa::ToSchema;
 use super::{Candidate, Resolved};
 use crate::{
     auth::AuthUser,
+    authors::links::AuthorIdentity,
     editions::{CoverUrl, Edition, Format, Language, Source, Year},
     error::{ApiError, Problem},
     extract::Json,
@@ -99,7 +100,11 @@ fn view(isbn13: &Isbn13, c: Candidate) -> CandidateView {
         source: c.source,
         isbn13: isbn13.to_string(),
         title: c.title.into_inner(),
-        authors: c.authors,
+        authors: c
+            .authors
+            .into_iter()
+            .map(AuthorIdentity::into_name)
+            .collect(),
         cover_url: c.cover_url.map(CoverUrl::into_inner),
         publication_year: c.publication_year.map(Year::get),
         language: c.language.map(Language::into_inner),
