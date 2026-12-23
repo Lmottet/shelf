@@ -204,39 +204,28 @@ Results go here, with the date:
 | Failing migration      | Accepted on evidence, not run on production. `release.yml` tries pending migrations on a Neon branch, then migrates, and only then calls the Render hook, so a failure in either step stops the job first. The test "a failing migration stops the deploy, deletes the branch and prints no data" (`infra/try-migrations.test.mjs`) covers the branch check, with Neon stubbed.                                                                                                                                                                                                                                                                            | 2026-12-23 |
 | Web sign-in end to end | Step 1 (sign in) passed, reported by the maintainer. Steps 2 to 5 not run.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 2026-12-23 |
 
-### R2 checks (not yet run)
+### R2 checks
 
-None of these has been verified: they need a real bucket. Run them on `shelf-blog-dev`, tick each one and record it in the table with its date.
+Run on `shelf-blog-dev` on 2026-12-23 (UTC) through the API's own routes, except the browser one. Run that once something on the web origin uploads.
 
-- [ ] A presigned `PUT` with signed `Content-Type` and `Content-Length` is accepted.
-- [ ] The same URL refuses another `Content-Type`.
-- [ ] The same URL refuses a body of another size. Cloudflare's presigned-URL docs describe the `Content-Type` check but say nothing about `Content-Length`.
-- [ ] The API's signer works against R2 with region `auto`.
-- [ ] A browser on the web origin can `PUT` to a presigned URL with no CORS error (once the upload ticket ships; repeat on `shelf-blog` in production).
-- [ ] The scoped token can HEAD, LIST and DELETE (the permission's description names read, write and list, not delete).
-- [ ] A real ListObjectsV2 response is saved, with its capture date and how `LastModified` is written, and replaces the hand-written `apps/api/tests/api/blog/list_objects_v2.xml`.
+- [x] A presigned `PUT` with signed `Content-Type` and `Content-Length` is accepted.
+- [x] The same URL refuses another `Content-Type`.
+- [x] The same URL refuses a body of another size.
+- [x] The API's signer works against R2 with region `auto`.
+- [ ] A browser on the web origin can `PUT` to a presigned URL with no CORS error (repeat on `shelf-blog` in production).
+- [x] The scoped token can HEAD, LIST and DELETE.
+- [x] A real ListObjectsV2 response is the shape of `apps/api/tests/api/blog/list_objects_v2.xml`.
 
-| Check                            | Result  | Date     |
-| -------------------------------- | ------- | -------- |
-| Signed `PUT` accepted            | Not run | not done |
-| Wrong type refused               | Not run | not done |
-| Wrong size refused               | Not run | not done |
-| Region `auto`                    | Not run | not done |
-| Browser `PUT` (CORS)             | Not run | not done |
-| Token: HEAD, LIST, DELETE        | Not run | not done |
-| ListObjectsV2 and `LastModified` | Not run | not done |
-
-For the last two, in a Bash shell holding the dev bucket's `R2_*` variables, with any small `check.png` (these commands have not been run against R2):
-
-```sh
-r2() { curl -sS --aws-sigv4 "aws:amz:auto:s3" --user "$R2_ACCESS_KEY_ID:$R2_SECRET_ACCESS_KEY" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" "$@"; }
-r2 -i -H "Content-Type: image/png" -T check.png "$R2_ENDPOINT/$R2_BUCKET/blog/check/check.png"
-r2 -I "$R2_ENDPOINT/$R2_BUCKET/blog/check/check.png"
-r2 "$R2_ENDPOINT/$R2_BUCKET?list-type=2&prefix=blog%2F" # save this XML
-r2 -i -X DELETE "$R2_ENDPOINT/$R2_BUCKET/blog/check/check.png"
-```
-
-Read the XML before committing it: this repo is public, so replace anything that identifies the account.
+| Check                            | Result                                                                                     | Date       |
+| -------------------------------- | ------------------------------------------------------------------------------------------ | ---------- |
+| Signed `PUT` accepted            | 200                                                                                        | 2026-12-23 |
+| Wrong type refused               | 403                                                                                        | 2026-12-23 |
+| Wrong size refused               | 403 for one byte too many                                                                  | 2026-12-23 |
+| Region `auto`                    | Accepted                                                                                   | 2026-12-23 |
+| CORS preflight                   | Allowed from `http://localhost:5173` (dev) and `https://hexbound.page` (production)        | 2026-12-23 |
+| Browser `PUT` (CORS)             | Not run                                                                                    | not done   |
+| Token: HEAD, LIST, DELETE        | All work; deleting a Post emptied its prefix                                               | 2026-12-23 |
+| ListObjectsV2 and `LastModified` | Keys percent-encoded (`encoding-type=url`), `LastModified` like `2026-12-23T23:51:16.796Z` | 2026-12-23 |
 
 ## Google mobile sign-in (spike outcome, #10)
 

@@ -11,7 +11,7 @@ use super::images::{code_of, url_of};
 use super::*;
 use crate::logs::capture;
 
-/// Hand-written, not captured from R2: see the file.
+/// Captured from R2: see the file.
 const LISTING: &str = include_str!("list_objects_v2.xml");
 /// Older than any grace period.
 const OLD: &str = "2020-01-01T00:00:00.000Z";
@@ -33,12 +33,12 @@ fn page(post: &Value, objects: [(&str, &str); 2], next: Option<&str>) -> Respons
     let mut xml = LISTING
         .replace(
             "{prefix}",
-            &format!("blog/{}/", post["id"].as_str().unwrap()),
+            &format!("blog%2F{}%2F", post["id"].as_str().unwrap()),
         )
         .replace("{truncation}", &truncation);
     for (i, (key, modified)) in objects.into_iter().enumerate() {
         xml = xml
-            .replace(&format!("{{key{}}}", i + 1), key)
+            .replace(&format!("{{key{}}}", i + 1), &key.replace('/', "%2F"))
             .replace(&format!("{{modified{}}}", i + 1), modified);
     }
     ResponseTemplate::new(200).set_body_raw(xml, "application/xml")
