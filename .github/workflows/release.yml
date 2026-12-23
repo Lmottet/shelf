@@ -23,6 +23,9 @@ on:
       NEON_DIRECT_URL:
         description: Direct database URL, needed when migrate is true
         required: false
+      NEON_API_KEY:
+        description: Neon key for the project, needed when migrate is true
+        required: false
 
 permissions:
   contents: read
@@ -52,6 +55,8 @@ jobs:
         env:
           MIGRATE: ${{ inputs.migrate }}
           NEON_DIRECT_URL: ${{ inputs.migrate && secrets.NEON_DIRECT_URL || '' }}
+          NEON_API_KEY: ${{ inputs.migrate && secrets.NEON_API_KEY || '' }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
           if [ -z "$HOOK" ]; then
@@ -60,6 +65,14 @@ jobs:
           fi
           if [ "$MIGRATE" = true ] && [ -z "$NEON_DIRECT_URL" ]; then
             echo "::error::NEON_DIRECT_URL is empty and migrate is true. Set it in the production environment." >&2
+            exit 1
+          fi
+          if [ "$MIGRATE" = true ] && [ -z "$NEON_API_KEY" ]; then
+            echo "::error::NEON_API_KEY is empty and migrate is true. Set it in the production environment." >&2
+            exit 1
+          fi
+          if [ "$MIGRATE" = true ] && [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::error::NEON_PROJECT_ID is empty and migrate is true. Set it in the Actions variables." >&2
             exit 1
           fi
 
@@ -79,6 +92,20 @@ jobs:
       - name: Install sqlx-cli
         if: inputs.migrate
         run: command -v sqlx || cargo install sqlx-cli --version "$SQLX_CLI_VERSION" --locked --no-default-features --features rustls,postgres
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.migrate
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # The pending migrations first run on a copy of production, under a time limit (infra/SETUP.md).
+      - name: Try the migrations on a Neon branch
+        if: inputs.migrate
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: node infra/try-migrations.mjs
 
       # Over Neon's direct (non-pooled) URL. A failure stops here, before the
       # Render hook, so the old version keeps serving.

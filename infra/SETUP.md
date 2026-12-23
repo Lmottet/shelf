@@ -5,9 +5,9 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 ## Pipeline
 
 1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
-2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image.
+2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which tries the pending migrations on a Neon branch (see "Trying migrations first"), migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image.
 3. A failing migration stops the job before the hook, so the previous version keeps serving.
-4. `Rollback` calls the same `release.yml` without migrating, so `:latest` moves to the rolled-back image. Deploy passes it `NEON_DIRECT_URL` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
+4. `Rollback` calls the same `release.yml` without migrating, so `:latest` moves to the rolled-back image. Deploy passes it `NEON_DIRECT_URL`, `NEON_API_KEY` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
 5. Both release through the `production` lock, so only one of them migrates or calls Render at a time. That is all it does: it does not stop a later Deploy from releasing over a Rollback, and it keeps only one run waiting (see "Rollback").
 
 `:latest` exists only because `render.yaml` must name an image that exists when the Blueprint is created or synced. Releases always name the commit. `:latest` moves only as the last step of a release, inside the lock, so it names the last image that was released and answered `/healthz`. If only that step fails, the run is red although the release is live: re-run the failed job, unless a newer release has run since.
@@ -22,9 +22,25 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 
 ### GitHub (`<owner>/shelf`)
 
-- Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`).
-- Actions variable: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash).
+- Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`).
+- Actions variables: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash) and `NEON_PROJECT_ID` (Neon > Project settings).
 - After the first push, set the `shelf-api` package on ghcr.io to **public** so Render can pull it without a registry credential (the repo is public and the image holds no secrets).
+
+### Trying migrations first
+
+When a release has migrations that production has not applied, `infra/try-migrations.mjs` runs them on a temporary branch of production before the real run. With none pending it makes no Neon call.
+
+- The branch is named `deploy-check-<run>-<attempt>`, is a copy of the project's default branch (keep `production` the default), has a 0.25 CU compute and is deleted afterwards. It also expires after an hour; where Neon refuses an expiry, the run warns and creates it without one.
+- The migrations get **60 s** on the branch. It has no traffic, so this says nothing about lock waits.
+- It fails closed: no branch (Neon down, branch or compute limit reached), a failed migration or one over the limit stops the deploy, and the previous version keeps serving. An estimated 0.02 CU-hours per deploy with a migration, out of 100 a month on Free.
+- **The key:** Neon > organization settings > API keys, **project-scoped** to `shelf` (only an organization admin can create one). It cannot delete the project but can change everything in it, `production` included. It lives only in the `production` environment. To rotate it, create the new key, replace the secret, then revoke the old one.
+
+**When the check fails:**
+
+- "could not create the branch": the message is Neon's. At the branch limit, delete leftover `deploy-check-*` branches, then re-run the job.
+- "Migration N failed on the branch": the database's message is left out of the log, because it can quote a row and the log is public. To read it, create a branch of `production` in the Neon console, run `DATABASE_URL='<its direct URL>' sqlx migrate run --source apps/api/migrations` from the released commit, then delete the branch. A migration that failed here never reached production, so the fix is to change it, which the CI `Migrations` job refuses for a merged file: that pull request needs a maintainer's decision.
+- "took more than 60 s": split the migration or batch its data change.
+- "Delete branch … by hand": do so in the console; it holds a copy of production.
 
 ### Branch protection (human step, Settings > Rules / Branches)
 
