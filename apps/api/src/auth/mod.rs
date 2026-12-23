@@ -107,12 +107,20 @@ impl<S: Send + Sync> FromRequestParts<S> for AdminUser {
     }
 }
 
+/// The token of an `Authorization: Bearer` header; the scheme's case does not
+/// matter (RFC 9110). The one reading of it, so authentication and the CSRF
+/// exemption cannot disagree.
+pub(crate) fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    let (scheme, token) = value.split_once(' ')?;
+    scheme.eq_ignore_ascii_case("bearer").then(|| token.trim())
+}
+
 /// The session token the request presents. A bearer header wins and the
 /// cookie is then ignored, so the two transports are never mixed.
 fn credential(headers: &HeaderMap) -> Option<String> {
-    if let Some(h) = headers.get(header::AUTHORIZATION) {
-        let h = h.to_str().ok()?;
-        return h.strip_prefix("Bearer ").map(|t| t.trim().to_string());
+    if headers.contains_key(header::AUTHORIZATION) {
+        return bearer_token(headers).map(str::to_string);
     }
     cookie_value(headers, SESSION_COOKIE)
 }

@@ -141,7 +141,7 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
         language: info
             .language
             .as_deref()
-            .and_then(iso639_3)
+            .and_then(iso639_2b)
             .and_then(|l| Language::parse(&l)),
         format: Format::Physical,
     })
@@ -162,9 +162,9 @@ fn https_cover(raw: &str) -> Option<String> {
     Some(url.into())
 }
 
-/// Google reports two-letter codes; Editions keep three-letter ones. Unknown
+/// Google reports two-letter codes; Editions keep ISO 639-2/B ones. Unknown
 /// codes leave the language empty rather than guessing.
-fn iso639_3(code: &str) -> Option<String> {
+fn iso639_2b(code: &str) -> Option<String> {
     let three = match code.to_ascii_lowercase().split('-').next()? {
         "en" => "eng",
         "fr" => "fre",
@@ -234,8 +234,8 @@ mod tests {
             ("la", "lat"),
             ("FR-ca", "fre"),
         ] {
-            assert_eq!(iso639_3(two).as_deref(), Some(three), "{two}");
+            assert_eq!(iso639_2b(two).as_deref(), Some(three), "{two}");
         }
-        assert_eq!(iso639_3("xx"), None);
+        assert_eq!(iso639_2b("xx"), None);
     }
 }

@@ -25,7 +25,7 @@ async fn main() -> anyhow::Result<()> {
 
     let db = db::connect_lazy(config.database_url.expose_secret())?;
     let state = AppState::new(std::sync::Arc::new(config), db.clone(), Clock::real());
-    let git_sha = state.sha.clone();
+    let git_sha = state.config.git_sha.clone();
     let port = state.config.port;
     let app = build_router(state);
     let addr = SocketAddr::from(([0, 0, 0, 0], port));

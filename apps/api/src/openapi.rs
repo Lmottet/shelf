@@ -7,7 +7,7 @@ use crate::error::Problem;
 
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "shelf API", version = "0.1.0"),
+    info(title = "shelf API", version = env!("CARGO_PKG_VERSION")),
     components(schemas(Problem)),
     modifiers(&SecuritySchemes)
 )]
