@@ -96,6 +96,61 @@ pub(super) async fn of_posts(
     Ok(cards)
 }
 
+/// Point the References to `from`, a Series or an Author being merged, at
+/// `into`. A Post referencing both keeps one, in the earlier place. Changing
+/// what the catalogue calls a thing is not an edit of the Post.
+///
+/// The caller holds both rows `FOR UPDATE`, and deletes `from` afterwards in the
+/// same transaction.
+pub(crate) async fn repoint(tx: &mut PgConnection, from: Uuid, into: Uuid) -> Result<(), ApiError> {
+    // An id is a Series' or an Author's, never both. The Posts are held so that
+    // no save or other merge moves their rows in between.
+    let posts = sqlx::query_scalar!(
+        "SELECT id FROM blog_posts
+         WHERE id IN (SELECT post_id FROM blog_post_references
+                      WHERE series_id = $1 OR author_id = $1)
+         ORDER BY id FOR UPDATE",
+        from,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    // Where both are referenced, the later one goes first, so that the move
+    // below never references `into` twice.
+    sqlx::query!(
+        "DELETE FROM blog_post_references r USING blog_post_references other
+         WHERE r.post_id = ANY($3) AND other.post_id = r.post_id
+           AND (r.series_id IN ($1, $2) OR r.author_id IN ($1, $2))
+           AND (other.series_id IN ($1, $2) OR other.author_id IN ($1, $2))
+           AND r.position > other.position",
+        from,
+        into,
+        &posts,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE blog_post_references
+         SET series_id = CASE WHEN series_id = $1 THEN $2 ELSE series_id END,
+             author_id = CASE WHEN author_id = $1 THEN $2 ELSE author_id END
+         WHERE series_id = $1 OR author_id = $1",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE blog_post_references r SET position = n.place
+         FROM (SELECT post_id, position,
+                      row_number() OVER (PARTITION BY post_id ORDER BY position)::int AS place
+               FROM blog_post_references WHERE post_id = ANY($1)) n
+         WHERE r.post_id = n.post_id AND r.position = n.position AND r.position <> n.place",
+        &posts,
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
+}
+
 /// One target as its row holds it: exactly one of the three is set.
 #[derive(PartialEq)]
 struct Columns {
@@ -118,24 +173,27 @@ impl From<BlogReferenceInput> for Columns {
 /// Refuse a target that is not in the shared catalogue, and hold the others
 /// until commit, so that none is deleted or merged away under the write. A
 /// manual Edition is refused like an unknown id: it stays private.
+///
+/// Targets are locked before any Post, here and in [`repoint`], and in id order
+/// like a merge locks its pair: a save and a merge cannot deadlock.
 async fn hold_targets(tx: &mut PgConnection, targets: &[Columns]) -> Result<(), ApiError> {
     let editions: Vec<Uuid> = targets.iter().filter_map(|t| t.edition).collect();
     let series: Vec<Uuid> = targets.iter().filter_map(|t| t.series).collect();
     let authors: Vec<Uuid> = targets.iter().filter_map(|t| t.author).collect();
     let found_editions = sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE id = ANY($1) AND created_by IS NULL FOR KEY SHARE",
+        "SELECT id FROM editions WHERE id = ANY($1) AND created_by IS NULL ORDER BY id FOR KEY SHARE",
         &editions,
     )
     .fetch_all(&mut *tx)
     .await?;
     let found_series = sqlx::query_scalar!(
-        "SELECT id FROM series WHERE id = ANY($1) FOR KEY SHARE",
+        "SELECT id FROM series WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
         &series,
     )
     .fetch_all(&mut *tx)
     .await?;
     let found_authors = sqlx::query_scalar!(
-        "SELECT id FROM authors WHERE id = ANY($1) FOR KEY SHARE",
+        "SELECT id FROM authors WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
         &authors,
     )
     .fetch_all(&mut *tx)
@@ -186,6 +244,8 @@ pub(crate) async fn set(
     }
 
     let mut tx = state.db.begin().await?;
+    // Held before the Post, but an unknown Post is still told first.
+    let held = hold_targets(&mut tx, &targets).await;
     sqlx::query!(
         "SELECT id FROM blog_posts WHERE id = $1 FOR UPDATE",
         id.get(),
@@ -193,7 +253,7 @@ pub(crate) async fn set(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    hold_targets(&mut tx, &targets).await?;
+    held?;
     let current = sqlx::query_as!(
         Columns,
         "SELECT edition_id AS edition, series_id AS series, author_id AS author

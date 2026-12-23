@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM authors WHERE id = ANY($1) FOR KEY SHARE",
+  "query": "SELECT id FROM editions WHERE id = ANY($1) AND created_by IS NULL ORDER BY id FOR KEY SHARE",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "authors",
+            "table": "editions",
             "name": "id"
           }
         }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "c4b8ce3badfdf713be88c9ee88de9424020bf2af8376c0f6ae9b670c21a27188"
+  "hash": "e21e67e0d6d308be0beb40f0d81d9055ce5d35ca8bb1d868d19dd7068a8ff0f7"
 }

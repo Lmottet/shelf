@@ -10,6 +10,7 @@ use uuid::Uuid;
 use self::links::AuthorRef;
 use crate::{
     auth::{AdminUser, AuthUser},
+    blog,
     editions::{self, Edition},
     error::{ApiError, Problem},
     extract::{Json, Path, Query},
@@ -194,6 +195,20 @@ pub(crate) async fn merge(
     }
     let mut tx = state.db.begin().await?;
     links::lock(&mut tx).await?;
+    // Both held until commit, so that no Reference joins the merged Author and
+    // goes with it. In id order, like a save of References holds them.
+    let locked = sqlx::query_scalar!(
+        "SELECT id FROM authors WHERE id IN ($1, $2) ORDER BY id FOR UPDATE",
+        id.get(),
+        input.into.get(),
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    if locked.len() != 2 {
+        return Err(ApiError::NotFound);
+    }
+    // Here and not in `links`, which `editions` and so `blog` build on.
+    blog::references::repoint(&mut tx, id.get(), input.into.get()).await?;
     let survivor = links::merge(&mut tx, id, input.into, state.clock.now()).await?;
     tx.commit().await?;
     Ok(Json(survivor))
