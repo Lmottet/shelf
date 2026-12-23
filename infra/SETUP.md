@@ -128,7 +128,7 @@ Use **two buckets**: `shelf-blog` for production and `shelf-blog-dev` for local 
    ]
    ```
 
-   The origin is exactly the API's `WEB_ORIGIN` (scheme, host and port, no path or trailing slash): change both together. On `shelf-blog-dev` it is `http://localhost:5173`. `Content-Length` needs no entry, because the browser sets it itself. If the upload endpoint returns other headers to send, add them to `AllowedHeaders`.
+   The origin is exactly the API's `WEB_ORIGIN` (in production `https://hexbound.page`; scheme, host and port, no path or trailing slash): change both together. On `shelf-blog-dev` it is `http://localhost:5173`. `Content-Length` needs no entry, because the browser sets it itself. If the upload endpoint returns other headers to send, add them to `AllowedHeaders`.
 
 5. **`r2.dev` URL (local and dev only):** `shelf-blog-dev` > **Settings** > **Public Development URL** > **Enable**, type `allow`, **Allow**. The URL shown is the local `IMAGE_PUBLIC_BASE_URL`. It is rate-limited and uncached.
 6. **`img.<your-domain>` (in production `img.hexbound.page`):** `shelf-blog` > **Settings** > **Custom Domains** > **Add**, enter `img.<your-domain>`, **Continue**, **Connect Domain**. The domain must be a zone in the same Cloudflare account as the bucket. Do not CNAME to an `r2.dev` address instead. Stored Post bodies hold no URLs, so changing `IMAGE_PUBLIC_BASE_URL` later needs no data change.
