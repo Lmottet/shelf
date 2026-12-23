@@ -21,6 +21,7 @@ use crate::{
     extract::{Json, Patch, Path},
     ids::{EditionId, UserId},
     isbn::Isbn13,
+    series::memberships::{self, SeriesMembership},
     state::AppState,
 };
 
@@ -49,6 +50,8 @@ pub struct Edition {
     title: String,
     /// In the order the book lists them.
     authors: Vec<AuthorRef>,
+    /// The Series it is in, by Series name.
+    series: Vec<SeriesMembership>,
     cover_url: Option<String>,
     publication_year: Option<i32>,
     /// 3-letter language code.
@@ -178,6 +181,7 @@ pub(crate) async fn by_ids(
         .fetch_all(db)
         .await?;
     let mut authors = links::of_editions(db, ids).await?;
+    let mut series = memberships::of_editions(db, ids).await?;
     Ok(rows
         .into_iter()
         .map(|row| {
@@ -185,6 +189,7 @@ pub(crate) async fn by_ids(
                 id: row.id,
                 title: row.title,
                 authors: authors.remove(&row.id).unwrap_or_default(),
+                series: series.remove(&row.id).unwrap_or_default(),
                 cover_url: row.cover_url,
                 publication_year: row.publication_year,
                 language: row.language,
@@ -206,7 +211,7 @@ async fn by_id(db: &sqlx::PgPool, id: Uuid) -> Result<Option<Edition>, ApiError>
 }
 
 /// The Edition a write has just stored.
-async fn stored(db: &sqlx::PgPool, id: Uuid) -> Result<Edition, ApiError> {
+pub(crate) async fn stored(db: &sqlx::PgPool, id: Uuid) -> Result<Edition, ApiError> {
     by_id(db, id)
         .await?
         .ok_or_else(|| anyhow::anyhow!("edition missing after write").into())

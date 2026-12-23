@@ -20,6 +20,7 @@ mod logs;
 mod lookup;
 mod prod_copy;
 mod readings;
+mod series;
 mod sessions;
 mod shutdown;
 mod tags;
