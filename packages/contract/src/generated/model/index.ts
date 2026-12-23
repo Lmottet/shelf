@@ -65,4 +65,5 @@ export * from './updateLibrary';
 export * from './updateMe';
 export * from './updateReading';
 export * from './updateTag';
+export * from './userSummary';
 export * from './visibility';

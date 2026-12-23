@@ -47,7 +47,8 @@ import type {
   UpdateLibrary,
   UpdateMe,
   UpdateReading,
-  UpdateTag
+  UpdateTag,
+  UserSummary
 } from './model';
 
 import { kyFetch } from '../ky-mutator';
@@ -4180,5 +4181,145 @@ export const updateTag = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateTagBody, options?.headers)
+  }
+);}
+
+
+
+export type listUsersResponse200 = {
+  data: UserSummary[]
+  status: 200
+}
+
+export type listUsersResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listUsersResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listUsersResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listUsersResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listUsersResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listUsersResponseSuccess = (listUsersResponse200) & {
+  headers: Headers;
+};
+export type listUsersResponseError = (listUsersResponse401 | listUsersResponse403 | listUsersResponse429 | listUsersResponse500 | listUsersResponse503) & {
+  headers: Headers;
+};
+
+export type listUsersResponse = (listUsersResponseSuccess | listUsersResponseError)
+
+export const getListUsersUrl = () => {
+
+
+
+
+  return `/users`
+}
+
+/**
+ * Admin only.
+ * @summary List every User, oldest first.
+ */
+export const listUsers = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listUsersResponse> => {
+
+  return kyFetch<listUsersResponse>(getListUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type removeUserResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeUserResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeUserResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeUserResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeUserResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeUserResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeUserResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeUserResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeUserResponseSuccess = (removeUserResponse204) & {
+  headers: Headers;
+};
+export type removeUserResponseError = (removeUserResponse400 | removeUserResponse401 | removeUserResponse403 | removeUserResponse404 | removeUserResponse429 | removeUserResponse500 | removeUserResponse503) & {
+  headers: Headers;
+};
+
+export type removeUserResponse = (removeUserResponseSuccess | removeUserResponseError)
+
+export const getRemoveUserUrl = (id: string,) => {
+
+
+
+
+  return `/users/${id}`
+}
+
+/**
+ * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
+ * Tag Suggestions and manual Editions are deleted and their Invitation is
+ * revoked; shared Editions stay. It cannot be undone.
+ * @summary Remove a User.
+ */
+export const removeUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeUserResponse> => {
+
+  return kyFetch<removeUserResponse>(getRemoveUserUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
