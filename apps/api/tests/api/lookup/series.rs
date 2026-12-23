@@ -449,7 +449,7 @@ async fn for_update(tx: &mut sqlx::PgConnection, series: Uuid) {
 /// A merge locks its two Series in id order; a seed must do the same, in
 /// whatever order the Work lists them.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_scan_and_a_merge_of_its_series_never_deadlock(pool: PgPool) {
+async fn timing_a_scan_and_a_merge_of_its_series_never_deadlock(pool: PgPool) {
     let u = users(pool.clone()).await;
     let low = known_series(&pool, "Low", "OL1L").await;
     let high = known_series(&pool, "High", "OL2L").await;
@@ -469,7 +469,7 @@ async fn a_scan_and_a_merge_of_its_series_never_deadlock(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_seed_follows_its_key_to_the_series_merged_into(pool: PgPool) {
+async fn timing_a_seed_follows_its_key_to_the_series_merged_into(pool: PgPool) {
     let u = users(pool.clone()).await;
     let survivor = Uuid::now_v7();
     sqlx::query(
