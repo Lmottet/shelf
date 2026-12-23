@@ -1,5 +1,5 @@
-//! Tags: the global list the Admin curates (name, spoiler flag, colour) and
-//! their application to your own Library Items. Users ask for new Tags
+//! Tags: the global list the Admin curates (name, spoiler flag, colour), and
+//! the Tags of Library Items (applying them is in `items`). Users ask for new Tags
 //! through [`suggestions`].
 //!
 //! Deleting a Tag detaches it everywhere through the `item_tags` cascade.
@@ -18,8 +18,7 @@ use crate::{
     auth::{AdminUser, AuthUser},
     error::{self, ApiError, Problem},
     extract::{Json, Path},
-    ids::{LibraryItemId, TagId},
-    items::{self, OwnLibraryItem},
+    ids::TagId,
     state::AppState,
 };
 
@@ -274,85 +273,6 @@ pub(crate) async fn delete_tag(
     let done = sqlx::query!("DELETE FROM tags WHERE id = $1", id.get())
         .execute(&state.db)
         .await?;
-    if done.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
-    Ok(StatusCode::NO_CONTENT)
-}
-
-/// Apply a Tag to one of your Library Items.
-///
-/// Idempotent. Another User's item is a 404, exactly like a missing one.
-#[utoipa::path(
-    put,
-    path = "/me/library/items/{id}/tags/{tag_id}",
-    tag = "tags",
-    params(
-        ("id" = Uuid, Path, description = "Library Item id"),
-        ("tag_id" = Uuid, Path, description = "Tag id"),
-    ),
-    responses(
-        (status = 200, description = "The item with its Tags", body = OwnLibraryItem),
-        (status = 404, description = "No such item in your Library, or no such Tag", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn apply_tag(
-    user: AuthUser,
-    State(state): State<AppState>,
-    Path((item, tag)): Path<(LibraryItemId, TagId)>,
-) -> Result<Json<OwnLibraryItem>, ApiError> {
-    // Applying it twice still touches a row, so no row means no such item in
-    // the caller's Library, or no such Tag.
-    let done = sqlx::query!(
-        "INSERT INTO item_tags (library_item_id, tag_id)
-         SELECT i.id, t.id
-         FROM library_items i
-         JOIN tags t ON t.id = $2
-         WHERE i.id = $1 AND i.user_id = $3
-         ON CONFLICT (library_item_id, tag_id) DO UPDATE SET tag_id = EXCLUDED.tag_id",
-        item.get(),
-        tag.get(),
-        user.id.get(),
-    )
-    .execute(&state.db)
-    .await?;
-    if done.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
-    Ok(Json(items::own_item(&state.db, user.id, item).await?))
-}
-
-/// Remove a Tag from one of your Library Items.
-///
-/// Another User's item is a 404, exactly like a missing one.
-#[utoipa::path(
-    delete,
-    path = "/me/library/items/{id}/tags/{tag_id}",
-    tag = "tags",
-    params(
-        ("id" = Uuid, Path, description = "Library Item id"),
-        ("tag_id" = Uuid, Path, description = "Tag id"),
-    ),
-    responses(
-        (status = 204, description = "The Tag is no longer on the item"),
-        (status = 404, description = "No such item in your Library, or the Tag is not on it", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn detach_tag(
-    user: AuthUser,
-    State(state): State<AppState>,
-    Path((item, tag)): Path<(LibraryItemId, TagId)>,
-) -> Result<StatusCode, ApiError> {
-    let done = sqlx::query!(
-        "DELETE FROM item_tags it USING library_items i
-         WHERE it.library_item_id = $1 AND it.tag_id = $2
-           AND i.id = it.library_item_id AND i.user_id = $3",
-        item.get(),
-        tag.get(),
-        user.id.get(),
-    )
-    .execute(&state.db)
-    .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
