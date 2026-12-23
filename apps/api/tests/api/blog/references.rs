@@ -467,3 +467,80 @@ async fn merges_and_a_save_of_the_same_post_all_succeed(pool: PgPool) {
         assert_eq!(b.places(&post).await, dense, "round {round}");
     }
 }
+
+/// Delete a target of two Posts' References while a transaction stands in for a
+/// merge of something else they reference: it holds both Posts, then writes
+/// the target's Reference rows one after the other, the `first` Post's first.
+/// Neither side may fail. A deletion that takes rows without holding their
+/// Posts deadlocks in one of the two orders.
+async fn delete_during_a_merge(b: &Blog, kind: &str, target: &str, first: usize) {
+    let (path, column) = match kind {
+        "series" => (format!("/series/{target}"), "series_id"),
+        _ => (format!("/authors/{target}"), "author_id"),
+    };
+    let mut posts = Vec::new();
+    for _ in 0..2 {
+        let post = b.draft("T").await;
+        let (status, set) = b.refer(&post, &[reference(kind, target)]).await;
+        assert_eq!(status, 200, "{set}");
+        posts.push(post["id"].as_str().unwrap().parse::<Uuid>().unwrap());
+    }
+    posts.sort();
+    let db = &b.u.app.db;
+    let target: Uuid = target.parse().unwrap();
+    let row = format!(
+        "SELECT position FROM blog_post_references
+         WHERE post_id = $1 AND {column} = $2 FOR UPDATE"
+    );
+    let take = |post: Uuid| {
+        sqlx::query(sqlx::AssertSqlSafe(row.clone()))
+            .bind(post)
+            .bind(target)
+    };
+
+    let mut merge = db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM blog_posts WHERE id = ANY($1) ORDER BY id FOR UPDATE")
+        .bind(&posts)
+        .execute(&mut *merge)
+        .await
+        .unwrap();
+    take(posts[first]).execute(&mut *merge).await.unwrap();
+
+    let delete = b.call("DELETE", &path, Some(&b.u.admin), None);
+    let carry_on = async {
+        // Once the deletion waits for something the merge holds.
+        let waiting = "SELECT count(*) FROM pg_stat_activity
+                       WHERE datname = current_database() AND wait_event_type = 'Lock'";
+        for tries in 0.. {
+            let blocked: i64 = sqlx::query_scalar(waiting).fetch_one(db).await.unwrap();
+            if blocked > 0 {
+                break;
+            }
+            assert!(tries < 500, "the deletion never waited");
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        take(posts[1 - first]).execute(&mut *merge).await?;
+        merge.commit().await
+    };
+    let ((status, problem), merged) = tokio::join!(delete, carry_on);
+    assert!(merged.is_ok(), "{kind}, order {first}: {merged:?}");
+    assert_eq!(status, 204, "{kind}, order {first}: {problem}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_series_deletion_waits_its_turn_behind_a_merge(pool: PgPool) {
+    let b = blog(pool).await;
+    for first in [0, 1] {
+        let series = b.series(&format!("S{first}")).await;
+        delete_during_a_merge(&b, "series", &series, first).await;
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_author_deletion_waits_its_turn_behind_a_merge(pool: PgPool) {
+    let b = blog(pool).await;
+    for first in [0, 1] {
+        let author = b.unlisted_author(&format!("A{first}")).await;
+        delete_during_a_merge(&b, "author", &author, first).await;
+    }
+}

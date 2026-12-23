@@ -96,6 +96,27 @@ pub(super) async fn of_posts(
     Ok(cards)
 }
 
+/// Hold the Posts referencing `target`, a Series or an Author, until commit.
+/// Whatever writes Reference rows without saving a Post asks for them first,
+/// after its own targets and before any row: a merge, which moves them, and a
+/// deletion, whose cascade takes them.
+///
+/// The caller holds `target` `FOR UPDATE`, so that no Post starts referencing
+/// it meanwhile.
+pub(crate) async fn lock_posts(tx: &mut PgConnection, target: Uuid) -> Result<Vec<Uuid>, ApiError> {
+    // An id is a Series' or an Author's, never both.
+    let posts = sqlx::query_scalar!(
+        "SELECT id FROM blog_posts
+         WHERE id IN (SELECT post_id FROM blog_post_references
+                      WHERE series_id = $1 OR author_id = $1)
+         ORDER BY id FOR UPDATE",
+        target,
+    )
+    .fetch_all(tx)
+    .await?;
+    Ok(posts)
+}
+
 /// Point the References to `from`, a Series or an Author being merged, at
 /// `into`. A Post referencing both keeps one, in the earlier place. Changing
 /// what the catalogue calls a thing is not an edit of the Post.
@@ -103,17 +124,8 @@ pub(super) async fn of_posts(
 /// The caller holds both rows `FOR UPDATE`, and deletes `from` afterwards in the
 /// same transaction.
 pub(crate) async fn repoint(tx: &mut PgConnection, from: Uuid, into: Uuid) -> Result<(), ApiError> {
-    // An id is a Series' or an Author's, never both. The Posts are held so that
-    // no save or other merge moves their rows in between.
-    let posts = sqlx::query_scalar!(
-        "SELECT id FROM blog_posts
-         WHERE id IN (SELECT post_id FROM blog_post_references
-                      WHERE series_id = $1 OR author_id = $1)
-         ORDER BY id FOR UPDATE",
-        from,
-    )
-    .fetch_all(&mut *tx)
-    .await?;
+    // So that no save, merge or deletion moves their rows in between.
+    let posts = lock_posts(tx, from).await?;
     // Where both are referenced, the later one goes first, so that the move
     // below never references `into` twice.
     sqlx::query!(
@@ -174,8 +186,9 @@ impl From<BlogReferenceInput> for Columns {
 /// until commit, so that none is deleted or merged away under the write. A
 /// manual Edition is refused like an unknown id: it stays private.
 ///
-/// Targets are locked before any Post, here and in [`repoint`], and in id order
-/// like a merge locks its pair: a save and a merge cannot deadlock.
+/// Targets are locked before any Post, here and by [`lock_posts`]'s callers, and
+/// in id order like a merge locks its pair: a save, a merge and a deletion
+/// cannot deadlock.
 async fn hold_targets(tx: &mut PgConnection, targets: &[Columns]) -> Result<(), ApiError> {
     let editions: Vec<Uuid> = targets.iter().filter_map(|t| t.edition).collect();
     let series: Vec<Uuid> = targets.iter().filter_map(|t| t.series).collect();

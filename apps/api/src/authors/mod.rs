@@ -237,13 +237,16 @@ pub(crate) async fn delete(
     let mut tx = state.db.begin().await?;
     // So that no write is left linking the Author it has just matched.
     links::lock(&mut tx).await?;
-    let done = sqlx::query!("DELETE FROM authors WHERE id = $1", id.get())
+    sqlx::query!("SELECT id FROM authors WHERE id = $1 FOR UPDATE", id.get())
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    // Before the cascade takes their References.
+    blog::references::lock_posts(&mut tx, id.get()).await?;
+    sqlx::query!("DELETE FROM authors WHERE id = $1", id.get())
         .execute(&mut *tx)
         .await
         .map_err(still_listed)?;
-    if done.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
