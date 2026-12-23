@@ -1,0 +1,16 @@
+// The web app as static assets on Cloudflare Workers (docs/adr/0009, infra/SETUP.md "Web app").
+// `deploy.yml` builds `dist/` and runs `wrangler deploy` here; there is no Worker code.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "shelf-web",
+  "compatibility_date": "2026-12-22",
+  "assets": {
+    "directory": "./dist",
+    // Every unknown path answers index.html, so the router handles deep links and reloads.
+    "not_found_handling": "single-page-application",
+  },
+  // Same site as `api.`, which the Session cookie needs. Wrangler creates the DNS record.
+  "routes": [{ "pattern": "app.hexbound.page", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+}

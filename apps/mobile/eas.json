@@ -19,8 +19,8 @@
       "autoIncrement": true,
       "env": {
         "APP_VARIANT": "production",
-        "EXPO_PUBLIC_API_URL": "https://shelf-api-wqcc.onrender.com",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "REPLACE_WITH_THE_WEB_CLIENT_ID.apps.googleusercontent.com"
+        "EXPO_PUBLIC_API_URL": "https://api.hexbound.page",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "848795820051-36cd7pee2m08vb47nba3e377k3lkphk6.apps.googleusercontent.com"
       },
       "android": { "buildType": "apk" }
     }

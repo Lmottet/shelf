@@ -17,9 +17,9 @@ stay cheap.
 - **Database**: Neon Free in Frankfurt. Migrations run from CI over the direct connection, never at
   app startup. The API is meant to use the direct host too, with its own small pool (5 connections at
   most, opened on demand, closed after 4 idle minutes so Neon can suspend at 5), not Neon's pooler.
-- **Web app and domain** (decided, not yet in place): the web app as static assets on Cloudflare
-  Workers, on the same registrable domain as `api.`, so the Session cookie is first-party. The API
-  record is DNS only, not proxied.
+- **Web app and domain**: the web app as static assets on Cloudflare Workers, on the same
+  registrable domain as `api.`, so the Session cookie is first-party. `deploy.yml` uploads it after
+  the API release. The API record is DNS only, not proxied.
 - **Staying awake** (a manual step in `infra/SETUP.md`): an uptime ping on `/healthz`, which never
   touches Postgres, so Render stays up while Neon is allowed to sleep.
 - **Backups**: a nightly encrypted `pg_dump` from a small private repository (`infra/BACKUPS.md`).
