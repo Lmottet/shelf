@@ -3,6 +3,7 @@
 //! responses (Open Library's from openlibrary.org on 2026-12-20, trimmed of
 //! bulky fields; the real /isbn/{isbn}.json answers 302 to /books/{key}.json).
 
+mod authors;
 mod concurrency;
 mod google_books;
 mod open_library;
