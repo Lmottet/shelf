@@ -28,6 +28,7 @@ export * from './lookupRequest';
 export * from './lookupResult';
 export * from './me';
 export * from './mergeAuthor';
+export * from './mergeSeries';
 export * from './mobileSession';
 export * from './mobileSignIn';
 export * from './newInvitation';

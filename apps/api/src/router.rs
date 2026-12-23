@@ -170,6 +170,8 @@ pub(crate) fn routes() -> Routes {
     let admin = OpenApiRouter::new()
         .routes(routes!(authors::rename, authors::delete))
         .routes(routes!(authors::merge))
+        .routes(routes!(series::delete))
+        .routes(routes!(series::merge))
         .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))
