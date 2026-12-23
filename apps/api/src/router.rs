@@ -158,7 +158,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(authors::get))
         .routes(routes!(editions::create_manual))
         .routes(routes!(editions::get))
-        .routes(routes!(series::create))
+        .routes(routes!(series::create, series::search))
+        .routes(routes!(series::get, series::rename))
         .routes(routes!(series::set_membership, series::remove_membership))
         .routes(routes!(lookup::routes::lookup))
         .routes(routes!(lookup::routes::confirm));
