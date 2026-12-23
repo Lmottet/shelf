@@ -77,14 +77,20 @@ impl Label {
     }
 }
 
+/// Where an Edition sits in a Series; either part may be missing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Place {
+    pub(crate) position: Option<Position>,
+    pub(crate) label: Option<Label>,
+}
+
 /// Add the Edition to the Series, or replace where it sits there. `added_by`
 /// stays whoever added it first. `false` if there is no such Series.
 pub(crate) async fn set(
     tx: &mut PgConnection,
     edition: EditionId,
     series: SeriesId,
-    position: Option<Position>,
-    label: Option<&Label>,
+    place: &Place,
     added_by: UserId,
     now: OffsetDateTime,
 ) -> Result<bool, ApiError> {
@@ -98,8 +104,8 @@ pub(crate) async fn set(
              updated_at = EXCLUDED.updated_at",
         edition.get(),
         series.get(),
-        position as Option<Position>,
-        label as Option<&Label>,
+        place.position as Option<Position>,
+        place.label.as_ref() as Option<&Label>,
         added_by.get(),
         now,
     )

@@ -142,7 +142,7 @@ async fn a_name_match_ignores_case_and_accents_and_fills_both_ids(pool: PgPool) 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_id_already_set_is_never_overwritten(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let known = author(&pool, "Sarah J. Maas", Some("OL1A"), None, 1).await;
+    let known = author(&pool, "Sarah J. Maas", Some("OL1A"), Some(MAAS_WIKIDATA), 1).await;
 
     let authors = scan_maas(&u).await;
 
@@ -155,6 +155,52 @@ async fn an_id_already_set_is_never_overwritten(pool: PgPool) {
             Some("OL1A"),
             Some(MAAS_WIKIDATA)
         )]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_namesake_with_another_wikidata_id_is_someone_else(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let namesake = author(&pool, "Sarah J. Maas", None, Some("Q1"), 1).await;
+
+    let authors = scan_maas(&u).await;
+
+    assert_ne!(authors[0]["id"], json!(namesake));
+    let rows = rows(&pool).await;
+    assert_eq!(
+        rows,
+        [
+            owned(namesake, "Sarah J. Maas", None, Some("Q1")),
+            owned(
+                rows[1].0,
+                "Sarah J. Maas",
+                Some(MAAS_OL),
+                Some(MAAS_WIKIDATA)
+            ),
+        ]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_namesake_with_another_open_library_id_is_someone_else(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let namesake = author(&pool, "Sarah J. Maas", Some("OL1A"), None, 1).await;
+
+    let authors = scan_maas(&u).await;
+
+    assert_ne!(authors[0]["id"], json!(namesake));
+    let rows = rows(&pool).await;
+    assert_eq!(
+        rows,
+        [
+            owned(namesake, "Sarah J. Maas", Some("OL1A"), None),
+            owned(
+                rows[1].0,
+                "Sarah J. Maas",
+                Some(MAAS_OL),
+                Some(MAAS_WIKIDATA)
+            ),
+        ]
     );
 }
 
