@@ -19,13 +19,13 @@ extend-exclude = [
 extend-ignore-re = ['([0-9A-F]{2}:){8,}[0-9A-F]{2}']
 
 [default.extend-identifiers]
+# A product name.
+Canva = "Canva"
 CHECKs = "CHECKs"
 INSERTs = "INSERTs"
 an_item_cannot_name_an_owner_other_than_its_librarys = "an_item_cannot_name_an_owner_other_than_its_librarys"
 
 [default.extend-words]
-# Proper name.
-canva = "canva"
 # ISO 639-2 code for French.
 fre = "fre"
 

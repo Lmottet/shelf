@@ -36,7 +36,7 @@ deny = [
 skip = [
     { crate = "base64@0.22.1", reason = "sqlx 0.9 and wiremock" },
     { crate = "hashbrown@0.16.1", reason = "sqlx-core, through hashlink" },
-    { crate = "syn@2.0.119", reason = "proc macros not yet on syn 3 (sqlx, strum, zeroize, jni)" },
+    { crate = "syn@2.0.119", reason = "proc macros not yet on syn 3 (sqlx, strum, zeroize)" },
     { crate = "tower-http@0.6.11", reason = "reqwest 0.13" },
     { crate = "untrusted@0.7.1", reason = "aws-lc-rs" },
     { crate = "windows-link@0.2.1", reason = "the Windows crates other than tokio" },
