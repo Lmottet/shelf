@@ -13,6 +13,7 @@ import type { GoogleSignInResult } from './types';
 
 const BASE = 'https://api.test';
 const TOKEN = 'shelf-session-token';
+const NEXT_TOKEN = 'shelf-next-session-token';
 const ADA: Me = {
   id: '0b8f7a3e-5d1c-4c1e-9a55-3f0e2c1d4b6a',
   email: 'ada@example.com',
@@ -42,8 +43,13 @@ function harness({
 }: { me?: Me; google?: ReturnType<typeof fakeGoogle>; store?: ReturnType<typeof memoryStore> } = {}) {
   const queryClient = new QueryClient();
   const calls: { route: string; authorization: string | null; body?: unknown }[] = [];
+  // As the API does, each sign-in gets its own token.
+  let issued = 0;
   const answers: Record<Route, Answer> = {
-    'POST /auth/google/mobile': () => Response.json({ token: TOKEN, expires_at: '2027-06-01T00:00:00Z' }),
+    'POST /auth/google/mobile': () => {
+      issued += 1;
+      return Response.json({ token: issued === 1 ? TOKEN : NEXT_TOKEN, expires_at: '2027-06-01T00:00:00Z' });
+    },
     'GET /me': () => Response.json(me),
     'PATCH /me': () => Response.json({ ...me, display_name: 'Ada' }),
     'POST /auth/logout': () => new Response(null, { status: 204 }),
@@ -115,6 +121,7 @@ describe('sign-in', () => {
 
   it.each([
     ['the API cannot reach Google (502)', () => problem(502, 'upstream')],
+    ['the API is too busy or waking up (503)', () => problem(503, 'unavailable')],
     ['the API cannot be reached', unreachable],
   ])('shows "unavailable" when %s', async (_, answer) => {
     const h = harness();
@@ -155,6 +162,16 @@ describe('sign-in', () => {
     await h.state().signIn();
 
     expect(h.state()).toMatchObject({ status: 'signedIn', error: undefined, notice: undefined });
+  });
+
+  it('gives the Session back and says it failed when the token cannot be stored', async () => {
+    const h = harness();
+    h.store.set = () => Promise.reject(new Error('Keystore unavailable'));
+    await h.state().signIn();
+
+    expect(h.state()).toMatchObject({ status: 'signedOut', error: 'failed', signingIn: false });
+    expect(connection.bearer()).toBeUndefined();
+    expect(h.calls.at(-1)).toMatchObject({ route: 'POST /auth/logout', authorization: `Bearer ${TOKEN}` });
   });
 
   it('gives the Session back when /me cannot be loaded right after the exchange', async () => {
@@ -353,7 +370,26 @@ describe('an ended Session', () => {
     await release();
 
     expect(h.state().status).toBe('signedIn');
-    expect(h.store.data.get('session.token')).toBe(TOKEN);
+    expect(h.store.data.get('session.token')).toBe(NEXT_TOKEN);
+  });
+
+  it("a screen's call from the previous Session does not end the next one", async () => {
+    const h = await signedIn();
+    const held = deferred<Response>();
+    h.answers['GET /healthz'] = () => held.promise;
+    // As a screen does: through the app's `unwrap`, not the Session's own calls.
+    const screen = unwrap(healthz()).catch((error: unknown) => error);
+    await vi.waitFor(() => {
+      expect(h.routes()).toContain('GET /healthz');
+    });
+    await h.state().signOut();
+    await h.state().signIn();
+    held.resolve(problem(401, 'unauthenticated'));
+
+    expect(await screen).toBeInstanceOf(ApiError);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(h.state()).toMatchObject({ status: 'signedIn', notice: undefined });
+    expect(h.store.data.get('session.token')).toBe(NEXT_TOKEN);
   });
 
   it('a /me that lands while signing out leaves no cached User behind', async () => {
@@ -473,7 +509,7 @@ describe('choosing a display name', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(h.state()).toMatchObject({ status: 'signedIn', notice: undefined });
-    expect(h.store.data.get('session.token')).toBe(TOKEN);
+    expect(h.store.data.get('session.token')).toBe(NEXT_TOKEN);
   });
 });
 
@@ -487,6 +523,17 @@ describe('sign-out', () => {
     expect(h.calls.at(-1)).toMatchObject({ route: 'POST /auth/logout', authorization: `Bearer ${TOKEN}` });
     expect(h.store.data.size).toBe(0);
     expect(h.queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(h.google.signOuts).toBe(1);
+  });
+
+  it('still revokes the Session on the server when the stored token cannot be deleted', async () => {
+    const h = harness();
+    await h.state().signIn();
+    h.store.delete = () => Promise.reject(new Error('Keystore unavailable'));
+    await h.state().signOut();
+
+    expect(h.state()).toMatchObject({ status: 'signedOut', me: undefined });
+    expect(h.calls.at(-1)).toMatchObject({ route: 'POST /auth/logout', authorization: `Bearer ${TOKEN}` });
     expect(h.google.signOuts).toBe(1);
   });
 

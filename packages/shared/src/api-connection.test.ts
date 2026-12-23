@@ -33,6 +33,28 @@ describe('the API connection', () => {
     expect(ended).toEqual(['unauthenticated']);
   });
 
+  it.each([
+    ['signed out', undefined],
+    ['signed in again', 'tok-2'],
+  ])('ignores a 401 answering a call made before the User %s', async (_, tokenNow) => {
+    const connection = createApiConnection();
+    const ended: ApiError[] = [];
+    let token: string | undefined = 'tok-1';
+    connection.attachSession({
+      token: () => token,
+      onUnauthorized: (error) => {
+        ended.push(error);
+      },
+    });
+
+    const call = connection.unwrap(unauthorizedAnswer());
+    token = tokenNow;
+
+    // The caller still gets the error; only the Session is left alone.
+    await expect(call).rejects.toMatchObject({ status: 401 });
+    expect(ended).toEqual([]);
+  });
+
   it('only throws a 401 from unwrapQuiet', async () => {
     const connection = createApiConnection();
     const ended: ApiError[] = [];

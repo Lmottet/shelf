@@ -484,9 +484,11 @@ async fn accepting_creates_the_tag_without_applying_it(pool: PgPool) {
     assert_eq!(mine[0]["status"], "accepted");
     let (_, pending) = call(&u, "GET", "/tag-suggestions", Some(&u.admin), None).await;
     assert_eq!(pending, json!([]));
-    // Deciding twice is a conflict.
+    // Deciding twice is refused, and says why.
     let path = format!("/tag-suggestions/{id}/accept");
-    assert_eq!(call(&u, "POST", &path, Some(&u.admin), None).await.0, 409);
+    let (status, problem) = call(&u, "POST", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 409);
+    assert_eq!(problem["code"], "already_decided");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -511,7 +513,9 @@ async fn accepting_a_name_that_exists_is_a_conflict_and_stays_pending(pool: PgPo
     make_tag(&u, "Cozy", false).await;
     let id = suggest(&u, &u.ann, "cozy", None).await;
     let path = format!("/tag-suggestions/{id}/accept");
-    assert_eq!(call(&u, "POST", &path, Some(&u.admin), None).await.0, 409);
+    let (status, problem) = call(&u, "POST", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 409);
+    assert_eq!(problem["code"], "conflict");
     let (_, pending) = call(&u, "GET", "/tag-suggestions", Some(&u.admin), None).await;
     assert_eq!(pending.as_array().unwrap().len(), 1);
     // Editing the name first resolves it.
@@ -553,7 +557,9 @@ async fn an_admin_rejects_a_suggestion(pool: PgPool) {
     assert_eq!(s["status"], "rejected");
     let (_, tags) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
     assert_eq!(tags, json!([]));
-    assert_eq!(call(&u, "POST", &path, Some(&u.admin), None).await.0, 409);
+    let (status, problem) = call(&u, "POST", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 409);
+    assert_eq!(problem["code"], "already_decided");
     let missing = format!("/tag-suggestions/{}/reject", uuid::Uuid::now_v7());
     assert_eq!(
         call(&u, "POST", &missing, Some(&u.admin), None).await.0,
