@@ -43,7 +43,7 @@ cp apps/web/.env.example apps/web/.env.local
 pnpm --filter @shelf/web dev      # http://localhost:5173
 ```
 
-The API starts with the placeholders in `.env`; Google sign-in and ISBN lookup need real values (`infra/SETUP.md`, "Google Cloud"). The Android app has its own setup: `apps/mobile/README.md`.
+The API starts with the placeholders in `.env`; Google sign-in and the Google Books fallback need real values (`infra/SETUP.md`, "Google Cloud"). The Android app has its own setup: `apps/mobile/README.md`.
 
 ## Checks
 
