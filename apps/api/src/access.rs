@@ -119,6 +119,8 @@ impl Policy {
         }
         if op.request_body.is_some() {
             add("400", "The body is not valid JSON");
+            add("413", "The body is too large");
+            add("415", "The body is not sent as application/json");
             add("422", "The body does not fit the schema");
         } else if op.parameters.as_ref().is_some_and(|p| !p.is_empty()) {
             add("400", "A parameter could not be read");
