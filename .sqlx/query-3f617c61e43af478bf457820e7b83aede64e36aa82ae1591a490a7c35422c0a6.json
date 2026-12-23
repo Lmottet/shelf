@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE editions SET\n               title = COALESCE($2, title),\n               authors = COALESCE($3, authors),\n               cover_url = CASE WHEN $4 THEN $5 ELSE cover_url END,\n               publication_year = CASE WHEN $6 THEN $7 ELSE publication_year END,\n               language = CASE WHEN $8 THEN $9 ELSE language END,\n               format = COALESCE($10, format),\n               admin_locked = true,\n               updated_at = $11\n           WHERE id = $1 AND created_by IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray",
+        "Bool",
+        "Text",
+        "Bool",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3f617c61e43af478bf457820e7b83aede64e36aa82ae1591a490a7c35422c0a6"
+}

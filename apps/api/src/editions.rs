@@ -76,20 +76,36 @@ impl Edition {
     }
 }
 
-/// `query_as!(Edition, ..)` with the columns filled in between `$before` and
-/// `$after`: the one place that maps the table to [`Edition`].
+/// An Edition as its table holds it. Only [`by_ids`] turns one into an [`Edition`].
+struct EditionRow {
+    id: Uuid,
+    title: String,
+    authors: Vec<String>,
+    cover_url: Option<String>,
+    publication_year: Option<i32>,
+    language: Option<String>,
+    format: Format,
+    isbn13: Option<String>,
+    source: Source,
+    is_manual: bool,
+    admin_locked: bool,
+    fetched_at: Option<OffsetDateTime>,
+}
+
+/// `query_as!(EditionRow, ..)` with `$filter` after the table: the one column
+/// list of an Edition.
 macro_rules! edition_query {
-    ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
+    ($filter:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
-            Edition,
-            $before
-                + r#" id, title, authors, cover_url, publication_year, language,
+            EditionRow,
+            r#"SELECT id, title, authors, cover_url, publication_year, language,
                       format AS "format: Format",
                       COALESCE(isbn13, manual_isbn13) AS isbn13,
                       source AS "source: Source",
                       created_by IS NOT NULL AS "is_manual!",
-                      admin_locked, fetched_at "#
-                + $after,
+                      admin_locked, fetched_at
+               FROM editions "#
+                + $filter,
             $($arg),*
         )
     };
@@ -141,16 +157,50 @@ pub(crate) async fn insert_shared(
         .ok_or_else(|| anyhow::anyhow!("shared edition missing after upsert").into())
 }
 
-/// Every one of these Editions, by id. Who may see them is the caller's call;
-/// for another User's eyes, pass each through [`Edition::for_viewer`].
+/// Every one of these Editions, by id: the one place an [`Edition`] is built,
+/// so what it carries beyond its row is fetched here, for all ids at once. It
+/// reads from the pool: a writer commits before loading. Who may see them is
+/// the caller's call; for another User's eyes, pass each through
+/// [`Edition::for_viewer`].
 pub(crate) async fn by_ids(
     db: &sqlx::PgPool,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Edition>, ApiError> {
-    let found = edition_query!("SELECT", "FROM editions WHERE id = ANY($1)", ids)
+    let rows = edition_query!("WHERE id = ANY($1)", ids)
         .fetch_all(db)
         .await?;
-    Ok(found.into_iter().map(|e| (e.id, e)).collect())
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let edition = Edition {
+                id: row.id,
+                title: row.title,
+                authors: row.authors,
+                cover_url: row.cover_url,
+                publication_year: row.publication_year,
+                language: row.language,
+                format: row.format,
+                isbn13: row.isbn13,
+                source: row.source,
+                is_manual: row.is_manual,
+                admin_locked: row.admin_locked,
+                fetched_at: row.fetched_at,
+            };
+            (edition.id, edition)
+        })
+        .collect())
+}
+
+/// [`by_ids`] for one Edition.
+async fn by_id(db: &sqlx::PgPool, id: Uuid) -> Result<Option<Edition>, ApiError> {
+    Ok(by_ids(db, &[id]).await?.remove(&id))
+}
+
+/// The Edition a write has just stored.
+async fn stored(db: &sqlx::PgPool, id: Uuid) -> Result<Edition, ApiError> {
+    by_id(db, id)
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("edition missing after write").into())
 }
 
 /// The shared Edition for an ISBN-13.
@@ -158,13 +208,16 @@ pub(crate) async fn shared_by_isbn(
     db: &sqlx::PgPool,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
-    Ok(edition_query!(
-        "SELECT",
-        "FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
+    let id = sqlx::query_scalar!(
+        "SELECT id FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
         isbn as &Isbn13
     )
     .fetch_optional(db)
-    .await?)
+    .await?;
+    match id {
+        Some(id) => by_id(db, id).await,
+        None => Ok(None),
+    }
 }
 
 /// This User's newest manual Edition for an ISBN-13.
@@ -173,15 +226,18 @@ pub(crate) async fn manual_by_isbn(
     user: UserId,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
-    Ok(edition_query!(
-        "SELECT",
-        "FROM editions WHERE manual_isbn13 = $1 AND created_by = $2
+    let id = sqlx::query_scalar!(
+        "SELECT id FROM editions WHERE manual_isbn13 = $1 AND created_by = $2
          ORDER BY created_at DESC LIMIT 1",
         isbn as &Isbn13,
         user.get()
     )
     .fetch_optional(db)
-    .await?)
+    .await?;
+    match id {
+        Some(id) => by_id(db, id).await,
+        None => Ok(None),
+    }
 }
 
 impl Edition {
@@ -371,13 +427,11 @@ pub(crate) async fn create_manual(
     )?;
     let id = EditionId::new().get();
     let now = state.clock.now();
-    let edition = edition_query!(
+    sqlx::query!(
         "INSERT INTO editions
              (id, title, authors, cover_url, publication_year, language, format,
               manual_isbn13, source, created_by, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'manual', $9, $10)
-         RETURNING",
-        "",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'manual', $9, $10)",
         id,
         title as Title,
         &input.authors,
@@ -389,26 +443,27 @@ pub(crate) async fn create_manual(
         user.id.get(),
         now,
     )
-    .fetch_one(&state.db)
+    .execute(&state.db)
     .await?;
-    Ok((StatusCode::CREATED, Json(edition)))
+    Ok((StatusCode::CREATED, Json(stored(&state.db, id).await?)))
 }
 
-/// Fetch an Edition the viewer may see: any shared one, or their own manual
-/// one. Anything else is absent, so the caller answers 404.
-pub(crate) async fn visible(
+/// The usual 404 unless `viewer` may see this Edition: any shared one, or their
+/// own manual one.
+pub(crate) async fn require_visible(
     db: &sqlx::PgPool,
     viewer: UserId,
     id: EditionId,
-) -> Result<Option<Edition>, ApiError> {
-    Ok(edition_query!(
-        "SELECT",
-        "FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
+) -> Result<(), ApiError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
         id.get(),
         viewer.get()
     )
     .fetch_optional(db)
-    .await?)
+    .await?
+    .map(|_| ())
+    .ok_or(ApiError::NotFound)
 }
 
 /// Get an Edition.
@@ -431,7 +486,8 @@ pub(crate) async fn get(
     State(state): State<AppState>,
     Path(id): Path<EditionId>,
 ) -> Result<Json<Edition>, ApiError> {
-    visible(&state.db, user.id, id)
+    require_visible(&state.db, user.id, id).await?;
+    by_id(&state.db, id.get())
         .await?
         .map(Json)
         .ok_or(ApiError::NotFound)
@@ -491,7 +547,7 @@ pub(crate) async fn correct(
     let new_cover = cover_url(input.cover_url.as_value().map(String::as_str))?;
     let new_year = year(input.publication_year.as_value().copied())?;
     let new_language = language(input.language.as_value().map(String::as_str))?;
-    let edition = edition_query!(
+    let done = sqlx::query!(
         r#"UPDATE editions SET
                title = COALESCE($2, title),
                authors = COALESCE($3, authors),
@@ -501,9 +557,7 @@ pub(crate) async fn correct(
                format = COALESCE($10, format),
                admin_locked = true,
                updated_at = $11
-           WHERE id = $1 AND created_by IS NULL
-           RETURNING"#,
-        "",
+           WHERE id = $1 AND created_by IS NULL"#,
         id,
         new_title as Option<Title>,
         input.authors.as_deref(),
@@ -516,8 +570,10 @@ pub(crate) async fn correct(
         input.format as Option<Format>,
         state.clock.now(),
     )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::NotFound)?;
-    Ok(Json(edition))
+    .execute(&state.db)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(Json(stored(&state.db, id).await?))
 }
