@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Vocabulary: `GLOSSARY.md`. Decisions: GitHub issue #1 (spec) and its sub-issues. Workflow: trunk-based, short branches, squash merge to `main`, `ci-ok` required.
+Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`, GitHub issue #1 (spec) and its sub-issues. Workflow: trunk-based, short branches, squash merge to `main`, `ci-ok` required.
 
 ## Folder map
 

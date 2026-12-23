@@ -18,7 +18,7 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 
 - Project `shelf`, region AWS Europe Central 1 (Frankfurt), Free plan, branch `production`.
 - Postgres major version: **18** (default at creation, 2026-12-20). Re-check if Neon changes the default.
-- Two URLs from the project's Connect dialog: **direct** (for migrations) and **pooled** (for the API at runtime; decide after the `connect_lazy`/`statement_timeout` check from the spec).
+- One URL from the project's Connect dialog: the **direct** one, used both for migrations and by the API at runtime (ADR 0009): the API keeps its own small pool, so not the pooled one.
 
 ### GitHub (`<owner>/shelf`)
 

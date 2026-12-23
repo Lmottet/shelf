@@ -129,7 +129,7 @@ service-account key and do OAuth for FCM itself. It's not worth it for 10–50 U
   One always-on service uses about 744 of the 750 hours, so a second warm free service is not
   affordable.
 
-Arithmetic, at the minimum 0.25 CU (`infra/DECISIONS.md` gives the same formula):
+Arithmetic, at the minimum 0.25 CU (ADR 0009 gives the same formula):
 
 | Database tick                             | Neon awake                          | CU-h/month | Fits 100?                                                   |
 | ----------------------------------------- | ----------------------------------- | ---------- | ----------------------------------------------------------- |
