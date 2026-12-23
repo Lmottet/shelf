@@ -44,6 +44,15 @@ When a release has migrations that production has not applied, `infra/try-migrat
 - "took more than 60 s": split the migration or batch its data change.
 - "Delete branch … by hand": do so in the console; it holds a copy of production.
 
+### GitHub security and features (human step)
+
+Set by hand, not by code (ADR 0009). Compare with this list to spot drift:
+
+- Settings > Advanced Security: **private vulnerability reporting** on (`SECURITY.md` sends reports there).
+- Settings > Advanced Security: **CodeQL default setup** on, for Actions, JavaScript/TypeScript and Rust.
+- Settings > Actions > General: **require actions to be pinned to a full-length commit SHA**.
+- Settings > General > Features: **Wikis** and **Projects** off.
+
 ### Branch protection (human step, Settings > Rules / Branches)
 
 - Repo Settings > General > Pull Requests: allow **squash merging only**; disable merge commits and rebase merging.

@@ -13,26 +13,51 @@ Track the books you own, want and read, in shared Libraries. A Rust API with a w
 
 Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 
-## Quick start
+## Prerequisites
 
-Needs Rust (pinned by `rust-toolchain.toml`), Node (`.nvmrc`), pnpm (`packageManager` in `package.json`) and Postgres 18.
+Commands below are for a POSIX shell (Git Bash on Windows).
+
+- **Rust**: install [rustup](https://rustup.rs). It installs the toolchain `rust-toolchain.toml` pins on the first `cargo` call. The build also needs a C compiler (on Windows, the Visual Studio C++ build tools that rustup offers to install).
+- **Node**: the version in [`.nvmrc`](.nvmrc), from [nodejs.org](https://nodejs.org) or a version manager.
+- **pnpm**: `npm install --global pnpm`. Inside the repo it switches itself to the version `packageManager` pins in `package.json`.
+- **Postgres 18**: [Docker](https://docs.docker.com/get-started/get-docker/) with `docker-compose.yml`, or your own server. For your own, create a `shelf` role (password `shelf`, as in `.env.example`) that may create databases, since each test makes one, and a `shelf` database. As a superuser: `createuser --createdb --pwprompt shelf && createdb --owner shelf shelf`.
+- **sqlx-cli** (migrations and the query cache), at the version releases use, and **[cargo-nextest](https://nexte.st)** (test runner):
+
+```sh
+cargo install sqlx-cli --locked --no-default-features --features rustls,postgres \
+  --version "$(sed -n 's/.*SQLX_CLI_VERSION: *//p' .github/workflows/release.yml)"
+cargo install cargo-nextest --locked
+```
+
+## Quick start
 
 ```sh
 pnpm install
 cp .env.example .env              # then point DATABASE_URL at your Postgres
-docker compose up -d db           # or any local Postgres 18
+docker compose up -d --wait db    # skip with your own Postgres
 (cd apps/api && cargo sqlx migrate run)
 cargo run -p shelf-api --bin server
 
+# in a second terminal
 cp apps/web/.env.example apps/web/.env.local
 pnpm --filter @shelf/web dev      # http://localhost:5173
 ```
 
+The API starts with the placeholders in `.env`; Google sign-in and ISBN lookup need real values (`infra/SETUP.md`, "Google Cloud"). The Android app has its own setup: `apps/mobile/README.md`.
+
 ## Checks
+
+Rust builds and tests need the migrated database above.
 
 ```sh
 pnpm check                        # formatting, then lint, type-check and tests in every TS package
-cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo nextest run --workspace --locked   # cargo-nextest: https://nexte.st
+cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo nextest run --workspace --locked
+```
+
+After changing an API handler or type, regenerate the contract and commit `openapi.json` and `packages/contract` with the change:
+
+```sh
+cargo xtask contract
 ```
 
 CI runs the same, plus the generated-files checks and a lint of the workflows, behind one required `ci-ok` job. On a pull request it skips the areas the change does not touch.

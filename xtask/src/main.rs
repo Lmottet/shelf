@@ -1,6 +1,8 @@
 //! Repo automation: `cargo xtask contract`.
 
 use std::{
+    env,
+    ffi::OsStr,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -9,7 +11,7 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 
 fn main() -> Result<()> {
-    match std::env::args().nth(1).as_deref() {
+    match env::args().nth(1).as_deref() {
         Some("contract") => contract(),
         _ => bail!("usage: cargo xtask contract"),
     }
@@ -26,7 +28,7 @@ fn root() -> PathBuf {
 /// regenerate the TS client in `packages/contract`.
 fn contract() -> Result<()> {
     let root = root();
-    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let cargo = env::var("CARGO").unwrap_or_else(|_| "cargo".into());
 
     let out = Command::new(&cargo)
         .args(["run", "--quiet", "--locked", "--bin", "emit-spec"])
@@ -44,12 +46,70 @@ fn contract() -> Result<()> {
     }
     fs::write(root.join("openapi.json"), spec).context("write openapi.json")?;
 
-    let pnpm = if cfg!(windows) { "pnpm.cmd" } else { "pnpm" };
-    let status = Command::new(pnpm)
+    // Rust finds only `.exe` from a bare name on Windows, and npm installs `pnpm.cmd`.
+    let pnpm = if cfg!(windows) {
+        env::var_os("PATH").and_then(|path| find_pnpm(&path))
+    } else {
+        Some("pnpm".into())
+    };
+    let status = Command::new(pnpm.context(NO_PNPM)?)
         .args(["--filter", "@shelf/contract", "run", "generate"])
         .current_dir(&root)
         .status()
-        .with_context(|| format!("run `{pnpm}` (is pnpm installed? try `corepack enable`)"))?;
+        .context(NO_PNPM)?;
     ensure!(status.success(), "pnpm generate failed");
     Ok(())
+}
+
+const NO_PNPM: &str = "could not run pnpm: is it installed? try `npm install --global pnpm`";
+
+/// The first pnpm on a Windows `PATH`, in any form it can be installed as.
+fn find_pnpm(path: &OsStr) -> Option<PathBuf> {
+    env::split_paths(path)
+        .flat_map(|dir| ["pnpm.exe", "pnpm.cmd", "pnpm.bat"].map(|name| dir.join(name)))
+        .find(|file| file.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{env, fs, path::PathBuf, process};
+
+    use super::find_pnpm;
+
+    /// A fresh folder holding empty files of these names.
+    fn dir(label: &str, files: &[&str]) -> PathBuf {
+        let dir = env::temp_dir().join(format!("shelf-xtask-{}-{label}", process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        for file in files {
+            fs::write(dir.join(file), "").unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn finds_pnpm_however_it_is_installed() {
+        for name in ["pnpm.exe", "pnpm.cmd", "pnpm.bat"] {
+            // npm also puts a shell script named `pnpm` there, which Windows cannot run.
+            let dir = dir(name, &["pnpm", name]);
+            let path = env::join_paths([&dir]).unwrap();
+
+            assert_eq!(find_pnpm(&path), Some(dir.join(name)));
+        }
+    }
+
+    #[test]
+    fn the_first_path_entry_wins() {
+        let first = dir("first", &["pnpm.cmd"]);
+        let second = dir("second", &["pnpm.exe"]);
+        let path = env::join_paths([&first, &second]).unwrap();
+
+        assert_eq!(find_pnpm(&path), Some(first.join("pnpm.cmd")));
+    }
+
+    #[test]
+    fn finds_nothing_when_pnpm_is_not_installed() {
+        let path = env::join_paths([dir("none", &["pnpm"])]).unwrap();
+
+        assert_eq!(find_pnpm(&path), None);
+    }
 }
