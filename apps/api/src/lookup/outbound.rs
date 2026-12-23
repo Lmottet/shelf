@@ -146,7 +146,7 @@ async fn read_capped(mut res: reqwest::Response) -> Option<Vec<u8>> {
             }
             Ok(None) => return Some(body),
             Err(e) => {
-                tracing::warn!(error = %e.without_url(), "provider body unreadable");
+                tracing::warn!(error = %e.without_url(), "provider body read failed");
                 return None;
             }
         }
