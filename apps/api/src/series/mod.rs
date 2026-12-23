@@ -16,6 +16,7 @@ use crate::{
     extract::{Json, Path, Query},
     ids::{EditionId, SeriesId},
     state::AppState,
+    text::Name,
     typeahead,
 };
 
@@ -27,19 +28,12 @@ pub(crate) struct Series {
     name: String,
 }
 
+/// What a Series is to be called.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct NewSeries {
+pub(crate) struct SeriesName {
+    /// Not blank, at most 500 characters. Another Series may already have it.
     name: String,
-}
-
-/// A name as a Series keeps it: trimmed, not blank.
-fn series_name(raw: &str) -> Result<String, ApiError> {
-    let name = raw.trim();
-    if name.is_empty() {
-        return Err(ApiError::Validation("name must not be blank".into()));
-    }
-    Ok(name.to_string())
 }
 
 /// Create a Series.
@@ -50,27 +44,28 @@ fn series_name(raw: &str) -> Result<String, ApiError> {
     operation_id = "create_series",
     path = "/series",
     tag = "series",
-    request_body = NewSeries,
+    request_body = SeriesName,
     responses(
         (status = 201, description = "The new Series", body = Series),
-        (status = 422, description = "Blank name", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The name is blank or over 500 characters", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create(
     _user: AuthUser,
     State(state): State<AppState>,
-    Json(input): Json<NewSeries>,
+    Json(input): Json<SeriesName>,
 ) -> Result<(StatusCode, Json<Series>), ApiError> {
-    let name = series_name(&input.name)?;
+    let name = Name::typed(&input.name, "name")?;
     let id = SeriesId::new().get();
     sqlx::query!(
         "INSERT INTO series (id, name, created_at, updated_at) VALUES ($1, $2, $3, $3)",
         id,
-        name,
+        name.as_str(),
         state.clock.now(),
     )
     .execute(&state.db)
     .await?;
+    let name = name.into_inner();
     Ok((StatusCode::CREATED, Json(Series { id, name })))
 }
 
@@ -102,13 +97,6 @@ pub(crate) async fn search(
     Ok(Json(found))
 }
 
-/// A Series' new name.
-#[derive(Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct SeriesRename {
-    name: String,
-}
-
 /// Rename a Series.
 ///
 /// Any User may, and the name need not be new.
@@ -118,25 +106,25 @@ pub(crate) struct SeriesRename {
     path = "/series/{id}",
     tag = "series",
     params(("id" = Uuid, Path, description = "Series id")),
-    request_body = SeriesRename,
+    request_body = SeriesName,
     responses(
         (status = 200, description = "The renamed Series", body = Series),
         (status = 404, description = "No such Series", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Blank name", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The name is blank or over 500 characters", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn rename(
     _user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<SeriesId>,
-    Json(input): Json<SeriesRename>,
+    Json(input): Json<SeriesName>,
 ) -> Result<Json<Series>, ApiError> {
-    let name = series_name(&input.name)?;
+    let name = Name::typed(&input.name, "name")?;
     sqlx::query_as!(
         Series,
         "UPDATE series SET name = $2, updated_at = $3 WHERE id = $1 RETURNING id, name",
         id.get(),
-        name,
+        name as Name,
         state.clock.now(),
     )
     .fetch_optional(&state.db)
@@ -221,11 +209,11 @@ pub(crate) async fn get(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let members = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
-    let ids: Vec<Uuid> = members.iter().map(|m| m.edition).collect();
+    let placed = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
+    let ids: Vec<Uuid> = placed.iter().map(|p| p.edition).collect();
     let mut editions = editions::by_ids(&state.db, &ids).await?;
 
-    let rows = members
+    let rows = placed
         .chunk_by(|a, b| a.position.is_some() && a.position == b.position)
         .map(|row| SeriesRow {
             position: row.first().and_then(|m| m.position).map(Position::number),
@@ -314,7 +302,7 @@ pub(crate) async fn set_membership(
         return Err(ApiError::NotFound);
     }
     tx.commit().await?;
-    Ok(Json(editions::stored(&state.db, edition.get()).await?))
+    Ok(Json(editions::stored(&state.db, edition).await?))
 }
 
 /// Take an Edition out of a Series.

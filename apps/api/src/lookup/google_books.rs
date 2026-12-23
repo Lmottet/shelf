@@ -12,6 +12,7 @@ use crate::{
     authors::links::AuthorIdentity,
     config::Config,
     editions::{CoverUrl, Format, Language, Source, Title, Year},
+    text::Name,
 };
 
 #[derive(Debug)]
@@ -122,8 +123,7 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
         authors: info
             .authors
             .iter()
-            .map(|a| a.trim())
-            .filter(|a| !a.is_empty())
+            .filter_map(|a| Name::provided(a))
             .take(MAX_AUTHORS)
             .map(AuthorIdentity::named)
             .collect(),

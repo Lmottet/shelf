@@ -26,6 +26,7 @@ use crate::{
         seed::{self, SeriesSeed},
     },
     state::AppState,
+    text,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -143,7 +144,7 @@ pub(crate) async fn insert_shared(
     added_by: UserId,
     now: OffsetDateTime,
 ) -> Result<Edition, ApiError> {
-    let id = EditionId::new().get();
+    let id = EditionId::new();
     let mut tx = db.begin().await?;
     links::lock(&mut tx).await?;
     let inserted = sqlx::query!(
@@ -152,7 +153,7 @@ pub(crate) async fn insert_shared(
               isbn13, source, fetched_at, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
            ON CONFLICT (isbn13) DO NOTHING"#,
-        id,
+        id.get(),
         &c.title as &Title,
         &c.cover_url as &Option<CoverUrl>,
         c.publication_year as Option<Year>,
@@ -167,7 +168,7 @@ pub(crate) async fn insert_shared(
     // Only the scan that creates the Edition writes what hangs off it.
     if inserted.rows_affected() == 1 {
         links::set_by_identity(&mut tx, id, &c.authors, now).await?;
-        seed::apply(&mut tx, EditionId::from(id), &c.series, added_by, now).await?;
+        seed::apply(&mut tx, id, &c.series, added_by, now).await?;
     }
     tx.commit().await?;
     shared_by_isbn(db, isbn)
@@ -218,10 +219,18 @@ async fn by_id(db: &sqlx::PgPool, id: Uuid) -> Result<Option<Edition>, ApiError>
 }
 
 /// The Edition a write has just stored.
-pub(crate) async fn stored(db: &sqlx::PgPool, id: Uuid) -> Result<Edition, ApiError> {
-    by_id(db, id)
+pub(crate) async fn stored(db: &sqlx::PgPool, id: EditionId) -> Result<Edition, ApiError> {
+    by_id(db, id.get())
         .await?
         .ok_or_else(|| anyhow::anyhow!("edition missing after write").into())
+}
+
+/// [`by_id`] for the id a search came to, if it came to one.
+async fn by_found_id(db: &sqlx::PgPool, id: Option<Uuid>) -> Result<Option<Edition>, ApiError> {
+    let Some(id) = id else {
+        return Ok(None);
+    };
+    by_id(db, id).await
 }
 
 /// The shared Edition for an ISBN-13.
@@ -235,10 +244,7 @@ pub(crate) async fn shared_by_isbn(
     )
     .fetch_optional(db)
     .await?;
-    match id {
-        Some(id) => by_id(db, id).await,
-        None => Ok(None),
-    }
+    by_found_id(db, id).await
 }
 
 /// This User's newest manual Edition for an ISBN-13.
@@ -255,10 +261,7 @@ pub(crate) async fn manual_by_isbn(
     )
     .fetch_optional(db)
     .await?;
-    match id {
-        Some(id) => by_id(db, id).await,
-        None => Ok(None),
-    }
+    by_found_id(db, id).await
 }
 
 impl Edition {
@@ -284,15 +287,12 @@ impl Title {
 
     /// What a person typed: too long is refused.
     fn parse(raw: &str) -> Option<Self> {
-        let title = raw.trim();
-        let ok = !title.is_empty() && title.chars().count() <= Self::MAX_CHARS;
-        ok.then(|| Self(title.to_string()))
+        text::typed(raw, Self::MAX_CHARS).map(Self)
     }
 
     /// What a provider answered: too long is cut short.
     pub(crate) fn truncated(raw: &str) -> Option<Self> {
-        let kept: String = raw.trim().chars().take(Self::MAX_CHARS).collect();
-        Self::parse(&kept)
+        text::provided(raw, Self::MAX_CHARS).map(Self)
     }
 
     pub(crate) fn into_inner(self) -> String {
@@ -396,7 +396,7 @@ pub(crate) struct CreateManualEdition {
     /// At most 500 characters.
     title: String,
     /// In the order the book lists them; a repeated Author keeps their first
-    /// place.
+    /// place. A typed name is at most 500 characters.
     #[serde(default)]
     authors: Vec<AuthorInput>,
     cover_url: Option<String>,
@@ -423,7 +423,7 @@ pub(crate) struct CreateManualEdition {
     request_body = CreateManualEdition,
     responses(
         (status = 201, description = "The new manual Edition", body = Edition),
-        (status = 422, description = "Invalid title, year, language or ISBN-13, a blank Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid title, year, language or ISBN-13, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create_manual(
@@ -440,7 +440,7 @@ pub(crate) async fn create_manual(
         Isbn13::parse,
         &format!("isbn13 must be {}", Isbn13::EXPECTED),
     )?;
-    let id = EditionId::new().get();
+    let id = EditionId::new();
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     links::lock(&mut tx).await?;
@@ -449,7 +449,7 @@ pub(crate) async fn create_manual(
              (id, title, cover_url, publication_year, language, format,
               manual_isbn13, source, created_by, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'manual', $8, $9)",
-        id,
+        id.get(),
         title as Title,
         cover_url as Option<CoverUrl>,
         publication_year as Option<Year>,
@@ -548,13 +548,13 @@ pub(crate) struct CorrectEdition {
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
         (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid field, a blank Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid field, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn correct(
     _admin: AdminUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<EditionId>,
     Json(input): Json<CorrectEdition>,
 ) -> Result<Json<Edition>, ApiError> {
     let new_title = field(
@@ -580,7 +580,7 @@ pub(crate) async fn correct(
                admin_locked = true,
                updated_at = $10
            WHERE id = $1 AND created_by IS NULL"#,
-        id,
+        id.get(),
         new_title as Option<Title>,
         input.cover_url.is_given(),
         new_cover as Option<CoverUrl>,
@@ -626,7 +626,7 @@ pub(crate) struct EditionAuthors {
     responses(
         (status = 200, description = "The Edition with its new Authors", body = Edition),
         (status = 404, description = "No such Edition, or not your own manual Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A blank Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn set_authors(
@@ -649,7 +649,7 @@ pub(crate) async fn set_authors(
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    links::set_as_given(&mut tx, id.get(), &input.authors, now).await?;
+    links::set_as_given(&mut tx, id, &input.authors, now).await?;
     tx.commit().await?;
-    Ok(Json(stored(&state.db, id.get()).await?))
+    Ok(Json(stored(&state.db, id).await?))
 }

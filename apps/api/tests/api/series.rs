@@ -675,3 +675,25 @@ async fn only_an_admin_deletes_a_series(pool: PgPool) {
     let kept = memberships_of(&u, &u.ann, edition).await;
     assert_eq!(kept[0]["series_id"], json!(saga));
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_series_name_is_at_most_500_characters(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let fits = "é".repeat(500);
+    let long = "é".repeat(501);
+    let id = series(&u, &u.ann, &format!(" {fits}  ")).await;
+    for (method, path) in [
+        ("POST", "/series".to_string()),
+        ("PATCH", format!("/series/{id}")),
+    ] {
+        let body = json!({ "name": long });
+        let (status, answer) = api(&u.app, method, &path, Some(&u.ann), Some(body)).await;
+        assert_eq!(status, 422, "{method} {answer}");
+    }
+    let insert = "INSERT INTO series (id, name, created_at, updated_at)
+                  VALUES (gen_random_uuid(), $1, now(), now())";
+    assert_eq!(
+        refused_by(&pool, insert, &long).await.as_deref(),
+        Some("series_name_length")
+    );
+}

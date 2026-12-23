@@ -6,6 +6,6 @@
  */
 
 export interface RenameAuthor {
-  /** Not blank. Another Author may already have it. */
+  /** Not blank, at most 500 characters. Another Author may already have it. */
   name: string;
 }

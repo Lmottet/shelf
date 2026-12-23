@@ -12,6 +12,9 @@ export type AuthorInput = {
   /** An existing Author. */
   id: string;
 } | {
-  /** A new Author by this name, even if another Author has it. */
+  /**
+     * A new Author by this name, at most 500 characters, even if another
+     * Author has it.
+     */
   name: string;
 };

@@ -14,6 +14,25 @@ use serde_json::value::RawValue;
 
 use crate::error::{ApiError, ProblemCode};
 
+/// Postgres text cannot hold a NUL, so none gets in: a 422 whatever the field.
+fn nul() -> ApiError {
+    ApiError::Validation("text must not contain NUL characters".into())
+}
+
+/// Whether well-formed JSON has a NUL in one of its strings, which it can only
+/// spell `\u0000`.
+fn escapes_nul(json: &str) -> bool {
+    let mut rest = json;
+    while let Some((_, escape)) = rest.split_once('\\') {
+        if escape.starts_with("u0000") {
+            return true;
+        }
+        // Past the escaped character, which may itself be a backslash.
+        rest = escape.get(1..).unwrap_or_default();
+    }
+    false
+}
+
 #[derive(Debug)]
 pub(crate) struct Json<T>(pub T);
 
@@ -25,6 +44,9 @@ impl<T: DeserializeOwned> Json<T> {
     /// shape". `serde_json` alone does not: it calls a number where an enum
     /// belongs a syntax error.
     fn from_raw(axum::Json(raw): Raw) -> Result<Self, ApiError> {
+        if escapes_nul(raw.get()) {
+            return Err(nul());
+        }
         match axum::Json::from_bytes(raw.get().as_bytes()) {
             Ok(axum::Json(value)) => Ok(Self(value)),
             Err(misfit) => Err(ApiError::Validation(misfit.body_text())),
@@ -76,6 +98,9 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequestParts<S> for Query<T> {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        if parts.uri.query().is_some_and(|q| q.contains("%00")) {
+            return Err(nul());
+        }
         let axum::extract::Query(value) =
             axum::extract::Query::<T>::from_request_parts(parts, state).await?;
         Ok(Self(value))
@@ -192,5 +217,25 @@ mod patch_tests {
         assert_eq!(parse("{}"), Patch::Keep);
         assert_eq!(parse(r#"{"a":null}"#), Patch::Clear);
         assert_eq!(parse(r#"{"a":3}"#), Patch::Set(3));
+    }
+}
+
+#[cfg(test)]
+mod nul_tests {
+    use super::escapes_nul;
+
+    #[test]
+    fn only_the_escape_is_a_nul() {
+        for nul in [
+            r#""\u0000""#,
+            r#"{"a\u0000":1}"#,
+            r#""\\\u0000""#,
+            r#""\n\u0000""#,
+        ] {
+            assert!(escapes_nul(nul), "{nul}");
+        }
+        for text in [r#""\\u0000""#, r#""u0000""#, r#""\u0001""#, r#""\"""#] {
+            assert!(!escapes_nul(text), "{text}");
+        }
     }
 }

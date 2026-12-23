@@ -112,14 +112,14 @@ async fn membership_count(pool: &PgPool) -> i64 {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_known_series_key_is_reused_without_asking_for_its_name(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let saga = known_series(&pool, "ACOTAR", "OL327003L").await;
+    let acotar = known_series(&pool, "ACOTAR", "OL327003L").await;
     mount_flames(&u.app).await;
 
     let edition = scan(&u.app, &u.ann, FLAMES).await;
 
     assert_eq!(
         edition["series"],
-        json!([{ "series_id": saga, "name": "ACOTAR", "position": 5.0, "label": null }])
+        json!([{ "series_id": acotar, "name": "ACOTAR", "position": 5.0, "label": null }])
     );
     assert_eq!(requests_to(&u.app, "/openlibrary/series").await, 0);
     assert_eq!(series_rows(&pool).await.len(), 1);
@@ -256,11 +256,8 @@ async fn a_later_scan_never_touches_the_curated_memberships(pool: PgPool) {
     mount_flames(&u.app).await;
     mount_acotar_series(&u.app, json_response(ACOTAR_SERIES)).await;
     let edition = scan(&u.app, &u.ann, FLAMES).await;
-    let saga = edition["series"][0]["series_id"].as_str().unwrap();
-    let membership = format!(
-        "/editions/{}/series/{saga}",
-        edition["id"].as_str().unwrap()
-    );
+    let id = edition["series"][0]["series_id"].as_str().unwrap();
+    let membership = format!("/editions/{}/series/{id}", edition["id"].as_str().unwrap());
 
     let body = json!({ "position": 4, "label": "T4" });
     let (status, curated) = api(&u.app, "PUT", &membership, Some(&u.bob), Some(body)).await;
@@ -320,4 +317,193 @@ async fn confirming_a_google_candidate_seeds_no_series(pool: PgPool) {
     assert_eq!(status, 200, "{edition}");
     assert_eq!(edition["series"], json!([]));
     assert_eq!(series_rows(&pool).await, []);
+}
+
+/// A Work of Sarah J. Maas in these series, in this order, mounted over the
+/// captured one.
+async fn mount_work_in(app: &TestApp, series: &[(&str, &str)]) {
+    let series: Vec<Value> = series
+        .iter()
+        .map(|(key, position)| {
+            json!({ "series": { "key": format!("/series/{key}") }, "position": position })
+        })
+        .collect();
+    let work = json!({
+        "authors": [{ "author": { "key": "/authors/OL7115219A" } }],
+        "series": series,
+    });
+    Mock::given(method("GET"))
+        .and(path("/openlibrary/works/OL21703979W.json"))
+        .respond_with(json_response(&work.to_string()))
+        .with_priority(1)
+        .mount(&app.mock)
+        .await;
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_long_position_is_cut_to_a_label(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    known_series(&pool, "Saga", "OL1L").await;
+    let printed = format!("{} {}", "é".repeat(49), "é".repeat(9));
+    mount_work_in(&u.app, &[("OL1L", &printed)]).await;
+    mount_flames(&u.app).await;
+
+    let edition = scan(&u.app, &u.ann, FLAMES).await;
+
+    assert_eq!(edition["series"][0]["label"], json!("é".repeat(49)));
+    assert_eq!(edition["series"][0]["position"], json!(null));
+}
+
+/// What a provider says is kept without its NULs and cut to what Shelf holds.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn odd_provider_text_never_fails_a_scan(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let long = "é".repeat(600);
+    let mut book: Value = serde_json::from_str(FLAMES_EDITION).unwrap();
+    book["title"] = json!("Fla\0mes");
+    mount_json(
+        &u.app,
+        &format!("isbn/{FLAMES}"),
+        json_response(&book.to_string()),
+    )
+    .await;
+    mount_work_in(
+        &u.app,
+        &[("OL327003L", "1\0-4"), ("OL2L", "1"), ("OL3L", "2")],
+    )
+    .await;
+    mount_author(&u.app, "OL7115219A", &format!("\0{long}")).await;
+    for (key, name) in [
+        ("OL327003L", "A\0cotar"),
+        ("OL2L", long.as_str()),
+        ("OL3L", "\0"),
+    ] {
+        let body = json!({ "name": name }).to_string();
+        mount_json(&u.app, &format!("series/{key}"), json_response(&body)).await;
+    }
+
+    let edition = scan(&u.app, &u.ann, FLAMES).await;
+
+    assert_eq!(edition["title"], "Flames");
+    assert_eq!(author_names(&edition), json!(["é".repeat(500)]));
+    let kept: Vec<_> = edition["series"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| (m["name"].clone(), m["label"].clone()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (json!("Acotar"), json!("1-4")),
+            (json!("é".repeat(500)), json!(null)),
+        ]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn odd_google_text_never_fails_a_confirm(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    mount_isbn_status(&u.app, FOX, 404).await;
+    let mut volumes: Value = serde_json::from_str(GOOGLE_FIXTURE).unwrap();
+    let info = &mut volumes["items"][0]["volumeInfo"];
+    info["title"] = json!("F\0ox");
+    info["authors"] = json!(["\0", "é".repeat(600)]);
+    mount_google(&u.app, google_response(&volumes.to_string(), "max-age=60")).await;
+    let (_, body) = lookup(&u.app, Some(&u.ann), FOX).await;
+    assert_eq!(body["status"], "candidate", "{body}");
+
+    let (status, edition) = confirm(&u.app, Some(&u.ann), FOX).await;
+
+    assert_eq!(status, 200, "{edition}");
+    assert_eq!(edition["title"], "Fox");
+    assert_eq!(author_names(&edition), json!(["é".repeat(500)]));
+}
+
+/// Waits until some statement on this test's database is waiting for a lock.
+async fn until_blocked(pool: &PgPool) {
+    for _ in 0..200 {
+        let blocked: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if blocked {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("the scan never waited for a lock");
+}
+
+async fn for_update(tx: &mut sqlx::PgConnection, series: Uuid) {
+    sqlx::query("SELECT id FROM series WHERE id = $1 FOR UPDATE")
+        .bind(series)
+        .execute(tx)
+        .await
+        .unwrap();
+}
+
+/// A merge locks its two Series in id order; a seed must do the same, in
+/// whatever order the Work lists them.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_scan_and_a_merge_of_its_series_never_deadlock(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let low = known_series(&pool, "Low", "OL1L").await;
+    let high = known_series(&pool, "High", "OL2L").await;
+    mount_work_in(&u.app, &[("OL2L", "1"), ("OL1L", "2")]).await;
+    mount_flames(&u.app).await;
+
+    let mut merge = pool.begin().await.unwrap();
+    for_update(&mut merge, low).await;
+    let merging = async {
+        until_blocked(&pool).await;
+        for_update(&mut merge, high).await;
+        merge.commit().await.unwrap();
+    };
+    let (edition, ()) = tokio::join!(scan(&u.app, &u.ann, FLAMES), merging);
+
+    assert_eq!(edition["series"].as_array().unwrap().len(), 2, "{edition}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_seed_follows_its_key_to_the_series_merged_into(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let survivor = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO series (id, name, created_at, updated_at) VALUES ($1, 'Kept', now(), now())",
+    )
+    .bind(survivor)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let gone = known_series(&pool, "Gone", "OL327003L").await;
+    mount_flames(&u.app).await;
+
+    let mut merge = pool.begin().await.unwrap();
+    for_update(&mut merge, survivor).await;
+    for_update(&mut merge, gone).await;
+    let merging = async {
+        until_blocked(&pool).await;
+        sqlx::query("DELETE FROM series WHERE id = $1")
+            .bind(gone)
+            .execute(&mut *merge)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE series SET ol_series_key = 'OL327003L' WHERE id = $1")
+            .bind(survivor)
+            .execute(&mut *merge)
+            .await
+            .unwrap();
+        merge.commit().await.unwrap();
+    };
+    let (edition, ()) = tokio::join!(scan(&u.app, &u.ann, FLAMES), merging);
+
+    assert_eq!(
+        edition["series"][0]["series_id"],
+        json!(survivor),
+        "{edition}"
+    );
 }

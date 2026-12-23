@@ -10,7 +10,11 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{error::ApiError, ids::AuthorId};
+use crate::{
+    error::ApiError,
+    ids::{AuthorId, EditionId},
+    text::Name,
+};
 
 /// An Author as an Edition lists them.
 #[derive(Debug, Serialize, ToSchema)]
@@ -25,31 +29,32 @@ pub(crate) struct AuthorRef {
 pub(crate) enum AuthorInput {
     /// An existing Author.
     Id(Uuid),
-    /// A new Author by this name, even if another Author has it.
+    /// A new Author by this name, at most 500 characters, even if another
+    /// Author has it.
     Name(String),
 }
 
 /// What a source knows about a person who wrote something.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AuthorIdentity {
-    name: String,
+    name: Name,
     ol_author_id: Option<String>,
     wikidata_id: Option<String>,
 }
 
 impl AuthorIdentity {
-    /// Someone known by name only. The name must not be blank.
-    pub(crate) fn named(name: &str) -> Self {
+    /// Someone known by name only.
+    pub(crate) fn named(name: Name) -> Self {
         Self {
-            name: name.trim().to_string(),
+            name,
             ol_author_id: None,
             wikidata_id: None,
         }
     }
 
-    /// Someone Open Library has a record of. The name must not be blank.
+    /// Someone Open Library has a record of.
     pub(crate) fn from_open_library(
-        name: &str,
+        name: Name,
         ol_author_id: &str,
         wikidata_id: Option<&str>,
     ) -> Self {
@@ -61,7 +66,7 @@ impl AuthorIdentity {
     }
 
     pub(crate) fn into_name(self) -> String {
-        self.name
+        self.name.into_inner()
     }
 }
 
@@ -97,7 +102,7 @@ async fn match_or_create(
          LIMIT 1"#,
         who.ol_author_id,
         who.wikidata_id,
-        who.name,
+        who.name.as_str(),
     )
     .fetch_optional(&mut *tx)
     .await?;
@@ -105,7 +110,8 @@ async fn match_or_create(
         return create(tx, who, now).await;
     };
     if !found.by_ol_id {
-        fill_ids(tx, found.id, who, now).await?;
+        let (ol, wikidata) = (who.ol_author_id.as_deref(), who.wikidata_id.as_deref());
+        fill_ids(tx, found.id, ol, wikidata, now).await?;
     }
     Ok(found.id)
 }
@@ -114,7 +120,8 @@ async fn match_or_create(
 async fn fill_ids(
     tx: &mut PgConnection,
     author: Uuid,
-    who: &AuthorIdentity,
+    ol_author_id: Option<&str>,
+    wikidata_id: Option<&str>,
     now: OffsetDateTime,
 ) -> Result<(), ApiError> {
     sqlx::query!(
@@ -126,8 +133,8 @@ async fn fill_ids(
            AND (ol_author_id IS NULL AND $2::text IS NOT NULL
                 OR wikidata_id IS NULL AND $3::text IS NOT NULL)",
         author,
-        who.ol_author_id,
-        who.wikidata_id,
+        ol_author_id,
+        wikidata_id,
         now,
     )
     .execute(tx)
@@ -146,7 +153,7 @@ async fn create(
         "INSERT INTO authors (id, name, ol_author_id, wikidata_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $5)",
         id,
-        who.name,
+        who.name.as_str(),
         who.ol_author_id,
         who.wikidata_id,
         now,
@@ -160,7 +167,7 @@ async fn create(
 /// Call it in the transaction that writes the Edition, after [`lock`].
 pub(crate) async fn set_by_identity(
     tx: &mut PgConnection,
-    edition: Uuid,
+    edition: EditionId,
     people: &[AuthorIdentity],
     now: OffsetDateTime,
 ) -> Result<(), ApiError> {
@@ -171,12 +178,12 @@ pub(crate) async fn set_by_identity(
     set(tx, edition, &ids).await
 }
 
-/// Make these, picked or typed, the Edition's Authors, in order. A blank name
-/// or an unknown id is a 422, and the caller's transaction must then be
+/// Make these, picked or typed, the Edition's Authors, in order. A blank or
+/// over-long name or an unknown id is a 422, and the caller's transaction must then be
 /// dropped. Call it in the transaction that writes the Edition, after [`lock`].
 pub(crate) async fn set_as_given(
     tx: &mut PgConnection,
-    edition: Uuid,
+    edition: EditionId,
     authors: &[AuthorInput],
     now: OffsetDateTime,
 ) -> Result<(), ApiError> {
@@ -202,12 +209,10 @@ pub(crate) async fn set_as_given(
     for author in authors {
         ids.push(match author {
             AuthorInput::Id(id) => *id,
-            AuthorInput::Name(name) if name.trim().is_empty() => {
-                return Err(ApiError::Validation(
-                    "author names must not be blank".into(),
-                ));
+            AuthorInput::Name(name) => {
+                let name = Name::typed(name, "an Author name")?;
+                create(tx, &AuthorIdentity::named(name), now).await?
             }
-            AuthorInput::Name(name) => create(tx, &AuthorIdentity::named(name), now).await?,
         });
     }
     set(tx, edition, &ids).await
@@ -215,7 +220,8 @@ pub(crate) async fn set_as_given(
 
 /// Replace the Edition's Authors with these, in order; a repeat keeps its
 /// first place. The one write of an Edition's Authors.
-async fn set(tx: &mut PgConnection, edition: Uuid, authors: &[Uuid]) -> Result<(), ApiError> {
+async fn set(tx: &mut PgConnection, edition: EditionId, authors: &[Uuid]) -> Result<(), ApiError> {
+    let edition = edition.get();
     let mut seen = HashSet::new();
     let authors: Vec<Uuid> = authors
         .iter()
@@ -269,10 +275,11 @@ pub(crate) async fn mirror_author(tx: &mut PgConnection, author: Uuid) -> Result
 /// lacks. Call it after [`lock`]. 404 unless both exist.
 pub(super) async fn merge(
     tx: &mut PgConnection,
-    from: Uuid,
-    into: Uuid,
+    from: AuthorId,
+    into: AuthorId,
     now: OffsetDateTime,
 ) -> Result<AuthorRef, ApiError> {
+    let (from, into) = (from.get(), into.get());
     let survivor = sqlx::query_as!(
         AuthorRef,
         "SELECT id, name FROM authors WHERE id = $1",
@@ -314,18 +321,14 @@ pub(super) async fn merge(
     .await?;
     // Deleted before its ids are copied: each belongs to one Author at a time.
     let merged = sqlx::query!(
-        "DELETE FROM authors WHERE id = $1 RETURNING name, ol_author_id, wikidata_id",
+        "DELETE FROM authors WHERE id = $1 RETURNING ol_author_id, wikidata_id",
         from
     )
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let ids = AuthorIdentity {
-        name: merged.name,
-        ol_author_id: merged.ol_author_id,
-        wikidata_id: merged.wikidata_id,
-    };
-    fill_ids(tx, into, &ids, now).await?;
+    let (ol, wikidata) = (merged.ol_author_id, merged.wikidata_id);
+    fill_ids(tx, into, ol.as_deref(), wikidata.as_deref(), now).await?;
     mirror_author(tx, into).await?;
     Ok(survivor)
 }

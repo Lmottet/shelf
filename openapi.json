@@ -697,7 +697,7 @@
             }
           },
           "422": {
-            "description": "The name is blank",
+            "description": "The name is blank or over 500 characters",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -979,7 +979,7 @@
             }
           },
           "422": {
-            "description": "Invalid title, year, language or ISBN-13, a blank Author name or an unknown Author id",
+            "description": "Invalid title, year, language or ISBN-13, a blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1511,7 +1511,7 @@
             }
           },
           "422": {
-            "description": "Invalid field, a blank Author name or an unknown Author id",
+            "description": "Invalid field, a blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1663,7 +1663,7 @@
             }
           },
           "422": {
-            "description": "A blank Author name or an unknown Author id",
+            "description": "A blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4533,7 +4533,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewSeries"
+                "$ref": "#/components/schemas/SeriesName"
               }
             }
           },
@@ -4601,7 +4601,7 @@
             }
           },
           "422": {
-            "description": "Blank name",
+            "description": "The name is blank or over 500 characters",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4897,7 +4897,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeriesRename"
+                "$ref": "#/components/schemas/SeriesName"
               }
             }
           },
@@ -4975,7 +4975,7 @@
             }
           },
           "422": {
-            "description": "Blank name",
+            "description": "The name is blank or over 500 characters",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6229,14 +6229,14 @@
           },
           {
             "type": "object",
-            "description": "A new Author by this name, even if another Author has it.",
+            "description": "A new Author by this name, at most 500 characters, even if another\nAuthor has it.",
             "required": [
               "name"
             ],
             "properties": {
               "name": {
                 "type": "string",
-                "description": "A new Author by this name, even if another Author has it."
+                "description": "A new Author by this name, at most 500 characters, even if another\nAuthor has it."
               }
             }
           }
@@ -6430,7 +6430,7 @@
             "items": {
               "$ref": "#/components/schemas/AuthorInput"
             },
-            "description": "In the order the book lists them; a repeated Author keeps their first\nplace."
+            "description": "In the order the book lists them; a repeated Author keeps their first\nplace. A typed name is at most 500 characters."
           },
           "cover_url": {
             "type": [
@@ -6965,18 +6965,6 @@
         },
         "additionalProperties": false
       },
-      "NewSeries": {
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
       "NewSuggestion": {
         "type": "object",
         "required": [
@@ -7237,7 +7225,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Not blank. Another Author may already have it."
+            "description": "Not blank, at most 500 characters. Another Author may already have it."
           }
         },
         "additionalProperties": false
@@ -7322,6 +7310,20 @@
           }
         }
       },
+      "SeriesName": {
+        "type": "object",
+        "description": "What a Series is to be called.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Not blank, at most 500 characters. Another Series may already have it."
+          }
+        },
+        "additionalProperties": false
+      },
       "SeriesPage": {
         "type": "object",
         "description": "A Series and its Editions in reading order.",
@@ -7365,19 +7367,6 @@
             ],
             "format": "double",
             "description": "The Series position: 0 to 9999.99, at most two decimals."
-          }
-        },
-        "additionalProperties": false
-      },
-      "SeriesRename": {
-        "type": "object",
-        "description": "A Series' new name.",
-        "required": [
-          "name"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
           }
         },
         "additionalProperties": false

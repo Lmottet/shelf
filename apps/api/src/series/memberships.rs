@@ -13,6 +13,7 @@ use uuid::Uuid;
 use crate::{
     error::ApiError,
     ids::{EditionId, SeriesId, UserId},
+    text,
 };
 
 /// A Series an Edition is in, as the Edition lists it.
@@ -67,9 +68,12 @@ impl Label {
     pub(crate) const MAX_CHARS: usize = 50;
 
     pub(crate) fn parse(raw: &str) -> Option<Self> {
-        let label = raw.trim();
-        let ok = !label.is_empty() && label.chars().count() <= Self::MAX_CHARS;
-        ok.then(|| Self(label.to_string()))
+        text::typed(raw, Self::MAX_CHARS).map(Self)
+    }
+
+    /// What a provider printed: too long is cut short.
+    pub(super) fn truncated(raw: &str) -> Option<Self> {
+        text::provided(raw, Self::MAX_CHARS).map(Self)
     }
 }
 
@@ -174,7 +178,7 @@ pub(crate) async fn of_editions(
 }
 
 /// An Edition in a Series, as one viewer of the Series sees it.
-pub(super) struct Member {
+pub(super) struct PlacedEdition {
     pub(super) edition: Uuid,
     pub(super) position: Option<Position>,
     pub(super) label: Option<String>,
@@ -188,9 +192,9 @@ pub(super) async fn of_series(
     series: SeriesId,
     viewer: UserId,
     language: Option<&str>,
-) -> Result<Vec<Member>, ApiError> {
-    let members = sqlx::query_as!(
-        Member,
+) -> Result<Vec<PlacedEdition>, ApiError> {
+    let placed = sqlx::query_as!(
+        PlacedEdition,
         r#"SELECT e.id AS edition,
                   m.position_hundredths AS "position: Position",
                   m.label,
@@ -208,5 +212,5 @@ pub(super) async fn of_series(
     )
     .fetch_all(db)
     .await?;
-    Ok(members)
+    Ok(placed)
 }

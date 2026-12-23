@@ -367,3 +367,90 @@ async fn an_exhausted_pool_answers_503_with_retry_after(pool: sqlx::PgPool) {
     drop(held);
     small.close().await;
 }
+
+/// Postgres text holds no NUL, so one is the sender's mistake, not ours.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_nul_character_is_refused_wherever_it_is_sent(pool: sqlx::PgPool) {
+    use serde_json::json;
+
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let nul = "a\0b";
+    let typed = json!([{ "name": nul }]);
+    let manual = json!({ "title": "T", "format": "ebook" });
+    let (_, mine) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(manual)).await;
+    let mine = format!("/editions/{}", mine["id"].as_str().unwrap());
+    let body = json!({ "name": "S" });
+    let (_, series) = api(&u.app, "POST", "/series", Some(&u.ann), Some(body)).await;
+    let series = series["id"].as_str().unwrap();
+    let body = json!({ "authors": [{ "name": "A" }] });
+    let shared = format!("/editions/{shared}");
+    let (_, ed) = api(&u.app, "PATCH", &shared, Some(&u.admin), Some(body)).await;
+    let author = format!("/authors/{}", ed["authors"][0]["id"].as_str().unwrap());
+
+    for (method, path, token, body) in [
+        ("GET", "/authors?q=a%00b".to_string(), &u.ann, None),
+        ("GET", "/series?q=%00".to_string(), &u.ann, None),
+        (
+            "POST",
+            "/series".to_string(),
+            &u.ann,
+            Some(json!({ "name": nul })),
+        ),
+        (
+            "PATCH",
+            format!("/series/{series}"),
+            &u.ann,
+            Some(json!({ "name": nul })),
+        ),
+        ("PATCH", author, &u.admin, Some(json!({ "name": nul }))),
+        (
+            "POST",
+            "/editions".to_string(),
+            &u.ann,
+            Some(json!({ "title": "T", "format": "ebook", "authors": typed })),
+        ),
+        (
+            "POST",
+            "/editions".to_string(),
+            &u.ann,
+            Some(json!({ "title": nul, "format": "ebook" })),
+        ),
+        (
+            "PATCH",
+            shared.clone(),
+            &u.admin,
+            Some(json!({ "authors": typed })),
+        ),
+        (
+            "PATCH",
+            shared.clone(),
+            &u.admin,
+            Some(json!({ "title": nul })),
+        ),
+        (
+            "PUT",
+            format!("{mine}/authors"),
+            &u.ann,
+            Some(json!({ "authors": typed })),
+        ),
+        (
+            "PUT",
+            format!("{shared}/series/{series}"),
+            &u.ann,
+            Some(json!({ "label": nul })),
+        ),
+    ] {
+        let (status, answer) = api(&u.app, method, &path, Some(token), body).await;
+        assert_eq!(
+            (status, &answer["code"]),
+            (422, &json!("validation")),
+            "{method} {path} {answer}"
+        );
+    }
+
+    // A backslash followed by "u0000" is ordinary text.
+    let body = json!({ "name": "\\u0000 %00" });
+    let (status, s) = api(&u.app, "POST", "/series", Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 201, "{s}");
+}

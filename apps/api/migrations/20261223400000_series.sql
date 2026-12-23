@@ -3,15 +3,16 @@
 
 CREATE TABLE series (
     id            uuid PRIMARY KEY,
-    name          text NOT NULL CONSTRAINT series_name_not_blank CHECK (btrim(name) <> ''),
+    name          text NOT NULL CONSTRAINT series_name_not_blank CHECK (btrim(name) <> '')
+                  CONSTRAINT series_name_length CHECK (char_length(name) <= 500),
     ol_series_key text UNIQUE,
     match_key     text NOT NULL GENERATED ALWAYS AS (match_key(name)) STORED,
     created_at    timestamptz NOT NULL,
     updated_at    timestamptz NOT NULL
 );
 
--- Not unique: creating a Series is never blocked. Hash, since names have no
--- length limit a btree entry could hold.
+-- Not unique: creating a Series is never blocked. Hash, since names are only
+-- ever matched whole.
 CREATE INDEX series_match_key_idx ON series USING hash (match_key);
 
 CREATE TABLE edition_series (

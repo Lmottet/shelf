@@ -17,7 +17,8 @@ CREATE FUNCTION match_key(name text) RETURNS text
 
 CREATE TABLE authors (
     id           uuid PRIMARY KEY,
-    name         text NOT NULL CONSTRAINT authors_name_not_blank CHECK (btrim(name) <> ''),
+    name         text NOT NULL CONSTRAINT authors_name_not_blank CHECK (btrim(name) <> '')
+                 CONSTRAINT authors_name_length CHECK (char_length(name) <= 500),
     ol_author_id text UNIQUE,
     wikidata_id  text UNIQUE,
     match_key    text NOT NULL GENERATED ALWAYS AS (match_key(name)) STORED,
@@ -26,7 +27,7 @@ CREATE TABLE authors (
 );
 
 -- Not unique: two people may share a name. Hash, since names are only ever
--- matched whole and have no length limit a btree entry could hold.
+-- matched whole.
 CREATE INDEX authors_match_key_idx ON authors USING hash (match_key);
 
 CREATE TABLE edition_authors (
@@ -42,16 +43,24 @@ CREATE TABLE edition_authors (
 CREATE INDEX edition_authors_author_idx ON edition_authors (author_id);
 
 -- Backfill: one Author per match key, named as on the oldest Edition that has
--- it; a name repeated on one Edition keeps its first place.
+-- it; a name repeated on one Edition keeps its first place. `editions.authors`
+-- had no length limit, so a name is cut to the 500 characters an Author's may
+-- have, and matched as cut.
 WITH names AS (
     SELECT e.id AS edition_id,
            e.created_at,
            n.ord,
-           regexp_replace(n.name COLLATE pg_catalog.pg_c_utf8, '^\s+|\s+$', '', 'g') AS name,
-           match_key(n.name) AS key
+           cut.name,
+           match_key(cut.name) AS key
     FROM editions e
     CROSS JOIN LATERAL unnest(e.authors) WITH ORDINALITY AS n (name, ord)
-    WHERE match_key(n.name) <> ''
+    -- Trimmed, cut, then trimmed again: the cut may end on a space.
+    CROSS JOIN LATERAL (
+        SELECT regexp_replace(
+                   left(regexp_replace(n.name COLLATE pg_catalog.pg_c_utf8, '^\s+', ''), 500),
+                   '\s+$', '') AS name
+    ) AS cut
+    WHERE match_key(cut.name) <> ''
 ),
 created AS (
     INSERT INTO authors (id, name, created_at, updated_at)

@@ -25,5 +25,6 @@ pub(crate) mod series;
 pub mod shutdown;
 pub mod state;
 pub(crate) mod tags;
+pub(crate) mod text;
 pub(crate) mod typeahead;
 pub mod users;

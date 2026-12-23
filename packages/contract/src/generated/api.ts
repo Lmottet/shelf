@@ -28,7 +28,6 @@ import type {
   MobileSignIn,
   NewInvitation,
   NewReading,
-  NewSeries,
   NewSuggestion,
   NewTag,
   OwnLibraryItem,
@@ -38,9 +37,9 @@ import type {
   SearchAuthorsParams,
   SearchSeriesParams,
   Series,
+  SeriesName,
   SeriesPage,
   SeriesPlace,
-  SeriesRename,
   SessionInfo,
   Tag,
   TagSuggestion,
@@ -3204,12 +3203,12 @@ export const getCreateSeriesUrl = () => {
  * Any User may, and the name need not be new: two Series may share one.
  * @summary Create a Series.
  */
-export const createSeries = async (newSeries: NewSeries, options?: Parameters<typeof kyFetch>[1]): Promise<createSeriesResponse> => {
+export const createSeries = async (seriesName: SeriesName, options?: Parameters<typeof kyFetch>[1]): Promise<createSeriesResponse> => {
 
   return kyFetch<createSeriesResponse>(getCreateSeriesUrl(),
   {
     ...options,
-    ...jsonRequestOptions('POST', newSeries, options?.headers)
+    ...jsonRequestOptions('POST', seriesName, options?.headers)
   }
 );}
 
@@ -3451,12 +3450,12 @@ export const getRenameSeriesUrl = (id: string,) => {
  * @summary Rename a Series.
  */
 export const renameSeries = async (id: string,
-    seriesRename: SeriesRename, options?: Parameters<typeof kyFetch>[1]): Promise<renameSeriesResponse> => {
+    seriesName: SeriesName, options?: Parameters<typeof kyFetch>[1]): Promise<renameSeriesResponse> => {
 
   return kyFetch<renameSeriesResponse>(getRenameSeriesUrl(id),
   {
     ...options,
-    ...jsonRequestOptions('PATCH', seriesRename, options?.headers)
+    ...jsonRequestOptions('PATCH', seriesName, options?.headers)
   }
 );}
 

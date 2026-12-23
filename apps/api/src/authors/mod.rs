@@ -15,6 +15,7 @@ use crate::{
     extract::{Json, Path, Query},
     ids::AuthorId,
     state::AppState,
+    text::Name,
     typeahead,
 };
 
@@ -113,7 +114,7 @@ pub(crate) async fn get(
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RenameAuthor {
-    /// Not blank. Another Author may already have it.
+    /// Not blank, at most 500 characters. Another Author may already have it.
     name: String,
 }
 
@@ -130,7 +131,7 @@ pub(crate) struct RenameAuthor {
     responses(
         (status = 200, description = "The renamed Author", body = AuthorRef),
         (status = 404, description = "No such Author", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The name is blank", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The name is blank or over 500 characters", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn rename(
@@ -139,17 +140,14 @@ pub(crate) async fn rename(
     Path(id): Path<AuthorId>,
     Json(input): Json<RenameAuthor>,
 ) -> Result<Json<AuthorRef>, ApiError> {
-    let name = input.name.trim();
-    if name.is_empty() {
-        return Err(ApiError::Validation("name must not be blank".into()));
-    }
+    let name = Name::typed(&input.name, "name")?;
     let mut tx = state.db.begin().await?;
     links::lock(&mut tx).await?;
     let author = sqlx::query_as!(
         AuthorRef,
         "UPDATE authors SET name = $2, updated_at = $3 WHERE id = $1 RETURNING id, name",
         id.get(),
-        name,
+        name as Name,
         state.clock.now(),
     )
     .fetch_optional(&mut *tx)
@@ -197,7 +195,7 @@ pub(crate) async fn merge(
     }
     let mut tx = state.db.begin().await?;
     links::lock(&mut tx).await?;
-    let survivor = links::merge(&mut tx, id.get(), input.into.get(), state.clock.now()).await?;
+    let survivor = links::merge(&mut tx, id, input.into, state.clock.now()).await?;
     tx.commit().await?;
     Ok(Json(survivor))
 }

@@ -350,6 +350,14 @@ async fn the_migration_turns_author_strings_into_shared_authors(pool: PgPool) {
     let newer = seed("B", 1, &["VICTOR HÜGO", "christelle  dabos", "Victor Hugo"]).await;
     let none = seed("C", 0, &[]).await;
     let blank = seed("D", 0, &["\t", "Last"]).await;
+    // Longer than an Author name may be: cut, then matched as cut. The first
+    // two share their first 500 characters, the third has a space at the cut.
+    let long = "é".repeat(500);
+    let cut_at_space = "z".repeat(499);
+    let (first, second) = (format!("{long}a"), format!(" {long}b"));
+    let spaced = format!("{cut_at_space} tail");
+    let oldest_long = seed("E", -1, &[&first, &second]).await;
+    let newest_long = seed("F", -2, &[&second, &spaced]).await;
     migrations::rest(&pool).await;
 
     let links: Vec<(Uuid, i32, String, Uuid)> = sqlx::query_as(
@@ -373,10 +381,13 @@ async fn the_migration_turns_author_strings_into_shared_authors(pool: PgPool) {
             (newer, 1, "Victor Hugo"),
             (newer, 2, "Christelle Dabos"),
             (blank, 1, "Last"),
+            (oldest_long, 1, long.as_str()),
+            (newest_long, 1, long.as_str()),
+            (newest_long, 2, cut_at_space.as_str()),
         ]
     );
     assert!(links.iter().all(|(.., a)| a.get_version_num() == 7));
-    assert_eq!(author_count(&pool).await, 3);
+    assert_eq!(author_count(&pool).await, 5);
     assert_eq!(mirrored_authors(&pool, none).await, Vec::<String>::new());
     assert_eq!(
         mirrored_authors(&pool, newer).await,
@@ -737,4 +748,40 @@ async fn only_an_admin_renames_merges_or_deletes_authors(pool: PgPool) {
         assert_eq!(status, 403, "{method} {path}");
     }
     assert_eq!(authors_of(&u, &u.ann, &ed).await, ed["authors"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_author_name_is_at_most_500_characters(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let fits = "é".repeat(500);
+    let long = "é".repeat(501);
+    let ed = manual(&u, &[&format!("  {fits} ")]).await;
+    assert_eq!(author_names(&ed), json!([fits]));
+    let edition = format!("/editions/{}", id_of(&ed));
+    let author = format!("/authors/{}", id_of(&ed["authors"][0]));
+    let authors = typed(&[&long]);
+    for (method, path, token, body) in [
+        (
+            "POST",
+            "/editions".to_string(),
+            &u.ann,
+            json!({ "title": "T", "format": "ebook", "authors": authors }),
+        ),
+        (
+            "PUT",
+            format!("{edition}/authors"),
+            &u.ann,
+            json!({ "authors": authors }),
+        ),
+        ("PATCH", author, &u.admin, json!({ "name": long })),
+    ] {
+        let (status, answer) = api(&u.app, method, &path, Some(token), Some(body)).await;
+        assert_eq!(status, 422, "{method} {path} {answer}");
+    }
+    let insert = "INSERT INTO authors (id, name, created_at, updated_at)
+                  VALUES (gen_random_uuid(), $1, now(), now())";
+    assert_eq!(
+        refused_by(&pool, insert, &long).await.as_deref(),
+        Some("authors_name_length")
+    );
 }

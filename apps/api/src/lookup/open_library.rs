@@ -10,7 +10,7 @@
 //!
 //! The Work also names the series the book is in. A series' document is only
 //! asked for its name, when Shelf has no Series under its key, and only until
-//! the series deadline: a book is worth more than its saga.
+//! the series deadline: a book is worth more than knowing its series.
 
 use futures_util::future::{join, join_all};
 use serde::Deserialize;
@@ -29,6 +29,7 @@ use crate::{
     config::Config,
     editions::{CoverUrl, Format, Language, Source, Title, Year},
     series::seed::{self, SeriesSeed},
+    text::Name,
 };
 
 /// Books fetched at once. Each takes several calls, so letting every scan of a
@@ -49,7 +50,7 @@ pub(super) struct OpenLibrary {
     books: Held<EditionDoc>,
     works: Held<Work>,
     people: Held<AuthorIdentity>,
-    series_names: Held<String>,
+    series_names: Held<Name>,
 }
 
 /// What is read from a Work.
@@ -254,7 +255,7 @@ impl OpenLibrary {
         join_all(named).await
     }
 
-    async fn series_name(&self, ol_key: &str) -> Option<String> {
+    async fn series_name(&self, ol_key: &str) -> Option<Name> {
         if let Some(name) = self.series_names.get(ol_key, self.clock.now()) {
             return Some(name);
         }
@@ -262,10 +263,7 @@ impl OpenLibrary {
         let Answer::Known(doc) = self.http.get_json::<SeriesDoc>(url).await else {
             return None;
         };
-        let name = doc.name?.trim().to_string();
-        if name.is_empty() {
-            return None;
-        }
+        let name = Name::provided(&doc.name?)?;
         let now = self.clock.now();
         self.series_names.put(ol_key, name.clone(), MAX_HOLD, now);
         Some(name)
@@ -279,14 +277,14 @@ impl OpenLibrary {
         let Answer::Known(author) = self.http.get_json::<AuthorDoc>(url).await else {
             return None;
         };
-        let name = author.name.filter(|n| !n.trim().is_empty())?;
+        let name = Name::provided(&author.name?)?;
         let wikidata_id = author
             .remote_ids
             .get("wikidata")
             .and_then(|id| id.as_str())
             .filter(|id| is_wikidata_id(id));
         let ol_author_id = path.strip_prefix("authors/")?.strip_suffix(".json")?;
-        let who = AuthorIdentity::from_open_library(&name, ol_author_id, wikidata_id);
+        let who = AuthorIdentity::from_open_library(name, ol_author_id, wikidata_id);
         let now = self.clock.now();
         self.people.put(&path, who.clone(), MAX_HOLD, now);
         Some(who)
@@ -332,7 +330,7 @@ fn usable_seeds(entries: &[SeriesEntry]) -> Vec<SeriesSeed> {
         if seeds.len() == MAX_SERIES || seeds.iter().any(|s| s.ol_key == ol_key) {
             continue;
         }
-        seeds.extend(SeriesSeed::new(ol_key, entry.position.as_deref()));
+        seeds.push(SeriesSeed::new(ol_key, entry.position.as_deref()));
     }
     seeds
 }
@@ -416,7 +414,7 @@ mod tests {
         assert_eq!(
             seeds,
             [("OL1L", Some("1")), ("OL2L", None), ("OL3L", None)]
-                .map(|(key, position)| SeriesSeed::new(key, position).unwrap())
+                .map(|(key, position)| SeriesSeed::new(key, position))
         );
         assert_eq!(series_entries(&serde_json::json!("odd")).len(), 0);
     }
