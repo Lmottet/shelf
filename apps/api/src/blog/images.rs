@@ -2,18 +2,14 @@
 //! the check that records it, how the Poster and the images are shown, and
 //! when they are removed. [`crate::storage`] does the talking; this is the only
 //! place that says what an image of a Post is.
-//!
-//! A body never holds where an image is served from, which changes with the
-//! image domain: it is stored with a token and read back with a URL.
+//! A stored body names them by the tokens of [`super::tokens`].
 
 use std::{
     collections::{BTreeMap, HashMap},
-    ops::Range,
     time::Duration,
 };
 
 use axum::{extract::State, http::StatusCode};
-use pulldown_cmark::{Event, LinkType, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
@@ -30,27 +26,17 @@ use crate::{
     text,
 };
 
-use super::excerpt;
+use super::tokens::{TOKEN, TYPES, tokens_to_urls, urls_to_tokens};
 
 /// The database's CHECK says the same.
 const MAX_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_ALT_CHARS: usize = 300;
 const UPLOAD_TTL: Duration = Duration::from_mins(10);
-/// How an image of the Post is written in its stored body, before the name of
-/// its object.
-const TOKEN: &str = "shelf-image:";
 /// How old an image is before a save may remove it, so that an upload survives
 /// until the body names it.
 const GRACE: time::Duration = time::Duration::HOUR;
 /// How long a save spends sweeping: the next one carries on.
 const SWEEP_BUDGET: Duration = Duration::from_secs(8);
-
-/// The content types taken, each with its key's extension.
-const TYPES: [(&str, &str); 3] = [
-    ("image/png", "png"),
-    ("image/jpeg", "jpg"),
-    ("image/webp", "webp"),
-];
 
 /// A Post's headline image, as readers get it.
 #[derive(Serialize, ToSchema)]
@@ -89,17 +75,32 @@ pub(crate) struct BlogImage {
     confirmed: bool,
 }
 
-/// The Poster of a Post, from what its row and its image's say. `None` without
-/// one, and when there is no storage to serve it from.
-pub(super) fn poster(
+/// The Poster of each of these Posts; one without has no entry, and there is
+/// none without storage to serve it from.
+pub(super) async fn posters(
+    db: &PgPool,
     storage: Option<&Storage>,
-    key: Option<String>,
-    alt: Option<String>,
-) -> Option<Poster> {
-    Some(Poster {
-        url: storage?.public_url(&key?),
-        alt: alt?,
-    })
+    posts: &[Uuid],
+) -> Result<HashMap<Uuid, Poster>, ApiError> {
+    let Some(storage) = storage else {
+        return Ok(HashMap::new());
+    };
+    // The database's CHECK keeps an alt text with every Poster.
+    let rows = sqlx::query!(
+        r#"SELECT p.id, i.object_key, p.poster_alt AS "alt!"
+           FROM blog_posts p JOIN blog_images i ON i.id = p.poster_image_id
+           WHERE p.id = ANY($1)"#,
+        posts,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let url = storage.public_url(&row.object_key);
+            (row.id, Poster { url, alt: row.alt })
+        })
+        .collect())
 }
 
 /// The images of each of these Posts, oldest first.
@@ -192,98 +193,6 @@ pub(super) fn with_tokens(
     }
 }
 
-/// `folder` is the URL the Post's images are directly under.
-fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> String {
-    let name_of = |url: &str| {
-        let name = url.strip_prefix(folder)?;
-        names.iter().find(|n| *n == name)
-    };
-    let parser = Parser::new_ext(body, excerpt::OPTIONS);
-    // Where each URL to replace is written.
-    let mut found: Vec<(Range<usize>, String)> = Vec::new();
-    let mut find = |within: Range<usize>, url: &str| {
-        if let Some(name) = name_of(url)
-            && let Some(at) = body[within.clone()].find(url)
-        {
-            let start = within.start + at;
-            found.push((start..start + url.len(), format!("{TOKEN}{name}")));
-        }
-    };
-    // The images open at this point: where each one's alt text ends so far.
-    let mut open: Vec<(usize, String, LinkType, String)> = Vec::new();
-    let mut events = parser.into_offset_iter();
-    while let Some((event, range)) = events.next() {
-        match event {
-            Event::Start(Tag::Image {
-                link_type,
-                dest_url,
-                id,
-                ..
-            }) => open.push((
-                range.start + 2,
-                dest_url.into_string(),
-                link_type,
-                id.into_string(),
-            )),
-            Event::End(TagEnd::Image) => {
-                let Some((alt_end, url, link_type, label)) = open.pop() else {
-                    continue;
-                };
-                // An image in an alt text is part of that text.
-                if let Some(outer) = open.last_mut() {
-                    outer.0 = outer.0.max(range.end);
-                }
-                if link_type == LinkType::Inline {
-                    find(alt_end..range.end, &url);
-                } else if let Some(definition) = events.reference_definitions().get(&label) {
-                    let span = definition.span.clone();
-                    // Past the label, which may hold anything.
-                    if let Some(colon) = body[span.clone()].find("]:") {
-                        find(span.start + colon..span.end, &url);
-                    }
-                }
-            }
-            _ => {
-                if let Some(image) = open.last_mut() {
-                    image.0 = image.0.max(range.end);
-                }
-            }
-        }
-    }
-    found.sort_by_key(|(at, _)| at.start);
-    // One definition may serve several images.
-    found.dedup_by_key(|(at, _)| at.start);
-    let mut stored = body.to_string();
-    for (at, token) in found.into_iter().rev() {
-        stored.replace_range(at, &token);
-    }
-    stored
-}
-
-fn tokens_to_urls(body: &str, folder: &str) -> String {
-    let mut pieces = body.split(TOKEN);
-    let mut shown = pieces.next().unwrap_or_default().to_string();
-    for piece in pieces {
-        shown.push_str(if starts_with_name(piece) {
-            folder
-        } else {
-            TOKEN
-        });
-        shown.push_str(piece);
-    }
-    shown
-}
-
-/// Whether `text` starts as `<image id>.<ext>`.
-fn starts_with_name(text: &str) -> bool {
-    let id = text.get(..36).is_some_and(|id| Uuid::try_parse(id).is_ok());
-    id && TYPES.iter().any(|(_, extension)| {
-        text[36..]
-            .strip_prefix('.')
-            .is_some_and(|rest| rest.starts_with(extension))
-    })
-}
-
 /// Remove the images the Post no longer uses, and the objects under its prefix
 /// that no image of it names, once older than [`GRACE`]. A save has already
 /// happened: a failure is only logged, and the next save tries again.
@@ -292,9 +201,13 @@ pub(super) async fn sweep(state: &AppState, post: BlogPostId) {
         return;
     };
     let swept = tokio::time::timeout(SWEEP_BUDGET, try_sweep(state, storage, post)).await;
-    if !matches!(swept, Ok(Ok(()))) {
-        tracing::warn!(post_id = %post, "the blog image sweep failed");
-    }
+    // What storage says of a failure holds no signed URL and none of its bodies.
+    let cause = match swept {
+        Ok(Ok(())) => return,
+        Ok(Err(e)) => e.to_string(),
+        Err(_) => "timed out, over the sweep's own budget".into(),
+    };
+    tracing::warn!(post_id = %post, %cause, "the blog image sweep failed");
 }
 
 async fn try_sweep(state: &AppState, storage: &Storage, post: BlogPostId) -> Result<(), ApiError> {
@@ -547,68 +460,4 @@ pub(crate) async fn confirm(
         return Err(ApiError::NotFound);
     }
     Ok(Json(done))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{tokens_to_urls, urls_to_tokens};
-
-    const FOLDER: &str = "https://img.example.test/blog/p/";
-    const ONE: &str = "01890a5d-ac96-774b-bcce-b302099a8057.png";
-    const TWO: &str = "01890a5d-ac96-774b-bcce-b302099a8058.webp";
-
-    fn to_tokens(body: &str) -> String {
-        urls_to_tokens(body, FOLDER, &[ONE.to_string(), TWO.to_string()])
-    }
-
-    #[test]
-    fn markdown_images_become_tokens_and_back() {
-        let url = format!("{FOLDER}{ONE}");
-        let other = format!("{FOLDER}{TWO}");
-        for (typed, stored) in [
-            (
-                format!("é ![a]({url}) b"),
-                format!("é ![a](shelf-image:{ONE}) b"),
-            ),
-            (
-                format!("![]( <{url}> \"{url}\")"),
-                format!("![]( <shelf-image:{ONE}> \"{url}\")"),
-            ),
-            (
-                format!("![{url}]({url})![y]({other})"),
-                format!("![{url}](shelf-image:{ONE})![y](shelf-image:{TWO})"),
-            ),
-            (
-                format!("[![a]({url})]({other})"),
-                format!("[![a](shelf-image:{ONE})]({other})"),
-            ),
-            (
-                format!("![x ![b]({other})]({url})"),
-                format!("![x ![b](shelf-image:{TWO})](shelf-image:{ONE})"),
-            ),
-            (
-                format!("![a][r] ![b][r]\n\n[r]: {url}\n"),
-                format!("![a][r] ![b][r]\n\n[r]: shelf-image:{ONE}\n"),
-            ),
-        ] {
-            assert_eq!(to_tokens(&typed), stored, "{typed}");
-            assert_eq!(tokens_to_urls(&stored, FOLDER), typed, "{stored}");
-        }
-    }
-
-    #[test]
-    fn anything_else_stays_as_typed() {
-        for typed in [
-            format!("[lien]({FOLDER}{ONE}) et {FOLDER}{ONE}"),
-            format!("`![a]({FOLDER}{ONE})`"),
-            format!("![a]({FOLDER}{ONE}?w=1)"),
-            format!("![a](https://img.example.test/blog/q/{ONE})"),
-            format!("![a]({FOLDER}unconfirmed.png)"),
-        ] {
-            assert_eq!(to_tokens(&typed), typed);
-        }
-        for stored in ["shelf-image:", "shelf-image:x.png", "le mot shelf-image: é"] {
-            assert_eq!(tokens_to_urls(stored, FOLDER), stored);
-        }
-    }
 }

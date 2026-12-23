@@ -163,15 +163,16 @@ pub(crate) async fn repoint(tx: &mut PgConnection, from: Uuid, into: Uuid) -> Re
     Ok(())
 }
 
-/// One target as its row holds it: exactly one of the three is set.
+/// What a Reference points at, as its row holds it: exactly one of the three is
+/// set.
 #[derive(PartialEq)]
-struct Columns {
+struct ReferenceTarget {
     edition: Option<Uuid>,
     series: Option<Uuid>,
     author: Option<Uuid>,
 }
 
-impl From<BlogReferenceInput> for Columns {
+impl From<BlogReferenceInput> for ReferenceTarget {
     fn from(input: BlogReferenceInput) -> Self {
         let of = |kind| (input.kind == kind).then_some(input.id);
         Self {
@@ -189,7 +190,7 @@ impl From<BlogReferenceInput> for Columns {
 /// Targets are locked before any Post, here and by [`lock_posts`]'s callers, and
 /// in id order like a merge locks its pair: a save, a merge and a deletion
 /// cannot deadlock.
-async fn hold_targets(tx: &mut PgConnection, targets: &[Columns]) -> Result<(), ApiError> {
+async fn hold_targets(tx: &mut PgConnection, targets: &[ReferenceTarget]) -> Result<(), ApiError> {
     let editions: Vec<Uuid> = targets.iter().filter_map(|t| t.edition).collect();
     let series: Vec<Uuid> = targets.iter().filter_map(|t| t.series).collect();
     let authors: Vec<Uuid> = targets.iter().filter_map(|t| t.author).collect();
@@ -245,10 +246,10 @@ pub(crate) async fn set(
     Json(input): Json<Vec<BlogReferenceInput>>,
 ) -> Result<Json<AdminBlogPost>, ApiError> {
     let mut seen = HashSet::new();
-    let targets: Vec<Columns> = input
+    let targets: Vec<ReferenceTarget> = input
         .into_iter()
         .filter(|r| seen.insert(*r))
-        .map(Columns::from)
+        .map(ReferenceTarget::from)
         .collect();
     if targets.len() > MAX_REFERENCES {
         return Err(ApiError::Validation(format!(
@@ -268,7 +269,7 @@ pub(crate) async fn set(
     .ok_or(ApiError::NotFound)?;
     held?;
     let current = sqlx::query_as!(
-        Columns,
+        ReferenceTarget,
         "SELECT edition_id AS edition, series_id AS series, author_id AS author
          FROM blog_post_references WHERE post_id = $1 ORDER BY position",
         id.get(),

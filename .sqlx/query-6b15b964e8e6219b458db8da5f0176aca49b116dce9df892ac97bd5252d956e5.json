@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id, p.title, p.slug, p.list_excerpt, p.language AS \"language: Language\",\n                  u.display_name::text AS \"author_name!\", p.published_at AS \"published_at!\",\n                  p.edited_at, p.rating,\n                  CASE WHEN $2::text IS NOT NULL THEN p.body END AS body,\n                  i.object_key AS \"poster_key?\", p.poster_alt\n           FROM blog_posts p JOIN users u ON u.id = p.author_id\n           LEFT JOIN blog_images i ON i.id = p.poster_image_id\n           WHERE p.status = $1\n             AND ($2::text IS NULL OR p.slug = $2)\n             AND ($3::text IS NULL OR p.language = $3)\n             AND ($4::timestamptz IS NULL OR (p.published_at, p.id) < ($4, $5::uuid))\n           ORDER BY p.published_at DESC, p.id DESC\n           LIMIT $6",
+  "query": "SELECT p.id, p.status AS \"status: BlogPostStatus\", p.slug, p.title, p.excerpt,\n                  p.list_excerpt, p.body, p.language AS \"language: Language\", p.rating,\n                  u.display_name::text AS author_name, p.published_at, p.edited_at,\n                  p.poster_image_id\n           FROM blog_posts p JOIN users u ON u.id = p.author_id\n           WHERE $1::uuid IS NULL OR p.id = $1\n           ORDER BY p.edited_at DESC, p.id DESC",
   "describe": {
     "columns": [
       {
@@ -16,12 +16,12 @@
       },
       {
         "ordinal": 1,
-        "name": "title",
+        "name": "status: BlogPostStatus",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "blog_posts",
-            "name": "title"
+            "name": "status"
           }
         }
       },
@@ -38,6 +38,28 @@
       },
       {
         "ordinal": 3,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "excerpt",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "excerpt"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "list_excerpt",
         "type_info": "Text",
         "origin": {
@@ -48,41 +70,24 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 6,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "language: Language",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "blog_posts",
             "name": "language"
-          }
-        }
-      },
-      {
-        "ordinal": 5,
-        "name": "author_name!",
-        "type_info": "Text",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 6,
-        "name": "published_at!",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "blog_posts",
-            "name": "published_at"
-          }
-        }
-      },
-      {
-        "ordinal": 7,
-        "name": "edited_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "blog_posts",
-            "name": "edited_at"
           }
         }
       },
@@ -99,41 +104,47 @@
       },
       {
         "ordinal": 9,
-        "name": "body",
+        "name": "author_name",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
         "ordinal": 10,
-        "name": "poster_key?",
-        "type_info": "Text",
+        "name": "published_at",
+        "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "blog_images",
-            "name": "object_key"
+            "table": "blog_posts",
+            "name": "published_at"
           }
         }
       },
       {
         "ordinal": 11,
-        "name": "poster_alt",
-        "type_info": "Text",
+        "name": "edited_at",
+        "type_info": "Timestamptz",
         "origin": {
           "Table": {
             "table": "blog_posts",
-            "name": "poster_alt"
+            "name": "edited_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "poster_image_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "poster_image_id"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text",
-        "Text",
-        "Timestamptz",
-        "Uuid",
-        "Int8"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -141,15 +152,16 @@
       false,
       false,
       false,
-      false,
-      null,
       true,
       false,
+      false,
+      false,
       true,
       null,
+      true,
       false,
       true
     ]
   },
-  "hash": "11063938e091cf84965206665c52b9240319fdabe8fb94e813997a88a237d7bf"
+  "hash": "6b15b964e8e6219b458db8da5f0176aca49b116dce9df892ac97bd5252d956e5"
 }

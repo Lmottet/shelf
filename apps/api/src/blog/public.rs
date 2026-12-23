@@ -17,14 +17,13 @@ use super::{
     BlogPostStatus, Language,
     images::{self, Poster},
     references::{self, BlogReference},
-    slug, view,
+    slug, updated_at,
 };
 use crate::{
     auth::Public,
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Path, Query},
     state::AppState,
-    storage::Storage,
 };
 
 const PAGE_SIZE: usize = 20;
@@ -89,22 +88,20 @@ struct Row {
     edited_at: OffsetDateTime,
     rating: Option<i16>,
     body: Option<String>,
-    poster_key: Option<String>,
-    poster_alt: Option<String>,
 }
 
 impl Row {
-    fn summary(self, storage: Option<&Storage>) -> BlogPostSummary {
+    fn summary(self, poster: Option<Poster>) -> BlogPostSummary {
         let r = self;
         BlogPostSummary {
-            poster: images::poster(storage, r.poster_key, r.poster_alt),
+            poster,
             title: r.title,
             slug: r.slug,
             excerpt: r.list_excerpt,
             language: r.language,
             author_name: r.author_name,
             published_at: r.published_at,
-            updated_at: view::updated_at(Some(r.published_at), r.edited_at),
+            updated_at: updated_at(Some(r.published_at), r.edited_at),
             rating: r.rating,
         }
     }
@@ -153,10 +150,8 @@ async fn load(db: &PgPool, which: Selection<'_>, limit: usize) -> Result<Vec<Row
         r#"SELECT p.id, p.title, p.slug, p.list_excerpt, p.language AS "language: Language",
                   u.display_name::text AS "author_name!", p.published_at AS "published_at!",
                   p.edited_at, p.rating,
-                  CASE WHEN $2::text IS NOT NULL THEN p.body END AS body,
-                  i.object_key AS "poster_key?", p.poster_alt
+                  CASE WHEN $2::text IS NOT NULL THEN p.body END AS body
            FROM blog_posts p JOIN users u ON u.id = p.author_id
-           LEFT JOIN blog_images i ON i.id = p.poster_image_id
            WHERE p.status = $1
              AND ($2::text IS NULL OR p.slug = $2)
              AND ($3::text IS NULL OR p.language = $3)
@@ -239,10 +234,15 @@ pub(crate) async fn list(
         }
         .encode()
     });
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let mut posters = images::posters(&state.db, state.storage.as_deref(), &ids).await?;
     let page = BlogPostPage {
         posts: rows
             .into_iter()
-            .map(|r| r.summary(state.storage.as_deref()))
+            .map(|r| {
+                let poster = posters.remove(&r.id);
+                r.summary(poster)
+            })
             .collect(),
         next_cursor,
     };
@@ -288,9 +288,12 @@ pub(crate) async fn get(
         .await?
         .remove(&row.id)
         .unwrap_or_default();
+    let poster = images::posters(&state.db, state.storage.as_deref(), &[row.id])
+        .await?
+        .remove(&row.id);
     let post = PublicBlogPost {
         body: images::with_urls(state.storage.as_deref(), row.id.into(), body),
-        summary: row.summary(state.storage.as_deref()),
+        summary: row.summary(poster),
         references,
     };
     Ok((CACHE, Json(post)))

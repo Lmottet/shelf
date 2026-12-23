@@ -9,6 +9,7 @@ use wiremock::{
 
 use super::images::{code_of, url_of};
 use super::*;
+use crate::logs::capture;
 
 /// Hand-written, not captured from R2: see the file.
 const LISTING: &str = include_str!("list_objects_v2.xml");
@@ -205,18 +206,53 @@ async fn saving_sweeps_what_the_post_no_longer_uses_after_an_hour(pool: PgPool) 
     assert_eq!(b.image_ids(&post).await, [inline, poster, linked, fresh]);
 }
 
+/// A listing is asked of the bucket itself, not of a key in it.
+async fn list_answers(b: &Blog, answer: ResponseTemplate) {
+    Mock::given(method("GET"))
+        .and(path_regex("^/r2/shelf-test/?$"))
+        .respond_with(answer)
+        .mount(&b.u.app.mock)
+        .await;
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_failing_sweep_does_not_fail_the_save(pool: PgPool) {
+    let logs = capture();
     let b = blog(pool).await;
     let post = b.draft("T").await;
     b.confirmed(&post).await;
     b.u.app.clock.advance(Duration::hours(2));
     for verb in ["DELETE", "GET"] {
         b.u.app.mock.reset().await;
-        b.storage_answers(verb, ResponseTemplate::new(500)).await;
+        if verb == "GET" {
+            list_answers(&b, ResponseTemplate::new(500)).await;
+        } else {
+            b.storage_is_empty().await;
+            b.storage_answers(verb, ResponseTemplate::new(500)).await;
+        }
         let saved = b.patch(&post, json!({ "title": verb })).await;
         assert_eq!(saved["title"], verb);
     }
+    let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
+    for cause in ["DELETE: 500", "LIST: 500"] {
+        assert!(logs.contains(cause), "{cause} not in {logs}");
+    }
+    assert!(!logs.contains("X-Amz"), "a signed URL was logged");
+}
+
+/// Waits out the storage client's own timeout.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn timing_a_sweep_that_times_out_says_so(pool: PgPool) {
+    let logs = capture();
+    let b = blog(pool).await;
+    let post = b.draft("T").await;
+    b.u.app.mock.reset().await;
+    let slow = ResponseTemplate::new(200).set_delay(std::time::Duration::from_secs(6));
+    list_answers(&b, slow).await;
+    b.patch(&post, json!({ "title": "U" })).await;
+    let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
+    assert!(logs.contains("LIST: timed out"), "{logs}");
+    assert!(!logs.contains("X-Amz"), "a signed URL was logged");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

@@ -47,9 +47,22 @@ pub(crate) struct Listed {
     pub last_modified: Option<OffsetDateTime>,
 }
 
-/// The cause is logged, never sent; it holds no signed URL.
+/// The cause is logged, never sent; it holds no signed URL and nothing storage
+/// answered but a status.
 fn failed(what: &str, cause: impl fmt::Display) -> ApiError {
     ApiError::StorageFailed(format!("{what}: {cause}"))
+}
+
+/// A call storage did not answer. `reqwest` leaves a timeout out of what it
+/// displays.
+fn unanswered(what: &str, e: reqwest::Error) -> ApiError {
+    if e.is_timeout() {
+        failed(what, "timed out")
+    } else if e.is_connect() {
+        failed(what, "could not connect")
+    } else {
+        failed(what, e.without_url())
+    }
 }
 
 fn timestamp(at: OffsetDateTime) -> Result<Timestamp, ApiError> {
@@ -174,11 +187,10 @@ impl Storage {
             if !res.status().is_success() {
                 return Err(failed("LIST", res.status()));
             }
-            let xml = res
-                .text()
-                .await
-                .map_err(|e| failed("LIST", e.without_url()))?;
-            let page = ListObjectsV2::parse_response(&xml).map_err(|e| failed("LIST", e))?;
+            let xml = res.text().await.map_err(|e| unanswered("LIST", e))?;
+            // The parser's error may quote what storage answered.
+            let page = ListObjectsV2::parse_response(&xml)
+                .map_err(|_| failed("LIST", "unreadable listing"))?;
             // Callers delete what is listed: nothing outside what was asked.
             objects.extend(
                 page.contents
@@ -208,6 +220,6 @@ impl Storage {
             .request(method, url)
             .send()
             .await
-            .map_err(|e| failed(what, e.without_url()))
+            .map_err(|e| unanswered(what, e))
     }
 }
