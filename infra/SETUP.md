@@ -65,7 +65,7 @@ Set by hand, not by code (ADR 0009). Compare with this list to spot drift:
 
 - Retire any pre-existing free web service first (only one fits the free hours budget).
 - Setting up from scratch only: the Blueprint needs `:latest` before any release can create it. Let one `Deploy` build the image (its release fails while the hook secret is missing), then, logged in to ghcr.io with a token that can write packages, run `docker buildx imagetools create --tag ghcr.io/<owner>/shelf-api:latest ghcr.io/<owner>/shelf-api:sha-<commit>`.
-- New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names).
+- New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names), except the five R2 ones, which stay empty until `img.` exists (see "Cloudflare R2").
 - Copy the service's Deploy Hook into the `RENDER_DEPLOY_HOOK` secret of the `production` Environment.
 
 ### Google Cloud (sign-in and Books)
@@ -142,7 +142,7 @@ Use **two buckets**: `shelf-blog` for production and `shelf-blog-dev` for local 
 
    ADR 0005 keeps `r2.dev` out of production, so until `img.` exists leave **all five** unset on Render.
 
-**Backups do not cover R2** (`infra/BACKUPS.md` is the database). Losing the bucket means an Admin uploads the images again.
+**Backups do not cover R2** (nothing in `infra/BACKUPS.md` copies it). Losing the bucket means an Admin uploads the images again.
 
 ### Domain and uptime
 
