@@ -242,7 +242,7 @@ async fn a_second_lookup_leaves_a_corrected_editions_authors_alone(pool: PgPool)
     mount_acotar_work(&u.app, json_response(ACOTAR_WORK_FIXTURE)).await;
     let (_, body) = lookup(&u.app, Some(&u.ann), PALAIS).await;
     let path = format!("/editions/{}", body["edition"]["id"].as_str().unwrap());
-    let fix = json!({ "authors": ["Someone Else"] });
+    let fix = json!({ "authors": [{ "name": "Someone Else" }] });
     let (status, fixed) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(fix)).await;
     assert_eq!(status, 200, "{fixed}");
 

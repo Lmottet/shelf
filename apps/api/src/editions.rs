@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AdminUser, AuthUser},
-    authors::links::{self, AuthorIdentity, AuthorRef},
+    authors::links::{self, AuthorIdentity, AuthorInput, AuthorRef},
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
     ids::{EditionId, UserId},
@@ -389,25 +389,16 @@ fn year(raw: Option<i32>) -> Result<Option<Year>, ApiError> {
     .transpose()
 }
 
-fn authors(raw: &[String]) -> Result<(), ApiError> {
-    if raw.iter().any(|a| a.trim().is_empty()) {
-        return Err(ApiError::Validation("authors must not be blank".into()));
-    }
-    Ok(())
-}
-
-fn identities(names: &[String]) -> Vec<AuthorIdentity> {
-    names.iter().map(|n| AuthorIdentity::named(n)).collect()
-}
-
 /// A manual Edition, private to you.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CreateManualEdition {
     /// At most 500 characters.
     title: String,
+    /// In the order the book lists them; a repeated Author keeps their first
+    /// place.
     #[serde(default)]
-    authors: Vec<String>,
+    authors: Vec<AuthorInput>,
     cover_url: Option<String>,
     publication_year: Option<i32>,
     /// 3-letter language code, e.g. `eng`.
@@ -432,7 +423,7 @@ pub(crate) struct CreateManualEdition {
     request_body = CreateManualEdition,
     responses(
         (status = 201, description = "The new manual Edition", body = Edition),
-        (status = 422, description = "Invalid title, year, language or ISBN-13", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid title, year, language or ISBN-13, a blank Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create_manual(
@@ -441,7 +432,6 @@ pub(crate) async fn create_manual(
     Json(input): Json<CreateManualEdition>,
 ) -> Result<(StatusCode, Json<Edition>), ApiError> {
     let title = Title::parse(&input.title).ok_or_else(|| ApiError::Validation(title_rule()))?;
-    authors(&input.authors)?;
     let cover_url = cover_url(input.cover_url.as_deref())?;
     let publication_year = year(input.publication_year)?;
     let language = language(input.language.as_deref())?;
@@ -471,7 +461,7 @@ pub(crate) async fn create_manual(
     )
     .execute(&mut *tx)
     .await?;
-    links::set_by_identity(&mut tx, id, &identities(&input.authors), now).await?;
+    links::set_as_given(&mut tx, id, &input.authors, now).await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(stored(&state.db, id).await?)))
 }
@@ -529,7 +519,8 @@ pub(crate) struct CorrectEdition {
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     title: Patch<String>,
-    authors: Option<Vec<String>>,
+    /// Replaces them all, in this order; absent keeps them.
+    authors: Option<Vec<AuthorInput>>,
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     cover_url: Patch<String>,
@@ -557,7 +548,7 @@ pub(crate) struct CorrectEdition {
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
         (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid field", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid field, a blank Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn correct(
@@ -571,7 +562,6 @@ pub(crate) async fn correct(
         Title::parse,
         &title_rule(),
     )?;
-    authors(input.authors.as_deref().unwrap_or_default())?;
     let new_cover = cover_url(input.cover_url.as_value().map(String::as_str))?;
     let new_year = year(input.publication_year.as_value().copied())?;
     let new_language = language(input.language.as_value().map(String::as_str))?;
@@ -606,9 +596,60 @@ pub(crate) async fn correct(
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    if let Some(names) = &input.authors {
-        links::set_by_identity(&mut tx, id, &identities(names), now).await?;
+    if let Some(authors) = &input.authors {
+        links::set_as_given(&mut tx, id, authors, now).await?;
     }
     tx.commit().await?;
     Ok(Json(stored(&state.db, id).await?))
+}
+
+/// The Authors of a manual Edition.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EditionAuthors {
+    /// All of them, in the order the book lists them; a repeated Author keeps
+    /// their first place.
+    authors: Vec<AuthorInput>,
+}
+
+/// Set the Authors of your manual Edition.
+///
+/// Replaces them all. Only for your own manual Editions: the Authors of a
+/// shared Edition change through the Admin correction.
+#[utoipa::path(
+    put,
+    operation_id = "set_edition_authors",
+    path = "/editions/{id}/authors",
+    tag = "editions",
+    params(("id" = Uuid, Path, description = "Edition id")),
+    request_body = EditionAuthors,
+    responses(
+        (status = 200, description = "The Edition with its new Authors", body = Edition),
+        (status = 404, description = "No such Edition, or not your own manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A blank Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn set_authors(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<EditionId>,
+    Json(input): Json<EditionAuthors>,
+) -> Result<Json<Edition>, ApiError> {
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
+    links::lock(&mut tx).await?;
+    let done = sqlx::query!(
+        "UPDATE editions SET updated_at = $3 WHERE id = $1 AND created_by = $2",
+        id.get(),
+        user.id.get(),
+        now,
+    )
+    .execute(&mut *tx)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    links::set_as_given(&mut tx, id.get(), &input.authors, now).await?;
+    tx.commit().await?;
+    Ok(Json(stored(&state.db, id.get()).await?))
 }

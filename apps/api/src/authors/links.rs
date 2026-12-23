@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -17,6 +17,16 @@ use crate::{error::ApiError, ids::AuthorId};
 pub(crate) struct AuthorRef {
     pub(super) id: Uuid,
     pub(super) name: String,
+}
+
+/// An Author as a User or an Admin gives them: one picked, or a new one typed.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum AuthorInput {
+    /// An existing Author.
+    Id(Uuid),
+    /// A new Author by this name, even if another Author has it.
+    Name(String),
 }
 
 /// What a source knows about a person who wrote something.
@@ -157,6 +167,48 @@ pub(crate) async fn set_by_identity(
     let mut ids = Vec::with_capacity(people.len());
     for who in people {
         ids.push(match_or_create(tx, who, now).await?);
+    }
+    set(tx, edition, &ids).await
+}
+
+/// Make these, picked or typed, the Edition's Authors, in order. A blank name
+/// or an unknown id is a 422, and the caller's transaction must then be
+/// dropped. Call it in the transaction that writes the Edition, after [`lock`].
+pub(crate) async fn set_as_given(
+    tx: &mut PgConnection,
+    edition: Uuid,
+    authors: &[AuthorInput],
+    now: OffsetDateTime,
+) -> Result<(), ApiError> {
+    let picked: Vec<Uuid> = authors
+        .iter()
+        .filter_map(|a| match a {
+            AuthorInput::Id(id) => Some(*id),
+            AuthorInput::Name(_) => None,
+        })
+        .collect();
+    let unknown = sqlx::query_scalar!(
+        r#"SELECT p.id AS "id!" FROM unnest($1::uuid[]) AS p (id)
+         WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = p.id)
+         LIMIT 1"#,
+        &picked
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    if let Some(id) = unknown {
+        return Err(ApiError::Validation(format!("no Author has the id {id}")));
+    }
+    let mut ids = Vec::with_capacity(authors.len());
+    for author in authors {
+        ids.push(match author {
+            AuthorInput::Id(id) => *id,
+            AuthorInput::Name(name) if name.trim().is_empty() => {
+                return Err(ApiError::Validation(
+                    "author names must not be blank".into(),
+                ));
+            }
+            AuthorInput::Name(name) => create(tx, &AuthorIdentity::named(name), now).await?,
+        });
     }
     set(tx, edition, &ids).await
 }
