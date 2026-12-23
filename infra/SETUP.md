@@ -111,7 +111,7 @@ If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new 
 Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the custom domain). Every Deploy builds it with `API_BASE_URL` as `VITE_API_URL` and runs `wrangler deploy`, once the API release is healthy.
 
 - **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
-- Don't create an `app` DNS record: the first deploy creates it, and refuses to take over an existing one.
+- The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
 - **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main`.
 
 ### Domain and uptime
@@ -144,10 +144,10 @@ So, in order:
 - [x] Image size fits the free instance. Memory use could not be measured (see the table).
 - [x] A failing migration leaves the old version serving (by test and step order, not run against production).
 - [x] Rollback to an older SHA works without a rebuild.
-- [ ] Web sign-in end to end, once the web app is deployed on `app.<your-domain>` (`WEB_ORIGIN` = `https://app.<your-domain>`, `PUBLIC_API_URL` = `https://api.<your-domain>`). In a private window:
-  1. Open `https://app.<your-domain>/` signed out: the app shows `/login`. "Sign in with Google" goes to `https://api.<your-domain>/auth/google/start?redirect=/`, then Google, and comes back signed in on the home page with your display name in the header.
-  2. In the browser's dev tools, `shelf_session` is set on `api.<your-domain>` only (no `Domain` attribute), with `HttpOnly`, `Secure` and `SameSite=Lax`. `GET /me` from `app.` carries it, and its CORS preflight succeeds (no CORS error in the console).
-  3. Signed out, open a deeper address (e.g. `https://app.<your-domain>/?check=1`), sign in: you land back on it, not on home.
+- [ ] Web sign-in end to end, once the web app is deployed on `<your-domain>` (`WEB_ORIGIN` = `https://<your-domain>`, `PUBLIC_API_URL` = `https://api.<your-domain>`). In a private window:
+  1. Open `https://<your-domain>/` signed out: the app shows `/login`. "Sign in with Google" goes to `https://api.<your-domain>/auth/google/start?redirect=/`, then Google, and comes back signed in on the home page with your display name in the header.
+  2. In the browser's dev tools, `shelf_session` is set on `api.<your-domain>` only (no `Domain` attribute), with `HttpOnly`, `Secure` and `SameSite=Lax`. `GET /me` from the web app carries it, and its CORS preflight succeeds (no CORS error in the console).
+  3. Signed out, open a deeper address (e.g. `https://<your-domain>/?check=1`), sign in: you land back on it, not on home.
   4. Sign out from the user menu: `POST /auth/logout` returns 204, the cookie is gone, and reloading `/` shows `/login`.
   5. With an account that has no Invitation, sign-in ends on `/login` with the neutral "couldn't sign you in" message.
 

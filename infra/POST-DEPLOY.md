@@ -2,7 +2,7 @@
 
 Run it after the first full deploy, and again after any change to sign-in or to a provider (Google, Open Library, Google Books, Render, Neon, Cloudflare). Claude can run it; a person signs in. **Claude never handles a Google password or 2FA.** Placeholders only: record results here, never an email, a token or a cookie.
 
-Below, `API` is `https://api.<your-domain>` and `APP` is `https://app.<your-domain>`.
+Below, `API` is `https://api.<your-domain>` and `APP` is `https://<your-domain>`.
 
 ## From the command line
 

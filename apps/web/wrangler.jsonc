@@ -9,8 +9,8 @@
     // Every unknown path answers index.html, so the router handles deep links and reloads.
     "not_found_handling": "single-page-application",
   },
-  // Same site as `api.`, which the Session cookie needs. Wrangler creates the DNS record.
-  "routes": [{ "pattern": "app.hexbound.page", "custom_domain": true }],
+  // The bare domain: same site as `api.`, which the Session cookie needs. Wrangler creates the DNS record.
+  "routes": [{ "pattern": "hexbound.page", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
 }
