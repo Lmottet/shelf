@@ -59,7 +59,7 @@ Set by hand, not by code (ADR 0009). Compare with this list to spot drift:
 - Protect `main` with a ruleset: require a pull request, require status check **`ci-ok`** (the aggregate job of `ci.yml`; run CI once on a PR so GitHub lists it), require branches to be up to date, block force pushes and deletion.
 - Do not require the individual jobs (Rust, Contract, Supply chain): `ci-ok` covers them, so jobs can be renamed without touching the rule.
 - Settings > Actions > General: default workflow token permissions **read**; version updates come from Renovate (`.github/renovate.json5`), not Dependabot. Keep Dependabot **alerts** on.
-- Install the [Renovate GitHub App](https://github.com/apps/renovate) on the repository (merge its onboarding pull request if it opens one). Its "Dependency Dashboard" issue should list `rust-toolchain.toml`, the Dockerfile images, `docker-compose.yml`, the CI Postgres service, `.nvmrc`, `packageManager` and the tool versions in the workflows.
+- Install the [Renovate GitHub App](https://github.com/apps/renovate) on the repository (merge its onboarding pull request if it opens one). Its "Dependency Dashboard" issue should list `rust-toolchain.toml`, the Dockerfile images, `docker-compose.yml`, the CI Postgres service, `.nvmrc`, `engines.node`, `packageManager` and the tool versions in the workflows.
 
 ### Render
 
