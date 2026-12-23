@@ -53,6 +53,8 @@ pub enum ProblemCode {
     PostBodyBlank,
     /// The Blog Post's author has no display name to sign it with.
     AuthorUnnamed,
+    /// A Reference of a Blog Post names nothing in the shared catalogue.
+    ReferenceNotFound,
     /// An image must be a PNG, a JPEG or a WebP.
     ImageType,
     /// An image is larger than what is taken, or empty.

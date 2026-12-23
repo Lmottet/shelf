@@ -8,6 +8,7 @@ use uuid::Uuid;
 use super::{
     BlogPostStatus, Language,
     images::{self, BlogImage, Poster},
+    references::{self, BlogReference},
 };
 use crate::{error::ApiError, ids::BlogPostId, state::AppState};
 
@@ -45,6 +46,8 @@ pub(crate) struct AdminBlogPost {
     poster: Option<Poster>,
     /// Every image uploaded to the Post.
     images: Vec<BlogImage>,
+    /// In the order the Admin gave them.
+    references: Vec<BlogReference>,
 }
 
 /// The last edit, when it came after the first publication.
@@ -75,6 +78,7 @@ async fn load(state: &AppState, id: Option<BlogPostId>) -> Result<Vec<AdminBlogP
     .await?;
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
     let mut images = images::of_posts(&state.db, storage, &ids).await?;
+    let mut references = references::of_posts(&state.db, &ids).await?;
     Ok(rows
         .into_iter()
         .map(|r| AdminBlogPost {
@@ -94,6 +98,7 @@ async fn load(state: &AppState, id: Option<BlogPostId>) -> Result<Vec<AdminBlogP
             poster_image_id: r.poster_image_id,
             poster: images::poster(storage, r.poster_key, r.poster_alt),
             images: images.remove(&r.id).unwrap_or_default(),
+            references: references.remove(&r.id).unwrap_or_default(),
         })
         .collect())
 }

@@ -41,6 +41,7 @@ export const fr = {
     slug_frozen: 'L’adresse d’un billet de blog déjà publié ne change plus.',
     post_body_blank: 'Écrivez le texte du billet de blog avant de le publier.',
     author_unnamed: 'L’auteur doit choisir un nom d’affichage avant la publication.',
+    reference_not_found: 'Une référence ne correspond à rien dans le catalogue partagé.',
     image_type: 'L’image doit être au format PNG, JPEG ou WebP.',
     image_size: 'L’image ne doit pas dépasser 5 Mo.',
     image_missing: 'L’image n’a pas été envoyée. Recommencez l’envoi.',

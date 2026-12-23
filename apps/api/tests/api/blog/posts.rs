@@ -149,6 +149,7 @@ async fn an_unknown_post_is_not_found(pool: PgPool) {
         ("DELETE", path.clone(), None),
         ("POST", format!("{path}/publish"), None),
         ("POST", format!("{path}/unpublish"), None),
+        ("PUT", format!("{path}/references"), Some(json!([]))),
     ] {
         let (status, _) = b.call(method, &path, Some(&b.u.admin), body).await;
         assert_eq!(status, 404, "{method} {path}");
@@ -168,6 +169,7 @@ async fn only_admins_reach_the_blog_admin(pool: PgPool) {
         ("DELETE", path.clone(), None),
         ("POST", format!("{path}/publish"), None),
         ("POST", format!("{path}/unpublish"), None),
+        ("PUT", format!("{path}/references"), Some(json!([]))),
     ] {
         let (status, _) = b.call(method, &path, None, body.clone()).await;
         assert_eq!(status, 401, "{method} {path}");

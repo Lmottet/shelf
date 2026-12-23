@@ -49,6 +49,7 @@ async fn anyone_reads_a_published_post(pool: PgPool) {
     assert_eq!(status, 200, "{got}");
     let mut detail = summary;
     detail["body"] = json!("Un **grand** livre.");
+    detail["references"] = json!([]);
     assert_eq!(got, detail);
 }
 

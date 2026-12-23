@@ -6,6 +6,7 @@
  */
 import type { BlogImage } from './blogImage';
 import type { BlogPostStatus } from './blogPostStatus';
+import type { BlogReference } from './blogReference';
 import type { Language } from './language';
 import type { Poster } from './poster';
 
@@ -50,6 +51,8 @@ export interface AdminBlogPost {
      * @nullable
      */
   rating?: number | null;
+  /** In the order the Admin gave them. */
+  references: BlogReference[];
   /** The permalink. */
   slug: string;
   /** The Post has been published once, so its slug no longer changes. */

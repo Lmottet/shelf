@@ -16,6 +16,7 @@ use uuid::Uuid;
 use super::{
     BlogPostStatus, Language,
     images::{self, Poster},
+    references::{self, BlogReference},
     slug, view,
 };
 use crate::{
@@ -64,6 +65,8 @@ pub(crate) struct PublicBlogPost {
     summary: BlogPostSummary,
     /// Markdown.
     body: String,
+    /// In the order the Admin gave them.
+    references: Vec<BlogReference>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -281,9 +284,14 @@ pub(crate) async fn get(
         .body
         .take()
         .ok_or_else(|| anyhow::anyhow!("a Post read by slug without its body"))?;
+    let references = references::of_posts(&state.db, &[row.id])
+        .await?
+        .remove(&row.id)
+        .unwrap_or_default();
     let post = PublicBlogPost {
         summary: row.summary(state.storage.as_deref()),
         body,
+        references,
     };
     Ok((CACHE, Json(post)))
 }

@@ -48,7 +48,7 @@ pub enum Source {
 }
 
 /// An Edition's descriptive metadata.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct Edition {
     id: Uuid,
     title: String,

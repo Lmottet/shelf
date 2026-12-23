@@ -1,5 +1,6 @@
 //! Blog Posts: what Admins write, and the lifecycle from draft to published.
-//! [`admin`] writes them, [`lifecycle`] publishes them, [`view`] is the one
+//! [`admin`] writes them, [`lifecycle`] publishes them, [`references`] points
+//! them at the catalogue, [`view`] is the one
 //! place an Admin's view of a Post is built, and [`public`] the one place what
 //! anyone reads is. [`images`] holds a Post's images and its Poster.
 
@@ -8,6 +9,7 @@ mod excerpt;
 pub(crate) mod images;
 pub(crate) mod lifecycle;
 pub(crate) mod public;
+pub(crate) mod references;
 mod slug;
 pub(crate) mod view;
 

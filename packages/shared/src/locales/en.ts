@@ -42,6 +42,7 @@ export const en = {
     slug_frozen: 'The address of a published Blog Post no longer changes.',
     post_body_blank: 'Write the Blog Post before publishing it.',
     author_unnamed: 'The author must choose a display name before publishing.',
+    reference_not_found: 'A Reference matches nothing in the shared catalogue.',
     image_type: 'The image must be a PNG, JPEG or WebP.',
     image_size: 'The image must be 5 MB or less.',
     image_missing: 'The image was not uploaded. Upload it again.',
