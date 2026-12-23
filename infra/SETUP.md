@@ -30,7 +30,7 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 
 When a release has migrations that production has not applied, `infra/try-migrations.mjs` runs them on a temporary branch of production before the real run. With none pending it makes no Neon call.
 
-- The branch is named `deploy-check-<run>-<attempt>`, is a copy of the project's default branch (keep `production` the default), has a 0.25 CU compute and is deleted afterwards. It also expires after an hour; where Neon refuses an expiry, the run warns and creates it without one.
+- The branch is named `deploy-check-<run>-<attempt>`, is a copy of the branch whose compute `NEON_DIRECT_URL` names, has a 0.25 CU compute and is deleted afterwards. It also expires after an hour; where Neon refuses an expiry, the run warns and creates it without one.
 - The migrations get **60 s** on the branch. It has no traffic, so this says nothing about lock waits.
 - It fails closed: no branch (Neon down, branch or compute limit reached), a failed migration or one over the limit stops the deploy, and the previous version keeps serving. An estimated 0.02 CU-hours per deploy with a migration, out of 100 a month on Free.
 - **The key:** Neon > organization settings > API keys, **project-scoped** to `shelf` (only an organization admin can create one). It cannot delete the project but can change everything in it, `production` included. It lives only in the `production` environment. To rotate it, create the new key, replace the secret, then revoke the old one.
@@ -38,6 +38,7 @@ When a release has migrations that production has not applied, `infra/try-migrat
 **When the check fails:**
 
 - "could not create the branch": the message is Neon's. At the branch limit, delete leftover `deploy-check-*` branches, then re-run the job.
+- "Could not connect to the branch": the new compute never answered. Re-run the job; if it persists, check Neon's status.
 - "Migration N failed on the branch": the database's message is left out of the log, because it can quote a row and the log is public. To read it, create a branch of `production` in the Neon console, run `DATABASE_URL='<its direct URL>' sqlx migrate run --source apps/api/migrations` from the released commit, then delete the branch. A migration that failed here never reached production, so the fix is to change it, which the CI `Migrations` job refuses for a merged file: that pull request needs a maintainer's decision.
 - "took more than 60 s": split the migration or batch its data change.
 - "Delete branch … by hand": do so in the console; it holds a copy of production.

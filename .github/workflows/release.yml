@@ -105,7 +105,8 @@ jobs:
           DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-        run: node infra/try-migrations.mjs
+        # exec: a cancelled run signals the step's first process, and the script deletes the branch.
+        run: exec node infra/try-migrations.mjs
 
       # Over Neon's direct (non-pooled) URL. A failure stops here, before the
       # Render hook, so the old version keeps serving.

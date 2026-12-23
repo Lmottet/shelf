@@ -26,13 +26,13 @@ const BRANCH = database('try_migrations_branch');
 const sqlx = (url, ...args) => execFileSync('sqlx', args, { env: { ...process.env, DATABASE_URL: url }, encoding: 'utf8' });
 
 let migrations;
-let neon;
+let fake;
 const migration = (file, sql) => writeFileSync(path.join(migrations, file), sql);
 
 /** The Neon API, as far as the script uses it. `refuse` answers a request with an error instead. */
 function fakeNeon() {
   const calls = [];
-  const fake = { calls, refuse: () => undefined };
+  const fake = { calls, branches: [], refuse: () => undefined, loseCreate: false };
   fake.server = createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
@@ -49,10 +49,22 @@ function fakeNeon() {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(json));
     };
+    if (req.method === 'GET' && url.pathname.endsWith('/endpoints')) {
+      const host = server.hostname.split('.')[0];
+      return send(200, { endpoints: [{ id: host, branch_id: 'br-production' }] });
+    }
     const refusal = fake.refuse(call);
     if (refusal) return send(refusal.status, { code: 'REFUSED', message: refusal.message });
-    if (req.method === 'POST') return send(201, { branch: { id: 'br-test' }, operations: [] });
+    if (req.method === 'POST') {
+      fake.branches.push({ id: 'br-test', name: call.body.branch.name });
+      if (fake.loseCreate) return res.destroy();
+      return send(201, { branch: { id: 'br-test' }, operations: [] });
+    }
     if (req.method === 'DELETE') return send(200, {});
+    if (url.pathname.endsWith('/branches')) {
+      // Neon's search matches part of a name.
+      return send(200, { branches: [{ id: 'br-other', name: 'deploy-check-42-20' }, ...fake.branches] });
+    }
     return send(200, { uri: BRANCH });
   });
   return fake;
@@ -66,12 +78,12 @@ beforeEach(async () => {
     sqlx(url, 'database', 'create');
     sqlx(url, 'migrate', 'run', '--source', migrations);
   }
-  neon = fakeNeon();
-  await new Promise((resolve) => neon.server.listen(0, '127.0.0.1', resolve));
+  fake = fakeNeon();
+  await new Promise((resolve) => fake.server.listen(0, '127.0.0.1', resolve));
 });
 
 afterEach(() => {
-  neon.server.close();
+  fake.server.close();
   rmSync(migrations, { recursive: true, force: true });
 });
 
@@ -79,9 +91,9 @@ after(() => {
   for (const url of [PRODUCTION, BRANCH]) sqlx(url, 'database', 'drop', '-y', '-f');
 });
 
-function run(env = {}) {
+function run(env = {}, started = () => {}) {
   return new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       process.execPath,
       [SCRIPT],
       {
@@ -89,7 +101,7 @@ function run(env = {}) {
           ...process.env,
           DATABASE_URL: PRODUCTION,
           MIGRATIONS_DIR: migrations,
-          NEON_API_URL: `http://127.0.0.1:${neon.server.address().port}`,
+          NEON_API_URL: `http://127.0.0.1:${fake.server.address().port}`,
           NEON_API_KEY: 'test-key',
           NEON_PROJECT_ID: 'proj',
           GITHUB_RUN_ID: '42',
@@ -100,16 +112,18 @@ function run(env = {}) {
       },
       (error, stdout, stderr) => resolve({ code: error?.code ?? 0, out: stdout + stderr }),
     );
+    started(child);
   });
 }
 
-const methods = () => neon.calls.map((call) => call.method);
+const branchCalls = () => fake.calls.filter((call) => !call.path.endsWith('/endpoints'));
+const methods = () => branchCalls().map((call) => call.method);
 const pending = (url) => /\/pending /.test(sqlx(url, 'migrate', 'info', '--source', migrations));
 
 test('nothing pending: no Neon call', async () => {
   const { code, out } = await run();
   assert.equal(code, 0, out);
-  assert.deepEqual(neon.calls, []);
+  assert.deepEqual(fake.calls, []);
 });
 
 test('a pending migration runs on a new branch, which is then deleted', async () => {
@@ -118,10 +132,11 @@ test('a pending migration runs on a new branch, which is then deleted', async ()
   assert.equal(code, 0, out);
   assert.ok(out.includes(`::add-mask::${BRANCH}`), 'the connection string is masked');
   assert.deepEqual(methods(), ['POST', 'GET', 'DELETE']);
-  const [create, connect, remove] = neon.calls;
+  const [create, connect, remove] = branchCalls();
   assert.equal(create.path, '/projects/proj/branches');
   assert.equal(create.authorization, 'Bearer test-key');
   assert.equal(create.body.branch.name, 'deploy-check-42-2');
+  assert.equal(create.body.branch.parent_id, 'br-production');
   const hours = (Date.parse(create.body.branch.expires_at) - Date.now()) / 3_600_000;
   assert.ok(hours > 0.9 && hours <= 1, `expires in ${hours} h`);
   assert.deepEqual(create.body.endpoints, [{ type: 'read_write', autoscaling_limit_min_cu: 0.25, autoscaling_limit_max_cu: 0.25 }]);
@@ -154,7 +169,7 @@ test('a migration over the limit stops the deploy and deletes the branch', async
 
 test('a refused branch stops the deploy and says why', async () => {
   migration('2_add.sql', 'ALTER TABLE people ADD COLUMN name text;');
-  neon.refuse = (call) => (call.method === 'POST' ? { status: 422, message: 'branches limit exceeded' } : undefined);
+  fake.refuse = (call) => (call.method === 'POST' ? { status: 422, message: 'branches limit exceeded' } : undefined);
   const { code, out } = await run();
   assert.equal(code, 1, out);
   assert.match(out, /could not create the branch.*branches limit exceeded/i);
@@ -163,7 +178,7 @@ test('a refused branch stops the deploy and says why', async () => {
 
 test('a refused expiry is dropped, and the branch is still deleted', async () => {
   migration('2_add.sql', 'ALTER TABLE people ADD COLUMN name text;');
-  neon.refuse = (call) => (call.body?.branch.expires_at ? { status: 403, message: 'expiry not on this plan' } : undefined);
+  fake.refuse = (call) => (call.body?.branch.expires_at ? { status: 403, message: 'expiry not on this plan' } : undefined);
   const { code, out } = await run();
   assert.equal(code, 0, out);
   assert.match(out, /without an expiry/);
@@ -173,7 +188,7 @@ test('a refused expiry is dropped, and the branch is still deleted', async () =>
 test('a locked project is retried', async () => {
   migration('2_add.sql', 'ALTER TABLE people ADD COLUMN name text;');
   let locked = 2;
-  neon.refuse = (call) => (call.method === 'DELETE' && locked-- > 0 ? { status: 423, message: 'locked' } : undefined);
+  fake.refuse = (call) => (call.method === 'DELETE' && locked-- > 0 ? { status: 423, message: 'locked' } : undefined);
   const { code, out } = await run();
   assert.equal(code, 0, out);
   assert.deepEqual(methods(), ['POST', 'GET', 'DELETE', 'DELETE', 'DELETE']);
@@ -181,7 +196,7 @@ test('a locked project is retried', async () => {
 
 test('a branch that cannot be deleted is reported', async () => {
   migration('2_add.sql', 'ALTER TABLE people ADD COLUMN name text;');
-  neon.refuse = (call) => (call.method === 'DELETE' ? { status: 500, message: 'broken' } : undefined);
+  fake.refuse = (call) => (call.method === 'DELETE' ? { status: 500, message: 'broken' } : undefined);
   const { code, out } = await run();
   assert.equal(code, 1, out);
   assert.match(out, /delete branch br-test by hand/i);
@@ -193,5 +208,48 @@ test('a missing key or project stops the deploy', async () => {
     assert.equal(code, 1, out);
     assert.match(out, new RegExp(`${name} is empty`));
   }
-  assert.deepEqual(neon.calls, []);
+  assert.deepEqual(fake.calls, []);
+});
+
+test('a host that is no compute of the project stops the deploy', async () => {
+  migration('2_add.sql', 'ALTER TABLE people ADD COLUMN name text;');
+  const other = new URL(PRODUCTION);
+  // The same server under another name, which the fake's computes do not have.
+  other.hostname = other.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  const { code, out } = await run({ DATABASE_URL: other.href });
+  assert.equal(code, 1, out);
+  assert.match(out, /no compute of project proj/);
+  assert.deepEqual(methods(), []);
+});
+
+test('a branch whose creation got no answer is found by name and deleted', async () => {
+  migration('2_add.sql', 'ALTER TABLE people ADD COLUMN name text;');
+  fake.loseCreate = true;
+  const { code, out } = await run();
+  assert.equal(code, 1, out);
+  assert.match(out, /could not create the branch/);
+  assert.deepEqual(methods(), ['POST', 'GET', 'DELETE']);
+  assert.equal(branchCalls().at(-1).path, '/projects/proj/branches/br-test');
+});
+
+test('an unavailable Neon is retried', async () => {
+  migration('2_add.sql', 'ALTER TABLE people ADD COLUMN name text;');
+  let down = 1;
+  fake.refuse = (call) => (call.method === 'DELETE' && down-- > 0 ? { status: 503, message: 'later' } : undefined);
+  const { code, out } = await run();
+  assert.equal(code, 0, out);
+  assert.deepEqual(methods(), ['POST', 'GET', 'DELETE', 'DELETE']);
+});
+
+// Windows has no signals to send.
+test('a cancelled run deletes the branch', { skip: process.platform === 'win32' }, async () => {
+  migration('2_slow.sql', 'SELECT pg_sleep(30);');
+  let child;
+  fake.refuse = (call) => {
+    if (call.path.endsWith('/connection_uri')) setTimeout(() => child.kill('SIGINT'), 1000);
+    return undefined;
+  };
+  const { code, out } = await run({}, (started) => (child = started));
+  assert.equal(code, 1, out);
+  assert.equal(methods().at(-1), 'DELETE');
 });

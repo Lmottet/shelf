@@ -40,7 +40,7 @@ function sqlx(url, args, timeout) {
   });
 }
 
-/** One Neon API call. 423 means another operation holds the project, and is safe to retry. */
+/** One Neon API call. 423 (another operation holds the project) and 503 are safe to retry. */
 async function neon(method, path, body) {
   for (let wait = 250; ; wait *= 2) {
     const response = await fetch(`${api}/projects/${env.NEON_PROJECT_ID}${path}`, {
@@ -52,7 +52,7 @@ async function neon(method, path, body) {
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(30_000),
     });
-    if (response.status === 423 && wait <= 16_000) {
+    if ([423, 503].includes(response.status) && wait <= 16_000) {
       await sleep(wait);
       continue;
     }
@@ -64,8 +64,18 @@ async function neon(method, path, body) {
   }
 }
 
-async function createBranch() {
-  const name = `deploy-check-${env.GITHUB_RUN_ID ?? Date.now()}-${env.GITHUB_RUN_ATTEMPT ?? 1}`;
+/** The branch DATABASE_URL points at: its host starts with the id of one of the branch's computes. */
+async function productionBranch() {
+  const id = new URL(env.DATABASE_URL).hostname.split('.')[0].replace(/-pooler$/, '');
+  const { endpoints } = await neon('GET', '/endpoints');
+  const endpoint = endpoints.find((candidate) => candidate.id === id);
+  if (!endpoint) {
+    throw new Error(`DATABASE_URL's host is no compute of project ${env.NEON_PROJECT_ID}.`);
+  }
+  return endpoint.branch_id;
+}
+
+async function createBranch(name, parent) {
   // Just under an hour ahead: what removes the branch if this process is killed.
   const expiresAt = new Date(Date.now() + 3_599_000).toISOString().replace(/\.\d+Z$/, 'Z');
   const create = (branch) =>
@@ -73,19 +83,44 @@ async function createBranch() {
       branch,
       endpoints: [{ type: 'read_write', autoscaling_limit_min_cu: 0.25, autoscaling_limit_max_cu: 0.25 }],
     });
+  const branch = { name, parent_id: parent };
   try {
     try {
-      return (await create({ name, expires_at: expiresAt })).branch.id;
+      return (await create({ ...branch, expires_at: expiresAt })).branch.id;
     } catch (error) {
-      // Neon may keep expiry from this plan; the delete below is what counts.
-      if (![400, 403, 422].includes(error.status)) throw error;
-      const { branch } = await create({ name });
+      // Neon may keep expiry from this plan; the delete is what counts.
+      if (!(error.status >= 400 && error.status < 500) || error.status === 423) throw error;
+      const { id } = (await create(branch)).branch;
       console.log(`::warning::Branch ${name} was created without an expiry: ${error.message}`);
-      return branch.id;
+      return id;
     }
   } catch (error) {
     throw new Error(`Neon could not create the branch ${name}: ${error.message}`, { cause: error });
   }
+}
+
+/** Deletes what `creating` made. With no answer to go by, Neon may still have made it: by name. */
+async function removeBranch(creating, name) {
+  const id = await creating.catch(() => undefined);
+  try {
+    const ids = id
+      ? [id]
+      : (await neon('GET', `/branches?search=${name}`)).branches.filter((branch) => branch.name === name).map((branch) => branch.id);
+    for (const each of ids) await neon('DELETE', `/branches/${each}`);
+  } catch (error) {
+    console.log(`::error::Delete branch ${id ?? name} by hand in Neon: ${error.message}`);
+    process.exitCode = 1;
+  }
+}
+
+/** Waits for the new compute, so that the limit times the migrations only. */
+async function wake(url) {
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const info = await sqlx(url, ['info', '--connect-timeout', '30'], 40_000);
+    if (info.ok) return;
+    await sleep(3_000);
+  }
+  throw new Error('Could not connect to the branch.');
 }
 
 async function migrate(branch) {
@@ -101,9 +136,7 @@ async function migrate(branch) {
     console.log(`::add-mask::${new URL(uri).password}`);
   }
 
-  // Wakes the compute, so that the limit times the migrations only.
-  const awake = await sqlx(uri, ['info', '--connect-timeout', '60']);
-  if (!awake.ok) throw new Error('Could not connect to the branch.');
+  await wake(uri);
 
   const run = await sqlx(uri, ['run'], limit);
   for (const line of run.stdout.split('\n')) {
@@ -132,14 +165,12 @@ async function main() {
     return;
   }
 
-  const branch = await createBranch();
+  const parent = await productionBranch();
+  const name = `deploy-check-${env.GITHUB_RUN_ID ?? Date.now()}-${env.GITHUB_RUN_ATTEMPT ?? 1}`;
+  const creating = createBranch(name, parent);
   let removal;
-  const remove = () =>
-    (removal ??= neon('DELETE', `/branches/${branch}`).catch((error) => {
-      console.log(`::error::Delete branch ${branch} by hand in Neon: ${error.message}`);
-      process.exitCode = 1;
-    }));
-  // A cancelled run.
+  const remove = () => (removal ??= removeBranch(creating, name));
+  // A cancelled run. release.yml execs node, so the runner's signals reach it.
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, async () => {
       for (const child of children) child.kill('SIGKILL');
@@ -148,7 +179,7 @@ async function main() {
     });
   }
   try {
-    await migrate(branch);
+    await migrate(await creating);
     console.log('The pending migrations ran on the branch.');
   } finally {
     await remove();
