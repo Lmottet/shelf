@@ -19,7 +19,7 @@ async fn a_user_creates_a_manual_ebook_edition_without_an_isbn(pool: PgPool) {
     let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
     assert_eq!(status, 201, "{ed}");
     assert_eq!(ed["title"], "Obscure Ebook");
-    assert_eq!(ed["authors"], json!(["A. Writer"]));
+    assert_eq!(author_names(&ed), json!(["A. Writer"]));
     assert_eq!(ed["format"], "ebook");
     assert_eq!(ed["source"], "manual");
     assert_eq!(ed["isbn13"], json!(null));
@@ -189,7 +189,7 @@ async fn an_admin_corrects_a_shared_edition_and_locks_it(pool: PgPool) {
     .await;
     assert_eq!(status, 200, "{ed}");
     assert_eq!(ed["title"], "Right Title");
-    assert_eq!(ed["authors"], json!(["Real Author"]));
+    assert_eq!(author_names(&ed), json!(["Real Author"]));
     assert_eq!(ed["cover_url"], "https://covers.example/1.jpg");
     assert_eq!(ed["format"], "audio");
     assert_eq!(ed["publication_year"], 1988);

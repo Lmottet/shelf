@@ -7,6 +7,7 @@
 
 export * from './acceptSuggestion';
 export * from './addItem';
+export * from './authorRef';
 export * from './candidateView';
 export * from './confirmRequest';
 export * from './correctEdition';

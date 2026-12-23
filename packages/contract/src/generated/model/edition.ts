@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { AuthorRef } from './authorRef';
 import type { Format } from './format';
 import type { Source } from './source';
 
@@ -13,7 +14,8 @@ import type { Source } from './source';
 export interface Edition {
   /** An Admin corrected this shared Edition; refreshes must keep it. */
   admin_locked: boolean;
-  authors: string[];
+  /** In the order the book lists them. */
+  authors: AuthorRef[];
   /** @nullable */
   cover_url?: string | null;
   /** @nullable */

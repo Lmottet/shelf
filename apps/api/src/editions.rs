@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AdminUser, AuthUser},
+    authors::links::{self, AuthorIdentity, AuthorRef},
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
     ids::{EditionId, UserId},
@@ -46,7 +47,8 @@ pub enum Source {
 pub struct Edition {
     id: Uuid,
     title: String,
-    authors: Vec<String>,
+    /// In the order the book lists them.
+    authors: Vec<AuthorRef>,
     cover_url: Option<String>,
     publication_year: Option<i32>,
     /// 3-letter language code.
@@ -80,7 +82,6 @@ impl Edition {
 struct EditionRow {
     id: Uuid,
     title: String,
-    authors: Vec<String>,
     cover_url: Option<String>,
     publication_year: Option<i32>,
     language: Option<String>,
@@ -98,7 +99,7 @@ macro_rules! edition_query {
     ($filter:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
             EditionRow,
-            r#"SELECT id, title, authors, cover_url, publication_year, language,
+            r#"SELECT id, title, cover_url, publication_year, language,
                       format AS "format: Format",
                       COALESCE(isbn13, manual_isbn13) AS isbn13,
                       source AS "source: Source",
@@ -133,15 +134,16 @@ pub(crate) async fn insert_shared(
     c: &Candidate,
     now: OffsetDateTime,
 ) -> Result<Edition, ApiError> {
-    sqlx::query!(
+    let id = EditionId::new().get();
+    let mut tx = db.begin().await?;
+    let inserted = sqlx::query!(
         r#"INSERT INTO editions
-             (id, title, authors, cover_url, publication_year, language, format,
+             (id, title, cover_url, publication_year, language, format,
               isbn13, source, fetched_at, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
            ON CONFLICT (isbn13) DO NOTHING"#,
-        EditionId::new().get(),
+        id,
         &c.title as &Title,
-        &c.authors,
         &c.cover_url as &Option<CoverUrl>,
         c.publication_year as Option<Year>,
         &c.language as &Option<Language>,
@@ -150,8 +152,13 @@ pub(crate) async fn insert_shared(
         c.source as Source,
         now,
     )
-    .execute(db)
+    .execute(&mut *tx)
     .await?;
+    // Only the scan that creates the Edition writes what hangs off it.
+    if inserted.rows_affected() == 1 {
+        links::set_by_identity(&mut tx, id, &identities(&c.authors), now).await?;
+    }
+    tx.commit().await?;
     shared_by_isbn(db, isbn)
         .await?
         .ok_or_else(|| anyhow::anyhow!("shared edition missing after upsert").into())
@@ -169,13 +176,14 @@ pub(crate) async fn by_ids(
     let rows = edition_query!("WHERE id = ANY($1)", ids)
         .fetch_all(db)
         .await?;
+    let mut authors = links::of_editions(db, ids).await?;
     Ok(rows
         .into_iter()
         .map(|row| {
             let edition = Edition {
                 id: row.id,
                 title: row.title,
-                authors: row.authors,
+                authors: authors.remove(&row.id).unwrap_or_default(),
                 cover_url: row.cover_url,
                 publication_year: row.publication_year,
                 language: row.language,
@@ -375,6 +383,10 @@ fn authors(raw: &[String]) -> Result<(), ApiError> {
     Ok(())
 }
 
+fn identities(names: &[String]) -> Vec<AuthorIdentity> {
+    names.iter().map(|n| AuthorIdentity::named(n)).collect()
+}
+
 /// A manual Edition, private to you.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -427,14 +439,14 @@ pub(crate) async fn create_manual(
     )?;
     let id = EditionId::new().get();
     let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
     sqlx::query!(
         "INSERT INTO editions
-             (id, title, authors, cover_url, publication_year, language, format,
+             (id, title, cover_url, publication_year, language, format,
               manual_isbn13, source, created_by, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'manual', $9, $10)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'manual', $8, $9)",
         id,
         title as Title,
-        &input.authors,
         cover_url as Option<CoverUrl>,
         publication_year as Option<Year>,
         language as Option<Language>,
@@ -443,8 +455,10 @@ pub(crate) async fn create_manual(
         user.id.get(),
         now,
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
+    links::set_by_identity(&mut tx, id, &identities(&input.authors), now).await?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(stored(&state.db, id).await?)))
 }
 
@@ -547,20 +561,20 @@ pub(crate) async fn correct(
     let new_cover = cover_url(input.cover_url.as_value().map(String::as_str))?;
     let new_year = year(input.publication_year.as_value().copied())?;
     let new_language = language(input.language.as_value().map(String::as_str))?;
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
     let done = sqlx::query!(
         r#"UPDATE editions SET
                title = COALESCE($2, title),
-               authors = COALESCE($3, authors),
-               cover_url = CASE WHEN $4 THEN $5 ELSE cover_url END,
-               publication_year = CASE WHEN $6 THEN $7 ELSE publication_year END,
-               language = CASE WHEN $8 THEN $9 ELSE language END,
-               format = COALESCE($10, format),
+               cover_url = CASE WHEN $3 THEN $4 ELSE cover_url END,
+               publication_year = CASE WHEN $5 THEN $6 ELSE publication_year END,
+               language = CASE WHEN $7 THEN $8 ELSE language END,
+               format = COALESCE($9, format),
                admin_locked = true,
-               updated_at = $11
+               updated_at = $10
            WHERE id = $1 AND created_by IS NULL"#,
         id,
         new_title as Option<Title>,
-        input.authors.as_deref(),
         input.cover_url.is_given(),
         new_cover as Option<CoverUrl>,
         input.publication_year.is_given(),
@@ -568,12 +582,16 @@ pub(crate) async fn correct(
         input.language.is_given(),
         new_language as Option<Language>,
         input.format as Option<Format>,
-        state.clock.now(),
+        now,
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    if let Some(names) = &input.authors {
+        links::set_by_identity(&mut tx, id, &identities(names), now).await?;
+    }
+    tx.commit().await?;
     Ok(Json(stored(&state.db, id).await?))
 }

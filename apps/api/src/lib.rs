@@ -2,6 +2,7 @@
 
 pub mod access;
 pub mod auth;
+pub(crate) mod authors;
 pub mod clock;
 pub mod config;
 pub mod db;

@@ -4085,6 +4085,23 @@
         },
         "additionalProperties": false
       },
+      "AuthorRef": {
+        "type": "object",
+        "description": "An Author as an Edition lists them.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "CandidateView": {
         "type": "object",
         "description": "Metadata Google Books returned for an ISBN, not yet an Edition.",
@@ -4273,8 +4290,9 @@
           "authors": {
             "type": "array",
             "items": {
-              "type": "string"
-            }
+              "$ref": "#/components/schemas/AuthorRef"
+            },
+            "description": "In the order the book lists them."
           },
           "cover_url": {
             "type": [

@@ -1,0 +1,187 @@
+//! Which Authors an Edition lists, and how a name finds its Author. The only
+//! writer of `edition_authors` and of the `editions.authors` mirror. It knows
+//! nothing of [`crate::editions`], which builds on it.
+
+use std::collections::{HashMap, HashSet};
+
+use serde::Serialize;
+use sqlx::{PgConnection, PgPool};
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::{error::ApiError, ids::AuthorId};
+
+/// An Author as an Edition lists them.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct AuthorRef {
+    id: Uuid,
+    name: String,
+}
+
+/// What a source knows about a person who wrote something.
+#[derive(Debug)]
+pub(crate) struct AuthorIdentity {
+    name: String,
+    ol_author_id: Option<String>,
+    wikidata_id: Option<String>,
+}
+
+impl AuthorIdentity {
+    /// Someone known by name only. The name must not be blank.
+    pub(crate) fn named(name: &str) -> Self {
+        Self {
+            name: name.trim().to_string(),
+            ol_author_id: None,
+            wikidata_id: None,
+        }
+    }
+}
+
+/// The Author this identity names: by Open Library id, then Wikidata id, then
+/// name (the database's `match_key`), else a new one.
+async fn match_or_create(
+    tx: &mut PgConnection,
+    who: &AuthorIdentity,
+    now: OffsetDateTime,
+) -> Result<Uuid, ApiError> {
+    let found = sqlx::query_scalar!(
+        "SELECT id FROM authors
+         WHERE ol_author_id = $1 OR wikidata_id = $2 OR match_key = match_key($3)
+         ORDER BY (ol_author_id = $1) IS TRUE DESC, (wikidata_id = $2) IS TRUE DESC,
+                  created_at, id
+         LIMIT 1",
+        who.ol_author_id,
+        who.wikidata_id,
+        who.name,
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    match found {
+        Some(id) => Ok(id),
+        None => create(tx, who, now).await,
+    }
+}
+
+/// A new Author, whoever else has the same name.
+async fn create(
+    tx: &mut PgConnection,
+    who: &AuthorIdentity,
+    now: OffsetDateTime,
+) -> Result<Uuid, ApiError> {
+    let id = AuthorId::new().get();
+    sqlx::query!(
+        "INSERT INTO authors (id, name, ol_author_id, wikidata_id, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $5)",
+        id,
+        who.name,
+        who.ol_author_id,
+        who.wikidata_id,
+        now,
+    )
+    .execute(tx)
+    .await?;
+    Ok(id)
+}
+
+/// Make these people, matched or created, the Edition's Authors, in order.
+/// Call it in the transaction that writes the Edition.
+pub(crate) async fn set_by_identity(
+    tx: &mut PgConnection,
+    edition: Uuid,
+    people: &[AuthorIdentity],
+    now: OffsetDateTime,
+) -> Result<(), ApiError> {
+    // One matcher at a time until commit, so two first books of a new Author
+    // cannot each create them. Its own statement: the queries that follow
+    // must see what the previous holder committed.
+    sqlx::query!(
+        r#"SELECT pg_advisory_xact_lock(hashtextextended('shelf.authors', 0))::text AS "lock""#
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    let mut ids = Vec::with_capacity(people.len());
+    for who in people {
+        ids.push(match_or_create(tx, who, now).await?);
+    }
+    set(tx, edition, &ids).await
+}
+
+/// Replace the Edition's Authors with these, in order; a repeat keeps its
+/// first place. The one write of an Edition's Authors.
+async fn set(tx: &mut PgConnection, edition: Uuid, authors: &[Uuid]) -> Result<(), ApiError> {
+    let mut seen = HashSet::new();
+    let authors: Vec<Uuid> = authors
+        .iter()
+        .copied()
+        .filter(|a| seen.insert(*a))
+        .collect();
+    sqlx::query!("DELETE FROM edition_authors WHERE edition_id = $1", edition)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query!(
+        "INSERT INTO edition_authors (edition_id, author_id, position)
+         SELECT $1, author_id, position::int
+         FROM unnest($2::uuid[]) WITH ORDINALITY AS a (author_id, position)",
+        edition,
+        &authors,
+    )
+    .execute(&mut *tx)
+    .await?;
+    mirror(tx, &[edition]).await
+}
+
+/// Copy the Authors' names into `editions.authors`, which the previous
+/// release still reads. Release B drops this.
+async fn mirror(tx: &mut PgConnection, editions: &[Uuid]) -> Result<(), ApiError> {
+    sqlx::query!(
+        "UPDATE editions e SET authors = ARRAY(
+             SELECT a.name FROM edition_authors l JOIN authors a ON a.id = l.author_id
+             WHERE l.edition_id = e.id ORDER BY l.position)
+         WHERE e.id = ANY($1)",
+        editions,
+    )
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+/// [`mirror`] every Edition that lists this Author, after their name or links
+/// changed.
+#[expect(dead_code, reason = "Author rename and merge (#152) call it")]
+pub(crate) async fn mirror_author(tx: &mut PgConnection, author: Uuid) -> Result<(), ApiError> {
+    let editions = sqlx::query_scalar!(
+        "SELECT edition_id FROM edition_authors WHERE author_id = $1",
+        author
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    mirror(tx, &editions).await
+}
+
+/// The ordered Authors of each of these Editions; one with none has no entry.
+pub(crate) async fn of_editions(
+    db: &PgPool,
+    editions: &[Uuid],
+) -> Result<HashMap<Uuid, Vec<AuthorRef>>, ApiError> {
+    let rows = sqlx::query!(
+        "SELECT l.edition_id, a.id, a.name
+         FROM edition_authors l JOIN authors a ON a.id = l.author_id
+         WHERE l.edition_id = ANY($1)
+         ORDER BY l.edition_id, l.position",
+        editions,
+    )
+    .fetch_all(db)
+    .await?;
+    let mut by_edition: HashMap<Uuid, Vec<AuthorRef>> = HashMap::new();
+    for row in rows {
+        by_edition
+            .entry(row.edition_id)
+            .or_default()
+            .push(AuthorRef {
+                id: row.id,
+                name: row.name,
+            });
+    }
+    Ok(by_edition)
+}

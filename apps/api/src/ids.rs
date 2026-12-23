@@ -46,6 +46,8 @@ macro_rules! id {
 id! {
     /// A User.
     pub UserId,
+    /// An Author.
+    pub(crate) AuthorId,
     /// A Library.
     pub(crate) LibraryId,
     /// A Library Item.

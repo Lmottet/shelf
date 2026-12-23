@@ -9,6 +9,7 @@
 mod support;
 
 mod auth;
+mod authors;
 mod contract;
 mod editions;
 mod http;

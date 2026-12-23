@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, title, authors, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      created_by IS NOT NULL AS \"is_manual!\",\n                      admin_locked, fetched_at\n               FROM editions WHERE id = ANY($1)",
+  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      created_by IS NOT NULL AS \"is_manual!\",\n                      admin_locked, fetched_at\n               FROM editions WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -27,17 +27,6 @@
       },
       {
         "ordinal": 2,
-        "name": "authors",
-        "type_info": "TextArray",
-        "origin": {
-          "Table": {
-            "table": "editions",
-            "name": "authors"
-          }
-        }
-      },
-      {
-        "ordinal": 3,
         "name": "cover_url",
         "type_info": "Text",
         "origin": {
@@ -48,7 +37,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 3,
         "name": "publication_year",
         "type_info": "Int4",
         "origin": {
@@ -59,7 +48,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 4,
         "name": "language",
         "type_info": "Text",
         "origin": {
@@ -70,7 +59,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 5,
         "name": "format: Format",
         "type_info": "Text",
         "origin": {
@@ -81,13 +70,13 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 6,
         "name": "isbn13",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 7,
         "name": "source: Source",
         "type_info": "Text",
         "origin": {
@@ -98,13 +87,13 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 8,
         "name": "is_manual!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 9,
         "name": "admin_locked",
         "type_info": "Bool",
         "origin": {
@@ -115,7 +104,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 10,
         "name": "fetched_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -134,7 +123,6 @@
     "nullable": [
       false,
       false,
-      false,
       true,
       true,
       true,
@@ -146,5 +134,5 @@
       true
     ]
   },
-  "hash": "9748facff2e6e76d901145d564c6f18dc121373fde5a62575c9858234aa1d063"
+  "hash": "b0b197617e04edae28b558845265bd58fa84d522b231817a4a583d1a36946d5a"
 }
