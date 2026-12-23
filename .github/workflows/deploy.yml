@@ -67,4 +67,5 @@ jobs:
       migrate: true
     secrets:
       NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}

@@ -70,6 +70,9 @@ jobs:
               - .config/**
               # The API's contract tests include it.
               - openapi.json
+              # The Rust job tests the release's migration check: it has Postgres and sqlx.
+              - infra/try-migrations*.mjs
+              - .nvmrc
             js-root: &js
               - *ci
               - package.json
@@ -205,6 +208,12 @@ jobs:
       # nextest does not run doc tests.
       - name: Doc tests
         run: cargo test --doc --workspace --locked
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: The release's migration check
+        run: node --test infra/try-migrations.test.mjs
 
   contract:
     name: Contract
