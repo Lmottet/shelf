@@ -108,7 +108,10 @@ impl IsbnLookup {
         if let Some(known) = self.known(user, &isbn, retry_miss).await? {
             return Ok(known);
         }
-        let by = Instant::now() + self.deadline;
+        let start = Instant::now();
+        let by = start + self.deadline;
+        // Series give up early enough to leave the Edition time to be saved.
+        let series_by = start + self.deadline * 7 / 8;
         let turn = self.turn(&isbn);
         let Ok(_turn) = timeout_at(by, turn.lock()).await else {
             return Ok(Resolved::Unavailable);
@@ -118,7 +121,7 @@ impl IsbnLookup {
             return Ok(known);
         }
 
-        let hit = match in_time(by, self.ask_both(&isbn)).await {
+        let hit = match in_time(by, self.ask_both(&isbn, series_by)).await {
             Answer::Known(hit) => hit,
             Answer::Unknown => {
                 self.record_miss(&isbn).await?;
@@ -127,7 +130,10 @@ impl IsbnLookup {
             Answer::Unavailable => return Ok(Resolved::Unavailable),
         };
         match hit {
-            Hit::Open(candidate) => Ok(Resolved::Found(self.save(&isbn, &candidate).await?)),
+            Hit::Open(candidate) => {
+                let edition = self.save(&isbn, &candidate, user).await?;
+                Ok(Resolved::Found(edition))
+            }
             Hit::Google(candidate, ttl) => {
                 let now = self.clock.now();
                 self.to_confirm.put(&isbn, candidate.clone(), ttl, now);
@@ -160,7 +166,7 @@ impl IsbnLookup {
                 }
             },
         };
-        let edition = self.save(&isbn, &candidate).await?;
+        let edition = self.save(&isbn, &candidate, user).await?;
         self.to_confirm.remove(&isbn);
         Ok(edition)
     }
@@ -206,8 +212,8 @@ impl IsbnLookup {
 
     /// Google Books is only asked when Open Library has no hit. The ISBN is
     /// unknown only if both say so.
-    async fn ask_both(&self, isbn: &Isbn13) -> Answer<Hit> {
-        let first = match self.open_library.find(isbn).await {
+    async fn ask_both(&self, isbn: &Isbn13, series_by: Instant) -> Answer<Hit> {
+        let first = match self.open_library.find(isbn, series_by, &self.db).await {
             Answer::Known(candidate) => return Answer::Known(Hit::Open(candidate)),
             Answer::Unknown => Answer::Unknown,
             Answer::Unavailable => Answer::Unavailable,
@@ -221,8 +227,8 @@ impl IsbnLookup {
 
     /// Insert-or-ignore then re-read, so simultaneous scans of a new ISBN both
     /// succeed and share one row. An existing row (possibly Admin-locked) wins.
-    async fn save(&self, isbn: &Isbn13, c: &Candidate) -> Result<Edition, ApiError> {
-        let edition = insert_shared(&self.db, isbn, c, self.clock.now()).await?;
+    async fn save(&self, isbn: &Isbn13, c: &Candidate, by: UserId) -> Result<Edition, ApiError> {
+        let edition = insert_shared(&self.db, isbn, c, by, self.clock.now()).await?;
         self.forget_miss(isbn).await?;
         Ok(edition)
     }
