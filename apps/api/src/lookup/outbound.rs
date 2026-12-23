@@ -10,6 +10,9 @@ use url::Url;
 
 use super::Answer;
 
+/// The most read of one provider answer; real ones are a few tens of KiB.
+const MAX_BODY_BYTES: usize = 1024 * 1024;
+
 /// Hands out call slots at least `interval` apart, first come first served.
 ///
 /// A waiter holds the lock while it sleeps and books nothing in advance, so
@@ -113,15 +116,40 @@ impl Outbound {
                 .get(reqwest::header::CACHE_CONTROL)
                 .and_then(|v| v.to_str().ok())
                 .and_then(max_age);
-            return match res.json::<T>().await {
+            let Some(body) = read_capped(res).await else {
+                return Answer::Unavailable;
+            };
+            return match serde_json::from_slice::<T>(&body) {
                 Ok(body) => Answer::Known((body, max_age)),
                 Err(e) => {
-                    tracing::warn!(error = %e.without_url(), "provider body unreadable");
+                    tracing::warn!(error = %e, "provider body unreadable");
                     Answer::Unavailable
                 }
             };
         }
         Answer::Unavailable
+    }
+}
+
+/// The body, or `None` (logged) if it cannot be read or passes
+/// [`MAX_BODY_BYTES`]. Counted as it arrives: a chunked answer declares no length.
+async fn read_capped(mut res: reqwest::Response) -> Option<Vec<u8>> {
+    let mut body = Vec::new();
+    loop {
+        match res.chunk().await {
+            Ok(Some(chunk)) if body.len() + chunk.len() <= MAX_BODY_BYTES => {
+                body.extend_from_slice(&chunk);
+            }
+            Ok(Some(_)) => {
+                tracing::warn!("provider body too large");
+                return None;
+            }
+            Ok(None) => return Some(body),
+            Err(e) => {
+                tracing::warn!(error = %e.without_url(), "provider body unreadable");
+                return None;
+            }
+        }
     }
 }
 

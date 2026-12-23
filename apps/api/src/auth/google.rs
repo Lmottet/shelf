@@ -10,12 +10,11 @@
 //! `Clock`, not the system time.
 
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, jwk::JwkSet};
+use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use subtle::ConstantTimeEq;
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Mutex;
-
-use secrecy::{ExposeSecret, SecretString};
 use url::Url;
 
 use crate::{clock::Clock, config::Config};

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use axum::{
     Router,
@@ -8,7 +8,6 @@ use axum::{
     routing::get,
 };
 use serde::Serialize;
-use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tower_http::{
     catch_panic::CatchPanicLayer,
@@ -51,7 +50,7 @@ struct Health {
 async fn healthz(_: Public, State(state): State<AppState>) -> Json<Health> {
     Json(Health {
         status: "ok",
-        sha: state.sha,
+        sha: state.config.git_sha.clone(),
     })
 }
 

@@ -3,18 +3,18 @@
 
 use std::{sync::Arc, time::Instant};
 
-use tokio::sync::Semaphore;
-
 use axum::{
     extract::{MatchedPath, Request, State},
     http::{HeaderName, HeaderValue, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use tokio::sync::Semaphore;
 use tracing::Instrument;
 
 use crate::{
     access::policy_of,
+    auth::bearer_token,
     error::{ApiError, REQUEST_ID, problem_for_status},
     ratelimit::client_ip,
     state::AppState,
@@ -137,7 +137,10 @@ pub(crate) async fn limit_concurrency(
     if policy_of(&req).is_some_and(|p| !p.limited) {
         return next.run(req).await;
     }
-    let _permit = permits.acquire().await;
+    // Nothing closes the semaphore: an error here is a bug, not a full house.
+    let Ok(_permit) = permits.acquire().await else {
+        return ApiError::from(anyhow::anyhow!("concurrency semaphore closed")).into_response();
+    };
     next.run(req).await
 }
 
@@ -148,11 +151,7 @@ pub(crate) async fn csrf_origin(
     req: Request,
     next: Next,
 ) -> Response {
-    let bearer = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.starts_with("Bearer "));
+    let bearer = bearer_token(req.headers()).is_some();
     let checked = policy_of(&req).is_none_or(|p| p.origin_checked);
     if checked && !bearer && !req.method().is_safe() {
         let expected = state.config.web_origin.origin().ascii_serialization();

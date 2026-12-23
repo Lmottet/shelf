@@ -1,12 +1,13 @@
 //! One error type for every handler, rendered as RFC 9457 problem+json.
 
+use std::fmt;
+
 use axum::{
     Json,
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
-use std::fmt;
 use utoipa::ToSchema;
 
 tokio::task_local! {

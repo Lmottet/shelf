@@ -60,6 +60,25 @@ async fn a_failed_author_fetch_still_saves_the_edition(pool: PgPool) {
     assert_eq!(body["edition"]["authors"], json!([]));
 }
 
+/// Valid JSON that would be a hit, were it not larger than the 1 MiB read cap.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_oversized_provider_body_is_unavailable(pool: PgPool) {
+    let w = users(pool).await;
+    let mut doc: Value = serde_json::from_str(EDITION_FIXTURE).unwrap();
+    doc["padding"] = json!("x".repeat(1024 * 1024));
+    Mock::given(method("GET"))
+        .and(path(format!("/openlibrary/isbn/{FOX}.json")))
+        .respond_with(json_response(&doc.to_string()))
+        .expect(1)
+        .mount(&w.app.mock)
+        .await;
+    mount_google(&w.app, google_response(GOOGLE_EMPTY, "max-age=60")).await;
+
+    let (status, body) = lookup(&w.app, Some(&w.ann), FOX).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "unavailable");
+}
+
 // The French "A Court of Thorns and Roses": its edition record lists two
 // unrelated people next to Sarah J. Maas; its Work lists only her. Captured
 // from openlibrary.org on 2026-12-21.

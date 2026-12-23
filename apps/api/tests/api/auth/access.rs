@@ -299,3 +299,26 @@ async fn admin_user_extractor_admits_only_admins(pool: PgPool) {
         .unwrap();
     assert_eq!(send(router, m).await.status(), 200);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_bearer_scheme_is_matched_in_any_case(pool: PgPool) {
+    let (app, _g) = setup(pool).await;
+    let token = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    let auth = format!("bearer {token}");
+    let res = get_with(&app, "/me", ("authorization", &auth)).await;
+    assert_eq!(res.status(), 200);
+    // No Origin: exempt, as any bearer call is.
+    let res = post_with(&app, "/auth/logout", &[("authorization", &auth)]).await;
+    assert_eq!(res.status(), 204);
+    let res = get_with(&app, "/me", ("authorization", &auth)).await;
+    assert_eq!(res.status(), 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn another_authorization_scheme_does_not_skip_the_origin_check(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let cookie = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    let headers = [("cookie", cookie.as_str()), ("authorization", "Basic abc")];
+    let res = post_with(&app, "/auth/logout", &headers).await;
+    assert_eq!(res.status(), 403);
+}

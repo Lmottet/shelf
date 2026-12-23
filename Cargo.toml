@@ -7,6 +7,9 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[workspace.dependencies]
+anyhow = "1.0"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 unreachable_pub = "warn"
@@ -21,12 +24,6 @@ expect_used = "deny"
 dbg_macro = "warn"
 todo = "warn"
 print_stdout = "warn"
-
-# RSA in debug builds is slow enough to distort the timing assertions in tests.
-[profile.dev.package.rsa]
-opt-level = 3
-[profile.dev.package.crypto-bigint]
-opt-level = 3
 
 # No [profile.release]: Cargo's release defaults are a deliberate baseline, not a lock. LTO and
 # `codegen-units = 1` were weighed in #25 and left out because they slow every image build for no

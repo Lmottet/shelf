@@ -10,8 +10,6 @@ use crate::{
 /// Shared application state, cloned into every handler.
 #[derive(Clone, Debug)]
 pub struct AppState {
-    /// Commit SHA this build was made from; reported by `/healthz`.
-    pub sha: String,
     pub config: Arc<Config>,
     /// Lazily connected pool; never touched by `/healthz`.
     pub db: PgPool,
@@ -31,7 +29,6 @@ impl AppState {
         let per_user = RateLimiter::lookup_default();
         let isbn_lookup = IsbnLookup::new(&config, db.clone(), clock.clone(), per_user);
         Self {
-            sha: config.git_sha.clone(),
             config,
             db,
             clock,
