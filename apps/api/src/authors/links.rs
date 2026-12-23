@@ -1,6 +1,6 @@
 //! Which Authors an Edition lists, and how a name finds its Author. The only
-//! writer of `edition_authors` and of the `editions.authors` mirror. It knows
-//! nothing of [`crate::editions`], which builds on it.
+//! writer of `edition_authors`. It knows nothing of [`crate::editions`], which
+//! builds on it.
 
 use std::collections::{HashMap, HashSet};
 
@@ -240,34 +240,7 @@ async fn set(tx: &mut PgConnection, edition: EditionId, authors: &[Uuid]) -> Res
     )
     .execute(&mut *tx)
     .await?;
-    mirror(tx, &[edition]).await
-}
-
-/// Copy the Authors' names into `editions.authors`, which the previous
-/// release still reads. Release B drops this.
-async fn mirror(tx: &mut PgConnection, editions: &[Uuid]) -> Result<(), ApiError> {
-    sqlx::query!(
-        "UPDATE editions e SET authors = ARRAY(
-             SELECT a.name FROM edition_authors l JOIN authors a ON a.id = l.author_id
-             WHERE l.edition_id = e.id ORDER BY l.position)
-         WHERE e.id = ANY($1)",
-        editions,
-    )
-    .execute(tx)
-    .await?;
     Ok(())
-}
-
-/// [`mirror`] every Edition that lists this Author, after their name or links
-/// changed.
-pub(crate) async fn mirror_author(tx: &mut PgConnection, author: Uuid) -> Result<(), ApiError> {
-    let editions = sqlx::query_scalar!(
-        "SELECT edition_id FROM edition_authors WHERE author_id = $1",
-        author
-    )
-    .fetch_all(&mut *tx)
-    .await?;
-    mirror(tx, &editions).await
 }
 
 /// Make `into` the Author of everything `from` is, and delete `from`. An
@@ -329,7 +302,6 @@ pub(super) async fn merge(
     .ok_or(ApiError::NotFound)?;
     let (ol, wikidata) = (merged.ol_author_id, merged.wikidata_id);
     fill_ids(tx, into, ol.as_deref(), wikidata.as_deref(), now).await?;
-    mirror_author(tx, into).await?;
     Ok(survivor)
 }
 

@@ -77,10 +77,6 @@ async fn an_edition_lists_its_authors_in_order_each_once(pool: PgPool) {
 
     let ed = manual_by(&u, json!([picked(adam), picked(zoe), picked(adam)])).await;
     assert_eq!(ed["authors"], json!([adam, zoe]));
-    assert_eq!(
-        mirrored_authors(&pool, id_of(&ed)).await,
-        ["Adam First", "Zoé Second"]
-    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -98,10 +94,6 @@ async fn picked_and_typed_authors_keep_the_order_given(pool: PgPool) {
     assert_eq!(ed["authors"][1], known);
     // A typed name is a new Author, whoever else has it.
     assert_ne!(ed["authors"][2]["id"], known["id"]);
-    assert_eq!(
-        mirrored_authors(&pool, id_of(&ed)).await,
-        ["First", "Known Writer", "known writer"]
-    );
     assert_eq!(author_count(&pool).await, 3);
 }
 
@@ -144,11 +136,6 @@ async fn a_name_finds_its_author_whatever_the_case_accents_or_spaces(pool: PgPoo
     let name = "\u{a0}CHRISTÉLLE \u{2003} dabos\n";
     let found = scan(&u, "9780140328721", "OL1A", name).await;
     assert_eq!(found["authors"], first["authors"]);
-    // The Author keeps the name they were created with.
-    assert_eq!(
-        mirrored_authors(&pool, id_of(&found)).await,
-        ["Christelle Dabos"]
-    );
     assert_eq!(author_count(&pool).await, 1);
 }
 
@@ -182,10 +169,6 @@ async fn an_admin_correction_replaces_clears_or_keeps_the_authors(pool: PgPool) 
     let ed = correct(json!({ "authors": authors })).await;
     assert_eq!(author_names(&ed), json!(["New Writer", "Known Writer"]));
     assert_eq!(ed["authors"][1], known);
-    assert_eq!(
-        mirrored_authors(&pool, shared).await,
-        ["New Writer", "Known Writer"]
-    );
 
     let kept = correct(json!({ "title": "Other" })).await;
     assert_eq!(kept["authors"], ed["authors"]);
@@ -201,7 +184,6 @@ async fn an_admin_correction_replaces_clears_or_keeps_the_authors(pool: PgPool) 
 
     let cleared = correct(json!({ "authors": [] })).await;
     assert_eq!(cleared["authors"], json!([]));
-    assert_eq!(mirrored_authors(&pool, shared).await, Vec::<String>::new());
 }
 
 // ---- PUT /editions/{id}/authors ----------------------------------------------
@@ -224,10 +206,6 @@ async fn you_replace_the_authors_of_your_own_manual_edition(pool: PgPool) {
     assert_eq!(author_names(&after), json!(["Kept Writer", "Typo Writer"]));
     assert_eq!(after["authors"][0], *kept);
     assert_ne!(after["authors"][1]["id"], ed["authors"][0]["id"]);
-    assert_eq!(
-        mirrored_authors(&pool, id).await,
-        ["Kept Writer", "Typo Writer"]
-    );
     let (_, got) = api(
         &u.app,
         "GET",
@@ -241,7 +219,6 @@ async fn you_replace_the_authors_of_your_own_manual_edition(pool: PgPool) {
     let (status, cleared) = put_authors(&u, Some(&u.ann), id, json!({ "authors": [] })).await;
     assert_eq!(status, 200, "{cleared}");
     assert_eq!(cleared["authors"], json!([]));
-    assert_eq!(mirrored_authors(&pool, id).await, Vec::<String>::new());
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -270,7 +247,9 @@ async fn refused_authors_leave_your_manual_edition_as_it_was(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn only_your_own_manual_edition_takes_new_authors_from_you(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let anns = id_of(&manual(&u, &["Ann's Writer"]).await);
+    let anns = manual(&u, &["Ann's Writer"]).await;
+    let before = anns["authors"].clone();
+    let anns = id_of(&anns);
     let shared = shared_edition(&pool, "9780140328721", "T").await;
     let body = json!({ "authors": [{ "name": "Intruder" }] });
 
@@ -290,8 +269,11 @@ async fn only_your_own_manual_edition_takes_new_authors_from_you(pool: PgPool) {
             "{refused}"
         );
     }
-    assert_eq!(mirrored_authors(&pool, anns).await, ["Ann's Writer"]);
-    assert_eq!(mirrored_authors(&pool, shared).await, ["Some Author"]);
+    for (id, authors) in [(anns, before), (shared, json!([]))] {
+        let path = format!("/editions/{id}");
+        let (_, got) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+        assert_eq!(got["authors"], authors);
+    }
     assert_eq!(author_count(&pool).await, 1);
 }
 
@@ -326,8 +308,7 @@ async fn every_read_of_an_edition_carries_its_authors(pool: PgPool) {
     assert_eq!(view["items"][0]["edition"]["authors"], *authors, "{view}");
 }
 
-/// Editions written before Authors existed get theirs from their strings,
-/// which stay as they were for the previous release.
+/// Editions written before Authors existed get theirs from their strings.
 #[sqlx::test(migrations = false)]
 async fn the_migration_turns_author_strings_into_shared_authors(pool: PgPool) {
     migrations::before(&pool, "authors").await;
@@ -348,7 +329,7 @@ async fn the_migration_turns_author_strings_into_shared_authors(pool: PgPool) {
     };
     let older = seed("A", 2, &["\u{a0}Christelle Dabos ", "Victor Hugo"]).await;
     let newer = seed("B", 1, &["VICTOR HÜGO", "christelle  dabos", "Victor Hugo"]).await;
-    let none = seed("C", 0, &[]).await;
+    seed("C", 0, &[]).await;
     let blank = seed("D", 0, &["\t", "Last"]).await;
     // Longer than an Author name may be: cut, then matched as cut. The first
     // two share their first 500 characters, the third has a space at the cut.
@@ -388,11 +369,100 @@ async fn the_migration_turns_author_strings_into_shared_authors(pool: PgPool) {
     );
     assert!(links.iter().all(|(.., a)| a.get_version_num() == 7));
     assert_eq!(author_count(&pool).await, 5);
-    assert_eq!(mirrored_authors(&pool, none).await, Vec::<String>::new());
+}
+
+/// Editions the previous release wrote while the one that added Authors was
+/// being deployed have strings and no links: the catch-up links them.
+#[sqlx::test(migrations = false)]
+async fn the_catch_up_links_the_editions_that_have_strings_and_no_authors(pool: PgPool) {
+    migrations::before(&pool, "authors_catch_up").await;
+    let author = async |name: &str, days_ago: i32| -> Uuid {
+        let id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO authors (id, name, created_at, updated_at)
+             VALUES ($1, $2, now() - make_interval(days => $3), now())",
+        )
+        .bind(id)
+        .bind(name)
+        .bind(days_ago)
+        .execute(&pool)
+        .await
+        .unwrap();
+        id
+    };
+    let seed = async |title: &str, days_ago: i32, authors: &[&str]| -> Uuid {
+        let id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO editions (id, title, authors, source, created_at)
+             VALUES ($1, $2, $3, 'open_library', now() - make_interval(days => $4))",
+        )
+        .bind(id)
+        .bind(title)
+        .bind(authors)
+        .bind(days_ago)
+        .execute(&pool)
+        .await
+        .unwrap();
+        id
+    };
+    // Two people by one name: a string means the one known first.
+    let hugo = author("Victor Hugo", 9).await;
+    author("Victor Hugo", 8).await;
+    // An Author's name may not pass 500 characters, a string could.
+    let long = "é".repeat(500);
+    let cut = "z".repeat(499);
+    let (long_author, cut_author) = (author(&long, 7).await, author(&cut, 7).await);
+    // Already linked, so left alone, whatever its strings say.
+    let linked = seed("Linked", 6, &["Someone Else"]).await;
+    sqlx::query("INSERT INTO edition_authors (edition_id, author_id, position) VALUES ($1, $2, 1)")
+        .bind(linked)
+        .bind(hugo)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let strings = [
+        "\u{a0}Christelle Dabos ",
+        "\t",
+        "VICTOR HÜGO",
+        "christelle  dabos",
+    ];
+    let older = seed("A", 2, &strings).await;
+    let (longer, spaced) = (format!(" {long}a"), format!("{cut} tail"));
+    let newer = seed("B", 1, &[&longer, "CHRISTELLE DABOS", &spaced]).await;
+    let none = seed("C", 0, &[]).await;
+    migrations::rest(&pool).await;
+
+    let links = async |edition: Uuid| -> Vec<(i32, Uuid, String)> {
+        sqlx::query_as(
+            "SELECT l.position, a.id, a.name
+             FROM edition_authors l JOIN authors a ON a.id = l.author_id
+             WHERE l.edition_id = $1 ORDER BY l.position",
+        )
+        .bind(edition)
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    let of_older = links(older).await;
+    let dabos = of_older[0].1;
+    assert_eq!(dabos.get_version_num(), 7);
+    // One new Author for both Editions, named as on the older one.
+    let name = || "Christelle Dabos".to_string();
     assert_eq!(
-        mirrored_authors(&pool, newer).await,
-        ["VICTOR HÜGO", "christelle  dabos", "Victor Hugo"]
+        of_older,
+        [(1, dabos, name()), (2, hugo, "Victor Hugo".to_string())]
     );
+    assert_eq!(
+        links(newer).await,
+        [
+            (1, long_author, long),
+            (2, dabos, name()),
+            (3, cut_author, cut),
+        ]
+    );
+    assert_eq!(links(linked).await, [(1, hugo, "Victor Hugo".to_string())]);
+    assert_eq!(links(none).await, []);
+    assert_eq!(author_count(&pool).await, 5);
 }
 
 // ---- GET /authors ------------------------------------------------------------
@@ -568,8 +638,8 @@ async fn renaming_an_author_shows_on_every_edition_of_theirs(pool: PgPool) {
     let anns = manual(&u, &["Christele Dabos", "Other Writer"]).await;
     let shared = shared_edition(&pool, "9780140328721", "T").await;
     let body = json!({ "authors": [picked(&anns["authors"][0])] });
-    let path = format!("/editions/{shared}");
-    api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+    let path_of_shared = format!("/editions/{shared}");
+    api(&u.app, "PATCH", &path_of_shared, Some(&u.admin), Some(body)).await;
 
     let author = id_of(&anns["authors"][0]);
     let body = json!({ "name": "  Christelle Dabos " });
@@ -582,11 +652,8 @@ async fn renaming_an_author_shows_on_every_edition_of_theirs(pool: PgPool) {
         author_names(&json!({ "authors": authors_of(&u, &u.ann, &anns).await })),
         json!(["Christelle Dabos", "Other Writer"])
     );
-    assert_eq!(
-        mirrored_authors(&pool, id_of(&anns)).await,
-        ["Christelle Dabos", "Other Writer"]
-    );
-    assert_eq!(mirrored_authors(&pool, shared).await, ["Christelle Dabos"]);
+    let (_, got) = api(&u.app, "GET", &path_of_shared, Some(&u.ann), None).await;
+    assert_eq!(author_names(&got), json!(["Christelle Dabos"]));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -615,7 +682,6 @@ async fn merging_keeps_each_edition_listing_the_survivor_once_in_the_earlier_pla
     ] {
         let authors = authors_of(&u, bearer, edition).await;
         assert_eq!(author_names(&json!({ "authors": authors })), json!(names));
-        assert_eq!(mirrored_authors(&pool, id_of(edition)).await, names);
     }
     // Places are renumbered without gaps.
     let places: Vec<i32> = sqlx::query_scalar(

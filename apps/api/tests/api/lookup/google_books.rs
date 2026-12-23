@@ -314,7 +314,7 @@ async fn scan_google_as(w: &Users, bearer: &str) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_confirmed_candidate_joins_the_authors_shelf_already_knows(pool: PgPool) {
-    let w = users(pool.clone()).await;
+    let w = users(pool).await;
     let manual =
         json!({ "title": "Mine", "format": "ebook", "authors": [{ "name": "ROALD DAHL" }] });
     let (_, mine) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(manual)).await;
@@ -325,8 +325,6 @@ async fn a_confirmed_candidate_joins_the_authors_shelf_already_knows(pool: PgPoo
     let (status, body) = confirm(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["authors"], mine["authors"]);
-    let id = body["id"].as_str().unwrap().parse().unwrap();
-    assert_eq!(mirrored_authors(&pool, id).await, ["ROALD DAHL"]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

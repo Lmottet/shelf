@@ -352,13 +352,12 @@ async fn a_4xx_other_than_404_is_not_retried(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_looked_up_edition_links_its_authors_and_mirrors_their_names(pool: PgPool) {
-    let w = users(pool.clone()).await;
+async fn a_looked_up_edition_links_authors_a_user_can_then_pick(pool: PgPool) {
+    let w = users(pool).await;
     mount_fox(&w.app).await;
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     let ed = &body["edition"];
-    let id = ed["id"].as_str().unwrap().parse().unwrap();
-    assert_eq!(mirrored_authors(&pool, id).await, ["Roald Dahl"]);
+    assert_eq!(author_names(ed), json!(["Roald Dahl"]));
 
     // The User picks that Author for their own Edition.
     let authors = json!([{ "id": ed["authors"][0]["id"] }]);

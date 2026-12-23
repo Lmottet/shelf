@@ -53,8 +53,8 @@ pub(crate) async fn api_raw(
 pub(crate) async fn shared_edition(pool: &PgPool, isbn13: &str, title: &str) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO editions (id, title, authors, format, isbn13, source, fetched_at, created_at)
-         VALUES ($1, $2, ARRAY['Some Author'], 'physical', $3, 'open_library', now(), now())",
+        "INSERT INTO editions (id, title, format, isbn13, source, fetched_at, created_at)
+         VALUES ($1, $2, 'physical', $3, 'open_library', now(), now())",
     )
     .bind(id)
     .bind(title)
@@ -71,15 +71,6 @@ pub(crate) fn author_names(edition: &Value) -> Value {
         .as_array()
         .expect("an Edition lists authors");
     authors.iter().map(|a| a["name"].clone()).collect()
-}
-
-/// What the previous release reads as an Edition's authors.
-pub(crate) async fn mirrored_authors(pool: &PgPool, edition: Uuid) -> Vec<String> {
-    sqlx::query_scalar("SELECT authors FROM editions WHERE id = $1")
-        .bind(edition)
-        .fetch_one(pool)
-        .await
-        .unwrap()
 }
 
 /// The name of the constraint that refuses `sql` with `value` bound as `$1`,
