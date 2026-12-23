@@ -293,4 +293,45 @@ mod tests {
         assert_eq!(first_year("May"), None);
         assert_eq!(first_year("0000"), None);
     }
+
+    /// Simultaneous scans of an ISBN wait on one lock; locks nobody waits on
+    /// are forgotten.
+    #[tokio::test]
+    async fn an_isbn_has_one_turn_for_as_long_as_someone_holds_it() {
+        let env = |name: &str| {
+            Some(
+                match name {
+                    "DATABASE_URL" => "postgres://localhost/unused",
+                    "PUBLIC_API_URL" | "WEB_ORIGIN" => "http://localhost",
+                    "OPEN_LIBRARY_CONTACT_EMAIL" | "ADMIN_EMAILS" => "a@example.com",
+                    name if name.starts_with("GOOGLE_") && !name.ends_with("_URL") => "x",
+                    _ => return None,
+                }
+                .to_string(),
+            )
+        };
+        let lookup = IsbnLookup::new(
+            &Config::from_lookup(&env).unwrap(),
+            PgPool::connect_lazy("postgres://localhost/unused").unwrap(),
+            Clock::real(),
+            RateLimiter::lookup_default(),
+        );
+        let [a, b, c] = ["9780140328721", "9780804429573", "9782732487595"]
+            .map(|isbn| Isbn13::parse(isbn).unwrap());
+
+        let first = lookup.turn(&a);
+        let other = lookup.turn(&b);
+        assert!(Arc::ptr_eq(&first, &lookup.turn(&a)));
+        drop(first);
+        let _third = lookup.turn(&c);
+        assert_eq!(lookup.asking.lock().unwrap().len(), 2, "a is forgotten");
+        drop(other);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn no_publish_date_makes_the_year_panic(date in proptest::prelude::any::<String>()) {
+            first_year(&date);
+        }
+    }
 }

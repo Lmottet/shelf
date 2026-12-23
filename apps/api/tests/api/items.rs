@@ -46,7 +46,8 @@ async fn a_user_adds_an_owned_item_and_a_wishlist_item(pool: PgPool) {
     assert_eq!(item["notes"], json!(null));
     assert_eq!(item["edition"]["title"], "Owned Book");
     assert_eq!(item["tags"], json!([]));
-    assert_eq!(&item["id"].as_str().unwrap()[14..15], "7");
+    let id: uuid::Uuid = item["id"].as_str().unwrap().parse().unwrap();
+    assert_eq!(id.get_version_num(), 7);
     add_ok(&u, &u.ann, b, "wishlist").await;
     let (status, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
     assert_eq!(status, 200);

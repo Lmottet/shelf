@@ -156,4 +156,11 @@ mod tests {
         assert!(took >= Duration::from_millis(120), "{took:?}");
         assert!(took < Duration::from_millis(600), "{took:?}");
     }
+
+    proptest::proptest! {
+        #[test]
+        fn no_header_makes_max_age_panic(value in proptest::prelude::any::<String>()) {
+            max_age(&value);
+        }
+    }
 }

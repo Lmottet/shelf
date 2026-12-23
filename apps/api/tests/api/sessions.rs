@@ -1,9 +1,11 @@
 //! Listing and revoking Sessions, logging out everywhere, and the rename
-//! freeing the old display name, over the real HTTP surface.
+//! freeing the old display name, expiry and logout, over the real HTTP surface.
 
+use crate::auth::{ADMIN_EMAIL, count, setup};
 use crate::support::*;
-use axum::response::Response;
+use axum::{body::Body, http::Request, response::Response};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
 async fn call(app: &TestApp, method: &str, path: &str, bearer: Option<&str>) -> Response {
@@ -186,4 +188,237 @@ async fn expired_sessions_are_not_listed(pool: PgPool) {
     app.clock.advance(time::Duration::days(15)); // `idle` is 35 days unused
     assert_eq!(sessions(&app, &a).await.len(), 1);
     assert_eq!(status_of(&app, &idle).await, 401);
+}
+
+// ---- expiry, logout and what is stored ------------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn only_the_hash_of_the_session_token_is_stored(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let cookie = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    let token = cookie.strip_prefix("shelf_session=").unwrap();
+    let stored: Vec<u8> = sqlx::query_scalar("SELECT token_hash FROM sessions")
+        .fetch_one(&app.db)
+        .await
+        .unwrap();
+    assert_eq!(stored, Sha256::digest(token.as_bytes()).to_vec());
+    assert_ne!(stored, token.as_bytes());
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn sessions_expire_after_30_days_idle_and_slide_while_used(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let cookie = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    let me = |c: String| {
+        let app = &app;
+        async move { get_with(app, "/me", ("cookie", &c)).await.status() }
+    };
+    app.clock.advance(time::Duration::days(29));
+    assert_eq!(me(cookie.clone()).await, 200);
+    app.clock.advance(time::Duration::days(29)); // 58 days in, but used 29 days ago
+    assert_eq!(me(cookie.clone()).await, 200);
+    app.clock.advance(time::Duration::days(31)); // idle for 31 days
+    assert_eq!(me(cookie.clone()).await, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn sessions_expire_180_days_after_login_however_active(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let cookie = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    for _ in 0..8 {
+        app.clock.advance(time::Duration::days(20));
+        assert_eq!(
+            get_with(&app, "/me", ("cookie", &cookie)).await.status(),
+            200
+        );
+    }
+    app.clock.advance(time::Duration::days(20)); // day 180
+    app.clock.advance(time::Duration::hours(1));
+    assert_eq!(
+        get_with(&app, "/me", ("cookie", &cookie)).await.status(),
+        401
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn logout_revokes_the_session_and_clears_the_cookie(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let cookie = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    let res = post_with(
+        &app,
+        "/auth/logout",
+        &[("cookie", &cookie), ("origin", WEB_ORIGIN)],
+    )
+    .await;
+    assert_eq!(res.status(), 204);
+    let cleared = set_cookies(&res)
+        .into_iter()
+        .find(|c| c.starts_with("shelf_session="))
+        .unwrap();
+    assert!(cleared.contains("Max-Age=0"), "{cleared}");
+    assert_eq!(
+        get_with(&app, "/me", ("cookie", &cookie)).await.status(),
+        401
+    );
+    assert_eq!(count(&app, "sessions").await, 0);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn logout_works_for_bearer_tokens_without_an_origin(pool: PgPool) {
+    let (app, _g) = setup(pool).await;
+    let token = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    let auth = format!("Bearer {token}");
+    assert_eq!(
+        post_with(&app, "/auth/logout", &[("authorization", &auth)])
+            .await
+            .status(),
+        204
+    );
+    assert_eq!(
+        get_with(&app, "/me", ("authorization", &auth))
+            .await
+            .status(),
+        401
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn removing_a_user_deletes_their_sessions(pool: PgPool) {
+    let (app, _g) = setup(pool).await;
+    let token = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    sqlx::query("DELETE FROM users WHERE google_sub = 'sub-m'")
+        .execute(&app.db)
+        .await
+        .unwrap();
+    assert_eq!(count(&app, "sessions").await, 0);
+    let res = get_with(&app, "/me", ("authorization", &format!("Bearer {token}"))).await;
+    assert_eq!(res.status(), 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_bearer_header_is_not_mixed_with_a_cookie(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let cookie = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    let req = Request::get("/me")
+        .header("cookie", cookie)
+        .header("authorization", "Bearer wrong")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(app.router.clone(), req).await.status(), 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn logout_requires_login(pool: PgPool) {
+    let (app, _g) = setup(pool).await;
+    let res = post_with(&app, "/auth/logout", &[("origin", WEB_ORIGIN)]).await;
+    assert_eq!(res.status(), 401);
+    let res = post_with(
+        &app,
+        "/auth/logout",
+        &[("origin", WEB_ORIGIN), ("cookie", "shelf_session=forged")],
+    )
+    .await;
+    assert_eq!(res.status(), 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn logout_only_ends_the_callers_own_session(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    let admin = session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    let member = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    let member_auth = format!("Bearer {member}");
+
+    let res = post_with(
+        &app,
+        "/auth/logout",
+        &[("cookie", &admin), ("origin", WEB_ORIGIN)],
+    )
+    .await;
+    assert_eq!(res.status(), 204);
+    assert_eq!(
+        get_with(&app, "/me", ("authorization", &member_auth))
+            .await
+            .status(),
+        200
+    );
+    assert_eq!(count(&app, "sessions").await, 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_idle_limit_is_thirty_days_to_the_minute(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let minute = time::Duration::minutes(1);
+    let inside = bearer_for(&app, "sub-in", "in@example.com", "member").await;
+    app.clock.advance(time::Duration::days(30) - minute);
+    assert_eq!(status_of(&app, &inside).await, 200);
+
+    let outside = bearer_for(&app, "sub-out", "out@example.com", "member").await;
+    app.clock.advance(time::Duration::days(30) + minute);
+    assert_eq!(status_of(&app, &outside).await, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_absolute_limit_is_180_days_to_the_minute(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let token = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    // Used every 25 days, so only the absolute limit can end it.
+    for _ in 0..7 {
+        app.clock.advance(time::Duration::days(25));
+        assert_eq!(status_of(&app, &token).await, 200);
+    }
+    app.clock
+        .advance(time::Duration::days(5) - time::Duration::minutes(1));
+    assert_eq!(status_of(&app, &token).await, 200);
+    app.clock.advance(time::Duration::minutes(2));
+    assert_eq!(status_of(&app, &token).await, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn signing_in_purges_expired_sessions_and_login_attempts(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    // Made 31 days ago: past the idle limit and the Login attempt's ten minutes.
+    app.clock.advance(-time::Duration::days(31));
+    bearer_for(&app, "sub-old", "old@example.com", "member").await;
+    start(&app, None).await;
+    app.clock.advance(time::Duration::days(31));
+    bearer_for(&app, "sub-live", "live@example.com", "member").await;
+    assert_eq!(count(&app, "sessions").await, 2);
+    assert_eq!(count(&app, "login_attempts").await, 1);
+
+    session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    assert_eq!(
+        count(&app, "sessions").await,
+        2,
+        "the live one and the new one"
+    );
+    assert_eq!(count(&app, "login_attempts").await, 0);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn only_revoking_the_current_session_clears_the_cookie(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let token = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    let current = sessions(&app, &token).await[0]["id"].clone();
+    extra_session(&app, "m@example.com").await;
+    let other = sessions(&app, &token)
+        .await
+        .into_iter()
+        .map(|s| s["id"].clone())
+        .find(|id| *id != current)
+        .unwrap();
+    let revoke = |id: &Value| format!("/me/sessions/{}", id.as_str().unwrap());
+
+    let res = call(&app, "DELETE", &revoke(&other), Some(&token)).await;
+    assert_eq!(res.status(), 204);
+    assert_eq!(set_cookies(&res), Vec::<String>::new());
+
+    let res = call(&app, "DELETE", &revoke(&current), Some(&token)).await;
+    assert_eq!(res.status(), 204);
+    let cookies = set_cookies(&res);
+    assert!(
+        cookies
+            .iter()
+            .any(|c| c.starts_with("shelf_session=;") && c.contains("Max-Age=0")),
+        "{cookies:?}"
+    );
 }

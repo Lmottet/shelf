@@ -123,6 +123,55 @@ mod tests {
     use super::*;
 
     #[test]
+    fn production_limits() {
+        for (limiter, burst, per_sec) in [
+            (RateLimiter::auth_default(), 10.0, 1.0 / 6.0),
+            (RateLimiter::ip_default(), 50.0, 10.0),
+            (RateLimiter::lookup_default(), 30.0, 0.5),
+        ] {
+            assert_eq!(limiter.burst, burst);
+            assert!((limiter.refill_per_sec - per_sec).abs() < 1e-9);
+        }
+    }
+
+    fn request(forwarded: &[&str], peer: Option<&str>) -> Request<()> {
+        let mut req = Request::new(());
+        for value in forwarded {
+            req.headers_mut()
+                .append("x-forwarded-for", value.parse().unwrap());
+        }
+        if let Some(peer) = peer {
+            let addr: std::net::SocketAddr = peer.parse().unwrap();
+            req.extensions_mut()
+                .insert(axum::extract::ConnectInfo(addr));
+        }
+        req
+    }
+
+    #[test]
+    fn the_forwarded_ip_is_the_rightmost_entry() {
+        for (values, want) in [
+            (&["1.1.1.1"][..], Some("1.1.1.1")),
+            (&["1.1.1.1, 2.2.2.2"], Some("2.2.2.2")),
+            (&["1.1.1.1", "3.3.3.3"], Some("3.3.3.3")),
+            (&["1.1.1.1 , 2.2.2.2 , "], Some("2.2.2.2")),
+            (&[""], None),
+            (&[], None),
+        ] {
+            let got = forwarded_ip(request(values, None).headers());
+            assert_eq!(got.as_deref(), want, "{values:?}");
+        }
+    }
+
+    #[test]
+    fn the_client_is_the_forwarded_ip_else_the_peer_else_unknown() {
+        let peer = Some("9.9.9.9:443");
+        assert_eq!(client_ip(&request(&["1.1.1.1"], peer)), "1.1.1.1");
+        assert_eq!(client_ip(&request(&[], peer)), "9.9.9.9");
+        assert_eq!(client_ip(&request(&[], None)), "unknown");
+    }
+
+    #[test]
     fn bursts_then_refuses_with_a_retry_hint() {
         let l = RateLimiter::new(3, Duration::from_secs(60));
         for _ in 0..3 {
@@ -134,6 +183,34 @@ mod tests {
             "{refusal}"
         );
         assert!(l.check("b").is_ok(), "keys are independent");
+    }
+
+    #[test]
+    fn a_full_map_drops_only_the_buckets_that_refilled() {
+        let l = RateLimiter::new(2, Duration::from_secs(10));
+        let now = Instant::now();
+        let ago = |secs| now.checked_sub(Duration::from_secs(secs)).expect("uptime");
+        {
+            let mut state = l.state.lock().unwrap();
+            // Empty a minute ago: full again. Empty 5 s ago: half a token.
+            for i in 1..MAX_KEYS {
+                state.by_key.insert(format!("idle{i}"), (0.0, ago(60)));
+            }
+            state.by_key.insert("spent".into(), (0.0, ago(5)));
+            state.last_sweep = Some(ago(2));
+        }
+        assert!(l.check("new").is_ok());
+        let state = l.state.lock().unwrap();
+        let mut kept: Vec<&str> = state.by_key.keys().map(String::as_str).collect();
+        kept.sort_unstable();
+        assert_eq!(kept, ["new", "spent"]);
+    }
+
+    #[test]
+    fn a_map_with_room_is_not_swept() {
+        let l = RateLimiter::new(2, Duration::from_secs(10));
+        assert!(l.check("a").is_ok());
+        assert!(l.state.lock().unwrap().last_sweep.is_none());
     }
 
     #[test]

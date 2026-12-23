@@ -17,7 +17,7 @@ async fn get_json(app: &TestApp, path: &str, bearer: &str) -> (u16, Value) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_admin_has_a_private_library_after_first_login(pool: PgPool) {
     let app = TestApp::new(pool).await;
-    let google = FakeGoogle::mount(&app.mock).await;
+    let google = FakeGoogle::mount(&app).await;
     let res = web_login(
         &app,
         &google,
@@ -36,7 +36,7 @@ async fn an_admin_has_a_private_library_after_first_login(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_invited_user_has_a_private_library_after_first_login(pool: PgPool) {
     let app = TestApp::new(pool).await;
-    let google = FakeGoogle::mount(&app.mock).await;
+    let google = FakeGoogle::mount(&app).await;
     let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
     let res = call(
         &app,
@@ -133,7 +133,7 @@ async fn toggling_only_ever_changes_your_own_library(pool: PgPool) {
 async fn an_unknown_visibility_is_rejected(pool: PgPool) {
     let u = users(pool).await;
     let res = set_visibility(&u.app, &u.ann, "friends").await;
-    assert!(res.status().is_client_error());
+    assert_eq!(res.status(), 422);
     assert_eq!(
         get_json(&u.app, "/me/library", &u.ann).await.1["visibility"],
         "private"

@@ -96,7 +96,8 @@ async fn a_user_logs_readings_and_status_follows(pool: PgPool) {
     assert_eq!(r["started_on"], "2026-01-05");
     assert_eq!(r["finished_on"], json!(null));
     assert_eq!(r["outcome"], json!(null));
-    assert_eq!(&r["id"].as_str().unwrap()[14..15], "7");
+    let id: uuid::Uuid = r["id"].as_str().unwrap().parse().unwrap();
+    assert_eq!(id.get_version_num(), 7);
     assert_eq!(status_of(&u, &u.ann, &item).await, "reading");
 
     let (status, list) = api(

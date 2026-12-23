@@ -24,7 +24,8 @@ async fn a_user_creates_a_manual_ebook_edition_without_an_isbn(pool: PgPool) {
     assert_eq!(ed["source"], "manual");
     assert_eq!(ed["isbn13"], json!(null));
     assert_eq!(ed["admin_locked"], false);
-    assert_eq!(&ed["id"].as_str().unwrap()[14..15], "7");
+    let id: uuid::Uuid = ed["id"].as_str().unwrap().parse().unwrap();
+    assert_eq!(id.get_version_num(), 7);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

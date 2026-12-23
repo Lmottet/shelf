@@ -92,6 +92,7 @@ fn isbn10_to_13(s: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     fn parsed(input: &str) -> Option<String> {
         Isbn13::parse(input).map(|i| i.to_string())
@@ -123,8 +124,71 @@ mod tests {
             "978014032872X", // X only valid in ISBN-10
             "abcdefghij",
             "01403287２6", // non-ASCII digit
+            // Thirteen bytes, twelve digits that happen to sum to a multiple of 10.
+            "978020000000X",
+            "000000000;", // ';' is not a check digit, though ';' - '0' would fit
         ] {
             assert_eq!(parsed(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn an_isbn_reads_as_its_thirteen_digits() {
+        let isbn = Isbn13::parse("978-0-14-032872-1").unwrap();
+        assert_eq!(isbn.as_str(), "9780140328721");
+        assert_eq!(&*isbn, "9780140328721");
+    }
+
+    /// A valid ISBN-10: nine digits and the check digit they call for.
+    fn isbn10() -> impl Strategy<Value = String> {
+        "[0-9]{9}".prop_map(|body| {
+            let sum: u32 = body
+                .chars()
+                .zip((2..=10).rev())
+                .map(|(d, weight)| d.to_digit(10).unwrap() * weight)
+                .sum();
+            match (11 - sum % 11) % 11 {
+                10 => format!("{body}X"),
+                check => format!("{body}{check}"),
+            }
+        })
+    }
+
+    proptest! {
+        #[test]
+        fn every_valid_isbn10_becomes_a_valid_isbn13(isbn in isbn10()) {
+            let converted = parsed(&isbn).expect("a valid ISBN-10");
+            prop_assert!(is_valid_isbn13(&converted), "{converted}");
+            prop_assert_eq!(&converted[..12], format!("978{}", &isbn[..9]));
+        }
+
+        #[test]
+        fn normalising_twice_changes_nothing(isbn in isbn10()) {
+            let once = parsed(&isbn).unwrap();
+            prop_assert_eq!(parsed(&once), Some(once.clone()));
+        }
+
+        #[test]
+        fn hyphens_and_spaces_do_not_change_the_result(
+            // Both valid ISBNs and near misses.
+            digits in prop_oneof![isbn10(), "97[89][0-9]{10}", "[0-9]{9,14}"],
+            separators in prop::collection::vec("[- ]{0,2}", 15),
+        ) {
+            let spaced: String = digits
+                .chars()
+                .zip(&separators)
+                .flat_map(|(d, s)| s.chars().chain([d]))
+                .collect();
+            prop_assert_eq!(parsed(&spaced), parsed(&digits));
+        }
+
+        #[test]
+        fn no_input_makes_the_parser_panic(
+            input in prop_oneof![any::<String>(), "[0-9Xx é２-]{8,16}"],
+        ) {
+            if let Some(isbn) = parsed(&input) {
+                prop_assert!(is_valid_isbn13(&isbn), "{isbn}");
+            }
         }
     }
 }

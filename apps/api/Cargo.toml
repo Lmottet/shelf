@@ -46,5 +46,6 @@ path = "src/bin/emit_spec.rs"
 [dev-dependencies]
 http-body-util = "0.1.5"
 jsonschema = { version = "0.67.0", default-features = false }
+proptest = { version = "1", default-features = false, features = ["std"] }
 tower = { version = "0.5", features = ["util"] }
 wiremock = "0.6"

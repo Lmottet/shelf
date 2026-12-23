@@ -10,6 +10,7 @@ mod http;
 mod invitations;
 mod items;
 mod libraries;
+mod logs;
 mod lookup;
 mod readings;
 mod sessions;
