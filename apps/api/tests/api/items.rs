@@ -281,7 +281,7 @@ async fn seed_owner(pool: &PgPool, n: u8) -> (uuid::Uuid, uuid::Uuid, uuid::Uuid
     (user, library, edition)
 }
 
-/// An INSERT as the previous release writes it: no `user_id`.
+/// An INSERT from before the owner column existed: no `user_id`.
 async fn insert_item_without_owner(
     pool: &PgPool,
     library: uuid::Uuid,
@@ -316,6 +316,26 @@ async fn the_migration_gives_existing_items_their_owner(pool: PgPool) {
     let item = insert_item_without_owner(&pool, library, edition).await;
     migrations::rest(&pool).await;
     assert_eq!(owner_of(&pool, item).await, Some(user));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_item_must_name_its_owner(pool: PgPool) {
+    let (_, library, edition) = seed_owner(&pool, 1).await;
+    let err = sqlx::query(
+        "INSERT INTO library_items (id, library_id, edition_id, ownership, created_at, updated_at)
+         VALUES ($1, $2, $3, 'owned', now(), now())",
+    )
+    .bind(uuid::Uuid::now_v7())
+    .bind(library)
+    .bind(edition)
+    .execute(&pool)
+    .await
+    .unwrap_err();
+    let code = err
+        .as_database_error()
+        .and_then(sqlx::error::DatabaseError::code)
+        .unwrap();
+    assert_eq!(code, "23502", "expected a not-null violation, got {err}");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
