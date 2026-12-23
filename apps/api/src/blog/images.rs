@@ -229,6 +229,10 @@ fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> String {
                 let Some((alt_end, url, link_type, label)) = open.pop() else {
                     continue;
                 };
+                // An image in an alt text is part of that text.
+                if let Some(outer) = open.last_mut() {
+                    outer.0 = outer.0.max(range.end);
+                }
                 if link_type == LinkType::Inline {
                     find(alt_end..range.end, &url);
                 } else if let Some(definition) = events.reference_definitions().get(&label) {
@@ -577,6 +581,10 @@ mod tests {
             (
                 format!("[![a]({url})]({other})"),
                 format!("[![a](shelf-image:{ONE})]({other})"),
+            ),
+            (
+                format!("![x ![b]({other})]({url})"),
+                format!("![x ![b](shelf-image:{TWO})](shelf-image:{ONE})"),
             ),
             (
                 format!("![a][r] ![b][r]\n\n[r]: {url}\n"),
