@@ -88,7 +88,8 @@
       groupName: 'Rust toolchain',
     },
     {
-      // .nvmrc and apps/mobile/eas.json.
+      // .nvmrc, apps/mobile/eas.json and `engines` in package.json (kept as `N.x`: Renovate
+      // rewrites that to the next major, but widens `>=N <N+1` to take both).
       matchDepNames: ['node'],
       groupName: 'Node',
     },

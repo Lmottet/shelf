@@ -18,7 +18,7 @@ Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 Commands below are for a POSIX shell (Git Bash on Windows).
 
 - **Rust**: install [rustup](https://rustup.rs). It installs the toolchain `rust-toolchain.toml` pins on the first `cargo` call. The build also needs a C compiler (on Windows, the Visual Studio C++ build tools that rustup offers to install).
-- **Node**: the version in [`.nvmrc`](.nvmrc), from [nodejs.org](https://nodejs.org) or a version manager.
+- **Node**: the version in [`.nvmrc`](.nvmrc), from [nodejs.org](https://nodejs.org) or a version manager. `pnpm install` refuses any other major.
 - **pnpm**: `npm install --global pnpm`. Inside the repo it switches itself to the version `packageManager` pins in `package.json`.
 - **Postgres 18**: [Docker](https://docs.docker.com/get-started/get-docker/) with `docker-compose.yml`, or your own server. For your own, create a `shelf` role (password `shelf`, as in `.env.example`) that may create databases, since each test makes one, and a `shelf` database. As a superuser: `createuser --createdb --pwprompt shelf && createdb --owner shelf shelf`.
 - **sqlx-cli** (migrations and the query cache), at the version releases use, and **[cargo-nextest](https://nexte.st)** (test runner):

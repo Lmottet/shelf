@@ -27,6 +27,10 @@ catalog:
   vitest: 5.1.2
   zod: 4.6.7
 
+# Refuse to install on a Node outside `engines` (package.json) instead of only warning.
+# Here and not in .npmrc: pnpm 12 ignores `engine-strict` there.
+engineStrict: true
+
 # pnpm refuses install scripts it has no answer for. esbuild's only swaps in a
 # faster launcher; it works without it.
 allowBuilds:
