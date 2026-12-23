@@ -3,11 +3,11 @@
 //! [`create`] is the only way a User is made: the row and its private
 //! Library, in the caller's transaction. Sign-in decides *whether* someone may
 //! join (`auth::signin`, `invitations::redeem`); this module decides *what*
-//! joining means.
+//! joining means. `remove` is the only way one goes.
 
 use std::fmt;
 
-use axum::extract::State;
+use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
@@ -15,9 +15,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthUser, Role},
+    auth::{AdminUser, AuthUser, Role},
     error::{self, ApiError, Problem},
-    extract::Json,
+    extract::{Json, Path},
     ids::UserId,
     libraries,
     state::AppState,
@@ -175,6 +175,96 @@ pub(crate) async fn update_me(
         "this display name is taken",
     ))?;
     me(user, State(state)).await
+}
+
+/// A User as an Admin sees one.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct UserSummary {
+    id: Uuid,
+    email: String,
+    /// Null until they pick one.
+    display_name: Option<String>,
+    role: Role,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+}
+
+/// List every User, oldest first.
+///
+/// Admin only.
+#[utoipa::path(
+    get,
+    operation_id = "list_users",
+    path = "/users",
+    tag = "users",
+    responses(
+        (status = 200, description = "All Users, oldest first", body = Vec<UserSummary>),
+    )
+)]
+pub(crate) async fn list(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<UserSummary>>, ApiError> {
+    let users = sqlx::query_as!(
+        UserSummary,
+        r#"SELECT id, email::text AS "email!", display_name::text AS display_name,
+                  role AS "role: Role", created_at
+           FROM users ORDER BY created_at, id"#
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(users))
+}
+
+/// Remove a User.
+///
+/// Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
+/// Tag Suggestions and manual Editions are deleted and their Invitation is
+/// revoked; shared Editions stay. It cannot be undone.
+#[utoipa::path(
+    delete,
+    operation_id = "remove_user",
+    path = "/users/{id}",
+    tag = "users",
+    params(("id" = Uuid, Path, description = "User id")),
+    responses(
+        (status = 204, description = "Removed"),
+        (status = 404, description = "No User with this id", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn remove(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = state.db.begin().await?;
+    let user = sqlx::query!(
+        r#"SELECT email::text AS "email!", role AS "role: Role"
+           FROM users WHERE id = $1 FOR UPDATE"#,
+        id
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if matches!(user.role, Role::Admin) {
+        return Err(ApiError::Forbidden);
+    }
+    // Before the delete, which empties `accepted_by`. The CHECK ties
+    // `accepted_at` to the `accepted` status.
+    sqlx::query!(
+        "UPDATE invitations SET status = 'revoked', accepted_at = NULL
+         WHERE (accepted_by = $1 OR email = $2) AND status <> 'revoked'",
+        id,
+        &user.email,
+    )
+    .execute(&mut *tx)
+    .await?;
+    // Everything else they own goes with the row (ON DELETE CASCADE).
+    sqlx::query!("DELETE FROM users WHERE id = $1", id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]

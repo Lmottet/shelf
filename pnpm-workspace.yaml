@@ -35,6 +35,9 @@ engineStrict: true
 # faster launcher; it works without it.
 allowBuilds:
   esbuild: false
+  # Wrangler only uploads static files here: it never runs the local Worker runtime or resizes images.
+  sharp: false
+  workerd: false
 permissions:
   "@tanstack/react-router":
     skills: true

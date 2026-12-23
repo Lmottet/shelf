@@ -21,7 +21,7 @@ use crate::{
     typeahead,
 };
 
-use memberships::{Label, Position};
+use memberships::{Label, Place, Position};
 
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Series {
@@ -193,15 +193,7 @@ pub(crate) async fn get(
     Path(id): Path<SeriesId>,
     Query(filter): Query<SeriesFilter>,
 ) -> Result<Json<SeriesPage>, ApiError> {
-    let language = filter
-        .language
-        .map(|raw| {
-            Language::parse(&raw).ok_or_else(|| {
-                ApiError::Validation("language must be a 3-letter lowercase code".into())
-            })
-        })
-        .transpose()?
-        .map(Language::into_inner);
+    let language = editions::language(filter.language.as_deref())?.map(Language::into_inner);
     let series = sqlx::query_as!(
         Series,
         "SELECT id, name FROM series WHERE id = $1",
@@ -298,8 +290,8 @@ pub(crate) async fn set_membership(
     editions::require_visible(&state.db, user.id, edition).await?;
     let mut tx = state.db.begin().await?;
     let now = state.clock.now();
-    let label = label.as_ref();
-    if !memberships::set(&mut tx, edition, series, position, label, user.id, now).await? {
+    let place = Place { position, label };
+    if !memberships::set(&mut tx, edition, series, &place, user.id, now).await? {
         return Err(ApiError::NotFound);
     }
     tx.commit().await?;

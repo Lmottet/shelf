@@ -190,6 +190,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))
+        .routes(routes!(users::list))
+        .routes(routes!(users::remove))
         .routes(routes!(tags::create_tag))
         .routes(routes!(tags::update_tag, tags::delete_tag))
         .routes(routes!(tags::suggestions::list_pending_suggestions))

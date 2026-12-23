@@ -115,10 +115,7 @@ fn name_taken() -> impl Fn(sqlx::Error) -> ApiError {
 pub(super) async fn insert(
     db: &mut sqlx::PgConnection,
     now: OffsetDateTime,
-    name: &str,
-    is_spoiler: bool,
-    is_mood: bool,
-    color: &str,
+    tag: &NewTag,
 ) -> Result<Tag, ApiError> {
     tag_query!(
         Tag,
@@ -127,10 +124,10 @@ pub(super) async fn insert(
          RETURNING",
         "",
         Uuid::now_v7(),
-        name,
-        is_spoiler,
-        is_mood,
-        color,
+        tag.name,
+        tag.is_spoiler,
+        tag.is_mood,
+        tag.color,
         now,
     )
     .fetch_one(db)
@@ -170,18 +167,13 @@ pub(crate) async fn create_tag(
     State(state): State<AppState>,
     Json(input): Json<NewTag>,
 ) -> Result<(StatusCode, Json<Tag>), ApiError> {
-    let name = clean_name(&input.name)?;
-    let color = clean_color(&input.color)?;
+    let new = NewTag {
+        name: clean_name(&input.name)?,
+        color: clean_color(&input.color)?,
+        ..input
+    };
     let mut conn = state.db.acquire().await?;
-    let tag = insert(
-        &mut conn,
-        state.clock.now(),
-        &name,
-        input.is_spoiler,
-        input.is_mood,
-        &color,
-    )
-    .await?;
+    let tag = insert(&mut conn, state.clock.now(), &new).await?;
     Ok((StatusCode::CREATED, Json(tag)))
 }
 

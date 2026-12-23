@@ -7,11 +7,11 @@ use std::collections::HashMap;
 use sqlx::{Connection, PgConnection, PgPool};
 use time::OffsetDateTime;
 
-use super::memberships::{self, Label, Position};
+use super::memberships::{self, Label, Place, Position};
 use crate::{
     error::ApiError,
     ids::{EditionId, SeriesId, UserId},
-    text::Name,
+    text::{self, Name},
 };
 
 /// Where Open Library says a book sits in one of its series.
@@ -22,8 +22,7 @@ pub(crate) struct SeriesSeed {
     /// The name to create the Series with, if Shelf has none under this key.
     /// `None` when it did not need asking for, or could not be had.
     pub(crate) name: Option<Name>,
-    position: Option<Position>,
-    label: Option<Label>,
+    place: Place,
 }
 
 impl SeriesSeed {
@@ -31,7 +30,7 @@ impl SeriesSeed {
     /// nothing is kept as printed: Open Library counts in publication order.
     /// Anything else is the label only, cut to what a label holds.
     pub(crate) fn new(ol_key: &str, printed: Option<&str>) -> Self {
-        let printed = printed.map(|p| p.replace('\0', ""));
+        let printed = printed.map(text::without_nuls);
         let printed = printed.as_deref().map(str::trim);
         let position = printed.and_then(plain_number);
         let label = match printed {
@@ -41,8 +40,7 @@ impl SeriesSeed {
         Self {
             ol_key: ol_key.to_string(),
             name: None,
-            position,
-            label,
+            place: Place { position, label },
         }
     }
 }
@@ -105,8 +103,7 @@ pub(crate) async fn apply(
         } else {
             continue;
         };
-        let label = seed.label.as_ref();
-        memberships::set(tx, edition, series, seed.position, label, added_by, now).await?;
+        memberships::set(tx, edition, series, &seed.place, added_by, now).await?;
     }
     Ok(())
 }
@@ -153,8 +150,8 @@ mod tests {
     /// The position and label a printed position is kept as.
     fn kept(printed: Option<&str>) -> (Option<Position>, Option<String>) {
         let seed = SeriesSeed::new("OL1L", printed);
-        let label = seed.label.map(|l| format!("{l:?}"));
-        (seed.position, label)
+        let label = seed.place.label.map(|l| format!("{l:?}"));
+        (seed.place.position, label)
     }
 
     fn number(n: f64) -> (Option<Position>, Option<String>) {

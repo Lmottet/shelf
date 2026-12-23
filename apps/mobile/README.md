@@ -112,8 +112,8 @@ and updated over the air with `expo-updates`. No store, no CI. Why: `docs/adr/00
 ### Production values
 
 `eas.json`'s `production` profile is the only place they live: `APP_VARIANT=production`,
-`EXPO_PUBLIC_API_URL` (the Render URL for now; `https://api.<domain>` once the domain is set up,
-see `infra/SETUP.md`, "Domain and uptime") and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (the web
+`EXPO_PUBLIC_API_URL` (the API's `api.` address, see
+`infra/SETUP.md`, "Domain and uptime") and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (the web
 client ID; public, it ends up in the APK anyway). EAS applies that `env` to builds only:
 `eas update` bundles on your machine and would take `EXPO_PUBLIC_*` from your shell or `.env`,
 which hold development values. So never run `eas update` directly; `update:production` (below)
@@ -127,8 +127,8 @@ then no longer be the only source.
 1. `npm install --global eas-cli`, then `eas login` with the personal Expo account.
 2. In `apps/mobile`, `eas init`. It cannot edit a dynamic config: paste the project id it prints
    into `EAS_PROJECT_ID` in `app.config.ts`, and commit.
-3. Put the web client ID (`GOOGLE_MOBILE_AUD` on Render) into `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`
-   in `eas.json`, replacing the placeholder, and commit.
+3. Check that `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `eas.json` is the web client ID
+   (`GOOGLE_MOBILE_AUD` on Render).
 4. First production build (below). Let EAS generate the keystore when it asks.
 5. Back up the keystore: `infra/BACKUPS.md`, "Android release keystore".
 6. Create the production Android OAuth client: `infra/SETUP.md`, "Google Cloud: production

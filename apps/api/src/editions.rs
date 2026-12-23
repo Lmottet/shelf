@@ -373,7 +373,7 @@ fn cover_url(raw: Option<&str>) -> Result<Option<CoverUrl>, ApiError> {
     )
 }
 
-fn language(raw: Option<&str>) -> Result<Option<Language>, ApiError> {
+pub(crate) fn language(raw: Option<&str>) -> Result<Option<Language>, ApiError> {
     field(
         raw,
         Language::parse,

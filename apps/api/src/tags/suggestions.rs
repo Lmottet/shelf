@@ -8,7 +8,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{Tag, clean_color, clean_name, insert};
+use super::{NewTag, Tag, clean_color, clean_name, insert};
 use crate::{
     auth::{AdminUser, AuthUser},
     error::{ApiError, Problem},
@@ -240,7 +240,13 @@ pub(crate) async fn accept_suggestion(
     let name = edited_name.unwrap_or(suggestion.name);
     let is_spoiler = edits.as_ref().and_then(|e| e.is_spoiler).unwrap_or(false);
     let is_mood = edits.and_then(|e| e.is_mood).unwrap_or(false);
-    let tag = insert(&mut tx, now, &name, is_spoiler, is_mood, &color).await?;
+    let new = NewTag {
+        name,
+        is_spoiler,
+        is_mood,
+        color,
+    };
+    let tag = insert(&mut tx, now, &new).await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(tag)))
 }

@@ -2,10 +2,12 @@
 
 Placeholders only. Real values live in the Render dashboard and GitHub secrets, never in this repo.
 
+Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](POST-DEPLOY.md).
+
 ## Pipeline
 
 1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
-2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which tries the pending migrations on a Neon branch (see "Trying migrations first"), migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image.
+2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which tries the pending migrations on a Neon branch (see "Trying migrations first"), migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image. After that, `deploy.yml` builds the web app and uploads it to Cloudflare (see "Web app").
 3. A failing migration stops the job before the hook, so the previous version keeps serving.
 4. `Rollback` calls the same `release.yml` without migrating, so `:latest` moves to the rolled-back image. Deploy passes it `NEON_DIRECT_URL`, `NEON_API_KEY` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
 5. Both release through the `production` lock, so only one of them migrates or calls Render at a time. That is all it does: it does not stop a later Deploy from releasing over a Rollback, and it keeps only one run waiting (see "Rollback").
@@ -22,8 +24,8 @@ Placeholders only. Real values live in the Render dashboard and GitHub secrets, 
 
 ### GitHub (`<owner>/shelf`)
 
-- Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`).
-- Actions variables: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash) and `NEON_PROJECT_ID` (Neon > Project settings).
+- Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`), `CLOUDFLARE_API_TOKEN` (see "Web app").
+- Actions variables: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash) `NEON_PROJECT_ID` (Neon > Project settings) and `CLOUDFLARE_ACCOUNT_ID`.
 - After the first push, set the `shelf-api` package on ghcr.io to **public** so Render can pull it without a registry credential (the repo is public and the image holds no secrets).
 
 ### Trying migrations first
@@ -118,7 +120,7 @@ Use **two buckets**: `shelf-blog` for production and `shelf-blog-dev` for local 
    ```json
    [
      {
-       "AllowedOrigins": ["https://app.<your-domain>"],
+       "AllowedOrigins": ["https://<your-domain>"],
        "AllowedMethods": ["PUT"],
        "AllowedHeaders": ["Content-Type"],
        "MaxAgeSeconds": 3600
@@ -129,7 +131,7 @@ Use **two buckets**: `shelf-blog` for production and `shelf-blog-dev` for local 
    The origin is exactly the API's `WEB_ORIGIN` (scheme, host and port, no path or trailing slash): change both together. On `shelf-blog-dev` it is `http://localhost:5173`. `Content-Length` needs no entry, because the browser sets it itself. If the upload endpoint returns other headers to send, add them to `AllowedHeaders`.
 
 5. **`r2.dev` URL (local and dev only):** `shelf-blog-dev` > **Settings** > **Public Development URL** > **Enable**, type `allow`, **Allow**. The URL shown is the local `IMAGE_PUBLIC_BASE_URL`. It is rate-limited and uncached.
-6. **`img.<your-domain>` (in production `img.hexbound.page`, with `https://hexbound.page` as the CORS origin above):** `shelf-blog` > **Settings** > **Custom Domains** > **Add**, enter `img.<your-domain>`, **Continue**, **Connect Domain**. The domain must be a zone in the same Cloudflare account as the bucket. Do not CNAME to an `r2.dev` address instead. Stored Post bodies hold no URLs, so changing `IMAGE_PUBLIC_BASE_URL` later needs no data change.
+6. **`img.<your-domain>` (in production `img.hexbound.page`):** `shelf-blog` > **Settings** > **Custom Domains** > **Add**, enter `img.<your-domain>`, **Continue**, **Connect Domain**. The domain must be a zone in the same Cloudflare account as the bucket. Do not CNAME to an `r2.dev` address instead. Stored Post bodies hold no URLs, so changing `IMAGE_PUBLIC_BASE_URL` later needs no data change.
 7. **Variables.** Set all five together or none: a partial set is a startup error, so save them in one go. The Blueprint does not add `sync: false` variables to a service that already exists: add them by hand under Render > Environment. Locally they go in `.env`, with the `-dev` bucket's values.
 
    | Variable                | Production value                                                                     |
@@ -143,6 +145,14 @@ Use **two buckets**: `shelf-blog` for production and `shelf-blog-dev` for local 
    ADR 0005 keeps `r2.dev` out of production, so until `img.` exists leave **all five** unset on Render.
 
 **Backups do not cover R2** (nothing in `infra/BACKUPS.md` copies it). Losing the bucket means an Admin uploads the images again.
+
+### Web app
+
+Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the custom domain). Every Deploy builds it with `API_BASE_URL` as `VITE_API_URL` and runs `wrangler deploy`, once the API release is healthy.
+
+- **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
+- The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
+- **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main`.
 
 ### Domain and uptime
 
@@ -173,12 +183,12 @@ So, in order:
 - [x] Render sets `X-Forwarded-For` as expected (one test request; used by rate limiting).
 - [x] Neon's Postgres major (18) matches CI and docker-compose (bumped from 17 on 2026-12-20). Keep the backup client on 18 too.
 - [x] Image size fits the free instance. Memory use could not be measured (see the table).
-- [ ] A deliberately failing migration leaves the old version serving.
+- [x] A failing migration leaves the old version serving (by test and step order, not run against production).
 - [x] Rollback to an older SHA works without a rebuild.
-- [ ] Web sign-in end to end, once the web app is deployed on `app.<your-domain>` (`WEB_ORIGIN` = `https://app.<your-domain>`, `PUBLIC_API_URL` = `https://api.<your-domain>`). In a private window:
-  1. Open `https://app.<your-domain>/` signed out: the app shows `/login`. "Sign in with Google" goes to `https://api.<your-domain>/auth/google/start?redirect=/`, then Google, and comes back signed in on the home page with your display name in the header.
-  2. In the browser's dev tools, `shelf_session` is set on `api.<your-domain>` only (no `Domain` attribute), with `HttpOnly`, `Secure` and `SameSite=Lax`. `GET /me` from `app.` carries it, and its CORS preflight succeeds (no CORS error in the console).
-  3. Signed out, open a deeper address (e.g. `https://app.<your-domain>/?check=1`), sign in: you land back on it, not on home.
+- [ ] Web sign-in end to end, once the web app is deployed on `<your-domain>` (`WEB_ORIGIN` = `https://<your-domain>`, `PUBLIC_API_URL` = `https://api.<your-domain>`). In a private window:
+  1. Open `https://<your-domain>/` signed out: the app shows `/login`. "Sign in with Google" goes to `https://api.<your-domain>/auth/google/start?redirect=/`, then Google, and comes back signed in on the home page with your display name in the header.
+  2. In the browser's dev tools, `shelf_session` is set on `api.<your-domain>` only (no `Domain` attribute), with `HttpOnly`, `Secure` and `SameSite=Lax`. `GET /me` from the web app carries it, and its CORS preflight succeeds (no CORS error in the console).
+  3. Signed out, open a deeper address (e.g. `https://<your-domain>/?check=1`), sign in: you land back on it, not on home.
   4. Sign out from the user menu: `POST /auth/logout` returns 204, the cookie is gone, and reloading `/` shows `/login`.
   5. With an account that has no Invitation, sign-in ends on `/login` with the neutral "couldn't sign you in" message.
 
@@ -191,8 +201,8 @@ Results go here, with the date:
 | Memory                 | Not measured: Render shows memory and CPU only on paid plans. No crash or out-of-memory restart in the 12 hours of the service's event timeline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2026-12-20 |
 | Rollback               | Ran **Rollback** to the previous image `sha-b05745a` while `ccc56ee` was live: 27 s, no rebuild, no migration, `/healthz` reported `b05745a`. Rolled forward to `ccc56ee` the same way (27 s, `/healthz` reported `ccc56ee`).                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-12-20 |
 | Rollback after #25     | Ran **Rollback** to `40e0fc8` while `eba92ec` was live, then rolled forward the same way. Both green (55 s and 81 s), `/healthz` reported each SHA, and `:latest` had the digest of that image after each. A SHA that is not on `main`, and a commit on `main` with no image, were both refused in the check job with the release skipped.                                                                                                                                                                                                                                                                                                                 | 2026-12-22 |
-| Failing migration      | Not run: it needs a deliberately broken migration deployed to production.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | not done   |
-| Web sign-in end to end | Not run: the web app is not deployed yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | not done   |
+| Failing migration      | Accepted on evidence, not run on production. `release.yml` tries pending migrations on a Neon branch, then migrates, and only then calls the Render hook, so a failure in either step stops the job first. The test "a failing migration stops the deploy, deletes the branch and prints no data" (`infra/try-migrations.test.mjs`) covers the branch check, with Neon stubbed.                                                                                                                                                                                                                                                                            | 2026-12-23 |
+| Web sign-in end to end | Step 1 (sign in) passed, reported by the maintainer. Steps 2 to 5 not run.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 2026-12-23 |
 
 ### R2 checks (not yet run)
 
