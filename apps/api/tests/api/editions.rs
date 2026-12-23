@@ -355,3 +355,50 @@ async fn a_title_has_at_most_500_characters_on_correction(pool: PgPool) {
         assert_eq!(status, expected, "{length} -> {got}");
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_database_refuses_a_title_over_500_characters(pool: PgPool) {
+    shared_edition(&pool, "9780140328721", &"é".repeat(500)).await;
+    let sql = "UPDATE editions SET title = $1";
+    assert_eq!(
+        refused_by(&pool, sql, &"é".repeat(501)).await.as_deref(),
+        Some("editions_title_length")
+    );
+}
+
+/// Titles stored before the app had a limit are cut to it.
+#[sqlx::test(migrations = false)]
+async fn the_migration_shortens_over_long_titles(pool: PgPool) {
+    migrations::before(&pool, "title_length").await;
+    let exact = "é".repeat(500);
+    let cases = [
+        ("9780140328721", "é".repeat(600), exact.clone()),
+        ("9780306406157", exact.clone(), exact.clone()),
+        // The cut lands after a space, which a stored title never ends with.
+        (
+            "9781861972712",
+            format!("{} tail", "é".repeat(499)),
+            "é".repeat(499),
+        ),
+    ];
+    let mut seeded = Vec::new();
+    for (isbn13, before, after) in cases {
+        seeded.push((shared_edition(&pool, isbn13, &before).await, after));
+    }
+    migrations::rest(&pool).await;
+    for (id, expected) in seeded {
+        let title: String = sqlx::query_scalar("SELECT title FROM editions WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(title, expected);
+    }
+    let valid: bool = sqlx::query_scalar(
+        "SELECT convalidated FROM pg_constraint WHERE conname = 'editions_title_length'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(valid, "the CHECK was never validated");
+}
