@@ -118,6 +118,7 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
     Some(Candidate {
         source: Source::Google,
         title,
+        series: Vec::new(),
         authors: info
             .authors
             .iter()

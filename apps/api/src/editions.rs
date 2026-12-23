@@ -21,7 +21,10 @@ use crate::{
     extract::{Json, Patch, Path},
     ids::{EditionId, UserId},
     isbn::Isbn13,
-    series::memberships::{self, SeriesMembership},
+    series::{
+        memberships::{self, SeriesMembership},
+        seed::{self, SeriesSeed},
+    },
     state::AppState,
 };
 
@@ -121,6 +124,8 @@ pub struct Candidate {
     pub(crate) source: Source,
     pub(crate) title: Title,
     pub(crate) authors: Vec<AuthorIdentity>,
+    /// Where the provider says it sits; only a new Edition takes them.
+    pub(crate) series: Vec<SeriesSeed>,
     pub(crate) cover_url: Option<CoverUrl>,
     pub(crate) publication_year: Option<Year>,
     pub(crate) language: Option<Language>,
@@ -135,6 +140,7 @@ pub(crate) async fn insert_shared(
     db: &sqlx::PgPool,
     isbn: &Isbn13,
     c: &Candidate,
+    added_by: UserId,
     now: OffsetDateTime,
 ) -> Result<Edition, ApiError> {
     let id = EditionId::new().get();
@@ -161,6 +167,7 @@ pub(crate) async fn insert_shared(
     // Only the scan that creates the Edition writes what hangs off it.
     if inserted.rows_affected() == 1 {
         links::set_by_identity(&mut tx, id, &c.authors, now).await?;
+        seed::apply(&mut tx, EditionId::from(id), &c.series, added_by, now).await?;
     }
     tx.commit().await?;
     shared_by_isbn(db, isbn)

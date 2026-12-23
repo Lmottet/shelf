@@ -47,7 +47,12 @@ impl Position {
         format!("{whole}{decimals:0<2}").parse().ok().map(Self)
     }
 
-    fn number(hundredths: i32) -> f64 {
+    /// The position as the wire writes it.
+    pub(super) fn number(self) -> f64 {
+        Self::from_hundredths(self.0)
+    }
+
+    fn from_hundredths(hundredths: i32) -> f64 {
         f64::from(hundredths) / 100.0
     }
 }
@@ -161,9 +166,47 @@ pub(crate) async fn of_editions(
             .push(SeriesMembership {
                 series_id: row.id,
                 name: row.name,
-                position: row.position_hundredths.map(Position::number),
+                position: row.position_hundredths.map(Position::from_hundredths),
                 label: row.label,
             });
     }
     Ok(by_edition)
+}
+
+/// An Edition in a Series, as one viewer of the Series sees it.
+pub(super) struct Member {
+    pub(super) edition: Uuid,
+    pub(super) position: Option<Position>,
+    pub(super) label: Option<String>,
+    pub(super) in_my_library: bool,
+}
+
+/// The Series' shared Editions and the viewer's own manual ones, in reading
+/// order: by position (none last), publication year (unknown last), then title.
+pub(super) async fn of_series(
+    db: &PgPool,
+    series: SeriesId,
+    viewer: UserId,
+    language: Option<&str>,
+) -> Result<Vec<Member>, ApiError> {
+    let members = sqlx::query_as!(
+        Member,
+        r#"SELECT e.id AS edition,
+                  m.position_hundredths AS "position: Position",
+                  m.label,
+                  EXISTS (SELECT 1 FROM library_items i
+                          WHERE i.edition_id = e.id AND i.user_id = $2) AS "in_my_library!"
+           FROM edition_series m JOIN editions e ON e.id = m.edition_id
+           WHERE m.series_id = $1
+             AND (e.created_by IS NULL OR e.created_by = $2)
+             AND ($3::text IS NULL OR e.language = $3)
+           ORDER BY m.position_hundredths NULLS LAST, e.publication_year NULLS LAST,
+                    match_key(e.title), e.title, e.id"#,
+        series.get(),
+        viewer.get(),
+        language,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(members)
 }

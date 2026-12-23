@@ -247,6 +247,265 @@ async fn series_need_a_session(pool: PgPool) {
     }
 }
 
+// ---- GET /series -------------------------------------------------------------
+
+/// The names suggested for `q`, percent-encoded as a client sends it.
+async fn suggested(u: &Users, q: &str) -> Value {
+    let q: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
+    let path = format!("/series?q={q}");
+    let (status, found) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+    assert_eq!(status, 200, "{found}");
+    let found = found.as_array().unwrap();
+    found.iter().map(|s| s["name"].clone()).collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn typing_a_name_suggests_series_prefix_matches_first(pool: PgPool) {
+    let u = users(pool).await;
+    let zola = series(&u, &u.ann, "Émile Zola").await;
+    for name in ["Anne Zoe", "Zoé Martin", "Dune"] {
+        series(&u, &u.ann, name).await;
+    }
+
+    let zo = json!(["Zoé Martin", "Anne Zoe", "Émile Zola"]);
+    assert_eq!(suggested(&u, "  ZÓ ").await, zo);
+    assert_eq!(suggested(&u, "%").await, json!([]));
+    let (_, found) = api(&u.app, "GET", "/series?q=zola", Some(&u.bob), None).await;
+    assert_eq!(found, json!([{ "id": zola, "name": "Émile Zola" }]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn at_most_twenty_series_are_suggested(pool: PgPool) {
+    let u = users(pool).await;
+    let names: Vec<String> = (0..21).map(|n| format!("Saga {n:02}")).collect();
+    for name in &names {
+        series(&u, &u.ann, name).await;
+    }
+    assert_eq!(suggested(&u, "saga").await, json!(names[..20]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_blank_series_query_is_refused_and_signing_in_is_required(pool: PgPool) {
+    let u = users(pool).await;
+    let (status, body) = api(&u.app, "GET", "/series?q=%20", Some(&u.ann), None).await;
+    assert_eq!(
+        (status, &body["code"]),
+        (422, &json!("validation")),
+        "{body}"
+    );
+    let (status, _) = api(&u.app, "GET", "/series?q=a", None, None).await;
+    assert_eq!(status, 401);
+}
+
+// ---- PATCH /series/{id} ------------------------------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn any_user_renames_a_series(pool: PgPool) {
+    let u = users(pool).await;
+    let saga = series(&u, &u.ann, "Passe Miroir").await;
+    let path = format!("/series/{saga}");
+
+    let body = json!({ "name": "  La Passe-miroir " });
+    let (status, renamed) = api(&u.app, "PATCH", &path, Some(&u.bob), Some(body)).await;
+    assert_eq!(status, 200, "{renamed}");
+    let expected = json!({ "id": saga, "name": "La Passe-miroir" });
+    assert_eq!(renamed, expected);
+    assert_eq!(suggested(&u, "passe-mir").await, json!(["La Passe-miroir"]));
+
+    let blank = json!({ "name": " \u{a0} " });
+    let (status, _) = api(&u.app, "PATCH", &path, Some(&u.ann), Some(blank)).await;
+    assert_eq!(status, 422);
+    let body = json!({ "name": "S" });
+    let (status, _) = api(&u.app, "PATCH", &path, None, Some(body.clone())).await;
+    assert_eq!(status, 401);
+    let unknown = format!("/series/{}", Uuid::now_v7());
+    let (status, _) = api(&u.app, "PATCH", &unknown, Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 404);
+}
+
+// ---- GET /series/{id} --------------------------------------------------------
+
+async fn page(u: &Users, token: &str, series: &str, query: &str) -> Value {
+    let path = format!("/series/{series}{query}");
+    let (status, page) = api(&u.app, "GET", &path, Some(token), None).await;
+    assert_eq!(status, 200, "{page}");
+    page
+}
+
+/// Each row as its position and its Editions' titles.
+fn rows(page: &Value) -> Value {
+    page["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            let editions = row["editions"].as_array().unwrap();
+            let titles: Vec<_> = editions.iter().map(|e| &e["edition"]["title"]).collect();
+            json!([row["position"], titles])
+        })
+        .collect()
+}
+
+/// A shared Edition with a language and a year, put at `position` in `series`.
+async fn tome(
+    u: &Users,
+    series: &str,
+    isbn13: &str,
+    title: &str,
+    language: Option<&str>,
+    year: Option<i32>,
+    position: Option<f64>,
+) -> Uuid {
+    let id = shared_edition(&u.pool, isbn13, title).await;
+    let body = json!({ "language": language, "publication_year": year });
+    let path = format!("/editions/{id}");
+    let (status, ed) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{ed}");
+    put(u, &u.ann, id, series, json!({ "position": position })).await;
+    id
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_series_page_lists_one_row_per_position_in_reading_order(pool: PgPool) {
+    let u = users(pool).await;
+    let s = series(&u, &u.ann, "Saga").await;
+    let (fr, en) = (Some("fre"), Some("eng"));
+    tome(&u, &s, "9780000000019", "Loose B", fr, Some(2000), None).await;
+    tome(
+        &u,
+        &s,
+        "9780000000026",
+        "Split 2",
+        fr,
+        Some(2001),
+        Some(4.2),
+    )
+    .await;
+    tome(
+        &u,
+        &s,
+        "9780000000033",
+        "Tome 4 undated",
+        en,
+        None,
+        Some(4.0),
+    )
+    .await;
+    tome(&u, &s, "9780000000040", "Zed 4", fr, Some(2011), Some(4.0)).await;
+    tome(
+        &u,
+        &s,
+        "9780000000057",
+        "Étude 4",
+        en,
+        Some(2011),
+        Some(4.0),
+    )
+    .await;
+    tome(&u, &s, "9780000000064", "Tome 4", en, Some(1999), Some(4.0)).await;
+    tome(
+        &u,
+        &s,
+        "9780000000071",
+        "Split 1",
+        fr,
+        Some(2001),
+        Some(4.1),
+    )
+    .await;
+    tome(&u, &s, "9780000000088", "Loose A", None, Some(2000), None).await;
+
+    let got = page(&u, &u.bob, &s, "").await;
+    assert_eq!((&got["id"], &got["name"]), (&json!(s), &json!("Saga")));
+    assert_eq!(
+        rows(&got),
+        json!([
+            [4.0, ["Tome 4", "Étude 4", "Zed 4", "Tome 4 undated"]],
+            [4.1, ["Split 1"]],
+            [4.2, ["Split 2"]],
+            [null, ["Loose A"]],
+            [null, ["Loose B"]],
+        ])
+    );
+
+    assert_eq!(
+        rows(&page(&u, &u.bob, &s, "?language=eng").await),
+        json!([[4.0, ["Tome 4", "Étude 4", "Tome 4 undated"]]])
+    );
+    assert_eq!(
+        rows(&page(&u, &u.bob, &s, "?language=ger").await),
+        json!([])
+    );
+    for bad in ["?language=", "?language=en", "?language=ENG"] {
+        let path = format!("/series/{s}{bad}");
+        let (status, body) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+        assert_eq!(status, 422, "{bad} {body}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_series_page_flags_your_editions_and_hides_others_manual_ones(pool: PgPool) {
+    let u = users(pool).await;
+    let s = series(&u, &u.ann, "Saga").await;
+    let shared = tome(&u, &s, "9780000000019", "Shared", None, None, Some(1.0)).await;
+    put(
+        &u,
+        &u.ann,
+        shared,
+        &s,
+        json!({ "position": 1, "label": "T1" }),
+    )
+    .await;
+    let mine = manual_edition(&u, &u.ann).await;
+    put(&u, &u.ann, &mine, &s, json!({ "position": 2 })).await;
+
+    // A wishlisted Edition is in your Library too.
+    let item = json!({ "edition_id": shared, "ownership": "wishlist" });
+    let (status, item) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.ann),
+        Some(item),
+    )
+    .await;
+    assert_eq!(status, 201, "{item}");
+
+    let edition = async |token: &str, id: &str| -> Value {
+        let path = format!("/editions/{id}");
+        api(&u.app, "GET", &path, Some(token), None).await.1
+    };
+    let shared = shared.to_string();
+    assert_eq!(
+        page(&u, &u.ann, &s, "").await["rows"],
+        json!([
+            { "position": 1.0, "editions": [
+                { "edition": edition(&u.ann, &shared).await, "label": "T1", "in_my_library": true },
+            ] },
+            { "position": 2.0, "editions": [
+                { "edition": edition(&u.ann, &mine).await, "label": null, "in_my_library": false },
+            ] },
+        ])
+    );
+    for other in [&u.bob, &u.admin] {
+        let got = page(&u, other, &s, "").await;
+        assert_eq!(rows(&got), json!([[1.0, ["Shared"]]]));
+        assert_eq!(got["rows"][0]["editions"][0]["in_my_library"], false);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_unknown_series_has_no_page_and_signing_in_is_required(pool: PgPool) {
+    let u = users(pool).await;
+    let empty = series(&u, &u.ann, "Empty").await;
+    assert_eq!(page(&u, &u.bob, &empty, "").await["rows"], json!([]));
+    let unknown = format!("/series/{}", Uuid::now_v7());
+    let (status, _) = api(&u.app, "GET", &unknown, Some(&u.ann), None).await;
+    assert_eq!(status, 404);
+    let (status, _) = api(&u.app, "GET", &format!("/series/{empty}"), None, None).await;
+    assert_eq!(status, 401);
+}
+
 // ---- Admin care --------------------------------------------------------------
 
 /// POST /series/{from}/merge.

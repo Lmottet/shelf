@@ -2,7 +2,7 @@ import type { Me } from '@shelf/contract/model';
 
 import { ApiError } from './api-error';
 
-/** The API's limit (apps/api/src/users.rs `MAX_NAME_CHARS`), in characters (code points). */
+/** The API's limit (apps/api/src/users.rs `MAX_NAME_CHARS`), in characters (code points); rule-examples.json holds both to it. */
 export const DISPLAY_NAME_MAX_LENGTH = 40;
 
 export type DisplayNameProblem = 'empty' | 'too_long' | 'control_characters';

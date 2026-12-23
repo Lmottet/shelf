@@ -2,6 +2,7 @@
 //! them. [`memberships`] owns which Editions are in one.
 
 pub(crate) mod memberships;
+pub(crate) mod seed;
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -10,11 +11,12 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AdminUser, AuthUser},
-    editions::{self, Edition},
+    editions::{self, Edition, Language},
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Path, Query},
     ids::{EditionId, SeriesId},
     state::AppState,
+    typeahead,
 };
 
 use memberships::{Label, Position};
@@ -29,6 +31,15 @@ pub(crate) struct Series {
 #[serde(deny_unknown_fields)]
 pub(crate) struct NewSeries {
     name: String,
+}
+
+/// A name as a Series keeps it: trimmed, not blank.
+fn series_name(raw: &str) -> Result<String, ApiError> {
+    let name = raw.trim();
+    if name.is_empty() {
+        return Err(ApiError::Validation("name must not be blank".into()));
+    }
+    Ok(name.to_string())
 }
 
 /// Create a Series.
@@ -50,10 +61,7 @@ pub(crate) async fn create(
     State(state): State<AppState>,
     Json(input): Json<NewSeries>,
 ) -> Result<(StatusCode, Json<Series>), ApiError> {
-    let name = input.name.trim().to_string();
-    if name.is_empty() {
-        return Err(ApiError::Validation("name must not be blank".into()));
-    }
+    let name = series_name(&input.name)?;
     let id = SeriesId::new().get();
     sqlx::query!(
         "INSERT INTO series (id, name, created_at, updated_at) VALUES ($1, $2, $3, $3)",
@@ -64,6 +72,180 @@ pub(crate) async fn create(
     .execute(&state.db)
     .await?;
     Ok((StatusCode::CREATED, Json(Series { id, name })))
+}
+
+/// Suggest Series.
+///
+/// The Series whose name contains `q`, ignoring case, accents and spacing:
+/// those starting with it first, then alphabetically, at most 20. Look here
+/// before creating a new Series.
+#[utoipa::path(
+    get,
+    operation_id = "search_series",
+    path = "/series",
+    tag = "series",
+    params(("q" = String, Query, description = "What the User has typed of a name")),
+    responses(
+        (status = 200, description = "The suggested Series", body = Vec<Series>),
+        (status = 422, description = "`q` is blank", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn search(
+    _user: AuthUser,
+    State(state): State<AppState>,
+    Query(typed): Query<typeahead::Typed>,
+) -> Result<Json<Vec<Series>>, ApiError> {
+    let key = typeahead::key(&state.db, &typed).await?;
+    let found = typeahead::suggestions!(Series, "series", key)
+        .fetch_all(&state.db)
+        .await?;
+    Ok(Json(found))
+}
+
+/// A Series' new name.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SeriesRename {
+    name: String,
+}
+
+/// Rename a Series.
+///
+/// Any User may, and the name need not be new.
+#[utoipa::path(
+    patch,
+    operation_id = "rename_series",
+    path = "/series/{id}",
+    tag = "series",
+    params(("id" = Uuid, Path, description = "Series id")),
+    request_body = SeriesRename,
+    responses(
+        (status = 200, description = "The renamed Series", body = Series),
+        (status = 404, description = "No such Series", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Blank name", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn rename(
+    _user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<SeriesId>,
+    Json(input): Json<SeriesRename>,
+) -> Result<Json<Series>, ApiError> {
+    let name = series_name(&input.name)?;
+    sqlx::query_as!(
+        Series,
+        "UPDATE series SET name = $2, updated_at = $3 WHERE id = $1 RETURNING id, name",
+        id.get(),
+        name,
+        state.clock.now(),
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .map(Json)
+    .ok_or(ApiError::NotFound)
+}
+
+/// A Series and its Editions in reading order.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct SeriesPage {
+    id: Uuid,
+    name: String,
+    /// By position, then the Editions without one, each in a row of its own.
+    rows: Vec<SeriesRow>,
+}
+
+/// One tome: the Editions at one Series position.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct SeriesRow {
+    /// The Series position, with at most two decimals.
+    position: Option<f64>,
+    /// By publication year (unknown last), then title.
+    editions: Vec<SeriesEdition>,
+}
+
+/// An Edition on a Series page.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct SeriesEdition {
+    edition: Edition,
+    /// The position as printed.
+    label: Option<String>,
+    /// You have it in your Library, owned or wishlisted.
+    in_my_library: bool,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct SeriesFilter {
+    language: Option<String>,
+}
+
+/// Get a Series.
+///
+/// The Series with every shared Edition in it, and your own manual ones, one
+/// row per position. Another User's manual Editions are never shown, to Admins
+/// either.
+#[utoipa::path(
+    get,
+    operation_id = "get_series",
+    path = "/series/{id}",
+    tag = "series",
+    params(
+        ("id" = Uuid, Path, description = "Series id"),
+        ("language" = Option<String>, Query, description = "Only Editions in this 3-letter language"),
+    ),
+    responses(
+        (status = 200, description = "The Series and its Editions", body = SeriesPage),
+        (status = 404, description = "No such Series", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid language code", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn get(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<SeriesId>,
+    Query(filter): Query<SeriesFilter>,
+) -> Result<Json<SeriesPage>, ApiError> {
+    let language = filter
+        .language
+        .map(|raw| {
+            Language::parse(&raw).ok_or_else(|| {
+                ApiError::Validation("language must be a 3-letter lowercase code".into())
+            })
+        })
+        .transpose()?
+        .map(Language::into_inner);
+    let series = sqlx::query_as!(
+        Series,
+        "SELECT id, name FROM series WHERE id = $1",
+        id.get()
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    let members = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
+    let ids: Vec<Uuid> = members.iter().map(|m| m.edition).collect();
+    let mut editions = editions::by_ids(&state.db, &ids).await?;
+
+    let rows = members
+        .chunk_by(|a, b| a.position.is_some() && a.position == b.position)
+        .map(|row| SeriesRow {
+            position: row.first().and_then(|m| m.position).map(Position::number),
+            editions: row
+                .iter()
+                .filter_map(|m| {
+                    Some(SeriesEdition {
+                        edition: editions.remove(&m.edition)?,
+                        label: m.label.clone(),
+                        in_my_library: m.in_my_library,
+                    })
+                })
+                .collect(),
+        })
+        .collect();
+    Ok(Json(SeriesPage {
+        id: series.id,
+        name: series.name,
+        rows,
+    }))
 }
 
 /// Where an Edition sits in a Series. It replaces what was there: a field left

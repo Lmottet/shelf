@@ -70,3 +70,16 @@ fn a_body_on_contract_passes() {
     });
     crate::support::contract::check("GET", "/me", 401, &problem);
 }
+
+#[tokio::test]
+#[should_panic(expected = "off contract")]
+async fn every_request_the_harness_sends_is_held_to_the_contract() {
+    let wrong = axum::Router::new().route("/me", axum::routing::get(|| async { "{\"nope\":1}" }));
+    crate::support::get(wrong, "/me").await;
+}
+
+#[tokio::test]
+#[should_panic(expected = "which the contract does not know")]
+async fn a_path_the_contract_does_not_know_fails_the_test() {
+    crate::support::get(axum::Router::new(), "/me/libary").await;
+}
