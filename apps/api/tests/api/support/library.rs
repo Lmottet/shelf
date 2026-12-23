@@ -23,7 +23,6 @@ pub(crate) async fn api(
     } else {
         json_body(res).await
     };
-    super::contract::check(method, path, status, &body);
     (status, body)
 }
 

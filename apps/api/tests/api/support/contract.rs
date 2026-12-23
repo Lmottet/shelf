@@ -1,10 +1,11 @@
-//! Every response a test reads through [`super::api`] is checked against the
-//! committed contract: its status must be one the operation lists, and its
-//! body must fit the schema listed for that status. A handler and its
-//! `#[utoipa::path]` can no longer drift apart without a test noticing.
+//! Every response [`super::send`] returns is checked against the committed
+//! contract: the operation must be in it, the status must be one it lists, and
+//! the body must fit the schema listed for that status. A handler and its
+//! `#[utoipa::path]` cannot drift apart without a test noticing.
 //!
-//! Paths the contract does not know (test-only routes, deliberate 404s) are
-//! not checked.
+//! Google's redirect and callback are browser navigations outside the contract
+//! (ADR 0011). Anything else outside it goes through [`super::send_unchecked`],
+//! so that a mistyped path fails instead of passing unchecked.
 
 use std::{
     collections::HashMap,
@@ -19,6 +20,8 @@ static DOC: LazyLock<Value> = LazyLock::new(|| {
 
 type Validators = HashMap<String, Arc<jsonschema::Validator>>;
 static VALIDATORS: LazyLock<Mutex<Validators>> = LazyLock::new(Mutex::default);
+
+const OUTSIDE_THE_CONTRACT: [&str; 2] = ["/auth/google/start", "/auth/google/callback"];
 
 /// The contract's template for a concrete path, e.g. `/libraries/{id}`.
 fn template_of(path: &str) -> Option<&'static str> {
@@ -59,12 +62,16 @@ fn validator(key: String, schema: &Value) -> Arc<jsonschema::Validator> {
 /// Panic unless `status` and `body` are what the contract says `method path`
 /// may answer.
 pub(crate) fn check(method: &str, path: &str, status: u16, body: &Value) {
-    let Some(template) = template_of(path) else {
+    if OUTSIDE_THE_CONTRACT.contains(&path) {
         return;
-    };
+    }
     let method = method.to_ascii_lowercase();
-    let Some(op) = DOC["paths"][template].get(&method) else {
-        return;
+    let operation = template_of(path).and_then(|t| Some((t, DOC["paths"][t].get(&method)?)));
+    let Some((template, op)) = operation else {
+        panic!(
+            "{} {path}, which the contract does not know",
+            method.to_uppercase()
+        );
     };
     let at = format!("{} {template} answered {status}", method.to_uppercase());
     let response = op["responses"]
