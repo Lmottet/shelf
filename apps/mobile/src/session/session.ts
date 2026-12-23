@@ -6,7 +6,6 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { getMe, googleMobile, logout, updateMe, type Me } from '@shelf/contract';
 import {
   ApiError,
-  createUnwrap,
   displayNameRefusal,
   isDisplayNameMissing,
   isUnauthorized,
@@ -84,8 +83,9 @@ const LOGOUT_TIMEOUT_MS = 5000;
  * synchronously on every request) and in secure storage (to survive restarts).
  *
  * There is no silent re-authentication: any 401 on an authenticated call ends the Session.
- * An epoch counter, bumped whenever a Session ends, stops a response that arrives afterwards
- * from restoring the old User or ending a newer Session.
+ * A response that arrives after its Session ended changes nothing: the connection drops its 401
+ * (the token is no longer the one it was sent with), and an epoch counter, bumped whenever a
+ * Session ends, stops it from restoring the old User.
  *
  * Attaches itself to the API connection it is given, replacing any Session attached before.
  * What a launch shows for each stored state: README, "Session at launch".
@@ -98,7 +98,7 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
 
   api.attachSession({
     token: () => token,
-    // Screens' calls: a 401 while holding a token ends the Session; once signed out, it is old news.
+    // Screens' calls and the Session's own: a 401 while holding a token ends the Session.
     onUnauthorized: () => {
       if (token !== undefined) void endSession('sessionEnded');
     },
@@ -161,7 +161,7 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
       const started = epoch;
       let me: Me;
       try {
-        me = await unwrapFor(started)(updateMe({ display_name: checked.value }));
+        me = await api.unwrap(updateMe({ display_name: checked.value }));
       } catch (error) {
         if (started !== epoch || isUnauthorized(error)) return undefined;
         return displayNameRefusal(error);
@@ -206,12 +206,12 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
   }
 
   /**
-   * Fetches `/me` and shows the status it calls for. A 401 ends the Session only if it belongs to
-   * the Session that asked (`started`); anything else that fails is 'unreachable'.
+   * Fetches `/me` for the Session that asked (`started`) and shows the status it calls for. A 401
+   * has ended the Session by the time it lands here; anything else that fails is 'unreachable'.
    */
   async function loadMe(started: number): Promise<'ok' | 'ended' | 'unreachable'> {
     try {
-      const me = await unwrapFor(started)(getMe());
+      const me = await api.unwrap(getMe());
       if (started !== epoch) return 'ended';
       if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return 'ended';
       show(me);
@@ -220,15 +220,6 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
       if (started !== epoch || isUnauthorized(error)) return 'ended';
       return 'unreachable';
     }
-  }
-
-  /** An `unwrap` whose 401 ends the Session only if it is still the one that asked (`started`). */
-  function unwrapFor(started: number) {
-    return createUnwrap({
-      onUnauthorized: () => {
-        if (started === epoch) void endSession('sessionEnded');
-      },
-    });
   }
 
   /**
