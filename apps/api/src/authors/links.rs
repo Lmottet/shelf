@@ -38,6 +38,20 @@ impl AuthorIdentity {
     }
 }
 
+/// One writer of Authors at a time, until commit, so two first books of a new
+/// Author cannot each create them. Call it first in any transaction that
+/// changes an Edition's Authors or an Author's name, before touching
+/// `editions` or `authors`: that one order cannot deadlock. Its own statement,
+/// so the queries that follow see what the previous holder committed.
+pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
+    sqlx::query!(
+        r#"SELECT pg_advisory_xact_lock(hashtextextended('shelf.authors', 0))::text AS "lock""#
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    Ok(())
+}
+
 /// The Author this identity names: by Open Library id, then Wikidata id, then
 /// name (the database's `match_key`), else a new one.
 async fn match_or_create(
@@ -85,21 +99,13 @@ async fn create(
 }
 
 /// Make these people, matched or created, the Edition's Authors, in order.
-/// Call it in the transaction that writes the Edition.
+/// Call it in the transaction that writes the Edition, after [`lock`].
 pub(crate) async fn set_by_identity(
     tx: &mut PgConnection,
     edition: Uuid,
     people: &[AuthorIdentity],
     now: OffsetDateTime,
 ) -> Result<(), ApiError> {
-    // One matcher at a time until commit, so two first books of a new Author
-    // cannot each create them. Its own statement: the queries that follow
-    // must see what the previous holder committed.
-    sqlx::query!(
-        r#"SELECT pg_advisory_xact_lock(hashtextextended('shelf.authors', 0))::text AS "lock""#
-    )
-    .fetch_one(&mut *tx)
-    .await?;
     let mut ids = Vec::with_capacity(people.len());
     for who in people {
         ids.push(match_or_create(tx, who, now).await?);

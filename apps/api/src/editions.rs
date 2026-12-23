@@ -136,6 +136,7 @@ pub(crate) async fn insert_shared(
 ) -> Result<Edition, ApiError> {
     let id = EditionId::new().get();
     let mut tx = db.begin().await?;
+    links::lock(&mut tx).await?;
     let inserted = sqlx::query!(
         r#"INSERT INTO editions
              (id, title, cover_url, publication_year, language, format,
@@ -440,6 +441,7 @@ pub(crate) async fn create_manual(
     let id = EditionId::new().get();
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
+    links::lock(&mut tx).await?;
     sqlx::query!(
         "INSERT INTO editions
              (id, title, cover_url, publication_year, language, format,
@@ -563,6 +565,9 @@ pub(crate) async fn correct(
     let new_language = language(input.language.as_value().map(String::as_str))?;
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
+    if input.authors.is_some() {
+        links::lock(&mut tx).await?;
+    }
     let done = sqlx::query!(
         r#"UPDATE editions SET
                title = COALESCE($2, title),
