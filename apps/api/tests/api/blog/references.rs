@@ -453,7 +453,7 @@ async fn merges_and_a_save_of_the_same_post_all_succeed(pool: PgPool) {
             vec![reference("edition", &last)]
         };
 
-        let (_, _, _, (status, saved)) = tokio::join!(
+        let ((), (), (), (status, saved)) = tokio::join!(
             b.merge("series", &series[0], &series[1]),
             b.merge("series", &series[2], &series[3]),
             b.merge("authors", &authors[0], &authors[1]),
