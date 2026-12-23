@@ -5189,6 +5189,7 @@
           "timeout",
           "unavailable",
           "conflict",
+          "already_decided",
           "rate_limited",
           "upstream",
           "internal"
