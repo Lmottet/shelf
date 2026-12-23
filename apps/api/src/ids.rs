@@ -48,6 +48,8 @@ id! {
     pub UserId,
     /// An Author.
     pub(crate) AuthorId,
+    /// A Blog Post.
+    pub(crate) BlogPostId,
     /// A Library.
     pub(crate) LibraryId,
     /// A Library Item.

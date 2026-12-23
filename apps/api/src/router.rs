@@ -22,7 +22,7 @@ use crate::{
     access::{self, Policies, Policy, Routes},
     auth,
     auth::Public,
-    authors, editions,
+    authors, blog, editions,
     error::ApiError,
     extract::Json,
     invitations, items, libraries, lookup, middleware,
@@ -170,6 +170,14 @@ pub(crate) fn routes() -> Routes {
     let admin = OpenApiRouter::new()
         .routes(routes!(authors::rename, authors::delete))
         .routes(routes!(authors::merge))
+        .routes(routes!(blog::admin::list, blog::admin::create))
+        .routes(routes!(
+            blog::admin::get,
+            blog::admin::update,
+            blog::admin::delete
+        ))
+        .routes(routes!(blog::lifecycle::publish))
+        .routes(routes!(blog::lifecycle::unpublish))
         .routes(routes!(series::delete))
         .routes(routes!(series::merge))
         .routes(routes!(editions::correct))

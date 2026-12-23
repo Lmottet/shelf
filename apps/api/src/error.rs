@@ -47,6 +47,12 @@ pub enum ProblemCode {
     AlreadyDecided,
     /// An Edition still lists the Author.
     AuthorListed,
+    /// The slug of a published Blog Post no longer changes.
+    SlugFrozen,
+    /// A Blog Post with a blank body cannot be published.
+    PostBodyBlank,
+    /// The Blog Post's author has no display name to sign it with.
+    AuthorUnnamed,
     RateLimited,
     Upstream,
     Internal,
@@ -84,6 +90,12 @@ pub enum ApiError {
     AlreadyDecided(String),
     #[error("an Edition still lists the Author")]
     AuthorListed,
+    /// A 422 that clients tell apart from a field that does not fit.
+    #[error("refused: {detail}")]
+    Refused {
+        code: ProblemCode,
+        detail: &'static str,
+    },
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
     /// No database connection became free in time: worth retrying.
@@ -239,6 +251,9 @@ impl IntoResponse for ApiError {
                 "Conflict",
                 "An Edition still lists this Author.",
             ),
+            ApiError::Refused { code, detail } => {
+                problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
+            }
             ApiError::RateLimited { retry_after_secs } => {
                 let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);
                 res.headers_mut()

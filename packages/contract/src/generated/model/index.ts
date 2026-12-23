@@ -7,9 +7,12 @@
 
 export * from './acceptSuggestion';
 export * from './addItem';
+export * from './adminBlogPost';
 export * from './authorInput';
 export * from './authorPage';
 export * from './authorRef';
+export * from './blogPostChanges';
+export * from './blogPostStatus';
 export * from './candidateView';
 export * from './confirmRequest';
 export * from './correctEdition';
@@ -21,6 +24,7 @@ export * from './getSeriesParams';
 export * from './health';
 export * from './invitation';
 export * from './invitationStatus';
+export * from './language';
 export * from './library';
 export * from './libraryItemView';
 export * from './libraryView';
@@ -31,6 +35,7 @@ export * from './mergeAuthor';
 export * from './mergeSeries';
 export * from './mobileSession';
 export * from './mobileSignIn';
+export * from './newBlogPost';
 export * from './newInvitation';
 export * from './newReading';
 export * from './newSuggestion';

@@ -1,0 +1,155 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.status AS \"status: BlogPostStatus\", p.slug, p.title, p.excerpt,\n                  p.list_excerpt, p.body, p.language AS \"language: Language\", p.rating,\n                  u.display_name::text AS author_name, p.published_at, p.edited_at\n           FROM blog_posts p JOIN users u ON u.id = p.author_id\n           WHERE $1::uuid IS NULL OR p.id = $1\n           ORDER BY p.edited_at DESC, p.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status: BlogPostStatus",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "excerpt",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "excerpt"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "list_excerpt",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "list_excerpt"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "language: Language",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "rating",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "rating"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "author_name",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "published_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "published_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "edited_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "edited_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "20c9d852aa44738d7a8f932442b00515e935b9e9b9e950750fefd6845c355de3"
+}

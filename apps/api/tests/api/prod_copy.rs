@@ -18,6 +18,11 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("library_items", "notes"),
     ("tag_suggestions", "name"),
     ("tag_suggestions", "note"),
+    ("blog_posts", "title"),
+    ("blog_posts", "slug"),
+    ("blog_posts", "excerpt"),
+    ("blog_posts", "list_excerpt"),
+    ("blog_posts", "body"),
 ];
 
 /// Kept as it is in production, with why that is safe.
@@ -57,6 +62,8 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     ("tags", "color", "a colour code"),
     ("tag_suggestions", "status", "fixed values"),
+    ("blog_posts", "status", "fixed values"),
+    ("blog_posts", "language", "fixed values"),
     ("_sqlx_migrations", "description", "migration file names"),
 ];
 
@@ -138,7 +145,13 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
          VALUES ('00000000-0000-7000-8000-000000000006',
                  '00000000-0000-7000-8000-000000000002', 'REAL tag', 'REAL why', now()),
                 ('00000000-0000-7000-8000-000000000007',
-                 '00000000-0000-7000-8000-000000000001', 'Kept tag', 'Kept why', now());",
+                 '00000000-0000-7000-8000-000000000001', 'Kept tag', 'Kept why', now());
+         INSERT INTO blog_posts
+           (id, author_id, status, title, slug, excerpt, list_excerpt, body, language,
+            edited_at, created_at)
+         VALUES ('00000000-0000-7000-8000-000000000008',
+                 '00000000-0000-7000-8000-000000000002', 'draft', 'REAL title', 'real-slug',
+                 'REAL excerpt', 'REAL excerpt', 'REAL body', 'fr', now(), now());",
     )
     .execute(&pool)
     .await
@@ -179,7 +192,7 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
 }
 
 async fn count_real(pool: &PgPool, table: &str, column: &str) -> i64 {
-    let sql = format!("SELECT count(*) FROM {table} WHERE {column}::text LIKE '%REAL%'");
+    let sql = format!("SELECT count(*) FROM {table} WHERE {column}::text ILIKE '%REAL%'");
     sqlx::query_scalar(AssertSqlSafe(sql))
         .fetch_one(pool)
         .await

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE blog_posts\n             SET title = $2, slug = $3, excerpt = $4, list_excerpt = $5, body = $6,\n                 language = $7, rating = $8, edited_at = $9\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int2",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "21b61056c8be69960f1fa00f380422512f9f2fe7052dfde7e39234b7298a336d"
+}
