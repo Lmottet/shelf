@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Language } from './language';
+import type { PosterChoice } from './posterChoice';
 
 /**
  * An absent field stays as it is; `null` clears an optional one.
@@ -21,6 +22,7 @@ export interface BlogPostChanges {
      */
   excerpt?: string | null;
   language?: Language | null;
+  poster?: PosterChoice | null;
   /**
      * 1 to 5.
      * @nullable

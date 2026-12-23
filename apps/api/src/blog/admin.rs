@@ -6,7 +6,9 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::{
-    BlogPostStatus, Language, excerpt, slug,
+    BlogPostStatus, Language, excerpt,
+    images::{self, PosterChoice},
+    slug,
     view::{self, AdminBlogPost},
 };
 use crate::{
@@ -17,6 +19,7 @@ use crate::{
     state::AppState,
     text,
 };
+use uuid::Uuid;
 
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_EXCERPT_CHARS: usize = 300;
@@ -150,7 +153,7 @@ pub(crate) async fn create(
             return Err(ApiError::Conflict(SLUG_TAKEN.into()));
         }
     }
-    Ok((StatusCode::CREATED, Json(view::one(&state.db, id).await?)))
+    Ok((StatusCode::CREATED, Json(view::one(&state, id).await?)))
 }
 
 /// Every Blog Post.
@@ -167,7 +170,7 @@ pub(crate) async fn list(
     _admin: AdminUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<AdminBlogPost>>, ApiError> {
-    Ok(Json(view::all(&state.db).await?))
+    Ok(Json(view::all(&state).await?))
 }
 
 /// One Blog Post.
@@ -189,7 +192,7 @@ pub(crate) async fn get(
     State(state): State<AppState>,
     Path(id): Path<BlogPostId>,
 ) -> Result<Json<AdminBlogPost>, ApiError> {
-    Ok(Json(view::one(&state.db, id).await?))
+    Ok(Json(view::one(&state, id).await?))
 }
 
 /// An absent field stays as it is; `null` clears an optional one.
@@ -219,6 +222,9 @@ pub(crate) struct BlogPostChanges {
     #[serde(default)]
     #[schema(value_type = Option<i16>)]
     rating: Patch<i16>,
+    #[serde(default)]
+    #[schema(value_type = Option<PosterChoice>)]
+    poster: Patch<PosterChoice>,
 }
 
 /// What an Admin can change of a Post.
@@ -230,6 +236,8 @@ struct Content {
     body: String,
     language: Language,
     rating: Option<i16>,
+    /// The image and its alt text.
+    poster: Option<(Uuid, String)>,
 }
 
 impl BlogPostChanges {
@@ -250,6 +258,11 @@ impl BlogPostChanges {
                 .required("language")?
                 .unwrap_or(current.language),
             rating: rating(self.rating.or(current.rating))?,
+            poster: match self.poster {
+                Patch::Keep => current.poster,
+                Patch::Clear => None,
+                Patch::Set(choice) => Some(choice.checked()?),
+            },
         })
     }
 }
@@ -268,7 +281,7 @@ impl BlogPostChanges {
         (status = 200, description = "The Post as it now is", body = AdminBlogPost),
         (status = 404, description = "No such Post", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Another Post has this slug", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A field does not fit its limits, or the slug is frozen (`slug_frozen`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A field does not fit its limits, the slug is frozen (`slug_frozen`), or the Poster is not a confirmed image of this Post (`poster_image`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update(
@@ -280,7 +293,7 @@ pub(crate) async fn update(
     let mut tx = state.db.begin().await?;
     let row = sqlx::query!(
         r#"SELECT title, slug, excerpt, body, language AS "language: Language", rating,
-                  published_at
+                  published_at, poster_image_id, poster_alt
            FROM blog_posts WHERE id = $1 FOR UPDATE"#,
         id.get(),
     )
@@ -294,8 +307,14 @@ pub(crate) async fn update(
         body: row.body,
         language: row.language,
         rating: row.rating,
+        poster: row.poster_image_id.zip(row.poster_alt),
     };
+    // Only a Poster this request names is checked: other edits need none.
+    let chosen = changes.poster.as_value().map(|c| c.image_id);
     let next = changes.apply(current.clone())?;
+    if let Some(image) = chosen {
+        images::require_confirmed(&mut tx, id, image).await?;
+    }
     if row.published_at.is_some() && next.slug != current.slug {
         return Err(ApiError::Refused {
             code: ProblemCode::SlugFrozen,
@@ -307,7 +326,8 @@ pub(crate) async fn update(
         sqlx::query!(
             "UPDATE blog_posts
              SET title = $2, slug = $3, excerpt = $4, list_excerpt = $5, body = $6,
-                 language = $7, rating = $8, edited_at = $9
+                 language = $7, rating = $8, edited_at = $9, poster_image_id = $10,
+                 poster_alt = $11
              WHERE id = $1",
             id.get(),
             next.title,
@@ -318,6 +338,8 @@ pub(crate) async fn update(
             next.language as Language,
             next.rating,
             state.clock.now(),
+            next.poster.as_ref().map(|p| p.0),
+            next.poster.as_ref().map(|p| p.1.as_str()),
         )
         .execute(&mut *tx)
         .await
@@ -325,7 +347,7 @@ pub(crate) async fn update(
     }
     // Before the view asks the pool for another connection.
     tx.commit().await?;
-    Ok(Json(view::one(&state.db, id).await?))
+    Ok(Json(view::one(&state, id).await?))
 }
 
 /// Delete a Blog Post.

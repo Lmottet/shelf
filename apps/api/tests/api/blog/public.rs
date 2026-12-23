@@ -38,6 +38,7 @@ async fn anyone_reads_a_published_post(pool: PgPool) {
         "published_at": post["published_at"],
         "updated_at": null,
         "rating": 4,
+        "poster": null,
     });
 
     let (status, page) = b.call("GET", PUBLIC, None, None).await;

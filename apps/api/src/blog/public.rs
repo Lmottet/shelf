@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use super::{
     BlogPostStatus, Language,
+    images::{self, Poster},
     references::{self, BlogReference},
     slug, view,
 };
@@ -23,6 +24,7 @@ use crate::{
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Path, Query},
     state::AppState,
+    storage::Storage,
 };
 
 const PAGE_SIZE: usize = 20;
@@ -52,6 +54,8 @@ pub(crate) struct BlogPostSummary {
     updated_at: Option<OffsetDateTime>,
     /// The Post's own verdict, 1 to 5.
     rating: Option<i16>,
+    /// The headline image, if the Post has one.
+    poster: Option<Poster>,
 }
 
 /// A published Blog Post in full.
@@ -85,11 +89,15 @@ struct Row {
     edited_at: OffsetDateTime,
     rating: Option<i16>,
     body: Option<String>,
+    poster_key: Option<String>,
+    poster_alt: Option<String>,
 }
 
-impl From<Row> for BlogPostSummary {
-    fn from(r: Row) -> Self {
-        Self {
+impl Row {
+    fn summary(self, storage: Option<&Storage>) -> BlogPostSummary {
+        let r = self;
+        BlogPostSummary {
+            poster: images::poster(storage, r.poster_key, r.poster_alt),
             title: r.title,
             slug: r.slug,
             excerpt: r.list_excerpt,
@@ -145,8 +153,10 @@ async fn load(db: &PgPool, which: Selection<'_>, limit: usize) -> Result<Vec<Row
         r#"SELECT p.id, p.title, p.slug, p.list_excerpt, p.language AS "language: Language",
                   u.display_name::text AS "author_name!", p.published_at AS "published_at!",
                   p.edited_at, p.rating,
-                  CASE WHEN $2::text IS NOT NULL THEN p.body END AS body
+                  CASE WHEN $2::text IS NOT NULL THEN p.body END AS body,
+                  i.object_key AS "poster_key?", p.poster_alt
            FROM blog_posts p JOIN users u ON u.id = p.author_id
+           LEFT JOIN blog_images i ON i.id = p.poster_image_id
            WHERE p.status = $1
              AND ($2::text IS NULL OR p.slug = $2)
              AND ($3::text IS NULL OR p.language = $3)
@@ -230,7 +240,10 @@ pub(crate) async fn list(
         .encode()
     });
     let page = BlogPostPage {
-        posts: rows.into_iter().map(BlogPostSummary::from).collect(),
+        posts: rows
+            .into_iter()
+            .map(|r| r.summary(state.storage.as_deref()))
+            .collect(),
         next_cursor,
     };
     Ok((CACHE, Json(page)))
@@ -276,7 +289,7 @@ pub(crate) async fn get(
         .remove(&row.id)
         .unwrap_or_default();
     let post = PublicBlogPost {
-        summary: row.into(),
+        summary: row.summary(state.storage.as_deref()),
         body,
         references,
     };

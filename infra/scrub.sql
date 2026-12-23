@@ -43,7 +43,9 @@ SET title        = 'redacted',
     slug         = 'redacted-' || replace(id::text, '-', ''),
     excerpt      = NULL,
     list_excerpt = 'redacted',
-    body         = 'redacted'
+    body         = 'redacted',
+    -- A Poster keeps an alt text, as its CHECK asks.
+    poster_alt   = CASE WHEN poster_image_id IS NOT NULL THEN 'redacted' END
 WHERE author_id NOT IN (SELECT id FROM keep);
 
 -- Prove it: fail (and roll back) if anything real is left.
@@ -69,7 +71,7 @@ BEGIN
 
     SELECT count(*) INTO n FROM blog_posts
     WHERE (title <> 'redacted' OR slug NOT LIKE 'redacted-%' OR excerpt IS NOT NULL
-           OR list_excerpt <> 'redacted' OR body <> 'redacted')
+           OR list_excerpt <> 'redacted' OR body <> 'redacted' OR poster_alt <> 'redacted')
       AND author_id NOT IN (SELECT id FROM keep);
     IF n > 0 THEN RAISE EXCEPTION '% Blog Posts of non-kept Users keep their words', n; END IF;
 

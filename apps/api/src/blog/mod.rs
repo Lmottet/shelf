@@ -2,10 +2,11 @@
 //! [`admin`] writes them, [`lifecycle`] publishes them, [`references`] points
 //! them at the catalogue, [`view`] is the one
 //! place an Admin's view of a Post is built, and [`public`] the one place what
-//! anyone reads is.
+//! anyone reads is. [`images`] holds a Post's images and its Poster.
 
 pub(crate) mod admin;
 mod excerpt;
+pub(crate) mod images;
 pub(crate) mod lifecycle;
 pub(crate) mod public;
 pub(crate) mod references;

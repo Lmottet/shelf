@@ -55,6 +55,20 @@ pub enum ProblemCode {
     AuthorUnnamed,
     /// A Reference of a Blog Post names nothing in the shared catalogue.
     ReferenceNotFound,
+    /// An image must be a PNG, a JPEG or a WebP.
+    ImageType,
+    /// An image is larger than what is taken, or empty.
+    ImageSize,
+    /// Nothing was uploaded for the image.
+    ImageMissing,
+    /// What was uploaded is not of the announced type and size.
+    ImageMismatch,
+    /// The Poster is not a confirmed image of the Blog Post.
+    PosterImage,
+    /// The server has no image storage.
+    ImageStorageUnavailable,
+    /// Image storage did not do what was asked.
+    ImageStorageFailed,
     RateLimited,
     Upstream,
     Internal,
@@ -98,6 +112,11 @@ pub enum ApiError {
         code: ProblemCode,
         detail: &'static str,
     },
+    #[error("no image storage is configured")]
+    StorageUnavailable,
+    /// The cause is logged, never sent.
+    #[error("image storage failure: {0}")]
+    StorageFailed(String),
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
     /// No database connection became free in time: worth retrying.
@@ -255,6 +274,21 @@ impl IntoResponse for ApiError {
             ),
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
+            }
+            ApiError::StorageUnavailable => problem_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                ProblemCode::ImageStorageUnavailable,
+                "Service Unavailable",
+                "Image storage is not configured.",
+            ),
+            ApiError::StorageFailed(_) => {
+                tracing::error!(error = %self, "image storage failure");
+                problem_response(
+                    StatusCode::BAD_GATEWAY,
+                    ProblemCode::ImageStorageFailed,
+                    "Bad Gateway",
+                    "Image storage failed.",
+                )
             }
             ApiError::RateLimited { retry_after_secs } => {
                 let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);

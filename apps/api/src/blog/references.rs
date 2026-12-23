@@ -297,5 +297,5 @@ pub(crate) async fn set(
     }
     // Before the view asks the pool for another connection.
     tx.commit().await?;
-    Ok(Json(view::one(&state.db, id).await?))
+    Ok(Json(view::one(&state, id).await?))
 }

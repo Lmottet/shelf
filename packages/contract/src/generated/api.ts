@@ -10,10 +10,12 @@ import type {
   AdminBlogPost,
   AuthorPage,
   AuthorRef,
+  BlogImageUpload,
   BlogPostChanges,
   BlogPostPage,
   BlogReferenceInput,
   ConfirmRequest,
+  ConfirmedBlogImage,
   CorrectEdition,
   CreateManualEdition,
   Edition,
@@ -31,6 +33,7 @@ import type {
   MergeSeries,
   MobileSession,
   MobileSignIn,
+  NewBlogImage,
   NewBlogPost,
   NewInvitation,
   NewReading,
@@ -472,6 +475,182 @@ export const updateBlogPost = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', blogPostChanges, options?.headers)
+  }
+);}
+
+
+
+export type signBlogImageUploadResponse201 = {
+  data: BlogImageUpload
+  status: 201
+}
+
+export type signBlogImageUploadResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type signBlogImageUploadResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type signBlogImageUploadResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type signBlogImageUploadResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type signBlogImageUploadResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type signBlogImageUploadResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type signBlogImageUploadResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type signBlogImageUploadResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type signBlogImageUploadResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type signBlogImageUploadResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type signBlogImageUploadResponseSuccess = (signBlogImageUploadResponse201) & {
+  headers: Headers;
+};
+export type signBlogImageUploadResponseError = (signBlogImageUploadResponse400 | signBlogImageUploadResponse401 | signBlogImageUploadResponse403 | signBlogImageUploadResponse404 | signBlogImageUploadResponse413 | signBlogImageUploadResponse415 | signBlogImageUploadResponse422 | signBlogImageUploadResponse429 | signBlogImageUploadResponse500 | signBlogImageUploadResponse503) & {
+  headers: Headers;
+};
+
+export type signBlogImageUploadResponse = (signBlogImageUploadResponseSuccess | signBlogImageUploadResponseError)
+
+export const getSignBlogImageUploadUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}/images`
+}
+
+/**
+ * Answers a URL the browser uploads the file to, straight to storage. The
+ * image counts once it is confirmed.
+ * @summary Start an image upload.
+ */
+export const signBlogImageUpload = async (id: string,
+    newBlogImage: NewBlogImage, options?: Parameters<typeof kyFetch>[1]): Promise<signBlogImageUploadResponse> => {
+
+  return kyFetch<signBlogImageUploadResponse>(getSignBlogImageUploadUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newBlogImage, options?.headers)
+  }
+);}
+
+
+
+export type confirmBlogImageResponse200 = {
+  data: ConfirmedBlogImage
+  status: 200
+}
+
+export type confirmBlogImageResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type confirmBlogImageResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type confirmBlogImageResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type confirmBlogImageResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type confirmBlogImageResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type confirmBlogImageResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type confirmBlogImageResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type confirmBlogImageResponse502 = {
+  data: Problem
+  status: 502
+}
+
+export type confirmBlogImageResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type confirmBlogImageResponseSuccess = (confirmBlogImageResponse200) & {
+  headers: Headers;
+};
+export type confirmBlogImageResponseError = (confirmBlogImageResponse400 | confirmBlogImageResponse401 | confirmBlogImageResponse403 | confirmBlogImageResponse404 | confirmBlogImageResponse422 | confirmBlogImageResponse429 | confirmBlogImageResponse500 | confirmBlogImageResponse502 | confirmBlogImageResponse503) & {
+  headers: Headers;
+};
+
+export type confirmBlogImageResponse = (confirmBlogImageResponseSuccess | confirmBlogImageResponseError)
+
+export const getConfirmBlogImageUrl = (id: string,
+    imageId: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}/images/${imageId}/confirm`
+}
+
+/**
+ * Checks that storage holds what was announced. An object of another type or
+ * size is removed, and its upload with it.
+ * @summary Confirm an image upload.
+ */
+export const confirmBlogImage = async (id: string,
+    imageId: string, options?: Parameters<typeof kyFetch>[1]): Promise<confirmBlogImageResponse> => {
+
+  return kyFetch<confirmBlogImageResponse>(getConfirmBlogImageUrl(id,imageId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

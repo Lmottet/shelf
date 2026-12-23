@@ -25,6 +25,7 @@ pub mod router;
 pub(crate) mod series;
 pub mod shutdown;
 pub mod state;
+pub(crate) mod storage;
 pub(crate) mod tags;
 pub(crate) mod text;
 pub(crate) mod typeahead;
