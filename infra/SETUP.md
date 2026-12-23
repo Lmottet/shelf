@@ -65,7 +65,7 @@ Set by hand, not by code (ADR 0009). Compare with this list to spot drift:
 
 - Retire any pre-existing free web service first (only one fits the free hours budget).
 - Setting up from scratch only: the Blueprint needs `:latest` before any release can create it. Let one `Deploy` build the image (its release fails while the hook secret is missing), then, logged in to ghcr.io with a token that can write packages, run `docker buildx imagetools create --tag ghcr.io/<owner>/shelf-api:latest ghcr.io/<owner>/shelf-api:sha-<commit>`.
-- New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names).
+- New > Blueprint > this repo; it reads `render.yaml`. Every `sync: false` variable is left empty by the Blueprint: fill them in the dashboard (see `.env.example` for names), except the five R2 ones, which stay empty until `img.` exists (see "Cloudflare R2").
 - Copy the service's Deploy Hook into the `RENDER_DEPLOY_HOOK` secret of the `production` Environment.
 
 ### Google Cloud (sign-in and Books)
@@ -104,8 +104,49 @@ Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in
 
 If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new SHA-1 to this client.
 
+### Cloudflare R2 (Blog images)
+
+Blog Post images are the one thing Shelf hosts (ADR 0005). Dashboard labels below follow Cloudflare's docs as of 2026-12-23. Until these steps are done the image endpoints answer 503 and everything else works.
+
+Use **two buckets**: `shelf-blog` for production and `shelf-blog-dev` for local work, each with its own token. Do not point a local API at the production bucket: with a production copy (`infra/pull-prod.sh`) it has the real Post ids, so saving or deleting a Post locally would delete production images.
+
+1. **R2 subscription:** R2 needs one on the Cloudflare account, added through a checkout in the dashboard (usage has a free tier).
+2. **Buckets:** **R2 object storage** > **Create bucket**, once for each. Pick no **jurisdiction**: it cannot be changed afterwards, and a jurisdiction bucket answers only on its own endpoint (e.g. `<account-id>.eu.r2.cloudflarestorage.com`). A location hint (Western Europe, near Render in Frankfurt) is fine.
+3. **Token**, once per bucket: **R2 object storage** > **Account Details** > **Manage** next to **API Tokens** > **Create Account API token** (it keeps working if the person who made it leaves the account). Permission **Object Read & Write**, scoped to that one bucket; no Admin permission. Copy the **Access Key ID** and **Secret Access Key** now: the secret is not shown again. The page also shows the S3 endpoint.
+4. **CORS**, for the browser's direct upload: bucket > **Settings** > **CORS Policy** > **Add CORS policy** > **JSON** tab, then **Save**. A change can take up to 30 seconds.
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://app.<your-domain>"],
+       "AllowedMethods": ["PUT"],
+       "AllowedHeaders": ["Content-Type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+   The origin is exactly the API's `WEB_ORIGIN` (scheme, host and port, no path or trailing slash): change both together. On `shelf-blog-dev` it is `http://localhost:5173`. `Content-Length` needs no entry, because the browser sets it itself. If the upload endpoint returns other headers to send, add them to `AllowedHeaders`.
+
+5. **`r2.dev` URL (local and dev only):** `shelf-blog-dev` > **Settings** > **Public Development URL** > **Enable**, type `allow`, **Allow**. The URL shown is the local `IMAGE_PUBLIC_BASE_URL`. It is rate-limited and uncached.
+6. **`img.<your-domain>` (in production `img.hexbound.page`, with `https://app.hexbound.page` as the CORS origin above):** `shelf-blog` > **Settings** > **Custom Domains** > **Add**, enter `img.<your-domain>`, **Continue**, **Connect Domain**. The domain must be a zone in the same Cloudflare account as the bucket. Do not CNAME to an `r2.dev` address instead. Stored Post bodies hold no URLs, so changing `IMAGE_PUBLIC_BASE_URL` later needs no data change.
+7. **Variables.** Set all five together or none: a partial set is a startup error, so save them in one go. The Blueprint does not add `sync: false` variables to a service that already exists: add them by hand under Render > Environment. Locally they go in `.env`, with the `-dev` bucket's values.
+
+   | Variable                | Production value                                                                     |
+   | ----------------------- | ------------------------------------------------------------------------------------ |
+   | `R2_ENDPOINT`           | `https://<account-id>.r2.cloudflarestorage.com`, without the bucket name             |
+   | `R2_BUCKET`             | `shelf-blog`                                                                         |
+   | `R2_ACCESS_KEY_ID`      | From the production token                                                            |
+   | `R2_SECRET_ACCESS_KEY`  | From the production token                                                            |
+   | `IMAGE_PUBLIC_BASE_URL` | `https://img.<your-domain>`, the custom domain (never the upload endpoint or r2.dev) |
+
+   ADR 0005 keeps `r2.dev` out of production, so until `img.` exists leave **all five** unset on Render.
+
+**Backups do not cover R2** (nothing in `infra/BACKUPS.md` copies it). Losing the bucket means an Admin uploads the images again.
+
 ### Domain and uptime
 
+- `img.<your-domain>`: connected from R2, not by a CNAME (see "Cloudflare R2").
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
 - Then move the mobile app to it: `EXPO_PUBLIC_API_URL` in the production profile of `apps/mobile/eas.json`, shipped as an over-the-air update (`apps/mobile/README.md`, "Releases"). Keep the `onrender.com` address working until installed apps have taken the update.
 - Uptime ping on `https://api.<your-domain>/healthz` every 5 minutes (keeps the free instance warm).
@@ -152,6 +193,40 @@ Results go here, with the date:
 | Rollback after #25     | Ran **Rollback** to `40e0fc8` while `eba92ec` was live, then rolled forward the same way. Both green (55 s and 81 s), `/healthz` reported each SHA, and `:latest` had the digest of that image after each. A SHA that is not on `main`, and a commit on `main` with no image, were both refused in the check job with the release skipped.                                                                                                                                                                                                                                                                                                                 | 2026-12-22 |
 | Failing migration      | Not run: it needs a deliberately broken migration deployed to production.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | not done   |
 | Web sign-in end to end | Not run: the web app is not deployed yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | not done   |
+
+### R2 checks (not yet run)
+
+None of these has been verified: they need a real bucket. Run them on `shelf-blog-dev`, tick each one and record it in the table with its date.
+
+- [ ] A presigned `PUT` with signed `Content-Type` and `Content-Length` is accepted.
+- [ ] The same URL refuses another `Content-Type`.
+- [ ] The same URL refuses a body of another size. Cloudflare's presigned-URL docs describe the `Content-Type` check but say nothing about `Content-Length`.
+- [ ] The API's signer works against R2 with region `auto`.
+- [ ] A browser on the web origin can `PUT` to a presigned URL with no CORS error (once the upload ticket ships; repeat on `shelf-blog` in production).
+- [ ] The scoped token can HEAD, LIST and DELETE (the permission's description names read, write and list, not delete).
+- [ ] A real ListObjectsV2 response is saved, with its capture date and how `LastModified` is written, and replaces the hand-written fixture in the API tests.
+
+| Check                            | Result  | Date     |
+| -------------------------------- | ------- | -------- |
+| Signed `PUT` accepted            | Not run | not done |
+| Wrong type refused               | Not run | not done |
+| Wrong size refused               | Not run | not done |
+| Region `auto`                    | Not run | not done |
+| Browser `PUT` (CORS)             | Not run | not done |
+| Token: HEAD, LIST, DELETE        | Not run | not done |
+| ListObjectsV2 and `LastModified` | Not run | not done |
+
+For the last two, in a Bash shell holding the dev bucket's `R2_*` variables, with any small `check.png` (these commands have not been run against R2):
+
+```sh
+r2() { curl -sS --aws-sigv4 "aws:amz:auto:s3" --user "$R2_ACCESS_KEY_ID:$R2_SECRET_ACCESS_KEY" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" "$@"; }
+r2 -i -H "Content-Type: image/png" -T check.png "$R2_ENDPOINT/$R2_BUCKET/blog/check/check.png"
+r2 -I "$R2_ENDPOINT/$R2_BUCKET/blog/check/check.png"
+r2 "$R2_ENDPOINT/$R2_BUCKET?list-type=2&prefix=blog%2F" # save this XML
+r2 -i -X DELETE "$R2_ENDPOINT/$R2_BUCKET/blog/check/check.png"
+```
+
+Read the XML before committing it: this repo is public, so replace anything that identifies the account.
 
 ## Google mobile sign-in (spike outcome, #10)
 
