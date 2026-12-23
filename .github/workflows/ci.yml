@@ -337,6 +337,35 @@ jobs:
           done
           exit 1
 
+  # Unused dependencies, typos and TOML layout. Never path-filtered: typos reads every file.
+  hygiene:
+    name: Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # renovate: datasource=crate depName=cargo-machete versioning=semver
+      MACHETE_VERSION: 0.10.1
+      # renovate: datasource=crate depName=typos-cli versioning=semver
+      TYPOS_VERSION: 1.53.0
+      # renovate: datasource=crate depName=taplo-cli versioning=semver
+      TAPLO_VERSION: 0.10.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-machete@${{ env.MACHETE_VERSION }},typos@${{ env.TYPOS_VERSION }},taplo@${{ env.TAPLO_VERSION }}
+      - name: Unused dependencies
+        run: cargo machete
+      # Exceptions: .typos.toml.
+      - name: Typos
+        if: ${{ !cancelled() }}
+        run: typos
+      - name: TOML formatting
+        if: ${{ !cancelled() }}
+        run: git ls-files -z '*.toml' | xargs -0 taplo fmt --check --diff
+
   supply-chain:
     name: Supply chain
     runs-on: ubuntu-latest
@@ -506,7 +535,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, format, workflow-lint, rust, contract, shared, web, mobile, supply-chain, migrations, previous-release, docker]
+    needs: [changes, format, workflow-lint, rust, contract, shared, web, mobile, supply-chain, hygiene, migrations, previous-release, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
