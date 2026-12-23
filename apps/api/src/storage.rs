@@ -6,9 +6,9 @@ use std::{fmt, time::Duration};
 
 use jiff::Timestamp;
 use reqwest::{Method, StatusCode, header};
-use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
+use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle, actions::ListObjectsV2};
 use secrecy::ExposeSecret;
-use time::OffsetDateTime;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use url::Url;
 
 use crate::{config::ImageStorageConfig, error::ApiError};
@@ -38,6 +38,13 @@ pub(crate) struct Object {
     /// Empty when it has none.
     pub content_type: String,
     pub bytes: u64,
+}
+
+/// One object of a listing.
+pub(crate) struct Listed {
+    pub key: String,
+    /// `None` when storage wrote it in a way not understood.
+    pub last_modified: Option<OffsetDateTime>,
 }
 
 /// The cause is logged, never sent; it holds no signed URL.
@@ -145,6 +152,50 @@ impl Storage {
             return Ok(());
         }
         Err(failed("DELETE", res.status()))
+    }
+
+    /// Every object whose key starts with `prefix`, over as many pages as storage
+    /// answers.
+    pub(crate) async fn list(
+        &self,
+        prefix: &str,
+        at: OffsetDateTime,
+    ) -> Result<Vec<Listed>, ApiError> {
+        let mut objects = Vec::new();
+        let mut token: Option<String> = None;
+        loop {
+            let mut list = self.bucket.list_objects_v2(Some(&self.credentials));
+            list.with_prefix(prefix);
+            if let Some(token) = token {
+                list.with_continuation_token(token);
+            }
+            let url = list.sign_with_time(OWN_CALL_TTL, &timestamp(at)?);
+            let res = self.send(Method::GET, url, "LIST").await?;
+            if !res.status().is_success() {
+                return Err(failed("LIST", res.status()));
+            }
+            let xml = res
+                .text()
+                .await
+                .map_err(|e| failed("LIST", e.without_url()))?;
+            let page = ListObjectsV2::parse_response(&xml).map_err(|e| failed("LIST", e))?;
+            // Callers delete what is listed: nothing outside what was asked.
+            objects.extend(
+                page.contents
+                    .into_iter()
+                    .filter(|o| o.key.starts_with(prefix))
+                    .map(|o| Listed {
+                        last_modified: o
+                            .last_modified
+                            .and_then(|at| OffsetDateTime::parse(&at, &Rfc3339).ok()),
+                        key: o.key,
+                    }),
+            );
+            token = page.next_continuation_token;
+            if token.is_none() {
+                return Ok(objects);
+            }
+        }
     }
 
     async fn send(

@@ -5,6 +5,11 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 /// The longest a derived excerpt is, its ellipsis included.
 const MAX_CHARS: usize = 200;
 
+/// The Markdown a body is written in, beyond `CommonMark`.
+pub(super) const OPTIONS: Options = Options::ENABLE_TABLES
+    .union(Options::ENABLE_STRIKETHROUGH)
+    .union(Options::ENABLE_TASKLISTS);
+
 /// The body without its Markdown, on one line, cut at a word boundary.
 pub(super) fn from_body(body: &str) -> String {
     cut(&plain_text(body))
@@ -12,11 +17,9 @@ pub(super) fn from_body(body: &str) -> String {
 
 /// Raw HTML and images, alt text and all, are left out.
 fn plain_text(body: &str) -> String {
-    let options =
-        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     let mut text = String::new();
     let mut in_image = 0_u32;
-    for event in Parser::new_ext(body, options) {
+    for event in Parser::new_ext(body, OPTIONS) {
         match event {
             Event::Start(Tag::Image { .. }) => in_image += 1,
             Event::End(TagEnd::Image) => in_image -= 1,

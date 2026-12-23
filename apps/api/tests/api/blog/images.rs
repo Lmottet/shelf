@@ -14,7 +14,7 @@ use super::*;
 const PUBLIC_BASE: &str = "https://img.example.test/";
 
 impl Blog {
-    async fn sign(&self, post: &Value, content_type: &str, bytes: i64) -> (u16, Value) {
+    pub(super) async fn sign(&self, post: &Value, content_type: &str, bytes: i64) -> (u16, Value) {
         let path = format!("{}/images", path_of(post));
         let body = json!({ "content_type": content_type, "bytes": bytes });
         self.call("POST", &path, Some(&self.u.admin), Some(body))
@@ -22,25 +22,26 @@ impl Blog {
     }
 
     /// The id of a signed, not yet confirmed, PNG of `bytes` bytes.
-    async fn signed(&self, post: &Value, bytes: i64) -> String {
+    pub(super) async fn signed(&self, post: &Value, bytes: i64) -> String {
         let (status, upload) = self.sign(post, "image/png", bytes).await;
         assert_eq!(status, 201, "{upload}");
         upload["image_id"].as_str().unwrap().to_string()
     }
 
-    async fn confirm(&self, post: &Value, image: &str) -> (u16, Value) {
+    pub(super) async fn confirm(&self, post: &Value, image: &str) -> (u16, Value) {
         let path = format!("{}/images/{image}/confirm", path_of(post));
         self.call("POST", &path, Some(&self.u.admin), None).await
     }
 
     /// Storage answers every `HEAD` with this object, until the next call.
-    async fn storage_holds(&self, content_type: &str, bytes: usize) {
+    pub(super) async fn storage_holds(&self, content_type: &str, bytes: usize) {
         self.u.app.mock.reset().await;
+        self.storage_is_empty().await;
         let object = ResponseTemplate::new(200).set_body_raw(vec![0; bytes], content_type);
         self.storage_answers("HEAD", object).await;
     }
 
-    async fn storage_answers(&self, verb: &str, answer: ResponseTemplate) {
+    pub(super) async fn storage_answers(&self, verb: &str, answer: ResponseTemplate) {
         Mock::given(method(verb))
             .and(path_regex("^/r2/shelf-test/blog/"))
             .respond_with(answer)
@@ -48,7 +49,7 @@ impl Blog {
             .await;
     }
 
-    async fn confirmed(&self, post: &Value) -> String {
+    pub(super) async fn confirmed(&self, post: &Value) -> String {
         let image = self.signed(post, 7).await;
         self.storage_holds("image/png", 7).await;
         let (status, got) = self.confirm(post, &image).await;
@@ -62,7 +63,7 @@ impl Blog {
             .await
     }
 
-    async fn admin_view(&self, post: &Value) -> Value {
+    pub(super) async fn admin_view(&self, post: &Value) -> Value {
         let (status, got) = self
             .call("GET", &path_of(post), Some(&self.u.admin), None)
             .await;
@@ -81,12 +82,12 @@ impl Blog {
     }
 }
 
-fn url_of(post: &Value, image: &str) -> String {
+pub(super) fn url_of(post: &Value, image: &str) -> String {
     let post = post["id"].as_str().unwrap();
     format!("{PUBLIC_BASE}blog/{post}/{image}.png")
 }
 
-fn code_of(answer: &(u16, Value)) -> (u16, &str) {
+pub(super) fn code_of(answer: &(u16, Value)) -> (u16, &str) {
     (answer.0, answer.1["code"].as_str().unwrap_or_default())
 }
 

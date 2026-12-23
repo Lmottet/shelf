@@ -348,6 +348,11 @@ export type deleteBlogPostResponse500 = {
   status: 500
 }
 
+export type deleteBlogPostResponse502 = {
+  data: Problem
+  status: 502
+}
+
 export type deleteBlogPostResponse503 = {
   data: Problem
   status: 503
@@ -356,7 +361,7 @@ export type deleteBlogPostResponse503 = {
 export type deleteBlogPostResponseSuccess = (deleteBlogPostResponse204) & {
   headers: Headers;
 };
-export type deleteBlogPostResponseError = (deleteBlogPostResponse400 | deleteBlogPostResponse401 | deleteBlogPostResponse403 | deleteBlogPostResponse404 | deleteBlogPostResponse429 | deleteBlogPostResponse500 | deleteBlogPostResponse503) & {
+export type deleteBlogPostResponseError = (deleteBlogPostResponse400 | deleteBlogPostResponse401 | deleteBlogPostResponse403 | deleteBlogPostResponse404 | deleteBlogPostResponse429 | deleteBlogPostResponse500 | deleteBlogPostResponse502 | deleteBlogPostResponse503) & {
   headers: Headers;
 };
 
@@ -371,7 +376,7 @@ export const getDeleteBlogPostUrl = (id: string,) => {
 }
 
 /**
- * For good: there is no undoing it.
+ * For good, its images with it: there is no undoing it.
  * @summary Delete a Blog Post.
  */
 export const deleteBlogPost = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteBlogPostResponse> => {
@@ -465,7 +470,8 @@ export const getUpdateBlogPostUrl = (id: string,) => {
 }
 
 /**
- * Published or not: only what the body names changes.
+ * Published or not: only what the body names changes. Images the Post no
+ * longer uses are removed once an hour old.
  * @summary Edit a Blog Post.
  */
 export const updateBlogPost = async (id: string,

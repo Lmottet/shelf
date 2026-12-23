@@ -204,7 +204,7 @@ None of these has been verified: they need a real bucket. Run them on `shelf-blo
 - [ ] The API's signer works against R2 with region `auto`.
 - [ ] A browser on the web origin can `PUT` to a presigned URL with no CORS error (once the upload ticket ships; repeat on `shelf-blog` in production).
 - [ ] The scoped token can HEAD, LIST and DELETE (the permission's description names read, write and list, not delete).
-- [ ] A real ListObjectsV2 response is saved, with its capture date and how `LastModified` is written, and replaces the hand-written fixture in the API tests.
+- [ ] A real ListObjectsV2 response is saved, with its capture date and how `LastModified` is written, and replaces the hand-written `apps/api/tests/api/blog/list_objects_v2.xml`.
 
 | Check                            | Result  | Date     |
 | -------------------------------- | ------- | -------- |

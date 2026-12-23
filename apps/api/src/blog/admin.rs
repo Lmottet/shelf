@@ -241,7 +241,9 @@ struct Content {
 }
 
 impl BlogPostChanges {
-    fn apply(self, current: Content) -> Result<Content, ApiError> {
+    /// `stored` puts a body as typed in the form it is kept in, which is what
+    /// the limit is on.
+    fn apply(self, current: Content, stored: impl Fn(&str) -> String) -> Result<Content, ApiError> {
         Ok(Content {
             title: match self.title.required("title")? {
                 Some(t) => title(&t)?,
@@ -252,7 +254,9 @@ impl BlogPostChanges {
                 None => current.slug,
             },
             excerpt: typed_excerpt(self.excerpt.or(current.excerpt))?,
-            body: body(self.body.or(Some(current.body)).unwrap_or_default())?,
+            body: body(stored(
+                &self.body.or(Some(current.body)).unwrap_or_default(),
+            ))?,
             language: self
                 .language
                 .required("language")?
@@ -269,7 +273,8 @@ impl BlogPostChanges {
 
 /// Edit a Blog Post.
 ///
-/// Published or not: only what the body names changes.
+/// Published or not: only what the body names changes. Images the Post no
+/// longer uses are removed once an hour old.
 #[utoipa::path(
     patch,
     operation_id = "update_blog_post",
@@ -293,14 +298,14 @@ pub(crate) async fn update(
     let mut tx = state.db.begin().await?;
     let row = sqlx::query!(
         r#"SELECT title, slug, excerpt, body, language AS "language: Language", rating,
-                  published_at, poster_image_id, poster_alt
+                  published_at, edited_at, poster_image_id, poster_alt
            FROM blog_posts WHERE id = $1 FOR UPDATE"#,
         id.get(),
     )
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let current = Content {
+    let saved = Content {
         title: row.title,
         slug: row.slug,
         excerpt: row.excerpt,
@@ -311,7 +316,15 @@ pub(crate) async fn update(
     };
     // Only a Poster this request names is checked: other edits need none.
     let chosen = changes.poster.as_value().map(|c| c.image_id);
-    let next = changes.apply(current.clone())?;
+    let names = images::confirmed_names(&mut tx, id).await?;
+    let storage = state.storage.as_deref();
+    let tokens = |body: &str| images::with_tokens(storage, id, &names, body);
+    // The same text, with an image typed before it was confirmed now a token.
+    let current = Content {
+        body: tokens(&saved.body),
+        ..saved.clone()
+    };
+    let next = changes.apply(current.clone(), tokens)?;
     if let Some(image) = chosen {
         images::require_confirmed(&mut tx, id, image).await?;
     }
@@ -321,8 +334,13 @@ pub(crate) async fn update(
             detail: "the slug of a published Post no longer changes",
         });
     }
-    // Saving what is already there is not an edit.
-    if next != current {
+    if next != saved {
+        // Saving what is already there is not an edit.
+        let edited_at = if next == current {
+            row.edited_at
+        } else {
+            state.clock.now()
+        };
         sqlx::query!(
             "UPDATE blog_posts
              SET title = $2, slug = $3, excerpt = $4, list_excerpt = $5, body = $6,
@@ -337,7 +355,7 @@ pub(crate) async fn update(
             next.body,
             next.language as Language,
             next.rating,
-            state.clock.now(),
+            edited_at,
             next.poster.as_ref().map(|p| p.0),
             next.poster.as_ref().map(|p| p.1.as_str()),
         )
@@ -347,12 +365,13 @@ pub(crate) async fn update(
     }
     // Before the view asks the pool for another connection.
     tx.commit().await?;
+    images::sweep(&state, id).await;
     Ok(Json(view::one(&state, id).await?))
 }
 
 /// Delete a Blog Post.
 ///
-/// For good: there is no undoing it.
+/// For good, its images with it: there is no undoing it.
 #[utoipa::path(
     delete,
     operation_id = "delete_blog_post",
@@ -362,6 +381,7 @@ pub(crate) async fn update(
     responses(
         (status = 204, description = "Deleted"),
         (status = 404, description = "No such Post", body = Problem, content_type = "application/problem+json"),
+        (status = 502, description = "Image storage failed, so the Post is kept (`image_storage_failed`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn delete(
@@ -369,6 +389,16 @@ pub(crate) async fn delete(
     State(state): State<AppState>,
     Path(id): Path<BlogPostId>,
 ) -> Result<StatusCode, ApiError> {
+    // The objects first, while the Post still says where they are.
+    if let Some(storage) = state.storage.as_deref() {
+        let known = sqlx::query_scalar!("SELECT id FROM blog_posts WHERE id = $1", id.get())
+            .fetch_optional(&state.db)
+            .await?;
+        if known.is_none() {
+            return Err(ApiError::NotFound);
+        }
+        images::remove_all(&state, storage, id).await?;
+    }
     let deleted = sqlx::query!("DELETE FROM blog_posts WHERE id = $1", id.get())
         .execute(&state.db)
         .await?;

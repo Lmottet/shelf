@@ -289,8 +289,8 @@ pub(crate) async fn get(
         .remove(&row.id)
         .unwrap_or_default();
     let post = PublicBlogPost {
+        body: images::with_urls(state.storage.as_deref(), row.id.into(), body),
         summary: row.summary(state.storage.as_deref()),
-        body,
         references,
     };
     Ok((CACHE, Json(post)))

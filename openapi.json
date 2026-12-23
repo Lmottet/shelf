@@ -347,7 +347,7 @@
           "blog"
         ],
         "summary": "Delete a Blog Post.",
-        "description": "For good: there is no undoing it.",
+        "description": "For good, its images with it: there is no undoing it.",
         "operationId": "delete_blog_post",
         "parameters": [
           {
@@ -425,6 +425,16 @@
               }
             }
           },
+          "502": {
+            "description": "Image storage failed, so the Post is kept (`image_storage_failed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
             "content": {
@@ -450,7 +460,7 @@
           "blog"
         ],
         "summary": "Edit a Blog Post.",
-        "description": "Published or not: only what the body names changes.",
+        "description": "Published or not: only what the body names changes. Images the Post no\nlonger uses are removed once an hour old.",
         "operationId": "update_blog_post",
         "parameters": [
           {

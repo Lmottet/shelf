@@ -89,7 +89,7 @@ async fn load(state: &AppState, id: Option<BlogPostId>) -> Result<Vec<AdminBlogP
             title: r.title,
             excerpt: r.excerpt,
             list_excerpt: r.list_excerpt,
-            body: r.body,
+            body: images::with_urls(storage, r.id.into(), r.body),
             language: r.language,
             rating: r.rating,
             author_name: r.author_name,

@@ -1,5 +1,6 @@
 //! Blog Posts, written by Admins.
 
+mod cleanup;
 mod images;
 mod lifecycle;
 mod posts;
@@ -10,6 +11,10 @@ mod slugs;
 use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use wiremock::{
+    Mock, ResponseTemplate,
+    matchers::{method, path_regex},
+};
 
 pub(crate) const POSTS: &str = "/admin/blog/posts";
 
@@ -22,10 +27,23 @@ pub(crate) struct Blog {
 pub(crate) async fn blog(pool: PgPool) -> Blog {
     let u = users(pool).await;
     let other = bearer_for(&u.app, "sub-other", "other@example.com", "admin").await;
-    Blog { u, other }
+    let blog = Blog { u, other };
+    blog.storage_is_empty().await;
+    blog
 }
 
 impl Blog {
+    /// Storage lists no object, unless a test mounts a listing over it.
+    pub(crate) async fn storage_is_empty(&self) {
+        let none = r#"<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>false</IsTruncated></ListBucketResult>"#;
+        Mock::given(method("GET"))
+            .and(path_regex("^/r2/shelf-test/?$"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(none, "application/xml"))
+            .with_priority(10)
+            .mount(&self.u.app.mock)
+            .await;
+    }
+
     pub(crate) async fn call(
         &self,
         method: &str,
