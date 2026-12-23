@@ -11,10 +11,15 @@ pub(crate) fn typed(raw: &str, max_chars: usize) -> Option<String> {
     ok.then(|| text.to_string())
 }
 
+/// A provider's text without the NULs Postgres cannot store.
+pub(crate) fn without_nuls(raw: &str) -> String {
+    raw.replace('\0', "")
+}
+
 /// A provider's text: without NULs, trimmed and cut to `max_chars`
 /// characters. `None` if nothing is left.
 pub(crate) fn provided(raw: &str, max_chars: usize) -> Option<String> {
-    let text = raw.replace('\0', "");
+    let text = without_nuls(raw);
     let cut: String = text.trim().chars().take(max_chars).collect();
     typed(&cut, max_chars)
 }
