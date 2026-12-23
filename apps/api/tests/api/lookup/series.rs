@@ -343,7 +343,7 @@ async fn mount_work_in(app: &TestApp, series: &[(&str, &str)]) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_long_position_is_cut_to_a_label(pool: PgPool) {
     let u = users(pool.clone()).await;
-    known_series(&pool, "Saga", "OL1L").await;
+    known_series(&pool, "Known", "OL1L").await;
     let printed = format!("{} {}", "é".repeat(49), "é".repeat(9));
     mount_work_in(&u.app, &[("OL1L", &printed)]).await;
     mount_flames(&u.app).await;
