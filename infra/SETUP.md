@@ -115,7 +115,7 @@ For both applications:
 1. **Installation**: set **Install Link** to **None** (Discord refuses to turn Public Bot off otherwise).
 2. **Bot** > turn **Public Bot** off, so only you can add it to a Guild.
 3. **Bot** > **Privileged Gateway Intents** > turn **Message Content Intent** on. Nothing else privileged.
-4. Invite it: **OAuth2** > **URL Generator**, scopes `bot` and `applications.commands`, permissions **View Channels**, **Send Messages** and **Add Reactions**. Open the URL and pick the Guild.
+4. Invite it to a Guild by opening `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot+applications.commands&permissions=274877992000`. The permissions are View Channel, Send Messages, Send Messages in Threads, Read Message History, Add Reactions and Embed Links.
 5. **Bot** > **Reset Token** shows the token once.
 
 Where the tokens go:

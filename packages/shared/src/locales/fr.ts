@@ -9,7 +9,6 @@ export const fr = {
     wishlist: 'Liste d’envies',
     reading: 'Lecture',
     tag: 'Tag',
-    guild: 'Guilde',
     readingStatus: {
       not_started: 'Pas commencé',
       reading: 'En cours',

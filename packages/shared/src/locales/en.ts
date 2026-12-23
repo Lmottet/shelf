@@ -10,7 +10,6 @@ export const en = {
     wishlist: 'Wishlist',
     reading: 'Reading',
     tag: 'Tag',
-    guild: 'Guild',
     readingStatus: {
       not_started: 'Not started',
       reading: 'Reading',
