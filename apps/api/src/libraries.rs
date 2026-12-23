@@ -16,7 +16,7 @@ use uuid::Uuid;
 use crate::{
     auth::AuthUser,
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::Json,
     ids::{LibraryId, UserId},
     state::AppState,
 };
@@ -48,13 +48,6 @@ pub(crate) struct Library {
     is_own: bool,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
-}
-
-/// A Library as seen by another User: the header and its items.
-#[derive(Serialize, ToSchema)]
-pub(crate) struct LibraryView {
-    library: Library,
-    items: Vec<crate::items::LibraryItemView>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -237,29 +230,4 @@ pub(crate) async fn directory(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Library>>, ApiError> {
     Ok(Json(read(&state.db, user.id, Scope::Directory).await?))
-}
-
-/// View a Library.
-///
-/// Read-only, never with notes. Another User's private Library, for Admins
-/// too, answers 404 exactly like a Library that does not exist.
-#[utoipa::path(
-    get,
-    operation_id = "view_library",
-    path = "/libraries/{id}",
-    tag = "libraries",
-    params(("id" = Uuid, Path, description = "Library id")),
-    responses(
-        (status = 200, description = "The Library and its items", body = LibraryView),
-        (status = 404, description = "No such Library, or it is private and not yours", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn view(
-    user: AuthUser,
-    State(state): State<AppState>,
-    Path(id): Path<LibraryId>,
-) -> Result<Json<LibraryView>, ApiError> {
-    let (library, readable) = read_one(&state.db, user.id, id).await?;
-    let items = crate::items::view_items(&state.db, readable).await?;
-    Ok(Json(LibraryView { library, items }))
 }

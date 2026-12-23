@@ -7,6 +7,7 @@ mod authors;
 mod concurrency;
 mod google_books;
 mod open_library;
+mod series;
 
 use std::time::{Duration, Instant};
 

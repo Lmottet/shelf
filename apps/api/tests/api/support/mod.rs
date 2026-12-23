@@ -29,12 +29,35 @@ pub(crate) fn app() -> Router {
     build_router(unreachable_state())
 }
 
+/// Drive `app` with `req`. The answer is held to the contract here, where every
+/// request passes, so no test skips it by the helper it picks.
 pub(crate) async fn send(app: Router, req: Request<Body>) -> Response {
+    let method = req.method().to_string();
+    let path = req.uri().path().to_string();
+    let (parts, body) = send_unchecked(app, req).await.into_parts();
+    let bytes = body.collect().await.unwrap().to_bytes();
+    let json = if bytes.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap_or_else(|_| String::from_utf8_lossy(&bytes).into())
+    };
+    contract::check(&method, &path, parts.status.as_u16(), &json);
+    Response::from_parts(parts, Body::from(bytes))
+}
+
+/// [`send`] without the contract, for what is deliberately not in it: the
+/// test-only routes, CORS preflights and requests meant to find no route.
+pub(crate) async fn send_unchecked(app: Router, req: Request<Body>) -> Response {
     app.oneshot(req).await.unwrap()
 }
 
 pub(crate) async fn get(app: Router, path: &str) -> Response {
     send(app, Request::get(path).body(Body::empty()).unwrap()).await
+}
+
+/// [`get`] through [`send_unchecked`].
+pub(crate) async fn get_unchecked(app: Router, path: &str) -> Response {
+    send_unchecked(app, Request::get(path).body(Body::empty()).unwrap()).await
 }
 
 pub(crate) async fn json_body(res: Response) -> serde_json::Value {

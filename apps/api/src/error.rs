@@ -43,6 +43,8 @@ pub enum ProblemCode {
     /// No database connection was free; see `Retry-After`.
     Unavailable,
     Conflict,
+    /// Someone already accepted or rejected it.
+    AlreadyDecided,
     /// An Edition still lists the Author.
     AuthorListed,
     RateLimited,
@@ -78,6 +80,8 @@ pub enum ApiError {
     #[error("conflict: {0}")]
     Conflict(String),
     /// A 409 of its own: "already exists" would be the wrong thing to say.
+    #[error("already decided: {0}")]
+    AlreadyDecided(String),
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("rate limited")]
@@ -223,6 +227,12 @@ impl IntoResponse for ApiError {
             ApiError::Conflict(d) => {
                 problem_response(StatusCode::CONFLICT, ProblemCode::Conflict, "Conflict", d)
             }
+            ApiError::AlreadyDecided(d) => problem_response(
+                StatusCode::CONFLICT,
+                ProblemCode::AlreadyDecided,
+                "Conflict",
+                d,
+            ),
             ApiError::AuthorListed => problem_response(
                 StatusCode::CONFLICT,
                 ProblemCode::AuthorListed,
