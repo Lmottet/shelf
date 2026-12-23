@@ -357,3 +357,30 @@ async fn google_gets_two_tries_on_5xx_and_one_on_4xx(pool: PgPool) {
         assert_eq!(requests_to(&w.app, "/books/").await, tries, "{status}");
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_retry_that_finds_a_candidate_forgets_the_miss(pool: PgPool) {
+    let w = users(pool).await;
+    mount_isbn_status(&w.app, FOX, 404).await;
+    mount_google(&w.app, google_response(GOOGLE_EMPTY, "max-age=60")).await;
+    let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
+    assert_eq!(body["status"], "not_found", "{body}");
+
+    w.app.mock.reset().await;
+    mount_isbn_status(&w.app, FOX, 404).await;
+    mount_google(&w.app, google_response(GOOGLE_FIXTURE, "max-age=3600")).await;
+    let retry = json!({ "isbn": FOX, "bypass_miss_cache": true });
+    let (_, body) = api(
+        &w.app,
+        "POST",
+        "/editions/lookup",
+        Some(&w.ann),
+        Some(retry),
+    )
+    .await;
+    assert_eq!(body["status"], "candidate", "{body}");
+
+    // A plain scan now gets the candidate too, not the old miss.
+    let (_, body) = lookup(&w.app, Some(&w.bob), FOX).await;
+    assert_eq!(body["status"], "candidate", "{body}");
+}

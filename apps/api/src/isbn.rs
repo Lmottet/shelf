@@ -124,9 +124,19 @@ mod tests {
             "978014032872X", // X only valid in ISBN-10
             "abcdefghij",
             "01403287２6", // non-ASCII digit
+            // Thirteen bytes, twelve digits that happen to sum to a multiple of 10.
+            "978020000000X",
+            "000000000;", // ';' is not a check digit, though ';' - '0' would fit
         ] {
             assert_eq!(parsed(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn an_isbn_reads_as_its_thirteen_digits() {
+        let isbn = Isbn13::parse("978-0-14-032872-1").unwrap();
+        assert_eq!(isbn.as_str(), "9780140328721");
+        assert_eq!(&*isbn, "9780140328721");
     }
 
     /// A valid ISBN-10: nine digits and the check digit they call for.

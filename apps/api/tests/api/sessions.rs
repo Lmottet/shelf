@@ -372,3 +372,53 @@ async fn the_absolute_limit_is_180_days_to_the_minute(pool: PgPool) {
     app.clock.advance(time::Duration::minutes(2));
     assert_eq!(status_of(&app, &token).await, 401);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn signing_in_purges_expired_sessions_and_login_attempts(pool: PgPool) {
+    let (app, google) = setup(pool).await;
+    // Made 31 days ago: past the idle limit and the Login attempt's ten minutes.
+    app.clock.advance(-time::Duration::days(31));
+    bearer_for(&app, "sub-old", "old@example.com", "member").await;
+    start(&app, None).await;
+    app.clock.advance(time::Duration::days(31));
+    bearer_for(&app, "sub-live", "live@example.com", "member").await;
+    assert_eq!(count(&app, "sessions").await, 2);
+    assert_eq!(count(&app, "login_attempts").await, 1);
+
+    session_for(&app, &google, "sub-admin", ADMIN_EMAIL).await;
+    assert_eq!(
+        count(&app, "sessions").await,
+        2,
+        "the live one and the new one"
+    );
+    assert_eq!(count(&app, "login_attempts").await, 0);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn only_revoking_the_current_session_clears_the_cookie(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let token = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    let current = sessions(&app, &token).await[0]["id"].clone();
+    extra_session(&app, "m@example.com").await;
+    let other = sessions(&app, &token)
+        .await
+        .into_iter()
+        .map(|s| s["id"].clone())
+        .find(|id| *id != current)
+        .unwrap();
+    let revoke = |id: &Value| format!("/me/sessions/{}", id.as_str().unwrap());
+
+    let res = call(&app, "DELETE", &revoke(&other), Some(&token)).await;
+    assert_eq!(res.status(), 204);
+    assert_eq!(set_cookies(&res), Vec::<String>::new());
+
+    let res = call(&app, "DELETE", &revoke(&current), Some(&token)).await;
+    assert_eq!(res.status(), 204);
+    let cookies = set_cookies(&res);
+    assert!(
+        cookies
+            .iter()
+            .any(|c| c.starts_with("shelf_session=;") && c.contains("Max-Age=0")),
+        "{cookies:?}"
+    );
+}

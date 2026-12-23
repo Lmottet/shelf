@@ -363,3 +363,21 @@ async fn at_most_three_open_library_authors_are_asked_for(pool: PgPool) {
     );
     assert_eq!(requests_to(&w.app, "/openlibrary/authors").await, 3);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_cover_id_that_is_not_positive_is_skipped(pool: PgPool) {
+    let w = users(pool).await;
+    let mut edition: serde_json::Value = serde_json::from_str(EDITION_FIXTURE).unwrap();
+    edition["covers"] = json!([-1, 0, 42]);
+    Mock::given(method("GET"))
+        .and(path(format!("/openlibrary/isbn/{FOX}.json")))
+        .respond_with(json_response(&edition.to_string()))
+        .mount(&w.app.mock)
+        .await;
+
+    let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
+    assert_eq!(
+        body["edition"]["cover_url"], "https://covers.openlibrary.org/b/id/42-L.jpg",
+        "{body}"
+    );
+}

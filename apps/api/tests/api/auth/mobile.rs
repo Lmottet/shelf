@@ -1,6 +1,7 @@
 //! Mobile ID-token sign-in, and what either flow says when Google is down.
 
 use super::*;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn mobile_sign_in_returns_a_bearer_token_for_an_admin(pool: PgPool) {
@@ -14,7 +15,9 @@ async fn mobile_sign_in_returns_a_bearer_token_for_an_admin(pool: PgPool) {
     );
     let body = json_body(res).await;
     let token = body["token"].as_str().expect("token").to_string();
-    assert!(body["expires_at"].is_string());
+    let expires_at = OffsetDateTime::parse(body["expires_at"].as_str().unwrap(), &Rfc3339).unwrap();
+    let off = expires_at - (app.clock.now() + time::Duration::days(180));
+    assert!(off.abs() < time::Duration::minutes(1), "{expires_at}");
 
     let kind: String = sqlx::query_scalar("SELECT kind FROM sessions")
         .fetch_one(&app.db)

@@ -209,8 +209,33 @@ mod tests {
 
     #[test]
     fn two_letter_languages_become_three_letter() {
-        assert_eq!(iso639_3("en").as_deref(), Some("eng"));
-        assert_eq!(iso639_3("fr-CA").as_deref(), Some("fre"));
+        for (two, three) in [
+            ("en", "eng"),
+            ("fr", "fre"),
+            ("de", "ger"),
+            ("es", "spa"),
+            ("it", "ita"),
+            ("nl", "dut"),
+            ("pt", "por"),
+            ("ru", "rus"),
+            ("ja", "jpn"),
+            ("zh", "chi"),
+            ("ar", "ara"),
+            ("pl", "pol"),
+            ("sv", "swe"),
+            ("da", "dan"),
+            ("no", "nor"),
+            ("nb", "nor"),
+            ("fi", "fin"),
+            ("el", "gre"),
+            ("cs", "cze"),
+            ("tr", "tur"),
+            ("ko", "kor"),
+            ("la", "lat"),
+            ("FR-ca", "fre"),
+        ] {
+            assert_eq!(iso639_3(two).as_deref(), Some(three), "{two}");
+        }
         assert_eq!(iso639_3("xx"), None);
     }
 }

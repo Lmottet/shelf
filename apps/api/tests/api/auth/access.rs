@@ -129,6 +129,12 @@ async fn timing_auth_endpoints_are_rate_limited_per_ip(pool: PgPool) {
             >= 1
     );
     assert_eq!(json_body(res).await["code"], "rate_limited");
+    // Signing out is under the same limit.
+    let logout = Request::post("/auth/logout")
+        .header("x-forwarded-for", "9.9.9.9")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(app.router.clone(), logout).await.status(), 429);
     // The rightmost X-Forwarded-For entry is the client; another IP is unaffected.
     assert_eq!(
         send(app.router.clone(), from("8.8.8.8")).await.status(),

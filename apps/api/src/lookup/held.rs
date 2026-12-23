@@ -42,3 +42,47 @@ impl<T: Clone> Held<T> {
         self.0.lock().expect("held entries lock").remove(key);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECOND: Duration = Duration::from_secs(1);
+
+    #[test]
+    fn a_value_is_held_until_its_expiry_and_no_longer() {
+        let held = Held::default();
+        let start = OffsetDateTime::UNIX_EPOCH;
+        held.put("a", 1, 10 * SECOND, start);
+        assert_eq!(held.get("a", start + 9 * SECOND), Some(1));
+        assert_eq!(held.get("a", start + 10 * SECOND), None);
+        held.remove("a");
+        assert_eq!(held.get("a", start), None);
+    }
+
+    #[test]
+    fn putting_drops_the_expired_entries_and_keeps_the_live_ones() {
+        let held = Held::default();
+        let start = OffsetDateTime::UNIX_EPOCH;
+        held.put("short", 1, 10 * SECOND, start);
+        held.put("long", 2, 60 * SECOND, start);
+        held.put("new", 3, 60 * SECOND, start + 10 * SECOND);
+        let entries = held.0.lock().unwrap();
+        let mut keys: Vec<&str> = entries.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["long", "new"]);
+    }
+
+    #[test]
+    fn a_full_store_takes_no_new_key_but_still_updates_one_it_holds() {
+        let held = Held::default();
+        let now = OffsetDateTime::UNIX_EPOCH;
+        for i in 0..MAX_ENTRIES {
+            held.put(&i.to_string(), 1, SECOND, now);
+        }
+        held.put("one too many", 2, SECOND, now);
+        assert_eq!(held.get("one too many", now), None);
+        held.put("0", 3, SECOND, now);
+        assert_eq!(held.get("0", now), Some(3));
+    }
+}

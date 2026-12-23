@@ -186,6 +186,34 @@ mod tests {
     }
 
     #[test]
+    fn a_full_map_drops_only_the_buckets_that_refilled() {
+        let l = RateLimiter::new(2, Duration::from_secs(10));
+        let now = Instant::now();
+        let ago = |secs| now.checked_sub(Duration::from_secs(secs)).expect("uptime");
+        {
+            let mut state = l.state.lock().unwrap();
+            // Empty a minute ago: full again. Empty 5 s ago: half a token.
+            for i in 1..MAX_KEYS {
+                state.by_key.insert(format!("idle{i}"), (0.0, ago(60)));
+            }
+            state.by_key.insert("spent".into(), (0.0, ago(5)));
+            state.last_sweep = Some(ago(2));
+        }
+        assert!(l.check("new").is_ok());
+        let state = l.state.lock().unwrap();
+        let mut kept: Vec<&str> = state.by_key.keys().map(String::as_str).collect();
+        kept.sort_unstable();
+        assert_eq!(kept, ["new", "spent"]);
+    }
+
+    #[test]
+    fn a_map_with_room_is_not_swept() {
+        let l = RateLimiter::new(2, Duration::from_secs(10));
+        assert!(l.check("a").is_ok());
+        assert!(l.state.lock().unwrap().last_sweep.is_none());
+    }
+
+    #[test]
     fn a_flood_of_new_keys_shares_one_bucket_instead_of_growing_the_map() {
         let l = RateLimiter::new(2, Duration::from_secs(60));
         for i in 0..MAX_KEYS {
