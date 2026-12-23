@@ -2,15 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Me } from '@shelf/contract/model';
 
-import {
-  ApiError,
-  displayNameRefusal,
-  isAdmin,
-  isDisplayNameMissing,
-  isDisplayNameTaken,
-  nameToShow,
-  validateDisplayName,
-} from './index';
+import { ApiError, displayNameRefusal, isAdmin, isDisplayNameMissing, isDisplayNameTaken, nameToShow, validateDisplayName } from './index';
 import examples from './rule-examples.json';
 
 const problem = (status: number, code: string) => new ApiError({ kind: 'problem', status, code, title: 'x', detail: 'x', requestId: 'req-1' });
