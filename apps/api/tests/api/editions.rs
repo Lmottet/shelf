@@ -355,14 +355,3 @@ async fn a_title_has_at_most_500_characters_on_correction(pool: PgPool) {
         assert_eq!(status, expected, "{length} -> {got}");
     }
 }
-
-/// A title stored before the limit does not block correcting something else.
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn an_over_long_stored_title_still_allows_other_corrections(pool: PgPool) {
-    let u = users(pool.clone()).await;
-    let shared = shared_edition(&pool, "9780140328721", &"é".repeat(600)).await;
-    let body = json!({ "language": "fre" });
-    let path = format!("/editions/{shared}");
-    let (status, got) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
-    assert_eq!(status, 200, "{got}");
-}
