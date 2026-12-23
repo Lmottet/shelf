@@ -98,7 +98,7 @@
       groupName: 'pnpm',
     },
     {
-      // docker-compose.yml and the CI service.
+      // docker-compose.yml and the CI services.
       matchDepNames: ['postgres'],
       groupName: 'Postgres',
     },

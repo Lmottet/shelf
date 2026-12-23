@@ -16,11 +16,14 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # renovate: datasource=crate depName=cargo-nextest versioning=semver
+  NEXTEST_VERSION: 0.9.152
 
 jobs:
   # Decides which jobs run: 'true' or 'false' under each filtered job's name, which is all a job and
   # ci-ok read. Every other event (Deploy on main) runs everything, so a path missing below is caught
-  # there. `docker` is the exception: Deploy's image job builds the image itself.
+  # there. `docker` and `previous-release` are the exceptions, pull requests only: Deploy's image job
+  # builds the image itself, and on main there is no release left to protect.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -32,6 +35,7 @@ jobs:
       web: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.web }}
       mobile: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.mobile }}
       docker: ${{ github.event_name == 'pull_request' && steps.filter.outputs.docker }}
+      previous-release: ${{ github.event_name == 'pull_request' && steps.filter.outputs.previous-release }}
       # Not a job: only the Expo doctor step, on pull requests.
       mobile-deps: ${{ steps.filter.outputs.mobile-deps }}
     steps:
@@ -105,6 +109,9 @@ jobs:
               - apps/mobile/package.json
               - pnpm-lock.yaml
               - pnpm-workspace.yaml
+            previous-release:
+              - *ci
+              - apps/api/migrations/**
             docker:
               - *image
               - Dockerfile
@@ -180,7 +187,7 @@ jobs:
           save-if: ${{ github.event_name != 'pull_request' }}
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
-          tool: sqlx-cli@0.9.1,cargo-nextest@0.9.152
+          tool: sqlx-cli@0.9.1,cargo-nextest@${{ env.NEXTEST_VERSION }}
       # Before anything compiles: sqlx checks every query against this database.
       - name: Migrate a fresh database
         run: sqlx migrate run --source apps/api/migrations
@@ -364,6 +371,69 @@ jobs:
           # shellcheck disable=SC2086
           npx --yes "squawk-cli@$SQUAWK_VERSION" $files
 
+  # Deploys are expand, then contract: the release already running serves the new schema until the
+  # new one is up. So the base commit, which stands for that release, runs its own API tests against
+  # the pull request's migrations. Pull requests only (see `changes`).
+  previous-release:
+    name: Previous release
+    needs: changes
+    if: needs.changes.outputs.previous-release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        # Same as the Rust job and docker-compose.yml (Renovate moves all three).
+        image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        env:
+          POSTGRES_USER: shelf
+          POSTGRES_PASSWORD: shelf
+          POSTGRES_DB: shelf
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shelf -d shelf"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://shelf:shelf@localhost:5432/shelf
+      # Queries are checked against the base commit's .sqlx/, as the running binary's were.
+      SQLX_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its parents: the first one is the base.
+          fetch-depth: 2
+      # Everything from the base, then the migrations as they will be after the merge. Before the
+      # toolchain and the cache, so that both are the base's.
+      - name: Check out the base with this pull request's migrations
+        run: |
+          git checkout --quiet --detach HEAD^1
+          rm -rf apps/api/migrations
+          git checkout --quiet "$GITHUB_SHA" -- apps/api/migrations
+          git status --short
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      # The Rust job's dependencies, as main saved them.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust
+          save-if: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-nextest@${{ env.NEXTEST_VERSION }}
+      # sqlx::migrate!() has no build script: a build from before the overlay would keep the old
+      # migrations. prod_copy inventories the columns for infra/scrub.sql, which says nothing about
+      # the running release and fails on any new text column.
+      - name: Base commit's API tests
+        run: |
+          touch apps/api/src/db.rs
+          cargo nextest run -p shelf-api --locked -E 'not test(/^prod_copy::/)' || {
+            echo "::error::The release now running fails against these migrations. Expand first, contract in a later release (AGENTS.md)." >&2
+            exit 1
+          }
+
   # Pull requests only (see `changes`): Deploy's image job builds right after its CI.
   docker:
     name: Docker image
@@ -419,7 +489,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, format, workflow-lint, rust, contract, shared, web, mobile, supply-chain, migrations, docker]
+    needs: [changes, format, workflow-lint, rust, contract, shared, web, mobile, supply-chain, migrations, previous-release, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
