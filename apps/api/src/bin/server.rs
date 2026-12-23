@@ -23,7 +23,10 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::from_env()?;
     init_tracing(config.log_format);
 
-    let db = db::connect_lazy(config.database_url.expose_secret())?;
+    let db = db::connect_lazy(
+        config.database_url.expose_secret(),
+        config.database_max_connections,
+    )?;
     let state = AppState::new(std::sync::Arc::new(config), db.clone(), Clock::real());
     let git_sha = state.config.git_sha.clone();
     let port = state.config.port;

@@ -98,7 +98,7 @@ fn view(isbn13: &Isbn13, c: Candidate) -> CandidateView {
     CandidateView {
         source: c.source,
         isbn13: isbn13.to_string(),
-        title: c.title,
+        title: c.title.into_inner(),
         authors: c.authors,
         cover_url: c.cover_url.map(CoverUrl::into_inner),
         publication_year: c.publication_year.map(Year::get),

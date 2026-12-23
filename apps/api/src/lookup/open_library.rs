@@ -16,7 +16,7 @@ use super::{Answer, Candidate, MAX_AUTHORS, MAX_HOLD, first_year, held::Held, ou
 use crate::{
     clock::Clock,
     config::Config,
-    editions::{CoverUrl, Format, Language, Source, Year},
+    editions::{CoverUrl, Format, Language, Source, Title, Year},
 };
 
 /// Books fetched at once. Each takes several calls, so letting every scan of a
@@ -100,12 +100,7 @@ impl OpenLibrary {
             Answer::Unknown => return Answer::Unknown,
             Answer::Unavailable => return Answer::Unavailable,
         };
-        let Some(title) = doc
-            .title
-            .as_deref()
-            .map(str::trim)
-            .filter(|t| !t.is_empty())
-        else {
+        let Some(title) = doc.title.as_deref().and_then(Title::truncated) else {
             return Answer::Unknown;
         };
 
@@ -122,7 +117,7 @@ impl OpenLibrary {
 
         Answer::Known(Candidate {
             source: Source::OpenLibrary,
-            title: title.to_string(),
+            title,
             authors,
             cover_url: doc
                 .covers

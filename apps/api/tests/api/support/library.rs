@@ -65,3 +65,10 @@ pub(crate) async fn shared_edition(pool: &PgPool, isbn13: &str, title: &str) -> 
     .unwrap();
     id
 }
+
+/// The name of the constraint that refuses `sql` with `value` bound as `$1`,
+/// for writes the app's own checks would never let through.
+pub(crate) async fn refused_by(pool: &PgPool, sql: &'static str, value: &str) -> Option<String> {
+    let error = sqlx::query(sql).bind(value).execute(pool).await.err()?;
+    Some(error.as_database_error()?.constraint()?.to_string())
+}

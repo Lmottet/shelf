@@ -20,7 +20,7 @@ export interface CorrectEdition {
   /** @nullable */
   publication_year?: number | null;
   /**
-     * Cannot be cleared: an explicit null is a 422.
+     * At most 500 characters. Cannot be cleared: an explicit null is a 422.
      * @nullable
      */
   title?: string | null;

@@ -314,3 +314,55 @@ async fn an_invalid_admin_edit_is_a_422_and_unlocked_stays_unlocked(pool: PgPool
     .await;
     assert_eq!(ed["admin_locked"], false);
 }
+
+/// Unlike the text limits, the cover URL's is in bytes.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_longest_cover_url_fits_the_database_and_no_longer_one(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let base = "https://covers.example/";
+    let longest = format!("{base}a{}", "é".repeat((2048 - base.len() - 1) / 2));
+    assert_eq!(longest.len(), 2048);
+    let body = json!({ "title": "X", "format": "ebook", "cover_url": longest });
+    let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 201, "{ed}");
+    let sql = "UPDATE editions SET cover_url = $1";
+    assert_eq!(
+        refused_by(&pool, sql, &format!("{longest}a"))
+            .await
+            .as_deref(),
+        Some("editions_cover_url_length")
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_title_has_at_most_500_characters_on_create(pool: PgPool) {
+    let u = users(pool).await;
+    for (length, expected) in [(500, 201), (501, 422)] {
+        let body = json!({ "title": "é".repeat(length), "format": "ebook" });
+        let (status, got) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+        assert_eq!(status, expected, "{length} -> {got}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_title_has_at_most_500_characters_on_correction(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let path = format!("/editions/{shared}");
+    for (length, expected) in [(500, 200), (501, 422)] {
+        let body = json!({ "title": "é".repeat(length) });
+        let (status, got) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+        assert_eq!(status, expected, "{length} -> {got}");
+    }
+}
+
+/// A title stored before the limit does not block correcting something else.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_over_long_stored_title_still_allows_other_corrections(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", &"é".repeat(600)).await;
+    let body = json!({ "language": "fre" });
+    let path = format!("/editions/{shared}");
+    let (status, got) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{got}");
+}

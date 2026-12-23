@@ -27,5 +27,6 @@ export interface CreateManualEdition {
   language?: string | null;
   /** @nullable */
   publication_year?: number | null;
+  /** At most 500 characters. */
   title: string;
 }

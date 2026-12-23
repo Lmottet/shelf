@@ -400,3 +400,17 @@ async fn a_cover_id_that_is_not_positive_is_skipped(pool: PgPool) {
         "{body}"
     );
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_long_open_library_title_is_stored_truncated(pool: PgPool) {
+    let w = users(pool).await;
+    let (long, kept) = long_title();
+    Mock::given(method("GET"))
+        .and(path(format!("/openlibrary/isbn/{FOX}.json")))
+        .respond_with(json_response(&json!({ "title": long }).to_string()))
+        .mount(&w.app.mock)
+        .await;
+    let (status, body) = lookup(&w.app, Some(&w.ann), FOX).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["edition"]["title"], kept);
+}

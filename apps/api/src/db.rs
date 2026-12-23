@@ -18,11 +18,11 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
 const STATEMENT_TIMEOUT_MS: &str = "10000";
 
 /// Build a pool without connecting. Fails only on a malformed URL.
-pub fn connect_lazy(database_url: &str) -> Result<PgPool, sqlx::Error> {
+pub fn connect_lazy(database_url: &str, max_connections: u32) -> Result<PgPool, sqlx::Error> {
     let options = PgConnectOptions::from_str(database_url)?
         .options([("statement_timeout", STATEMENT_TIMEOUT_MS)]);
     Ok(PgPoolOptions::new()
-        .max_connections(5)
+        .max_connections(max_connections)
         .min_connections(0)
         .idle_timeout(Duration::from_secs(240))
         .acquire_timeout(Duration::from_secs(10))

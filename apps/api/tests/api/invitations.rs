@@ -335,3 +335,18 @@ async fn renaming_requires_login_and_a_valid_name(pool: PgPool) {
         assert_eq!(rename(&app, Some(&me), bad).await.status(), 422, "{bad:?}");
     }
 }
+
+/// The database counts characters as the app does, so the longest name the
+/// app takes fits.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_longest_display_name_fits_the_database_and_no_longer_one(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let body = json!({ "display_name": "é".repeat(40) });
+    let (status, me) = api(&u.app, "PATCH", "/me", Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 200, "{me}");
+    let sql = "UPDATE users SET display_name = $1 WHERE display_name IS NOT NULL";
+    assert_eq!(
+        refused_by(&pool, sql, &"é".repeat(41)).await.as_deref(),
+        Some("users_display_name_length")
+    );
+}

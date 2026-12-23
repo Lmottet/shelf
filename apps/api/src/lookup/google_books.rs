@@ -10,7 +10,7 @@ use url::Url;
 use super::{Answer, Candidate, MAX_AUTHORS, first_year, outbound::Outbound};
 use crate::{
     config::Config,
-    editions::{CoverUrl, Format, Language, Source, Year},
+    editions::{CoverUrl, Format, Language, Source, Title, Year},
 };
 
 #[derive(Debug)]
@@ -113,14 +113,10 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
     {
         return None;
     }
-    let title = info
-        .title
-        .as_deref()
-        .map(str::trim)
-        .filter(|t| !t.is_empty())?;
+    let title = info.title.as_deref().and_then(Title::truncated)?;
     Some(Candidate {
         source: Source::Google,
-        title: title.to_string(),
+        title,
         authors: info
             .authors
             .iter()
