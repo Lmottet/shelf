@@ -537,7 +537,10 @@ mod tests {
     fn debug_output_never_contains_secrets() {
         let printed = format!("{:?}", load(&with_image_storage()).unwrap());
         for secret in ["r2-key-id", "r2-secret"] {
-            assert!(!printed.contains(secret), "{secret} leaked in Debug output");
+            assert!(
+                !printed.contains(secret),
+                "an image storage secret leaked in Debug output"
+            );
         }
         let dbg = format!("{:?}", load(&valid()).unwrap());
         for secret in ["hunter2", "s3cr3t-value", "books-key"] {
