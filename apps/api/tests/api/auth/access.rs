@@ -218,7 +218,7 @@ fn the_contract_lists_the_failures_any_route_can_answer() {
         assert!(op["responses"]["500"].is_object(), "{at}: 500");
         let limited = op["responses"]["429"].is_object();
         assert_eq!(limited, path != "/healthz", "{at}: 429");
-        let has_input = op["requestBody"].is_object() || path.contains('{');
+        let has_input = op["requestBody"].is_object() || op["parameters"].is_array();
         assert_eq!(op["responses"]["400"].is_object(), has_input, "{at}: 400");
     }
 }

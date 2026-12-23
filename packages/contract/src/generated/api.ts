@@ -7,6 +7,8 @@
 import type {
   AcceptSuggestion,
   AddItem,
+  AuthorPage,
+  AuthorRef,
   ConfirmRequest,
   CorrectEdition,
   CreateManualEdition,
@@ -28,6 +30,7 @@ import type {
   OwnLibraryItem,
   Problem,
   Reading,
+  SearchAuthorsParams,
   Series,
   SeriesPlace,
   SessionInfo,
@@ -263,6 +266,154 @@ export const logoutAll = async ( options?: Parameters<typeof kyFetch>[1]): Promi
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type searchAuthorsResponse200 = {
+  data: AuthorRef[]
+  status: 200
+}
+
+export type searchAuthorsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type searchAuthorsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type searchAuthorsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type searchAuthorsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type searchAuthorsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type searchAuthorsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchAuthorsResponseSuccess = (searchAuthorsResponse200) & {
+  headers: Headers;
+};
+export type searchAuthorsResponseError = (searchAuthorsResponse400 | searchAuthorsResponse401 | searchAuthorsResponse422 | searchAuthorsResponse429 | searchAuthorsResponse500 | searchAuthorsResponse503) & {
+  headers: Headers;
+};
+
+export type searchAuthorsResponse = (searchAuthorsResponseSuccess | searchAuthorsResponseError)
+
+export const getSearchAuthorsUrl = (params: SearchAuthorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/authors?${stringifiedParams}` : `/authors`
+}
+
+/**
+ * The Authors whose name contains `q`, ignoring case, accents and spacing:
+ * those starting with it first, then alphabetically, at most 20. Look here
+ * before creating a new Author.
+ * @summary Suggest Authors.
+ */
+export const searchAuthors = async (params: SearchAuthorsParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchAuthorsResponse> => {
+
+  return kyFetch<searchAuthorsResponse>(getSearchAuthorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAuthorResponse200 = {
+  data: AuthorPage
+  status: 200
+}
+
+export type getAuthorResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getAuthorResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getAuthorResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getAuthorResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getAuthorResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getAuthorResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getAuthorResponseSuccess = (getAuthorResponse200) & {
+  headers: Headers;
+};
+export type getAuthorResponseError = (getAuthorResponse400 | getAuthorResponse401 | getAuthorResponse404 | getAuthorResponse429 | getAuthorResponse500 | getAuthorResponse503) & {
+  headers: Headers;
+};
+
+export type getAuthorResponse = (getAuthorResponseSuccess | getAuthorResponseError)
+
+export const getGetAuthorUrl = (id: string,) => {
+
+
+
+
+  return `/authors/${id}`
+}
+
+/**
+ * The Author with every shared Edition that lists them, and your own manual
+ * ones. Another User's manual Editions are never shown, to Admins either.
+ * @summary Get an Author.
+ */
+export const getAuthor = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getAuthorResponse> => {
+
+  return kyFetch<getAuthorResponse>(getGetAuthorUrl(id),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

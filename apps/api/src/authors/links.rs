@@ -15,8 +15,8 @@ use crate::{error::ApiError, ids::AuthorId};
 /// An Author as an Edition lists them.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct AuthorRef {
-    id: Uuid,
-    name: String,
+    pub(super) id: Uuid,
+    pub(super) name: String,
 }
 
 /// What a source knows about a person who wrote something.

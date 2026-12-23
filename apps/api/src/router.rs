@@ -22,7 +22,7 @@ use crate::{
     access::{self, Policies, Policy, Routes},
     auth,
     auth::Public,
-    editions,
+    authors, editions,
     error::ApiError,
     extract::Json,
     invitations, items, libraries, lookup, middleware,
@@ -154,6 +154,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(tags::apply_tag, tags::detach_tag))
         .routes(routes!(tags::suggestions::suggest_tag))
         .routes(routes!(tags::suggestions::list_own_suggestions))
+        .routes(routes!(authors::search))
+        .routes(routes!(authors::get))
         .routes(routes!(editions::create_manual))
         .routes(routes!(editions::get))
         .routes(routes!(series::create))

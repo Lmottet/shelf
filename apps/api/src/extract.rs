@@ -1,10 +1,10 @@
-//! `Json` and `Path` as axum has them, except that input they cannot read is
+//! `Json`, `Path` and `Query` as axum has them, except that input they cannot read is
 //! an [`ApiError`] that says what was wrong. Handlers use these, not axum's.
 
 use axum::{
     extract::{
         FromRequest, FromRequestParts, OptionalFromRequest, Request,
-        rejection::{JsonRejection, PathRejection},
+        rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     http::{StatusCode, request::Parts},
     response::{IntoResponse, Response},
@@ -66,6 +66,29 @@ impl<T: DeserializeOwned + Send, S: Send + Sync> FromRequestParts<S> for Path<T>
         let axum::extract::Path(value) =
             axum::extract::Path::<T>::from_request_parts(parts, state).await?;
         Ok(Self(value))
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct Query<T>(pub T);
+
+impl<T: DeserializeOwned, S: Send + Sync> FromRequestParts<S> for Query<T> {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        let axum::extract::Query(value) =
+            axum::extract::Query::<T>::from_request_parts(parts, state).await?;
+        Ok(Self(value))
+    }
+}
+
+impl From<QueryRejection> for ApiError {
+    fn from(rejection: QueryRejection) -> Self {
+        ApiError::Unreadable {
+            status: rejection.status(),
+            code: ProblemCode::BadRequest,
+            detail: rejection.body_text(),
+        }
     }
 }
 
