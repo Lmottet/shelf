@@ -187,6 +187,7 @@ async fn what_cannot_be_read_is_a_bad_request(pool: PgPool) {
     let id = uuid::Uuid::now_v7();
     for query in [
         "cursor=".to_string(),
+        "cursor=%00".to_string(),
         "cursor=not%20base64".to_string(),
         format!("cursor={}", cursor("junk")),
         format!("cursor={}", cursor(&format!("soon {id}"))),

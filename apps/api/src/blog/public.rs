@@ -1,9 +1,14 @@
 //! What anyone reads, signed in or not: published Posts only. The one place the
 //! public view of a Post is built.
 
-use axum::{extract::State, http::header, response::IntoResponse};
+use axum::{
+    extract::State,
+    http::{StatusCode, header},
+    response::IntoResponse,
+};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
 use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
@@ -61,8 +66,8 @@ pub(crate) struct BlogPostPage {
     next_cursor: Option<String>,
 }
 
-/// A published row, the columns of a [`BlogPostSummary`] and its place in the
-/// list.
+/// A published row: what a [`BlogPostSummary`] shows, its place in the list,
+/// and the body when one Post is read.
 struct Row {
     id: Uuid,
     title: String,
@@ -73,6 +78,7 @@ struct Row {
     published_at: OffsetDateTime,
     edited_at: OffsetDateTime,
     rating: Option<i16>,
+    body: Option<String>,
 }
 
 impl From<Row> for BlogPostSummary {
@@ -117,6 +123,50 @@ impl Cursor {
     }
 }
 
+/// Which published Posts to read.
+#[derive(Default)]
+struct Selection<'a> {
+    /// Only this one, its body included.
+    slug: Option<&'a str>,
+    language: Option<Language>,
+    after: Option<Cursor>,
+}
+
+/// At most `limit` published Posts, newest publication first.
+async fn load(db: &PgPool, which: Selection<'_>, limit: usize) -> Result<Vec<Row>, ApiError> {
+    let rows = sqlx::query_as!(
+        Row,
+        r#"SELECT p.id, p.title, p.slug, p.list_excerpt, p.language AS "language: Language",
+                  u.display_name::text AS "author_name!", p.published_at AS "published_at!",
+                  p.edited_at, p.rating,
+                  CASE WHEN $2::text IS NOT NULL THEN p.body END AS body
+           FROM blog_posts p JOIN users u ON u.id = p.author_id
+           WHERE p.status = $1
+             AND ($2::text IS NULL OR p.slug = $2)
+             AND ($3::text IS NULL OR p.language = $3)
+             AND ($4::timestamptz IS NULL OR (p.published_at, p.id) < ($4, $5::uuid))
+           ORDER BY p.published_at DESC, p.id DESC
+           LIMIT $6"#,
+        BlogPostStatus::Published as BlogPostStatus,
+        which.slug,
+        which.language as Option<Language>,
+        which.after.as_ref().map(|c| c.published_at),
+        which.after.as_ref().map(|c| c.id),
+        i64::try_from(limit).map_err(anyhow::Error::new)?,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows)
+}
+
+fn bad_request(detail: String) -> ApiError {
+    ApiError::Unreadable {
+        status: StatusCode::BAD_REQUEST,
+        code: ProblemCode::BadRequest,
+        detail,
+    }
+}
+
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub(crate) struct ListQuery {
@@ -144,38 +194,26 @@ pub(crate) struct ListQuery {
 pub(crate) async fn list(
     _: Public,
     State(state): State<AppState>,
-    Query(query): Query<ListQuery>,
+    query: Result<Query<ListQuery>, ApiError>,
 ) -> Result<impl IntoResponse, ApiError> {
+    // A NUL is a 422 to `Query`: here it is one more query that cannot be read.
+    let Query(query) = query.map_err(|e| match e {
+        ApiError::Validation(detail) => bad_request(detail),
+        other => other,
+    })?;
     let after = query
         .cursor
         .map(|raw| {
-            Cursor::decode(&raw).ok_or_else(|| ApiError::Unreadable {
-                status: axum::http::StatusCode::BAD_REQUEST,
-                code: ProblemCode::BadRequest,
-                detail: "the cursor could not be read".into(),
-            })
+            Cursor::decode(&raw).ok_or_else(|| bad_request("the cursor could not be read".into()))
         })
         .transpose()?;
+    let which = Selection {
+        language: query.language,
+        after,
+        ..Selection::default()
+    };
     // One more than a page, to know whether another follows.
-    let mut rows = sqlx::query_as!(
-        Row,
-        r#"SELECT p.id, p.title, p.slug, p.list_excerpt, p.language AS "language: Language",
-                  u.display_name::text AS "author_name!", p.published_at AS "published_at!",
-                  p.edited_at, p.rating
-           FROM blog_posts p JOIN users u ON u.id = p.author_id
-           WHERE p.status = $1
-             AND ($2::text IS NULL OR p.language = $2)
-             AND ($3::timestamptz IS NULL OR (p.published_at, p.id) < ($3, $4::uuid))
-           ORDER BY p.published_at DESC, p.id DESC
-           LIMIT $5"#,
-        BlogPostStatus::Published as BlogPostStatus,
-        query.language as Option<Language>,
-        after.as_ref().map(|c| c.published_at),
-        after.as_ref().map(|c| c.id),
-        i64::try_from(PAGE_SIZE + 1).map_err(anyhow::Error::new)?,
-    )
-    .fetch_all(&state.db)
-    .await?;
+    let mut rows = load(&state.db, which, PAGE_SIZE + 1).await?;
     let more = rows.len() > PAGE_SIZE;
     rows.truncate(PAGE_SIZE);
     let next_cursor = rows.last().filter(|_| more).map(|r| {
@@ -215,32 +253,21 @@ pub(crate) async fn get(
     if !slug::is_valid(&typed) {
         return Err(ApiError::NotFound);
     }
-    let row = sqlx::query!(
-        r#"SELECT p.id, p.title, p.slug, p.list_excerpt, p.language AS "language: Language",
-                  u.display_name::text AS "author_name!", p.published_at AS "published_at!",
-                  p.edited_at, p.rating, p.body
-           FROM blog_posts p JOIN users u ON u.id = p.author_id
-           WHERE p.slug = $1 AND p.status = $2"#,
-        typed,
-        BlogPostStatus::Published as BlogPostStatus,
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::NotFound)?;
-    let summary = Row {
-        id: row.id,
-        title: row.title,
-        slug: row.slug,
-        list_excerpt: row.list_excerpt,
-        language: row.language,
-        author_name: row.author_name,
-        published_at: row.published_at,
-        edited_at: row.edited_at,
-        rating: row.rating,
+    let which = Selection {
+        slug: Some(&typed),
+        ..Selection::default()
     };
+    let mut row = load(&state.db, which, 1)
+        .await?
+        .pop()
+        .ok_or(ApiError::NotFound)?;
+    let body = row
+        .body
+        .take()
+        .ok_or_else(|| anyhow::anyhow!("a Post read by slug without its body"))?;
     let post = PublicBlogPost {
-        summary: summary.into(),
-        body: row.body,
+        summary: row.into(),
+        body,
     };
     Ok((CACHE, Json(post)))
 }
