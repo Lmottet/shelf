@@ -5234,6 +5234,11 @@ export type removeUserResponse404 = {
   status: 404
 }
 
+export type removeUserResponse409 = {
+  data: Problem
+  status: 409
+}
+
 export type removeUserResponse429 = {
   data: Problem
   status: 429
@@ -5252,7 +5257,7 @@ export type removeUserResponse503 = {
 export type removeUserResponseSuccess = (removeUserResponse204) & {
   headers: Headers;
 };
-export type removeUserResponseError = (removeUserResponse400 | removeUserResponse401 | removeUserResponse403 | removeUserResponse404 | removeUserResponse429 | removeUserResponse500 | removeUserResponse503) & {
+export type removeUserResponseError = (removeUserResponse400 | removeUserResponse401 | removeUserResponse403 | removeUserResponse404 | removeUserResponse409 | removeUserResponse429 | removeUserResponse500 | removeUserResponse503) & {
   headers: Headers;
 };
 
@@ -5269,7 +5274,8 @@ export const getRemoveUserUrl = (id: string,) => {
 /**
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
  * Tag Suggestions and manual Editions are deleted and their Invitation is
- * revoked; shared Editions stay. It cannot be undone.
+ * revoked; shared Editions stay. It cannot be undone. A User who wrote Blog
+ * Posts (an Admin since demoted) is kept until those are deleted.
  * @summary Remove a User.
  */
 export const removeUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeUserResponse> => {

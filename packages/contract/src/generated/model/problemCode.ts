@@ -27,6 +27,7 @@ export const ProblemCode = {
   conflict: 'conflict',
   already_decided: 'already_decided',
   author_listed: 'author_listed',
+  user_has_blog_posts: 'user_has_blog_posts',
   slug_frozen: 'slug_frozen',
   post_body_blank: 'post_body_blank',
   author_unnamed: 'author_unnamed',

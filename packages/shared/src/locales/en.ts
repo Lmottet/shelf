@@ -39,6 +39,7 @@ export const en = {
     conflict: 'This already exists.',
     already_decided: 'This has already been decided.',
     author_listed: 'This Author is still on an Edition.',
+    user_has_blog_posts: 'This User wrote Blog Posts: delete them first.',
     slug_frozen: 'The address of a published Blog Post no longer changes.',
     post_body_blank: 'Write the Blog Post before publishing it.',
     author_unnamed: 'The author must choose a display name before publishing.',

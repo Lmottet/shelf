@@ -6,6 +6,7 @@ mod lifecycle;
 mod posts;
 mod public;
 mod references;
+mod removal;
 mod slugs;
 
 use crate::support::*;

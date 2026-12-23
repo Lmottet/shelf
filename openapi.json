@@ -7698,7 +7698,7 @@
           "users"
         ],
         "summary": "Remove a User.",
-        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nTag Suggestions and manual Editions are deleted and their Invitation is\nrevoked; shared Editions stay. It cannot be undone.",
+        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nTag Suggestions and manual Editions are deleted and their Invitation is\nrevoked; shared Editions stay. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
         "operationId": "remove_user",
         "parameters": [
           {
@@ -7748,6 +7748,16 @@
           },
           "404": {
             "description": "No User with this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "They wrote Blog Posts (`user_has_blog_posts`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9355,6 +9365,7 @@
           "conflict",
           "already_decided",
           "author_listed",
+          "user_has_blog_posts",
           "slug_frozen",
           "post_body_blank",
           "author_unnamed",

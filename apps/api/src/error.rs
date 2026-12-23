@@ -47,6 +47,8 @@ pub enum ProblemCode {
     AlreadyDecided,
     /// An Edition still lists the Author.
     AuthorListed,
+    /// The User wrote Blog Posts, which keep their byline.
+    UserHasBlogPosts,
     /// The slug of a published Blog Post no longer changes.
     SlugFrozen,
     /// A Blog Post with a blank body cannot be published.
@@ -106,6 +108,8 @@ pub enum ApiError {
     AlreadyDecided(String),
     #[error("an Edition still lists the Author")]
     AuthorListed,
+    #[error("the User wrote Blog Posts")]
+    UserHasBlogPosts,
     /// A 422 that clients tell apart from a field that does not fit.
     #[error("refused: {detail}")]
     Refused {
@@ -271,6 +275,12 @@ impl IntoResponse for ApiError {
                 ProblemCode::AuthorListed,
                 "Conflict",
                 "An Edition still lists this Author.",
+            ),
+            ApiError::UserHasBlogPosts => problem_response(
+                StatusCode::CONFLICT,
+                ProblemCode::UserHasBlogPosts,
+                "Conflict",
+                "This User wrote Blog Posts.",
             ),
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
