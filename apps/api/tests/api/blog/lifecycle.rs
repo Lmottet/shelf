@@ -104,3 +104,34 @@ async fn an_author_without_a_display_name_cannot_be_published(pool: PgPool) {
     assert_eq!(status, 422, "{problem}");
     assert_eq!(problem["code"], "author_unnamed");
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_published_post_cannot_be_left_without_a_body(pool: PgPool) {
+    let b = blog(pool).await;
+    b.name(&b.u.admin, "Lio").await;
+    let path = path_of(&b.draft("T").await);
+    let (status, published) = step(&b, &path, "publish", &b.u.admin).await;
+    assert_eq!(status, 200, "{published}");
+    let blank = [json!(null), json!(""), json!(" \n\t ")];
+    for body in &blank {
+        let changes = json!({ "body": body, "title": "Autre" });
+        let (status, problem) = b
+            .call("PATCH", &path, Some(&b.u.admin), Some(changes))
+            .await;
+        assert_eq!(status, 422, "{body}: {problem}");
+        assert_eq!(problem["code"], "post_body_blank");
+        let (_, got) = b.call("GET", &path, Some(&b.u.admin), None).await;
+        assert_eq!(got, published, "{body}");
+    }
+
+    // A draft again, it may be emptied.
+    let (status, _) = step(&b, &path, "unpublish", &b.u.admin).await;
+    assert_eq!(status, 200);
+    for body in &blank {
+        let changes = json!({ "body": body });
+        let (status, got) = b
+            .call("PATCH", &path, Some(&b.u.admin), Some(changes))
+            .await;
+        assert_eq!(status, 200, "{body}: {got}");
+    }
+}

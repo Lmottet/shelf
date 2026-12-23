@@ -471,7 +471,8 @@ export const getUpdateBlogPostUrl = (id: string,) => {
 }
 
 /**
- * Published or not: only what the body names changes. Images the Post no
+ * Published or not: only what the body names changes. A published Post keeps a
+ * body. Images the Post no
  * longer uses are removed once an hour old.
  * @summary Edit a Blog Post.
  */

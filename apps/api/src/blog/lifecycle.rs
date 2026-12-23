@@ -14,6 +14,18 @@ use crate::{
     state::AppState,
 };
 
+/// A published Post has a body: asked when publishing it, and of every edit
+/// while it is published.
+pub(super) fn require_body(body: &str) -> Result<(), ApiError> {
+    if body.trim().is_empty() {
+        return Err(ApiError::Refused {
+            code: ProblemCode::PostBodyBlank,
+            detail: "a published Post needs a body",
+        });
+    }
+    Ok(())
+}
+
 /// Publish a Blog Post.
 ///
 /// The first publication dates the Post and freezes its slug; publishing again
@@ -48,12 +60,7 @@ pub(crate) async fn publish(
     .await?
     .ok_or(ApiError::NotFound)?;
     if post.status == BlogPostStatus::Draft {
-        if post.body.trim().is_empty() {
-            return Err(ApiError::Refused {
-                code: ProblemCode::PostBodyBlank,
-                detail: "a Post with a blank body cannot be published",
-            });
-        }
+        require_body(&post.body)?;
         if !post.named {
             return Err(ApiError::Refused {
                 code: ProblemCode::AuthorUnnamed,

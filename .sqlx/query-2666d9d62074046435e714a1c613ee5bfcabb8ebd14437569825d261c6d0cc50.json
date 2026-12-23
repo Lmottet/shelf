@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT title, slug, excerpt, body, language AS \"language: Language\", rating,\n                  published_at, edited_at, poster_image_id, poster_alt\n           FROM blog_posts WHERE id = $1 FOR UPDATE",
+  "query": "SELECT status AS \"status: BlogPostStatus\", title, slug, excerpt, body,\n                  language AS \"language: Language\", rating, published_at, edited_at, poster_image_id, poster_alt\n           FROM blog_posts WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "status: BlogPostStatus",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "title",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "slug",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "excerpt",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "body",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "language: Language",
         "type_info": "Text",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "rating",
         "type_info": "Int2",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "published_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "edited_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "poster_image_id",
         "type_info": "Uuid",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "poster_alt",
         "type_info": "Text",
         "origin": {
@@ -122,6 +133,7 @@
     "nullable": [
       false,
       false,
+      false,
       true,
       false,
       false,
@@ -132,5 +144,5 @@
       true
     ]
   },
-  "hash": "1ec7219a2d9eab6736ce855e7e5c71dcb0a0d97f4beaa8ca0c405aa88fd3a40a"
+  "hash": "2666d9d62074046435e714a1c613ee5bfcabb8ebd14437569825d261c6d0cc50"
 }

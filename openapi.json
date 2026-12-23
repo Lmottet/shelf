@@ -460,7 +460,7 @@
           "blog"
         ],
         "summary": "Edit a Blog Post.",
-        "description": "Published or not: only what the body names changes. Images the Post no\nlonger uses are removed once an hour old.",
+        "description": "Published or not: only what the body names changes. A published Post keeps a\nbody. Images the Post no\nlonger uses are removed once an hour old.",
         "operationId": "update_blog_post",
         "parameters": [
           {
@@ -566,7 +566,7 @@
             }
           },
           "422": {
-            "description": "A field does not fit its limits, the slug is frozen (`slug_frozen`), or the Poster is not a confirmed image of this Post (`poster_image`)",
+            "description": "A field does not fit its limits, the slug is frozen (`slug_frozen`), the body of a published Post would be blank (`post_body_blank`), or the Poster is not a confirmed image of this Post (`poster_image`)",
             "content": {
               "application/problem+json": {
                 "schema": {

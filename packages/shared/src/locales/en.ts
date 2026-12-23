@@ -41,7 +41,7 @@ export const en = {
     author_listed: 'This Author is still on an Edition.',
     user_has_blog_posts: 'This User wrote Blog Posts: delete them first.',
     slug_frozen: 'The address of a published Blog Post no longer changes.',
-    post_body_blank: 'Write the Blog Post before publishing it.',
+    post_body_blank: 'A published Blog Post needs a text.',
     author_unnamed: 'The author must choose a display name before publishing.',
     reference_not_found: 'A Reference matches nothing in the shared catalogue.',
     image_type: 'The image must be a PNG, JPEG or WebP.',

@@ -8,7 +8,7 @@ use utoipa::ToSchema;
 use super::{
     BlogPostStatus, Language, excerpt,
     images::{self, PosterChoice},
-    slug,
+    lifecycle, slug,
     view::{self, AdminBlogPost},
 };
 use crate::{
@@ -273,7 +273,8 @@ impl BlogPostChanges {
 
 /// Edit a Blog Post.
 ///
-/// Published or not: only what the body names changes. Images the Post no
+/// Published or not: only what the body names changes. A published Post keeps a
+/// body. Images the Post no
 /// longer uses are removed once an hour old.
 #[utoipa::path(
     patch,
@@ -286,7 +287,7 @@ impl BlogPostChanges {
         (status = 200, description = "The Post as it now is", body = AdminBlogPost),
         (status = 404, description = "No such Post", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Another Post has this slug", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A field does not fit its limits, the slug is frozen (`slug_frozen`), or the Poster is not a confirmed image of this Post (`poster_image`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A field does not fit its limits, the slug is frozen (`slug_frozen`), the body of a published Post would be blank (`post_body_blank`), or the Poster is not a confirmed image of this Post (`poster_image`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update(
@@ -297,8 +298,8 @@ pub(crate) async fn update(
 ) -> Result<Json<AdminBlogPost>, ApiError> {
     let mut tx = state.db.begin().await?;
     let row = sqlx::query!(
-        r#"SELECT title, slug, excerpt, body, language AS "language: Language", rating,
-                  published_at, edited_at, poster_image_id, poster_alt
+        r#"SELECT status AS "status: BlogPostStatus", title, slug, excerpt, body,
+                  language AS "language: Language", rating, published_at, edited_at, poster_image_id, poster_alt
            FROM blog_posts WHERE id = $1 FOR UPDATE"#,
         id.get(),
     )
@@ -327,6 +328,9 @@ pub(crate) async fn update(
     let next = changes.apply(current.clone(), tokens)?;
     if let Some(image) = chosen {
         images::require_confirmed(&mut tx, id, image).await?;
+    }
+    if row.status == BlogPostStatus::Published {
+        lifecycle::require_body(&next.body)?;
     }
     if row.published_at.is_some() && next.slug != current.slug {
         return Err(ApiError::Refused {

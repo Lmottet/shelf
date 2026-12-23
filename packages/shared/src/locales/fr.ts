@@ -40,7 +40,7 @@ export const fr = {
     author_listed: 'Une Édition mentionne encore cet auteur.',
     user_has_blog_posts: 'Cet utilisateur a écrit des billets de blog : supprimez-les d’abord.',
     slug_frozen: 'L’adresse d’un billet de blog déjà publié ne change plus.',
-    post_body_blank: 'Écrivez le texte du billet de blog avant de le publier.',
+    post_body_blank: 'Un billet de blog publié doit avoir un texte.',
     author_unnamed: 'L’auteur doit choisir un nom d’affichage avant la publication.',
     reference_not_found: 'Une référence ne correspond à rien dans le catalogue partagé.',
     image_type: 'L’image doit être au format PNG, JPEG ou WebP.',
