@@ -23,7 +23,7 @@ jobs:
   # Decides which jobs run: 'true' or 'false' under each filtered job's name, which is all a job and
   # ci-ok read. Every other event (Deploy on main) runs everything, so a path missing below is caught
   # there. `docker` and `previous-release` are the exceptions, pull requests only: Deploy's image job
-  # builds the image itself, and on main there is no release left to protect.
+  # builds the image itself, and the pull request already ran the other against the same base.
   changes:
     name: Changes
     runs-on: ubuntu-latest
