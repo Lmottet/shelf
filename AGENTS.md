@@ -17,6 +17,54 @@ Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`, GitHub issue #1 (spec) and it
 - A library used by more than one package takes its version from the `catalog:` in `pnpm-workspace.yaml` (`"zod": "catalog:"`), so the apps never drift. Expo-pinned packages (react, react-native, expo-*) and ESLint stay per package: Expo decides mobile's.
 - Two TypeScripts: `@typescript/native` is TS 7 (type-checks), `typescript` is TS 6 (typescript-eslint, and mobile's compiler since Expo supports 6). Call them through `node ../../scripts/tsc.mjs <package>`, never bare `tsc` where both are installed.
 
+## Local checks and CI
+
+This section defines "verified" in this repo. Where a skill says to run the full suite, the whole suite or the project's tests, run what this section selects: the tests your change can break, leaving the rest to CI.
+
+**Always, before a push:** regenerate generated files, run `cargo fmt` and `pnpm format:check`, and lint and type-check what you touched (`cargo clippy --workspace --all-targets --locked -- -D warnings`; `pnpm lint`, `pnpm typecheck`).
+
+**Tests** follow the paths in your diff against the pull request's base, leaving out Markdown and generated files. Rust tests need Postgres running and `DATABASE_URL` set ("Database and tests").
+
+The **full run** is for a diff touching any of:
+
+- migrations;
+- manifests, lockfiles, toolchain files, root TypeScript or lint config, `clippy.toml`, `.config/`, `.cargo/`, `ci.yml`;
+- in `apps/api/src`: `config`, `state`, `middleware`, `access`, `extract`, `ratelimit`, `clock`, `db`, `shutdown`, `email`, `isbn`, `users`, `auth/`, `bin/`;
+- changed or removed lines in `router.rs`, `lib.rs`, `ids.rs`, `error.rs`, `openapi.rs`, `tests/api/main.rs` or `tests/api/support/`. Lines only added there (registering a feature) keep the run targeted and add `access::`.
+
+Otherwise the run is **targeted**, the union of what you touched:
+
+- `apps/web/`: `pnpm --filter @shelf/web test`. `apps/mobile/`: the same for `@shelf/mobile`. `packages/`: `pnpm test`.
+- An API feature module: its own tests, `contract::`, and the tests of every other feature module that uses it (`grep -rlE '\b<module>::' apps/api/src`; a hit under `auth/` adds `auth::`). `items` also runs `libraries::` and `tags::`, which test it.
+- An API test file: its module. A lookup fixture: `lookup::`. `rule-examples.json`: also `rule_examples::`. `infra/scrub.sql` or `pull-prod.sh`: `prod_copy::`. `infra/try-migrations*`: `node --test infra/try-migrations.test.mjs`.
+
+Pass all the Rust modules to one command, for example for `readings.rs`:
+
+```sh
+cargo nextest run -p shelf-api --locked readings:: contract::
+```
+
+A full run covers what the `changes` job in `ci.yml` selects for the diff (about 7 minutes plus compiling when that is everything):
+
+```sh
+# rust
+cargo nextest run --workspace --locked
+cargo test --doc --workspace --locked
+node --test infra/try-migrations.test.mjs
+# shared, web, mobile
+pnpm test
+```
+
+**CI finishes the job.** It runs only on pull requests and `main`, so a pushed branch with no pull request is unchecked: until `ci-ok` is green, report "targeted tests pass, full suite pending in CI". Ask before opening the pull request; that approval covers the fix pushes below.
+
+**A red CI** puts the branch on the full run for the rest of its life:
+
+1. Let the run finish and collect every failure (`gh run view <id> --log-failed`).
+2. Fix, then loop locally until the full run and each failed job's command (in `ci.yml`) pass together.
+3. Push once.
+
+A job this machine cannot run (the Docker image) is fixed from its log. Rerun a job unchanged only when the log shows an infrastructure failure.
+
 ## API modules
 
 Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `middleware`, `access` (route policies), `extract` (`Json`/`Path` that answer `ApiError`), `ratelimit`, `clock`, `db`, `openapi`, `shutdown` and `auth/` (Google sign-in, Sessions, extractors). `lookup/` is one deep module: `IsbnLookup` owns the source order, limits, deadline, provider clients and what is held in memory, and its handlers only translate. One module per entity or feature (`libraries`, `editions`, `items`, `readings`, `tags`, `lookup`, `invitations`, `users`) holding its handlers, SQL and types. Shared pieces sit in the lowest module that needs them, so dependencies point one way: `items` owns `ReadingStatus` and everything that answers with items (a viewed Library, a Tag applied to one). It asks `libraries` whether a Library may be read and `tags` for an item's Tags; `readings` uses `items`, and neither `libraries` nor `tags` does. A query on someone's own data names the owner in its WHERE clause (no row: 404); `editions::edition_query!` is the only column list of an Edition. Text enums derive `sqlx::Type`; select them as `col AS "col: Enum"` and bind them as `value as Enum`. Keep `main` thin; no repository traits or service layer without a real need.
@@ -29,7 +77,7 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 - Config is env-only (`config.rs`); add every new variable to `.env.example`.
 - Tests drive the real HTTP router (`tower::ServiceExt::oneshot`) from `apps/api/tests/api`: one binary, one file per module (a folder once it grows: `auth/`, `lookup/`), `support` for the harness. Each new endpoint ships a happy-path test, a not-logged-in test and a wrong-User test. `support::send` holds every answer to the contract, and fails on a method and path the contract does not have; what is deliberately outside it (test-only routes, preflights, unknown routes) goes through `send_unchecked`.
 - Migrations must work with the previous release still running (expand, then contract). "Same columns" is not enough: a new value the previous binary decodes into an enum (a text enum column, a view's CASE) makes it answer 500. Ship the enum variant one release before any SQL can produce it. A column the previous release writes is dropped two releases later: first a release that stops writing it (the column keeps a default), then the drop. Never edit a migration once merged (sqlx checks its checksum); `…200000_reading_status_abandoned.sql` broke this rule harmlessly, only because it shipped before the first deploy. A migration that moves data gets a test that seeds the previous schema: `#[sqlx::test(migrations = false)]` with `support::migrations::{before, rest}` (example in `tests/api/libraries.rs`). On a pull request that changes migrations (or `ci.yml`), CI's `previous-release` job runs the base commit's API tests against them. It covers what those tests do with data the old code writes: a renamed, dropped or newly required column, say. It does not cover a new enum value no old test makes the new SQL produce, anything the old tests never call, locks under live traffic, or old web and mobile clients. A test that inventories the schema (`prod_copy`) says nothing about the running release and is excluded there. A red job can also be an old test that no longer holds although production would be fine. CI lints new migrations with squawk (`.squawk.toml`) and refuses a change to a merged one.
-- Build and test with `--locked`; `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps` (with `RUSTDOCFLAGS=-D warnings`), `cargo deny check`, `cargo machete`, `typos` and `git ls-files -z '*.toml' | xargs -0 taplo fmt --check` must pass (versions: the `hygiene` job in `ci.yml`). CI runs tests with `cargo nextest run`; name a test that asserts real elapsed time `timing_…`, and `.config/nextest.toml` runs it alone.
+- Build and test with `--locked`; `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo doc --no-deps` (with `RUSTDOCFLAGS=-D warnings`), `cargo deny check`, `cargo machete`, `typos` and `git ls-files -z '*.toml' | xargs -0 taplo fmt --check` must pass in CI (versions: the `hygiene` job in `ci.yml`; what to run first: "Local checks and CI"). CI runs tests with `cargo nextest run`; name a test that asserts real elapsed time `timing_…`, and `.config/nextest.toml` runs it alone.
 - Lints live in `[workspace.lints]` in the root `Cargo.toml`, plus `clippy.toml`; a new crate opts in with `[lints] workspace = true`. No `unsafe`. No `unwrap`/`expect` outside tests unless it guards a real invariant; every `#[allow]` sits on the smallest item and carries a `reason`. Integration-test helpers are covered by the allow at the top of `tests/api/main.rs`.
 - A library module is `pub` only when a test or a binary names it, otherwise `pub(crate)`; the same goes for items, except that a type in a public signature stays `pub` inside its `pub(crate)` module (`ApiError`, `UserId`). A `Debug` impl never prints tokens, cookies, keys, emails, names or notes: write it by hand with `finish_non_exhaustive()`.
 - CI skips a job on a pull request when its paths did not change (the `changes` job in `ci.yml` alone decides): a file one area reads from another's folders goes in that area's filter.
