@@ -153,7 +153,6 @@ pub(crate) async fn rename(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    links::mirror_author(&mut tx, author.id).await?;
     tx.commit().await?;
     Ok(Json(author))
 }
