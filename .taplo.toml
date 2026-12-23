@@ -1,0 +1,9 @@
+# CI's `hygiene` job checks every committed TOML file against this. Pass taplo the files, as it does:
+# left to find them itself it walks target/ and node_modules/.
+#   git ls-files -z '*.toml' | xargs -0 taplo fmt
+
+[formatting]
+indent_string = "    "
+# Feature lists stay on their dependency's line.
+column_width = 200
+array_auto_collapse = false

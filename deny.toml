@@ -1,5 +1,7 @@
 [graph]
 all-features = true
+# What we build: the image (Linux) and local development (Windows).
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 
 [advisories]
 version = 2
@@ -21,8 +23,24 @@ allow = [
 ]
 
 [bans]
-multiple-versions = "warn"
+multiple-versions = "deny"
 wildcards = "deny"
+# Rustls only: no OpenSSL or platform TLS to build, ship or patch.
+deny = [
+    { crate = "openssl" },
+    { crate = "openssl-sys" },
+    { crate = "native-tls" },
+]
+# The older copy of each crate that is still in the tree twice, and who holds it there. An update that
+# moves one fails the check: drop or replace its line.
+skip = [
+    { crate = "base64@0.22.1", reason = "sqlx 0.9 and wiremock" },
+    { crate = "hashbrown@0.16.1", reason = "sqlx-core, through hashlink" },
+    { crate = "syn@2.0.119", reason = "proc macros not yet on syn 3 (sqlx, strum, zeroize)" },
+    { crate = "tower-http@0.6.11", reason = "reqwest 0.13" },
+    { crate = "untrusted@0.7.1", reason = "aws-lc-rs" },
+    { crate = "windows-link@0.2.1", reason = "the Windows crates other than tokio" },
+]
 
 [sources]
 unknown-registry = "deny"

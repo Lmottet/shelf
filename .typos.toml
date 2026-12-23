@@ -1,0 +1,44 @@
+# `typos` checks the whole repo (CI's `hygiene` job). Allow the narrowest thing that is right:
+# a word, or for French only the files that hold French.
+[files]
+# Or .github/ and the other dot files are never read.
+ignore-hidden = false
+extend-exclude = [
+    ".git/",
+    "pnpm-lock.yaml",
+    # Generated.
+    ".sqlx/",
+    "openapi.json",
+    "packages/contract/src/generated/",
+    # Recorded provider responses, kept byte for byte.
+    "apps/api/tests/api/fixtures/",
+]
+
+[default]
+# A colon-separated key fingerprint.
+extend-ignore-re = ['([0-9A-F]{2}:){8,}[0-9A-F]{2}']
+
+[default.extend-identifiers]
+# A product name.
+Canva = "Canva"
+CHECKs = "CHECKs"
+INSERTs = "INSERTs"
+an_item_cannot_name_an_owner_other_than_its_librarys = "an_item_cannot_name_an_owner_other_than_its_librarys"
+
+[default.extend-words]
+# ISO 639-2 code for French.
+fre = "fre"
+
+# The files with French copy, and the test that types French.
+[type.french]
+extend-glob = ["fr.ts", "strings.ts", "DisplayNameStep.test.tsx"]
+
+[type.french.extend-words]
+adresse = "adresse"
+contient = "contient"
+cours = "cours"
+informations = "informations"
+mis = "mis"
+pris = "pris"
+sur = "sur"
+valide = "valide"
