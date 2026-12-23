@@ -20,7 +20,7 @@ pub(crate) struct AuthorRef {
 }
 
 /// What a source knows about a person who wrote something.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AuthorIdentity {
     name: String,
     ol_author_id: Option<String>,
@@ -35,6 +35,23 @@ impl AuthorIdentity {
             ol_author_id: None,
             wikidata_id: None,
         }
+    }
+
+    /// Someone Open Library has a record of. The name must not be blank.
+    pub(crate) fn from_open_library(
+        name: &str,
+        ol_author_id: &str,
+        wikidata_id: Option<&str>,
+    ) -> Self {
+        Self {
+            ol_author_id: Some(ol_author_id.to_string()),
+            wikidata_id: wikidata_id.map(str::to_string),
+            ..Self::named(name)
+        }
+    }
+
+    pub(crate) fn into_name(self) -> String {
+        self.name
     }
 }
 
@@ -53,28 +70,59 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 }
 
 /// The Author this identity names: by Open Library id, then Wikidata id, then
-/// name (the database's `match_key`), else a new one.
+/// name (the database's `match_key`), else a new one. A match by Wikidata id or
+/// name learns the ids the Author lacks. Nobody else can hold one of those,
+/// since its holder would have matched first. An Open Library match is left as
+/// it is: the Wikidata id it might lack can already be another Author's.
 async fn match_or_create(
     tx: &mut PgConnection,
     who: &AuthorIdentity,
     now: OffsetDateTime,
 ) -> Result<Uuid, ApiError> {
-    let found = sqlx::query_scalar!(
-        "SELECT id FROM authors
+    let found = sqlx::query!(
+        r#"SELECT id, (ol_author_id = $1) IS TRUE AS "by_ol_id!" FROM authors
          WHERE ol_author_id = $1 OR wikidata_id = $2 OR match_key = match_key($3)
          ORDER BY (ol_author_id = $1) IS TRUE DESC, (wikidata_id = $2) IS TRUE DESC,
                   created_at, id
-         LIMIT 1",
+         LIMIT 1"#,
         who.ol_author_id,
         who.wikidata_id,
         who.name,
     )
     .fetch_optional(&mut *tx)
     .await?;
-    match found {
-        Some(id) => Ok(id),
-        None => create(tx, who, now).await,
+    let Some(found) = found else {
+        return create(tx, who, now).await;
+    };
+    if !found.by_ol_id {
+        fill_ids(tx, found.id, who, now).await?;
     }
+    Ok(found.id)
+}
+
+/// Give the Author the ids they lack; one already set stays.
+async fn fill_ids(
+    tx: &mut PgConnection,
+    author: Uuid,
+    who: &AuthorIdentity,
+    now: OffsetDateTime,
+) -> Result<(), ApiError> {
+    sqlx::query!(
+        "UPDATE authors
+         SET ol_author_id = COALESCE(ol_author_id, $2),
+             wikidata_id = COALESCE(wikidata_id, $3),
+             updated_at = $4
+         WHERE id = $1
+           AND (ol_author_id IS NULL AND $2::text IS NOT NULL
+                OR wikidata_id IS NULL AND $3::text IS NOT NULL)",
+        author,
+        who.ol_author_id,
+        who.wikidata_id,
+        now,
+    )
+    .execute(tx)
+    .await?;
+    Ok(())
 }
 
 /// A new Author, whoever else has the same name.
