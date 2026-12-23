@@ -4043,6 +4043,13 @@
             ],
             "description": "`#rrggbb`, defaults to grey."
           },
+          "is_mood": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Defaults to false."
+          },
           "is_spoiler": {
             "type": [
               "boolean",
@@ -4720,6 +4727,10 @@
             "type": "string",
             "description": "`#rrggbb`."
           },
+          "is_mood": {
+            "type": "boolean",
+            "description": "Defaults to false."
+          },
           "is_spoiler": {
             "type": "boolean"
           },
@@ -5003,6 +5014,7 @@
           "id",
           "name",
           "is_spoiler",
+          "is_mood",
           "color"
         ],
         "properties": {
@@ -5013,6 +5025,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_mood": {
+            "type": "boolean",
+            "description": "A Mood says how a book feels; clients show Moods apart."
           },
           "is_spoiler": {
             "type": "boolean",
@@ -5158,6 +5174,12 @@
           "color": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "is_mood": {
+            "type": [
+              "boolean",
               "null"
             ]
           },

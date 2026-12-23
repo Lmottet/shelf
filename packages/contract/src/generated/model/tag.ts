@@ -12,6 +12,8 @@ export interface Tag {
   /** `#rrggbb`. */
   color: string;
   id: string;
+  /** A Mood says how a book feels; clients show Moods apart. */
+  is_mood: boolean;
   /** Clients blur spoiler Tags when other Users browse. */
   is_spoiler: boolean;
   name: string;

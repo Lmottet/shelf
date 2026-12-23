@@ -12,6 +12,8 @@ export interface UpdateTag {
   /** @nullable */
   color?: string | null;
   /** @nullable */
+  is_mood?: boolean | null;
+  /** @nullable */
   is_spoiler?: boolean | null;
   /** @nullable */
   name?: string | null;

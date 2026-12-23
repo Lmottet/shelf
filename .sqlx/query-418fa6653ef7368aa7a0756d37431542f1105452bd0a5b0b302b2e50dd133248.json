@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE tags t SET\n             name = COALESCE($2, t.name),\n             is_spoiler = COALESCE($3, t.is_spoiler),\n             color = COALESCE($4, t.color),\n             updated_at = $5\n         WHERE t.id = $1\n         RETURNING t.id, t.name::text AS \"name!\", t.is_spoiler, t.color ",
+  "query": "UPDATE tags t SET\n             name = COALESCE($2, t.name),\n             is_spoiler = COALESCE($3, t.is_spoiler),\n             is_mood = COALESCE($4, t.is_mood),\n             color = COALESCE($5, t.color),\n             updated_at = $6\n         WHERE t.id = $1\n         RETURNING t.id, t.name::text AS \"name!\", t.is_spoiler, t.is_mood, t.color ",
   "describe": {
     "columns": [
       {
@@ -33,6 +33,17 @@
       },
       {
         "ordinal": 3,
+        "name": "is_mood",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "is_mood"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "color",
         "type_info": "Text",
         "origin": {
@@ -53,6 +64,7 @@
           }
         },
         "Bool",
+        "Bool",
         "Text",
         "Timestamptz"
       ]
@@ -61,8 +73,9 @@
       false,
       null,
       false,
+      false,
       false
     ]
   },
-  "hash": "5789767ea96c8a2a56da0ea4d501fb8cacf33cc72827896d9bac96f8e580285e"
+  "hash": "418fa6653ef7368aa7a0756d37431542f1105452bd0a5b0b302b2e50dd133248"
 }

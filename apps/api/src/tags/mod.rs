@@ -1,5 +1,5 @@
-//! Tags: the global list the Admin curates (name, spoiler flag, colour) and
-//! their application to your own Library Items. Users ask for new Tags
+//! Tags: the global list the Admin curates (name, spoiler flag, Mood marker,
+//! colour) and their application to your own Library Items. Users ask for new Tags
 //! through [`suggestions`].
 //!
 //! Deleting a Tag detaches it everywhere through the `item_tags` cascade.
@@ -32,6 +32,8 @@ pub(crate) struct Tag {
     name: String,
     /// Clients blur spoiler Tags when other Users browse.
     is_spoiler: bool,
+    /// A Mood says how a book feels; clients show Moods apart.
+    is_mood: bool,
     /// `#rrggbb`.
     color: String,
 }
@@ -42,7 +44,7 @@ macro_rules! tag_query {
     ($target:ident, $before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
             $target,
-            $before + r#" t.id, t.name::text AS "name!", t.is_spoiler, t.color "# + $after,
+            $before + r#" t.id, t.name::text AS "name!", t.is_spoiler, t.is_mood, t.color "# + $after,
             $($arg),*
         )
     };
@@ -54,6 +56,7 @@ struct AppliedTag {
     id: Uuid,
     name: String,
     is_spoiler: bool,
+    is_mood: bool,
     color: String,
 }
 
@@ -78,6 +81,7 @@ pub(crate) async fn of_items(
             id: r.id,
             name: r.name,
             is_spoiler: r.is_spoiler,
+            is_mood: r.is_mood,
             color: r.color,
         });
     }
@@ -114,17 +118,19 @@ pub(super) async fn insert(
     now: OffsetDateTime,
     name: &str,
     is_spoiler: bool,
+    is_mood: bool,
     color: &str,
 ) -> Result<Tag, ApiError> {
     tag_query!(
         Tag,
-        "INSERT INTO tags AS t (id, name, is_spoiler, color, created_at)
-         VALUES ($1, $2, $3, $4, $5)
+        "INSERT INTO tags AS t (id, name, is_spoiler, is_mood, color, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING",
         "",
         Uuid::now_v7(),
         name,
         is_spoiler,
+        is_mood,
         color,
         now,
     )
@@ -139,6 +145,9 @@ pub(crate) struct NewTag {
     /// Unique ignoring case, up to 50 characters.
     name: String,
     is_spoiler: bool,
+    /// Defaults to false.
+    #[serde(default)]
+    is_mood: bool,
     /// `#rrggbb`.
     color: String,
 }
@@ -170,6 +179,7 @@ pub(crate) async fn create_tag(
         state.clock.now(),
         &name,
         input.is_spoiler,
+        input.is_mood,
         &color,
     )
     .await?;
@@ -203,6 +213,7 @@ pub(crate) async fn list_tags(
 pub(crate) struct UpdateTag {
     name: Option<String>,
     is_spoiler: Option<bool>,
+    is_mood: Option<bool>,
     color: Option<String>,
 }
 
@@ -235,14 +246,16 @@ pub(crate) async fn update_tag(
         "UPDATE tags t SET
              name = COALESCE($2, t.name),
              is_spoiler = COALESCE($3, t.is_spoiler),
-             color = COALESCE($4, t.color),
-             updated_at = $5
+             is_mood = COALESCE($4, t.is_mood),
+             color = COALESCE($5, t.color),
+             updated_at = $6
          WHERE t.id = $1
          RETURNING",
         "",
         id.get(),
         name,
         input.is_spoiler,
+        input.is_mood,
         color,
         state.clock.now(),
     )
