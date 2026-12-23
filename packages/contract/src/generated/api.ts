@@ -2975,6 +2975,16 @@ export type renameSeriesResponse404 = {
   status: 404
 }
 
+export type renameSeriesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type renameSeriesResponse415 = {
+  data: Problem
+  status: 415
+}
+
 export type renameSeriesResponse422 = {
   data: Problem
   status: 422
@@ -2998,7 +3008,7 @@ export type renameSeriesResponse503 = {
 export type renameSeriesResponseSuccess = (renameSeriesResponse200) & {
   headers: Headers;
 };
-export type renameSeriesResponseError = (renameSeriesResponse400 | renameSeriesResponse401 | renameSeriesResponse403 | renameSeriesResponse404 | renameSeriesResponse422 | renameSeriesResponse429 | renameSeriesResponse500 | renameSeriesResponse503) & {
+export type renameSeriesResponseError = (renameSeriesResponse400 | renameSeriesResponse401 | renameSeriesResponse403 | renameSeriesResponse404 | renameSeriesResponse413 | renameSeriesResponse415 | renameSeriesResponse422 | renameSeriesResponse429 | renameSeriesResponse500 | renameSeriesResponse503) & {
   headers: Headers;
 };
 
