@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM series WHERE id = ANY($1) FOR KEY SHARE",
+  "query": "SELECT id FROM series WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "9d0715083caac5402a95ea7926e5f87630a998f5bfde4d3a453de7171eeceec8"
+  "hash": "badaf8bbd0cce0298000cc0afca365fd579db719ca9b81aec429d8728a07c3d4"
 }

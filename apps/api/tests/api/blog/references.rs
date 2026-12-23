@@ -1,6 +1,7 @@
 //! The References of a Post: cards built from the live catalogue.
 
 use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
 use uuid::Uuid;
 
 fn references_of(post: &Value) -> String {
@@ -9,6 +10,12 @@ fn references_of(post: &Value) -> String {
 
 fn reference(kind: &str, id: &str) -> Value {
     json!({ "kind": kind, "id": id })
+}
+
+/// A new ISBN each time: the catalogue holds one Edition per ISBN.
+fn an_isbn() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(9_780_000_000_000);
+    NEXT.fetch_add(1, Ordering::Relaxed).to_string()
 }
 
 impl Blog {
@@ -33,7 +40,7 @@ impl Blog {
     /// The id of an Author, made by listing them on an Edition that is then
     /// relisted without them, so that they can be deleted.
     async fn unlisted_author(&self, name: &str) -> String {
-        let edition = shared_edition(&self.u.app.db, "9780306406157", "Autre").await;
+        let edition = shared_edition(&self.u.app.db, &an_isbn(), "Autre").await;
         let path = format!("/editions/{edition}");
         let body = json!({ "authors": [{ "name": name }] });
         let (status, patched) = self
@@ -50,7 +57,7 @@ impl Blog {
     }
 
     async fn edition(&self, title: &str) -> String {
-        shared_edition(&self.u.app.db, "9780140328721", title)
+        shared_edition(&self.u.app.db, &an_isbn(), title)
             .await
             .to_string()
     }
@@ -290,4 +297,173 @@ async fn changed_references_update_a_published_post(pool: PgPool) {
 
     let (_, changed) = b.refer(&post, &[]).await;
     assert!(changed["updated_at"].is_string(), "{changed}");
+}
+
+impl Blog {
+    /// The ids of new Authors, listed in this order on an Edition of their own.
+    async fn authors(&self, names: &[&str]) -> Vec<String> {
+        let edition = shared_edition(&self.u.app.db, &an_isbn(), "Autre").await;
+        let authors: Vec<Value> = names.iter().map(|name| json!({ "name": name })).collect();
+        let path = format!("/editions/{edition}");
+        let body = json!({ "authors": authors });
+        let (status, patched) = self
+            .call("PATCH", &path, Some(&self.u.admin), Some(body))
+            .await;
+        assert_eq!(status, 200, "{patched}");
+        patched["authors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|author| author["id"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    async fn merge(&self, kind: &str, from: &str, into: &str) {
+        let path = format!("/{kind}/{from}/merge");
+        let body = json!({ "into": into });
+        let (status, survivor) = self
+            .call("POST", &path, Some(&self.u.admin), Some(body))
+            .await;
+        assert_eq!(status, 200, "{survivor}");
+    }
+
+    async fn cards_of(&self, post: &Value) -> Vec<(String, String)> {
+        let (status, got) = self
+            .call("GET", &path_of(post), Some(&self.u.admin), None)
+            .await;
+        assert_eq!(status, 200, "{got}");
+        cards(&got)
+    }
+
+    /// The stored places, which the API shows only as an order.
+    async fn places(&self, post: &Value) -> Vec<i32> {
+        let id: Uuid = post["id"].as_str().unwrap().parse().unwrap();
+        sqlx::query_scalar(
+            "SELECT position FROM blog_post_references WHERE post_id = $1 ORDER BY position",
+        )
+        .bind(id)
+        .fetch_all(&self.u.app.db)
+        .await
+        .unwrap()
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_merge_moves_the_reference_to_the_survivor(pool: PgPool) {
+    let b = blog(pool).await;
+    let from = b.series("Rougon").await;
+    let into = b.series("Les Rougon-Macquart").await;
+    let authors = b.authors(&["E. Zola", "Zola"]).await;
+    b.name(&b.u.admin, "Lio").await;
+    let post = b.draft("T").await;
+    let listed = [reference("series", &from), reference("author", &authors[0])];
+    b.refer(&post, &listed).await;
+    let publish = format!("{}/publish", path_of(&post));
+    let (status, _) = b.call("POST", &publish, Some(&b.u.admin), None).await;
+    assert_eq!(status, 200);
+
+    b.merge("series", &from, &into).await;
+    b.merge("authors", &authors[0], &authors[1]).await;
+
+    let (_, after) = b.call("GET", &path_of(&post), Some(&b.u.admin), None).await;
+    assert_eq!(
+        cards(&after),
+        expected(&[("series", &into), ("author", &authors[1])])
+    );
+    // What the catalogue does is not an edit of the Post.
+    assert_eq!(after["updated_at"], json!(null));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_post_referencing_both_sides_keeps_the_earlier_place(pool: PgPool) {
+    let b = blog(pool).await;
+    for kind in ["series", "authors"] {
+        let (card, ids) = if kind == "series" {
+            let ids = vec![b.series("A").await, b.series("B").await];
+            ("series", ids)
+        } else {
+            ("author", b.authors(&["A", "B"]).await)
+        };
+        let (from, into) = (&ids[0], &ids[1]);
+        let one = b.edition("One").await;
+        let two = b.edition("Two").await;
+        let survivor_first = b.draft("T").await;
+        let merged_first = b.draft("T").await;
+        let listed = [
+            reference("edition", &one),
+            reference(card, into),
+            reference(card, from),
+            reference("edition", &two),
+        ];
+        b.refer(&survivor_first, &listed).await;
+        let listed = [
+            reference(card, from),
+            reference("edition", &one),
+            reference(card, into),
+            reference("edition", &two),
+        ];
+        b.refer(&merged_first, &listed).await;
+
+        b.merge(kind, from, into).await;
+
+        assert_eq!(
+            b.cards_of(&survivor_first).await,
+            expected(&[("edition", &one), (card, into), ("edition", &two)]),
+            "{kind}"
+        );
+        assert_eq!(
+            b.cards_of(&merged_first).await,
+            expected(&[(card, into), ("edition", &one), ("edition", &two)]),
+            "{kind}"
+        );
+        for post in [&survivor_first, &merged_first] {
+            assert_eq!(b.places(post).await, [1, 2, 3], "{kind}");
+        }
+    }
+}
+
+/// Merges and a save of the same Post at once: none fails or deadlocks.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn merges_and_a_save_of_the_same_post_all_succeed(pool: PgPool) {
+    let b = blog(pool).await;
+    let post = b.draft("T").await;
+    let last = b.edition("Germinal").await;
+    for round in 0..10 {
+        let mut series = Vec::new();
+        for n in 0..4 {
+            series.push(b.series(&format!("S{round}-{n}")).await);
+        }
+        let names: Vec<String> = (0..2).map(|n| format!("A{round}-{n}")).collect();
+        let authors = b.authors(&[&names[0], &names[1]]).await;
+        let listed = [
+            reference("series", &series[0]),
+            reference("series", &series[1]),
+            reference("series", &series[2]),
+            reference("series", &series[3]),
+            reference("author", &authors[0]),
+            reference("author", &authors[1]),
+            reference("edition", &last),
+        ];
+        let (status, set) = b.refer(&post, &listed).await;
+        assert_eq!(status, 200, "{set}");
+        // By turns a save naming what is being merged, and one dropping it.
+        let resaved: Vec<Value> = if round % 2 == 0 {
+            listed.iter().rev().cloned().collect()
+        } else {
+            vec![reference("edition", &last)]
+        };
+
+        let ((), (), (), (status, saved)) = tokio::join!(
+            b.merge("series", &series[0], &series[1]),
+            b.merge("series", &series[2], &series[3]),
+            b.merge("authors", &authors[0], &authors[1]),
+            b.refer(&post, &resaved),
+        );
+        // The save wins, or comes after a merge and names what is gone.
+        assert!(status == 200 || status == 422, "{saved}");
+        let cards = b.cards_of(&post).await;
+        assert!(cards.contains(&expected(&[("edition", &last)])[0]));
+        let dense: Vec<i32> = (1..).take(cards.len()).collect();
+        assert_eq!(b.places(&post).await, dense, "round {round}");
+    }
 }

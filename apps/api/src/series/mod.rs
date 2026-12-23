@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AdminUser, AuthUser},
+    blog,
     editions::{self, Edition, Language},
     error::{ApiError, Problem},
     extract::{Json, Path, Query},
@@ -389,6 +390,7 @@ pub(crate) async fn merge(
         return Err(ApiError::NotFound);
     }
     memberships::move_all(&mut tx, id, into, now).await?;
+    blog::references::repoint(&mut tx, id.get(), into.get()).await?;
     // Deleted before its key is copied: a key belongs to one Series at a time.
     let key = sqlx::query_scalar!(
         "DELETE FROM series WHERE id = $1 RETURNING ol_series_key",
