@@ -88,7 +88,6 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
             "GOOGLE_BOOKS_BASE_URL" => format!("{base}/books"),
             "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
             "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
-            "ISBN_LOOKUP_DEADLINE_MS" => "500".into(),
             "PROVIDER_MIN_INTERVAL_MS" => "0".into(),
             _ => return None,
         })
@@ -123,15 +122,15 @@ impl TestApp {
         self
     }
 
-    /// Replace the overall lookup deadline (500 ms by default). A test that
-    /// needs a scan to succeed in time under load gives it more room.
+    /// Replace the overall lookup deadline. It defaults to production's 8 s, so
+    /// that a loaded machine does not fail a scan that should succeed: only a
+    /// test about running out of time shortens it.
     pub(crate) fn with_lookup_deadline(mut self, deadline: Duration) -> Self {
         self.config.isbn_lookup_deadline = deadline;
         self.rebuild_lookup()
     }
 
-    /// Replace how long one provider call may take (4 s by default, so it
-    /// usually loses to the 500 ms test lookup deadline).
+    /// Replace how long one provider call may take (4 s by default).
     pub(crate) fn with_provider_timeout(mut self, timeout: Duration) -> Self {
         self.config.provider_timeout = timeout;
         self.rebuild_lookup()

@@ -5,7 +5,8 @@ use shelf_api::isbn::Isbn13;
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn timing_a_slow_provider_is_unavailable_within_the_deadline(pool: PgPool) {
-    let w = users(pool).await;
+    let mut w = users(pool).await;
+    w.app = w.app.with_lookup_deadline(Duration::from_millis(500));
     Mock::given(method("GET"))
         .respond_with(json_response(EDITION_FIXTURE).set_delay(Duration::from_secs(3)))
         .mount(&w.app.mock)
@@ -115,10 +116,7 @@ async fn timing_a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool:
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn timing_simultaneous_scans_of_a_new_isbn_ask_the_providers_once(pool: PgPool) {
-    // The 400 ms provider answer must fit the deadline even under load (it
-    // was flaky against the default 500 ms).
-    let mut u = users(pool).await;
-    u.app = u.app.with_lookup_deadline(Duration::from_secs(3));
+    let u = users(pool).await;
     // Slow enough that both scans are under way before the first answer.
     Mock::given(method("GET"))
         .and(path(format!("/openlibrary/isbn/{FOX}.json")))

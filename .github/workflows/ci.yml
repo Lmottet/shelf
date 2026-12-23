@@ -6,9 +6,12 @@ on:
   pull_request:
   workflow_call:
 
+# Nothing is ever cancelled: `ci-ok` runs even then and reports a failure. Pushing a stack starts
+# two runs for one commit, and cancelling one left its pull request blocked. Grouped by commit, the
+# second waits for the first, and a new commit starts at once beside the old one's run.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
