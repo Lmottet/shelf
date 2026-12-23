@@ -66,8 +66,9 @@ If EAS ever loses the key, decrypt the archive in `apps/mobile` and use `eas cre
 `infra/pull-prod.sh` dumps Neon straight into a local database `shelf_prod_copy`:
 
 - the data of `sessions`, `invitations` and `login_attempts` is never dumped, so live tokens and invitee emails do not reach your machine;
-- `infra/scrub.sql` then anonymises every User (email, Google `sub`, Google name, display name) except the emails in `KEEP_EMAILS`, blanks `library_items.notes` and Tag Suggestion notes for everyone else, and fails and rolls back if anything real is left;
-- it refuses to run if `KEEP_EMAILS` matches nobody.
+- `infra/scrub.sql` then anonymises every User (email, Google `sub`, Google name, display name) except the emails in `KEEP_EMAILS`, blanks `library_items.notes` and Tag Suggestion notes and replaces Tag Suggestion names for everyone else, and fails and rolls back if anything real is left;
+- it refuses to run if `KEEP_EMAILS` matches nobody;
+- if it stops before the scrub has committed (an error, a typo in `KEEP_EMAILS`, Ctrl-C), it drops `shelf_prod_copy`, so no unscrubbed copy stays behind. A process killed outright (`kill -9`, power loss) cannot clean up: drop the database by hand.
 
 ```bash
 NEON_DIRECT_URL='postgres://…' KEEP_EMAILS='you@example.com' infra/pull-prod.sh
@@ -77,4 +78,4 @@ Tested end to end against a local stand-in for Neon (2026-12-20): sessions and i
 
 Needs PostgreSQL 18 (client tools and a local server). Sign in locally with a separate dev OAuth client; your kept row keeps your real `google_sub`.
 
-Whenever a migration adds a column holding personal data (emails, free text, names), extend `scrub.sql` in the same change.
+Whenever a migration adds a column holding personal data (emails, free text, names), extend `scrub.sql` in the same change. `apps/api/tests/api/prod_copy.rs` fails until every text column is scrubbed, excluded from the dump or allowlisted with a reason.
