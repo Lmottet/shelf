@@ -360,8 +360,9 @@ async fn a_looked_up_edition_links_its_authors_and_mirrors_their_names(pool: PgP
     let id = ed["id"].as_str().unwrap().parse().unwrap();
     assert_eq!(mirrored_authors(&pool, id).await, ["Roald Dahl"]);
 
-    // A later write by name, in any case, is the same Author.
-    let manual = json!({ "title": "Mine", "format": "ebook", "authors": ["roald  dahl"] });
+    // The User picks that Author for their own Edition.
+    let authors = json!([{ "id": ed["authors"][0]["id"] }]);
+    let manual = json!({ "title": "Mine", "format": "ebook", "authors": authors });
     let (_, mine) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(manual)).await;
     assert_eq!(mine["authors"], ed["authors"]);
 }

@@ -7,6 +7,7 @@
 
 export * from './acceptSuggestion';
 export * from './addItem';
+export * from './authorInput';
 export * from './authorPage';
 export * from './authorRef';
 export * from './candidateView';
@@ -14,6 +15,7 @@ export * from './confirmRequest';
 export * from './correctEdition';
 export * from './createManualEdition';
 export * from './edition';
+export * from './editionAuthors';
 export * from './format';
 export * from './getSeriesParams';
 export * from './health';

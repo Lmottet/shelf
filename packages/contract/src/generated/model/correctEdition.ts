@@ -4,14 +4,18 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { AuthorInput } from './authorInput';
 import type { Format } from './format';
 
 /**
  * An Admin's correction. Absent fields stay; `null` clears the optional ones.
  */
 export interface CorrectEdition {
-  /** @nullable */
-  authors?: string[] | null;
+  /**
+     * Replaces them all, in this order; absent keeps them.
+     * @nullable
+     */
+  authors?: AuthorInput[] | null;
   /** @nullable */
   cover_url?: string | null;
   format?: Format | null;

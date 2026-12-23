@@ -327,7 +327,7 @@ const MANUAL_ISBN: &str = "9781861972712";
 /// Give Ann three items, each with notes: owned, Wishlist and manual.
 async fn add_items_with_notes(u: &Users, pool: &PgPool) {
     let shared = shared_edition(pool, "9780140328721", "Shared Book").await;
-    let authors = json!({ "authors": ["Some Author"] });
+    let authors = json!({ "authors": [{ "name": "Some Author" }] });
     let path = format!("/editions/{shared}");
     let (status, _) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(authors)).await;
     assert_eq!(status, 200);

@@ -4,9 +4,28 @@ use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
+use wiremock::{
+    Mock, ResponseTemplate,
+    matchers::{method, path as mock_path},
+};
+
+/// Each name as a new Author, the way a manual Edition types them.
+fn typed(names: &[&str]) -> Value {
+    names.iter().map(|name| json!({ "name": name })).collect()
+}
+
+/// An existing Author, the way a manual Edition picks them.
+fn picked(author: &Value) -> Value {
+    json!({ "id": author["id"] })
+}
+
+/// Ann's manual Edition listing these new Authors.
+async fn manual(u: &Users, names: &[&str]) -> Value {
+    manual_by(u, typed(names)).await
+}
 
 /// Ann's manual Edition listing these Authors.
-async fn manual(u: &Users, authors: &[&str]) -> Value {
+async fn manual_by(u: &Users, authors: Value) -> Value {
     let body = json!({ "title": "T", "format": "ebook", "authors": authors });
     let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
     assert_eq!(status, 201, "{ed}");
@@ -24,44 +43,133 @@ async fn author_count(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
+/// Scans a book Open Library has, by the Author it records under `key`, and
+/// returns the shared Edition.
+async fn scan(u: &Users, isbn: &str, key: &str, name: &str) -> Value {
+    let book = json!({ "title": "Book", "authors": [{ "key": format!("/authors/{key}") }] });
+    for (document, body) in [
+        (format!("isbn/{isbn}"), book),
+        (format!("authors/{key}"), json!({ "name": name })),
+    ] {
+        Mock::given(method("GET"))
+            .and(mock_path(format!("/openlibrary/{document}.json")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .mount(&u.app.mock)
+            .await;
+    }
+    let body = json!({ "isbn": isbn });
+    let (status, found) = api(&u.app, "POST", "/editions/lookup", Some(&u.ann), Some(body)).await;
+    assert_eq!(
+        (status, &found["status"]),
+        (200, &json!("found")),
+        "{found}"
+    );
+    found["edition"].clone()
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_edition_lists_its_authors_in_order_each_once(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let ed = manual(&u, &["  Zoé Second ", "Adam First", "ZOE SECOND"]).await;
-    assert_eq!(author_names(&ed), json!(["Zoé Second", "Adam First"]));
-    assert_eq!(id_of(&ed["authors"][0]).get_version_num(), 7);
+    let first = manual(&u, &["  Zoé Second ", "Adam First"]).await;
+    assert_eq!(author_names(&first), json!(["Zoé Second", "Adam First"]));
+    assert_eq!(id_of(&first["authors"][0]).get_version_num(), 7);
+    let [zoe, adam] = [&first["authors"][0], &first["authors"][1]];
+
+    let ed = manual_by(&u, json!([picked(adam), picked(zoe), picked(adam)])).await;
+    assert_eq!(ed["authors"], json!([adam, zoe]));
     assert_eq!(
         mirrored_authors(&pool, id_of(&ed)).await,
-        ["Zoé Second", "Adam First"]
+        ["Adam First", "Zoé Second"]
     );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn picked_and_typed_authors_keep_the_order_given(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let known = manual(&u, &["Known Writer"]).await["authors"][0].clone();
+
+    let authors = json!([{ "name": "First" }, picked(&known), { "name": "known writer" }]);
+    let ed = manual_by(&u, authors).await;
+
+    assert_eq!(
+        author_names(&ed),
+        json!(["First", "Known Writer", "known writer"])
+    );
+    assert_eq!(ed["authors"][1], known);
+    // A typed name is a new Author, whoever else has it.
+    assert_ne!(ed["authors"][2]["id"], known["id"]);
+    assert_eq!(
+        mirrored_authors(&pool, id_of(&ed)).await,
+        ["First", "Known Writer", "known writer"]
+    );
+    assert_eq!(author_count(&pool).await, 3);
+}
+
+/// Authors lists no write may accept: each answers 422.
+fn refused_authors() -> [Value; 6] {
+    let unknown = json!({ "id": Uuid::now_v7() });
+    [
+        json!([{ "name": "New" }, unknown]),
+        json!([{ "name": " \u{a0}\t" }]),
+        json!([{}]),
+        json!([{ "id": Uuid::now_v7(), "name": "Both" }]),
+        json!([{ "name": "X", "ol_author_id": "OL1A" }]),
+        json!(["A bare string"]),
+    ]
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_manual_edition_with_refused_authors_is_not_created(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    for authors in refused_authors() {
+        let body = json!({ "title": "T", "format": "ebook", "authors": authors });
+        let (status, refused) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+        assert_eq!(
+            (status, &refused["code"]),
+            (422, &json!("validation")),
+            "{authors} -> {refused}"
+        );
+    }
+    let editions: i64 = sqlx::query_scalar("SELECT count(*) FROM editions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!((editions, author_count(&pool).await), (0, 0));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_name_finds_its_author_whatever_the_case_accents_or_spaces(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let first = manual(&u, &["Christelle Dabos", "Jürgen Weiß"]).await;
-    let again = manual(&u, &["\u{a0}CHRISTELLE \u{2003} dabos\n", "jurgen weiss"]).await;
-    assert_eq!(again["authors"], first["authors"]);
-    // The Author keeps the name they were created with, on both.
+    let first = manual(&u, &["Christelle Dabos"]).await;
+    let name = "\u{a0}CHRISTÉLLE \u{2003} dabos\n";
+    let found = scan(&u, "9780140328721", "OL1A", name).await;
+    assert_eq!(found["authors"], first["authors"]);
+    // The Author keeps the name they were created with.
     assert_eq!(
-        mirrored_authors(&pool, id_of(&again)).await,
-        ["Christelle Dabos", "Jürgen Weiß"]
+        mirrored_authors(&pool, id_of(&found)).await,
+        ["Christelle Dabos"]
     );
-    assert_eq!(author_count(&pool).await, 2);
+    assert_eq!(author_count(&pool).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn new_names_written_at_once_make_one_author(pool: PgPool) {
+async fn books_of_a_new_author_scanned_at_once_make_one_author(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let all = (0..5).map(|_| manual(&u, &["New Writer"]));
-    futures_util::future::join_all(all).await;
+    let books = [
+        ("9780140328721", "OL1A"),
+        ("9782070360024", "OL2A"),
+        ("9780306406157", "OL3A"),
+        ("9781861972712", "OL4A"),
+    ];
+    let scans = books.map(|(isbn, key)| scan(&u, isbn, key, "New Writer"));
+    futures_util::future::join_all(scans).await;
     assert_eq!(author_count(&pool).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_admin_correction_replaces_clears_or_keeps_the_authors(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let known = manual(&u, &["Known Writer"]).await;
+    let known = manual(&u, &["Known Writer"]).await["authors"][0].clone();
     let shared = shared_edition(&pool, "9780140328721", "T").await;
     let path = format!("/editions/{shared}");
     let correct = async |body: Value| {
@@ -70,9 +178,10 @@ async fn an_admin_correction_replaces_clears_or_keeps_the_authors(pool: PgPool) 
         ed
     };
 
-    let ed = correct(json!({ "authors": ["New Writer", "known writer"] })).await;
+    let authors = json!([{ "name": "New Writer" }, picked(&known), picked(&known)]);
+    let ed = correct(json!({ "authors": authors })).await;
     assert_eq!(author_names(&ed), json!(["New Writer", "Known Writer"]));
-    assert_eq!(ed["authors"][1], known["authors"][0]);
+    assert_eq!(ed["authors"][1], known);
     assert_eq!(
         mirrored_authors(&pool, shared).await,
         ["New Writer", "Known Writer"]
@@ -81,9 +190,109 @@ async fn an_admin_correction_replaces_clears_or_keeps_the_authors(pool: PgPool) 
     let kept = correct(json!({ "title": "Other" })).await;
     assert_eq!(kept["authors"], ed["authors"]);
 
+    for authors in refused_authors() {
+        let body = json!({ "title": "Refused", "authors": authors });
+        let (status, refused) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+        assert_eq!(status, 422, "{authors} -> {refused}");
+    }
+    let (_, after) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(after, kept);
+    assert_eq!(author_count(&pool).await, 2);
+
     let cleared = correct(json!({ "authors": [] })).await;
     assert_eq!(cleared["authors"], json!([]));
     assert_eq!(mirrored_authors(&pool, shared).await, Vec::<String>::new());
+}
+
+// ---- PUT /editions/{id}/authors ----------------------------------------------
+
+async fn put_authors(u: &Users, bearer: Option<&str>, id: Uuid, body: Value) -> (u16, Value) {
+    let path = format!("/editions/{id}/authors");
+    api(&u.app, "PUT", &path, bearer, Some(body)).await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn you_replace_the_authors_of_your_own_manual_edition(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let ed = manual(&u, &["Typo Writer", "Kept Writer"]).await;
+    let (id, kept) = (id_of(&ed), &ed["authors"][1]);
+
+    let body = json!({ "authors": [picked(kept), { "name": "Typo Writer" }, picked(kept)] });
+    let (status, after) = put_authors(&u, Some(&u.ann), id, body).await;
+
+    assert_eq!(status, 200, "{after}");
+    assert_eq!(author_names(&after), json!(["Kept Writer", "Typo Writer"]));
+    assert_eq!(after["authors"][0], *kept);
+    assert_ne!(after["authors"][1]["id"], ed["authors"][0]["id"]);
+    assert_eq!(
+        mirrored_authors(&pool, id).await,
+        ["Kept Writer", "Typo Writer"]
+    );
+    let (_, got) = api(
+        &u.app,
+        "GET",
+        &format!("/editions/{id}"),
+        Some(&u.ann),
+        None,
+    )
+    .await;
+    assert_eq!(got, after);
+
+    let (status, cleared) = put_authors(&u, Some(&u.ann), id, json!({ "authors": [] })).await;
+    assert_eq!(status, 200, "{cleared}");
+    assert_eq!(cleared["authors"], json!([]));
+    assert_eq!(mirrored_authors(&pool, id).await, Vec::<String>::new());
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn refused_authors_leave_your_manual_edition_as_it_was(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let ed = manual(&u, &["Kept Writer"]).await;
+    let id = id_of(&ed);
+    let lists = refused_authors().map(|authors| json!({ "authors": authors }));
+    // The list itself is required: nothing clears it by omission.
+    for body in lists.into_iter().chain([json!({})]) {
+        let (status, refused) = put_authors(&u, Some(&u.ann), id, body.clone()).await;
+        assert_eq!(status, 422, "{body} -> {refused}");
+    }
+    let (_, got) = api(
+        &u.app,
+        "GET",
+        &format!("/editions/{id}"),
+        Some(&u.ann),
+        None,
+    )
+    .await;
+    assert_eq!(got, ed);
+    assert_eq!(author_count(&pool).await, 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn only_your_own_manual_edition_takes_new_authors_from_you(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let anns = id_of(&manual(&u, &["Ann's Writer"]).await);
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let body = json!({ "authors": [{ "name": "Intruder" }] });
+
+    let (status, _) = put_authors(&u, None, anns, body.clone()).await;
+    assert_eq!(status, 401);
+    for (bearer, id) in [
+        (&u.bob, anns),
+        (&u.admin, anns),
+        (&u.ann, shared),
+        (&u.admin, shared),
+        (&u.ann, Uuid::now_v7()),
+    ] {
+        let (status, refused) = put_authors(&u, Some(bearer), id, body.clone()).await;
+        assert_eq!(
+            (status, &refused["code"]),
+            (404, &json!("not_found")),
+            "{refused}"
+        );
+    }
+    assert_eq!(mirrored_authors(&pool, anns).await, ["Ann's Writer"]);
+    assert_eq!(mirrored_authors(&pool, shared).await, ["Some Author"]);
+    assert_eq!(author_count(&pool).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -245,19 +454,19 @@ async fn a_blank_query_is_refused_and_signing_in_is_required(pool: PgPool) {
 
 // ---- GET /authors/{id} -------------------------------------------------------
 
-/// A manual Edition by "Kept Writer".
-async fn by_kept_writer(u: &Users, bearer: &str, title: &str, year: Option<i32>) -> Value {
+/// A manual Edition by this Author.
+async fn by(u: &Users, bearer: &str, author: &Value, title: &str, year: Option<i32>) -> Value {
     let body = json!({ "title": title, "format": "ebook", "publication_year": year,
-        "authors": ["Kept Writer"], "isbn13": "9780306406157" });
+        "authors": [picked(author)], "isbn13": "9780306406157" });
     let (status, ed) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
     assert_eq!(status, 201, "{ed}");
     ed
 }
 
-/// A shared Edition by "Kept Writer".
-async fn shared_by_kept_writer(u: &Users, isbn13: &str, title: &str, year: i32) -> Value {
+/// A shared Edition by this Author.
+async fn shared_by(u: &Users, author: &Value, isbn13: &str, title: &str, year: i32) -> Value {
     let id = shared_edition(&u.pool, isbn13, title).await;
-    let body = json!({ "authors": ["Kept Writer"], "publication_year": year });
+    let body = json!({ "authors": [picked(author)], "publication_year": year });
     let path = format!("/editions/{id}");
     let (status, ed) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
     assert_eq!(status, 200, "{ed}");
@@ -267,12 +476,17 @@ async fn shared_by_kept_writer(u: &Users, isbn13: &str, title: &str, year: i32) 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_author_page_lists_shared_and_own_manual_editions_by_year_then_title(pool: PgPool) {
     let u = users(pool).await;
-    let undated = by_kept_writer(&u, &u.ann, "Aardvark", None).await;
-    let late = shared_by_kept_writer(&u, "9780140328721", "A", 2001).await;
-    let second = shared_by_kept_writer(&u, "9782070360024", "zebra", 1990).await;
-    let first = by_kept_writer(&u, &u.ann, "Étude", Some(1990)).await;
-    let bobs = by_kept_writer(&u, &u.bob, "Hidden", Some(1980)).await;
-    let author = &first["authors"][0];
+    let author = &manual(&u, &["Kept Writer"]).await["authors"][0].clone();
+    // The Edition that introduced them is not part of the page below.
+    sqlx::query("DELETE FROM editions")
+        .execute(&u.pool)
+        .await
+        .unwrap();
+    let undated = by(&u, &u.ann, author, "Aardvark", None).await;
+    let late = shared_by(&u, author, "9780140328721", "A", 2001).await;
+    let second = shared_by(&u, author, "9782070360024", "zebra", 1990).await;
+    let first = by(&u, &u.ann, author, "Étude", Some(1990)).await;
+    let bobs = by(&u, &u.bob, author, "Hidden", Some(1980)).await;
     let path = format!("/authors/{}", id_of(author));
     let page = async |bearer: &str| {
         let (status, page) = api(&u.app, "GET", &path, Some(bearer), None).await;

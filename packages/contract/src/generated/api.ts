@@ -13,6 +13,7 @@ import type {
   CorrectEdition,
   CreateManualEdition,
   Edition,
+  EditionAuthors,
   GetSeriesParams,
   Health,
   Invitation,
@@ -1115,6 +1116,95 @@ export const correctEdition = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', correctEditionBody, options?.headers)
+  }
+);}
+
+
+
+export type setEditionAuthorsResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type setEditionAuthorsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setEditionAuthorsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setEditionAuthorsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setEditionAuthorsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type setEditionAuthorsResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setEditionAuthorsResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setEditionAuthorsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setEditionAuthorsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setEditionAuthorsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setEditionAuthorsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setEditionAuthorsResponseSuccess = (setEditionAuthorsResponse200) & {
+  headers: Headers;
+};
+export type setEditionAuthorsResponseError = (setEditionAuthorsResponse400 | setEditionAuthorsResponse401 | setEditionAuthorsResponse403 | setEditionAuthorsResponse404 | setEditionAuthorsResponse413 | setEditionAuthorsResponse415 | setEditionAuthorsResponse422 | setEditionAuthorsResponse429 | setEditionAuthorsResponse500 | setEditionAuthorsResponse503) & {
+  headers: Headers;
+};
+
+export type setEditionAuthorsResponse = (setEditionAuthorsResponseSuccess | setEditionAuthorsResponseError)
+
+export const getSetEditionAuthorsUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}/authors`
+}
+
+/**
+ * Replaces them all. Only for your own manual Editions: the Authors of a
+ * shared Edition change through the Admin correction.
+ * @summary Set the Authors of your manual Edition.
+ */
+export const setEditionAuthors = async (id: string,
+    editionAuthors: EditionAuthors, options?: Parameters<typeof kyFetch>[1]): Promise<setEditionAuthorsResponse> => {
+
+  return kyFetch<setEditionAuthorsResponse>(getSetEditionAuthorsUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', editionAuthors, options?.headers)
   }
 );}
 

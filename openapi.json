@@ -979,7 +979,7 @@
             }
           },
           "422": {
-            "description": "Invalid title, year, language or ISBN-13",
+            "description": "Invalid title, year, language or ISBN-13, a blank Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1511,7 +1511,159 @@
             }
           },
           "422": {
-            "description": "Invalid field",
+            "description": "Invalid field, a blank Author name or an unknown Author id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/editions/{id}/authors": {
+      "put": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Set the Authors of your manual Edition.",
+        "description": "Replaces them all. Only for your own manual Editions: the Authors of a\nshared Edition change through the Admin correction.",
+        "operationId": "set_edition_authors",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Edition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditionAuthors"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Edition with its new Authors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Edition, or not your own manual Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A blank Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5804,6 +5956,38 @@
         },
         "additionalProperties": false
       },
+      "AuthorInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "An existing Author.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "An existing Author."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A new Author by this name, even if another Author has it.",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "A new Author by this name, even if another Author has it."
+              }
+            }
+          }
+        ],
+        "description": "An Author as a User or an Admin gives them: one picked, or a new one typed."
+      },
       "AuthorPage": {
         "type": "object",
         "description": "An Author and their Editions.",
@@ -5935,8 +6119,9 @@
               "null"
             ],
             "items": {
-              "type": "string"
-            }
+              "$ref": "#/components/schemas/AuthorInput"
+            },
+            "description": "Replaces them all, in this order; absent keeps them."
           },
           "cover_url": {
             "type": [
@@ -5988,8 +6173,9 @@
           "authors": {
             "type": "array",
             "items": {
-              "type": "string"
-            }
+              "$ref": "#/components/schemas/AuthorInput"
+            },
+            "description": "In the order the book lists them; a repeated Author keeps their first\nplace."
           },
           "cover_url": {
             "type": [
@@ -6112,6 +6298,23 @@
             "type": "string"
           }
         }
+      },
+      "EditionAuthors": {
+        "type": "object",
+        "description": "The Authors of a manual Edition.",
+        "required": [
+          "authors"
+        ],
+        "properties": {
+          "authors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorInput"
+            },
+            "description": "All of them, in the order the book lists them; a repeated Author keeps\ntheir first place."
+          }
+        },
+        "additionalProperties": false
       },
       "Format": {
         "type": "string",
