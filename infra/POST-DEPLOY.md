@@ -42,5 +42,6 @@ Restore the latest backup into a local Postgres: [`BACKUPS.md`](BACKUPS.md), "Re
 
 ## Results
 
-| Date | Commit | Result |
-| ---- | ------ | ------ |
+| Date       | Commit  | Result                                                                                                                                                     |
+| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-23 | ff11d34 | Command-line rows 1 to 6 passed. Web sign-in passed. ISBN lookup, user list and restore rehearsal not run. Removal skipped: covered by the API tests only. |
