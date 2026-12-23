@@ -69,8 +69,9 @@ pub(crate) async fn publish(
         )
         .execute(&mut *tx)
         .await?;
-        tx.commit().await?;
     }
+    // Before the view asks the pool for another connection.
+    tx.commit().await?;
     Ok(Json(view::one(&state.db, id).await?))
 }
 

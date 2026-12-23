@@ -322,8 +322,9 @@ pub(crate) async fn update(
         .execute(&mut *tx)
         .await
         .map_err(error::taken("blog_posts_slug_key", SLUG_TAKEN))?;
-        tx.commit().await?;
     }
+    // Before the view asks the pool for another connection.
+    tx.commit().await?;
     Ok(Json(view::one(&state.db, id).await?))
 }
 

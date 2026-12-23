@@ -17,6 +17,15 @@ async fn a_taken_generated_slug_gets_a_number(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn two_creates_at_once_share_no_slug(pool: PgPool) {
+    let b = blog(pool).await;
+    let (one, two) = tokio::join!(b.draft("Ensemble"), b.draft("Ensemble"));
+    let mut slugs = [one["slug"].as_str(), two["slug"].as_str()];
+    slugs.sort_unstable();
+    assert_eq!(slugs, [Some("ensemble"), Some("ensemble-2")]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_admin_chooses_the_slug_of_a_draft(pool: PgPool) {
     let b = blog(pool).await;
     let post = b
