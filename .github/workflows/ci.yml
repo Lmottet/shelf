@@ -157,7 +157,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        # Same as docker-compose.yml (Renovate moves both), on Neon's major.
+        # Same as docker-compose.yml and the Previous release job (Renovate moves all three), on Neon's major.
         image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_USER: shelf
