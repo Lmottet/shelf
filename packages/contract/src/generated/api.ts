@@ -22,11 +22,14 @@ import type {
   MobileSignIn,
   NewInvitation,
   NewReading,
+  NewSeries,
   NewSuggestion,
   NewTag,
   OwnLibraryItem,
   Problem,
   Reading,
+  Series,
+  SeriesPlace,
   SessionInfo,
   Tag,
   TagSuggestion,
@@ -648,6 +651,164 @@ export const correctEdition = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', correctEditionBody, options?.headers)
+  }
+);}
+
+
+
+export type setEditionSeriesResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type setEditionSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setEditionSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setEditionSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setEditionSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type setEditionSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setEditionSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setEditionSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setEditionSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setEditionSeriesResponseSuccess = (setEditionSeriesResponse200) & {
+  headers: Headers;
+};
+export type setEditionSeriesResponseError = (setEditionSeriesResponse400 | setEditionSeriesResponse401 | setEditionSeriesResponse403 | setEditionSeriesResponse404 | setEditionSeriesResponse422 | setEditionSeriesResponse429 | setEditionSeriesResponse500 | setEditionSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type setEditionSeriesResponse = (setEditionSeriesResponseSuccess | setEditionSeriesResponseError)
+
+export const getSetEditionSeriesUrl = (id: string,
+    seriesId: string,) => {
+
+
+
+
+  return `/editions/${id}/series/${seriesId}`
+}
+
+/**
+ * Any User may do this on a shared Edition; on a manual Edition only its
+ * creator may.
+ * @summary Put an Edition in a Series, or change where it sits.
+ */
+export const setEditionSeries = async (id: string,
+    seriesId: string,
+    seriesPlace: SeriesPlace, options?: Parameters<typeof kyFetch>[1]): Promise<setEditionSeriesResponse> => {
+
+  return kyFetch<setEditionSeriesResponse>(getSetEditionSeriesUrl(id,seriesId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', seriesPlace, options?.headers)
+  }
+);}
+
+
+
+export type removeEditionSeriesResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeEditionSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeEditionSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeEditionSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeEditionSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeEditionSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeEditionSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeEditionSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeEditionSeriesResponseSuccess = (removeEditionSeriesResponse204) & {
+  headers: Headers;
+};
+export type removeEditionSeriesResponseError = (removeEditionSeriesResponse400 | removeEditionSeriesResponse401 | removeEditionSeriesResponse403 | removeEditionSeriesResponse404 | removeEditionSeriesResponse429 | removeEditionSeriesResponse500 | removeEditionSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type removeEditionSeriesResponse = (removeEditionSeriesResponseSuccess | removeEditionSeriesResponseError)
+
+export const getRemoveEditionSeriesUrl = (id: string,
+    seriesId: string,) => {
+
+
+
+
+  return `/editions/${id}/series/${seriesId}`
+}
+
+/**
+ * Any User may do this on a shared Edition; on a manual Edition only its
+ * creator may.
+ * @summary Take an Edition out of a Series.
+ */
+export const removeEditionSeries = async (id: string,
+    seriesId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeEditionSeriesResponse> => {
+
+  return kyFetch<removeEditionSeriesResponse>(getRemoveEditionSeriesUrl(id,seriesId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 
@@ -2254,6 +2415,78 @@ export const listOwnSuggestions = async ( options?: Parameters<typeof kyFetch>[1
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type createSeriesResponse201 = {
+  data: Series
+  status: 201
+}
+
+export type createSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createSeriesResponseSuccess = (createSeriesResponse201) & {
+  headers: Headers;
+};
+export type createSeriesResponseError = (createSeriesResponse400 | createSeriesResponse401 | createSeriesResponse403 | createSeriesResponse422 | createSeriesResponse429 | createSeriesResponse500 | createSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type createSeriesResponse = (createSeriesResponseSuccess | createSeriesResponseError)
+
+export const getCreateSeriesUrl = () => {
+
+
+
+
+  return `/series`
+}
+
+/**
+ * Any User may, and the name need not be new: two Series may share one.
+ * @summary Create a Series.
+ */
+export const createSeries = async (newSeries: NewSeries, options?: Parameters<typeof kyFetch>[1]): Promise<createSeriesResponse> => {
+
+  return kyFetch<createSeriesResponse>(getCreateSeriesUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newSeries, options?.headers)
   }
 );}
 

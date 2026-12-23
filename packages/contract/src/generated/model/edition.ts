@@ -6,6 +6,7 @@
  */
 import type { AuthorRef } from './authorRef';
 import type { Format } from './format';
+import type { SeriesMembership } from './seriesMembership';
 import type { Source } from './source';
 
 /**
@@ -40,6 +41,8 @@ export interface Edition {
   language?: string | null;
   /** @nullable */
   publication_year?: number | null;
+  /** The Series it is in, by Series name. */
+  series: SeriesMembership[];
   source: Source;
   title: string;
 }
