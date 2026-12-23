@@ -97,6 +97,21 @@ async fn tag_names_are_unique_ignoring_case_and_validated(pool: PgPool) {
     }
 }
 
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_admin_marks_a_new_tag_as_a_mood(pool: PgPool) {
+    let u = users(pool).await;
+    let body = json!({ "name": "Cozy", "is_spoiler": false, "color": "#aa00ff", "is_mood": true });
+    let (status, tag) = call(&u, "POST", "/tags", Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 201, "{tag}");
+    assert_eq!(tag["is_mood"], true);
+    assert_eq!(tag["is_spoiler"], false);
+    make_tag(&u, "Twist", true).await;
+    let (_, list) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
+    assert_eq!(list[0]["is_mood"], true);
+    assert_eq!(list[1]["is_mood"], false);
+    assert_eq!(list[1]["is_spoiler"], true);
+}
+
 // ---- GET /tags -----------------------------------------------------------------
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -167,11 +182,35 @@ async fn editing_a_tag_needs_a_login_and_the_admin_role(pool: PgPool) {
     let u = users(pool).await;
     let id = make_tag(&u, "Cozy", false).await;
     let path = format!("/tags/{id}");
-    let body = || Some(json!({ "name": "Hacked" }));
+    let body = || Some(json!({ "name": "Hacked", "is_mood": true }));
     assert_eq!(call(&u, "PATCH", &path, None, body()).await.0, 401);
     assert_eq!(call(&u, "PATCH", &path, Some(&u.ann), body()).await.0, 403);
     let (_, list) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
     assert_eq!(list[0]["name"], "Cozy");
+    assert_eq!(list[0]["is_mood"], false);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn turning_a_mood_on_and_off_keeps_the_tag_on_the_item(pool: PgPool) {
+    let u = users(pool).await;
+    let (item, tag) = item_with_tag_setup(&u).await;
+    let apply = format!("/me/library/items/{item}/tags/{tag}");
+    call(&u, "PUT", &apply, Some(&u.ann), None).await;
+    let path = format!("/tags/{tag}");
+    for (change, is_mood) in [
+        (json!({ "is_mood": true }), true),
+        // Left alone by a change that does not name it.
+        (json!({ "name": "Dread" }), true),
+        (json!({ "is_mood": false }), false),
+    ] {
+        let (status, updated) = call(&u, "PATCH", &path, Some(&u.admin), Some(change)).await;
+        assert_eq!(status, 200, "{updated}");
+        assert_eq!(updated["is_mood"], is_mood);
+        assert_eq!(updated["is_spoiler"], true);
+        let (_, items) = call(&u, "GET", "/me/library/items", Some(&u.ann), None).await;
+        assert_eq!(items[0]["tags"][0]["id"], tag.as_str());
+        assert_eq!(items[0]["tags"][0]["is_mood"], is_mood);
+    }
 }
 
 // ---- DELETE /tags/{id} ---------------------------------------------------------
@@ -241,7 +280,7 @@ async fn a_user_applies_and_removes_a_tag_on_their_item(pool: PgPool) {
     assert_eq!(status, 200, "{body}");
     assert_eq!(
         body["tags"],
-        json!([{ "id": tag, "name": "Angst", "is_spoiler": true, "color": "#aa00ff" }])
+        json!([{ "id": tag, "name": "Angst", "is_spoiler": true, "is_mood": false, "color": "#aa00ff" }])
     );
     // Applying twice changes nothing.
     let (status, body) = call(&u, "PUT", &path, Some(&u.ann), None).await;
@@ -295,9 +334,11 @@ async fn applying_an_unknown_tag_is_a_404(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn viewers_see_tags_with_the_spoiler_flag(pool: PgPool) {
+async fn viewers_see_a_spoiler_mood_with_both_markers(pool: PgPool) {
     let u = users(pool).await;
     let (item, tag) = item_with_tag_setup(&u).await;
+    let mood = Some(json!({ "is_mood": true }));
+    call(&u, "PATCH", &format!("/tags/{tag}"), Some(&u.admin), mood).await;
     call(
         &u,
         "PUT",
@@ -322,6 +363,7 @@ async fn viewers_see_tags_with_the_spoiler_flag(pool: PgPool) {
     let tags = &view["items"][0]["tags"];
     assert_eq!(tags[0]["name"], "Angst");
     assert_eq!(tags[0]["is_spoiler"], true);
+    assert_eq!(tags[0]["is_mood"], true);
 }
 
 // ---- Tag Suggestions -----------------------------------------------------------
@@ -505,6 +547,19 @@ async fn accepting_without_a_body_keeps_the_suggested_name(pool: PgPool) {
     .await;
     assert_eq!(status, 201, "{tag}");
     assert_eq!(tag["name"], "Cozy");
+    assert_eq!(tag["is_mood"], false);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_admin_accepts_a_suggestion_as_a_mood(pool: PgPool) {
+    let u = users(pool).await;
+    let id = suggest(&u, &u.ann, "Cozy", None).await;
+    let path = format!("/tag-suggestions/{id}/accept");
+    let body = Some(json!({ "is_mood": true }));
+    let (status, tag) = call(&u, "POST", &path, Some(&u.admin), body).await;
+    assert_eq!(status, 201, "{tag}");
+    assert_eq!(tag["is_mood"], true);
+    assert_eq!(tag["is_spoiler"], false);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -535,9 +590,10 @@ async fn accepting_needs_a_login_and_the_admin_role(pool: PgPool) {
     let u = users(pool).await;
     let id = suggest(&u, &u.ann, "Cozy", None).await;
     let path = format!("/tag-suggestions/{id}/accept");
-    assert_eq!(call(&u, "POST", &path, None, None).await.0, 401);
+    let body = || Some(json!({ "is_mood": true }));
+    assert_eq!(call(&u, "POST", &path, None, body()).await.0, 401);
     // Not even the suggester can accept their own.
-    assert_eq!(call(&u, "POST", &path, Some(&u.ann), None).await.0, 403);
+    assert_eq!(call(&u, "POST", &path, Some(&u.ann), body()).await.0, 403);
     let (_, tags) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
     assert_eq!(tags, json!([]));
     let missing = format!("/tag-suggestions/{}/accept", uuid::Uuid::now_v7());

@@ -8,6 +8,8 @@
 export interface NewTag {
   /** `#rrggbb`. */
   color: string;
+  /** Defaults to false. */
+  is_mood?: boolean;
   is_spoiler: boolean;
   /** Unique ignoring case, up to 50 characters. */
   name: string;

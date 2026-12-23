@@ -9,8 +9,10 @@ use url::Url;
 
 use super::{Answer, Candidate, MAX_AUTHORS, first_year, outbound::Outbound};
 use crate::{
+    authors::links::AuthorIdentity,
     config::Config,
     editions::{CoverUrl, Format, Language, Source, Title, Year},
+    text::Name,
 };
 
 #[derive(Debug)]
@@ -117,12 +119,13 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
     Some(Candidate {
         source: Source::Google,
         title,
+        series: Vec::new(),
         authors: info
             .authors
             .iter()
-            .map(|a| a.trim().to_string())
-            .filter(|a| !a.is_empty())
+            .filter_map(|a| Name::provided(a))
             .take(MAX_AUTHORS)
+            .map(AuthorIdentity::named)
             .collect(),
         cover_url: info
             .image_links

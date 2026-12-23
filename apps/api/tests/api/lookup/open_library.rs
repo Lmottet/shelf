@@ -13,7 +13,7 @@ async fn a_hit_is_saved_as_a_shared_edition_and_reused(pool: PgPool) {
     assert_eq!(body["source"], "open_library");
     let ed = &body["edition"];
     assert_eq!(ed["title"], "Fantastic Mr. Fox");
-    assert_eq!(ed["authors"], json!(["Roald Dahl"]));
+    assert_eq!(author_names(ed), json!(["Roald Dahl"]));
     assert_eq!(ed["publication_year"], 1988);
     assert_eq!(ed["language"], "eng");
     assert_eq!(
@@ -57,7 +57,7 @@ async fn a_failed_author_fetch_still_saves_the_edition(pool: PgPool) {
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["status"], "found");
     assert_eq!(body["edition"]["title"], "Fantastic Mr. Fox");
-    assert_eq!(body["edition"]["authors"], json!([]));
+    assert_eq!(author_names(&body["edition"]), json!([]));
 }
 
 /// Valid JSON that would be a hit, were it not larger than the 1 MiB read cap.
@@ -83,18 +83,18 @@ async fn an_oversized_provider_body_is_unavailable(pool: PgPool) {
 // unrelated people next to Sarah J. Maas; its Work lists only her. Captured
 // from openlibrary.org on 2026-12-21.
 
-const PALAIS: &str = "9782732487595";
+pub(super) const PALAIS: &str = "9782732487595";
 
 const PALAIS_FIXTURE: &str =
     include_str!("../fixtures/open_library/edition_un_palais_d_epines.json");
 
-const ACOTAR_WORK_FIXTURE: &str =
+pub(super) const ACOTAR_WORK_FIXTURE: &str =
     include_str!("../fixtures/open_library/work_a_court_of_thorns_and_roses.json");
 
 const MAAS_FIXTURE: &str = include_str!("../fixtures/open_library/author_sarah_j_maas.json");
 
 /// The edition record and its three authors; the Work is mounted by each test.
-async fn mount_palais_edition(app: &TestApp) {
+pub(super) async fn mount_palais_edition(app: &TestApp) {
     Mock::given(method("GET"))
         .and(path(format!("/openlibrary/isbn/{PALAIS}.json")))
         .respond_with(json_response(PALAIS_FIXTURE))
@@ -116,7 +116,7 @@ async fn mount_palais_edition(app: &TestApp) {
     }
 }
 
-async fn mount_acotar_work(app: &TestApp, response: ResponseTemplate) {
+pub(super) async fn mount_acotar_work(app: &TestApp, response: ResponseTemplate) {
     Mock::given(method("GET"))
         .and(path("/openlibrary/works/OL17352669W.json"))
         .respond_with(response)
@@ -124,7 +124,7 @@ async fn mount_acotar_work(app: &TestApp, response: ResponseTemplate) {
         .await;
 }
 
-const EDITION_AUTHORS: [&str; 3] = ["Sarah J. Maas", "Lindsey Leavitt", "Robin Mellom"];
+pub(super) const EDITION_AUTHORS: [&str; 3] = ["Sarah J. Maas", "Lindsey Leavitt", "Robin Mellom"];
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_editions_authors_come_from_its_work(pool: PgPool) {
@@ -136,7 +136,7 @@ async fn an_editions_authors_come_from_its_work(pool: PgPool) {
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["status"], "found");
     assert_eq!(body["edition"]["title"], "Un palais d'épines et de roses");
-    assert_eq!(body["edition"]["authors"], json!(["Sarah J. Maas"]));
+    assert_eq!(author_names(&body["edition"]), json!(["Sarah J. Maas"]));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -148,7 +148,7 @@ async fn a_failing_work_falls_back_to_the_edition_records_authors(pool: PgPool) 
     let (status, body) = lookup(&w.app, Some(&w.ann), PALAIS).await;
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["status"], "found");
-    assert_eq!(body["edition"]["authors"], json!(EDITION_AUTHORS));
+    assert_eq!(author_names(&body["edition"]), json!(EDITION_AUTHORS));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -165,7 +165,7 @@ async fn timing_a_work_too_slow_for_the_provider_timeout_falls_back(pool: PgPool
     let (status, body) = lookup(&w.app, Some(&w.ann), PALAIS).await;
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["status"], "found");
-    assert_eq!(body["edition"]["authors"], json!(EDITION_AUTHORS));
+    assert_eq!(author_names(&body["edition"]), json!(EDITION_AUTHORS));
 }
 
 /// Looks up the Palais against a Work with this body and returns its authors.
@@ -175,7 +175,7 @@ async fn authors_with_work(pool: PgPool, work: Value) -> Value {
     mount_acotar_work(&w.app, json_response(&work.to_string())).await;
     let (status, body) = lookup(&w.app, Some(&w.ann), PALAIS).await;
     assert_eq!(status, 200, "{body}");
-    body["edition"]["authors"].clone()
+    author_names(&body["edition"])
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -211,7 +211,7 @@ async fn an_edition_without_a_work_keeps_its_own_authors(pool: PgPool) {
 
     let (status, body) = lookup(&w.app, Some(&w.ann), PALAIS).await;
     assert_eq!(status, 200, "{body}");
-    assert_eq!(body["edition"]["authors"], json!(EDITION_AUTHORS));
+    assert_eq!(author_names(&body["edition"]), json!(EDITION_AUTHORS));
     assert_eq!(requests_to(&w.app, "/openlibrary/works").await, 0);
 }
 
@@ -235,7 +235,7 @@ async fn timing_a_retry_does_not_ask_for_the_work_again(pool: PgPool) {
 
     let (_, body) = lookup(&u.app, Some(&u.ann), FOX).await;
     assert_eq!(body["status"], "found", "{body}");
-    assert_eq!(body["edition"]["authors"], json!(["Roald Dahl"]));
+    assert_eq!(author_names(&body["edition"]), json!(["Roald Dahl"]));
     assert_eq!(requests_to(&u.app, "/openlibrary/works").await, 1);
 }
 
@@ -352,6 +352,22 @@ async fn a_4xx_other_than_404_is_not_retried(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_looked_up_edition_links_its_authors_and_mirrors_their_names(pool: PgPool) {
+    let w = users(pool.clone()).await;
+    mount_fox(&w.app).await;
+    let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
+    let ed = &body["edition"];
+    let id = ed["id"].as_str().unwrap().parse().unwrap();
+    assert_eq!(mirrored_authors(&pool, id).await, ["Roald Dahl"]);
+
+    // The User picks that Author for their own Edition.
+    let authors = json!([{ "id": ed["authors"][0]["id"] }]);
+    let manual = json!({ "title": "Mine", "format": "ebook", "authors": authors });
+    let (_, mine) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(manual)).await;
+    assert_eq!(mine["authors"], ed["authors"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn at_most_three_open_library_authors_are_asked_for(pool: PgPool) {
     let w = users(pool).await;
     let authors: Vec<Value> = (1..=4)
@@ -376,7 +392,7 @@ async fn at_most_three_open_library_authors_are_asked_for(pool: PgPool) {
 
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(
-        body["edition"]["authors"],
+        author_names(&body["edition"]),
         json!(["Author 1", "Author 2", "Author 3"]),
         "{body}"
     );

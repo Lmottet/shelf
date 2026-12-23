@@ -36,3 +36,13 @@ interface RequestInit {
   method?: string;
   signal?: AbortSignal | null;
 }
+
+// A generated call with query parameters builds its URL with this.
+interface URLSearchParams {
+  append(name: string, value: string): void;
+  toString(): string;
+}
+declare const URLSearchParams: {
+  prototype: URLSearchParams;
+  new (): URLSearchParams;
+};

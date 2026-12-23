@@ -65,6 +65,23 @@ pub(crate) async fn shared_edition(pool: &PgPool, isbn13: &str, title: &str) -> 
     id
 }
 
+/// The names of an Edition answer's Authors, in order.
+pub(crate) fn author_names(edition: &Value) -> Value {
+    let authors = edition["authors"]
+        .as_array()
+        .expect("an Edition lists authors");
+    authors.iter().map(|a| a["name"].clone()).collect()
+}
+
+/// What the previous release reads as an Edition's authors.
+pub(crate) async fn mirrored_authors(pool: &PgPool, edition: Uuid) -> Vec<String> {
+    sqlx::query_scalar("SELECT authors FROM editions WHERE id = $1")
+        .bind(edition)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
 /// The name of the constraint that refuses `sql` with `value` bound as `$1`,
 /// for writes the app's own checks would never let through.
 pub(crate) async fn refused_by(pool: &PgPool, sql: &'static str, value: &str) -> Option<String> {

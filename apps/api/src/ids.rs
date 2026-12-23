@@ -46,12 +46,16 @@ macro_rules! id {
 id! {
     /// A User.
     pub UserId,
+    /// An Author.
+    pub(crate) AuthorId,
     /// A Library.
     pub(crate) LibraryId,
     /// A Library Item.
     pub(crate) LibraryItemId,
     /// An Edition, shared or manual.
     pub(crate) EditionId,
+    /// A Series.
+    pub(crate) SeriesId,
     /// A Reading.
     pub(crate) ReadingId,
     /// A Tag.

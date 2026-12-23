@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE edition_series m SET series_id = $2, updated_at = $3\n         WHERE m.series_id = $1\n           AND NOT EXISTS (SELECT 1 FROM edition_series kept\n                           WHERE kept.edition_id = m.edition_id AND kept.series_id = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a86101dacc30959c970dc6609d1dc3628eca7a0d72eb08de84200a51e603c5e"
+}

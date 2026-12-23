@@ -45,6 +45,8 @@ pub enum ProblemCode {
     Conflict,
     /// Someone already accepted or rejected it.
     AlreadyDecided,
+    /// An Edition still lists the Author.
+    AuthorListed,
     RateLimited,
     Upstream,
     Internal,
@@ -80,6 +82,8 @@ pub enum ApiError {
     /// A 409 of its own: "already exists" would be the wrong thing to say.
     #[error("already decided: {0}")]
     AlreadyDecided(String),
+    #[error("an Edition still lists the Author")]
+    AuthorListed,
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
     /// No database connection became free in time: worth retrying.
@@ -228,6 +232,12 @@ impl IntoResponse for ApiError {
                 ProblemCode::AlreadyDecided,
                 "Conflict",
                 d,
+            ),
+            ApiError::AuthorListed => problem_response(
+                StatusCode::CONFLICT,
+                ProblemCode::AuthorListed,
+                "Conflict",
+                "An Edition still lists this Author.",
             ),
             ApiError::RateLimited { retry_after_secs } => {
                 let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);

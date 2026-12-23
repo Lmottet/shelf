@@ -9,6 +9,7 @@
 mod support;
 
 mod auth;
+mod authors;
 mod contract;
 mod editions;
 mod http;
@@ -20,6 +21,7 @@ mod lookup;
 mod prod_copy;
 mod readings;
 mod rule_examples;
+mod series;
 mod sessions;
 mod shutdown;
 mod tags;

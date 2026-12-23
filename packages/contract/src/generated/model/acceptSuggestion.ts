@@ -18,6 +18,11 @@ export interface AcceptSuggestion {
      * Defaults to false.
      * @nullable
      */
+  is_mood?: boolean | null;
+  /**
+     * Defaults to false.
+     * @nullable
+     */
   is_spoiler?: boolean | null;
   /**
      * Replaces the suggested name.

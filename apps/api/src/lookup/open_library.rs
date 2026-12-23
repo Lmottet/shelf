@@ -1,27 +1,43 @@
 //! Open Library: `/isbn/{isbn}.json` for the edition, then its Work for the
 //! authors, then up to three author documents in parallel (a failed author
-//! fetch just leaves that author out).
+//! fetch just leaves that author out). Each author is kept with their Open
+//! Library id and, when their document has one, Wikidata id.
 //!
 //! The authors come from the Work because an edition record often lists
 //! translators, unrelated people or duplicate author records (#81). The edition
 //! record's authors are the fallback when the Work is missing, fails or names
 //! nobody.
+//!
+//! The Work also names the series the book is in. A series' document is only
+//! asked for its name, when Shelf has no Series under its key, and only until
+//! the series deadline: a book is worth more than knowing its series.
 
-use futures_util::future::join_all;
+use futures_util::future::{join, join_all};
 use serde::Deserialize;
-use tokio::sync::Semaphore;
+use serde_json::Value;
+use sqlx::PgPool;
+use tokio::{
+    sync::Semaphore,
+    time::{Instant, timeout_at},
+};
 use url::Url;
 
 use super::{Answer, Candidate, MAX_AUTHORS, MAX_HOLD, first_year, held::Held, outbound::Outbound};
 use crate::{
+    authors::links::AuthorIdentity,
     clock::Clock,
     config::Config,
     editions::{CoverUrl, Format, Language, Source, Title, Year},
+    series::seed::{self, SeriesSeed},
+    text::Name,
 };
 
 /// Books fetched at once. Each takes several calls, so letting every scan of a
 /// burst start would leave them all half done at the deadline.
 const MAX_BOOKS_IN_FLIGHT: usize = 4;
+
+/// Most series followed for one book; a real one is in one or two.
+const MAX_SERIES: usize = 3;
 
 #[derive(Debug)]
 pub(super) struct OpenLibrary {
@@ -32,8 +48,22 @@ pub(super) struct OpenLibrary {
     /// Documents already fetched, so the retry of a lookup that ran out of
     /// time only asks for what is missing.
     books: Held<EditionDoc>,
-    work_authors: Held<Vec<KeyRef>>,
-    names: Held<String>,
+    works: Held<Work>,
+    people: Held<AuthorIdentity>,
+    series_names: Held<Name>,
+}
+
+/// What is read from a Work.
+#[derive(Debug, Clone, Default)]
+struct Work {
+    authors: Vec<KeyRef>,
+    series: Vec<SeriesEntry>,
+}
+
+#[derive(Debug, Clone)]
+struct SeriesEntry {
+    key: String,
+    position: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -61,6 +91,15 @@ struct EditionDoc {
 struct WorkDoc {
     #[serde(default)]
     authors: Vec<WorkAuthor>,
+    /// `[{ "series": { "key": … }, "position": "…" }]`. Read loosely: an odd
+    /// value must not cost the authors.
+    #[serde(default)]
+    series: Value,
+}
+
+#[derive(Deserialize)]
+struct SeriesDoc {
+    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +110,9 @@ struct WorkAuthor {
 #[derive(Deserialize)]
 struct AuthorDoc {
     name: Option<String>,
+    /// Free-form, so read loosely: an odd value must not cost the author.
+    #[serde(default)]
+    remote_ids: Value,
 }
 
 impl OpenLibrary {
@@ -88,12 +130,20 @@ impl OpenLibrary {
             in_flight: Semaphore::new(MAX_BOOKS_IN_FLIGHT),
             clock,
             books: Held::default(),
-            work_authors: Held::default(),
-            names: Held::default(),
+            works: Held::default(),
+            people: Held::default(),
+            series_names: Held::default(),
         }
     }
 
-    pub(super) async fn find(&self, isbn13: &str) -> Answer<Candidate> {
+    /// The book, with what can be had of its series by `series_by`. `db` tells
+    /// which series Shelf already has.
+    pub(super) async fn find(
+        &self,
+        isbn13: &str,
+        series_by: Instant,
+        db: &PgPool,
+    ) -> Answer<Candidate> {
         let _permit = self.in_flight.acquire().await;
         let doc = match self.book(isbn13).await {
             Answer::Known(doc) => doc,
@@ -104,21 +154,25 @@ impl OpenLibrary {
             return Answer::Unknown;
         };
 
-        let work_keys = match doc.works.first().and_then(|w| work_path(&w.key)) {
-            Some(path) => self.work_authors(path).await,
-            None => Vec::new(),
+        let work = match doc.works.first().and_then(|w| work_path(&w.key)) {
+            Some(path) => self.work(path).await,
+            None => Work::default(),
         };
-        let mut author_paths = usable_author_paths(&work_keys);
+        let mut author_paths = usable_author_paths(&work.authors);
         if author_paths.is_empty() {
             author_paths = usable_author_paths(&doc.authors);
         }
-        let fetches = author_paths.into_iter().map(|p| self.author_name(p));
-        let authors = join_all(fetches).await.into_iter().flatten().collect();
+        let fetches = author_paths.into_iter().map(|p| self.author(p));
+        // Authors first, so theirs are the next call slots.
+        let (authors, series) =
+            join(join_all(fetches), self.series(&work.series, series_by, db)).await;
+        let authors = authors.into_iter().flatten().collect();
 
         Answer::Known(Candidate {
             source: Source::OpenLibrary,
             title,
             authors,
+            series,
             cover_url: doc
                 .covers
                 .iter()
@@ -156,39 +210,91 @@ impl OpenLibrary {
         answer
     }
 
-    /// The Work's author keys; empty when the Work fails or names nobody.
-    async fn work_authors(&self, path: String) -> Vec<KeyRef> {
-        if let Some(keys) = self.work_authors.get(&path, self.clock.now()) {
-            return keys;
+    /// The Work's author keys and series; empty when the Work fails.
+    async fn work(&self, path: String) -> Work {
+        if let Some(work) = self.works.get(&path, self.clock.now()) {
+            return work;
         }
         let Ok(url) = self.base.join(&path) else {
-            return Vec::new();
+            return Work::default();
         };
-        let Answer::Known(work) = self.http.get_json::<WorkDoc>(url).await else {
-            return Vec::new();
+        let Answer::Known(doc) = self.http.get_json::<WorkDoc>(url).await else {
+            return Work::default();
         };
-        let keys: Vec<KeyRef> = work.authors.into_iter().map(|a| a.author).collect();
+        let work = Work {
+            authors: doc.authors.into_iter().map(|a| a.author).collect(),
+            series: series_entries(&doc.series),
+        };
         let now = self.clock.now();
-        self.work_authors.put(&path, keys.clone(), MAX_HOLD, now);
-        keys
+        self.works.put(&path, work.clone(), MAX_HOLD, now);
+        work
     }
 
-    async fn author_name(&self, path: String) -> Option<String> {
-        if let Some(name) = self.names.get(&path, self.clock.now()) {
+    /// A seed per series, named if Shelf needs the name and it came in time.
+    async fn series(&self, entries: &[SeriesEntry], by: Instant, db: &PgPool) -> Vec<SeriesSeed> {
+        let seeds = usable_seeds(entries);
+        if seeds.is_empty() {
+            return seeds;
+        }
+        let keys: Vec<String> = seeds.iter().map(|s| s.ol_key.clone()).collect();
+        // Not knowing only costs a call: seeds are matched by key on save.
+        let unknown = seed::unknown_keys(db, &keys).await.unwrap_or_else(|e| {
+            tracing::warn!(error = ?e, "known series unreadable");
+            keys
+        });
+        let named = seeds.into_iter().map(|mut seed| {
+            let ask = unknown.contains(&seed.ol_key);
+            async move {
+                if ask {
+                    let name = self.series_name(&seed.ol_key);
+                    seed.name = timeout_at(by, name).await.ok().flatten();
+                }
+                seed
+            }
+        });
+        join_all(named).await
+    }
+
+    async fn series_name(&self, ol_key: &str) -> Option<Name> {
+        if let Some(name) = self.series_names.get(ol_key, self.clock.now()) {
             return Some(name);
+        }
+        let url = self.base.join(&format!("series/{ol_key}.json")).ok()?;
+        let Answer::Known(doc) = self.http.get_json::<SeriesDoc>(url).await else {
+            return None;
+        };
+        let name = Name::provided(&doc.name?)?;
+        let now = self.clock.now();
+        self.series_names.put(ol_key, name.clone(), MAX_HOLD, now);
+        Some(name)
+    }
+
+    async fn author(&self, path: String) -> Option<AuthorIdentity> {
+        if let Some(who) = self.people.get(&path, self.clock.now()) {
+            return Some(who);
         }
         let url = self.base.join(&path).ok()?;
         let Answer::Known(author) = self.http.get_json::<AuthorDoc>(url).await else {
             return None;
         };
-        let name = author.name?.trim().to_string();
-        if name.is_empty() {
-            return None;
-        }
+        let name = Name::provided(&author.name?)?;
+        let wikidata_id = author
+            .remote_ids
+            .get("wikidata")
+            .and_then(|id| id.as_str())
+            .filter(|id| is_wikidata_id(id));
+        let ol_author_id = path.strip_prefix("authors/")?.strip_suffix(".json")?;
+        let who = AuthorIdentity::from_open_library(name, ol_author_id, wikidata_id);
         let now = self.clock.now();
-        self.names.put(&path, name.clone(), MAX_HOLD, now);
-        Some(name)
+        self.people.put(&path, who.clone(), MAX_HOLD, now);
+        Some(who)
     }
+}
+
+/// `Q<digits>`, Wikidata's item id.
+fn is_wikidata_id(id: &str) -> bool {
+    id.strip_prefix('Q')
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// The first [`MAX_AUTHORS`] keys that are plain author keys, as paths.
@@ -197,6 +303,42 @@ fn usable_author_paths(keys: &[KeyRef]) -> Vec<String> {
         .filter_map(|a| author_path(&a.key))
         .take(MAX_AUTHORS)
         .collect()
+}
+
+/// The entries of a Work's `series` that have a key.
+fn series_entries(series: &Value) -> Vec<SeriesEntry> {
+    let entries = series.as_array().map_or_default(Vec::as_slice);
+    entries
+        .iter()
+        .filter_map(|entry| {
+            Some(SeriesEntry {
+                key: entry["series"]["key"].as_str()?.to_string(),
+                position: entry["position"].as_str().map(str::to_string),
+            })
+        })
+        .collect()
+}
+
+/// Seeds for the first [`MAX_SERIES`] entries with a plain series key, one per
+/// series.
+fn usable_seeds(entries: &[SeriesEntry]) -> Vec<SeriesSeed> {
+    let mut seeds: Vec<SeriesSeed> = Vec::new();
+    for entry in entries {
+        let Some(ol_key) = series_id(&entry.key) else {
+            continue;
+        };
+        if seeds.len() == MAX_SERIES || seeds.iter().any(|s| s.ol_key == ol_key) {
+            continue;
+        }
+        seeds.push(SeriesSeed::new(ol_key, entry.position.as_deref()));
+    }
+    seeds
+}
+
+/// `/series/OL327003L` becomes `OL327003L`.
+fn series_id(key: &str) -> Option<&str> {
+    record_path(key, "series", 'L')?;
+    key.strip_prefix("/series/")
 }
 
 /// `/authors/OL34184A` becomes `authors/OL34184A.json`.
@@ -240,6 +382,41 @@ mod tests {
         ] {
             assert_eq!(author_path(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn only_plain_series_keys_are_followed() {
+        assert_eq!(series_id("/series/OL327003L"), Some("OL327003L"));
+        for bad in [
+            "/series/OL1L/../x",
+            "/works/OL1W",
+            "//evil/OL1L",
+            "",
+            "/series/OLL",
+            "/series/OL1L.json",
+        ] {
+            assert_eq!(series_id(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_work_seeds_each_of_its_series_once_and_only_a_few() {
+        let series = serde_json::json!([
+            { "series": { "key": "/series/OL1L" }, "position": "1" },
+            { "series": { "key": "/series/OL1L" }, "position": "2" },
+            { "series": "odd" },
+            null,
+            { "series": { "key": "/series/OL2L" }, "position": 7 },
+            { "series": { "key": "/series/OL3L" } },
+            { "series": { "key": "/series/OL4L" } },
+        ]);
+        let seeds = usable_seeds(&series_entries(&series));
+        assert_eq!(
+            seeds,
+            [("OL1L", Some("1")), ("OL2L", None), ("OL3L", None)]
+                .map(|(key, position)| SeriesSeed::new(key, position))
+        );
+        assert_eq!(series_entries(&serde_json::json!("odd")).len(), 0);
     }
 
     #[test]

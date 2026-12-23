@@ -41,6 +41,37 @@ async fn two_simultaneous_scans_of_a_new_isbn_share_one_edition(pool: PgPool) {
     assert_eq!(a["edition"]["id"], b["edition"]["id"]);
 }
 
+/// Another instance saves the Edition while this scan is still asking the
+/// providers: the row that is there wins, and nothing is hung off it.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn timing_a_scan_that_loses_the_insert_race_writes_no_authors(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    Mock::given(method("GET"))
+        .and(path("/openlibrary/authors/OL34184A.json"))
+        .respond_with(json_response(AUTHOR_FIXTURE).set_delay(Duration::from_secs(1)))
+        .up_to_n_times(1)
+        .mount(&u.app.mock)
+        .await;
+    mount_fox(&u.app).await;
+
+    let winner = async {
+        while requests_to(&u.app, "/openlibrary/authors").await == 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        shared_edition(&pool, FOX, "Already there").await
+    };
+    let ((status, body), winner) = tokio::join!(lookup(&u.app, Some(&u.ann), FOX), winner);
+
+    assert_eq!((status, &body["status"]), (200, &json!("found")), "{body}");
+    assert_eq!(body["edition"]["id"], json!(winner));
+    assert_eq!(body["edition"]["authors"], json!([]));
+    let written: i64 = sqlx::query_scalar("SELECT count(*) FROM authors")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(written, 0);
+}
+
 /// The `n`th of a run of valid ISBN-13s.
 fn nth_isbn(n: usize) -> String {
     let body = format!("97800000{n:04}");
@@ -110,7 +141,7 @@ async fn timing_a_retry_reuses_what_the_timed_out_scan_had_already_fetched(pool:
 
     let (_, body) = lookup(&u.app, Some(&u.ann), FOX).await;
     assert_eq!(body["status"], "found", "{body}");
-    assert_eq!(body["edition"]["authors"], json!(["Roald Dahl"]));
+    assert_eq!(author_names(&body["edition"]), json!(["Roald Dahl"]));
     assert_eq!(requests_to(&u.app, "/openlibrary/isbn").await, asked);
 }
 

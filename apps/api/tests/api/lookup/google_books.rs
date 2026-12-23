@@ -313,6 +313,23 @@ async fn scan_google_as(w: &Users, bearer: &str) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_confirmed_candidate_joins_the_authors_shelf_already_knows(pool: PgPool) {
+    let w = users(pool.clone()).await;
+    let manual =
+        json!({ "title": "Mine", "format": "ebook", "authors": [{ "name": "ROALD DAHL" }] });
+    let (_, mine) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(manual)).await;
+    mount_isbn_status(&w.app, FOX, 404).await;
+    mount_google(&w.app, google_response(GOOGLE_FIXTURE, "max-age=60")).await;
+    lookup(&w.app, Some(&w.ann), FOX).await;
+
+    let (status, body) = confirm(&w.app, Some(&w.ann), FOX).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["authors"], mine["authors"]);
+    let id = body["id"].as_str().unwrap().parse().unwrap();
+    assert_eq!(mirrored_authors(&pool, id).await, ["ROALD DAHL"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn at_most_three_google_authors_are_kept(pool: PgPool) {
     let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 404).await;

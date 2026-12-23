@@ -7,10 +7,14 @@
 import type {
   AcceptSuggestion,
   AddItem,
+  AuthorPage,
+  AuthorRef,
   ConfirmRequest,
   CorrectEdition,
   CreateManualEdition,
   Edition,
+  EditionAuthors,
+  GetSeriesParams,
   Health,
   Invitation,
   Library,
@@ -18,6 +22,8 @@ import type {
   LookupRequest,
   LookupResult,
   Me,
+  MergeAuthor,
+  MergeSeries,
   MobileSession,
   MobileSignIn,
   NewInvitation,
@@ -27,6 +33,13 @@ import type {
   OwnLibraryItem,
   Problem,
   Reading,
+  RenameAuthor,
+  SearchAuthorsParams,
+  SearchSeriesParams,
+  Series,
+  SeriesName,
+  SeriesPage,
+  SeriesPlace,
   SessionInfo,
   Tag,
   TagSuggestion,
@@ -272,6 +285,411 @@ export const logoutAll = async ( options?: Parameters<typeof kyFetch>[1]): Promi
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type searchAuthorsResponse200 = {
+  data: AuthorRef[]
+  status: 200
+}
+
+export type searchAuthorsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type searchAuthorsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type searchAuthorsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type searchAuthorsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type searchAuthorsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type searchAuthorsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchAuthorsResponseSuccess = (searchAuthorsResponse200) & {
+  headers: Headers;
+};
+export type searchAuthorsResponseError = (searchAuthorsResponse400 | searchAuthorsResponse401 | searchAuthorsResponse422 | searchAuthorsResponse429 | searchAuthorsResponse500 | searchAuthorsResponse503) & {
+  headers: Headers;
+};
+
+export type searchAuthorsResponse = (searchAuthorsResponseSuccess | searchAuthorsResponseError)
+
+export const getSearchAuthorsUrl = (params: SearchAuthorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/authors?${stringifiedParams}` : `/authors`
+}
+
+/**
+ * The Authors whose name contains `q`, ignoring case, accents and spacing:
+ * those starting with it first, then alphabetically, at most 20. Look here
+ * before creating a new Author.
+ * @summary Suggest Authors.
+ */
+export const searchAuthors = async (params: SearchAuthorsParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchAuthorsResponse> => {
+
+  return kyFetch<searchAuthorsResponse>(getSearchAuthorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAuthorResponse200 = {
+  data: AuthorPage
+  status: 200
+}
+
+export type getAuthorResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getAuthorResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getAuthorResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getAuthorResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getAuthorResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getAuthorResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getAuthorResponseSuccess = (getAuthorResponse200) & {
+  headers: Headers;
+};
+export type getAuthorResponseError = (getAuthorResponse400 | getAuthorResponse401 | getAuthorResponse404 | getAuthorResponse429 | getAuthorResponse500 | getAuthorResponse503) & {
+  headers: Headers;
+};
+
+export type getAuthorResponse = (getAuthorResponseSuccess | getAuthorResponseError)
+
+export const getGetAuthorUrl = (id: string,) => {
+
+
+
+
+  return `/authors/${id}`
+}
+
+/**
+ * The Author with every shared Edition that lists them, and your own manual
+ * ones. Another User's manual Editions are never shown, to Admins either.
+ * @summary Get an Author.
+ */
+export const getAuthor = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getAuthorResponse> => {
+
+  return kyFetch<getAuthorResponse>(getGetAuthorUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteAuthorResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAuthorResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteAuthorResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteAuthorResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteAuthorResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteAuthorResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type deleteAuthorResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteAuthorResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteAuthorResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteAuthorResponseSuccess = (deleteAuthorResponse204) & {
+  headers: Headers;
+};
+export type deleteAuthorResponseError = (deleteAuthorResponse400 | deleteAuthorResponse401 | deleteAuthorResponse403 | deleteAuthorResponse404 | deleteAuthorResponse409 | deleteAuthorResponse429 | deleteAuthorResponse500 | deleteAuthorResponse503) & {
+  headers: Headers;
+};
+
+export type deleteAuthorResponse = (deleteAuthorResponseSuccess | deleteAuthorResponseError)
+
+export const getDeleteAuthorUrl = (id: string,) => {
+
+
+
+
+  return `/authors/${id}`
+}
+
+/**
+ * Only an Author no Edition lists: merge them, or correct the Editions first.
+ * @summary Delete an Author (Admin).
+ */
+export const deleteAuthor = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteAuthorResponse> => {
+
+  return kyFetch<deleteAuthorResponse>(getDeleteAuthorUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type renameAuthorResponse200 = {
+  data: AuthorRef
+  status: 200
+}
+
+export type renameAuthorResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type renameAuthorResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type renameAuthorResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type renameAuthorResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type renameAuthorResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type renameAuthorResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type renameAuthorResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type renameAuthorResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type renameAuthorResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type renameAuthorResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type renameAuthorResponseSuccess = (renameAuthorResponse200) & {
+  headers: Headers;
+};
+export type renameAuthorResponseError = (renameAuthorResponse400 | renameAuthorResponse401 | renameAuthorResponse403 | renameAuthorResponse404 | renameAuthorResponse413 | renameAuthorResponse415 | renameAuthorResponse422 | renameAuthorResponse429 | renameAuthorResponse500 | renameAuthorResponse503) & {
+  headers: Headers;
+};
+
+export type renameAuthorResponse = (renameAuthorResponseSuccess | renameAuthorResponseError)
+
+export const getRenameAuthorUrl = (id: string,) => {
+
+
+
+
+  return `/authors/${id}`
+}
+
+/**
+ * The new name shows on every Edition that lists them.
+ * @summary Rename an Author (Admin).
+ */
+export const renameAuthor = async (id: string,
+    renameAuthorBody: RenameAuthor, options?: Parameters<typeof kyFetch>[1]): Promise<renameAuthorResponse> => {
+
+  return kyFetch<renameAuthorResponse>(getRenameAuthorUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', renameAuthorBody, options?.headers)
+  }
+);}
+
+
+
+export type mergeAuthorResponse200 = {
+  data: AuthorRef
+  status: 200
+}
+
+export type mergeAuthorResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type mergeAuthorResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type mergeAuthorResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type mergeAuthorResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type mergeAuthorResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type mergeAuthorResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type mergeAuthorResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type mergeAuthorResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type mergeAuthorResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type mergeAuthorResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type mergeAuthorResponseSuccess = (mergeAuthorResponse200) & {
+  headers: Headers;
+};
+export type mergeAuthorResponseError = (mergeAuthorResponse400 | mergeAuthorResponse401 | mergeAuthorResponse403 | mergeAuthorResponse404 | mergeAuthorResponse413 | mergeAuthorResponse415 | mergeAuthorResponse422 | mergeAuthorResponse429 | mergeAuthorResponse500 | mergeAuthorResponse503) & {
+  headers: Headers;
+};
+
+export type mergeAuthorResponse = (mergeAuthorResponseSuccess | mergeAuthorResponseError)
+
+export const getMergeAuthorUrl = (id: string,) => {
+
+
+
+
+  return `/authors/${id}/merge`
+}
+
+/**
+ * Every Edition that lists this Author lists `into` instead; one that listed
+ * both keeps `into` once, in the earlier place. `into` gets the Open Library
+ * and Wikidata ids it lacks, and this Author is deleted.
+ * @summary Merge an Author into another (Admin).
+ */
+export const mergeAuthor = async (id: string,
+    mergeAuthorBody: MergeAuthor, options?: Parameters<typeof kyFetch>[1]): Promise<mergeAuthorResponse> => {
+
+  return kyFetch<mergeAuthorResponse>(getMergeAuthorUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', mergeAuthorBody, options?.headers)
   }
 );}
 
@@ -698,6 +1116,263 @@ export const correctEdition = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', correctEditionBody, options?.headers)
+  }
+);}
+
+
+
+export type setEditionAuthorsResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type setEditionAuthorsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setEditionAuthorsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setEditionAuthorsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setEditionAuthorsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type setEditionAuthorsResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setEditionAuthorsResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setEditionAuthorsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setEditionAuthorsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setEditionAuthorsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setEditionAuthorsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setEditionAuthorsResponseSuccess = (setEditionAuthorsResponse200) & {
+  headers: Headers;
+};
+export type setEditionAuthorsResponseError = (setEditionAuthorsResponse400 | setEditionAuthorsResponse401 | setEditionAuthorsResponse403 | setEditionAuthorsResponse404 | setEditionAuthorsResponse413 | setEditionAuthorsResponse415 | setEditionAuthorsResponse422 | setEditionAuthorsResponse429 | setEditionAuthorsResponse500 | setEditionAuthorsResponse503) & {
+  headers: Headers;
+};
+
+export type setEditionAuthorsResponse = (setEditionAuthorsResponseSuccess | setEditionAuthorsResponseError)
+
+export const getSetEditionAuthorsUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}/authors`
+}
+
+/**
+ * Replaces them all. Only for your own manual Editions: the Authors of a
+ * shared Edition change through the Admin correction.
+ * @summary Set the Authors of your manual Edition.
+ */
+export const setEditionAuthors = async (id: string,
+    editionAuthors: EditionAuthors, options?: Parameters<typeof kyFetch>[1]): Promise<setEditionAuthorsResponse> => {
+
+  return kyFetch<setEditionAuthorsResponse>(getSetEditionAuthorsUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', editionAuthors, options?.headers)
+  }
+);}
+
+
+
+export type setEditionSeriesResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type setEditionSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setEditionSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setEditionSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setEditionSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type setEditionSeriesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setEditionSeriesResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setEditionSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setEditionSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setEditionSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setEditionSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setEditionSeriesResponseSuccess = (setEditionSeriesResponse200) & {
+  headers: Headers;
+};
+export type setEditionSeriesResponseError = (setEditionSeriesResponse400 | setEditionSeriesResponse401 | setEditionSeriesResponse403 | setEditionSeriesResponse404 | setEditionSeriesResponse413 | setEditionSeriesResponse415 | setEditionSeriesResponse422 | setEditionSeriesResponse429 | setEditionSeriesResponse500 | setEditionSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type setEditionSeriesResponse = (setEditionSeriesResponseSuccess | setEditionSeriesResponseError)
+
+export const getSetEditionSeriesUrl = (id: string,
+    seriesId: string,) => {
+
+
+
+
+  return `/editions/${id}/series/${seriesId}`
+}
+
+/**
+ * Any User may do this on a shared Edition; on a manual Edition only its
+ * creator may.
+ * @summary Put an Edition in a Series, or change where it sits.
+ */
+export const setEditionSeries = async (id: string,
+    seriesId: string,
+    seriesPlace: SeriesPlace, options?: Parameters<typeof kyFetch>[1]): Promise<setEditionSeriesResponse> => {
+
+  return kyFetch<setEditionSeriesResponse>(getSetEditionSeriesUrl(id,seriesId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', seriesPlace, options?.headers)
+  }
+);}
+
+
+
+export type removeEditionSeriesResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeEditionSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeEditionSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeEditionSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeEditionSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeEditionSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeEditionSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeEditionSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeEditionSeriesResponseSuccess = (removeEditionSeriesResponse204) & {
+  headers: Headers;
+};
+export type removeEditionSeriesResponseError = (removeEditionSeriesResponse400 | removeEditionSeriesResponse401 | removeEditionSeriesResponse403 | removeEditionSeriesResponse404 | removeEditionSeriesResponse429 | removeEditionSeriesResponse500 | removeEditionSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type removeEditionSeriesResponse = (removeEditionSeriesResponseSuccess | removeEditionSeriesResponseError)
+
+export const getRemoveEditionSeriesUrl = (id: string,
+    seriesId: string,) => {
+
+
+
+
+  return `/editions/${id}/series/${seriesId}`
+}
+
+/**
+ * Any User may do this on a shared Edition; on a manual Edition only its
+ * creator may.
+ * @summary Take an Edition out of a Series.
+ */
+export const removeEditionSeries = async (id: string,
+    seriesId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeEditionSeriesResponse> => {
+
+  return kyFetch<removeEditionSeriesResponse>(getRemoveEditionSeriesUrl(id,seriesId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 
@@ -2374,6 +3049,503 @@ export const listOwnSuggestions = async ( options?: Parameters<typeof kyFetch>[1
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type searchSeriesResponse200 = {
+  data: Series[]
+  status: 200
+}
+
+export type searchSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type searchSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type searchSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type searchSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type searchSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type searchSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchSeriesResponseSuccess = (searchSeriesResponse200) & {
+  headers: Headers;
+};
+export type searchSeriesResponseError = (searchSeriesResponse400 | searchSeriesResponse401 | searchSeriesResponse422 | searchSeriesResponse429 | searchSeriesResponse500 | searchSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type searchSeriesResponse = (searchSeriesResponseSuccess | searchSeriesResponseError)
+
+export const getSearchSeriesUrl = (params: SearchSeriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/series?${stringifiedParams}` : `/series`
+}
+
+/**
+ * The Series whose name contains `q`, ignoring case, accents and spacing:
+ * those starting with it first, then alphabetically, at most 20. Look here
+ * before creating a new Series.
+ * @summary Suggest Series.
+ */
+export const searchSeries = async (params: SearchSeriesParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchSeriesResponse> => {
+
+  return kyFetch<searchSeriesResponse>(getSearchSeriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createSeriesResponse201 = {
+  data: Series
+  status: 201
+}
+
+export type createSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createSeriesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createSeriesResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createSeriesResponseSuccess = (createSeriesResponse201) & {
+  headers: Headers;
+};
+export type createSeriesResponseError = (createSeriesResponse400 | createSeriesResponse401 | createSeriesResponse403 | createSeriesResponse413 | createSeriesResponse415 | createSeriesResponse422 | createSeriesResponse429 | createSeriesResponse500 | createSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type createSeriesResponse = (createSeriesResponseSuccess | createSeriesResponseError)
+
+export const getCreateSeriesUrl = () => {
+
+
+
+
+  return `/series`
+}
+
+/**
+ * Any User may, and the name need not be new: two Series may share one.
+ * @summary Create a Series.
+ */
+export const createSeries = async (seriesName: SeriesName, options?: Parameters<typeof kyFetch>[1]): Promise<createSeriesResponse> => {
+
+  return kyFetch<createSeriesResponse>(getCreateSeriesUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', seriesName, options?.headers)
+  }
+);}
+
+
+
+export type getSeriesResponse200 = {
+  data: SeriesPage
+  status: 200
+}
+
+export type getSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getSeriesResponseSuccess = (getSeriesResponse200) & {
+  headers: Headers;
+};
+export type getSeriesResponseError = (getSeriesResponse400 | getSeriesResponse401 | getSeriesResponse404 | getSeriesResponse422 | getSeriesResponse429 | getSeriesResponse500 | getSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type getSeriesResponse = (getSeriesResponseSuccess | getSeriesResponseError)
+
+export const getGetSeriesUrl = (id: string,
+    params?: GetSeriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/series/${id}?${stringifiedParams}` : `/series/${id}`
+}
+
+/**
+ * The Series with every shared Edition in it, and your own manual ones, one
+ * row per position. Another User's manual Editions are never shown, to Admins
+ * either.
+ * @summary Get a Series.
+ */
+export const getSeries = async (id: string,
+    params?: GetSeriesParams, options?: Parameters<typeof kyFetch>[1]): Promise<getSeriesResponse> => {
+
+  return kyFetch<getSeriesResponse>(getGetSeriesUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteSeriesResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteSeriesResponseSuccess = (deleteSeriesResponse204) & {
+  headers: Headers;
+};
+export type deleteSeriesResponseError = (deleteSeriesResponse400 | deleteSeriesResponse401 | deleteSeriesResponse403 | deleteSeriesResponse404 | deleteSeriesResponse429 | deleteSeriesResponse500 | deleteSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type deleteSeriesResponse = (deleteSeriesResponseSuccess | deleteSeriesResponseError)
+
+export const getDeleteSeriesUrl = (id: string,) => {
+
+
+
+
+  return `/series/${id}`
+}
+
+/**
+ * Its memberships go with it; every Edition stays.
+ * @summary Delete a Series (Admin).
+ */
+export const deleteSeries = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteSeriesResponse> => {
+
+  return kyFetch<deleteSeriesResponse>(getDeleteSeriesUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type renameSeriesResponse200 = {
+  data: Series
+  status: 200
+}
+
+export type renameSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type renameSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type renameSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type renameSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type renameSeriesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type renameSeriesResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type renameSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type renameSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type renameSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type renameSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type renameSeriesResponseSuccess = (renameSeriesResponse200) & {
+  headers: Headers;
+};
+export type renameSeriesResponseError = (renameSeriesResponse400 | renameSeriesResponse401 | renameSeriesResponse403 | renameSeriesResponse404 | renameSeriesResponse413 | renameSeriesResponse415 | renameSeriesResponse422 | renameSeriesResponse429 | renameSeriesResponse500 | renameSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type renameSeriesResponse = (renameSeriesResponseSuccess | renameSeriesResponseError)
+
+export const getRenameSeriesUrl = (id: string,) => {
+
+
+
+
+  return `/series/${id}`
+}
+
+/**
+ * Any User may, and the name need not be new.
+ * @summary Rename a Series.
+ */
+export const renameSeries = async (id: string,
+    seriesName: SeriesName, options?: Parameters<typeof kyFetch>[1]): Promise<renameSeriesResponse> => {
+
+  return kyFetch<renameSeriesResponse>(getRenameSeriesUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', seriesName, options?.headers)
+  }
+);}
+
+
+
+export type mergeSeriesResponse200 = {
+  data: Series
+  status: 200
+}
+
+export type mergeSeriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type mergeSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type mergeSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type mergeSeriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type mergeSeriesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type mergeSeriesResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type mergeSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type mergeSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type mergeSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type mergeSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type mergeSeriesResponseSuccess = (mergeSeriesResponse200) & {
+  headers: Headers;
+};
+export type mergeSeriesResponseError = (mergeSeriesResponse400 | mergeSeriesResponse401 | mergeSeriesResponse403 | mergeSeriesResponse404 | mergeSeriesResponse413 | mergeSeriesResponse415 | mergeSeriesResponse422 | mergeSeriesResponse429 | mergeSeriesResponse500 | mergeSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type mergeSeriesResponse = (mergeSeriesResponseSuccess | mergeSeriesResponseError)
+
+export const getMergeSeriesUrl = (id: string,) => {
+
+
+
+
+  return `/series/${id}/merge`
+}
+
+/**
+ * Every Edition in this Series is in `into` instead, at the same position and
+ * label; one that was in both keeps its place in `into`. `into` gets the Open
+ * Library key if it has none, and this Series is deleted.
+ * @summary Merge a Series into another (Admin).
+ */
+export const mergeSeries = async (id: string,
+    mergeSeriesBody: MergeSeries, options?: Parameters<typeof kyFetch>[1]): Promise<mergeSeriesResponse> => {
+
+  return kyFetch<mergeSeriesResponse>(getMergeSeriesUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', mergeSeriesBody, options?.headers)
   }
 );}
 

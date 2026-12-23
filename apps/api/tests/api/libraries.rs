@@ -327,6 +327,10 @@ const MANUAL_ISBN: &str = "9781861972712";
 /// Give Ann three items, each with notes: owned, Wishlist and manual.
 async fn add_items_with_notes(u: &Users, pool: &PgPool) {
     let shared = shared_edition(pool, "9780140328721", "Shared Book").await;
+    let authors = json!({ "authors": [{ "name": "Some Author" }] });
+    let path = format!("/editions/{shared}");
+    let (status, _) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(authors)).await;
+    assert_eq!(status, 200);
     let wanted = shared_edition(pool, "9780306406157", "Wanted Book").await;
     let (_, manual) = api(
         &u.app,
@@ -374,7 +378,7 @@ async fn a_viewer_sees_edition_metadata_ownership_and_rating(pool: PgPool) {
     let items = view["items"].as_array().unwrap();
     assert_eq!(items.len(), 3);
     assert_eq!(items[0]["edition"]["title"], "Shared Book");
-    assert_eq!(items[0]["edition"]["authors"], json!(["Some Author"]));
+    assert_eq!(author_names(&items[0]["edition"]), json!(["Some Author"]));
     assert_eq!(items[0]["ownership"], "owned");
     assert_eq!(items[0]["rating"], 5);
     assert_eq!(items[0]["tags"], json!([]));

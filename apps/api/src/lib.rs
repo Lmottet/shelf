@@ -2,6 +2,7 @@
 
 pub mod access;
 pub mod auth;
+pub(crate) mod authors;
 pub mod clock;
 pub mod config;
 pub mod db;
@@ -20,7 +21,10 @@ pub mod openapi;
 pub mod ratelimit;
 pub(crate) mod readings;
 pub mod router;
+pub(crate) mod series;
 pub mod shutdown;
 pub mod state;
 pub(crate) mod tags;
+pub(crate) mod text;
+pub(crate) mod typeahead;
 pub mod users;

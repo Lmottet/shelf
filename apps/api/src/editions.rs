@@ -16,11 +16,17 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AdminUser, AuthUser},
+    authors::links::{self, AuthorIdentity, AuthorInput, AuthorRef},
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
     ids::{EditionId, UserId},
     isbn::Isbn13,
+    series::{
+        memberships::{self, SeriesMembership},
+        seed::{self, SeriesSeed},
+    },
     state::AppState,
+    text,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -46,7 +52,10 @@ pub enum Source {
 pub struct Edition {
     id: Uuid,
     title: String,
-    authors: Vec<String>,
+    /// In the order the book lists them.
+    authors: Vec<AuthorRef>,
+    /// The Series it is in, by Series name.
+    series: Vec<SeriesMembership>,
     cover_url: Option<String>,
     publication_year: Option<i32>,
     /// 3-letter language code.
@@ -76,20 +85,35 @@ impl Edition {
     }
 }
 
-/// `query_as!(Edition, ..)` with the columns filled in between `$before` and
-/// `$after`: the one place that maps the table to [`Edition`].
+/// An Edition as its table holds it. Only [`by_ids`] turns one into an [`Edition`].
+struct EditionRow {
+    id: Uuid,
+    title: String,
+    cover_url: Option<String>,
+    publication_year: Option<i32>,
+    language: Option<String>,
+    format: Format,
+    isbn13: Option<String>,
+    source: Source,
+    is_manual: bool,
+    admin_locked: bool,
+    fetched_at: Option<OffsetDateTime>,
+}
+
+/// `query_as!(EditionRow, ..)` with `$filter` after the table: the one column
+/// list of an Edition.
 macro_rules! edition_query {
-    ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
+    ($filter:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
-            Edition,
-            $before
-                + r#" id, title, authors, cover_url, publication_year, language,
+            EditionRow,
+            r#"SELECT id, title, cover_url, publication_year, language,
                       format AS "format: Format",
                       COALESCE(isbn13, manual_isbn13) AS isbn13,
                       source AS "source: Source",
                       created_by IS NOT NULL AS "is_manual!",
-                      admin_locked, fetched_at "#
-                + $after,
+                      admin_locked, fetched_at
+               FROM editions "#
+                + $filter,
             $($arg),*
         )
     };
@@ -100,7 +124,9 @@ macro_rules! edition_query {
 pub struct Candidate {
     pub(crate) source: Source,
     pub(crate) title: Title,
-    pub(crate) authors: Vec<String>,
+    pub(crate) authors: Vec<AuthorIdentity>,
+    /// Where the provider says it sits; only a new Edition takes them.
+    pub(crate) series: Vec<SeriesSeed>,
     pub(crate) cover_url: Option<CoverUrl>,
     pub(crate) publication_year: Option<Year>,
     pub(crate) language: Option<Language>,
@@ -115,17 +141,20 @@ pub(crate) async fn insert_shared(
     db: &sqlx::PgPool,
     isbn: &Isbn13,
     c: &Candidate,
+    added_by: UserId,
     now: OffsetDateTime,
 ) -> Result<Edition, ApiError> {
-    sqlx::query!(
+    let id = EditionId::new();
+    let mut tx = db.begin().await?;
+    links::lock(&mut tx).await?;
+    let inserted = sqlx::query!(
         r#"INSERT INTO editions
-             (id, title, authors, cover_url, publication_year, language, format,
+             (id, title, cover_url, publication_year, language, format,
               isbn13, source, fetched_at, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
            ON CONFLICT (isbn13) DO NOTHING"#,
-        EditionId::new().get(),
+        id.get(),
         &c.title as &Title,
-        &c.authors,
         &c.cover_url as &Option<CoverUrl>,
         c.publication_year as Option<Year>,
         &c.language as &Option<Language>,
@@ -134,23 +163,74 @@ pub(crate) async fn insert_shared(
         c.source as Source,
         now,
     )
-    .execute(db)
+    .execute(&mut *tx)
     .await?;
+    // Only the scan that creates the Edition writes what hangs off it.
+    if inserted.rows_affected() == 1 {
+        links::set_by_identity(&mut tx, id, &c.authors, now).await?;
+        seed::apply(&mut tx, id, &c.series, added_by, now).await?;
+    }
+    tx.commit().await?;
     shared_by_isbn(db, isbn)
         .await?
         .ok_or_else(|| anyhow::anyhow!("shared edition missing after upsert").into())
 }
 
-/// Every one of these Editions, by id. Who may see them is the caller's call;
-/// for another User's eyes, pass each through [`Edition::for_viewer`].
+/// Every one of these Editions, by id: the one place an [`Edition`] is built,
+/// so what it carries beyond its row is fetched here, for all ids at once. It
+/// reads from the pool: a writer commits before loading. Who may see them is
+/// the caller's call; for another User's eyes, pass each through
+/// [`Edition::for_viewer`].
 pub(crate) async fn by_ids(
     db: &sqlx::PgPool,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Edition>, ApiError> {
-    let found = edition_query!("SELECT", "FROM editions WHERE id = ANY($1)", ids)
+    let rows = edition_query!("WHERE id = ANY($1)", ids)
         .fetch_all(db)
         .await?;
-    Ok(found.into_iter().map(|e| (e.id, e)).collect())
+    let mut authors = links::of_editions(db, ids).await?;
+    let mut series = memberships::of_editions(db, ids).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let edition = Edition {
+                id: row.id,
+                title: row.title,
+                authors: authors.remove(&row.id).unwrap_or_default(),
+                series: series.remove(&row.id).unwrap_or_default(),
+                cover_url: row.cover_url,
+                publication_year: row.publication_year,
+                language: row.language,
+                format: row.format,
+                isbn13: row.isbn13,
+                source: row.source,
+                is_manual: row.is_manual,
+                admin_locked: row.admin_locked,
+                fetched_at: row.fetched_at,
+            };
+            (edition.id, edition)
+        })
+        .collect())
+}
+
+/// [`by_ids`] for one Edition.
+async fn by_id(db: &sqlx::PgPool, id: Uuid) -> Result<Option<Edition>, ApiError> {
+    Ok(by_ids(db, &[id]).await?.remove(&id))
+}
+
+/// The Edition a write has just stored.
+pub(crate) async fn stored(db: &sqlx::PgPool, id: EditionId) -> Result<Edition, ApiError> {
+    by_id(db, id.get())
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("edition missing after write").into())
+}
+
+/// [`by_id`] for the id a search came to, if it came to one.
+async fn by_found_id(db: &sqlx::PgPool, id: Option<Uuid>) -> Result<Option<Edition>, ApiError> {
+    let Some(id) = id else {
+        return Ok(None);
+    };
+    by_id(db, id).await
 }
 
 /// The shared Edition for an ISBN-13.
@@ -158,13 +238,13 @@ pub(crate) async fn shared_by_isbn(
     db: &sqlx::PgPool,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
-    Ok(edition_query!(
-        "SELECT",
-        "FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
+    let id = sqlx::query_scalar!(
+        "SELECT id FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
         isbn as &Isbn13
     )
     .fetch_optional(db)
-    .await?)
+    .await?;
+    by_found_id(db, id).await
 }
 
 /// This User's newest manual Edition for an ISBN-13.
@@ -173,15 +253,15 @@ pub(crate) async fn manual_by_isbn(
     user: UserId,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
-    Ok(edition_query!(
-        "SELECT",
-        "FROM editions WHERE manual_isbn13 = $1 AND created_by = $2
+    let id = sqlx::query_scalar!(
+        "SELECT id FROM editions WHERE manual_isbn13 = $1 AND created_by = $2
          ORDER BY created_at DESC LIMIT 1",
         isbn as &Isbn13,
         user.get()
     )
     .fetch_optional(db)
-    .await?)
+    .await?;
+    by_found_id(db, id).await
 }
 
 impl Edition {
@@ -207,15 +287,12 @@ impl Title {
 
     /// What a person typed: too long is refused.
     fn parse(raw: &str) -> Option<Self> {
-        let title = raw.trim();
-        let ok = !title.is_empty() && title.chars().count() <= Self::MAX_CHARS;
-        ok.then(|| Self(title.to_string()))
+        text::typed(raw, Self::MAX_CHARS).map(Self)
     }
 
     /// What a provider answered: too long is cut short.
     pub(crate) fn truncated(raw: &str) -> Option<Self> {
-        let kept: String = raw.trim().chars().take(Self::MAX_CHARS).collect();
-        Self::parse(&kept)
+        text::provided(raw, Self::MAX_CHARS).map(Self)
     }
 
     pub(crate) fn into_inner(self) -> String {
@@ -312,21 +389,16 @@ fn year(raw: Option<i32>) -> Result<Option<Year>, ApiError> {
     .transpose()
 }
 
-fn authors(raw: &[String]) -> Result<(), ApiError> {
-    if raw.iter().any(|a| a.trim().is_empty()) {
-        return Err(ApiError::Validation("authors must not be blank".into()));
-    }
-    Ok(())
-}
-
 /// A manual Edition, private to you.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CreateManualEdition {
     /// At most 500 characters.
     title: String,
+    /// In the order the book lists them; a repeated Author keeps their first
+    /// place. A typed name is at most 500 characters.
     #[serde(default)]
-    authors: Vec<String>,
+    authors: Vec<AuthorInput>,
     cover_url: Option<String>,
     publication_year: Option<i32>,
     /// 3-letter language code, e.g. `eng`.
@@ -351,7 +423,7 @@ pub(crate) struct CreateManualEdition {
     request_body = CreateManualEdition,
     responses(
         (status = 201, description = "The new manual Edition", body = Edition),
-        (status = 422, description = "Invalid title, year, language or ISBN-13", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid title, year, language or ISBN-13, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create_manual(
@@ -360,7 +432,6 @@ pub(crate) async fn create_manual(
     Json(input): Json<CreateManualEdition>,
 ) -> Result<(StatusCode, Json<Edition>), ApiError> {
     let title = Title::parse(&input.title).ok_or_else(|| ApiError::Validation(title_rule()))?;
-    authors(&input.authors)?;
     let cover_url = cover_url(input.cover_url.as_deref())?;
     let publication_year = year(input.publication_year)?;
     let language = language(input.language.as_deref())?;
@@ -369,18 +440,17 @@ pub(crate) async fn create_manual(
         Isbn13::parse,
         &format!("isbn13 must be {}", Isbn13::EXPECTED),
     )?;
-    let id = EditionId::new().get();
+    let id = EditionId::new();
     let now = state.clock.now();
-    let edition = edition_query!(
+    let mut tx = state.db.begin().await?;
+    links::lock(&mut tx).await?;
+    sqlx::query!(
         "INSERT INTO editions
-             (id, title, authors, cover_url, publication_year, language, format,
+             (id, title, cover_url, publication_year, language, format,
               manual_isbn13, source, created_by, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'manual', $9, $10)
-         RETURNING",
-        "",
-        id,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'manual', $8, $9)",
+        id.get(),
         title as Title,
-        &input.authors,
         cover_url as Option<CoverUrl>,
         publication_year as Option<Year>,
         language as Option<Language>,
@@ -389,26 +459,29 @@ pub(crate) async fn create_manual(
         user.id.get(),
         now,
     )
-    .fetch_one(&state.db)
+    .execute(&mut *tx)
     .await?;
-    Ok((StatusCode::CREATED, Json(edition)))
+    links::set_as_given(&mut tx, id, &input.authors, now).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(stored(&state.db, id).await?)))
 }
 
-/// Fetch an Edition the viewer may see: any shared one, or their own manual
-/// one. Anything else is absent, so the caller answers 404.
-pub(crate) async fn visible(
+/// The usual 404 unless `viewer` may see this Edition: any shared one, or their
+/// own manual one.
+pub(crate) async fn require_visible(
     db: &sqlx::PgPool,
     viewer: UserId,
     id: EditionId,
-) -> Result<Option<Edition>, ApiError> {
-    Ok(edition_query!(
-        "SELECT",
-        "FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
+) -> Result<(), ApiError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
         id.get(),
         viewer.get()
     )
     .fetch_optional(db)
-    .await?)
+    .await?
+    .map(|_| ())
+    .ok_or(ApiError::NotFound)
 }
 
 /// Get an Edition.
@@ -431,7 +504,8 @@ pub(crate) async fn get(
     State(state): State<AppState>,
     Path(id): Path<EditionId>,
 ) -> Result<Json<Edition>, ApiError> {
-    visible(&state.db, user.id, id)
+    require_visible(&state.db, user.id, id).await?;
+    by_id(&state.db, id.get())
         .await?
         .map(Json)
         .ok_or(ApiError::NotFound)
@@ -445,7 +519,8 @@ pub(crate) struct CorrectEdition {
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     title: Patch<String>,
-    authors: Option<Vec<String>>,
+    /// Replaces them all, in this order; absent keeps them.
+    authors: Option<Vec<AuthorInput>>,
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     cover_url: Patch<String>,
@@ -473,13 +548,13 @@ pub(crate) struct CorrectEdition {
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
         (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid field", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid field, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn correct(
     _admin: AdminUser,
     State(state): State<AppState>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<EditionId>,
     Json(input): Json<CorrectEdition>,
 ) -> Result<Json<Edition>, ApiError> {
     let new_title = field(
@@ -487,26 +562,26 @@ pub(crate) async fn correct(
         Title::parse,
         &title_rule(),
     )?;
-    authors(input.authors.as_deref().unwrap_or_default())?;
     let new_cover = cover_url(input.cover_url.as_value().map(String::as_str))?;
     let new_year = year(input.publication_year.as_value().copied())?;
     let new_language = language(input.language.as_value().map(String::as_str))?;
-    let edition = edition_query!(
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
+    if input.authors.is_some() {
+        links::lock(&mut tx).await?;
+    }
+    let done = sqlx::query!(
         r#"UPDATE editions SET
                title = COALESCE($2, title),
-               authors = COALESCE($3, authors),
-               cover_url = CASE WHEN $4 THEN $5 ELSE cover_url END,
-               publication_year = CASE WHEN $6 THEN $7 ELSE publication_year END,
-               language = CASE WHEN $8 THEN $9 ELSE language END,
-               format = COALESCE($10, format),
+               cover_url = CASE WHEN $3 THEN $4 ELSE cover_url END,
+               publication_year = CASE WHEN $5 THEN $6 ELSE publication_year END,
+               language = CASE WHEN $7 THEN $8 ELSE language END,
+               format = COALESCE($9, format),
                admin_locked = true,
-               updated_at = $11
-           WHERE id = $1 AND created_by IS NULL
-           RETURNING"#,
-        "",
-        id,
+               updated_at = $10
+           WHERE id = $1 AND created_by IS NULL"#,
+        id.get(),
         new_title as Option<Title>,
-        input.authors.as_deref(),
         input.cover_url.is_given(),
         new_cover as Option<CoverUrl>,
         input.publication_year.is_given(),
@@ -514,10 +589,67 @@ pub(crate) async fn correct(
         input.language.is_given(),
         new_language as Option<Language>,
         input.format as Option<Format>,
-        state.clock.now(),
+        now,
     )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::NotFound)?;
-    Ok(Json(edition))
+    .execute(&mut *tx)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    if let Some(authors) = &input.authors {
+        links::set_as_given(&mut tx, id, authors, now).await?;
+    }
+    tx.commit().await?;
+    Ok(Json(stored(&state.db, id).await?))
+}
+
+/// The Authors of a manual Edition.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EditionAuthors {
+    /// All of them, in the order the book lists them; a repeated Author keeps
+    /// their first place.
+    authors: Vec<AuthorInput>,
+}
+
+/// Set the Authors of your manual Edition.
+///
+/// Replaces them all. Only for your own manual Editions: the Authors of a
+/// shared Edition change through the Admin correction.
+#[utoipa::path(
+    put,
+    operation_id = "set_edition_authors",
+    path = "/editions/{id}/authors",
+    tag = "editions",
+    params(("id" = Uuid, Path, description = "Edition id")),
+    request_body = EditionAuthors,
+    responses(
+        (status = 200, description = "The Edition with its new Authors", body = Edition),
+        (status = 404, description = "No such Edition, or not your own manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn set_authors(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<EditionId>,
+    Json(input): Json<EditionAuthors>,
+) -> Result<Json<Edition>, ApiError> {
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
+    links::lock(&mut tx).await?;
+    let done = sqlx::query!(
+        "UPDATE editions SET updated_at = $3 WHERE id = $1 AND created_by = $2",
+        id.get(),
+        user.id.get(),
+        now,
+    )
+    .execute(&mut *tx)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    links::set_as_given(&mut tx, id, &input.authors, now).await?;
+    tx.commit().await?;
+    Ok(Json(stored(&state.db, id).await?))
 }

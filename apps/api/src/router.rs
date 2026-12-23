@@ -22,12 +22,12 @@ use crate::{
     access::{self, Policies, Policy, Routes},
     auth,
     auth::Public,
-    editions,
+    authors, editions,
     error::ApiError,
     extract::Json,
     invitations, items, libraries, lookup, middleware,
     openapi::ApiDoc,
-    readings,
+    readings, series,
     state::AppState,
     tags, users,
 };
@@ -154,14 +154,24 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(items::apply_tag, items::detach_tag))
         .routes(routes!(tags::suggestions::suggest_tag))
         .routes(routes!(tags::suggestions::list_own_suggestions))
+        .routes(routes!(authors::search))
+        .routes(routes!(authors::get))
         .routes(routes!(editions::create_manual))
         .routes(routes!(editions::get))
+        .routes(routes!(editions::set_authors))
+        .routes(routes!(series::create, series::search))
+        .routes(routes!(series::get, series::rename))
+        .routes(routes!(series::set_membership, series::remove_membership))
         .routes(routes!(lookup::routes::lookup))
         .routes(routes!(lookup::routes::confirm));
 
     // A path may serve callers of both kinds (GET /editions/{id} is any
     // User's, PATCH is an Admin's): each operation sits in its own group.
     let admin = OpenApiRouter::new()
+        .routes(routes!(authors::rename, authors::delete))
+        .routes(routes!(authors::merge))
+        .routes(routes!(series::delete))
+        .routes(routes!(series::merge))
         .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))

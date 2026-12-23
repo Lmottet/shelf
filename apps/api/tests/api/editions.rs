@@ -11,7 +11,7 @@ async fn a_user_creates_a_manual_ebook_edition_without_an_isbn(pool: PgPool) {
     let u = users(pool).await;
     let body = json!({
         "title": "Obscure Ebook",
-        "authors": ["A. Writer"],
+        "authors": [{ "name": "A. Writer" }],
         "format": "ebook",
         "publication_year": 2019,
         "language": "eng",
@@ -19,7 +19,7 @@ async fn a_user_creates_a_manual_ebook_edition_without_an_isbn(pool: PgPool) {
     let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
     assert_eq!(status, 201, "{ed}");
     assert_eq!(ed["title"], "Obscure Ebook");
-    assert_eq!(ed["authors"], json!(["A. Writer"]));
+    assert_eq!(author_names(&ed), json!(["A. Writer"]));
     assert_eq!(ed["format"], "ebook");
     assert_eq!(ed["source"], "manual");
     assert_eq!(ed["isbn13"], json!(null));
@@ -45,7 +45,7 @@ async fn invalid_manual_edition_input_is_a_422(pool: PgPool) {
         json!({ "title": "X", "format": "ebook", "isbn13": "9770140328720" }), // 977 (ISSN)
         json!({ "title": "X", "format": "ebook", "language": "english" }),
         json!({ "title": "X", "format": "ebook", "publication_year": 0 }),
-        json!({ "title": "X", "format": "ebook", "authors": [""] }),
+        json!({ "title": "X", "format": "ebook", "authors": [{ "name": "" }] }),
         json!({ "title": "X", "format": "ebook", "cover_url": "http://covers.example/1.jpg" }),
         json!({ "title": "X", "format": "ebook", "cover_url": "javascript:alert(1)" }),
         json!({ "title": "X", "format": "ebook", "cover_url": "not a url" }),
@@ -173,7 +173,7 @@ async fn an_admin_corrects_a_shared_edition_and_locks_it(pool: PgPool) {
     let shared = shared_edition(&pool, "9780140328721", "Wrong Title").await;
     let patch = json!({
         "title": "Right Title",
-        "authors": ["Real Author"],
+        "authors": [{ "name": "Real Author" }],
         "cover_url": "https://covers.example/1.jpg",
         "format": "audio",
         "publication_year": 1988,
@@ -189,7 +189,7 @@ async fn an_admin_corrects_a_shared_edition_and_locks_it(pool: PgPool) {
     .await;
     assert_eq!(status, 200, "{ed}");
     assert_eq!(ed["title"], "Right Title");
-    assert_eq!(ed["authors"], json!(["Real Author"]));
+    assert_eq!(author_names(&ed), json!(["Real Author"]));
     assert_eq!(ed["cover_url"], "https://covers.example/1.jpg");
     assert_eq!(ed["format"], "audio");
     assert_eq!(ed["publication_year"], 1988);

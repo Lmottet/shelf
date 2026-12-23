@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM edition_authors l USING edition_authors other\n         WHERE l.edition_id = other.edition_id\n           AND l.author_id IN ($1, $2) AND other.author_id IN ($1, $2)\n           AND l.position > other.position\n         RETURNING l.edition_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "edition_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "edition_authors",
+            "name": "edition_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "66624660e45baba5d93a24933bc96ad248d454a1424465f3765e57e67c8b757c"
+}

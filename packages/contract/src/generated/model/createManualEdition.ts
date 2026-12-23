@@ -4,13 +4,18 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { AuthorInput } from './authorInput';
 import type { Format } from './format';
 
 /**
  * A manual Edition, private to you.
  */
 export interface CreateManualEdition {
-  authors?: string[];
+  /**
+     * In the order the book lists them; a repeated Author keeps their first
+     * place. A typed name is at most 500 characters.
+     */
+  authors?: AuthorInput[];
   /** @nullable */
   cover_url?: string | null;
   format: Format;

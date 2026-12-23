@@ -158,6 +158,8 @@ pub(crate) struct AcceptSuggestion {
     name: Option<String>,
     /// Defaults to false.
     is_spoiler: Option<bool>,
+    /// Defaults to false.
+    is_mood: Option<bool>,
     /// `#rrggbb`, defaults to grey.
     color: Option<String>,
 }
@@ -236,8 +238,9 @@ pub(crate) async fn accept_suggestion(
     let mut tx = state.db.begin().await?;
     let suggestion = decide(&mut tx, id, SuggestionStatus::Accepted, now).await?;
     let name = edited_name.unwrap_or(suggestion.name);
-    let is_spoiler = edits.and_then(|e| e.is_spoiler).unwrap_or(false);
-    let tag = insert(&mut tx, now, &name, is_spoiler, &color).await?;
+    let is_spoiler = edits.as_ref().and_then(|e| e.is_spoiler).unwrap_or(false);
+    let is_mood = edits.and_then(|e| e.is_mood).unwrap_or(false);
+    let tag = insert(&mut tx, now, &name, is_spoiler, is_mood, &color).await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(tag)))
 }

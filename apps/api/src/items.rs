@@ -242,9 +242,7 @@ pub(crate) async fn add(
     State(state): State<AppState>,
     Json(input): Json<AddItem>,
 ) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
-    editions::visible(&state.db, user.id, input.edition_id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    editions::require_visible(&state.db, user.id, input.edition_id).await?;
     let id = LibraryItemId::new();
     let now = state.clock.now();
     let inserted = sqlx::query!(
