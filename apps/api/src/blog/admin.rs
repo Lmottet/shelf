@@ -273,9 +273,8 @@ impl BlogPostChanges {
 
 /// Edit a Blog Post.
 ///
-/// Published or not: only what the body names changes. A published Post keeps a
-/// body. Images the Post no
-/// longer uses are removed once an hour old.
+/// Published or not: only what the body names changes. A published Post keeps
+/// a body. Images the Post no longer uses are removed once an hour old.
 #[utoipa::path(
     patch,
     operation_id = "update_blog_post",
