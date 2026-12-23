@@ -284,7 +284,9 @@ fn field<T>(
         .transpose()
 }
 
-const TITLE_RULE: &str = "title must be 1 to 500 characters";
+fn title_rule() -> String {
+    format!("title must be 1 to {} characters", Title::MAX_CHARS)
+}
 
 fn cover_url(raw: Option<&str>) -> Result<Option<CoverUrl>, ApiError> {
     field(
@@ -357,8 +359,7 @@ pub(crate) async fn create_manual(
     State(state): State<AppState>,
     Json(input): Json<CreateManualEdition>,
 ) -> Result<(StatusCode, Json<Edition>), ApiError> {
-    let title =
-        Title::parse(&input.title).ok_or_else(|| ApiError::Validation(TITLE_RULE.into()))?;
+    let title = Title::parse(&input.title).ok_or_else(|| ApiError::Validation(title_rule()))?;
     authors(&input.authors)?;
     let cover_url = cover_url(input.cover_url.as_deref())?;
     let publication_year = year(input.publication_year)?;
@@ -484,7 +485,7 @@ pub(crate) async fn correct(
     let new_title = field(
         input.title.required("title")?.as_deref(),
         Title::parse,
-        TITLE_RULE,
+        &title_rule(),
     )?;
     authors(input.authors.as_deref().unwrap_or_default())?;
     let new_cover = cover_url(input.cover_url.as_value().map(String::as_str))?;
