@@ -1729,6 +1729,171 @@
         ]
       }
     },
+    "/blog/posts": {
+      "get": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "The published Blog Posts.",
+        "description": "Newest publication first, 20 to a page. Open to anyone; a signed-in caller\ngets the same answer.",
+        "operationId": "list_blog_posts",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "Only the Posts written in this language.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next_cursor` of the page before.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Posts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogPostPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The language or the cursor could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blog/posts/{slug}": {
+      "get": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "One published Blog Post, by its slug.",
+        "description": "Open to anyone; a signed-in caller gets the same answer.",
+        "operationId": "get_blog_post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Blog Post slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Post",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicBlogPost"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No published Post has this slug",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/editions": {
       "post": {
         "tags": [
@@ -7265,12 +7430,86 @@
         },
         "additionalProperties": false
       },
+      "BlogPostPage": {
+        "type": "object",
+        "required": [
+          "posts"
+        ],
+        "properties": {
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass it as `cursor` for the next page; null on the last."
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlogPostSummary"
+            }
+          }
+        }
+      },
       "BlogPostStatus": {
         "type": "string",
         "enum": [
           "draft",
           "published"
         ]
+      },
+      "BlogPostSummary": {
+        "type": "object",
+        "description": "A published Blog Post as the list shows it.",
+        "required": [
+          "title",
+          "slug",
+          "excerpt",
+          "language",
+          "author_name",
+          "published_at"
+        ],
+        "properties": {
+          "author_name": {
+            "type": "string",
+            "description": "The author's display name."
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "What an Admin wrote, or else the start of the body as plain text."
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The first publication."
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Post's own verdict, 1 to 5."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The permalink."
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The last edit, when it came after the first publication."
+          }
+        }
       },
       "CandidateView": {
         "type": "object",
@@ -8186,6 +8425,26 @@
           "upstream",
           "internal"
         ]
+      },
+      "PublicBlogPost": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BlogPostSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "body"
+            ],
+            "properties": {
+              "body": {
+                "type": "string",
+                "description": "Markdown."
+              }
+            }
+          }
+        ],
+        "description": "A published Blog Post in full."
       },
       "Reading": {
         "type": "object",

@@ -11,6 +11,7 @@ import type {
   AuthorPage,
   AuthorRef,
   BlogPostChanges,
+  BlogPostPage,
   ConfirmRequest,
   CorrectEdition,
   CreateManualEdition,
@@ -21,6 +22,7 @@ import type {
   Invitation,
   Library,
   LibraryView,
+  ListBlogPostsParams,
   LookupRequest,
   LookupResult,
   Me,
@@ -35,6 +37,7 @@ import type {
   NewTag,
   OwnLibraryItem,
   Problem,
+  PublicBlogPost,
   Reading,
   RenameAuthor,
   SearchAuthorsParams,
@@ -1240,6 +1243,137 @@ export const mergeAuthor = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', mergeAuthorBody, options?.headers)
+  }
+);}
+
+
+
+export type listBlogPostsResponse200 = {
+  data: BlogPostPage
+  status: 200
+}
+
+export type listBlogPostsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listBlogPostsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listBlogPostsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listBlogPostsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listBlogPostsResponseSuccess = (listBlogPostsResponse200) & {
+  headers: Headers;
+};
+export type listBlogPostsResponseError = (listBlogPostsResponse400 | listBlogPostsResponse429 | listBlogPostsResponse500 | listBlogPostsResponse503) & {
+  headers: Headers;
+};
+
+export type listBlogPostsResponse = (listBlogPostsResponseSuccess | listBlogPostsResponseError)
+
+export const getListBlogPostsUrl = (params?: ListBlogPostsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/blog/posts?${stringifiedParams}` : `/blog/posts`
+}
+
+/**
+ * Newest publication first, 20 to a page. Open to anyone; a signed-in caller
+ * gets the same answer.
+ * @summary The published Blog Posts.
+ */
+export const listBlogPosts = async (params?: ListBlogPostsParams, options?: Parameters<typeof kyFetch>[1]): Promise<listBlogPostsResponse> => {
+
+  return kyFetch<listBlogPostsResponse>(getListBlogPostsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getBlogPostResponse200 = {
+  data: PublicBlogPost
+  status: 200
+}
+
+export type getBlogPostResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getBlogPostResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getBlogPostResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getBlogPostResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getBlogPostResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getBlogPostResponseSuccess = (getBlogPostResponse200) & {
+  headers: Headers;
+};
+export type getBlogPostResponseError = (getBlogPostResponse400 | getBlogPostResponse404 | getBlogPostResponse429 | getBlogPostResponse500 | getBlogPostResponse503) & {
+  headers: Headers;
+};
+
+export type getBlogPostResponse = (getBlogPostResponseSuccess | getBlogPostResponseError)
+
+export const getGetBlogPostUrl = (slug: string,) => {
+
+
+
+
+  return `/blog/posts/${slug}`
+}
+
+/**
+ * Open to anyone; a signed-in caller gets the same answer.
+ * @summary One published Blog Post, by its slug.
+ */
+export const getBlogPost = async (slug: string, options?: Parameters<typeof kyFetch>[1]): Promise<getBlogPostResponse> => {
+
+  return kyFetch<getBlogPostResponse>(getGetBlogPostUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

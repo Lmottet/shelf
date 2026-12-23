@@ -2,6 +2,7 @@
 
 mod lifecycle;
 mod posts;
+mod public;
 mod slugs;
 
 use crate::support::*;

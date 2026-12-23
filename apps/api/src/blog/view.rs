@@ -39,6 +39,16 @@ pub(crate) struct AdminBlogPost {
     updated_at: Option<OffsetDateTime>,
 }
 
+/// The last edit, when it came after the first publication.
+pub(super) fn updated_at(
+    published_at: Option<OffsetDateTime>,
+    edited_at: OffsetDateTime,
+) -> Option<OffsetDateTime> {
+    published_at
+        .filter(|published| edited_at > *published)
+        .map(|_| edited_at)
+}
+
 /// Every Post, or the one with this id, most recently edited first.
 async fn load(db: &PgPool, id: Option<BlogPostId>) -> Result<Vec<AdminBlogPost>, ApiError> {
     let rows = sqlx::query!(
@@ -67,10 +77,7 @@ async fn load(db: &PgPool, id: Option<BlogPostId>) -> Result<Vec<AdminBlogPost>,
             rating: r.rating,
             author_name: r.author_name,
             published_at: r.published_at,
-            updated_at: r
-                .published_at
-                .filter(|published| r.edited_at > *published)
-                .map(|_| r.edited_at),
+            updated_at: updated_at(r.published_at, r.edited_at),
         })
         .collect())
 }
