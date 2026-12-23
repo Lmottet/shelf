@@ -197,7 +197,14 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
     if (started !== epoch) return undefined;
 
     token = issued;
-    if (!(await persist(started, TOKEN_KEY, issued))) return undefined;
+    try {
+      if (!(await persist(started, TOKEN_KEY, issued))) return undefined;
+    } catch {
+      if (started !== epoch) return undefined;
+      // The token cannot be kept: give the Session back rather than hold one no restart would find.
+      await endSession();
+      return 'failed';
+    }
     const result = await loadMe(started);
     if (result !== 'unreachable' || started !== epoch) return undefined;
     // Signed in to Shelf, but `/me` failed: give the Session back rather than keep a half sign-in.
@@ -244,7 +251,8 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
     token = undefined;
     queryClient.clear();
     session.setState({ status: 'signedOut', me: undefined, error: undefined, notice });
-    await Promise.all([store.delete(TOKEN_KEY), store.delete(ME_KEY)]);
+    // A failed delete must not stop the logout below: a token left behind is then a revoked one.
+    await Promise.allSettled([store.delete(TOKEN_KEY), store.delete(ME_KEY)]);
     // The bearer getter is already empty, so the ended token goes in the header itself.
     if (ending && notice === undefined) {
       try {
@@ -297,6 +305,7 @@ function parseJson(raw: string): unknown {
 function exchangeError(error: unknown): SignInError {
   if (!(error instanceof ApiError)) return 'failed';
   if (error.status === 401) return 'refused';
-  if (error.kind === 'network' || error.status === 502) return 'unavailable';
+  // 502: the API cannot reach Google. 503: it has no database connection, or is still waking up.
+  if (error.kind === 'network' || error.status === 502 || error.status === 503) return 'unavailable';
   return 'failed';
 }
