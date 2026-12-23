@@ -4190,7 +4190,7 @@
               "string",
               "null"
             ],
-            "description": "Cannot be cleared: an explicit null is a 422."
+            "description": "At most 500 characters. Cannot be cleared: an explicit null is a 422."
           }
         },
         "additionalProperties": false
@@ -4240,7 +4240,8 @@
             "format": "int32"
           },
           "title": {
-            "type": "string"
+            "type": "string",
+            "description": "At most 500 characters."
           }
         },
         "additionalProperties": false

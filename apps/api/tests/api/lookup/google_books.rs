@@ -384,3 +384,21 @@ async fn a_retry_that_finds_a_candidate_forgets_the_miss(pool: PgPool) {
     let (_, body) = lookup(&w.app, Some(&w.bob), FOX).await;
     assert_eq!(body["status"], "candidate", "{body}");
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_long_google_title_is_offered_and_stored_truncated(pool: PgPool) {
+    let w = users(pool).await;
+    let (long, kept) = long_title();
+    mount_isbn_status(&w.app, FOX, 404).await;
+    let volume = json!({ "items": [{ "volumeInfo": {
+        "title": long,
+        "industryIdentifiers": [{ "type": "ISBN_13", "identifier": FOX }],
+    } }] });
+    mount_google(&w.app, json_response(&volume.to_string())).await;
+    let (status, body) = lookup(&w.app, Some(&w.ann), FOX).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["candidate"]["title"], kept);
+    let (status, body) = confirm(&w.app, Some(&w.ann), FOX).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["title"], kept);
+}

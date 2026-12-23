@@ -99,7 +99,7 @@ macro_rules! edition_query {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
     pub(crate) source: Source,
-    pub(crate) title: String,
+    pub(crate) title: Title,
     pub(crate) authors: Vec<String>,
     pub(crate) cover_url: Option<CoverUrl>,
     pub(crate) publication_year: Option<Year>,
@@ -124,7 +124,7 @@ pub(crate) async fn insert_shared(
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
            ON CONFLICT (isbn13) DO NOTHING"#,
         EditionId::new().get(),
-        c.title,
+        &c.title as &Title,
         &c.authors,
         &c.cover_url as &Option<CoverUrl>,
         c.publication_year as Option<Year>,
@@ -196,7 +196,34 @@ impl Edition {
 // correction and the provider adapters, and matching the table's CHECKs, so
 // no source can store a value the database would refuse.
 
-/// An absolute https cover URL of at most 2048 characters, stored and
+/// A title as typed or as a provider gave it: trimmed, not blank, at most 500
+/// characters.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub(crate) struct Title(String);
+
+impl Title {
+    const MAX_CHARS: usize = 500;
+
+    /// What a person typed: too long is refused.
+    fn parse(raw: &str) -> Option<Self> {
+        let title = raw.trim();
+        let ok = !title.is_empty() && title.chars().count() <= Self::MAX_CHARS;
+        ok.then(|| Self(title.to_string()))
+    }
+
+    /// What a provider answered: too long is cut short.
+    pub(crate) fn truncated(raw: &str) -> Option<Self> {
+        let kept: String = raw.trim().chars().take(Self::MAX_CHARS).collect();
+        Self::parse(&kept)
+    }
+
+    pub(crate) fn into_inner(self) -> String {
+        self.0
+    }
+}
+
+/// An absolute https cover URL of at most 2048 bytes, stored and
 /// rendered as-is.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
@@ -257,11 +284,15 @@ fn field<T>(
         .transpose()
 }
 
+fn title_rule() -> String {
+    format!("title must be 1 to {} characters", Title::MAX_CHARS)
+}
+
 fn cover_url(raw: Option<&str>) -> Result<Option<CoverUrl>, ApiError> {
     field(
         raw,
         CoverUrl::parse,
-        "cover_url must be an https URL of at most 2048 characters",
+        "cover_url must be an https URL of at most 2048 bytes",
     )
 }
 
@@ -292,6 +323,7 @@ fn authors(raw: &[String]) -> Result<(), ApiError> {
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CreateManualEdition {
+    /// At most 500 characters.
     title: String,
     #[serde(default)]
     authors: Vec<String>,
@@ -327,10 +359,7 @@ pub(crate) async fn create_manual(
     State(state): State<AppState>,
     Json(input): Json<CreateManualEdition>,
 ) -> Result<(StatusCode, Json<Edition>), ApiError> {
-    let title = input.title.trim();
-    if title.is_empty() {
-        return Err(ApiError::Validation("title must not be empty".into()));
-    }
+    let title = Title::parse(&input.title).ok_or_else(|| ApiError::Validation(title_rule()))?;
     authors(&input.authors)?;
     let cover_url = cover_url(input.cover_url.as_deref())?;
     let publication_year = year(input.publication_year)?;
@@ -350,7 +379,7 @@ pub(crate) async fn create_manual(
          RETURNING",
         "",
         id,
-        title,
+        title as Title,
         &input.authors,
         cover_url as Option<CoverUrl>,
         publication_year as Option<Year>,
@@ -412,7 +441,7 @@ pub(crate) async fn get(
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CorrectEdition {
-    /// Cannot be cleared: an explicit null is a 422.
+    /// At most 500 characters. Cannot be cleared: an explicit null is a 422.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     title: Patch<String>,
@@ -453,11 +482,11 @@ pub(crate) async fn correct(
     Path(id): Path<Uuid>,
     Json(input): Json<CorrectEdition>,
 ) -> Result<Json<Edition>, ApiError> {
-    let title = input.title.required("title")?;
-    let title = title.as_deref().map(str::trim);
-    if title == Some("") {
-        return Err(ApiError::Validation("title must not be empty".into()));
-    }
+    let new_title = field(
+        input.title.required("title")?.as_deref(),
+        Title::parse,
+        &title_rule(),
+    )?;
     authors(input.authors.as_deref().unwrap_or_default())?;
     let new_cover = cover_url(input.cover_url.as_value().map(String::as_str))?;
     let new_year = year(input.publication_year.as_value().copied())?;
@@ -476,7 +505,7 @@ pub(crate) async fn correct(
            RETURNING"#,
         "",
         id,
-        title,
+        new_title as Option<Title>,
         input.authors.as_deref(),
         input.cover_url.is_given(),
         new_cover as Option<CoverUrl>,

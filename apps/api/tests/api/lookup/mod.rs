@@ -258,3 +258,9 @@ async fn timing_a_user_gets_thirty_lookups_before_being_limited(pool: PgPool) {
     let (status, body) = lookup(&w.app, Some(&w.ann), "nope").await;
     assert_eq!(status, 429, "{body}");
 }
+
+/// 499 characters, a space, then more: cut at 500, without the space left over.
+fn long_title() -> (String, String) {
+    let kept = "é".repeat(499);
+    (format!("{kept} and the rest"), kept)
+}

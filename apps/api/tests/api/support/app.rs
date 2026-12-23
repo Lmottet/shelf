@@ -107,7 +107,7 @@ pub(crate) fn unreachable_state() -> AppState {
 
 /// A pool pointing at nothing. For tests that must not need Postgres.
 pub(crate) fn unreachable_pool() -> PgPool {
-    db::connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none").expect("valid url")
+    db::connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none", 1).expect("valid url")
 }
 
 impl TestApp {

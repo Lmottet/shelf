@@ -19,6 +19,8 @@ pub enum LogFormat {
 #[derive(Clone)]
 pub struct Config {
     pub database_url: SecretString,
+    /// Most connections the pool opens.
+    pub database_max_connections: u32,
     pub public_api_url: Url,
     pub web_origin: Url,
     pub google_client_id: String,
@@ -50,6 +52,7 @@ impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Config")
             .field("database_url", &self.database_url)
+            .field("database_max_connections", &self.database_max_connections)
             .field("public_api_url", &self.public_api_url.as_str())
             .field("web_origin", &self.web_origin.as_str())
             .field("google_client_id", &self.google_client_id)
@@ -131,6 +134,20 @@ impl Reader<'_> {
         }
     }
 
+    /// A whole number above 0.
+    fn count(&mut self, name: &str, default: u32) -> u32 {
+        let Some(v) = self.raw(name) else {
+            return default;
+        };
+        if let Some(n) = v.parse().ok().filter(|n| *n > 0) {
+            n
+        } else {
+            self.problems
+                .push(format!("{name} must be a number above 0"));
+            default
+        }
+    }
+
     /// A URL that paths are joined onto. `Url::join` drops a last segment with
     /// no slash after it, so `.../books/v1` is read as `.../books/v1/`.
     fn base_url(&mut self, name: &str, default: &str) -> Url {
@@ -191,6 +208,7 @@ impl Config {
         };
 
         let database_url = r.url("DATABASE_URL", None, &["postgres", "postgresql"]);
+        let database_max_connections = r.count("DATABASE_MAX_CONNECTIONS", 5);
         let public_api_url = r.url("PUBLIC_API_URL", None, &["http", "https"]);
         let web_origin = r.url("WEB_ORIGIN", None, &["http", "https"]);
         if web_origin.path() != "/" || web_origin.query().is_some() {
@@ -270,6 +288,7 @@ impl Config {
         }
         Ok(Config {
             database_url: SecretString::from(database_url.to_string()),
+            database_max_connections,
             public_api_url,
             web_origin,
             google_client_id,
@@ -326,6 +345,7 @@ mod tests {
     fn valid_config_loads_with_defaults() {
         let c = load(&valid()).unwrap();
         assert_eq!(c.port, 8080);
+        assert_eq!(c.database_max_connections, 5);
         assert_eq!(c.log_format, LogFormat::Json);
         assert_eq!(c.git_sha, "dev");
         let admins: Vec<&str> = c.admin_emails.iter().map(Email::as_str).collect();
@@ -397,6 +417,17 @@ mod tests {
             "GOOGLE_JWKS_URL",
         ] {
             assert!(msg.contains(name), "{name} not named in:\n{msg}");
+        }
+    }
+
+    #[test]
+    fn the_pool_size_is_a_positive_number() {
+        let mut v = valid();
+        v.insert("DATABASE_MAX_CONNECTIONS", "12");
+        assert_eq!(load(&v).unwrap().database_max_connections, 12);
+        for bad in ["0", "-1", "many"] {
+            v.insert("DATABASE_MAX_CONNECTIONS", bad);
+            assert!(problems(&v).contains("DATABASE_MAX_CONNECTIONS"), "{bad}");
         }
     }
 

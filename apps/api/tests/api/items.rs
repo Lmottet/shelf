@@ -349,3 +349,18 @@ async fn an_item_cannot_name_an_owner_other_than_its_librarys(pool: PgPool) {
         .unwrap();
     assert_eq!(code, "23503", "expected a foreign key violation, got {err}");
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_longest_notes_fit_the_database_and_no_longer_ones(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let a = shared_edition(&pool, "9780140328721", "Book").await;
+    let item = add_ok(&u, &u.ann, a, "owned").await;
+    let body = json!({ "notes": "é".repeat(20_000) });
+    let (status, got) = patch(&u, Some(&u.ann), &item, body).await;
+    assert_eq!(status, 200, "{got}");
+    let sql = "UPDATE library_items SET notes = $1";
+    assert_eq!(
+        refused_by(&pool, sql, &"é".repeat(20_001)).await.as_deref(),
+        Some("library_items_notes_length")
+    );
+}

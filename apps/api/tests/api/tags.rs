@@ -571,3 +571,19 @@ async fn rejecting_needs_a_login_and_the_admin_role(pool: PgPool) {
     let (_, mine) = call(&u, "GET", "/me/tag-suggestions", Some(&u.ann), None).await;
     assert_eq!(mine[0]["status"], "pending");
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_longest_tag_suggestion_fits_the_database_and_no_longer_one(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    suggest(&u, &u.ann, &"é".repeat(50), Some(&"é".repeat(1000))).await;
+    let name = "UPDATE tag_suggestions SET name = $1";
+    assert_eq!(
+        refused_by(&pool, name, &"é".repeat(51)).await.as_deref(),
+        Some("tag_suggestions_name_length")
+    );
+    let note = "UPDATE tag_suggestions SET note = $1";
+    assert_eq!(
+        refused_by(&pool, note, &"é".repeat(1001)).await.as_deref(),
+        Some("tag_suggestions_note_length")
+    );
+}

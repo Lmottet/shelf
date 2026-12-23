@@ -20,7 +20,7 @@ pub(crate) mod migrations;
 pub(crate) use app::{TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users};
 pub(crate) use auth::*;
 pub(crate) use google::{CLIENT_ID, FakeGoogle, IdToken};
-pub(crate) use library::{api, api_raw, shared_edition};
+pub(crate) use library::{api, api_raw, refused_by, shared_edition};
 
 /// Router with no usable database, for DB-free routes like `/healthz`.
 pub(crate) fn app() -> Router {
