@@ -43,6 +43,8 @@ pub enum ProblemCode {
     /// No database connection was free; see `Retry-After`.
     Unavailable,
     Conflict,
+    /// An Edition still lists the Author.
+    AuthorListed,
     RateLimited,
     Upstream,
     Internal,
@@ -75,6 +77,9 @@ pub enum ApiError {
     NotFound,
     #[error("conflict: {0}")]
     Conflict(String),
+    /// A 409 of its own: "already exists" would be the wrong thing to say.
+    #[error("an Edition still lists the Author")]
+    AuthorListed,
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
     /// No database connection became free in time: worth retrying.
@@ -218,6 +223,12 @@ impl IntoResponse for ApiError {
             ApiError::Conflict(d) => {
                 problem_response(StatusCode::CONFLICT, ProblemCode::Conflict, "Conflict", d)
             }
+            ApiError::AuthorListed => problem_response(
+                StatusCode::CONFLICT,
+                ProblemCode::AuthorListed,
+                "Conflict",
+                "An Edition still lists this Author.",
+            ),
             ApiError::RateLimited { retry_after_secs } => {
                 let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);
                 res.headers_mut()

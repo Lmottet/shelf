@@ -36,6 +36,7 @@ export const fr = {
     timeout: 'Le serveur a mis trop de temps à répondre. Réessayez.',
     unavailable: 'Le service est momentanément indisponible. Réessayez dans un instant.',
     conflict: 'Cet élément existe déjà.',
+    author_listed: 'Une Édition mentionne encore cet auteur.',
     rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
     upstream: 'Un service externe est indisponible. Réessayez plus tard.',
     internal: 'Une erreur est survenue sur le serveur. Réessayez plus tard.',

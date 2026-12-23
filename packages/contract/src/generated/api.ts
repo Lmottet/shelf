@@ -20,6 +20,7 @@ import type {
   LookupRequest,
   LookupResult,
   Me,
+  MergeAuthor,
   MobileSession,
   MobileSignIn,
   NewInvitation,
@@ -30,6 +31,7 @@ import type {
   OwnLibraryItem,
   Problem,
   Reading,
+  RenameAuthor,
   SearchAuthorsParams,
   Series,
   SeriesPlace,
@@ -416,6 +418,243 @@ export const getAuthor = async (id: string, options?: Parameters<typeof kyFetch>
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type deleteAuthorResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAuthorResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteAuthorResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteAuthorResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteAuthorResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteAuthorResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type deleteAuthorResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteAuthorResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteAuthorResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteAuthorResponseSuccess = (deleteAuthorResponse204) & {
+  headers: Headers;
+};
+export type deleteAuthorResponseError = (deleteAuthorResponse400 | deleteAuthorResponse401 | deleteAuthorResponse403 | deleteAuthorResponse404 | deleteAuthorResponse409 | deleteAuthorResponse429 | deleteAuthorResponse500 | deleteAuthorResponse503) & {
+  headers: Headers;
+};
+
+export type deleteAuthorResponse = (deleteAuthorResponseSuccess | deleteAuthorResponseError)
+
+export const getDeleteAuthorUrl = (id: string,) => {
+
+
+
+
+  return `/authors/${id}`
+}
+
+/**
+ * Only an Author no Edition lists: merge them, or correct the Editions first.
+ * @summary Delete an Author (Admin).
+ */
+export const deleteAuthor = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteAuthorResponse> => {
+
+  return kyFetch<deleteAuthorResponse>(getDeleteAuthorUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type renameAuthorResponse200 = {
+  data: AuthorRef
+  status: 200
+}
+
+export type renameAuthorResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type renameAuthorResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type renameAuthorResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type renameAuthorResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type renameAuthorResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type renameAuthorResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type renameAuthorResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type renameAuthorResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type renameAuthorResponseSuccess = (renameAuthorResponse200) & {
+  headers: Headers;
+};
+export type renameAuthorResponseError = (renameAuthorResponse400 | renameAuthorResponse401 | renameAuthorResponse403 | renameAuthorResponse404 | renameAuthorResponse422 | renameAuthorResponse429 | renameAuthorResponse500 | renameAuthorResponse503) & {
+  headers: Headers;
+};
+
+export type renameAuthorResponse = (renameAuthorResponseSuccess | renameAuthorResponseError)
+
+export const getRenameAuthorUrl = (id: string,) => {
+
+
+
+
+  return `/authors/${id}`
+}
+
+/**
+ * The new name shows on every Edition that lists them.
+ * @summary Rename an Author (Admin).
+ */
+export const renameAuthor = async (id: string,
+    renameAuthorBody: RenameAuthor, options?: Parameters<typeof kyFetch>[1]): Promise<renameAuthorResponse> => {
+
+  return kyFetch<renameAuthorResponse>(getRenameAuthorUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', renameAuthorBody, options?.headers)
+  }
+);}
+
+
+
+export type mergeAuthorResponse200 = {
+  data: AuthorRef
+  status: 200
+}
+
+export type mergeAuthorResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type mergeAuthorResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type mergeAuthorResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type mergeAuthorResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type mergeAuthorResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type mergeAuthorResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type mergeAuthorResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type mergeAuthorResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type mergeAuthorResponseSuccess = (mergeAuthorResponse200) & {
+  headers: Headers;
+};
+export type mergeAuthorResponseError = (mergeAuthorResponse400 | mergeAuthorResponse401 | mergeAuthorResponse403 | mergeAuthorResponse404 | mergeAuthorResponse422 | mergeAuthorResponse429 | mergeAuthorResponse500 | mergeAuthorResponse503) & {
+  headers: Headers;
+};
+
+export type mergeAuthorResponse = (mergeAuthorResponseSuccess | mergeAuthorResponseError)
+
+export const getMergeAuthorUrl = (id: string,) => {
+
+
+
+
+  return `/authors/${id}/merge`
+}
+
+/**
+ * Every Edition that lists this Author lists `into` instead; one that listed
+ * both keeps `into` once, in the earlier place. `into` gets the Open Library
+ * and Wikidata ids it lacks, and this Author is deleted.
+ * @summary Merge an Author into another (Admin).
+ */
+export const mergeAuthor = async (id: string,
+    mergeAuthorBody: MergeAuthor, options?: Parameters<typeof kyFetch>[1]): Promise<mergeAuthorResponse> => {
+
+  return kyFetch<mergeAuthorResponse>(getMergeAuthorUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', mergeAuthorBody, options?.headers)
   }
 );}
 

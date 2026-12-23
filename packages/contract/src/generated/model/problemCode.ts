@@ -25,6 +25,7 @@ export const ProblemCode = {
   timeout: 'timeout',
   unavailable: 'unavailable',
   conflict: 'conflict',
+  author_listed: 'author_listed',
   rate_limited: 'rate_limited',
   upstream: 'upstream',
   internal: 'internal',

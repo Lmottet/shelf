@@ -202,7 +202,6 @@ async fn mirror(tx: &mut PgConnection, editions: &[Uuid]) -> Result<(), ApiError
 
 /// [`mirror`] every Edition that lists this Author, after their name or links
 /// changed.
-#[expect(dead_code, reason = "Author rename and merge (#152) call it")]
 pub(crate) async fn mirror_author(tx: &mut PgConnection, author: Uuid) -> Result<(), ApiError> {
     let editions = sqlx::query_scalar!(
         "SELECT edition_id FROM edition_authors WHERE author_id = $1",
@@ -211,6 +210,72 @@ pub(crate) async fn mirror_author(tx: &mut PgConnection, author: Uuid) -> Result
     .fetch_all(&mut *tx)
     .await?;
     mirror(tx, &editions).await
+}
+
+/// Make `into` the Author of everything `from` is, and delete `from`. An
+/// Edition listing both keeps one, in the earlier place. `into` gets the ids it
+/// lacks. Call it after [`lock`]. 404 unless both exist.
+pub(super) async fn merge(
+    tx: &mut PgConnection,
+    from: Uuid,
+    into: Uuid,
+    now: OffsetDateTime,
+) -> Result<AuthorRef, ApiError> {
+    let survivor = sqlx::query_as!(
+        AuthorRef,
+        "SELECT id, name FROM authors WHERE id = $1",
+        into
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    // Where both are listed, the later link goes first, so that the move
+    // below never lists `into` twice.
+    let listed_both = sqlx::query_scalar!(
+        "DELETE FROM edition_authors l USING edition_authors other
+         WHERE l.edition_id = other.edition_id
+           AND l.author_id IN ($1, $2) AND other.author_id IN ($1, $2)
+           AND l.position > other.position
+         RETURNING l.edition_id",
+        from,
+        into,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE edition_authors SET author_id = $2 WHERE author_id = $1",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE edition_authors l SET position = n.place
+         FROM (SELECT edition_id, author_id,
+                      row_number() OVER (PARTITION BY edition_id ORDER BY position)::int AS place
+               FROM edition_authors WHERE edition_id = ANY($1)) n
+         WHERE l.edition_id = n.edition_id AND l.author_id = n.author_id
+           AND l.position <> n.place",
+        &listed_both,
+    )
+    .execute(&mut *tx)
+    .await?;
+    // Deleted before its ids are copied: each belongs to one Author at a time.
+    let merged = sqlx::query!(
+        "DELETE FROM authors WHERE id = $1 RETURNING name, ol_author_id, wikidata_id",
+        from
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    let ids = AuthorIdentity {
+        name: merged.name,
+        ol_author_id: merged.ol_author_id,
+        wikidata_id: merged.wikidata_id,
+    };
+    fill_ids(tx, into, &ids, now).await?;
+    mirror_author(tx, into).await?;
+    Ok(survivor)
 }
 
 /// The ordered Authors of each of these Editions; one with none has no entry.

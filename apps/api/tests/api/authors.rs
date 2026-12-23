@@ -326,3 +326,199 @@ async fn an_unknown_author_is_not_found_and_signing_in_is_required(pool: PgPool)
     let (status, _) = api(&u.app, "GET", &path, None, None).await;
     assert_eq!(status, 401);
 }
+
+// ---- Admin care --------------------------------------------------------------
+
+/// A manual Edition's Authors as `bearer` reads them.
+async fn authors_of(u: &Users, bearer: &str, edition: &Value) -> Value {
+    let path = format!("/editions/{}", id_of(edition));
+    let (status, ed) = api(&u.app, "GET", &path, Some(bearer), None).await;
+    assert_eq!(status, 200, "{ed}");
+    ed["authors"].clone()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn renaming_an_author_shows_on_every_edition_of_theirs(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let anns = manual(&u, &["Christele Dabos", "Other Writer"]).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let body = json!({ "authors": ["christele dabos"] });
+    let path = format!("/editions/{shared}");
+    api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+
+    let author = id_of(&anns["authors"][0]);
+    let body = json!({ "name": "  Christelle Dabos " });
+    let path = format!("/authors/{author}");
+    let (status, renamed) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{renamed}");
+    assert_eq!(renamed, json!({ "id": author, "name": "Christelle Dabos" }));
+
+    assert_eq!(
+        author_names(&json!({ "authors": authors_of(&u, &u.ann, &anns).await })),
+        json!(["Christelle Dabos", "Other Writer"])
+    );
+    assert_eq!(
+        mirrored_authors(&pool, id_of(&anns)).await,
+        ["Christelle Dabos", "Other Writer"]
+    );
+    assert_eq!(mirrored_authors(&pool, shared).await, ["Christelle Dabos"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn merging_keeps_each_edition_listing_the_survivor_once_in_the_earlier_place(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let seed = manual(&u, &["Dabos", "Dablos"]).await;
+    let (into, from) = (&seed["authors"][0], &seed["authors"][1]);
+    let merged_first = manual(&u, &["X", "Dablos", "Y", "Dabos", "Z"]).await;
+    let survivor_first = manual(&u, &["Dabos", "Y", "Dablos"]).await;
+    let body = json!({ "title": "B", "format": "ebook", "authors": ["Dablos", "X"] });
+    let (_, bobs) = api(&u.app, "POST", "/editions", Some(&u.bob), Some(body)).await;
+
+    let path = format!("/authors/{}/merge", id_of(from));
+    let body = json!({ "into": into["id"] });
+    let (status, survivor) = api(&u.app, "POST", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{survivor}");
+    assert_eq!(survivor, *into);
+
+    for (bearer, edition, names) in [
+        (&u.ann, &seed, &["Dabos"][..]),
+        (&u.ann, &merged_first, &["X", "Dabos", "Y", "Z"]),
+        (&u.ann, &survivor_first, &["Dabos", "Y"]),
+        (&u.bob, &bobs, &["Dabos", "X"]),
+    ] {
+        let authors = authors_of(&u, bearer, edition).await;
+        assert_eq!(author_names(&json!({ "authors": authors })), json!(names));
+        assert_eq!(mirrored_authors(&pool, id_of(edition)).await, names);
+    }
+    // Places are renumbered without gaps.
+    let places: Vec<i32> = sqlx::query_scalar(
+        "SELECT position FROM edition_authors WHERE edition_id = $1 ORDER BY position",
+    )
+    .bind(id_of(&merged_first))
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(places, [1, 2, 3, 4]);
+
+    let gone = format!("/authors/{}", id_of(from));
+    let (status, _) = api(&u.app, "GET", &gone, Some(&u.ann), None).await;
+    assert_eq!(status, 404);
+}
+
+/// An Author only the database could give these ids.
+async fn identified(pool: &PgPool, name: &str, ol: Option<&str>, wikidata: Option<&str>) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO authors (id, name, ol_author_id, wikidata_id, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, now(), now())",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(ol)
+    .bind(wikidata)
+    .execute(pool)
+    .await
+    .unwrap();
+    id
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn merging_hands_the_survivor_only_the_ids_it_lacks(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let into = identified(&pool, "Kept", Some("OL1A"), None).await;
+    let from = identified(&pool, "Merged", Some("OL2A"), Some("Q2")).await;
+    let path = format!("/authors/{from}/merge");
+    let body = json!({ "into": into });
+    let (status, survivor) = api(&u.app, "POST", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{survivor}");
+    let path = format!("/authors/{into}");
+    let (_, page) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(
+        (&page["name"], &page["ol_author_id"], &page["wikidata_id"]),
+        (&json!("Kept"), &json!("OL1A"), &json!("Q2"))
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_author_is_deleted_only_once_no_edition_lists_them(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let edition = format!("/editions/{shared}");
+    let body = json!({ "authors": ["Junk"] });
+    let (_, ed) = api(&u.app, "PATCH", &edition, Some(&u.admin), Some(body)).await;
+    let path = format!("/authors/{}", id_of(&ed["authors"][0]));
+
+    let (status, body) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
+    assert_eq!(
+        (status, &body["code"]),
+        (409, &json!("author_listed")),
+        "{body}"
+    );
+    let (status, _) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(status, 200);
+
+    // Listed by nothing, they stay until an Admin removes them.
+    let body = json!({ "authors": [] });
+    api(&u.app, "PATCH", &edition, Some(&u.admin), Some(body)).await;
+    assert_eq!(author_count(&pool).await, 1);
+    let (status, _) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 204);
+    assert_eq!(author_count(&pool).await, 0);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn admin_care_refuses_blank_names_self_merges_and_unknown_authors(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let known = identified(&pool, "Known", Some("OL1A"), None).await;
+    let unknown = Uuid::now_v7();
+    let one = |id: Uuid| format!("/authors/{id}");
+    let merge = |id: Uuid| format!("/authors/{id}/merge");
+    for (method, path, body, expected) in [
+        (
+            "PATCH",
+            one(known),
+            Some(json!({ "name": " \u{a0}\t" })),
+            422,
+        ),
+        ("PATCH", one(unknown), Some(json!({ "name": "N" })), 404),
+        ("POST", merge(known), Some(json!({ "into": known })), 422),
+        ("POST", merge(known), Some(json!({ "into": unknown })), 404),
+        ("POST", merge(unknown), Some(json!({ "into": known })), 404),
+        ("DELETE", one(unknown), None, 404),
+    ] {
+        let (status, answer) = api(&u.app, method, &path, Some(&u.admin), body).await;
+        assert_eq!(status, expected, "{method} {path} {answer}");
+    }
+    let (_, page) = api(&u.app, "GET", &one(known), Some(&u.ann), None).await;
+    assert_eq!(
+        (&page["name"], &page["ol_author_id"]),
+        (&json!("Known"), &json!("OL1A"))
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn only_an_admin_renames_merges_or_deletes_authors(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let ed = manual(&u, &["One", "Two"]).await;
+    let (one, two) = (id_of(&ed["authors"][0]), id_of(&ed["authors"][1]));
+    for (method, path, body) in [
+        (
+            "PATCH",
+            format!("/authors/{one}"),
+            Some(json!({ "name": "N" })),
+        ),
+        (
+            "POST",
+            format!("/authors/{one}/merge"),
+            Some(json!({ "into": two })),
+        ),
+        ("DELETE", format!("/authors/{one}"), None),
+    ] {
+        let (status, _) = api(&u.app, method, &path, None, body.clone()).await;
+        assert_eq!(status, 401, "{method} {path}");
+        // Ann's own Edition lists them; that does not make them hers.
+        let (status, _) = api(&u.app, method, &path, Some(&u.ann), body).await;
+        assert_eq!(status, 403, "{method} {path}");
+    }
+    assert_eq!(authors_of(&u, &u.ann, &ed).await, ed["authors"]);
+}
