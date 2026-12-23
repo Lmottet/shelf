@@ -37,6 +37,10 @@ SET name = 'redacted',
     note = NULL
 WHERE suggested_by NOT IN (SELECT id FROM keep);
 
+-- A friend group's Discord server name can name people, and belongs to no User.
+UPDATE guilds
+SET name = 'redacted';
+
 -- Prove it: fail (and roll back) if anything real is left.
 DO $$
 DECLARE n bigint;
@@ -57,6 +61,9 @@ BEGIN
     SELECT count(*) INTO n FROM tag_suggestions
     WHERE (name <> 'redacted' OR note IS NOT NULL) AND suggested_by NOT IN (SELECT id FROM keep);
     IF n > 0 THEN RAISE EXCEPTION '% Tag Suggestions of non-kept Users keep their words', n; END IF;
+
+    SELECT count(*) INTO n FROM guilds WHERE name <> 'redacted';
+    IF n > 0 THEN RAISE EXCEPTION '% Guilds keep their name', n; END IF;
 
     SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM invitations)
          + (SELECT count(*) FROM login_attempts) INTO n;

@@ -32,6 +32,7 @@ async fn shut_down_mid_request(
         async {
             let _ = signalled.await;
         },
+        std::future::ready(()),
         grace,
     ));
     let mut client = TcpStream::connect(addr).await.unwrap();
@@ -56,6 +57,51 @@ async fn a_drained_shutdown_succeeds_and_closes_the_pool() {
 async fn a_forced_shutdown_fails_and_still_closes_the_pool() {
     let (result, db) =
         shut_down_mid_request(Duration::from_secs(60), Duration::from_millis(10)).await;
+    assert!(result.is_err());
+    assert!(db.is_closed());
+}
+
+/// Shut an idle server down while `background` (the bot) is still winding down.
+async fn shut_down_with(
+    background: impl Future<Output = ()> + Send + 'static,
+    grace: Duration,
+) -> (anyhow::Result<()>, sqlx::PgPool) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let db = unreachable_pool();
+    let server = shelf_api::shutdown::serve(
+        listener,
+        Router::new(),
+        db.clone(),
+        std::future::ready(()),
+        background,
+        grace,
+    );
+    (server.await, db)
+}
+
+#[tokio::test]
+async fn background_work_is_awaited_before_the_pool_closes() {
+    let db_open = Arc::new(tokio::sync::Mutex::new(None));
+    let (release, released) = tokio::sync::oneshot::channel::<()>();
+    let seen = db_open.clone();
+    let background = async move {
+        let _ = released.await;
+        *seen.lock().await = Some(());
+    };
+    let shutting_down = tokio::spawn(shut_down_with(background, Duration::from_secs(60)));
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!shutting_down.is_finished());
+
+    release.send(()).unwrap();
+    let (result, db) = shutting_down.await.unwrap();
+    result.unwrap();
+    assert!(db_open.lock().await.is_some());
+    assert!(db.is_closed());
+}
+
+#[tokio::test]
+async fn background_work_is_abandoned_after_the_grace_period() {
+    let (result, db) = shut_down_with(std::future::pending(), Duration::from_millis(10)).await;
     assert!(result.is_err());
     assert!(db.is_closed());
 }

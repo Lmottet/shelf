@@ -106,6 +106,26 @@ Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in
 
 If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new SHA-1 to this client.
 
+### Discord
+
+The bot runs inside the API process (ADR 0006) and only when `DISCORD_BOT_TOKEN` is set. It needs two applications in the [Discord developer portal](https://discord.com/developers/applications): **production**, which reuses ninie's so the invited Guilds keep it, and **development**, for one private test Guild, so that development never answers in a real one.
+
+For both applications:
+
+1. **Installation**: set **Install Link** to **None** (Discord refuses to turn Public Bot off otherwise).
+2. **Bot** > turn **Public Bot** off, so only you can add it to a Guild.
+3. **Bot** > **Privileged Gateway Intents** > turn **Message Content Intent** on. Nothing else privileged.
+4. Invite it: **OAuth2** > **URL Generator**, scopes `bot` and `applications.commands`, permissions **View Channels**, **Send Messages** and **Add Reactions**. Open the URL and pick the Guild.
+5. **Bot** > **Reset Token** shows the token once.
+
+Where the tokens go:
+
+- **Production**: `DISCORD_BOT_TOKEN` in Render > Environment, and nowhere else. It never reaches a developer machine; if it does, reset it.
+- **Development**: `DISCORD_BOT_TOKEN` in your gitignored `.env`.
+- **CI** has none.
+
+Once connected, the log says nothing about each Guild; they are listed at `/admin/discord`. A fatal refusal (a bad token, an intent not enabled) is logged as an error and the bot stays off until the next deploy, while the API keeps serving.
+
 ### Web app
 
 Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the custom domain). Every Deploy builds it with `API_BASE_URL` as `VITE_API_URL` and runs `wrangler deploy`, once the API release is healthy.

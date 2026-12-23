@@ -1,0 +1,109 @@
+//! The gateway connection: one shard, in a task of its own, until Discord
+//! refuses it for good or the API shuts down.
+
+use std::{pin::Pin, time::Duration};
+
+use futures_util::Stream;
+
+use secrecy::ExposeSecret;
+use tokio::{sync::oneshot, task::JoinHandle};
+use twilight_gateway::{CloseFrame, Intents, Message, Shard, ShardId, error::ReceiveMessageError};
+
+use super::handle_event;
+use crate::state::AppState;
+
+/// How long Discord is given to answer a close.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// The running bot.
+#[derive(Debug)]
+pub struct Bot {
+    stop: oneshot::Sender<()>,
+    task: JoinHandle<()>,
+}
+
+impl Bot {
+    /// Close the gateway connection, and wait until it is closed.
+    pub async fn stop(self) {
+        // Refused when the bot has already ended.
+        let _ = self.stop.send(());
+        // The supervising task logs a failure and does not panic itself.
+        let _ = self.task.await;
+    }
+}
+
+/// Connect to Discord in the background; `None` when no token is set. The bot
+/// failing, even by panicking, leaves the rest of the process running.
+pub fn start(state: AppState) -> Option<Bot> {
+    let token = state.config.discord_bot_token.as_ref()?;
+    let token = token.expose_secret().to_owned();
+    let (stop, stopped) = oneshot::channel();
+    let discord = state.discord.clone();
+    let shard = tokio::spawn(run(state, token, stopped));
+    let task = tokio::spawn(async move {
+        if let Err(error) = shard.await {
+            tracing::error!(%error, "the Discord bot failed");
+        }
+        discord.set_connected(false);
+    });
+    Some(Bot { stop, task })
+}
+
+async fn run(state: AppState, token: String, mut stopped: oneshot::Receiver<()>) {
+    // Panics if TLS cannot be set up, so it is built inside the task.
+    let mut shard = Shard::new(ShardId::ONE, token, Intents::GUILDS);
+    loop {
+        let item = tokio::select! {
+            _ = &mut stopped => break,
+            item = next(&mut shard) => item,
+        };
+        // Only READY and RESUMED mark the bot connected (`handle_event`).
+        if !shard.state().is_identified() {
+            state.discord.set_connected(false);
+        }
+        match item {
+            Some(Ok(Message::Text(json))) => {
+                if let Err(error) = handle_event(&state, json).await {
+                    tracing::warn!(%error, "Discord event not handled");
+                }
+            }
+            Some(Ok(Message::Close(frame))) => {
+                let code = frame.map(|frame| frame.code);
+                tracing::warn!(?code, "Discord gateway closed");
+            }
+            // The error quotes the event, names included: only its kind is
+            // told. The next poll reconnects, after backing off.
+            Some(Err(_)) => tracing::warn!("Discord gateway error"),
+            // A fatal close code: polling again would panic.
+            None => {
+                tracing::error!("Discord refused the bot for good, it stays off");
+                return;
+            }
+        }
+    }
+    close(shard).await;
+}
+
+/// Say goodbye, so the bot shows offline at once. A shard that is not
+/// connected is only dropped: it would not read the request.
+async fn close(mut shard: Shard) {
+    if !shard.state().is_identified() {
+        return;
+    }
+    shard.close(CloseFrame::NORMAL);
+    let drained = tokio::time::timeout(CLOSE_TIMEOUT, async {
+        // Polling past the close would reconnect.
+        while let Some(item) = next(&mut shard).await {
+            if matches!(item, Ok(Message::Close(_))) {
+                break;
+            }
+        }
+    });
+    if drained.await.is_err() {
+        tracing::warn!("Discord did not answer the close");
+    }
+}
+
+async fn next(shard: &mut Shard) -> Option<Result<Message, ReceiveMessageError>> {
+    std::future::poll_fn(|cx| Pin::new(&mut *shard).poll_next(cx)).await
+}

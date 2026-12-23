@@ -15,6 +15,7 @@ import type {
   Edition,
   EditionAuthors,
   GetSeriesParams,
+  Guild,
   Health,
   Invitation,
   Library,
@@ -691,6 +692,70 @@ export const mergeAuthor = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', mergeAuthorBody, options?.headers)
+  }
+);}
+
+
+
+export type listGuildsResponse200 = {
+  data: Guild[]
+  status: 200
+}
+
+export type listGuildsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listGuildsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listGuildsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listGuildsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listGuildsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listGuildsResponseSuccess = (listGuildsResponse200) & {
+  headers: Headers;
+};
+export type listGuildsResponseError = (listGuildsResponse401 | listGuildsResponse403 | listGuildsResponse429 | listGuildsResponse500 | listGuildsResponse503) & {
+  headers: Headers;
+};
+
+export type listGuildsResponse = (listGuildsResponseSuccess | listGuildsResponseError)
+
+export const getListGuildsUrl = () => {
+
+
+
+
+  return `/discord/guilds`
+}
+
+/**
+ * Admin only. Within each part, by name.
+ * @summary List every Guild, those the bot has left at the bottom.
+ */
+export const listGuilds = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listGuildsResponse> => {
+
+  return kyFetch<listGuildsResponse>(getListGuildsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

@@ -17,6 +17,8 @@ import { Route as AuthenticatedDisplayNameRouteImport } from './routes/_authenti
 import { Route as AuthenticatedFrameIndexRouteImport } from './routes/_authenticated/_frame/index'
 import { Route as AuthenticatedFrameAdminRouteImport } from './routes/_authenticated/_frame/admin'
 import { Route as AuthenticatedFrameAdminIndexRouteImport } from './routes/_authenticated/_frame/admin/index'
+import { Route as AuthenticatedFrameAdminDiscordRouteImport } from './routes/_authenticated/_frame/admin/discord'
+import { Route as AuthenticatedFrameAdminDiscordIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/index'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -58,6 +60,18 @@ const AuthenticatedFrameAdminIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedFrameAdminRoute,
   } as any)
+const AuthenticatedFrameAdminDiscordRoute =
+  AuthenticatedFrameAdminDiscordRouteImport.update({
+    id: '/discord',
+    path: '/discord',
+    getParentRoute: () => AuthenticatedFrameAdminRoute,
+  } as any)
+const AuthenticatedFrameAdminDiscordIndexRoute =
+  AuthenticatedFrameAdminDiscordIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedFrameIndexRoute
@@ -65,7 +79,9 @@ export interface FileRoutesByFullPath {
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
   '/admin': typeof AuthenticatedFrameAdminRouteWithChildren
+  '/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/admin/': typeof AuthenticatedFrameAdminIndexRoute
+  '/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedFrameIndexRoute
@@ -73,6 +89,7 @@ export interface FileRoutesByTo {
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
   '/admin': typeof AuthenticatedFrameAdminIndexRoute
+  '/admin/discord': typeof AuthenticatedFrameAdminDiscordIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -83,14 +100,24 @@ export interface FileRoutesById {
   '/_authenticated/display-name': typeof AuthenticatedDisplayNameRoute
   '/_authenticated/_frame/admin': typeof AuthenticatedFrameAdminRouteWithChildren
   '/_authenticated/_frame/': typeof AuthenticatedFrameIndexRoute
+  '/_authenticated/_frame/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/_authenticated/_frame/admin/': typeof AuthenticatedFrameAdminIndexRoute
+  '/_authenticated/_frame/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/login' | '/specimen' | '/display-name' | '/admin' | '/admin/'
+    | '/'
+    | '/login'
+    | '/specimen'
+    | '/display-name'
+    | '/admin'
+    | '/admin/discord'
+    | '/admin/'
+    | '/admin/discord/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/specimen' | '/display-name' | '/admin'
+  to:
+    '/' | '/login' | '/specimen' | '/display-name' | '/admin' | '/admin/discord'
   id:
     | '__root__'
     | '/_authenticated'
@@ -100,7 +127,9 @@ export interface FileRouteTypes {
     | '/_authenticated/display-name'
     | '/_authenticated/_frame/admin'
     | '/_authenticated/_frame/'
+    | '/_authenticated/_frame/admin/discord'
     | '/_authenticated/_frame/admin/'
+    | '/_authenticated/_frame/admin/discord/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -167,15 +196,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameAdminIndexRouteImport
       parentRoute: typeof AuthenticatedFrameAdminRoute
     }
+    '/_authenticated/_frame/admin/discord': {
+      id: '/_authenticated/_frame/admin/discord'
+      path: '/discord'
+      fullPath: '/admin/discord'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminRoute
+    }
+    '/_authenticated/_frame/admin/discord/': {
+      id: '/_authenticated/_frame/admin/discord/'
+      path: '/'
+      fullPath: '/admin/discord/'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordIndexRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
   }
 }
 
+interface AuthenticatedFrameAdminDiscordRouteChildren {
+  AuthenticatedFrameAdminDiscordIndexRoute: typeof AuthenticatedFrameAdminDiscordIndexRoute
+}
+
+const AuthenticatedFrameAdminDiscordRouteChildren: AuthenticatedFrameAdminDiscordRouteChildren =
+  {
+    AuthenticatedFrameAdminDiscordIndexRoute:
+      AuthenticatedFrameAdminDiscordIndexRoute,
+  }
+
+const AuthenticatedFrameAdminDiscordRouteWithChildren =
+  AuthenticatedFrameAdminDiscordRoute._addFileChildren(
+    AuthenticatedFrameAdminDiscordRouteChildren,
+  )
+
 interface AuthenticatedFrameAdminRouteChildren {
+  AuthenticatedFrameAdminDiscordRoute: typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   AuthenticatedFrameAdminIndexRoute: typeof AuthenticatedFrameAdminIndexRoute
 }
 
 const AuthenticatedFrameAdminRouteChildren: AuthenticatedFrameAdminRouteChildren =
   {
+    AuthenticatedFrameAdminDiscordRoute:
+      AuthenticatedFrameAdminDiscordRouteWithChildren,
     AuthenticatedFrameAdminIndexRoute: AuthenticatedFrameAdminIndexRoute,
   }
 

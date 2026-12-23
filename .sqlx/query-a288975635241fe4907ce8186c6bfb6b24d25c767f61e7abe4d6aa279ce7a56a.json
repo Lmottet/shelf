@@ -1,0 +1,112 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, discord_id::text AS \"discord_id!\", name, commands_enabled,\n                  reactions_enabled, birthdays_enabled, songs_enabled,\n                  post_channel_id::text AS post_channel_id, left_at\n           FROM guilds\n           ORDER BY left_at IS NOT NULL, lower(name), id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "discord_id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "commands_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "commands_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "reactions_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "reactions_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "birthdays_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "birthdays_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "songs_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "songs_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "post_channel_id",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "left_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "left_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "a288975635241fe4907ce8186c6bfb6b24d25c767f61e7abe4d6aa279ce7a56a"
+}

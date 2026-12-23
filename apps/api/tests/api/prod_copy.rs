@@ -18,6 +18,7 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("library_items", "notes"),
     ("tag_suggestions", "name"),
     ("tag_suggestions", "note"),
+    ("guilds", "name"),
 ];
 
 /// Kept as it is in production, with why that is safe.
@@ -139,7 +140,9 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
          VALUES ('00000000-0000-7000-8000-000000000006',
                  '00000000-0000-7000-8000-000000000002', 'REAL tag', 'REAL why', now()),
                 ('00000000-0000-7000-8000-000000000007',
-                 '00000000-0000-7000-8000-000000000001', 'Kept tag', 'Kept why', now());",
+                 '00000000-0000-7000-8000-000000000001', 'Kept tag', 'Kept why', now());
+         INSERT INTO guilds (id, discord_id, name, created_at, updated_at)
+         VALUES ('00000000-0000-7000-8000-000000000008', 1, 'REAL friends', now(), now());",
     )
     .execute(&pool)
     .await

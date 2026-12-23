@@ -6,6 +6,7 @@ pub(crate) mod authors;
 pub mod clock;
 pub mod config;
 pub mod db;
+pub mod discord;
 pub(crate) mod editions;
 pub(crate) mod email;
 pub(crate) mod error;

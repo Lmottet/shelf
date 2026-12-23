@@ -899,6 +899,89 @@
         ]
       }
     },
+    "/discord/guilds": {
+      "get": {
+        "tags": [
+          "discord"
+        ],
+        "summary": "List every Guild, those the bot has left at the bottom.",
+        "description": "Admin only. Within each part, by name.",
+        "operationId": "list_guilds",
+        "responses": {
+          "200": {
+            "description": "All Guilds, left ones last",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Guild"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/editions": {
       "post": {
         "tags": [
@@ -6766,6 +6849,60 @@
           "ebook",
           "audio"
         ]
+      },
+      "Guild": {
+        "type": "object",
+        "description": "A Discord server the bot is in, or has been in, with its settings.",
+        "required": [
+          "id",
+          "discord_id",
+          "name",
+          "commands_enabled",
+          "reactions_enabled",
+          "birthdays_enabled",
+          "songs_enabled"
+        ],
+        "properties": {
+          "birthdays_enabled": {
+            "type": "boolean"
+          },
+          "commands_enabled": {
+            "type": "boolean",
+            "description": "Whether fun slash commands are on."
+          },
+          "discord_id": {
+            "type": "string",
+            "description": "Discord's id of the server: digits, too large for a JSON number."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "left_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the bot was removed; null while it is in the Guild."
+          },
+          "name": {
+            "type": "string"
+          },
+          "post_channel_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Discord's id of the channel for timed posts, if one is chosen."
+          },
+          "reactions_enabled": {
+            "type": "boolean"
+          },
+          "songs_enabled": {
+            "type": "boolean"
+          }
+        }
       },
       "Health": {
         "type": "object",

@@ -60,4 +60,6 @@ id! {
     pub(crate) ReadingId,
     /// A Tag.
     pub(crate) TagId,
+    /// A Guild.
+    pub(crate) GuildId,
 }

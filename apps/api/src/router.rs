@@ -22,7 +22,7 @@ use crate::{
     access::{self, Policies, Policy, Routes},
     auth,
     auth::Public,
-    authors, editions,
+    authors, discord, editions,
     error::ApiError,
     extract::Json,
     invitations, items, libraries, lookup, middleware,
@@ -175,6 +175,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))
+        .routes(routes!(discord::guilds::list))
         .routes(routes!(users::list))
         .routes(routes!(users::remove))
         .routes(routes!(tags::create_tag))

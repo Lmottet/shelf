@@ -32,3 +32,5 @@ services:
         sync: false
       - key: ADMIN_EMAILS
         sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false

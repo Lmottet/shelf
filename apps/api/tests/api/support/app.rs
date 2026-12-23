@@ -89,6 +89,7 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
             "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
             "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
             "PROVIDER_MIN_INTERVAL_MS" => "0".into(),
+            "DISCORD_API_BASE_URL" => format!("{base}/discord"),
             _ => return None,
         })
     };

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::{
-    auth::google::GoogleSignIn, clock::Clock, config::Config, lookup::IsbnLookup,
+    auth::google::GoogleSignIn, clock::Clock, config::Config, discord::Discord, lookup::IsbnLookup,
     ratelimit::RateLimiter,
 };
 
@@ -21,6 +21,7 @@ pub struct AppState {
     /// Global per-IP limiter for every route except `/healthz`.
     pub ip_limiter: Arc<RateLimiter>,
     pub isbn_lookup: Arc<IsbnLookup>,
+    pub discord: Arc<Discord>,
 }
 
 impl AppState {
@@ -28,6 +29,7 @@ impl AppState {
         let google = Arc::new(GoogleSignIn::new(&config, clock.clone()));
         let per_user = RateLimiter::lookup_default();
         let isbn_lookup = IsbnLookup::new(&config, db.clone(), clock.clone(), per_user);
+        let discord = Arc::new(Discord::new(&config, clock.clone()));
         Self {
             config,
             db,
@@ -36,6 +38,7 @@ impl AppState {
             auth_limiter: Arc::new(RateLimiter::auth_default()),
             ip_limiter: Arc::new(RateLimiter::ip_default()),
             isbn_lookup: Arc::new(isbn_lookup),
+            discord,
         }
     }
 }

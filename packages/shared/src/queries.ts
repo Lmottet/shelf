@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Me } from '@shelf/contract/model';
+import type { Guild, Me } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -26,4 +26,22 @@ export function meQueryOptions(fetchMe: (signal: AbortSignal) => Promise<Me>) {
     queryKey: meKeys.detail(),
     queryFn: ({ signal }: QueryFunctionContext<MeDetailKey>) => fetchMe(signal),
   } satisfies QueryObserverOptions<Me, ApiError, Me, Me, MeDetailKey>;
+}
+
+type GuildListKey = DataTag<readonly ['guilds', 'list'], Guild[], ApiError>;
+
+/** Cache keys for Discord Guilds (Admins). */
+export const guildKeys = {
+  /** Prefix of every query about Guilds: invalidate it after changing one. */
+  all: ['guilds'] as const,
+  /** Every Guild (`GET /discord/guilds`). */
+  list: () => [...guildKeys.all, 'list'] as const as GuildListKey,
+};
+
+/** Query options for the Guild list. `fetchGuilds` is the app's configured call, as for {@link meQueryOptions}. */
+export function guildsQueryOptions(fetchGuilds: (signal: AbortSignal) => Promise<Guild[]>) {
+  return {
+    queryKey: guildKeys.list(),
+    queryFn: ({ signal }: QueryFunctionContext<GuildListKey>) => fetchGuilds(signal),
+  } satisfies QueryObserverOptions<Guild[], ApiError, Guild[], Guild[], GuildListKey>;
 }

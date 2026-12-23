@@ -10,13 +10,15 @@ use tokio::{net::TcpListener, sync::oneshot};
 /// may still hold a connection.
 const POOL_CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Serve `app` until `signal` resolves, let requests in flight finish for up to
-/// `grace`, then close the pool. An error when requests had to be abandoned.
+/// Serve `app` until `signal` resolves, let requests in flight and `background`
+/// (what stops on the same signal) finish for up to `grace`, then close the
+/// pool. An error when something had to be abandoned.
 pub async fn serve(
     listener: TcpListener,
     app: Router,
     db: PgPool,
     signal: impl Future<Output = ()> + Send + 'static,
+    background: impl Future<Output = ()>,
     grace: Duration,
 ) -> anyhow::Result<()> {
     let (draining, drain_started) = oneshot::channel();
@@ -36,9 +38,13 @@ pub async fn serve(
             std::future::pending::<()>().await;
         }
     };
+    let finished = async {
+        let (ended, ()) = tokio::join!(server.into_future(), background);
+        ended.map_err(anyhow::Error::from)
+    };
     let outcome = tokio::select! {
-        ended = server => ended.map_err(anyhow::Error::from),
-        () = out_of_time => Err(anyhow::anyhow!("grace period over, requests abandoned")),
+        ended = finished => ended,
+        () = out_of_time => Err(anyhow::anyhow!("grace period over, work abandoned")),
     };
     if tokio::time::timeout(POOL_CLOSE_TIMEOUT, db.close())
         .await

@@ -18,6 +18,7 @@ export * from './edition';
 export * from './editionAuthors';
 export * from './format';
 export * from './getSeriesParams';
+export * from './guild';
 export * from './health';
 export * from './invitation';
 export * from './invitationStatus';
