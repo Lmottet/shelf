@@ -42,6 +42,7 @@ Restore the latest backup into a local Postgres: [`BACKUPS.md`](BACKUPS.md), "Re
 
 ## Results
 
-| Date       | Commit  | Result                                                                                                                                                     |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-23 | ff11d34 | Command-line rows 1 to 6 passed. Web sign-in passed. ISBN lookup, user list and restore rehearsal not run. Removal skipped: covered by the API tests only. |
+| Date       | Commit  | Result                                                                                                                                                                                                   |
+| ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-23 | ff11d34 | Command-line rows 1 to 6 passed. Web sign-in passed. ISBN lookup, user list and restore rehearsal not run. Removal skipped: covered by the API tests only.                                               |
+| 2026-12-23 | 49a5234 | From the signed-in browser: ISBN lookup found (Open Library); user list answered 200 with the role admin. Backup decryption and restore: success, confirmed by the maintainer (rehearsal in BACKUPS.md). |
