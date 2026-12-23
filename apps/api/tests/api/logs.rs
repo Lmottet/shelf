@@ -59,8 +59,8 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
     let app = TestApp::new(pool.clone()).await;
     let google = FakeGoogle::mount(&app).await;
     let mut secrets = vec![
-        ("an email", "admin@example.com".to_string()),
-        ("a refused email", "stranger@example.com".to_string()),
+        "admin@example.com".to_string(),
+        "stranger@example.com".to_string(),
     ];
 
     // Web sign-in.
@@ -72,12 +72,7 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
     let signed_in = callback(&app, Some(&attempt.cookie), &code, &attempt.state).await;
     let session = cookie_pair(&signed_in, "shelf_session").expect("signed in");
     let value = |pair: &str| pair.split_once('=').unwrap().1.to_string();
-    secrets.extend([
-        ("an ID token", token),
-        ("an authorization code", code),
-        ("a Session token", value(&session)),
-        ("a Login attempt cookie", value(&attempt.cookie)),
-    ]);
+    secrets.extend([token, code, value(&session), value(&attempt.cookie)]);
 
     // A failed callback.
     let attempt = start(&app, None).await;
@@ -87,11 +82,7 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
     let code = google.authorize(&attempt.challenge, token.clone());
     let refused = callback(&app, Some(&attempt.cookie), &code, &attempt.state).await;
     assert!(cookie_pair(&refused, "shelf_session").is_none());
-    secrets.extend([
-        ("a refused ID token", token),
-        ("a refused authorization code", code),
-        ("a refused Login attempt cookie", value(&attempt.cookie)),
-    ]);
+    secrets.extend([token, code, value(&attempt.cookie)]);
 
     // Mobile sign-in.
     let token = IdToken::new("sub-admin", "admin@example.com")
@@ -129,19 +120,15 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
     )
     .await;
     assert_eq!(status, 200, "{body}");
-    secrets.extend([
-        ("a mobile ID token", token),
-        ("a bearer token", bearer),
-        ("notes", notes.to_string()),
-    ]);
+    secrets.extend([token, bearer, notes.to_string()]);
 
     let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
     // The capture works, so silence about a secret means something.
     for expected in ["web sign-in refused", "/auth/google/mobile", "PATCH"] {
         assert!(logs.contains(expected), "{expected} not captured");
     }
-    for (what, secret) in secrets {
-        // Neither the value nor the lines: the message ends up in CI's log.
-        assert!(!logs.contains(&secret), "{what} was logged");
+    for (n, secret) in secrets.iter().enumerate() {
+        // Only the position: the message ends up in CI's log.
+        assert!(!logs.contains(secret), "secret #{n} (from 0) was logged");
     }
 }
