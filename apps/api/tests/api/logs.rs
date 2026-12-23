@@ -138,7 +138,7 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
     let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
     // The capture works, so silence about a secret means something.
     for expected in ["web sign-in refused", "/auth/google/mobile", "PATCH"] {
-        assert!(logs.contains(expected), "{expected} not captured:\n{logs}");
+        assert!(logs.contains(expected), "{expected} not captured");
     }
     for (what, secret) in secrets {
         // Neither the value nor the lines: the message ends up in CI's log.
