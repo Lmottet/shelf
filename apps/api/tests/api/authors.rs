@@ -556,7 +556,7 @@ async fn renaming_an_author_shows_on_every_edition_of_theirs(pool: PgPool) {
     let u = users(pool.clone()).await;
     let anns = manual(&u, &["Christele Dabos", "Other Writer"]).await;
     let shared = shared_edition(&pool, "9780140328721", "T").await;
-    let body = json!({ "authors": ["christele dabos"] });
+    let body = json!({ "authors": [picked(&anns["authors"][0])] });
     let path = format!("/editions/{shared}");
     api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
 
@@ -583,9 +583,11 @@ async fn merging_keeps_each_edition_listing_the_survivor_once_in_the_earlier_pla
     let u = users(pool.clone()).await;
     let seed = manual(&u, &["Dabos", "Dablos"]).await;
     let (into, from) = (&seed["authors"][0], &seed["authors"][1]);
-    let merged_first = manual(&u, &["X", "Dablos", "Y", "Dabos", "Z"]).await;
-    let survivor_first = manual(&u, &["Dabos", "Y", "Dablos"]).await;
-    let body = json!({ "title": "B", "format": "ebook", "authors": ["Dablos", "X"] });
+    let (dabos, dablos) = (picked(into), picked(from));
+    let [x, y, z] = ["X", "Y", "Z"].map(|name| json!({ "name": name }));
+    let merged_first = manual_by(&u, json!([x, dablos, y, dabos, z])).await;
+    let survivor_first = manual_by(&u, json!([dabos, y, dablos])).await;
+    let body = json!({ "title": "B", "format": "ebook", "authors": [dablos, x] });
     let (_, bobs) = api(&u.app, "POST", "/editions", Some(&u.bob), Some(body)).await;
 
     let path = format!("/authors/{}/merge", id_of(from));
@@ -658,7 +660,7 @@ async fn an_author_is_deleted_only_once_no_edition_lists_them(pool: PgPool) {
     let u = users(pool.clone()).await;
     let shared = shared_edition(&pool, "9780140328721", "T").await;
     let edition = format!("/editions/{shared}");
-    let body = json!({ "authors": ["Junk"] });
+    let body = json!({ "authors": typed(&["Junk"]) });
     let (_, ed) = api(&u.app, "PATCH", &edition, Some(&u.admin), Some(body)).await;
     let path = format!("/authors/{}", id_of(&ed["authors"][0]));
 
