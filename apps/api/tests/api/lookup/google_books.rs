@@ -1,6 +1,6 @@
 //! The Google Books fallback and confirming its candidate. Fixtures are
 //! hand-written from the documented volumes shape (no API key was available);
-//! see fixtures/google_books/README.md.
+//! see `fixtures/google_books/README.md`.
 
 use super::*;
 

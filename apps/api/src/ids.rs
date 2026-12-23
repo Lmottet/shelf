@@ -6,19 +6,19 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 macro_rules! id {
-    ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {$(
+    ($($(#[$doc:meta])* $vis:vis $name:ident),+ $(,)?) => {$(
         $(#[$doc])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
         #[serde(transparent)]
-        pub struct $name(Uuid);
+        $vis struct $name(Uuid);
 
         impl $name {
             /// A fresh UUID v7 id.
-            pub fn new() -> Self {
+            $vis fn new() -> Self {
                 Self(Uuid::now_v7())
             }
 
-            pub fn get(self) -> Uuid {
+            $vis fn get(self) -> Uuid {
                 self.0
             }
         }
@@ -45,15 +45,15 @@ macro_rules! id {
 
 id! {
     /// A User.
-    UserId,
+    pub UserId,
     /// A Library.
-    LibraryId,
+    pub(crate) LibraryId,
     /// A Library Item.
-    LibraryItemId,
+    pub(crate) LibraryItemId,
     /// An Edition, shared or manual.
-    EditionId,
+    pub(crate) EditionId,
     /// A Reading.
-    ReadingId,
+    pub(crate) ReadingId,
     /// A Tag.
-    TagId,
+    pub(crate) TagId,
 }

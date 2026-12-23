@@ -73,8 +73,8 @@ fn isbn10_to_13(s: &str) -> Option<String> {
     };
     let sum: u32 = b[..9]
         .iter()
-        .enumerate()
-        .map(|(i, d)| u32::from(d - b'0') * (10 - i as u32))
+        .zip((2..=10).rev())
+        .map(|(d, weight)| u32::from(d - b'0') * weight)
         .sum::<u32>()
         + check;
     if !sum.is_multiple_of(11) {

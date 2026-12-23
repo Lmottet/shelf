@@ -41,6 +41,15 @@ pub struct NewSession {
     pub expires_at: OffsetDateTime,
 }
 
+/// Written by hand: the token is a credential.
+impl std::fmt::Debug for NewSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewSession")
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
+}
+
 pub async fn create(state: &AppState, user_id: UserId, kind: Kind) -> Result<NewSession, ApiError> {
     let now = state.clock.now();
     let token = random_token();
@@ -62,7 +71,10 @@ pub async fn create(state: &AppState, user_id: UserId, kind: Kind) -> Result<New
 }
 
 /// Find the live Session for `token` and slide its idle window.
-pub async fn authenticate(state: &AppState, token: &str) -> Result<Option<AuthUser>, ApiError> {
+pub(crate) async fn authenticate(
+    state: &AppState,
+    token: &str,
+) -> Result<Option<AuthUser>, ApiError> {
     let now = state.clock.now();
     let row = sqlx::query!(
         r#"SELECT s.id, s.last_used_at, u.id AS user_id, u.role AS "role: Role"
@@ -92,7 +104,7 @@ pub async fn authenticate(state: &AppState, token: &str) -> Result<Option<AuthUs
 }
 
 /// Drop expired Sessions and Login attempts; called opportunistically at sign-in.
-pub async fn purge_expired(state: &AppState) -> Result<(), ApiError> {
+pub(crate) async fn purge_expired(state: &AppState) -> Result<(), ApiError> {
     let now = state.clock.now();
     sqlx::query!(
         "DELETE FROM sessions WHERE last_used_at <= $1 OR created_at <= $2",
@@ -123,7 +135,10 @@ fn signed_out(state: &AppState) -> Response {
         (status = 204, description = "Session revoked"),
     )
 )]
-pub async fn logout(user: AuthUser, State(state): State<AppState>) -> Result<Response, ApiError> {
+pub(crate) async fn logout(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Response, ApiError> {
     sqlx::query!("DELETE FROM sessions WHERE id = $1", user.session_id)
         .execute(&state.db)
         .await?;
@@ -131,7 +146,7 @@ pub async fn logout(user: AuthUser, State(state): State<AppState>) -> Result<Res
 }
 
 #[derive(Serialize, ToSchema)]
-pub struct SessionInfo {
+pub(crate) struct SessionInfo {
     id: Uuid,
     /// `web` (cookie) or `mobile` (bearer token).
     kind: String,
@@ -154,7 +169,7 @@ pub struct SessionInfo {
         (status = 200, description = "The signed-in User's live Sessions", body = Vec<SessionInfo>),
     )
 )]
-pub async fn list_sessions(
+pub(crate) async fn list_sessions(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<SessionInfo>>, ApiError> {
@@ -196,7 +211,7 @@ pub async fn list_sessions(
         (status = 404, description = "No such Session for this User", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn revoke_session(
+pub(crate) async fn revoke_session(
     user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -228,7 +243,7 @@ pub async fn revoke_session(
         (status = 204, description = "All Sessions revoked"),
     )
 )]
-pub async fn logout_all(
+pub(crate) async fn logout_all(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Response, ApiError> {
@@ -236,4 +251,18 @@ pub async fn logout_all(
         .execute(&state.db)
         .await?;
     Ok(signed_out(&state))
+}
+
+#[cfg(test)]
+mod debug_tests {
+    use super::*;
+
+    #[test]
+    fn debug_output_holds_no_token() {
+        let session = NewSession {
+            token: "raw-token".into(),
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+        };
+        assert!(!format!("{session:?}").contains("raw-token"));
+    }
 }

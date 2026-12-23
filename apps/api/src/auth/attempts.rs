@@ -12,10 +12,10 @@ use uuid::Uuid;
 use super::{hash_token, random_token};
 
 /// How long a Login attempt waits for Google to send the browser back.
-pub const TTL: Duration = Duration::minutes(10);
+pub(crate) const TTL: Duration = Duration::minutes(10);
 
 /// A Login attempt's secrets, as the callback checks them.
-pub struct Attempt {
+pub(crate) struct Attempt {
     pub state: String,
     pub nonce: String,
     pub pkce_verifier: String,
@@ -23,7 +23,7 @@ pub struct Attempt {
 }
 
 /// A Login attempt just begun.
-pub struct Begun {
+pub(crate) struct Begun {
     /// For the browser's login cookie.
     pub cookie_token: String,
     pub state: String,
@@ -33,7 +33,7 @@ pub struct Begun {
 }
 
 /// Begin a Login attempt that returns to `redirect_path`.
-pub async fn begin(
+pub(crate) async fn begin(
     db: &PgPool,
     redirect_path: &str,
     now: OffsetDateTime,
@@ -66,7 +66,7 @@ pub async fn begin(
 
 /// Consume the live Login attempt behind `cookie_token`: single use, even
 /// when the sign-in then fails.
-pub async fn take(
+pub(crate) async fn take(
     db: &PgPool,
     cookie_token: &str,
     now: OffsetDateTime,
@@ -88,7 +88,7 @@ pub async fn take(
 }
 
 /// Forget the Login attempts nobody came back for.
-pub async fn purge_expired(db: &PgPool, now: OffsetDateTime) -> Result<(), sqlx::Error> {
+pub(crate) async fn purge_expired(db: &PgPool, now: OffsetDateTime) -> Result<(), sqlx::Error> {
     sqlx::query!("DELETE FROM login_attempts WHERE expires_at <= $1", now)
         .execute(db)
         .await?;

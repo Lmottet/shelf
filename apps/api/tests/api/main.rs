@@ -1,5 +1,10 @@
 //! Every integration test, in one binary: the harness compiles and links once,
 //! and a helper nobody uses shows up as a warning.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test fails by panicking, helpers included"
+)]
 
 mod support;
 

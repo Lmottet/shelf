@@ -11,7 +11,7 @@ use sqlx::PgPool;
 
 /// The version of the migration named `name`: its file name without the
 /// version and extension, e.g. `"library_items_owner"`.
-pub fn version_of(name: &str) -> i64 {
+pub(crate) fn version_of(name: &str) -> i64 {
     // sqlx keeps the name with its underscores turned into spaces.
     let description = name.replace('_', " ");
     let found: Vec<i64> = MIGRATOR
@@ -26,7 +26,7 @@ pub fn version_of(name: &str) -> i64 {
 }
 
 /// Apply every migration older than the one named `name`.
-pub async fn before(pool: &PgPool, name: &str) {
+pub(crate) async fn before(pool: &PgPool, name: &str) {
     let target = version_of(name);
     let previous = MIGRATOR
         .iter()
@@ -38,6 +38,6 @@ pub async fn before(pool: &PgPool, name: &str) {
 }
 
 /// Apply every remaining migration.
-pub async fn rest(pool: &PgPool) {
+pub(crate) async fn rest(pool: &PgPool) {
     MIGRATOR.run(pool).await.unwrap();
 }

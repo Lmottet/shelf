@@ -4,11 +4,11 @@
 //! `AuthUser`, `AdminUser` or the explicit `Public` marker to say what they
 //! rely on; one that asks for more than its route's policy checked is refused.
 
-pub mod attempts;
-pub mod google;
-pub mod routes;
+pub(crate) mod attempts;
+pub(crate) mod google;
+pub(crate) mod routes;
 pub mod sessions;
-pub mod signin;
+pub(crate) mod signin;
 
 use std::convert::Infallible;
 
@@ -24,8 +24,8 @@ use uuid::Uuid;
 
 use crate::{error::ApiError, ids::UserId, state::AppState};
 
-pub const SESSION_COOKIE: &str = "shelf_session";
-pub const LOGIN_COOKIE: &str = "shelf_login";
+pub(crate) const SESSION_COOKIE: &str = "shelf_session";
+pub(crate) const LOGIN_COOKIE: &str = "shelf_login";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
@@ -44,6 +44,10 @@ pub struct Public;
 impl<S: Send + Sync> FromRequestParts<S> for Public {
     type Rejection = Infallible;
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait asks for a future"
+    )]
     async fn from_request_parts(_: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
         Ok(Public)
     }
@@ -71,6 +75,10 @@ pub(crate) async fn authenticate(
 impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
     type Rejection = ApiError;
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait asks for a future"
+    )]
     async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
         let user = parts.extensions.get::<AuthUser>().cloned();
         user.ok_or_else(|| {
@@ -122,6 +130,10 @@ pub(crate) fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
 }
 
 /// 32 bytes from the OS CSPRNG, base64url.
+#[allow(
+    clippy::expect_used,
+    reason = "no token can be made without the OS CSPRNG"
+)]
 pub(crate) fn random_token() -> String {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).expect("OS randomness is available");
@@ -145,8 +157,10 @@ pub(crate) fn set_cookie(
     } else {
         ""
     };
-    HeaderValue::from_str(&format!(
+    #[allow(clippy::expect_used, reason = "names, tokens and paths are ASCII")]
+    let cookie = HeaderValue::from_str(&format!(
         "{name}={value}; Path={path}; Max-Age={max_age_secs}; HttpOnly; SameSite=Lax{secure}"
     ))
-    .expect("cookie values are ASCII")
+    .expect("cookie values are ASCII");
+    cookie
 }

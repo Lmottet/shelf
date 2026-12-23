@@ -5,6 +5,8 @@
 //! join (`auth::signin`, `invitations::redeem`); this module decides *what*
 //! joining means.
 
+use std::fmt;
+
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
@@ -29,6 +31,15 @@ pub struct NewUser<'a> {
     pub google_sub: &'a str,
     pub google_name: Option<&'a str>,
     pub role: Role,
+}
+
+/// Written by hand: every field but the role is personal data.
+impl fmt::Debug for NewUser<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NewUser")
+            .field("role", &self.role)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Create a User and their private Library inside `tx`.
@@ -63,7 +74,7 @@ pub async fn create(
 }
 
 /// The User bound to a Google identity. Email plays no part: it can change.
-pub async fn by_google_sub(db: &PgPool, sub: &str) -> Result<Option<UserId>, sqlx::Error> {
+pub(crate) async fn by_google_sub(db: &PgPool, sub: &str) -> Result<Option<UserId>, sqlx::Error> {
     let id = sqlx::query_scalar!("SELECT id FROM users WHERE google_sub = $1", sub)
         .fetch_optional(db)
         .await?;
@@ -71,7 +82,7 @@ pub async fn by_google_sub(db: &PgPool, sub: &str) -> Result<Option<UserId>, sql
 }
 
 #[derive(Serialize, ToSchema)]
-pub struct Me {
+pub(crate) struct Me {
     id: Uuid,
     email: String,
     /// Chosen by the User; null until they pick one.
@@ -93,7 +104,10 @@ pub struct Me {
         (status = 200, description = "The signed-in User", body = Me),
     )
 )]
-pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me>, ApiError> {
+pub(crate) async fn me(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Me>, ApiError> {
     let row = sqlx::query!(
         r#"SELECT email::text AS "email!", display_name::text AS display_name, google_name
            FROM users WHERE id = $1"#,
@@ -112,7 +126,7 @@ pub async fn me(user: AuthUser, State(state): State<AppState>) -> Result<Json<Me
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct UpdateMe {
+pub(crate) struct UpdateMe {
     /// 1 to 40 characters, unique case-insensitively among Users.
     display_name: String,
 }
@@ -133,7 +147,7 @@ pub struct UpdateMe {
         (status = 422, description = "Empty, too long or containing control characters", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn update_me(
+pub(crate) async fn update_me(
     user: AuthUser,
     State(state): State<AppState>,
     Json(input): Json<UpdateMe>,
@@ -159,4 +173,23 @@ pub async fn update_me(
         "this display name is taken",
     ))?;
     me(user, State(state)).await
+}
+
+#[cfg(test)]
+mod debug_tests {
+    use super::*;
+
+    #[test]
+    fn debug_output_holds_no_personal_data() {
+        let new = NewUser {
+            email: "ada@example.com",
+            google_sub: "sub-12345",
+            google_name: Some("Ada Lovelace"),
+            role: Role::Member,
+        };
+        let printed = format!("{new:?}");
+        for secret in ["ada@", "sub-12345", "Ada"] {
+            assert!(!printed.contains(secret), "{printed}");
+        }
+    }
 }

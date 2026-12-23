@@ -70,11 +70,17 @@ impl Refusal {
 }
 
 /// What we trust after verification.
-#[derive(Debug)]
 pub struct Identity {
     pub sub: String,
     pub email: String,
     pub name: Option<String>,
+}
+
+/// Written by hand: every field is personal data.
+impl std::fmt::Debug for Identity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Identity").finish_non_exhaustive()
+    }
 }
 
 #[derive(Deserialize)]
@@ -95,7 +101,7 @@ struct Cache {
 }
 
 /// Google as our identity provider. Two adapters sit behind it: Google itself,
-/// and the tests' FakeGoogle, reached through the configured URLs.
+/// and the tests' `FakeGoogle`, reached through the configured URLs.
 pub struct GoogleSignIn {
     /// Redirects are disabled: an unexpected redirect from an identity
     /// provider is never followed.
@@ -121,11 +127,19 @@ impl std::fmt::Debug for GoogleSignIn {
 
 impl GoogleSignIn {
     pub fn new(config: &Config, clock: Clock) -> Self {
+        #[allow(
+            clippy::expect_used,
+            reason = "the builder fails only if TLS cannot start"
+        )]
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(std::time::Duration::from_secs(5))
             .build()
             .expect("static reqwest client configuration");
+        #[allow(
+            clippy::expect_used,
+            reason = "Config accepts only http(s) URLs with a host"
+        )]
         let redirect_uri = config
             .public_api_url
             .join("auth/google/callback")
@@ -146,6 +160,7 @@ impl GoogleSignIn {
     /// Where to send the browser to sign in, for this attempt's `state`,
     /// `nonce` and PKCE `challenge`.
     pub fn authorize_url(&self, state: &str, nonce: &str, challenge: &str) -> Url {
+        #[allow(clippy::expect_used, reason = "a constant URL always parses")]
         let mut url = Url::parse(AUTH_URL).expect("static URL");
         url.query_pairs_mut()
             .append_pair("client_id", &self.client_id)
@@ -185,7 +200,7 @@ impl GoogleSignIn {
         let mut cache = self.keys.lock().await;
         let now = self.clock.now();
         let age = cache.fetched.map(|at| now - at);
-        let mut jwk = find(&cache.set, kid);
+        let mut jwk = find(cache.set.as_ref(), kid);
         let due = match &jwk {
             Some(_) => age.is_none_or(|a| a >= JWKS_MAX_AGE),
             None => age.is_none_or(|a| a >= JWKS_MIN_REFETCH),
@@ -195,7 +210,7 @@ impl GoogleSignIn {
                 Ok(set) => {
                     cache.set = Some(set);
                     cache.fetched = Some(now);
-                    jwk = find(&cache.set, kid);
+                    jwk = find(cache.set.as_ref(), kid);
                 }
                 // A key we already trust stays good while Google is down.
                 Err(e) if jwk.is_none() => return Err(e),
@@ -243,12 +258,14 @@ impl GoogleSignIn {
         validation.validate_exp = false; // checked below against the app Clock
         let claims = jsonwebtoken::decode::<Claims>(token, &key, &validation)
             .map_err(|e| {
-                use jsonwebtoken::errors::ErrorKind::*;
+                use jsonwebtoken::errors::ErrorKind;
                 match e.kind() {
-                    InvalidAudience | InvalidIssuer | MissingRequiredClaim(_) => {
-                        Refusal::WrongIssuerOrAudience
-                    }
-                    InvalidSignature | InvalidRsaKey(_) | InvalidAlgorithm => Refusal::BadSignature,
+                    ErrorKind::InvalidAudience
+                    | ErrorKind::InvalidIssuer
+                    | ErrorKind::MissingRequiredClaim(_) => Refusal::WrongIssuerOrAudience,
+                    ErrorKind::InvalidSignature
+                    | ErrorKind::InvalidRsaKey(_)
+                    | ErrorKind::InvalidAlgorithm => Refusal::BadSignature,
                     _ => Refusal::MalformedToken,
                 }
             })?
@@ -312,8 +329,8 @@ impl GoogleSignIn {
     }
 }
 
-fn find(set: &Option<JwkSet>, kid: &str) -> Option<jsonwebtoken::jwk::Jwk> {
-    set.as_ref()?.find(kid).cloned()
+fn find(set: Option<&JwkSet>, kid: &str) -> Option<jsonwebtoken::jwk::Jwk> {
+    set?.find(kid).cloned()
 }
 
 #[derive(Deserialize)]

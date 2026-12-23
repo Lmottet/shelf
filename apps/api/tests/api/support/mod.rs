@@ -13,34 +13,34 @@ use tower::ServiceExt;
 
 mod app;
 mod auth;
-pub mod contract;
+pub(crate) mod contract;
 mod google;
 mod library;
-pub mod migrations;
-pub use app::{TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users};
-pub use auth::*;
-pub use google::{CLIENT_ID, FakeGoogle, IdToken};
-pub use library::{api, api_raw, shared_edition};
+pub(crate) mod migrations;
+pub(crate) use app::{TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users};
+pub(crate) use auth::*;
+pub(crate) use google::{CLIENT_ID, FakeGoogle, IdToken};
+pub(crate) use library::{api, api_raw, shared_edition};
 
 /// Router with no usable database, for DB-free routes like `/healthz`.
-pub fn app() -> Router {
+pub(crate) fn app() -> Router {
     build_router(unreachable_state())
 }
 
-pub async fn send(app: Router, req: Request<Body>) -> Response {
+pub(crate) async fn send(app: Router, req: Request<Body>) -> Response {
     app.oneshot(req).await.unwrap()
 }
 
-pub async fn get(app: Router, path: &str) -> Response {
+pub(crate) async fn get(app: Router, path: &str) -> Response {
     send(app, Request::get(path).body(Body::empty()).unwrap()).await
 }
 
-pub async fn json_body(res: Response) -> serde_json::Value {
+pub(crate) async fn json_body(res: Response) -> serde_json::Value {
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
     serde_json::from_slice(&bytes).unwrap()
 }
 
-pub async fn body_bytes(res: Response) -> Vec<u8> {
+pub(crate) async fn body_bytes(res: Response) -> Vec<u8> {
     res.into_body().collect().await.unwrap().to_bytes().to_vec()
 }
 
@@ -55,16 +55,16 @@ use std::{
 };
 
 /// How often the handler of `/no-policy` ran. It must stay at zero.
-pub static NO_POLICY_RUNS: AtomicUsize = AtomicUsize::new(0);
+pub(crate) static NO_POLICY_RUNS: AtomicUsize = AtomicUsize::new(0);
 
 /// A router wrapped in the production middleware, with extra misbehaving
 /// routes so limits and panic handling can be observed over HTTP.
-pub fn app_with_test_routes(limits: Limits) -> Router {
+pub(crate) fn app_with_test_routes(limits: Limits) -> Router {
     test_routes_on(unreachable_state(), limits)
 }
 
-pub fn test_routes_on(state: shelf_api::state::AppState, limits: Limits) -> Router {
-    let (routes, _, policies) = Routes::new(Default::default())
+pub(crate) fn test_routes_on(state: shelf_api::state::AppState, limits: Limits) -> Router {
+    let (routes, _, policies) = Routes::new(utoipa::openapi::OpenApi::default())
         .undocumented(
             Policy::PUBLIC,
             Method::GET,

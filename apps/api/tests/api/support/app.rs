@@ -13,9 +13,9 @@ use wiremock::MockServer;
 
 use super::bearer_for;
 
-pub const TEST_SHA: &str = "abc123def456";
+pub(crate) const TEST_SHA: &str = "abc123def456";
 
-pub struct TestApp {
+pub(crate) struct TestApp {
     pub router: Router,
     pub state: AppState,
     pub db: PgPool,
@@ -27,19 +27,19 @@ pub struct TestApp {
 
 impl TestApp {
     /// `pool` comes from `#[sqlx::test]`: a fresh, migrated database.
-    pub async fn new(pool: PgPool) -> Self {
+    pub(crate) async fn new(pool: PgPool) -> Self {
         // Generous limiter so flows with many sign-ins are not throttled.
         Self::with_env(pool, &[]).await
     }
 
     /// [`Self::new`] with some environment variables set differently.
-    pub async fn with_env(pool: PgPool, env: &[(&str, &str)]) -> Self {
+    pub(crate) async fn with_env(pool: PgPool, env: &[(&str, &str)]) -> Self {
         let generous = RateLimiter::new(1000, Duration::from_millis(1));
         Self::build(pool, generous, env).await
     }
 
     /// Production rate limits.
-    pub async fn strict(pool: PgPool) -> Self {
+    pub(crate) async fn strict(pool: PgPool) -> Self {
         Self::build(pool, RateLimiter::auth_default(), &[]).await
     }
 
@@ -64,7 +64,7 @@ impl TestApp {
 }
 
 /// A valid `Config` whose external base URLs all live under `base`.
-pub fn test_config(base: &str) -> Config {
+pub(super) fn test_config(base: &str) -> Config {
     test_config_with(base, &[])
 }
 
@@ -97,7 +97,7 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
 }
 
 /// State with a pool pointing at nothing, for tests that must not need Postgres.
-pub fn unreachable_state() -> AppState {
+pub(crate) fn unreachable_state() -> AppState {
     AppState::new(
         Arc::new(test_config("http://127.0.0.1:1")),
         unreachable_pool(),
@@ -106,13 +106,13 @@ pub fn unreachable_state() -> AppState {
 }
 
 /// A pool pointing at nothing. For tests that must not need Postgres.
-pub fn unreachable_pool() -> PgPool {
+pub(crate) fn unreachable_pool() -> PgPool {
     db::connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none").expect("valid url")
 }
 
 impl TestApp {
     /// Replace the per-User lookup limiter (burst, then one token per `refill`).
-    pub fn with_lookup_limit(mut self, burst: u32, refill: Duration) -> Self {
+    pub(crate) fn with_lookup_limit(mut self, burst: u32, refill: Duration) -> Self {
         self.state.isbn_lookup = Arc::new(IsbnLookup::new(
             &self.config,
             self.db.clone(),
@@ -125,14 +125,14 @@ impl TestApp {
 
     /// Replace the overall lookup deadline (500 ms by default). A test that
     /// needs a scan to succeed in time under load gives it more room.
-    pub fn with_lookup_deadline(mut self, deadline: Duration) -> Self {
+    pub(crate) fn with_lookup_deadline(mut self, deadline: Duration) -> Self {
         self.config.isbn_lookup_deadline = deadline;
         self.rebuild_lookup()
     }
 
     /// Replace how long one provider call may take (4 s by default, so it
     /// usually loses to the 500 ms test lookup deadline).
-    pub fn with_provider_timeout(mut self, timeout: Duration) -> Self {
+    pub(crate) fn with_provider_timeout(mut self, timeout: Duration) -> Self {
         self.config.provider_timeout = timeout;
         self.rebuild_lookup()
     }
@@ -150,7 +150,7 @@ impl TestApp {
 }
 
 /// The usual cast: an Admin and two ordinary Users, each with a bearer Session.
-pub struct Users {
+pub(crate) struct Users {
     pub app: TestApp,
     pub pool: PgPool,
     pub admin: String,
@@ -158,7 +158,7 @@ pub struct Users {
     pub bob: String,
 }
 
-pub async fn users(pool: PgPool) -> Users {
+pub(crate) async fn users(pool: PgPool) -> Users {
     let app = TestApp::new(pool.clone()).await;
     let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
     let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;

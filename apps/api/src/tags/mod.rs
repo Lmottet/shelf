@@ -4,7 +4,7 @@
 //!
 //! Deleting a Tag detaches it everywhere through the `item_tags` cascade.
 
-pub mod suggestions;
+pub(crate) mod suggestions;
 
 use std::collections::HashMap;
 
@@ -27,7 +27,7 @@ const MAX_NAME_CHARS: usize = 50;
 
 /// A Tag on the global list, or applied to a Library Item.
 #[derive(Serialize, ToSchema)]
-pub struct Tag {
+pub(crate) struct Tag {
     id: Uuid,
     name: String,
     /// Clients blur spoiler Tags when other Users browse.
@@ -135,7 +135,7 @@ pub(super) async fn insert(
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct NewTag {
+pub(crate) struct NewTag {
     /// Unique ignoring case, up to 50 characters.
     name: String,
     is_spoiler: bool,
@@ -157,7 +157,7 @@ pub struct NewTag {
         (status = 422, description = "Invalid name or colour", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn create_tag(
+pub(crate) async fn create_tag(
     _admin: AdminUser,
     State(state): State<AppState>,
     Json(input): Json<NewTag>,
@@ -187,7 +187,7 @@ pub async fn create_tag(
         (status = 200, description = "The global Tag list", body = Vec<Tag>),
     )
 )]
-pub async fn list_tags(
+pub(crate) async fn list_tags(
     _user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Tag>>, ApiError> {
@@ -200,7 +200,7 @@ pub async fn list_tags(
 /// A change to a Tag; absent fields stay.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct UpdateTag {
+pub(crate) struct UpdateTag {
     name: Option<String>,
     is_spoiler: Option<bool>,
     color: Option<String>,
@@ -222,7 +222,7 @@ pub struct UpdateTag {
         (status = 422, description = "Invalid name or colour", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn update_tag(
+pub(crate) async fn update_tag(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<TagId>,
@@ -266,7 +266,7 @@ pub async fn update_tag(
         (status = 404, description = "No such Tag", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn delete_tag(
+pub(crate) async fn delete_tag(
     _admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<TagId>,
@@ -296,7 +296,7 @@ pub async fn delete_tag(
         (status = 404, description = "No such item in your Library, or no such Tag", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn apply_tag(
+pub(crate) async fn apply_tag(
     user: AuthUser,
     State(state): State<AppState>,
     Path((item, tag)): Path<(LibraryItemId, TagId)>,
@@ -338,7 +338,7 @@ pub async fn apply_tag(
         (status = 404, description = "No such item in your Library, or the Tag is not on it", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn detach_tag(
+pub(crate) async fn detach_tag(
     user: AuthUser,
     State(state): State<AppState>,
     Path((item, tag)): Path<(LibraryItemId, TagId)>,

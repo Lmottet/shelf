@@ -14,7 +14,7 @@ use crate::{
 };
 
 #[derive(Debug)]
-pub struct GoogleBooks {
+pub(super) struct GoogleBooks {
     base: Url,
     key: SecretString,
     http: Outbound,
@@ -61,7 +61,7 @@ struct ImageLinks {
 }
 
 impl GoogleBooks {
-    pub fn new(config: &Config) -> Self {
+    pub(super) fn new(config: &Config) -> Self {
         let base = config.google_books_base_url.clone();
         Self {
             http: Outbound::new(
@@ -77,7 +77,7 @@ impl GoogleBooks {
 
     /// A hit carries how long Google lets it be held (zero when the response
     /// had no usable `Cache-Control: max-age`).
-    pub async fn find(&self, isbn13: &str) -> Answer<(Candidate, Duration)> {
+    pub(super) async fn find(&self, isbn13: &str) -> Answer<(Candidate, Duration)> {
         let Ok(mut url) = self.base.join("volumes") else {
             return Answer::Unavailable;
         };

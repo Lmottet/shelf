@@ -57,6 +57,10 @@ fn init_tracing(format: LogFormat) {
 async fn shutdown_signal() {
     #[cfg(unix)]
     {
+        #[allow(
+            clippy::expect_used,
+            reason = "without a handler there is no clean shutdown"
+        )]
         let mut term = signal::unix::signal(signal::unix::SignalKind::terminate())
             .expect("install SIGTERM handler");
         tokio::select! {
@@ -65,7 +69,13 @@ async fn shutdown_signal() {
         }
     }
     #[cfg(not(unix))]
-    signal::ctrl_c().await.expect("install Ctrl-C handler");
+    #[allow(
+        clippy::expect_used,
+        reason = "without a handler there is no clean shutdown"
+    )]
+    {
+        signal::ctrl_c().await.expect("install Ctrl-C handler");
+    }
 
     tracing::info!("shutdown signal received, draining");
     tokio::spawn(async {

@@ -41,8 +41,8 @@ fn return_path(requested: Option<&str>) -> &'static str {
         .unwrap_or("/")
 }
 
-fn query_pairs(raw: &Option<String>) -> Vec<(String, String)> {
-    url::form_urlencoded::parse(raw.as_deref().unwrap_or("").as_bytes())
+fn query_pairs(raw: Option<&str>) -> Vec<(String, String)> {
+    url::form_urlencoded::parse(raw.unwrap_or("").as_bytes())
         .into_owned()
         .collect()
 }
@@ -57,12 +57,12 @@ fn web_url(state: &AppState, path: &str) -> String {
 // ---- web: start -------------------------------------------------------------
 
 /// Begin a Google sign-in: create a single-use Login attempt and redirect.
-pub async fn google_start(
+pub(crate) async fn google_start(
     _: Public,
     State(state): State<AppState>,
     RawQuery(raw): RawQuery,
 ) -> Result<Response, ApiError> {
-    let requested = query_pairs(&raw)
+    let requested = query_pairs(raw.as_deref())
         .into_iter()
         .find(|(k, _)| k == "redirect")
         .map(|(_, v)| v);
@@ -90,14 +90,14 @@ pub async fn google_start(
 // ---- web: callback ----------------------------------------------------------
 
 /// Finish the Google sign-in and redirect back to the web app.
-pub async fn google_callback(
+pub(crate) async fn google_callback(
     _: Public,
     State(state): State<AppState>,
     headers: HeaderMap,
     RawQuery(raw): RawQuery,
 ) -> Result<Response, ApiError> {
     let started = Instant::now();
-    let outcome = callback_inner(&state, &headers, &raw).await;
+    let outcome = callback_inner(&state, &headers, raw.as_deref()).await;
     let clear_login = set_cookie(&state, LOGIN_COOKIE, "", "/auth/google", 0);
     let (location, session) = match outcome {
         Ok((path, session)) => (web_url(&state, &path), Some(session)),
@@ -130,7 +130,7 @@ pub async fn google_callback(
 async fn callback_inner(
     state: &AppState,
     headers: &HeaderMap,
-    raw: &Option<String>,
+    raw: Option<&str>,
 ) -> Result<(String, sessions::NewSession), SignInError> {
     let cookie_token = cookie_value(headers, LOGIN_COOKIE).unwrap_or_default();
     let attempt = attempts::take(&state.db, &cookie_token, state.clock.now()).await?;
@@ -146,9 +146,8 @@ async fn callback_inner(
     if !bool::from(got_state.as_bytes().ct_eq(attempt.state.as_bytes())) {
         return Err(SignInError::Refused(Refusal::StateMismatch));
     }
-    let code = match (param("error"), param("code")) {
-        (None, Some(code)) => code,
-        _ => return Err(SignInError::Refused(Refusal::BadRequest)),
+    let (None, Some(code)) = (param("error"), param("code")) else {
+        return Err(SignInError::Refused(Refusal::BadRequest));
     };
     let identity = state
         .google
@@ -161,7 +160,7 @@ async fn callback_inner(
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct MobileSignIn {
+pub(crate) struct MobileSignIn {
     /// The Google ID token, requested for the web client ID as audience.
     id_token: String,
     /// The nonce the app asked Google to embed; when sent, the token must carry exactly it.
@@ -169,7 +168,7 @@ pub struct MobileSignIn {
 }
 
 #[derive(Serialize, ToSchema)]
-pub struct MobileSession {
+pub(crate) struct MobileSession {
     /// Opaque bearer token; send it as `Authorization: Bearer`.
     token: String,
     /// Absolute expiry of the Session (idle expiry can come sooner).
@@ -193,7 +192,7 @@ pub struct MobileSession {
         (status = 502, description = "Google could not be reached; try again later", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn google_mobile(
+pub(crate) async fn google_mobile(
     _: Public,
     State(state): State<AppState>,
     body: Bytes,

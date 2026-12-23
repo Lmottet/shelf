@@ -60,7 +60,7 @@ async fn fallback() -> ApiError {
 }
 
 /// Request limits applied to every route.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub max_body_bytes: usize,
     pub timeout: Duration,

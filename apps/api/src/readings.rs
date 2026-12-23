@@ -28,14 +28,14 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
-pub enum Outcome {
+pub(crate) enum Outcome {
     Finished,
     Abandoned,
 }
 
 /// One pass through a Library Item.
 #[derive(Serialize, ToSchema)]
-pub struct Reading {
+pub(crate) struct Reading {
     id: Uuid,
     /// The Library Item this Reading belongs to.
     library_item_id: Uuid,
@@ -121,7 +121,7 @@ fn settle(
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct NewReading {
+pub(crate) struct NewReading {
     /// `YYYY-MM-DD`.
     #[schema(value_type = Option<String>, format = Date)]
     started_on: Option<Day>,
@@ -150,7 +150,7 @@ pub struct NewReading {
         (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn create_reading(
+pub(crate) async fn create_reading(
     user: AuthUser,
     State(state): State<AppState>,
     Path(item): Path<LibraryItemId>,
@@ -193,7 +193,7 @@ pub async fn create_reading(
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn list_readings(
+pub(crate) async fn list_readings(
     user: AuthUser,
     State(state): State<AppState>,
     Path(item): Path<LibraryItemId>,
@@ -216,7 +216,7 @@ pub async fn list_readings(
 /// its outcome.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct UpdateReading {
+pub(crate) struct UpdateReading {
     #[serde(default)]
     #[schema(value_type = Option<String>, format = Date)]
     started_on: Patch<Day>,
@@ -247,7 +247,7 @@ pub struct UpdateReading {
         (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn update_reading(
+pub(crate) async fn update_reading(
     user: AuthUser,
     State(state): State<AppState>,
     Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
@@ -310,7 +310,7 @@ pub async fn update_reading(
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub async fn remove_reading(
+pub(crate) async fn remove_reading(
     user: AuthUser,
     State(state): State<AppState>,
     Path((item, reading)): Path<(LibraryItemId, ReadingId)>,

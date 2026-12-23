@@ -22,12 +22,12 @@ const PRIVATE_KEY_PEM: &str = include_str!("test_rsa_key.pem");
 const PUBLIC_MODULUS: &str = include_str!("test_rsa_n.txt");
 const KID: &str = "test-key-1";
 
-pub const CLIENT_ID: &str = "test-client-id";
+pub(crate) const CLIENT_ID: &str = "test-client-id";
 
 /// Builder for the claims of a test ID token. Defaults are a valid, verified
 /// token for the web client.
 #[derive(Clone)]
-pub struct IdToken {
+pub(crate) struct IdToken {
     pub sub: String,
     pub email: String,
     pub email_verified: Value,
@@ -39,7 +39,7 @@ pub struct IdToken {
 }
 
 impl IdToken {
-    pub fn new(sub: &str, email: &str) -> Self {
+    pub(crate) fn new(sub: &str, email: &str) -> Self {
         Self {
             sub: sub.into(),
             email: email.into(),
@@ -50,28 +50,28 @@ impl IdToken {
             nonce: None,
         }
     }
-    pub fn aud(mut self, aud: &str) -> Self {
+    pub(crate) fn aud(mut self, aud: &str) -> Self {
         self.aud = aud.into();
         self
     }
-    pub fn iss(mut self, iss: &str) -> Self {
+    pub(crate) fn iss(mut self, iss: &str) -> Self {
         self.iss = iss.into();
         self
     }
-    pub fn expired(mut self) -> Self {
+    pub(crate) fn expired(mut self) -> Self {
         self.exp_in = -3600;
         self
     }
-    pub fn unverified(mut self) -> Self {
+    pub(crate) fn unverified(mut self) -> Self {
         self.email_verified = json!(false);
         self
     }
-    pub fn nonce(mut self, nonce: &str) -> Self {
+    pub(crate) fn nonce(mut self, nonce: &str) -> Self {
         self.nonce = Some(nonce.into());
         self
     }
 
-    pub fn sign(&self) -> String {
+    pub(crate) fn sign(&self) -> String {
         let now = time::OffsetDateTime::now_utc().unix_timestamp();
         let mut claims = json!({
             "sub": self.sub,
@@ -93,7 +93,7 @@ impl IdToken {
     }
 
     /// Signed, then with the signature mangled so it no longer verifies.
-    pub fn sign_badly(&self) -> String {
+    pub(crate) fn sign_badly(&self) -> String {
         let good = self.sign();
         let (head, sig) = good.rsplit_once('.').unwrap();
         let mut sig: Vec<u8> = sig.bytes().collect();
@@ -107,7 +107,7 @@ impl IdToken {
 /// Maps an authorization code to the PKCE challenge it was issued for and the
 /// ID token the token endpoint will return.
 #[derive(Clone, Default)]
-pub struct FakeGoogle {
+pub(crate) struct FakeGoogle {
     codes: Arc<Mutex<HashMap<String, (String, String)>>>,
     /// The only `redirect_uri` the token endpoint accepts, as registered at Google.
     redirect_uri: String,
@@ -115,7 +115,7 @@ pub struct FakeGoogle {
 
 impl FakeGoogle {
     /// Serve the JWKS and the token endpoint on `app`'s mock server.
-    pub async fn mount(app: &TestApp) -> Self {
+    pub(crate) async fn mount(app: &TestApp) -> Self {
         let mock = &app.mock;
         let redirect_uri = app
             .config
@@ -143,7 +143,7 @@ impl FakeGoogle {
     }
 
     /// The user "approves" at Google: returns the `code` it redirects back with.
-    pub fn authorize(&self, code_challenge: &str, id_token: String) -> String {
+    pub(crate) fn authorize(&self, code_challenge: &str, id_token: String) -> String {
         let mut codes = self.codes.lock().unwrap();
         let code = format!("code-{}", codes.len() + 1);
         codes.insert(code.clone(), (code_challenge.to_string(), id_token));
