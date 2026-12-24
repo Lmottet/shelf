@@ -322,8 +322,8 @@ async fn a_reading_without_a_start_date_has_no_lower_bound(pool: PgPool) {
         .await;
 }
 
-/// The ticket checks an edited `on`: a date the Reading's new dates left
-/// outside stays, and does not stop an edit of the position.
+/// A date the Reading's new dates left outside stays, but the next edit of the
+/// entry is checked against the new bounds, even one that sends no date.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn changing_a_readings_dates_leaves_its_entries(pool: PgPool) {
     let book = book(pool, "physical", PAGES).await;
@@ -343,16 +343,36 @@ async fn changing_a_readings_dates_leaves_its_entries(pool: PgPool) {
     assert_eq!(book.list().await, json!([entry]));
 
     let path = book.entry_path(&entry);
-    let (status, edited) = book
-        .call("PATCH", &path, Some(json!({ "position": 11 })))
-        .await;
-    assert_eq!(status, 200, "{edited}");
-    assert_eq!(edited["on"], "2026-01-06");
     refused_date(
-        book.call("PATCH", &path, Some(json!({ "on": "2026-01-07" })))
+        book.call("PATCH", &path, Some(json!({ "position": 11 })))
             .await,
         "on must be 2026-01-08 or later",
     );
+    assert_eq!(book.list().await, json!([entry]));
+    let (status, edited) = book
+        .call(
+            "PATCH",
+            &path,
+            Some(json!({ "position": 11, "on": "2026-01-08" })),
+        )
+        .await;
+    assert_eq!(status, 200, "{edited}");
+
+    book.finish("2026-01-09").await;
+    let (status, body) = book
+        .call(
+            "PATCH",
+            &reading,
+            Some(json!({ "started_on": "2026-01-05", "finished_on": "2026-01-07" })),
+        )
+        .await;
+    assert_eq!(status, 200, "{body}");
+    refused_date(
+        book.call("PATCH", &path, Some(json!({ "position": 12 })))
+            .await,
+        "on must be 2026-01-07 or earlier",
+    );
+    assert_eq!(book.list().await, json!([edited]));
 }
 
 // ---- Closed Readings, edits and deletes ---------------------------------------
@@ -533,6 +553,21 @@ async fn a_length_corrected_below_an_entry_caps_the_percentage(pool: PgPool) {
         (&list[0]["position"], &list[0]["percent"]),
         (&json!(200), &json!(100))
     );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edit_of_the_date_keeps_a_position_past_a_corrected_length(pool: PgPool) {
+    let book = shared_book(pool).await;
+    let entry = book.added(json!({ "position": 200 })).await;
+
+    correct(&book, json!({ "page_count": 100 })).await;
+
+    let path = book.entry_path(&entry);
+    let (status, edited) = book
+        .call("PATCH", &path, Some(json!({ "on": "2026-01-06" })))
+        .await;
+    assert_eq!(status, 200, "{edited}");
+    assert_eq!(edited["position"], 200);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

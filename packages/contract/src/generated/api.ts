@@ -4496,9 +4496,10 @@ export const getUpdateProgressEntryUrl = (id: string,
 
 /**
  * Allowed on any Reading, finished ones included. The entry keeps its unit,
- * whatever the Edition's Format is now. A field sent is checked against the
- * Edition and the Reading as they are now: a new date is also not after the
- * Reading's finish date.
+ * whatever the Edition's Format is now. The entry's date, sent or kept, is
+ * checked against the Reading as it is now: not before its start, not after
+ * its finish date nor today. A position is checked against the Edition's
+ * Length only when sent, so one past a Length since corrected stays as logged.
  * @summary Edit one of your Progress entries.
  */
 export const updateProgressEntry = async (id: string,

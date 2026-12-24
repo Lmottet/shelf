@@ -10,7 +10,7 @@
  */
 export interface UpdateProgressEntry {
   /**
-     * `YYYY-MM-DD`.
+     * `YYYY-MM-DD`; when left out, the entry's date stays and is still checked.
      * @nullable
      */
   on?: string | null;

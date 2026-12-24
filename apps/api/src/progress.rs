@@ -422,7 +422,7 @@ pub(crate) struct UpdateProgressEntry {
     #[serde(default)]
     #[schema(value_type = Option<i32>)]
     position: Patch<i64>,
-    /// `YYYY-MM-DD`.
+    /// `YYYY-MM-DD`; when left out, the entry's date stays and is still checked.
     #[serde(default)]
     #[schema(value_type = Option<String>, format = Date)]
     on: Patch<Day>,
@@ -431,9 +431,10 @@ pub(crate) struct UpdateProgressEntry {
 /// Edit one of your Progress entries.
 ///
 /// Allowed on any Reading, finished ones included. The entry keeps its unit,
-/// whatever the Edition's Format is now. A field sent is checked against the
-/// Edition and the Reading as they are now: a new date is also not after the
-/// Reading's finish date.
+/// whatever the Edition's Format is now. The entry's date, sent or kept, is
+/// checked against the Reading as it is now: not before its start, not after
+/// its finish date nor today. A position is checked against the Edition's
+/// Length only when sent, so one past a Length since corrected stays as logged.
 #[utoipa::path(
     patch,
     operation_id = "update_progress_entry",
@@ -448,7 +449,7 @@ pub(crate) struct UpdateProgressEntry {
     responses(
         (status = 200, description = "The updated entry", body = ProgressEntry),
         (status = 404, description = "No such entry of a Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A position out of bounds (`progress_out_of_bounds`), a date out of range (`entry_date_out_of_range`), or a bad field", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A position out of bounds (`progress_out_of_bounds`), a date, sent or kept, out of range (`entry_date_out_of_range`), or a bad field", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update(
@@ -462,8 +463,9 @@ pub(crate) async fn update(
     let mut tx = state.db.begin().await?;
     let target = lock_own_reading(&mut tx, user.id, item, reading).await?;
     // Every entry write holds the Reading's lock, so this one stays put.
-    let unit = sqlx::query_scalar!(
-        r#"SELECT unit AS "unit: ProgressUnit" FROM progress_entries
+    let kept = sqlx::query!(
+        r#"SELECT unit AS "unit: ProgressUnit", logged_on AS "logged_on: Day"
+           FROM progress_entries
            WHERE id = $1 AND reading_id = $2"#,
         entry.get(),
         reading.get()
@@ -471,21 +473,23 @@ pub(crate) async fn update(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let position = position.map(|p| target.position(unit, p)).transpose()?;
+    let position = position
+        .map(|p| target.position(kept.unit, p))
+        .transpose()?;
     let today = state.clock.today_in_paris();
-    let on = on.map(|d| target.date(d.0, today)).transpose()?;
+    let on = target.date(on.unwrap_or(kept.logged_on).0, today)?;
     let row = sqlx::query_as!(
         EntryRow,
         r#"UPDATE progress_entries
            SET position = COALESCE($2, position),
-               logged_on = COALESCE($3, logged_on),
+               logged_on = $3,
                updated_at = $4
            WHERE id = $1
            RETURNING id, unit AS "unit: ProgressUnit", position,
                      logged_on AS "logged_on: Day", created_at"#,
         entry.get(),
         position,
-        on as Option<Day>,
+        on as Day,
         state.clock.now(),
     )
     .fetch_one(&mut *tx)

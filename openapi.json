@@ -6598,7 +6598,7 @@
           "progress"
         ],
         "summary": "Edit one of your Progress entries.",
-        "description": "Allowed on any Reading, finished ones included. The entry keeps its unit,\nwhatever the Edition's Format is now. A field sent is checked against the\nEdition and the Reading as they are now: a new date is also not after the\nReading's finish date.",
+        "description": "Allowed on any Reading, finished ones included. The entry keeps its unit,\nwhatever the Edition's Format is now. The entry's date, sent or kept, is\nchecked against the Reading as it is now: not before its start, not after\nits finish date nor today. A position is checked against the Edition's\nLength only when sent, so one past a Length since corrected stays as logged.",
         "operationId": "update_progress_entry",
         "parameters": [
           {
@@ -6714,7 +6714,7 @@
             }
           },
           "422": {
-            "description": "A position out of bounds (`progress_out_of_bounds`), a date out of range (`entry_date_out_of_range`), or a bad field",
+            "description": "A position out of bounds (`progress_out_of_bounds`), a date, sent or kept, out of range (`entry_date_out_of_range`), or a bad field",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11742,7 +11742,7 @@
               "null"
             ],
             "format": "date",
-            "description": "`YYYY-MM-DD`."
+            "description": "`YYYY-MM-DD`; when left out, the entry's date stays and is still checked."
           },
           "position": {
             "type": [
