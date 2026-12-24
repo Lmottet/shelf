@@ -145,6 +145,7 @@ pub struct Candidate {
     pub(crate) publication_year: Option<Year>,
     pub(crate) language: Option<Language>,
     pub(crate) format: Format,
+    pub(crate) page_count: Option<PageCount>,
 }
 
 /// Save a provider's answer as the shared Edition of `isbn`, and return
@@ -164,8 +165,8 @@ pub(crate) async fn insert_shared(
     let inserted = sqlx::query!(
         r#"INSERT INTO editions
              (id, title, cover_url, publication_year, language, format,
-              isbn13, source, fetched_at, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+              isbn13, source, fetched_at, created_at, page_count)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10)
            ON CONFLICT (isbn13) DO NOTHING"#,
         id.get(),
         &c.title as &Title,
@@ -176,6 +177,7 @@ pub(crate) async fn insert_shared(
         isbn as &Isbn13,
         c.source as Source,
         now,
+        c.page_count.map(|v| v.0),
     )
     .execute(&mut *tx)
     .await?;
@@ -374,6 +376,19 @@ impl Year {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LengthValue<const MAX: i32>(i32);
 
+impl<const MAX: i32> LengthValue<MAX> {
+    fn new(n: i64) -> Option<Self> {
+        let n = i32::try_from(n).ok()?;
+        (1..=MAX).contains(&n).then_some(Self(n))
+    }
+
+    /// What a provider answered: anything but a whole number in range is
+    /// dropped.
+    pub(crate) fn provided(raw: &serde_json::Value) -> Option<Self> {
+        raw.as_i64().and_then(Self::new)
+    }
+}
+
 impl<'de, const MAX: i32> Deserialize<'de> for LengthValue<MAX> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         struct Whole<const MAX: i32>;
@@ -386,11 +401,7 @@ impl<'de, const MAX: i32> Deserialize<'de> for LengthValue<MAX> {
             }
 
             fn visit_i64<E: de::Error>(self, n: i64) -> Result<Self::Value, E> {
-                i32::try_from(n)
-                    .ok()
-                    .filter(|n| (1..=MAX).contains(n))
-                    .map(LengthValue)
-                    .ok_or_else(|| E::invalid_value(Unexpected::Signed(n), &self))
+                LengthValue::new(n).ok_or_else(|| E::invalid_value(Unexpected::Signed(n), &self))
             }
 
             fn visit_u64<E: de::Error>(self, n: u64) -> Result<Self::Value, E> {
@@ -406,7 +417,7 @@ impl<'de, const MAX: i32> Deserialize<'de> for LengthValue<MAX> {
 }
 
 /// As the table's CHECKs have them.
-type PageCount = LengthValue<100_000>;
+pub(crate) type PageCount = LengthValue<100_000>;
 type ChapterCount = LengthValue<10_000>;
 type DurationMinutes = LengthValue<100_000>;
 

@@ -21,6 +21,7 @@ async fn a_hit_is_saved_as_a_shared_edition_and_reused(pool: PgPool) {
         "https://covers.openlibrary.org/b/id/15152634-L.jpg"
     );
     assert_eq!(ed["format"], "physical");
+    assert_eq!(ed["page_count"], 96);
     assert_eq!(ed["isbn13"], FOX);
     assert_eq!(ed["is_manual"], false);
     assert!(ed["fetched_at"].is_string());
@@ -37,6 +38,45 @@ async fn a_hit_is_saved_as_a_shared_edition_and_reused(pool: PgPool) {
     let (status, got) = api(&w.app, "GET", &path, Some(&w.bob), None).await;
     assert_eq!(status, 200);
     assert_eq!(got["source"], "open_library");
+}
+
+/// Captured from openlibrary.org on 2026-12-24, whole: `pagination` is "96"
+/// and there is no `number_of_pages`.
+const PAGINATION_ONLY_FIXTURE: &str =
+    include_str!("../fixtures/open_library/edition_fantastic_mr_fox_pagination_only.json");
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn free_text_pagination_is_not_a_page_count(pool: PgPool) {
+    let w = users(pool).await;
+    let isbn = "9780241677377";
+    Mock::given(method("GET"))
+        .and(path(format!("/openlibrary/isbn/{isbn}.json")))
+        .respond_with(json_response(PAGINATION_ONLY_FIXTURE))
+        .mount(&w.app.mock)
+        .await;
+
+    let (status, body) = lookup(&w.app, Some(&w.ann), isbn).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "found", "{body}");
+    assert_eq!(body["edition"]["page_count"], Value::Null);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_unusable_open_library_page_count_is_dropped(pool: PgPool) {
+    let w = users(pool).await;
+    for (isbn, (given, kept)) in OTHER_ISBNS.into_iter().zip(page_counts()) {
+        let mut doc: Value = serde_json::from_str(EDITION_FIXTURE).unwrap();
+        doc["number_of_pages"] = given.clone();
+        Mock::given(method("GET"))
+            .and(path(format!("/openlibrary/isbn/{isbn}.json")))
+            .respond_with(json_response(&doc.to_string()))
+            .mount(&w.app.mock)
+            .await;
+
+        let (_, body) = lookup(&w.app, Some(&w.ann), isbn).await;
+        assert_eq!(body["status"], "found", "{given}: {body}");
+        assert_eq!(body["edition"]["page_count"], kept, "{given}");
+    }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

@@ -25,6 +25,7 @@ async fn a_google_hit_is_shown_as_a_candidate_and_not_saved(pool: PgPool) {
     assert_eq!(c["publication_year"], 2007);
     assert_eq!(c["language"], "eng");
     assert_eq!(c["format"], "physical");
+    assert_eq!(c.get("page_count"), None, "{c}");
     assert!(
         c["cover_url"]
             .as_str()
@@ -172,6 +173,7 @@ async fn confirming_saves_the_cached_candidate_as_a_shared_google_edition(pool: 
     assert_eq!(ed["source"], "google");
     assert_eq!(ed["isbn13"], FOX);
     assert_eq!(ed["title"], "Fantastic Mr Fox");
+    assert_eq!(ed["page_count"], 96);
     assert_eq!(ed["is_manual"], false);
     assert!(ed["fetched_at"].is_string());
     assert!(
@@ -284,6 +286,8 @@ async fn an_existing_shared_edition_wins_over_a_confirm(pool: PgPool) {
     assert_eq!(status, 200, "{ed}");
     assert_eq!(ed["id"], id.to_string());
     assert_eq!(ed["title"], "Corrected Title");
+    // It had no page count, and the candidate's does not fill it.
+    assert_eq!(ed["page_count"], Value::Null);
     assert_eq!(ed["admin_locked"], true);
     assert_eq!(edition_count(&pool).await, 1);
 }
@@ -416,4 +420,25 @@ async fn a_long_google_title_is_offered_and_stored_truncated(pool: PgPool) {
     let (status, body) = confirm(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["title"], kept);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_unusable_google_page_count_is_dropped(pool: PgPool) {
+    let w = users(pool).await;
+    for (isbn, (given, kept)) in OTHER_ISBNS.into_iter().zip(page_counts()) {
+        let mut volumes: Value = serde_json::from_str(&GOOGLE_FIXTURE.replace(FOX, isbn)).unwrap();
+        volumes["items"][0]["volumeInfo"]["pageCount"] = given.clone();
+        Mock::given(method("GET"))
+            .and(path("/books/volumes"))
+            .and(query_param("q", format!("isbn:{isbn}")))
+            .respond_with(google_response(&volumes.to_string(), "max-age=60"))
+            .mount(&w.app.mock)
+            .await;
+
+        let (_, body) = lookup(&w.app, Some(&w.ann), isbn).await;
+        assert_eq!(body["status"], "candidate", "{given}: {body}");
+        let (status, ed) = confirm(&w.app, Some(&w.ann), isbn).await;
+        assert_eq!(status, 200, "{given}: {ed}");
+        assert_eq!(ed["page_count"], kept, "{given}");
+    }
 }
