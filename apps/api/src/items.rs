@@ -28,7 +28,17 @@ use crate::{
     tags::{self, Tag},
 };
 
-pub(crate) const MAX_NOTES_CHARS: usize = 20_000;
+const MAX_NOTES_CHARS: usize = 20_000;
+
+/// Private text on a Library Item: its notes and a Quote's comment share the cap.
+pub(crate) fn check_private_text(field: &str, text: Option<&str>) -> Result<(), ApiError> {
+    if text.is_some_and(|t| t.chars().count() > MAX_NOTES_CHARS) {
+        return Err(ApiError::Validation(format!(
+            "{field} must be at most {MAX_NOTES_CHARS} characters"
+        )));
+    }
+    Ok(())
+}
 
 // Where a Library Item stands, derived from its latest Reading (see `readings`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -95,19 +105,26 @@ pub(crate) struct LibraryView {
     items: Vec<crate::items::LibraryItemView>,
 }
 
+/// What `assemble` fetches for one item row.
+struct ItemIds {
+    item: Uuid,
+    edition: Uuid,
+    /// The latest Reading, while it is open.
+    open_reading: Option<Uuid>,
+}
+
 /// Turn item rows into items of either shape: fetch every row's Edition, Tags
 /// (alphabetical) and current position in one query each, then `build` each
-/// item. `ids` gives a row's item and Edition ids, and the id of its latest
-/// Reading while that one is open.
+/// item. `ids` names what to fetch for a row.
 async fn assemble<R, T>(
     db: &sqlx::PgPool,
     rows: Vec<R>,
-    ids: impl Fn(&R) -> (Uuid, Uuid, Option<Uuid>),
+    ids: impl Fn(&R) -> ItemIds,
     mut build: impl FnMut(R, Edition, Vec<Tag>, Option<Progress>) -> T,
 ) -> Result<Vec<T>, ApiError> {
-    let item_ids: Vec<_> = rows.iter().map(|r| ids(r).0).collect();
-    let edition_ids: Vec<_> = rows.iter().map(|r| ids(r).1).collect();
-    let reading_ids: Vec<_> = rows.iter().filter_map(|r| ids(r).2).collect();
+    let item_ids: Vec<_> = rows.iter().map(|r| ids(r).item).collect();
+    let edition_ids: Vec<_> = rows.iter().map(|r| ids(r).edition).collect();
+    let reading_ids: Vec<_> = rows.iter().filter_map(|r| ids(r).open_reading).collect();
     let (mut editions, mut tags, mut progress) = tokio::try_join!(
         editions::by_ids(db, &edition_ids),
         tags::of_items(db, &item_ids),
@@ -115,12 +132,12 @@ async fn assemble<R, T>(
     )?;
     rows.into_iter()
         .map(|r| {
-            let (item, edition, reading) = ids(&r);
-            let edition = editions.remove(&edition).ok_or_else(|| {
+            let ids = ids(&r);
+            let edition = editions.remove(&ids.edition).ok_or_else(|| {
                 ApiError::from(anyhow::anyhow!("item refers to a missing Edition"))
             })?;
-            let tags = tags.remove(&item).unwrap_or_default();
-            let progress = reading.and_then(|id| progress.remove(&id));
+            let tags = tags.remove(&ids.item).unwrap_or_default();
+            let progress = ids.open_reading.and_then(|id| progress.remove(&id));
             Ok(build(r, edition, tags, progress))
         })
         .collect()
@@ -161,7 +178,11 @@ async fn view_items(
     assemble(
         db,
         rows,
-        |r| (r.id, r.edition_id, r.open_reading),
+        |r| ItemIds {
+            item: r.id,
+            edition: r.edition_id,
+            open_reading: r.open_reading,
+        },
         |r, edition, tags, progress| LibraryItemView {
             id: r.id,
             edition: edition.for_viewer(),
@@ -228,7 +249,11 @@ async fn own_items(
     assemble(
         db,
         rows,
-        |r| (r.id, r.edition_id, r.open_reading),
+        |r| ItemIds {
+            item: r.id,
+            edition: r.edition_id,
+            open_reading: r.open_reading,
+        },
         |r, edition, tags, progress| OwnLibraryItem {
             id: r.id,
             edition,
@@ -383,15 +408,7 @@ pub(crate) async fn update(
     {
         return Err(ApiError::Validation("rating must be 1 to 5".into()));
     }
-    if input
-        .notes
-        .as_value()
-        .is_some_and(|n| n.chars().count() > MAX_NOTES_CHARS)
-    {
-        return Err(ApiError::Validation(format!(
-            "notes must be at most {MAX_NOTES_CHARS} characters"
-        )));
-    }
+    check_private_text("notes", input.notes.as_value().map(String::as_str))?;
     let done = sqlx::query!(
         "UPDATE library_items i SET
              ownership = COALESCE($3, ownership),

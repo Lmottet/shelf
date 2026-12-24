@@ -2,7 +2,7 @@
 //! wiremock server; fixtures under tests/api/fixtures are captured real
 //! responses (Open Library's from openlibrary.org on 2026-12-20, trimmed of
 //! bulky fields, unless a test says otherwise; the real /isbn/{isbn}.json
-//! answers 302 to /books/{key}.json). Google Books' are hand-written.
+//! answers 302 to /books/{key}.json). Google Books' are captured too.
 
 mod authors;
 mod concurrency;
@@ -134,8 +134,7 @@ async fn confirm(app: &TestApp, bearer: Option<&str>, isbn: &str) -> (u16, Value
     .await
 }
 
-// Fixtures are hand-written from the documented volumes shape (no API key was
-// available); see fixtures/google_books/README.md.
+// Captured responses; see fixtures/google_books/README.md.
 
 const GOOGLE_FIXTURE: &str = include_str!("../fixtures/google_books/volumes_fantastic_mr_fox.json");
 
