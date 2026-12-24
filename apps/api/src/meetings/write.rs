@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 use time::{Duration, OffsetDateTime};
 
 use super::{
-    Meeting, MeetingRow, detail,
+    Meeting, answers,
     input::{Details, MeetingChanges, NewMeeting},
     meeting_query,
     references::References,
@@ -52,14 +52,14 @@ impl Changed {
 }
 
 /// A Meeting that may still be written to.
-struct Open {
-    details: Details,
+pub(super) struct Open {
+    pub(super) details: Details,
     schedule_set_at: OffsetDateTime,
     changed: Changed,
 }
 
 /// Lock the Meeting until the transaction ends. A cancellation is final.
-async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiError> {
+pub(super) async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiError> {
     let row = sqlx::query!(
         "SELECT starts_at, ends_at, place, link, description, cancelled_at, schedule_set_at,
                 changed_at, changed_start, changed_place, changed_link
@@ -133,9 +133,12 @@ pub(crate) async fn create(
     .fetch_one(&mut *tx)
     .await?;
     references.replace(&mut tx, row.id).await?;
-    // Before the cards ask the pool for another connection.
+    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, detail(&state.db, row).await?))
+    Ok((
+        StatusCode::CREATED,
+        meeting.with_references(&state.db).await?,
+    ))
 }
 
 /// Change a Meeting.
@@ -157,7 +160,7 @@ pub(crate) async fn create(
     )
 )]
 pub(crate) async fn update(
-    _: AdminUser,
+    admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
     Json(mut input): Json<MeetingChanges>,
@@ -210,8 +213,9 @@ pub(crate) async fn update(
     if let Some(references) = references {
         references.replace(&mut tx, row.id).await?;
     }
+    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
-    detail(&state.db, row).await
+    meeting.with_references(&state.db).await
 }
 
 /// Call a Meeting off.
@@ -230,7 +234,7 @@ pub(crate) async fn update(
     )
 )]
 pub(crate) async fn cancel(
-    _: AdminUser,
+    admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
 ) -> Result<Json<Meeting>, ApiError> {
@@ -244,8 +248,9 @@ pub(crate) async fn cancel(
     )
     .fetch_one(&mut *tx)
     .await?;
+    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
-    detail(&state.db, row).await
+    meeting.with_references(&state.db).await
 }
 
 /// Delete a Meeting created by mistake.

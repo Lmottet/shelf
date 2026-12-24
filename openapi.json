@@ -8022,6 +8022,470 @@
         ]
       }
     },
+    "/meetings/{id}/answer": {
+      "put": {
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Say whether you are going to a Meeting.",
+        "description": "The Answer can be changed until the Meeting starts, never withdrawn.",
+        "operationId": "answer_meeting",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Meeting id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Meeting with the Answer in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meeting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Meeting",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Meeting has started (`meeting_started`) or is cancelled (`meeting_cancelled`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not fit the schema",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/meetings/{id}/answers/{user_id}": {
+      "put": {
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Set a User's Answer.",
+        "description": "Allowed after the start too, to record who came. The User is not told.",
+        "operationId": "set_meeting_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Meeting id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Meeting with the Answer in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meeting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Meeting or User",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Meeting is cancelled (`meeting_cancelled`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not fit the schema",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Clear a User's Answer.",
+        "description": "They count as not having answered. Allowed after the start too.",
+        "operationId": "clear_meeting_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Meeting id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Meeting without the Answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meeting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Meeting or User",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Meeting is cancelled (`meeting_cancelled`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/meetings/{id}/cancel": {
       "post": {
         "tags": [
@@ -10252,6 +10716,69 @@
           }
         }
       },
+      "Answer": {
+        "type": "string",
+        "description": "A User's reply to a Meeting.",
+        "enum": [
+          "going",
+          "not_going"
+        ]
+      },
+      "AnswerCounts": {
+        "type": "object",
+        "description": "How many Users gave each Answer.",
+        "required": [
+          "going",
+          "not_going",
+          "no_answer"
+        ],
+        "properties": {
+          "going": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "no_answer": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Every current User without an Answer, later joiners included."
+          },
+          "not_going": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AnswerInput": {
+        "type": "object",
+        "required": [
+          "going"
+        ],
+        "properties": {
+          "going": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Attendee": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null until they have chosen one."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "AuthorInput": {
         "oneOf": [
           {
@@ -11375,9 +11902,54 @@
         "allOf": [
           {
             "$ref": "#/components/schemas/MeetingSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "going",
+              "not_going"
+            ],
+            "properties": {
+              "going": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MeetingAnswer"
+                }
+              },
+              "no_answer": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MeetingAnswer"
+                },
+                "description": "Users without an Answer, for an Admin only."
+              },
+              "not_going": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MeetingAnswer"
+                }
+              }
+            }
           }
         ],
         "description": "One Meeting in detail."
+      },
+      "MeetingAnswer": {
+        "type": "object",
+        "description": "One User's place in a Meeting's lists.",
+        "required": [
+          "user",
+          "set_by_admin"
+        ],
+        "properties": {
+          "set_by_admin": {
+            "type": "boolean",
+            "description": "Whether an Admin set this Answer last."
+          },
+          "user": {
+            "$ref": "#/components/schemas/Attendee"
+          }
+        }
       },
       "MeetingChanges": {
         "type": "object",
@@ -11517,7 +12089,8 @@
         "required": [
           "id",
           "starts_at",
-          "references"
+          "references",
+          "counts"
         ],
         "properties": {
           "cancelled_at": {
@@ -11527,6 +12100,9 @@
             ],
             "format": "date-time",
             "description": "Set once the Meeting is called off, for good."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AnswerCounts"
           },
           "description": {
             "type": [
@@ -11551,6 +12127,17 @@
               "null"
             ],
             "description": "Where to join online: an `http` or `https` URL."
+          },
+          "my_answer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Answer",
+                "description": "The caller's own Answer; null when they have not given one."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "place": {
             "type": [
@@ -12127,6 +12714,7 @@
           "image_storage_failed",
           "quote_text",
           "meeting_cancelled",
+          "meeting_started",
           "mobile_session_required",
           "rate_limited",
           "upstream",

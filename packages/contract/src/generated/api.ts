@@ -8,6 +8,7 @@ import type {
   AcceptSuggestion,
   AddItem,
   AdminBlogPost,
+  AnswerInput,
   AuthorPage,
   AuthorRef,
   BlogImageUpload,
@@ -5390,6 +5391,275 @@ export const updateMeeting = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', meetingChanges, options?.headers)
+  }
+);}
+
+
+
+export type answerMeetingResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type answerMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type answerMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type answerMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type answerMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type answerMeetingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type answerMeetingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type answerMeetingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type answerMeetingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type answerMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type answerMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type answerMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type answerMeetingResponseSuccess = (answerMeetingResponse200) & {
+  headers: Headers;
+};
+export type answerMeetingResponseError = (answerMeetingResponse400 | answerMeetingResponse401 | answerMeetingResponse403 | answerMeetingResponse404 | answerMeetingResponse409 | answerMeetingResponse413 | answerMeetingResponse415 | answerMeetingResponse422 | answerMeetingResponse429 | answerMeetingResponse500 | answerMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type answerMeetingResponse = (answerMeetingResponseSuccess | answerMeetingResponseError)
+
+export const getAnswerMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}/answer`
+}
+
+/**
+ * The Answer can be changed until the Meeting starts, never withdrawn.
+ * @summary Say whether you are going to a Meeting.
+ */
+export const answerMeeting = async (id: string,
+    answerInput: AnswerInput, options?: Parameters<typeof kyFetch>[1]): Promise<answerMeetingResponse> => {
+
+  return kyFetch<answerMeetingResponse>(getAnswerMeetingUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', answerInput, options?.headers)
+  }
+);}
+
+
+
+export type setMeetingAnswerResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type setMeetingAnswerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setMeetingAnswerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setMeetingAnswerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setMeetingAnswerResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type setMeetingAnswerResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type setMeetingAnswerResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setMeetingAnswerResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setMeetingAnswerResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setMeetingAnswerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setMeetingAnswerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setMeetingAnswerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setMeetingAnswerResponseSuccess = (setMeetingAnswerResponse200) & {
+  headers: Headers;
+};
+export type setMeetingAnswerResponseError = (setMeetingAnswerResponse400 | setMeetingAnswerResponse401 | setMeetingAnswerResponse403 | setMeetingAnswerResponse404 | setMeetingAnswerResponse409 | setMeetingAnswerResponse413 | setMeetingAnswerResponse415 | setMeetingAnswerResponse422 | setMeetingAnswerResponse429 | setMeetingAnswerResponse500 | setMeetingAnswerResponse503) & {
+  headers: Headers;
+};
+
+export type setMeetingAnswerResponse = (setMeetingAnswerResponseSuccess | setMeetingAnswerResponseError)
+
+export const getSetMeetingAnswerUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/meetings/${id}/answers/${userId}`
+}
+
+/**
+ * Allowed after the start too, to record who came. The User is not told.
+ * @summary Set a User's Answer.
+ */
+export const setMeetingAnswer = async (id: string,
+    userId: string,
+    answerInput: AnswerInput, options?: Parameters<typeof kyFetch>[1]): Promise<setMeetingAnswerResponse> => {
+
+  return kyFetch<setMeetingAnswerResponse>(getSetMeetingAnswerUrl(id,userId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', answerInput, options?.headers)
+  }
+);}
+
+
+
+export type clearMeetingAnswerResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type clearMeetingAnswerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type clearMeetingAnswerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type clearMeetingAnswerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type clearMeetingAnswerResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type clearMeetingAnswerResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type clearMeetingAnswerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type clearMeetingAnswerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type clearMeetingAnswerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type clearMeetingAnswerResponseSuccess = (clearMeetingAnswerResponse200) & {
+  headers: Headers;
+};
+export type clearMeetingAnswerResponseError = (clearMeetingAnswerResponse400 | clearMeetingAnswerResponse401 | clearMeetingAnswerResponse403 | clearMeetingAnswerResponse404 | clearMeetingAnswerResponse409 | clearMeetingAnswerResponse429 | clearMeetingAnswerResponse500 | clearMeetingAnswerResponse503) & {
+  headers: Headers;
+};
+
+export type clearMeetingAnswerResponse = (clearMeetingAnswerResponseSuccess | clearMeetingAnswerResponseError)
+
+export const getClearMeetingAnswerUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/meetings/${id}/answers/${userId}`
+}
+
+/**
+ * They count as not having answered. Allowed after the start too.
+ * @summary Clear a User's Answer.
+ */
+export const clearMeetingAnswer = async (id: string,
+    userId: string, options?: Parameters<typeof kyFetch>[1]): Promise<clearMeetingAnswerResponse> => {
+
+  return kyFetch<clearMeetingAnswerResponse>(getClearMeetingAnswerUrl(id,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

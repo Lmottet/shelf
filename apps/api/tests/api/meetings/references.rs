@@ -19,6 +19,11 @@ async fn made(u: &Users, token: &str, at: &str, body: Value) -> String {
     made["id"].as_str().unwrap().to_string()
 }
 
+async fn user_id(u: &Users, token: &str) -> String {
+    let (_, me) = api(&u.app, "GET", "/me", Some(token), None).await;
+    me["id"].as_str().unwrap().to_string()
+}
+
 async fn series(u: &Users, name: &str) -> String {
     made(u, &u.ann, "/series", json!({ "name": name })).await
 }
@@ -56,8 +61,9 @@ async fn patch(u: &Users, meeting: &Value, body: Value) -> (u16, Value) {
     api(&u.app, "PATCH", &path(meeting), Some(&u.admin), Some(body)).await
 }
 
+/// Read back as the Admin, whose answers carry the same as a write of theirs.
 async fn read(u: &Users, meeting: &Value) -> Value {
-    let (status, got) = api(&u.app, "GET", &path(meeting), Some(&u.ann), None).await;
+    let (status, got) = api(&u.app, "GET", &path(meeting), Some(&u.admin), None).await;
     assert_eq!(status, 200, "{got}");
     got
 }
@@ -102,6 +108,34 @@ async fn references_are_kept_in_order_and_a_repeat_keeps_its_first_place(pool: P
     .await;
     assert_eq!(status, 200, "{cancelled}");
     assert_eq!(cards(&cancelled), kept);
+
+    // Answering is answered with the books too.
+    let meeting = referring(
+        &u,
+        &[reference("series", &cycle), reference("edition", &book)],
+    )
+    .await;
+    let ann = user_id(&u, &u.ann).await;
+    for (method, at, token, body) in [
+        (
+            "PUT",
+            "answer".to_string(),
+            &u.ann,
+            Some(json!({ "going": true })),
+        ),
+        (
+            "PUT",
+            format!("answers/{ann}"),
+            &u.admin,
+            Some(json!({ "going": false })),
+        ),
+        ("DELETE", format!("answers/{ann}"), &u.admin, None),
+    ] {
+        let at = format!("{}/{at}", path(&meeting));
+        let (status, got) = api(&u.app, method, &at, Some(token), body).await;
+        assert_eq!(status, 200, "{method} {got}");
+        assert_eq!(cards(&got), kept);
+    }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -127,7 +161,9 @@ async fn an_edition_card_is_the_catalogue_s_and_nothing_from_a_library(pool: PgP
     let (_, catalogued) = api(&u.app, "GET", &at, Some(&u.ann), None).await;
 
     let meeting = referring(&u, &[reference("edition", &book)]).await;
-    let got = read(&u, &meeting).await;
+    // Ann, who has the book, reads it.
+    let (status, got) = api(&u.app, "GET", &path(&meeting), Some(&u.ann), None).await;
+    assert_eq!(status, 200, "{got}");
     let card = &got["references"][0]["edition"];
     assert_eq!(card["authors"][0]["name"], "Zola");
     assert_eq!(card["series"][0]["name"], "Les Rougon-Macquart");
@@ -242,7 +278,8 @@ async fn a_manual_edition_is_refused_like_an_unknown_target(pool: PgPool) {
     }
     // Nothing was made or changed by any of it.
     let (_, list) = api(&u.app, "GET", "/meetings", Some(&u.ann), None).await;
-    assert_eq!(list, json!([meeting]));
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    assert_eq!(read(&u, &meeting).await, meeting);
 
     // A Meeting that is not there, or no longer takes writes, is told first.
     let refused = json!({ "references": [reference("series", &unknown)] });
