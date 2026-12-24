@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO meeting_push_claims (meeting_id, kind, planned_at, claimed_at)\n         SELECT id, $2, $3, $4 FROM meetings\n         WHERE id = $1 AND starts_at > $4 AND (cancelled_at IS NULL OR $2 = 'cancelled')\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e2e982f7012462af76e7f5e527d0299ecf74f541de9e7c2a14dc81092ed659aa"
+}

@@ -75,6 +75,9 @@ pub struct Config {
     pub git_sha: String,
     /// None when unconfigured: image endpoints then answer 503.
     pub image_storage: Option<ImageStorageConfig>,
+    /// Push is on exactly when this is set.
+    pub expo_access_token: Option<SecretString>,
+    pub expo_push_base_url: Url,
 }
 
 /// Written by hand so a `{:?}` of the config (or of `AppState`) never prints
@@ -113,6 +116,8 @@ impl fmt::Debug for Config {
             .field("log_format", &self.log_format)
             .field("git_sha", &self.git_sha)
             .field("image_storage", &self.image_storage)
+            .field("expo_access_token", &self.expo_access_token)
+            .field("expo_push_base_url", &self.expo_push_base_url.as_str())
             .finish()
     }
 }
@@ -338,6 +343,8 @@ impl Config {
         let git_sha = r.raw("GIT_SHA").unwrap_or_else(|| "dev".to_string());
 
         let image_storage = r.image_storage();
+        let expo_access_token = r.raw("EXPO_ACCESS_TOKEN").map(SecretString::from);
+        let expo_push_base_url = r.base_url("EXPO_PUSH_BASE_URL", Some("https://exp.host"));
 
         if !r.problems.is_empty() {
             return Err(ConfigError(r.problems));
@@ -364,6 +371,8 @@ impl Config {
             log_format,
             git_sha,
             image_storage,
+            expo_access_token,
+            expo_push_base_url,
         })
     }
 }
@@ -531,6 +540,18 @@ mod tests {
             let msg = problems(&partial);
             assert!(msg.contains(&format!("{name} is missing")), "{msg}");
         }
+    }
+
+    #[test]
+    fn push_is_on_exactly_when_the_access_token_is_set() {
+        let mut v = valid();
+        let off = load(&v).unwrap();
+        assert!(off.expo_access_token.is_none());
+        assert_eq!(off.expo_push_base_url.as_str(), "https://exp.host/");
+        v.insert("EXPO_ACCESS_TOKEN", "expo-token-value");
+        let on = load(&v).unwrap();
+        assert!(on.expo_access_token.is_some());
+        assert!(!format!("{on:?}").contains("expo-token-value"));
     }
 
     #[test]

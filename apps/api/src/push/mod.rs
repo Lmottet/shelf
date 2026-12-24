@@ -1,6 +1,11 @@
 //! Push notifications: the tokens phones register, one per mobile Session. A
 //! token goes when its Session ends (the foreign key cascades). Tokens are
-//! never logged and never returned by a route.
+//! never logged and never returned by a route. [`send`] pushes to Users
+//! through Expo; this module knows nothing of what it is told to say.
+
+mod expo;
+
+pub(crate) use expo::Expo;
 
 use axum::{extract::State, http::StatusCode};
 use serde::Deserialize;
@@ -14,6 +19,7 @@ use crate::{
     error::{self, ApiError, Problem},
     extract::Json,
     ids::UserId,
+    language::Language,
     state::AppState,
 };
 
@@ -108,6 +114,8 @@ pub(crate) async fn register_push_token(
 pub struct Recipient {
     pub user_id: UserId,
     pub token: String,
+    /// What the User reads.
+    pub(crate) language: Language,
 }
 
 /// Written by hand: never the token.
@@ -125,9 +133,12 @@ pub async fn recipients(state: &AppState, users: &[UserId]) -> Result<Vec<Recipi
     let ids: Vec<_> = users.iter().map(|id| id.get()).collect();
     let (used_after, created_after) = sessions::live_after(state.clock.now());
     let rows = sqlx::query!(
-        "SELECT s.user_id, p.token
-         FROM push_tokens p JOIN sessions s ON s.id = p.session_id
-         WHERE s.user_id = ANY($1) AND s.last_used_at > $2 AND s.created_at > $3",
+        r#"SELECT s.user_id, p.token, u.language AS "language: Language"
+           FROM push_tokens p
+           JOIN sessions s ON s.id = p.session_id
+           JOIN users u ON u.id = s.user_id
+           WHERE s.user_id = ANY($1) AND s.last_used_at > $2 AND s.created_at > $3
+           ORDER BY p.session_id"#,
         &ids,
         used_after,
         created_after,
@@ -139,6 +150,68 @@ pub async fn recipients(state: &AppState, users: &[UserId]) -> Result<Vec<Recipi
         .map(|r| Recipient {
             user_id: r.user_id.into(),
             token: r.token,
+            language: r.language,
         })
         .collect())
+}
+
+/// A title and a body, in one language.
+pub(crate) struct Text {
+    pub(crate) title: String,
+    pub(crate) body: String,
+}
+
+/// One push, in every language: each phone gets its User's.
+pub(crate) struct Message {
+    pub(crate) fr: Text,
+    pub(crate) en: Text,
+    /// The Android channel, which a User can switch off.
+    pub(crate) channel_id: &'static str,
+    /// What the app reads when the notification is tapped.
+    pub(crate) data: serde_json::Value,
+}
+
+/// How a send ended.
+#[derive(Clone, Copy)]
+pub(crate) enum Sent {
+    /// Expo may have accepted a message, or there was no phone to push to:
+    /// sending again would double it or do nothing.
+    Done,
+    /// Expo accepted none, so it may be sent again.
+    Nothing,
+}
+
+/// Push `message` to the phones of `users`. Does nothing when push is
+/// unconfigured. No transaction may be held across it.
+pub(crate) async fn send(
+    state: &AppState,
+    users: &[UserId],
+    message: &Message,
+) -> Result<Sent, ApiError> {
+    let Some(expo) = &state.push else {
+        return Ok(Sent::Nothing);
+    };
+    let phones = recipients(state, users).await?;
+    let envelopes: Vec<_> = phones
+        .iter()
+        .map(|phone| {
+            let text = match phone.language {
+                Language::Fr => &message.fr,
+                Language::En => &message.en,
+            };
+            expo::Envelope {
+                to: &phone.token,
+                title: &text.title,
+                body: &text.body,
+                channel_id: message.channel_id,
+                priority: "normal",
+                data: &message.data,
+            }
+        })
+        .collect();
+    if envelopes.is_empty() || expo.send(&envelopes).await {
+        Ok(Sent::Done)
+    } else {
+        Ok(Sent::Nothing)
+    }
 }

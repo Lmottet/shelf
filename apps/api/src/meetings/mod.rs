@@ -2,6 +2,7 @@
 //! [`write`]). The server keeps instants only, never a time zone.
 
 mod input;
+pub(crate) mod notifications;
 pub(crate) mod write;
 
 use axum::extract::State;

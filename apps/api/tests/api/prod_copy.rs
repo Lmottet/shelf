@@ -35,6 +35,7 @@ const SCRUBBED: &[(&str, &str)] = &[
 const ALLOWED: &[(&str, &str, &str)] = &[
     ("users", "role", "one of two fixed values"),
     ("users", "language", "fixed values"),
+    ("meeting_push_claims", "kind", "fixed values"),
     ("libraries", "visibility", "one of two fixed values"),
     ("editions", "title", "book metadata, manual Editions too"),
     ("authors", "name", "book metadata, manual Editions too"),

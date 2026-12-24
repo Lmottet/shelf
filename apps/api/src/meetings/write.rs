@@ -132,6 +132,7 @@ pub(crate) async fn create(
     )
     .fetch_one(&state.db)
     .await?;
+    state.timer_wake.notify_one();
     Ok((StatusCode::CREATED, answer(summary)))
 }
 
@@ -194,6 +195,10 @@ pub(crate) async fn update(
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
+    // Only a start, a place or a link is told.
+    if changed.at != open.changed.at {
+        state.timer_wake.notify_one();
+    }
     Ok(answer(summary))
 }
 
@@ -228,6 +233,7 @@ pub(crate) async fn cancel(
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
+    state.timer_wake.notify_one();
     Ok(answer(summary))
 }
 
@@ -257,5 +263,6 @@ pub(crate) async fn delete(
     if deleted == 0 {
         return Err(ApiError::NotFound);
     }
+    state.timer_wake.notify_one();
     Ok(StatusCode::NO_CONTENT)
 }
