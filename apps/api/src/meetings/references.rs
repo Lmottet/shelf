@@ -128,6 +128,70 @@ impl References {
     }
 }
 
+/// Hold the Meetings referencing `series` until commit. Whatever writes
+/// Reference rows without writing a Meeting asks for them first, after its own
+/// targets and any Posts, and before any row: a merge, which moves them, and a
+/// deletion, whose cascade takes them. Cancelled and past Meetings count too.
+///
+/// The caller holds `series` `FOR UPDATE`, so that no Meeting starts referencing
+/// it meanwhile.
+pub(crate) async fn lock_meetings(
+    tx: &mut PgConnection,
+    series: Uuid,
+) -> Result<Vec<Uuid>, ApiError> {
+    let meetings = sqlx::query_scalar!(
+        "SELECT id FROM meetings
+         WHERE id IN (SELECT meeting_id FROM meeting_references WHERE series_id = $1)
+         ORDER BY id FOR UPDATE",
+        series,
+    )
+    .fetch_all(tx)
+    .await?;
+    Ok(meetings)
+}
+
+/// Point the References to `from`, a Series being merged, at `into`. A Meeting
+/// referencing both keeps one, in the earlier place. Changing what the
+/// catalogue calls a thing is not a change of the Meeting: nothing is told.
+///
+/// The caller holds both Series `FOR UPDATE`, and deletes `from` afterwards in
+/// the same transaction.
+pub(crate) async fn repoint(tx: &mut PgConnection, from: Uuid, into: Uuid) -> Result<(), ApiError> {
+    // So that no write, merge or deletion moves their rows in between.
+    let meetings = lock_meetings(tx, from).await?;
+    // Where both are referenced, the later one goes first, so that the move
+    // below never references `into` twice.
+    sqlx::query!(
+        "DELETE FROM meeting_references r USING meeting_references other
+         WHERE r.meeting_id = ANY($3) AND other.meeting_id = r.meeting_id
+           AND r.series_id IN ($1, $2) AND other.series_id IN ($1, $2)
+           AND r.position > other.position",
+        from,
+        into,
+        &meetings,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE meeting_references SET series_id = $2 WHERE series_id = $1",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE meeting_references r SET position = n.place
+         FROM (SELECT meeting_id, position,
+                      row_number() OVER (PARTITION BY meeting_id ORDER BY position)::int AS place
+               FROM meeting_references WHERE meeting_id = ANY($1)) n
+         WHERE r.meeting_id = n.meeting_id AND r.position = n.position AND r.position <> n.place",
+        &meetings,
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
+}
+
 /// The ordered cards of each of these Meetings; one with none has no entry.
 pub(super) async fn of_meetings(
     db: &PgPool,
