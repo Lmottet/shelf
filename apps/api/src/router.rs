@@ -29,7 +29,7 @@ use crate::{
     openapi::ApiDoc,
     progress, push, quotes, readings, series,
     state::AppState,
-    tags, users,
+    stats, tags, users,
 };
 
 #[derive(Serialize, ToSchema)]
@@ -130,6 +130,7 @@ fn cors(state: &AppState) -> CorsLayer {
 }
 
 /// Every route, with the policy it is served under.
+#[allow(clippy::too_many_lines, reason = "a flat list, one line per route")]
 pub(crate) fn routes() -> Routes {
     let anyone = OpenApiRouter::new()
         .routes(routes!(healthz))
@@ -149,12 +150,15 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(libraries::get_own, libraries::update_own))
         .routes(routes!(libraries::directory))
         .routes(routes!(items::view))
+        .routes(routes!(stats::library::get_own))
+        .routes(routes!(stats::library::get_of_library))
         .routes(routes!(items::add, items::list_own))
         .routes(routes!(items::update, items::remove))
         .routes(routes!(readings::create_reading, readings::list_readings))
         .routes(routes!(readings::update_reading, readings::remove_reading))
         .routes(routes!(progress::list, progress::create))
         .routes(routes!(progress::update, progress::remove))
+        .routes(routes!(stats::goals::set, stats::goals::remove))
         .routes(routes!(quotes::list_item_quotes, quotes::add_quote))
         .routes(routes!(quotes::update_quote, quotes::remove_quote))
         .routes(routes!(quotes::list_own_quotes))
@@ -176,7 +180,9 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(series::get, series::rename))
         .routes(routes!(series::set_membership, series::remove_membership))
         .routes(routes!(lookup::routes::lookup))
-        .routes(routes!(lookup::routes::confirm));
+        .routes(routes!(lookup::routes::confirm))
+        .routes(routes!(stats::badges::get_own))
+        .routes(routes!(stats::badges::get_of_library));
 
     let public = OpenApiRouter::new()
         .routes(routes!(blog::public::list))

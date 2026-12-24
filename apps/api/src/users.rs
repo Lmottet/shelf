@@ -243,10 +243,10 @@ pub(crate) async fn list(
 /// Remove a User.
 ///
 /// Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
-/// Quotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and
-/// their Invitation is revoked; shared Editions and the Meetings they announced
-/// stay. It cannot be undone. A User who wrote Blog Posts (an Admin since
-/// demoted) is kept until those are deleted.
+/// Quotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions
+/// are deleted and their Invitation is revoked; shared Editions and the
+/// Meetings they announced stay. It cannot be undone. A User who wrote Blog
+/// Posts (an Admin since demoted) is kept until those are deleted.
 #[utoipa::path(
     delete,
     operation_id = "remove_user",

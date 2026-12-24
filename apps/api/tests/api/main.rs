@@ -30,5 +30,6 @@ mod rule_examples;
 mod series;
 mod sessions;
 mod shutdown;
+mod stats;
 mod tags;
 mod users;

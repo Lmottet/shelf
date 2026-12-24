@@ -87,6 +87,17 @@ pub(crate) async fn of_items(
     Ok(by_item)
 }
 
+/// The Tags with these ids, by id.
+pub(crate) async fn by_ids(
+    db: &sqlx::PgPool,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Tag>, ApiError> {
+    let tags = tag_query!(Tag, "SELECT", "FROM tags t WHERE t.id = ANY($1)", ids)
+        .fetch_all(db)
+        .await?;
+    Ok(tags.into_iter().map(|tag| (tag.id, tag)).collect())
+}
+
 pub(super) fn clean_name(raw: &str) -> Result<String, ApiError> {
     let name = raw.trim();
     if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {

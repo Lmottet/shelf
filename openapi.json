@@ -4642,6 +4642,108 @@
         ]
       }
     },
+    "/libraries/{id}/badges": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get the Streak and Badges of a Library.",
+        "description": "Open to everyone who may view the Library. Another User's private Library,\nfor Admins too, answers 404 exactly like a Library that does not exist.",
+        "operationId": "get_library_badges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The owner's Streak and Badges",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryBadges"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Library, or it is private and not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/libraries/{id}/items/{item_id}/quotes": {
       "get": {
         "tags": [
@@ -4708,6 +4810,128 @@
           },
           "404": {
             "description": "No such item in a Library you can see",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/libraries/{id}/stats": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get a Library's stats.",
+        "description": "What its owner read in a year, or over all time when none is asked for.\nThe Library must be visible or your own.",
+        "operationId": "get_library_stats",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "description": "A year, 1 to 9999; all time when left out",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Library's stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryStats"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Library, or it is private",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is not 1 to 9999",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5114,6 +5338,76 @@
           },
           "422": {
             "description": "Unknown visibility",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/badges": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get your Streak and Badges.",
+        "description": "The Streak counts consecutive days, in the Europe/Paris calendar, on which\nyou logged progress, started a Reading or finished one. Badges are worked\nout from your history up to today, so deleting data can remove one.",
+        "operationId": "get_own_library_badges",
+        "responses": {
+          "200": {
+            "description": "Your Streak and Badges",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryBadges"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7587,6 +7881,108 @@
         ]
       }
     },
+    "/me/library/stats": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get your Library's stats.",
+        "description": "What you read in a year, or over all time when none is asked for.",
+        "operationId": "get_own_library_stats",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "description": "A year, 1 to 9999; all time when left out",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your Library's stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryStats"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is not 1 to 9999",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me/push-token": {
       "put": {
         "tags": [
@@ -7671,6 +8067,251 @@
           },
           "422": {
             "description": "Not an Expo push token of at most 255 characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/reading-goals/{year}": {
+      "put": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Set your Reading goal for a year.",
+        "description": "Creates the goal or replaces it, for any calendar year, past ones included.",
+        "operationId": "set_reading_goal",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "description": "Calendar year, 1 to 9999",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetReadingGoal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The goal as it now stands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingGoal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Year or target out of range, or an unknown unit or field",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Remove your Reading goal for a year.",
+        "description": "Succeeds whether or not the year had one.",
+        "operationId": "remove_reading_goal",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "description": "Calendar year, 1 to 9999",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The year has no goal"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Year out of range",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10948,7 +11589,7 @@
           "users"
         ],
         "summary": "Remove a User.",
-        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and\ntheir Invitation is revoked; shared Editions and the Meetings they announced\nstay. It cannot be undone. A User who wrote Blog Posts (an Admin since\ndemoted) is kept until those are deleted.",
+        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions\nare deleted and their Invitation is revoked; shared Editions and the\nMeetings they announced stay. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
         "operationId": "remove_user",
         "parameters": [
           {
@@ -11381,6 +12022,55 @@
             "type": "string"
           }
         }
+      },
+      "Badge": {
+        "type": "object",
+        "description": "A Badge the owner has earned.",
+        "required": [
+          "key",
+          "earned_on"
+        ],
+        "properties": {
+          "earned_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "key": {
+            "$ref": "#/components/schemas/BadgeKey"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The goal's year, on `reading_goal_reached`; null on every other key."
+          }
+        }
+      },
+      "BadgeKey": {
+        "type": "string",
+        "description": "Which Badge it is. Their order here is the one Badges of one day come in.",
+        "enum": [
+          "books_finished_1",
+          "books_finished_10",
+          "books_finished_25",
+          "books_finished_50",
+          "books_finished_100",
+          "books_finished_250",
+          "books_finished_500",
+          "streak_7",
+          "streak_30",
+          "streak_100",
+          "streak_365",
+          "reading_goal_reached",
+          "all_formats",
+          "long_book",
+          "first_reread",
+          "first_quote",
+          "pages_10000",
+          "pages_50000"
+        ]
       },
       "BlogImage": {
         "type": "object",
@@ -12091,6 +12781,30 @@
           "audio"
         ]
       },
+      "FormatCount": {
+        "type": "object",
+        "required": [
+          "format",
+          "books_finished"
+        ],
+        "properties": {
+          "books_finished": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "format": {
+            "$ref": "#/components/schemas/Format"
+          }
+        }
+      },
+      "GoalUnit": {
+        "type": "string",
+        "description": "What a Reading goal counts.",
+        "enum": [
+          "books",
+          "pages"
+        ]
+      },
       "Guild": {
         "type": "object",
         "description": "A Discord server the bot is in, or has been in, with its settings.",
@@ -12294,6 +13008,26 @@
           }
         }
       },
+      "LibraryBadges": {
+        "type": "object",
+        "description": "The Streak and Badges of a Library's owner, over their whole history.",
+        "required": [
+          "streak",
+          "badges"
+        ],
+        "properties": {
+          "badges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Badge"
+            },
+            "description": "The Badges earned, oldest first. New keys will be added: ignore the\nones you don't know."
+          },
+          "streak": {
+            "$ref": "#/components/schemas/Streak"
+          }
+        }
+      },
       "LibraryItemView": {
         "type": "object",
         "description": "One Library Item as a viewer sees it: Edition metadata, ownership\n(Wishlist marked), rating and Tags, and never notes.",
@@ -12343,6 +13077,100 @@
             "items": {
               "$ref": "#/components/schemas/Tag"
             }
+          }
+        }
+      },
+      "LibraryStats": {
+        "type": "object",
+        "description": "What a Library's owner read in one year, or over all time.",
+        "required": [
+          "books_finished",
+          "pages_read",
+          "abandoned",
+          "finished_without_page_count",
+          "formats",
+          "top_tags",
+          "active_years"
+        ],
+        "properties": {
+          "abandoned": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Abandoned Readings, never counted as finished."
+          },
+          "active_years": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The years with any Reading or Progress entry, oldest first, whatever\nyear is asked for."
+          },
+          "average_rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The average rating of the books finished, each once, to one decimal;\nnull when none is rated."
+          },
+          "books_finished": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Finished Readings, re-reads and Wishlist items included."
+          },
+          "finished_without_page_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Finished Readings whose Edition has no page count."
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormatCount"
+            },
+            "description": "The finished books by Format: always the three of them."
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/YearGoal",
+                "description": "The year's Reading goal; null for all time or when the year has none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "months": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MonthStats"
+            },
+            "description": "The 12 months of the year; null for all time."
+          },
+          "pages_read": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Pages gained: what each Progress entry goes past the furthest point of\nits Reading, and the rest of the book on the day it is finished, against\nthe Edition's current page count."
+          },
+          "top_tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagCount"
+            },
+            "description": "The ten Tags most found on the books finished, most first. Spoiler\nTags are only there for the owner."
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The year asked for; null for all time."
           }
         }
       },
@@ -12824,6 +13652,30 @@
           }
         },
         "additionalProperties": false
+      },
+      "MonthStats": {
+        "type": "object",
+        "required": [
+          "month",
+          "books_finished",
+          "pages_read"
+        ],
+        "properties": {
+          "books_finished": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 to 12.",
+            "minimum": 0
+          },
+          "pages_read": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "NewBlogImage": {
         "type": "object",
@@ -13634,6 +14486,28 @@
           }
         }
       },
+      "ReadingGoal": {
+        "type": "object",
+        "description": "A Reading goal for one calendar year.",
+        "required": [
+          "year",
+          "unit",
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ReadingStatus": {
         "type": "string",
         "enum": [
@@ -13873,6 +14747,25 @@
           "mobile"
         ]
       },
+      "SetReadingGoal": {
+        "type": "object",
+        "description": "The goal to set. It replaces the year's goal whole.",
+        "required": [
+          "unit",
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32",
+            "description": "At least 1, and at most 10000 books or 10000000 pages."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          }
+        },
+        "additionalProperties": false
+      },
       "Source": {
         "type": "string",
         "enum": [
@@ -13880,6 +14773,28 @@
           "google",
           "manual"
         ]
+      },
+      "Streak": {
+        "type": "object",
+        "description": "Runs of consecutive days with reading activity, as day counts.",
+        "required": [
+          "current",
+          "longest"
+        ],
+        "properties": {
+          "current": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The run ending today or yesterday (Europe/Paris), otherwise 0.",
+            "minimum": 0
+          },
+          "longest": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The longest run ever.",
+            "minimum": 0
+          }
+        }
       },
       "SuggestionStatus": {
         "type": "string",
@@ -13918,6 +14833,23 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "TagCount": {
+        "type": "object",
+        "required": [
+          "tag",
+          "books"
+        ],
+        "properties": {
+          "books": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The finished books carrying it."
+          },
+          "tag": {
+            "$ref": "#/components/schemas/Tag"
           }
         }
       },
@@ -14224,6 +15156,37 @@
           "private",
           "visible"
         ]
+      },
+      "YearGoal": {
+        "type": "object",
+        "description": "A year's Reading goal and how far the year got.",
+        "required": [
+          "unit",
+          "target",
+          "progress"
+        ],
+        "properties": {
+          "progress": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Books finished or pages read in the year, by the unit."
+          },
+          "reached_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day progress first reached the target; null until it does."
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          }
+        }
       }
     },
     "securitySchemes": {

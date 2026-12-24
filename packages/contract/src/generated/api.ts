@@ -22,6 +22,8 @@ import type {
   CreateManualEdition,
   Edition,
   EditionAuthors,
+  GetLibraryStatsParams,
+  GetOwnLibraryStatsParams,
   GetSeriesParams,
   Guild,
   GuildChannel,
@@ -29,6 +31,8 @@ import type {
   Invitation,
   LengthChange,
   Library,
+  LibraryBadges,
+  LibraryStats,
   LibraryView,
   ListBlogPostsParams,
   LookupRequest,
@@ -58,6 +62,7 @@ import type {
   QuoteView,
   QuoteWithEdition,
   Reading,
+  ReadingGoal,
   RegisterPushToken,
   RenameAuthor,
   SearchAuthorsParams,
@@ -67,6 +72,7 @@ import type {
   SeriesPage,
   SeriesPlace,
   SessionInfo,
+  SetReadingGoal,
   Tag,
   TagSuggestion,
   UpdateGuild,
@@ -3211,6 +3217,76 @@ export const viewLibrary = async (id: string, options?: Parameters<typeof kyFetc
 
 
 
+export type getLibraryBadgesResponse200 = {
+  data: LibraryBadges
+  status: 200
+}
+
+export type getLibraryBadgesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getLibraryBadgesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getLibraryBadgesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getLibraryBadgesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getLibraryBadgesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getLibraryBadgesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getLibraryBadgesResponseSuccess = (getLibraryBadgesResponse200) & {
+  headers: Headers;
+};
+export type getLibraryBadgesResponseError = (getLibraryBadgesResponse400 | getLibraryBadgesResponse401 | getLibraryBadgesResponse404 | getLibraryBadgesResponse429 | getLibraryBadgesResponse500 | getLibraryBadgesResponse503) & {
+  headers: Headers;
+};
+
+export type getLibraryBadgesResponse = (getLibraryBadgesResponseSuccess | getLibraryBadgesResponseError)
+
+export const getGetLibraryBadgesUrl = (id: string,) => {
+
+
+
+
+  return `/libraries/${id}/badges`
+}
+
+/**
+ * Open to everyone who may view the Library. Another User's private Library,
+ * for Admins too, answers 404 exactly like a Library that does not exist.
+ * @summary Get the Streak and Badges of a Library.
+ */
+export const getLibraryBadges = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getLibraryBadgesResponse> => {
+
+  return kyFetch<getLibraryBadgesResponse>(getGetLibraryBadgesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type listLibraryItemQuotesResponse200 = {
   data: QuoteView[]
   status: 200
@@ -3274,6 +3350,90 @@ export const listLibraryItemQuotes = async (id: string,
     itemId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemQuotesResponse> => {
 
   return kyFetch<listLibraryItemQuotesResponse>(getListLibraryItemQuotesUrl(id,itemId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getLibraryStatsResponse200 = {
+  data: LibraryStats
+  status: 200
+}
+
+export type getLibraryStatsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getLibraryStatsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getLibraryStatsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getLibraryStatsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getLibraryStatsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getLibraryStatsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getLibraryStatsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getLibraryStatsResponseSuccess = (getLibraryStatsResponse200) & {
+  headers: Headers;
+};
+export type getLibraryStatsResponseError = (getLibraryStatsResponse400 | getLibraryStatsResponse401 | getLibraryStatsResponse404 | getLibraryStatsResponse422 | getLibraryStatsResponse429 | getLibraryStatsResponse500 | getLibraryStatsResponse503) & {
+  headers: Headers;
+};
+
+export type getLibraryStatsResponse = (getLibraryStatsResponseSuccess | getLibraryStatsResponseError)
+
+export const getGetLibraryStatsUrl = (id: string,
+    params?: GetLibraryStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/libraries/${id}/stats?${stringifiedParams}` : `/libraries/${id}/stats`
+}
+
+/**
+ * What its owner read in a year, or over all time when none is asked for.
+ * The Library must be visible or your own.
+ * @summary Get a Library's stats.
+ */
+export const getLibraryStats = async (id: string,
+    params?: GetLibraryStatsParams, options?: Parameters<typeof kyFetch>[1]): Promise<getLibraryStatsResponse> => {
+
+  return kyFetch<getLibraryStatsResponse>(getGetLibraryStatsUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -3568,6 +3728,67 @@ export const updateOwnLibrary = async (updateLibrary: UpdateLibrary, options?: P
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateLibrary, options?.headers)
+  }
+);}
+
+
+
+export type getOwnLibraryBadgesResponse200 = {
+  data: LibraryBadges
+  status: 200
+}
+
+export type getOwnLibraryBadgesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getOwnLibraryBadgesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getOwnLibraryBadgesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getOwnLibraryBadgesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getOwnLibraryBadgesResponseSuccess = (getOwnLibraryBadgesResponse200) & {
+  headers: Headers;
+};
+export type getOwnLibraryBadgesResponseError = (getOwnLibraryBadgesResponse401 | getOwnLibraryBadgesResponse429 | getOwnLibraryBadgesResponse500 | getOwnLibraryBadgesResponse503) & {
+  headers: Headers;
+};
+
+export type getOwnLibraryBadgesResponse = (getOwnLibraryBadgesResponseSuccess | getOwnLibraryBadgesResponseError)
+
+export const getGetOwnLibraryBadgesUrl = () => {
+
+
+
+
+  return `/me/library/badges`
+}
+
+/**
+ * The Streak counts consecutive days, in the Europe/Paris calendar, on which
+ * you logged progress, started a Reading or finished one. Badges are worked
+ * out from your history up to today, so deleting data can remove one.
+ * @summary Get your Streak and Badges.
+ */
+export const getOwnLibraryBadges = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryBadgesResponse> => {
+
+  return kyFetch<getOwnLibraryBadgesResponse>(getGetOwnLibraryBadgesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -5101,6 +5322,82 @@ export const listOwnQuotes = async ( options?: Parameters<typeof kyFetch>[1]): P
 
 
 
+export type getOwnLibraryStatsResponse200 = {
+  data: LibraryStats
+  status: 200
+}
+
+export type getOwnLibraryStatsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getOwnLibraryStatsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getOwnLibraryStatsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getOwnLibraryStatsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getOwnLibraryStatsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getOwnLibraryStatsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getOwnLibraryStatsResponseSuccess = (getOwnLibraryStatsResponse200) & {
+  headers: Headers;
+};
+export type getOwnLibraryStatsResponseError = (getOwnLibraryStatsResponse400 | getOwnLibraryStatsResponse401 | getOwnLibraryStatsResponse422 | getOwnLibraryStatsResponse429 | getOwnLibraryStatsResponse500 | getOwnLibraryStatsResponse503) & {
+  headers: Headers;
+};
+
+export type getOwnLibraryStatsResponse = (getOwnLibraryStatsResponseSuccess | getOwnLibraryStatsResponseError)
+
+export const getGetOwnLibraryStatsUrl = (params?: GetOwnLibraryStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/me/library/stats?${stringifiedParams}` : `/me/library/stats`
+}
+
+/**
+ * What you read in a year, or over all time when none is asked for.
+ * @summary Get your Library's stats.
+ */
+export const getOwnLibraryStats = async (params?: GetOwnLibraryStatsParams, options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryStatsResponse> => {
+
+  return kyFetch<getOwnLibraryStatsResponse>(getGetOwnLibraryStatsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type registerPushTokenResponse204 = {
   data: void
   status: 204
@@ -5185,6 +5482,163 @@ export const registerPushToken = async (registerPushTokenBody: RegisterPushToken
   {
     ...options,
     ...jsonRequestOptions('PUT', registerPushTokenBody, options?.headers)
+  }
+);}
+
+
+
+export type setReadingGoalResponse200 = {
+  data: ReadingGoal
+  status: 200
+}
+
+export type setReadingGoalResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setReadingGoalResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setReadingGoalResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setReadingGoalResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setReadingGoalResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setReadingGoalResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setReadingGoalResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setReadingGoalResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setReadingGoalResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setReadingGoalResponseSuccess = (setReadingGoalResponse200) & {
+  headers: Headers;
+};
+export type setReadingGoalResponseError = (setReadingGoalResponse400 | setReadingGoalResponse401 | setReadingGoalResponse403 | setReadingGoalResponse413 | setReadingGoalResponse415 | setReadingGoalResponse422 | setReadingGoalResponse429 | setReadingGoalResponse500 | setReadingGoalResponse503) & {
+  headers: Headers;
+};
+
+export type setReadingGoalResponse = (setReadingGoalResponseSuccess | setReadingGoalResponseError)
+
+export const getSetReadingGoalUrl = (year: number,) => {
+
+
+
+
+  return `/me/reading-goals/${year}`
+}
+
+/**
+ * Creates the goal or replaces it, for any calendar year, past ones included.
+ * @summary Set your Reading goal for a year.
+ */
+export const setReadingGoal = async (year: number,
+    setReadingGoalBody: SetReadingGoal, options?: Parameters<typeof kyFetch>[1]): Promise<setReadingGoalResponse> => {
+
+  return kyFetch<setReadingGoalResponse>(getSetReadingGoalUrl(year),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', setReadingGoalBody, options?.headers)
+  }
+);}
+
+
+
+export type removeReadingGoalResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeReadingGoalResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeReadingGoalResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeReadingGoalResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeReadingGoalResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type removeReadingGoalResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeReadingGoalResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeReadingGoalResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeReadingGoalResponseSuccess = (removeReadingGoalResponse204) & {
+  headers: Headers;
+};
+export type removeReadingGoalResponseError = (removeReadingGoalResponse400 | removeReadingGoalResponse401 | removeReadingGoalResponse403 | removeReadingGoalResponse422 | removeReadingGoalResponse429 | removeReadingGoalResponse500 | removeReadingGoalResponse503) & {
+  headers: Headers;
+};
+
+export type removeReadingGoalResponse = (removeReadingGoalResponseSuccess | removeReadingGoalResponseError)
+
+export const getRemoveReadingGoalUrl = (year: number,) => {
+
+
+
+
+  return `/me/reading-goals/${year}`
+}
+
+/**
+ * Succeeds whether or not the year had one.
+ * @summary Remove your Reading goal for a year.
+ */
+export const removeReadingGoal = async (year: number, options?: Parameters<typeof kyFetch>[1]): Promise<removeReadingGoalResponse> => {
+
+  return kyFetch<removeReadingGoalResponse>(getRemoveReadingGoalUrl(year),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 
@@ -7370,10 +7824,10 @@ export const getRemoveUserUrl = (id: string,) => {
 
 /**
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
- * Quotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and
- * their Invitation is revoked; shared Editions and the Meetings they announced
- * stay. It cannot be undone. A User who wrote Blog Posts (an Admin since
- * demoted) is kept until those are deleted.
+ * Quotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions
+ * are deleted and their Invitation is revoked; shared Editions and the
+ * Meetings they announced stay. It cannot be undone. A User who wrote Blog
+ * Posts (an Admin since demoted) is kept until those are deleted.
  * @summary Remove a User.
  */
 export const removeUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeUserResponse> => {
