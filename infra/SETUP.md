@@ -106,6 +106,20 @@ Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in
 
 If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new SHA-1 to this client.
 
+### Push notifications (Android)
+
+The API sends pushes through the [Expo Push Service](https://docs.expo.dev/push-notifications/sending-notifications/). Push is on exactly when `EXPO_ACCESS_TOKEN` is set: unset, nothing is claimed or sent, so nothing in the code waits on this section. Phones also need the APK that carries `expo-notifications` (#105). Everything here is free.
+
+Phones without Google Play services get no push.
+
+1. **Firebase**: create a project on the **Spark** plan (no payment method), and add an **Android** app with package name `dev.lmottet.shelf`. Download its `google-services.json`; #105 commits it and sets `android.googleServicesFile` in `apps/mobile/app.config.ts`.
+2. **EAS project**: set `EAS_PROJECT_ID` in `apps/mobile/app.config.ts` to the project's id (`apps/mobile/README.md`, "Releases"). The app needs it to get an Expo push token.
+3. **FCM V1 key**: in Firebase, **Project settings > Service accounts > Generate new private key**. Upload it with `eas credentials` in `apps/mobile`: **Android > production > Google Service Account > Manage your Google Service Account Key for Push Notifications (FCM V1) > Set up > Upload a new service account key**. Then delete the local JSON file. It never goes into git.
+4. **Access token**: on [expo.dev access tokens](https://expo.dev/settings/access-tokens), create a token and turn on **enhanced push security**, so only a caller with the token can push to the app.
+5. **Render**: set `EXPO_ACCESS_TOKEN` on the API service. From then on, the announcements of upcoming Meetings that were never sent go out late.
+
+Expo's terms, read on 2026-12-24: the service is free, up to 600 notifications a second per project and 100 messages per send request; `getReceipts` takes up to 1,000 ids, and receipts are cleared after 24 hours.
+
 ### Cloudflare R2 (Blog images)
 
 Blog Post images are the one thing Shelf hosts (ADR 0005). Dashboard labels below follow Cloudflare's docs as of 2026-12-23. Until these steps are done the image endpoints answer 503 and everything else works.

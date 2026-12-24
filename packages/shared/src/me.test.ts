@@ -6,7 +6,7 @@ import { ApiError, displayNameRefusal, isAdmin, isDisplayNameMissing, isDisplayN
 import examples from './rule-examples.json';
 
 const problem = (status: number, code: string) => new ApiError({ kind: 'problem', status, code, title: 'x', detail: 'x', requestId: 'req-1' });
-const me = (fields: Partial<Me>): Me => ({ id: 'u1', email: 'ada@example.com', role: 'member', ...fields });
+const me = (fields: Partial<Me>): Me => ({ id: 'u1', email: 'ada@example.com', role: 'member', language: 'fr', ...fields });
 
 describe('validateDisplayName', () => {
   it.each(examples.displayName.accepted)('accepts $input as the API does', ({ input, value }) => {

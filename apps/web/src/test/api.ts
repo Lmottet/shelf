@@ -17,6 +17,7 @@ export function aMe(overrides: Partial<Me> = {}): Me {
     google_name: 'Ada Lovelace',
     display_name: 'Ada',
     role: 'member',
+    language: 'fr',
     ...overrides,
   };
 }
