@@ -8,7 +8,7 @@ use time::{Date, Month};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::Subject;
+use super::{Subject, goals::GoalUnit};
 use crate::{
     auth::AuthUser,
     day::Day,
@@ -71,17 +71,6 @@ pub(crate) struct TagCount {
     tag: Tag,
     /// The finished books carrying it.
     books: i64,
-}
-
-/// What a Reading goal counts.
-#[derive(Serialize, ToSchema)]
-#[serde(rename_all = "lowercase")]
-#[allow(dead_code, reason = "built once the stats report the goal")]
-pub(crate) enum GoalUnit {
-    /// Books finished.
-    Books,
-    /// Pages read.
-    Pages,
 }
 
 /// A year's Reading goal and how far the year got.

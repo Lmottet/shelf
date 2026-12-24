@@ -3,7 +3,7 @@
 //! depends on this module.
 
 pub(crate) mod badges;
-mod goals;
+pub(crate) mod goals;
 pub(crate) mod library;
 mod streak;
 
