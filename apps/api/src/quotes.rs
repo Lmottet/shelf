@@ -21,7 +21,7 @@ use crate::{
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Patch, Path},
     ids::{LibraryId, LibraryItemId, QuoteId},
-    items::{MAX_NOTES_CHARS, require_item_in, require_own_item},
+    items::{check_private_text, require_item_in, require_own_item},
     libraries,
     state::AppState,
     text,
@@ -139,7 +139,7 @@ macro_rules! quote_query {
 fn quote_text(raw: &str) -> Result<String, ApiError> {
     text::typed(raw, MAX_TEXT_CHARS).ok_or(ApiError::Refused {
         code: ProblemCode::QuoteText,
-        detail: "text must be 1 to 1000 characters".into(),
+        detail: format!("text must be 1 to {MAX_TEXT_CHARS} characters").into(),
     })
 }
 
@@ -147,15 +147,6 @@ fn check_location(location: Option<&QuoteLocation>) -> Result<(), ApiError> {
     if location.is_some_and(|l| !(1..=MAX_LOCATION_NUMBER).contains(&l.number)) {
         return Err(ApiError::Validation(format!(
             "location.number must be 1 to {MAX_LOCATION_NUMBER}"
-        )));
-    }
-    Ok(())
-}
-
-fn check_comment(comment: Option<&String>) -> Result<(), ApiError> {
-    if comment.is_some_and(|c| c.chars().count() > MAX_NOTES_CHARS) {
-        return Err(ApiError::Validation(format!(
-            "comment must be at most {MAX_NOTES_CHARS} characters"
         )));
     }
     Ok(())
@@ -198,7 +189,7 @@ pub(crate) async fn add_quote(
 ) -> Result<(StatusCode, Json<Quote>), ApiError> {
     let text = quote_text(&input.text)?;
     check_location(input.location.as_ref())?;
-    check_comment(input.comment.as_ref())?;
+    check_private_text("comment", input.comment.as_deref())?;
     let row = quote_query!(
         "INSERT INTO quotes AS q
              (id, library_item_id, text, location_kind, location_number, comment, spoiler,
@@ -311,7 +302,7 @@ pub(crate) async fn update_quote(
         .transpose()?;
     let spoiler = input.spoiler.required("spoiler")?;
     check_location(input.location.as_value())?;
-    check_comment(input.comment.as_value())?;
+    check_private_text("comment", input.comment.as_value().map(String::as_str))?;
     let location = input.location.as_value();
     let row = quote_query!(
         "UPDATE quotes q SET

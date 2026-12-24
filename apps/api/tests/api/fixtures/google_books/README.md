@@ -1,14 +1,10 @@
 # Google Books fixtures
 
-These are HAND-WRITTEN, not captured. The volumes API needs an API key and none
-was available when they were written, so they follow the documented shape of
-`GET /books/v1/volumes?q=isbn:{isbn}` (https://developers.google.com/books/docs/v1/using):
-`kind`, `totalItems`, `items[].volumeInfo` with `title`, `authors`,
-`publishedDate`, `industryIdentifiers`, `language` (ISO 639-1, two letters) and
-`imageLinks` (http `books.google.com` URLs). A query with no match answers 200
-with `totalItems: 0` and no `items`. Replace with captured samples (and note the
-capture date) once a key is at hand.
+Captured on 2026-12-24 from `GET /books/v1/volumes?q=isbn:{isbn}` with a real
+API key: `volumes_fantastic_mr_fox.json` (ISBN 9780140328721) and `volumes_empty.json`
+(an ISBN Google does not know).
 
-A capture was tried on 2026-12-24 (for `volumeInfo.pageCount`) and failed: the
-key at hand was refused (400 `API_KEY_INVALID`) and a keyless call was over
-quota (429). `pageCount` is still as documented, not observed.
+Trimmed before committing: `description`, `searchInfo`, `saleInfo` and
+`accessInfo` (the publisher's text and the caller's country), and the country
+domain of `previewLink` and `infoLink`. Nothing the code reads was changed.
+`volumeInfo.pageCount` is a number; other volumes answer `0` for unknown.
