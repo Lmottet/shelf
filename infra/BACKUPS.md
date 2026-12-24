@@ -39,7 +39,7 @@ Rehearse again after large schema changes. Record each rehearsal:
 
 ## Android release keystore (once, human)
 
-EAS generates and holds the key that signs production APKs. Phones install an update only when it carries the same signature, so losing the key forces every User to uninstall and reinstall, and a leaked key lets anyone sign a fake update (ADR 0003). Keep one encrypted copy offline, made once, after the first production build:
+EAS generates and holds the key that signs production APKs. Phones install an update only when it carries the same signature, so losing the key forces every User to uninstall and reinstall, and a leaked key lets anyone sign a fake update (ADR 0003). Back it up once, after the first production build, as one encrypted file:
 
 ```bash
 # 1. In apps/mobile, logged in to Expo. Pick: Android > production > credentials.json >
@@ -54,11 +54,16 @@ age -d -i <keyfile> shelf-android-keystore.tar.gz.age | tar -tzf -
 rm -r credentials.json credentials
 ```
 
-Store `shelf-android-keystore.tar.gz.age` offline (a USB drive kept apart from the computer, and an attachment in the password manager). Never commit it, encrypted or not: `.gitignore` refuses `*.jks`, `*.keystore`, `credentials.json`, `credentials/` and `*.age`. Write the date here when done:
+Keep copies of `shelf-android-keystore.tar.gz.age` in two places:
 
-| Date     | Keystore SHA-1 (from `eas credentials`) | Copies |
-| -------- | --------------------------------------- | ------ |
-| not done |                                         |        |
+- the private `shelf-ops` repo, as `android/shelf-android-keystore.tar.gz.age`;
+- away from GitHub and this computer: an attachment in the password manager, or a USB drive.
+
+It is encrypted to the backup key, so `shelf-ops` holds ciphertext only. The private key never goes to GitHub. Never commit the file to this public repo, encrypted or not: `.gitignore` refuses `*.jks`, `*.keystore`, `credentials.json`, `credentials/` and `*.age`. Record it here:
+
+| Date       | Keystore SHA-1 (from `eas credentials`)                       | Copies      |
+| ---------- | ------------------------------------------------------------- | ----------- |
+| 2026-12-24 | `6D:4E:85:4D:56:91:C9:43:FF:72:4D:85:E8:D0:91:FE:36:C2:59:A4` | `shelf-ops` |
 
 If EAS ever loses the key, decrypt the archive in `apps/mobile` and use `eas credentials -p android` > production > credentials.json > "Upload credentials from credentials.json to EAS". Never let EAS generate a new keystore for `dev.lmottet.shelf`: every installed APK would refuse the next update.
 
