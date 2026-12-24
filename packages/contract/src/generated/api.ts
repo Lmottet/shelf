@@ -3985,6 +3985,9 @@ export const getCreateReadingUrl = (id: string,) => {
 /**
  * Allowed on any item, Wishlist included. Without a finish date the Reading
  * is in progress. Another User's item is a 404.
+ *
+ * `length` is filled first and `position` checked against the result. A
+ * refusal writes nothing, neither the Reading nor the Length.
  * @summary Record a Reading on one of your Library Items.
  */
 export const createReading = async (id: string,

@@ -19,9 +19,10 @@ use uuid::Uuid;
 use crate::{
     auth::AuthUser,
     day::Day,
+    editions::{self, LengthChange},
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
-    ids::{LibraryItemId, ReadingId},
+    ids::{EditionId, LibraryItemId, ReadingId},
     items::require_own_item,
     progress::{self, Progress},
     state::AppState,
@@ -147,12 +148,24 @@ pub(crate) struct NewReading {
     /// Use `abandoned` for a did-not-finish; `finished_on` is then the date the
     /// User stopped reading.
     outcome: Option<Outcome>,
+    /// Where you already are: logged as a first Progress entry dated today in
+    /// Europe/Paris, in the unit of the Edition's Format, within the same
+    /// bounds as `add_progress_entry`. Not allowed with `finished_on`.
+    #[schema(value_type = Option<i32>)]
+    position: Option<i64>,
+    /// The Edition's missing Length, filled as by `fill_edition_length`: on a
+    /// shared Edition a field already set keeps its value, on your own manual
+    /// Edition it is overwritten.
+    length: Option<LengthChange>,
 }
 
 /// Record a Reading on one of your Library Items.
 ///
 /// Allowed on any item, Wishlist included. Without a finish date the Reading
 /// is in progress. Another User's item is a 404.
+///
+/// `length` is filled first and `position` checked against the result. A
+/// refusal writes nothing, neither the Reading nor the Length.
 #[utoipa::path(
     post,
     path = "/me/library/items/{id}/readings",
@@ -162,7 +175,7 @@ pub(crate) struct NewReading {
     responses(
         (status = 201, description = "The new Reading", body = Reading),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Bad date, finish before start, an outcome without a finish date, `position` with `finished_on`, a position out of bounds (`progress_out_of_bounds`), a `position` on a Reading that starts after today (`entry_date_out_of_range`), or a bad Length", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create_reading(
@@ -172,6 +185,14 @@ pub(crate) async fn create_reading(
     Json(input): Json<NewReading>,
 ) -> Result<(StatusCode, Json<Reading>), ApiError> {
     let outcome = settle(input.started_on, input.finished_on, input.outcome)?;
+    if input.position.is_some() && input.finished_on.is_some() {
+        return Err(ApiError::Validation(
+            "position cannot be given with finished_on: only a Reading in progress has one".into(),
+        ));
+    }
+    let now = state.clock.now();
+    let id = ReadingId::new();
+    let mut tx = state.db.begin().await?;
     let reading = reading_query!(
         "INSERT INTO readings AS r
              (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)
@@ -180,17 +201,32 @@ pub(crate) async fn create_reading(
          WHERE i.id = $2 AND i.user_id = $3
          RETURNING",
         "",
-        Uuid::now_v7(),
+        id.get(),
         item.get(),
         user.id.get(),
         input.started_on as Option<Day>,
         input.finished_on as Option<Day>,
         outcome as Option<Outcome>,
-        state.clock.now(),
+        now,
     )
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
+    // The Length first: the position is checked against what is then stored.
+    if let Some(length) = &input.length {
+        let edition = sqlx::query_scalar!(
+            "SELECT edition_id FROM library_items WHERE id = $1 AND user_id = $2",
+            item.get(),
+            user.id.get(),
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        editions::fill_length(&mut tx, user.id, EditionId::from(edition), length, now).await?;
+    }
+    if let Some(position) = input.position {
+        progress::add(&mut tx, &state.clock, user.id, item, id, position, None).await?;
+    }
+    tx.commit().await?;
     Ok((
         StatusCode::CREATED,
         Json(answer_one(&state.db, reading).await?),

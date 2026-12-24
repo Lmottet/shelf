@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { LengthChange } from './lengthChange';
 import type { Outcome } from './outcome';
 
 export interface NewReading {
@@ -12,7 +13,15 @@ export interface NewReading {
      * @nullable
      */
   finished_on?: string | null;
+  length?: LengthChange | null;
   outcome?: Outcome | null;
+  /**
+     * Where you already are: logged as a first Progress entry dated today in
+     * Europe/Paris, in the unit of the Edition's Format, within the same
+     * bounds as `add_progress_entry`. Not allowed with `finished_on`.
+     * @nullable
+     */
+  position?: number | null;
   /**
      * `YYYY-MM-DD`.
      * @nullable

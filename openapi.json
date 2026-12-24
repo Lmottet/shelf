@@ -5763,7 +5763,7 @@
           "readings"
         ],
         "summary": "Record a Reading on one of your Library Items.",
-        "description": "Allowed on any item, Wishlist included. Without a finish date the Reading\nis in progress. Another User's item is a 404.",
+        "description": "Allowed on any item, Wishlist included. Without a finish date the Reading\nis in progress. Another User's item is a 404.\n\n`length` is filled first and `position` checked against the result. A\nrefusal writes nothing, neither the Reading nor the Length.",
         "operationId": "create_reading",
         "parameters": [
           {
@@ -5859,7 +5859,7 @@
             }
           },
           "422": {
-            "description": "Bad date, finish before start, or an outcome without a finish date",
+            "description": "Bad date, finish before start, an outcome without a finish date, `position` with `finished_on`, a position out of bounds (`progress_out_of_bounds`), a `position` on a Reading that starts after today (`entry_date_out_of_range`), or a bad Length",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10744,6 +10744,17 @@
             "format": "date",
             "description": "`YYYY-MM-DD`. Leave out for a Reading in progress."
           },
+          "length": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LengthChange",
+                "description": "The Edition's missing Length, filled as by `fill_edition_length`: on a\nshared Edition a field already set keeps its value, on your own manual\nEdition it is overwritten."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "outcome": {
             "oneOf": [
               {
@@ -10754,6 +10765,14 @@
                 "type": "null"
               }
             ]
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Where you already are: logged as a first Progress entry dated today in\nEurope/Paris, in the unit of the Edition's Format, within the same\nbounds as `add_progress_entry`. Not allowed with `finished_on`."
           },
           "started_on": {
             "type": [
