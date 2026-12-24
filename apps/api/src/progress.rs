@@ -19,7 +19,7 @@ use crate::{
     auth::AuthUser,
     clock::Clock,
     day::Day,
-    editions::Format,
+    editions::{ChapterCount, DurationMinutes, Format, Length, PageCount},
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Patch, Path},
     ids::{LibraryItemId, ProgressEntryId, ReadingId, UserId},
@@ -50,26 +50,18 @@ impl ProgressUnit {
     /// The lowest position, and the highest while the Length is unknown.
     fn range(self) -> (i32, i32) {
         match self {
-            Self::Page | Self::RemainingMinutes => (0, 100_000),
-            Self::Chapter => (1, 10_000),
+            Self::Page => (0, PageCount::MAX),
+            Self::Chapter => (1, ChapterCount::MAX),
+            Self::RemainingMinutes => (0, DurationMinutes::MAX),
         }
     }
-}
 
-/// An Edition's Length, one field per unit.
-#[derive(Clone, Copy)]
-struct Length {
-    page_count: Option<i32>,
-    chapter_count: Option<i32>,
-    duration_minutes: Option<i32>,
-}
-
-impl Length {
-    fn in_unit(self, unit: ProgressUnit) -> Option<i32> {
-        match unit {
-            ProgressUnit::Page => self.page_count,
-            ProgressUnit::Chapter => self.chapter_count,
-            ProgressUnit::RemainingMinutes => self.duration_minutes,
+    /// The part of `length` this unit is counted against.
+    fn of_length(self, length: Length) -> Option<i32> {
+        match self {
+            Self::Page => length.page_count,
+            Self::Chapter => length.chapter_count,
+            Self::RemainingMinutes => length.duration_minutes,
         }
     }
 }
@@ -131,7 +123,7 @@ impl EntryRow {
             unit: self.unit,
             position: self.position,
             on: self.logged_on,
-            percent: percent(self.unit, self.position, length.in_unit(self.unit)),
+            percent: percent(self.unit, self.position, self.unit.of_length(length)),
             created_at: self.created_at,
         }
     }
@@ -171,15 +163,11 @@ pub(crate) async fn of_readings(
                 unit: row.unit,
                 position: row.position,
                 on: row.logged_on,
-                percent: percent(row.unit, row.position, length.in_unit(row.unit)),
+                percent: percent(row.unit, row.position, row.unit.of_length(length)),
             };
             (row.reading_id, progress)
         })
         .collect())
-}
-
-fn out_of_range(code: ProblemCode, detail: String) -> ApiError {
-    ApiError::OutOfRange { code, detail }
 }
 
 /// What an entry of one of the owner's Readings is checked against.
@@ -187,33 +175,21 @@ struct OwnReading {
     started_on: Option<Day>,
     finished_on: Option<Day>,
     format: Format,
-    page_count: Option<i32>,
-    chapter_count: Option<i32>,
-    duration_minutes: Option<i32>,
+    length: Length,
 }
 
 impl OwnReading {
-    fn length(&self) -> Length {
-        Length {
-            page_count: self.page_count,
-            chapter_count: self.chapter_count,
-            duration_minutes: self.duration_minutes,
-        }
-    }
-
     /// `position`, if it fits this unit; only the cap bounds it while the
     /// Length is unknown.
     fn position(&self, unit: ProgressUnit, position: i64) -> Result<i32, ApiError> {
         let (lowest, cap) = unit.range();
-        let highest = self.length().in_unit(unit).unwrap_or(cap);
+        let highest = unit.of_length(self.length).unwrap_or(cap);
         i32::try_from(position)
             .ok()
             .filter(|p| (lowest..=highest).contains(p))
-            .ok_or_else(|| {
-                out_of_range(
-                    ProblemCode::ProgressOutOfBounds,
-                    format!("position must be from {lowest} to {highest}"),
-                )
+            .ok_or_else(|| ApiError::Refused {
+                code: ProblemCode::ProgressOutOfBounds,
+                detail: format!("position must be from {lowest} to {highest}").into(),
             })
     }
 
@@ -222,28 +198,27 @@ impl OwnReading {
         if let Some(Day(start)) = self.started_on
             && on < start
         {
-            return Err(out_of_range(
-                ProblemCode::EntryDateOutOfRange,
-                format!("on must be {start} or later"),
-            ));
+            return Err(ApiError::Refused {
+                code: ProblemCode::EntryDateOutOfRange,
+                detail: format!("on must be {start} or later").into(),
+            });
         }
         let latest = self.finished_on.map_or(today, |Day(end)| end.min(today));
         if on > latest {
-            return Err(out_of_range(
-                ProblemCode::EntryDateOutOfRange,
-                format!("on must be {latest} or earlier"),
-            ));
+            return Err(ApiError::Refused {
+                code: ProblemCode::EntryDateOutOfRange,
+                detail: format!("on must be {latest} or earlier").into(),
+            });
         }
         Ok(Day(on))
     }
 }
 
-/// `query_as!(OwnReading, ..)`, the owner named in the WHERE clause, with
+/// The [`OwnReading`] query, the owner named in the WHERE clause, with
 /// `$lock` at the end.
 macro_rules! own_reading_query {
     ($lock:tt, $owner:expr, $item:expr, $reading:expr) => {
-        sqlx::query_as!(
-            OwnReading,
+        sqlx::query!(
             r#"SELECT r.started_on AS "started_on: Day",
                       r.finished_on AS "finished_on: Day",
                       e.format AS "format: Format",
@@ -256,6 +231,31 @@ macro_rules! own_reading_query {
             $reading.get(),
             $item.get(),
             $owner.get()
+        )
+        .map(|row| OwnReading {
+            started_on: row.started_on,
+            finished_on: row.finished_on,
+            format: row.format,
+            length: Length {
+                page_count: row.page_count,
+                chapter_count: row.chapter_count,
+                duration_minutes: row.duration_minutes,
+            },
+        })
+    };
+}
+
+/// `query_as!(EntryRow, ..)` with the columns filled in between `$before` and
+/// `$after`. The table is always called `p`.
+macro_rules! entry_query {
+    ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::query_as!(
+            EntryRow,
+            $before
+                + r#" p.id, p.unit AS "unit: ProgressUnit", p.position,
+                      p.logged_on AS "logged_on: Day", p.created_at "#
+                + $after,
+            $($arg),*
         )
     };
 }
@@ -295,13 +295,12 @@ pub(crate) async fn add(
     let position = target.position(unit, position)?;
     let today = clock.today_in_paris();
     let on = target.date(on.map_or(today, |d| d.0), today)?;
-    let row = sqlx::query_as!(
-        EntryRow,
-        r#"INSERT INTO progress_entries
+    let row = entry_query!(
+        "INSERT INTO progress_entries AS p
              (id, reading_id, unit, position, logged_on, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $6)
-           RETURNING id, unit AS "unit: ProgressUnit", position,
-                     logged_on AS "logged_on: Day", created_at"#,
+         VALUES ($1, $2, $3, $4, $5, $6, $6)
+         RETURNING",
+        "",
         ProgressEntryId::new().get(),
         reading.get(),
         unit as ProgressUnit,
@@ -311,7 +310,7 @@ pub(crate) async fn add(
     )
     .fetch_one(conn)
     .await?;
-    Ok(row.answer(target.length()))
+    Ok(row.answer(target.length))
 }
 
 /// List the Progress entries of one of your Readings.
@@ -342,19 +341,21 @@ pub(crate) async fn list(
         .fetch_optional(&state.db)
         .await?
         .ok_or(ApiError::NotFound)?;
-    let rows = sqlx::query_as!(
-        EntryRow,
-        r#"SELECT id, unit AS "unit: ProgressUnit", position,
-                  logged_on AS "logged_on: Day", created_at
-           FROM progress_entries
-           WHERE reading_id = $1
-           ORDER BY logged_on DESC, created_at DESC, id DESC"#,
-        reading.get()
+    let rows = entry_query!(
+        "SELECT",
+        "FROM progress_entries p
+         JOIN readings r ON r.id = p.reading_id
+         JOIN library_items i ON i.id = r.library_item_id
+         WHERE p.reading_id = $1 AND i.user_id = $2
+         ORDER BY p.logged_on DESC, p.created_at DESC, p.id DESC",
+        reading.get(),
+        user.id.get()
     )
     .fetch_all(&state.db)
     .await?;
-    let length = target.length();
-    Ok(Json(rows.into_iter().map(|r| r.answer(length)).collect()))
+    Ok(Json(
+        rows.into_iter().map(|r| r.answer(target.length)).collect(),
+    ))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -463,12 +464,15 @@ pub(crate) async fn update(
     let mut tx = state.db.begin().await?;
     let target = lock_own_reading(&mut tx, user.id, item, reading).await?;
     // Every entry write holds the Reading's lock, so this one stays put.
-    let kept = sqlx::query!(
-        r#"SELECT unit AS "unit: ProgressUnit", logged_on AS "logged_on: Day"
-           FROM progress_entries
-           WHERE id = $1 AND reading_id = $2"#,
+    let kept = entry_query!(
+        "SELECT",
+        "FROM progress_entries p
+         JOIN readings r ON r.id = p.reading_id
+         JOIN library_items i ON i.id = r.library_item_id
+         WHERE p.id = $1 AND p.reading_id = $2 AND i.user_id = $3",
         entry.get(),
-        reading.get()
+        reading.get(),
+        user.id.get()
     )
     .fetch_optional(&mut *tx)
     .await?
@@ -478,16 +482,20 @@ pub(crate) async fn update(
         .transpose()?;
     let today = state.clock.today_in_paris();
     let on = target.date(on.unwrap_or(kept.logged_on).0, today)?;
-    let row = sqlx::query_as!(
-        EntryRow,
-        r#"UPDATE progress_entries
-           SET position = COALESCE($2, position),
-               logged_on = $3,
-               updated_at = $4
-           WHERE id = $1
-           RETURNING id, unit AS "unit: ProgressUnit", position,
-                     logged_on AS "logged_on: Day", created_at"#,
+    let row = entry_query!(
+        "UPDATE progress_entries p SET
+             position = COALESCE($4, p.position),
+             logged_on = $5,
+             updated_at = $6
+         FROM readings r
+         JOIN library_items i ON i.id = r.library_item_id
+         WHERE p.id = $1 AND p.reading_id = $2
+           AND r.id = p.reading_id AND i.user_id = $3
+         RETURNING",
+        "",
         entry.get(),
+        reading.get(),
+        user.id.get(),
         position,
         on as Day,
         state.clock.now(),
@@ -495,7 +503,7 @@ pub(crate) async fn update(
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(Json(row.answer(target.length())))
+    Ok(Json(row.answer(target.length)))
 }
 
 /// Remove one of your Progress entries.
@@ -525,9 +533,12 @@ pub(crate) async fn remove(
     let mut tx = state.db.begin().await?;
     lock_own_reading(&mut tx, user.id, item, reading).await?;
     let done = sqlx::query!(
-        "DELETE FROM progress_entries WHERE id = $1 AND reading_id = $2",
+        "DELETE FROM progress_entries p USING readings r, library_items i
+         WHERE p.id = $1 AND p.reading_id = $2 AND r.id = p.reading_id
+           AND i.id = r.library_item_id AND i.user_id = $3",
         entry.get(),
-        reading.get()
+        reading.get(),
+        user.id.get()
     )
     .execute(&mut *tx)
     .await?;

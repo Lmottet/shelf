@@ -126,27 +126,38 @@ async fn assemble<R, T>(
         .collect()
 }
 
+/// `query!(..)` for item rows: what both shapes read, then `$columns`, for the
+/// items `$filter` picks, oldest first. `open_reading` is the latest Reading
+/// while it is in progress.
+macro_rules! item_query {
+    ($columns:tt, $filter:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::query!(
+            r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
+                      s.status AS "reading_status!: ReadingStatus",
+                      CASE WHEN s.status = 'reading' THEN
+                          (SELECT k.id FROM reading_rank k
+                           WHERE k.library_item_id = i.id AND k.rank = 1)
+                      END AS "open_reading?" "#
+                + $columns
+                + " FROM library_items i
+                    JOIN library_item_reading_status s ON s.library_item_id = i.id
+                    WHERE "
+                + $filter
+                + " ORDER BY i.created_at, i.id",
+            $($arg),*
+        )
+    };
+}
+
 /// The items of a Library the viewer may read, in the viewer's shape: no
 /// notes column, and manual Editions without their ISBN.
 async fn view_items(
     db: &sqlx::PgPool,
     library: ReadableLibrary,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
-                  s.status AS "reading_status!: ReadingStatus",
-                  CASE WHEN s.status = 'reading' THEN
-                      (SELECT k.id FROM reading_rank k
-                       WHERE k.library_item_id = i.id AND k.rank = 1)
-                  END AS "open_reading?"
-           FROM library_items i
-           JOIN library_item_reading_status s ON s.library_item_id = i.id
-           WHERE i.library_id = $1
-           ORDER BY i.created_at, i.id"#,
-        library.id().get(),
-    )
-    .fetch_all(db)
-    .await?;
+    let rows = item_query!("", "i.library_id = $1", library.id().get(),)
+        .fetch_all(db)
+        .await?;
     assemble(
         db,
         rows,
@@ -206,17 +217,9 @@ async fn own_items(
     user: UserId,
     item: Option<LibraryItemId>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
-                  i.notes, i.created_at, s.status AS "reading_status!: ReadingStatus",
-                  CASE WHEN s.status = 'reading' THEN
-                      (SELECT k.id FROM reading_rank k
-                       WHERE k.library_item_id = i.id AND k.rank = 1)
-                  END AS "open_reading?"
-           FROM library_items i
-           JOIN library_item_reading_status s ON s.library_item_id = i.id
-           WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
-           ORDER BY i.created_at, i.id"#,
+    let rows = item_query!(
+        ", i.notes, i.created_at",
+        "i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)",
         user.get(),
         item.map(LibraryItemId::get),
     )

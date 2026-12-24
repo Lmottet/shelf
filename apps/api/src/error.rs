@@ -1,6 +1,6 @@
 //! One error type for every handler, rendered as RFC 9457 problem+json.
 
-use std::fmt;
+use std::{borrow::Cow, fmt};
 
 use axum::{
     Json,
@@ -116,19 +116,16 @@ pub enum ApiError {
     AlreadyDecided(String),
     #[error("the Reading is closed")]
     ReadingClosed,
-    /// A 422 of its own whose detail names the field and the bound, never
-    /// what was sent.
-    #[error("out of range: {detail}")]
-    OutOfRange { code: ProblemCode, detail: String },
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("the User wrote Blog Posts")]
     UserHasBlogPosts,
-    /// A 422 that clients tell apart from a field that does not fit.
+    /// A 422 that clients tell apart from a field that does not fit. The
+    /// detail may name a field and its bound, never what was sent.
     #[error("refused: {detail}")]
     Refused {
         code: ProblemCode,
-        detail: &'static str,
+        detail: Cow<'static, str>,
     },
     #[error("no image storage is configured")]
     StorageUnavailable,
@@ -285,9 +282,6 @@ impl IntoResponse for ApiError {
                 ProblemCode::ReadingClosed,
                 "This Reading is finished or abandoned.",
             ),
-            ApiError::OutOfRange { code, detail } => {
-                problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
-            }
             ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT q.id, q.library_item_id, q.text,\n                      q.location_kind AS \"location_kind: QuoteLocationKind\",\n                      q.location_number, q.comment, q.spoiler, q.created_at FROM quotes q\n         WHERE q.library_item_id = $1\n         ORDER BY q.created_at DESC, q.id DESC",
+  "query": "SELECT q.id, q.library_item_id, q.text,\n                      q.location_kind AS \"location_kind: QuoteLocationKind\",\n                      q.location_number, q.comment, q.spoiler, q.created_at FROM quotes q\n         JOIN library_items i ON i.id = q.library_item_id\n         WHERE q.library_item_id = $1 AND i.user_id = $2\n         ORDER BY q.created_at DESC, q.id DESC",
   "describe": {
     "columns": [
       {
@@ -94,6 +94,7 @@
     ],
     "parameters": {
       "Left": [
+        "Uuid",
         "Uuid"
       ]
     },
@@ -108,5 +109,5 @@
       false
     ]
   },
-  "hash": "80551268fe6809167077499b9d9ec9c5616ecf8c3759b092a041647cec6706c6"
+  "hash": "489b16b1cd3278316e20c95daf1723e858f7607181c5e4908458b162d6c7303c"
 }

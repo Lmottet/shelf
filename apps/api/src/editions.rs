@@ -377,6 +377,8 @@ impl Year {
 pub(crate) struct LengthValue<const MAX: i32>(i32);
 
 impl<const MAX: i32> LengthValue<MAX> {
+    pub(crate) const MAX: i32 = MAX;
+
     fn new(n: i64) -> Option<Self> {
         let n = i32::try_from(n).ok()?;
         (1..=MAX).contains(&n).then_some(Self(n))
@@ -418,8 +420,16 @@ impl<'de, const MAX: i32> Deserialize<'de> for LengthValue<MAX> {
 
 /// As the table's CHECKs have them.
 pub(crate) type PageCount = LengthValue<100_000>;
-type ChapterCount = LengthValue<10_000>;
-type DurationMinutes = LengthValue<100_000>;
+pub(crate) type ChapterCount = LengthValue<10_000>;
+pub(crate) type DurationMinutes = LengthValue<100_000>;
+
+/// The Length an Edition holds, each part possibly unknown.
+#[derive(Clone, Copy)]
+pub(crate) struct Length {
+    pub(crate) page_count: Option<i32>,
+    pub(crate) chapter_count: Option<i32>,
+    pub(crate) duration_minutes: Option<i32>,
+}
 
 /// A change to an Edition's Length.
 #[derive(Debug, Default, Deserialize, ToSchema)]

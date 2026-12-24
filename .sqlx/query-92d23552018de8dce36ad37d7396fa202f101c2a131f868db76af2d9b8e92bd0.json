@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM progress_entries p USING readings r, library_items i\n         WHERE p.id = $1 AND p.reading_id = $2 AND r.id = p.reading_id\n           AND i.id = r.library_item_id AND i.user_id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92d23552018de8dce36ad37d7396fa202f101c2a131f868db76af2d9b8e92bd0"
+}

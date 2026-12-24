@@ -334,7 +334,7 @@ pub(crate) async fn update(
     if row.published_at.is_some() && next.slug != current.slug {
         return Err(ApiError::Refused {
             code: ProblemCode::SlugFrozen,
-            detail: "the slug of a published Post no longer changes",
+            detail: "the slug of a published Post no longer changes".into(),
         });
     }
     if next != saved {

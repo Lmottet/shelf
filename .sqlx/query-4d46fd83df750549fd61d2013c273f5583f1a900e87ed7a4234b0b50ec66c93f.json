@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                  i.notes, i.created_at, s.status AS \"reading_status!: ReadingStatus\",\n                  CASE WHEN s.status = 'reading' THEN\n                      (SELECT k.id FROM reading_rank k\n                       WHERE k.library_item_id = i.id AND k.rank = 1)\n                  END AS \"open_reading?\"\n           FROM library_items i\n           JOIN library_item_reading_status s ON s.library_item_id = i.id\n           WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)\n           ORDER BY i.created_at, i.id",
+  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN\n                          (SELECT k.id FROM reading_rank k\n                           WHERE k.library_item_id = i.id AND k.rank = 1)\n                      END AS \"open_reading?\"  FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE i.library_id = $1 ORDER BY i.created_at, i.id",
   "describe": {
     "columns": [
       {
@@ -49,28 +49,6 @@
       },
       {
         "ordinal": 4,
-        "name": "notes",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "library_items",
-            "name": "notes"
-          }
-        }
-      },
-      {
-        "ordinal": 5,
-        "name": "created_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "library_items",
-            "name": "created_at"
-          }
-        }
-      },
-      {
-        "ordinal": 6,
         "name": "reading_status!: ReadingStatus",
         "type_info": "Text",
         "origin": {
@@ -81,7 +59,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 5,
         "name": "open_reading?",
         "type_info": "Uuid",
         "origin": "Expression"
@@ -89,7 +67,6 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Uuid"
       ]
     },
@@ -99,10 +76,8 @@
       false,
       true,
       true,
-      false,
-      true,
       null
     ]
   },
-  "hash": "13d79eec409a1d343173e7ccc511c2088b71e7f4fdd88927ebb75dcb411cf65e"
+  "hash": "4d46fd83df750549fd61d2013c273f5583f1a900e87ed7a4234b0b50ec66c93f"
 }

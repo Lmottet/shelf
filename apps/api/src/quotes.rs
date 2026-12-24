@@ -139,7 +139,7 @@ macro_rules! quote_query {
 fn quote_text(raw: &str) -> Result<String, ApiError> {
     text::typed(raw, MAX_TEXT_CHARS).ok_or(ApiError::Refused {
         code: ProblemCode::QuoteText,
-        detail: "text must be 1 to 1000 characters",
+        detail: "text must be 1 to 1000 characters".into(),
     })
 }
 
@@ -246,9 +246,11 @@ pub(crate) async fn list_item_quotes(
     let rows = quote_query!(
         "SELECT",
         "FROM quotes q
-         WHERE q.library_item_id = $1
+         JOIN library_items i ON i.id = q.library_item_id
+         WHERE q.library_item_id = $1 AND i.user_id = $2
          ORDER BY q.created_at DESC, q.id DESC",
-        item.get()
+        item.get(),
+        user.id.get()
     )
     .fetch_all(&state.db)
     .await?;

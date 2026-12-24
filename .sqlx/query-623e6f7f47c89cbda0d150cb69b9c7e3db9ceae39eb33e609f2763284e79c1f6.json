@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO progress_entries\n             (id, reading_id, unit, position, logged_on, created_at, updated_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $6)\n           RETURNING id, unit AS \"unit: ProgressUnit\", position,\n                     logged_on AS \"logged_on: Day\", created_at",
+  "query": "INSERT INTO progress_entries AS p\n             (id, reading_id, unit, position, logged_on, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $6)\n         RETURNING p.id, p.unit AS \"unit: ProgressUnit\", p.position,\n                      p.logged_on AS \"logged_on: Day\", p.created_at ",
   "describe": {
     "columns": [
       {
@@ -77,5 +77,5 @@
       false
     ]
   },
-  "hash": "dfce7d47e80f219e8f54b28d8b9e78f7902298153f0b481878e3f00f8a176ce8"
+  "hash": "623e6f7f47c89cbda0d150cb69b9c7e3db9ceae39eb33e609f2763284e79c1f6"
 }

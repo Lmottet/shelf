@@ -216,7 +216,7 @@ async fn hold_targets(tx: &mut PgConnection, targets: &[ReferenceTarget]) -> Res
     if found < targets.len() {
         return Err(ApiError::Refused {
             code: ProblemCode::ReferenceNotFound,
-            detail: "a Reference names nothing in the shared catalogue",
+            detail: "a Reference names nothing in the shared catalogue".into(),
         });
     }
     Ok(())

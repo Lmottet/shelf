@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, unit AS \"unit: ProgressUnit\", position,\n                  logged_on AS \"logged_on: Day\", created_at\n           FROM progress_entries\n           WHERE reading_id = $1\n           ORDER BY logged_on DESC, created_at DESC, id DESC",
+  "query": "SELECT p.id, p.unit AS \"unit: ProgressUnit\", p.position,\n                      p.logged_on AS \"logged_on: Day\", p.created_at FROM progress_entries p\n         JOIN readings r ON r.id = p.reading_id\n         JOIN library_items i ON i.id = r.library_item_id\n         WHERE p.reading_id = $1 AND i.user_id = $2\n         ORDER BY p.logged_on DESC, p.created_at DESC, p.id DESC",
   "describe": {
     "columns": [
       {
@@ -61,6 +61,7 @@
     ],
     "parameters": {
       "Left": [
+        "Uuid",
         "Uuid"
       ]
     },
@@ -72,5 +73,5 @@
       false
     ]
   },
-  "hash": "e656f4cce130e8e7cce5ba0419064908778a2864c68e86841423fc8ecdc64cab"
+  "hash": "513d3a1dfc91c3ef3216bb79a3559f1843a4095d731eab5d7ce592d27bdd51ad"
 }
