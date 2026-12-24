@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, starts_at, place, created_by, created_at, cancelled_at\n         FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
+  "query": "SELECT id, starts_at, place, link, created_by, created_at, changed_at, changed_start,\n                changed_place, changed_link, cancelled_at\n         FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "link",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "link"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "created_by",
         "type_info": "Uuid",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -59,7 +70,51 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
+        "name": "changed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "changed_start",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_start"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "changed_place",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_place"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "changed_link",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_link"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
         "name": "cancelled_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -79,10 +134,15 @@
       false,
       false,
       true,
+      true,
+      false,
+      false,
+      true,
+      false,
       false,
       false,
       true
     ]
   },
-  "hash": "d2ef75af31ef35b0c0dea5de62b63aad7acbce232555d6183424616d8b7e20c5"
+  "hash": "57c2379310dabaf59e490bb1e658d831bf9aeab63dbafb7b1beb5b62218e0f44"
 }

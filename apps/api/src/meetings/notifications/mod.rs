@@ -18,7 +18,7 @@ use crate::{error::ApiError, ids::UserId, push, state::AppState};
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[allow(
     dead_code,
-    reason = "the column takes all five; changed and cancelled, then the timed two, are planned later"
+    reason = "the column takes all five; the timed two are planned later"
 )]
 enum Kind {
     Announced,
@@ -33,8 +33,15 @@ struct Scheduled {
     id: Uuid,
     starts_at: OffsetDateTime,
     place: Option<String>,
+    link: Option<String>,
     created_by: UserId,
     created_at: OffsetDateTime,
+    /// The last change of the start, the place or the link, and which of them
+    /// it and those just before it touched.
+    changed_at: Option<OffsetDateTime>,
+    changed_start: bool,
+    changed_place: bool,
+    changed_link: bool,
     cancelled_at: Option<OffsetDateTime>,
 }
 
@@ -51,6 +58,15 @@ fn plan(meeting: &Scheduled) -> Vec<Planned> {
         kind: Kind::Announced,
         at: meeting.created_at,
     }];
+    let events = [
+        (Kind::Changed, meeting.changed_at),
+        (Kind::Cancelled, meeting.cancelled_at),
+    ];
+    planned.extend(
+        events
+            .into_iter()
+            .filter_map(|(kind, at)| Some(Planned { kind, at: at? })),
+    );
     // A cancelled Meeting says nothing but that it is cancelled.
     if meeting.cancelled_at.is_some() {
         planned.retain(|p| p.kind == Kind::Cancelled);
@@ -103,7 +119,8 @@ async fn read(
     now: OffsetDateTime,
 ) -> Result<(Vec<Scheduled>, Vec<(Uuid, Kind, OffsetDateTime)>), ApiError> {
     let meetings = sqlx::query!(
-        "SELECT id, starts_at, place, created_by, created_at, cancelled_at
+        "SELECT id, starts_at, place, link, created_by, created_at, changed_at, changed_start,
+                changed_place, changed_link, cancelled_at
          FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
         now,
     )
@@ -115,8 +132,13 @@ async fn read(
             id: m.id,
             starts_at: m.starts_at,
             place: m.place,
+            link: m.link,
             created_by: m.created_by.into(),
             created_at: m.created_at,
+            changed_at: m.changed_at,
+            changed_start: m.changed_start,
+            changed_place: m.changed_place,
+            changed_link: m.changed_link,
             cancelled_at: m.cancelled_at,
         })
         .collect();
