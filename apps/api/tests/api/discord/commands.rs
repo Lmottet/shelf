@@ -61,7 +61,7 @@ async fn an_empty_list_replaces_the_global_list_and_each_guilds(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn the_global_list_is_registered_while_the_database_fails(pool: PgPool) {
+async fn timing_the_global_list_is_registered_while_the_database_fails(pool: PgPool) {
     let u = users_with_env(pool.clone(), &[TOKEN]).await;
     discord_takes_registrations(&u).await;
     guilds_table(&pool, false).await;

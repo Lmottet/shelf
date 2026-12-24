@@ -727,7 +727,7 @@ async fn guilds_table(pool: &PgPool, there: bool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn events_the_database_fails_on_are_stored_later_in_order(pool: PgPool) {
+async fn timing_events_the_database_fails_on_are_stored_later_in_order(pool: PgPool) {
     let u = users(pool.clone()).await;
     hear(&u, guild_create(CHESS_GUILD, "Chess")).await;
     guilds_table(&pool, false).await;
@@ -750,4 +750,24 @@ async fn events_the_database_fails_on_are_stored_later_in_order(pool: PgPool) {
     assert_eq!(listed.len(), 2, "{listed:?}");
     // Joined then removed, in that order.
     assert!(listed.iter().all(|guild| guild["left_at"] != Value::Null));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn timing_an_event_the_database_rejects_does_not_hold_back_the_next(pool: PgPool) {
+    let u = users(pool).await;
+    let mut intake = Intake::new(u.app.state.clone());
+    // Postgres takes no NUL in text, however often it is asked.
+    for event in [
+        guild_create(CHESS_GUILD, "Che\0ss"),
+        guild_create(BOOK_GUILD, "Book Club"),
+    ] {
+        intake.take(event).expect("taken");
+    }
+    tokio::time::timeout(std::time::Duration::from_secs(8), intake.finish())
+        .await
+        .expect("the rejected event is given up");
+
+    let listed = guilds(&u).await;
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert_eq!(listed[0]["discord_id"], BOOK_GUILD);
 }

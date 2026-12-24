@@ -3,11 +3,15 @@
 //! Taking an event never waits, so that the connection is always being read.
 //! What it says about a Guild is stored behind, one event at a time and in the
 //! order they came: a resume does not send an event again, so a database that
-//! fails is tried until it takes it.
+//! fails is tried until it takes it. Only what it rejects for its content is
+//! given up, so that it cannot hold back what follows.
 
 use std::{panic, time::Duration};
 
-use tokio::{sync::mpsc, task::JoinSet};
+use tokio::{
+    sync::mpsc,
+    task::{JoinError, JoinSet},
+};
 use twilight_gateway::{Event, EventTypeFlags};
 use twilight_model::{
     gateway::payload::incoming::GuildCreate,
@@ -97,6 +101,8 @@ impl Intake {
             // Lists every Guild the bot is in, unavailable ones included: the
             // others were removed while it was away.
             Event::Ready(ready) => {
+                // Every Guild comes again, and is registered again.
+                state.discord.forget_guild_registrations();
                 state.discord.set_connected(true);
                 state.discord.set_application(ready.application.id);
                 self.replies.spawn(commands::register_global(state.clone()));
@@ -118,6 +124,8 @@ impl Intake {
             }
             // `unavailable` is an outage: the bot is still in the Guild.
             Event::GuildDelete(guild) if guild.unavailable != Some(true) => {
+                // There is no list left to register there.
+                state.discord.record_registration(Some(guild.id), true);
                 self.store(Write::Left(guild.id));
             }
             // Not behind the writes: Discord waits 3 seconds for an answer.
@@ -130,8 +138,16 @@ impl Intake {
         Ok(())
     }
 
-    /// Wait until everything taken is stored and answered.
+    /// Wait until everything taken is stored and answered. A task that
+    /// panicked is logged.
     pub async fn finish(self) {
+        for error in self.settle().await {
+            failed(&error);
+        }
+    }
+
+    /// Wait for every task and return those that failed.
+    async fn settle(self) -> Vec<JoinError> {
         let Self {
             writes,
             mut storing,
@@ -139,8 +155,9 @@ impl Intake {
             ..
         } = self;
         drop(writes);
-        join_all(&mut storing).await;
-        join_all(&mut replies).await;
+        let mut errors = join_all(&mut storing).await;
+        errors.extend(join_all(&mut replies).await);
+        errors
     }
 
     fn store(&self, write: Write) {
@@ -151,11 +168,16 @@ impl Intake {
     }
 }
 
-/// Take one event and wait for all it leads to.
+/// Take one event and wait for all it leads to. Unlike the live connection,
+/// it passes on a panic, so that a test sees it.
 pub async fn handle_event(state: &AppState, json: String) -> Result<(), EventError> {
     let mut intake = Intake::new(state.clone());
     intake.take(json)?;
-    intake.finish().await;
+    for error in intake.settle().await {
+        if error.is_panic() {
+            panic::resume_unwind(error.into_panic());
+        }
+    }
     Ok(())
 }
 
@@ -164,6 +186,11 @@ async fn store_in_order(state: AppState, mut queued: mpsc::UnboundedReceiver<Wri
     while let Some(write) = queued.recv().await {
         let mut wait = FIRST_RETRY;
         while let Err(error) = write.store(&state).await {
+            if is_rejected(&error) {
+                // The message names no value, so no name is logged.
+                tracing::error!(%error, "Discord event rejected, given up");
+                break;
+            }
             tracing::warn!(%error, ?wait, "Discord event not stored, trying again");
             tokio::time::sleep(wait).await;
             wait = (wait * 2).min(LONGEST_RETRY);
@@ -175,25 +202,41 @@ async fn store_in_order(state: AppState, mut queued: mpsc::UnboundedReceiver<Wri
             registrations.spawn(commands::register_guild(state.clone(), guild));
         }
     }
-    join_all(&mut registrations).await;
+    for error in join_all(&mut registrations).await {
+        // Ends this task with it: `settle` reports it.
+        if error.is_panic() {
+            panic::resume_unwind(error.into_panic());
+        }
+    }
+}
+
+/// Whether the database refuses the data itself (SQLSTATE class 22, data, or
+/// 23, integrity): trying again cannot help.
+fn is_rejected(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .and_then(sqlx::error::DatabaseError::code)
+        .is_some_and(|code| code.starts_with("22") || code.starts_with("23"))
 }
 
 /// Clear away the tasks that have ended.
 fn reap(tasks: &mut JoinSet<()>) {
     while let Some(done) = tasks.try_join_next() {
         if let Err(error) = done {
-            tracing::error!(%error, "a Discord task failed");
+            failed(&error);
         }
     }
 }
 
-/// Wait for every task, passing on a panic.
-async fn join_all(tasks: &mut JoinSet<()>) {
+fn failed(error: &JoinError) {
+    tracing::error!(%error, "a Discord task failed");
+}
+
+/// Wait for every task and return those that failed.
+async fn join_all(tasks: &mut JoinSet<()>) -> Vec<JoinError> {
+    let mut errors = Vec::new();
     while let Some(done) = tasks.join_next().await {
-        if let Err(error) = done
-            && error.is_panic()
-        {
-            panic::resume_unwind(error.into_panic());
-        }
+        errors.extend(done.err());
     }
+    errors
 }

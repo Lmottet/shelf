@@ -96,6 +96,10 @@ impl Discord {
         }
     }
 
+    pub(super) fn forget_guild_registrations(&self) {
+        self.unregistered_lists().retain(Option::is_none);
+    }
+
     pub(super) fn unregistered(&self) -> Vec<Option<Id<GuildMarker>>> {
         self.unregistered_lists().iter().copied().collect()
     }
