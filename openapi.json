@@ -7720,6 +7720,251 @@
         ]
       }
     },
+    "/me/reading-goals/{year}": {
+      "put": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Set your Reading goal for a year.",
+        "description": "Creates the goal or replaces it, for any calendar year, past ones included.",
+        "operationId": "set_reading_goal",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "description": "Calendar year, 1 to 9999",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetReadingGoal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The goal as it now stands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingGoal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Year or target out of range, or an unknown unit or field",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Remove your Reading goal for a year.",
+        "description": "Succeeds whether or not the year had one.",
+        "operationId": "remove_reading_goal",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "description": "Calendar year, 1 to 9999",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The year has no goal"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Year out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me/sessions": {
       "get": {
         "tags": [
@@ -10948,7 +11193,7 @@
           "users"
         ],
         "summary": "Remove a User.",
-        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and\ntheir Invitation is revoked; shared Editions and the Meetings they announced\nstay. It cannot be undone. A User who wrote Blog Posts (an Admin since\ndemoted) is kept until those are deleted.",
+        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions\nare deleted and their Invitation is revoked; shared Editions and the\nMeetings they announced stay. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
         "operationId": "remove_user",
         "parameters": [
           {
@@ -12089,6 +12334,14 @@
           "physical",
           "ebook",
           "audio"
+        ]
+      },
+      "GoalUnit": {
+        "type": "string",
+        "description": "What a Reading goal counts.",
+        "enum": [
+          "books",
+          "pages"
         ]
       },
       "Guild": {
@@ -13634,6 +13887,28 @@
           }
         }
       },
+      "ReadingGoal": {
+        "type": "object",
+        "description": "A Reading goal for one calendar year.",
+        "required": [
+          "year",
+          "unit",
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ReadingStatus": {
         "type": "string",
         "enum": [
@@ -13872,6 +14147,25 @@
           "web",
           "mobile"
         ]
+      },
+      "SetReadingGoal": {
+        "type": "object",
+        "description": "The goal to set. It replaces the year's goal whole.",
+        "required": [
+          "unit",
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32",
+            "description": "At least 1, and at most 10000 books or 10000000 pages."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          }
+        },
+        "additionalProperties": false
       },
       "Source": {
         "type": "string",

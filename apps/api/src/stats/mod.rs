@@ -3,7 +3,7 @@
 //! depends on this module.
 
 mod badges;
-mod goals;
+pub(crate) mod goals;
 mod library;
 
 use sqlx::PgPool;

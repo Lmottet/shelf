@@ -58,6 +58,7 @@ import type {
   QuoteView,
   QuoteWithEdition,
   Reading,
+  ReadingGoal,
   RegisterPushToken,
   RenameAuthor,
   SearchAuthorsParams,
@@ -67,6 +68,7 @@ import type {
   SeriesPage,
   SeriesPlace,
   SessionInfo,
+  SetReadingGoal,
   Tag,
   TagSuggestion,
   UpdateGuild,
@@ -5190,6 +5192,163 @@ export const registerPushToken = async (registerPushTokenBody: RegisterPushToken
 
 
 
+export type setReadingGoalResponse200 = {
+  data: ReadingGoal
+  status: 200
+}
+
+export type setReadingGoalResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setReadingGoalResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setReadingGoalResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setReadingGoalResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setReadingGoalResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setReadingGoalResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setReadingGoalResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setReadingGoalResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setReadingGoalResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setReadingGoalResponseSuccess = (setReadingGoalResponse200) & {
+  headers: Headers;
+};
+export type setReadingGoalResponseError = (setReadingGoalResponse400 | setReadingGoalResponse401 | setReadingGoalResponse403 | setReadingGoalResponse413 | setReadingGoalResponse415 | setReadingGoalResponse422 | setReadingGoalResponse429 | setReadingGoalResponse500 | setReadingGoalResponse503) & {
+  headers: Headers;
+};
+
+export type setReadingGoalResponse = (setReadingGoalResponseSuccess | setReadingGoalResponseError)
+
+export const getSetReadingGoalUrl = (year: number,) => {
+
+
+
+
+  return `/me/reading-goals/${year}`
+}
+
+/**
+ * Creates the goal or replaces it, for any calendar year, past ones included.
+ * @summary Set your Reading goal for a year.
+ */
+export const setReadingGoal = async (year: number,
+    setReadingGoalBody: SetReadingGoal, options?: Parameters<typeof kyFetch>[1]): Promise<setReadingGoalResponse> => {
+
+  return kyFetch<setReadingGoalResponse>(getSetReadingGoalUrl(year),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', setReadingGoalBody, options?.headers)
+  }
+);}
+
+
+
+export type removeReadingGoalResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeReadingGoalResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeReadingGoalResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeReadingGoalResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeReadingGoalResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type removeReadingGoalResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeReadingGoalResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeReadingGoalResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeReadingGoalResponseSuccess = (removeReadingGoalResponse204) & {
+  headers: Headers;
+};
+export type removeReadingGoalResponseError = (removeReadingGoalResponse400 | removeReadingGoalResponse401 | removeReadingGoalResponse403 | removeReadingGoalResponse422 | removeReadingGoalResponse429 | removeReadingGoalResponse500 | removeReadingGoalResponse503) & {
+  headers: Headers;
+};
+
+export type removeReadingGoalResponse = (removeReadingGoalResponseSuccess | removeReadingGoalResponseError)
+
+export const getRemoveReadingGoalUrl = (year: number,) => {
+
+
+
+
+  return `/me/reading-goals/${year}`
+}
+
+/**
+ * Succeeds whether or not the year had one.
+ * @summary Remove your Reading goal for a year.
+ */
+export const removeReadingGoal = async (year: number, options?: Parameters<typeof kyFetch>[1]): Promise<removeReadingGoalResponse> => {
+
+  return kyFetch<removeReadingGoalResponse>(getRemoveReadingGoalUrl(year),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type listSessionsResponse200 = {
   data: SessionInfo[]
   status: 200
@@ -7370,10 +7529,10 @@ export const getRemoveUserUrl = (id: string,) => {
 
 /**
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
- * Quotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and
- * their Invitation is revoked; shared Editions and the Meetings they announced
- * stay. It cannot be undone. A User who wrote Blog Posts (an Admin since
- * demoted) is kept until those are deleted.
+ * Quotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions
+ * are deleted and their Invitation is revoked; shared Editions and the
+ * Meetings they announced stay. It cannot be undone. A User who wrote Blog
+ * Posts (an Admin since demoted) is kept until those are deleted.
  * @summary Remove a User.
  */
 export const removeUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeUserResponse> => {
