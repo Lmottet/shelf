@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use sqlx::PgPool;
+use tokio::sync::Notify;
 
 use crate::{
     auth::google::GoogleSignIn,
@@ -8,6 +9,7 @@ use crate::{
     config::Config,
     discord::{self, Discord, SlashCommand},
     lookup::IsbnLookup,
+    push::Expo,
     ratelimit::RateLimiter,
     storage::Storage,
 };
@@ -31,6 +33,11 @@ pub struct AppState {
     pub slash_commands: Arc<[SlashCommand]>,
     /// Image storage; none when it is not configured.
     pub(crate) storage: Option<Arc<Storage>>,
+    /// The push service; none when push is not configured.
+    pub(crate) push: Option<Arc<Expo>>,
+    /// Wakes the timer after a write that changes what is due. `notify_one`,
+    /// so a wake sent while the timer runs is kept.
+    pub timer_wake: Arc<Notify>,
 }
 
 impl AppState {
@@ -43,8 +50,14 @@ impl AppState {
             .image_storage
             .as_ref()
             .map(|c| Arc::new(Storage::new(c)));
+        let push = config
+            .expo_access_token
+            .clone()
+            .map(|token| Arc::new(Expo::new(&config.expo_push_base_url, token)));
         Self {
             storage,
+            push,
+            timer_wake: Arc::default(),
             config,
             db,
             clock,

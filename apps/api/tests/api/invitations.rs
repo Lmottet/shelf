@@ -283,7 +283,7 @@ async fn an_accepted_invitation_cannot_be_redeemed_by_another_identity(pool: PgP
     assert_eq!(user_count(&app).await, 2);
 }
 
-// ---- PATCH /me (display name) -------------------------------------------
+// ---- PATCH /me -------------------------------------------
 
 async fn rename(app: &TestApp, bearer: Option<&str>, name: &str) -> Response {
     call(
@@ -334,6 +334,75 @@ async fn renaming_requires_login_and_a_valid_name(pool: PgPool) {
     for bad in ["", "   ", too_long.as_str(), "line\nbreak"] {
         assert_eq!(rename(&app, Some(&me), bad).await.status(), 422, "{bad:?}");
     }
+}
+
+async fn my_profile(app: &TestApp, bearer: &str) -> Value {
+    json_body(call(app, "GET", "/me", Some(bearer), None).await).await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_new_user_reads_french_and_changes_name_and_language(pool: PgPool) {
+    let (app, _g, _admin) = setup(pool).await;
+    let me = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    let other = bearer_for(&app, "sub-o", "o@example.com", "member").await;
+    assert_eq!(my_profile(&app, &me).await["language"], "fr");
+
+    // Only the language: no name has to be sent, or chosen yet.
+    let body = json!({ "language": "en" });
+    let res = call(&app, "PATCH", "/me", Some(&me), Some(body)).await;
+    assert_eq!(res.status(), 200);
+    let changed = json_body(res).await;
+    assert_eq!(changed["language"], "en");
+    assert_eq!(changed["display_name"], Value::Null);
+
+    // Only the name: the language stays.
+    assert_eq!(rename(&app, Some(&me), "Mia").await.status(), 200);
+    assert_eq!(my_profile(&app, &me).await["language"], "en");
+
+    let body = json!({ "display_name": "Maya", "language": "fr" });
+    let res = call(&app, "PATCH", "/me", Some(&me), Some(body)).await;
+    assert_eq!(res.status(), 200);
+    let changed = my_profile(&app, &me).await;
+    assert_eq!(changed["display_name"], "Maya");
+    assert_eq!(changed["language"], "fr");
+
+    let body = json!({ "language": "en" });
+    assert_eq!(
+        call(&app, "PATCH", "/me", Some(&me), Some(body))
+            .await
+            .status(),
+        200
+    );
+    assert_eq!(my_profile(&app, &other).await["language"], "fr");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_refused_profile_change_changes_nothing(pool: PgPool) {
+    let (app, _g, _admin) = setup(pool).await;
+    let body = json!({ "language": "en" });
+    let res = call(&app, "PATCH", "/me", None, Some(body)).await;
+    assert_eq!(res.status(), 401);
+
+    let me = bearer_for(&app, "sub-m", "m@example.com", "member").await;
+    let other = bearer_for(&app, "sub-o", "o@example.com", "member").await;
+    assert_eq!(rename(&app, Some(&other), "Mia").await.status(), 200);
+    for bad in [
+        json!({}),
+        json!({ "language": "de" }),
+        json!({ "language": null }),
+        json!({ "display_name": null, "language": "en" }),
+        json!({ "display_name": "", "language": "en" }),
+    ] {
+        let res = call(&app, "PATCH", "/me", Some(&me), Some(bad.clone())).await;
+        assert_eq!(res.status(), 422, "{bad}");
+    }
+    // A taken name takes the language sent with it down too.
+    let body = json!({ "display_name": "mia", "language": "en" });
+    let res = call(&app, "PATCH", "/me", Some(&me), Some(body)).await;
+    assert_eq!(res.status(), 409);
+    let unchanged = my_profile(&app, &me).await;
+    assert_eq!(unchanged["language"], "fr");
+    assert_eq!(unchanged["display_name"], Value::Null);
 }
 
 /// The database counts characters as the app does, so the longest name the

@@ -1,4 +1,5 @@
-//! Users: who they are, how one comes to exist, and their display name.
+//! Users: who they are, how one comes to exist, their display name and their
+//! language.
 //!
 //! [`create`] is the only way a User is made: the row and its private
 //! Library, in the caller's transaction. Sign-in decides *whether* someone may
@@ -17,8 +18,9 @@ use uuid::Uuid;
 use crate::{
     auth::{AdminUser, AuthUser, Role},
     error::{self, ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Patch, Path},
     ids::UserId,
+    language::Language,
     libraries,
     state::AppState,
 };
@@ -90,6 +92,8 @@ pub(crate) struct Me {
     /// The name on the Google account, offered as the display-name choice.
     google_name: Option<String>,
     role: Role,
+    /// What Shelf writes to them in; French until they choose.
+    language: Language,
 }
 
 /// The signed-in User.
@@ -109,7 +113,8 @@ pub(crate) async fn me(
     State(state): State<AppState>,
 ) -> Result<Json<Me>, ApiError> {
     let row = sqlx::query!(
-        r#"SELECT email::text AS "email!", display_name::text AS display_name, google_name
+        r#"SELECT email::text AS "email!", display_name::text AS display_name, google_name,
+                  language AS "language: Language"
            FROM users WHERE id = $1"#,
         user.id.get()
     )
@@ -123,30 +128,37 @@ pub(crate) async fn me(
         display_name: row.display_name,
         google_name: row.google_name,
         role: user.role,
+        language: row.language,
     }))
 }
 
+/// At least one of the two; an absent field keeps what is there.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct UpdateMe {
     /// 1 to 40 characters, unique case-insensitively among Users.
-    display_name: String,
+    #[serde(default)]
+    #[schema(value_type = Option<String>, nullable = false)]
+    display_name: Patch<String>,
+    #[serde(default)]
+    #[schema(value_type = Option<Language>, nullable = false)]
+    language: Patch<Language>,
 }
 
-/// Choose or change your display name.
+/// Change your display name, your language or both.
 ///
-/// Never assigned automatically: Users pick one after first login (the Google
-/// name is offered as `google_name`). Another User's name, compared
-/// case-insensitively, is a conflict.
+/// A display name is never assigned automatically: Users pick one after first
+/// login (the Google name is offered as `google_name`). Another User's name,
+/// compared case-insensitively, is a conflict, and then nothing changes.
 #[utoipa::path(
     patch,
     path = "/me",
     tag = "auth",
     request_body = UpdateMe,
     responses(
-        (status = 200, description = "The signed-in User with the new name", body = Me),
+        (status = 200, description = "The signed-in User with the changes", body = Me),
         (status = 409, description = "Another User already has this name", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Empty, too long or containing control characters", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Neither field, `null`, an unknown language, or a name that is empty, too long or containing control characters", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update_me(
@@ -154,18 +166,30 @@ pub(crate) async fn update_me(
     State(state): State<AppState>,
     Json(input): Json<UpdateMe>,
 ) -> Result<Json<Me>, ApiError> {
-    let name = input.display_name.trim();
-    if name.is_empty()
-        || name.chars().count() > MAX_NAME_CHARS
-        || name.chars().any(char::is_control)
+    let name = input.display_name.required("display_name")?;
+    let language = input.language.required("language")?;
+    if name.is_none() && language.is_none() {
+        return Err(ApiError::Validation(
+            "display_name or language is required".into(),
+        ));
+    }
+    let name = name.as_deref().map(str::trim);
+    if let Some(name) = name
+        && (name.is_empty()
+            || name.chars().count() > MAX_NAME_CHARS
+            || name.chars().any(char::is_control))
     {
         return Err(ApiError::Validation(format!(
             "display_name must be 1 to {MAX_NAME_CHARS} characters, without control characters"
         )));
     }
+    // One statement: a taken name leaves the language as it was too.
     sqlx::query!(
-        "UPDATE users SET display_name = $1 WHERE id = $2",
+        "UPDATE users
+         SET display_name = COALESCE($1::text, display_name), language = COALESCE($2, language)
+         WHERE id = $3",
         name,
+        language as Option<Language>,
         user.id.get()
     )
     .execute(&state.db)
@@ -219,9 +243,10 @@ pub(crate) async fn list(
 /// Remove a User.
 ///
 /// Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
-/// Tag Suggestions and manual Editions are deleted and their Invitation is
-/// revoked; shared Editions stay. It cannot be undone. A User who wrote Blog
-/// Posts (an Admin since demoted) is kept until those are deleted.
+/// Quotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and
+/// their Invitation is revoked; shared Editions and the Meetings they announced
+/// stay. It cannot be undone. A User who wrote Blog Posts (an Admin since
+/// demoted) is kept until those are deleted.
 #[utoipa::path(
     delete,
     operation_id = "remove_user",
@@ -262,7 +287,8 @@ pub(crate) async fn remove(
     .execute(&mut *tx)
     .await?;
     // Everything else they own goes with the row (ON DELETE CASCADE).
-    // Blog Posts do not: their foreign key refuses.
+    // Meetings only forget who announced them (ON DELETE SET NULL). Blog Posts
+    // do not go: their foreign key refuses.
     sqlx::query!("DELETE FROM users WHERE id = $1", id)
         .execute(&mut *tx)
         .await

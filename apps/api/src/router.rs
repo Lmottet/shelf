@@ -25,9 +25,9 @@ use crate::{
     authors, blog, discord, editions,
     error::ApiError,
     extract::Json,
-    invitations, items, libraries, lookup, middleware,
+    invitations, items, libraries, lookup, meetings, middleware,
     openapi::ApiDoc,
-    progress, quotes, readings, series,
+    progress, push, quotes, readings, series,
     state::AppState,
     tags, users,
 };
@@ -145,6 +145,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(users::me, users::update_me))
         .routes(routes!(auth::sessions::list_sessions))
         .routes(routes!(auth::sessions::revoke_session))
+        .routes(routes!(push::register_push_token))
         .routes(routes!(libraries::get_own, libraries::update_own))
         .routes(routes!(libraries::directory))
         .routes(routes!(items::view))
@@ -168,6 +169,9 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(editions::get))
         .routes(routes!(editions::set_authors))
         .routes(routes!(editions::fill))
+        .routes(routes!(meetings::list))
+        .routes(routes!(meetings::get))
+        .routes(routes!(meetings::answers::answer))
         .routes(routes!(series::create, series::search))
         .routes(routes!(series::get, series::rename))
         .routes(routes!(series::set_membership, series::remove_membership))
@@ -194,6 +198,10 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(blog::lifecycle::publish))
         .routes(routes!(blog::lifecycle::unpublish))
         .routes(routes!(blog::admin::set_references))
+        .routes(routes!(meetings::write::create))
+        .routes(routes!(meetings::write::update, meetings::write::delete))
+        .routes(routes!(meetings::write::cancel))
+        .routes(routes!(meetings::answers::set, meetings::answers::clear))
         .routes(routes!(series::delete))
         .routes(routes!(series::merge))
         .routes(routes!(editions::correct))

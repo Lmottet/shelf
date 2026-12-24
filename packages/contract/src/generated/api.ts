@@ -8,6 +8,7 @@ import type {
   AcceptSuggestion,
   AddItem,
   AdminBlogPost,
+  AnswerInput,
   AuthorPage,
   AuthorRef,
   BlogImageUpload,
@@ -33,6 +34,9 @@ import type {
   LookupRequest,
   LookupResult,
   Me,
+  Meeting,
+  MeetingChanges,
+  MeetingSummary,
   MergeAuthor,
   MergeSeries,
   MobileSession,
@@ -40,6 +44,7 @@ import type {
   NewBlogImage,
   NewBlogPost,
   NewInvitation,
+  NewMeeting,
   NewProgressEntry,
   NewQuote,
   NewReading,
@@ -53,6 +58,7 @@ import type {
   QuoteView,
   QuoteWithEdition,
   Reading,
+  RegisterPushToken,
   RenameAuthor,
   SearchAuthorsParams,
   SearchSeriesParams,
@@ -3410,10 +3416,10 @@ export const getUpdateMeUrl = () => {
 }
 
 /**
- * Never assigned automatically: Users pick one after first login (the Google
- * name is offered as `google_name`). Another User's name, compared
- * case-insensitively, is a conflict.
- * @summary Choose or change your display name.
+ * A display name is never assigned automatically: Users pick one after first
+ * login (the Google name is offered as `google_name`). Another User's name,
+ * compared case-insensitively, is a conflict, and then nothing changes.
+ * @summary Change your display name, your language or both.
  */
 export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<typeof kyFetch>[1]): Promise<updateMeResponse> => {
 
@@ -5095,6 +5101,95 @@ export const listOwnQuotes = async ( options?: Parameters<typeof kyFetch>[1]): P
 
 
 
+export type registerPushTokenResponse204 = {
+  data: void
+  status: 204
+}
+
+export type registerPushTokenResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type registerPushTokenResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type registerPushTokenResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type registerPushTokenResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type registerPushTokenResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type registerPushTokenResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type registerPushTokenResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type registerPushTokenResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type registerPushTokenResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type registerPushTokenResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type registerPushTokenResponseSuccess = (registerPushTokenResponse204) & {
+  headers: Headers;
+};
+export type registerPushTokenResponseError = (registerPushTokenResponse400 | registerPushTokenResponse401 | registerPushTokenResponse403 | registerPushTokenResponse409 | registerPushTokenResponse413 | registerPushTokenResponse415 | registerPushTokenResponse422 | registerPushTokenResponse429 | registerPushTokenResponse500 | registerPushTokenResponse503) & {
+  headers: Headers;
+};
+
+export type registerPushTokenResponse = (registerPushTokenResponseSuccess | registerPushTokenResponseError)
+
+export const getRegisterPushTokenUrl = () => {
+
+
+
+
+  return `/me/push-token`
+}
+
+/**
+ * For mobile Sessions, at sign-in and at every app start: it replaces the
+ * Session's token. A token registered by another Session, of this User or
+ * another, moves to this one. It goes when the Session ends.
+ * @summary Register this phone's Expo push token for the current Session.
+ */
+export const registerPushToken = async (registerPushTokenBody: RegisterPushToken, options?: Parameters<typeof kyFetch>[1]): Promise<registerPushTokenResponse> => {
+
+  return kyFetch<registerPushTokenResponse>(getRegisterPushTokenUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', registerPushTokenBody, options?.headers)
+  }
+);}
+
+
+
 export type listSessionsResponse200 = {
   data: SessionInfo[]
   status: 200
@@ -5281,6 +5376,734 @@ export const listOwnSuggestions = async ( options?: Parameters<typeof kyFetch>[1
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listMeetingsResponse200 = {
+  data: MeetingSummary[]
+  status: 200
+}
+
+export type listMeetingsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listMeetingsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listMeetingsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listMeetingsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listMeetingsResponseSuccess = (listMeetingsResponse200) & {
+  headers: Headers;
+};
+export type listMeetingsResponseError = (listMeetingsResponse401 | listMeetingsResponse429 | listMeetingsResponse500 | listMeetingsResponse503) & {
+  headers: Headers;
+};
+
+export type listMeetingsResponse = (listMeetingsResponseSuccess | listMeetingsResponseError)
+
+export const getListMeetingsUrl = () => {
+
+
+
+
+  return `/meetings`
+}
+
+/**
+ * Upcoming ones (not started yet) soonest first, then past ones newest first.
+ * Cancelled Meetings keep their place.
+ * @summary List every Meeting.
+ */
+export const listMeetings = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listMeetingsResponse> => {
+
+  return kyFetch<listMeetingsResponse>(getListMeetingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createMeetingResponse201 = {
+  data: Meeting
+  status: 201
+}
+
+export type createMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createMeetingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createMeetingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createMeetingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createMeetingResponseSuccess = (createMeetingResponse201) & {
+  headers: Headers;
+};
+export type createMeetingResponseError = (createMeetingResponse400 | createMeetingResponse401 | createMeetingResponse403 | createMeetingResponse413 | createMeetingResponse415 | createMeetingResponse422 | createMeetingResponse429 | createMeetingResponse500 | createMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type createMeetingResponse = (createMeetingResponseSuccess | createMeetingResponseError)
+
+export const getCreateMeetingUrl = () => {
+
+
+
+
+  return `/meetings`
+}
+
+/**
+ * Any start is accepted, past included, so a gathering can be recorded after
+ * the fact. Text is trimmed. References point at shared Editions and Series.
+ * @summary Announce a Meeting.
+ */
+export const createMeeting = async (newMeeting: NewMeeting, options?: Parameters<typeof kyFetch>[1]): Promise<createMeetingResponse> => {
+
+  return kyFetch<createMeetingResponse>(getCreateMeetingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newMeeting, options?.headers)
+  }
+);}
+
+
+
+export type getMeetingResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type getMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getMeetingResponseSuccess = (getMeetingResponse200) & {
+  headers: Headers;
+};
+export type getMeetingResponseError = (getMeetingResponse400 | getMeetingResponse401 | getMeetingResponse404 | getMeetingResponse429 | getMeetingResponse500 | getMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type getMeetingResponse = (getMeetingResponseSuccess | getMeetingResponseError)
+
+export const getGetMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}`
+}
+
+/**
+ * A cancelled one reads too, with `cancelled_at`.
+ * @summary Read one Meeting.
+ */
+export const getMeeting = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getMeetingResponse> => {
+
+  return kyFetch<getMeetingResponse>(getGetMeetingUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteMeetingResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteMeetingResponseSuccess = (deleteMeetingResponse204) & {
+  headers: Headers;
+};
+export type deleteMeetingResponseError = (deleteMeetingResponse400 | deleteMeetingResponse401 | deleteMeetingResponse403 | deleteMeetingResponse404 | deleteMeetingResponse429 | deleteMeetingResponse500 | deleteMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type deleteMeetingResponse = (deleteMeetingResponseSuccess | deleteMeetingResponseError)
+
+export const getDeleteMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}`
+}
+
+/**
+ * It leaves no trace.
+ * @summary Delete a Meeting created by mistake.
+ */
+export const deleteMeeting = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteMeetingResponse> => {
+
+  return kyFetch<deleteMeetingResponse>(getDeleteMeetingUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateMeetingResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type updateMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateMeetingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateMeetingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateMeetingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateMeetingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateMeetingResponseSuccess = (updateMeetingResponse200) & {
+  headers: Headers;
+};
+export type updateMeetingResponseError = (updateMeetingResponse400 | updateMeetingResponse401 | updateMeetingResponse403 | updateMeetingResponse404 | updateMeetingResponse409 | updateMeetingResponse413 | updateMeetingResponse415 | updateMeetingResponse422 | updateMeetingResponse429 | updateMeetingResponse500 | updateMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type updateMeetingResponse = (updateMeetingResponseSuccess | updateMeetingResponseError)
+
+export const getUpdateMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}`
+}
+
+/**
+ * An absent field is kept and `null` clears an optional one. Allowed after the
+ * start, never on a cancelled Meeting.
+ * @summary Change a Meeting.
+ */
+export const updateMeeting = async (id: string,
+    meetingChanges: MeetingChanges, options?: Parameters<typeof kyFetch>[1]): Promise<updateMeetingResponse> => {
+
+  return kyFetch<updateMeetingResponse>(getUpdateMeetingUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', meetingChanges, options?.headers)
+  }
+);}
+
+
+
+export type answerMeetingResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type answerMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type answerMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type answerMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type answerMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type answerMeetingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type answerMeetingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type answerMeetingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type answerMeetingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type answerMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type answerMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type answerMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type answerMeetingResponseSuccess = (answerMeetingResponse200) & {
+  headers: Headers;
+};
+export type answerMeetingResponseError = (answerMeetingResponse400 | answerMeetingResponse401 | answerMeetingResponse403 | answerMeetingResponse404 | answerMeetingResponse409 | answerMeetingResponse413 | answerMeetingResponse415 | answerMeetingResponse422 | answerMeetingResponse429 | answerMeetingResponse500 | answerMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type answerMeetingResponse = (answerMeetingResponseSuccess | answerMeetingResponseError)
+
+export const getAnswerMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}/answer`
+}
+
+/**
+ * The Answer can be changed until the Meeting starts, never withdrawn.
+ * @summary Say whether you are going to a Meeting.
+ */
+export const answerMeeting = async (id: string,
+    answerInput: AnswerInput, options?: Parameters<typeof kyFetch>[1]): Promise<answerMeetingResponse> => {
+
+  return kyFetch<answerMeetingResponse>(getAnswerMeetingUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', answerInput, options?.headers)
+  }
+);}
+
+
+
+export type setMeetingAnswerResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type setMeetingAnswerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setMeetingAnswerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setMeetingAnswerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setMeetingAnswerResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type setMeetingAnswerResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type setMeetingAnswerResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setMeetingAnswerResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setMeetingAnswerResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setMeetingAnswerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setMeetingAnswerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setMeetingAnswerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setMeetingAnswerResponseSuccess = (setMeetingAnswerResponse200) & {
+  headers: Headers;
+};
+export type setMeetingAnswerResponseError = (setMeetingAnswerResponse400 | setMeetingAnswerResponse401 | setMeetingAnswerResponse403 | setMeetingAnswerResponse404 | setMeetingAnswerResponse409 | setMeetingAnswerResponse413 | setMeetingAnswerResponse415 | setMeetingAnswerResponse422 | setMeetingAnswerResponse429 | setMeetingAnswerResponse500 | setMeetingAnswerResponse503) & {
+  headers: Headers;
+};
+
+export type setMeetingAnswerResponse = (setMeetingAnswerResponseSuccess | setMeetingAnswerResponseError)
+
+export const getSetMeetingAnswerUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/meetings/${id}/answers/${userId}`
+}
+
+/**
+ * Allowed after the start too, to record who came. The User is not told.
+ * @summary Set a User's Answer.
+ */
+export const setMeetingAnswer = async (id: string,
+    userId: string,
+    answerInput: AnswerInput, options?: Parameters<typeof kyFetch>[1]): Promise<setMeetingAnswerResponse> => {
+
+  return kyFetch<setMeetingAnswerResponse>(getSetMeetingAnswerUrl(id,userId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', answerInput, options?.headers)
+  }
+);}
+
+
+
+export type clearMeetingAnswerResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type clearMeetingAnswerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type clearMeetingAnswerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type clearMeetingAnswerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type clearMeetingAnswerResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type clearMeetingAnswerResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type clearMeetingAnswerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type clearMeetingAnswerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type clearMeetingAnswerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type clearMeetingAnswerResponseSuccess = (clearMeetingAnswerResponse200) & {
+  headers: Headers;
+};
+export type clearMeetingAnswerResponseError = (clearMeetingAnswerResponse400 | clearMeetingAnswerResponse401 | clearMeetingAnswerResponse403 | clearMeetingAnswerResponse404 | clearMeetingAnswerResponse409 | clearMeetingAnswerResponse429 | clearMeetingAnswerResponse500 | clearMeetingAnswerResponse503) & {
+  headers: Headers;
+};
+
+export type clearMeetingAnswerResponse = (clearMeetingAnswerResponseSuccess | clearMeetingAnswerResponseError)
+
+export const getClearMeetingAnswerUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/meetings/${id}/answers/${userId}`
+}
+
+/**
+ * They count as not having answered. Allowed after the start too.
+ * @summary Clear a User's Answer.
+ */
+export const clearMeetingAnswer = async (id: string,
+    userId: string, options?: Parameters<typeof kyFetch>[1]): Promise<clearMeetingAnswerResponse> => {
+
+  return kyFetch<clearMeetingAnswerResponse>(getClearMeetingAnswerUrl(id,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type cancelMeetingResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type cancelMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type cancelMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type cancelMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type cancelMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type cancelMeetingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type cancelMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type cancelMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type cancelMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type cancelMeetingResponseSuccess = (cancelMeetingResponse200) & {
+  headers: Headers;
+};
+export type cancelMeetingResponseError = (cancelMeetingResponse400 | cancelMeetingResponse401 | cancelMeetingResponse403 | cancelMeetingResponse404 | cancelMeetingResponse409 | cancelMeetingResponse429 | cancelMeetingResponse500 | cancelMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type cancelMeetingResponse = (cancelMeetingResponseSuccess | cancelMeetingResponseError)
+
+export const getCancelMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}/cancel`
+}
+
+/**
+ * It stays in the history, marked as cancelled. This cannot be undone.
+ * @summary Call a Meeting off.
+ */
+export const cancelMeeting = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<cancelMeetingResponse> => {
+
+  return kyFetch<cancelMeetingResponse>(getCancelMeetingUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }
@@ -6547,9 +7370,10 @@ export const getRemoveUserUrl = (id: string,) => {
 
 /**
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
- * Tag Suggestions and manual Editions are deleted and their Invitation is
- * revoked; shared Editions stay. It cannot be undone. A User who wrote Blog
- * Posts (an Admin since demoted) is kept until those are deleted.
+ * Quotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and
+ * their Invitation is revoked; shared Editions and the Meetings they announced
+ * stay. It cannot be undone. A User who wrote Blog Posts (an Admin since
+ * demoted) is kept until those are deleted.
  * @summary Remove a User.
  */
 export const removeUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeUserResponse> => {

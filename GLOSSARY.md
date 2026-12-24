@@ -132,7 +132,7 @@ A public article written by one Admin, its author, in one language, with a draft
 _Avoid_: Article, entry
 
 **Reference**:
-A Blog Post's link to an Edition, a Series or an Author, shown with the catalogue's metadata and never with anyone's Library data. A Blog Post lists its References in order.
+A Blog Post's link to an Edition, a Series or an Author, or a Meeting's link to an Edition or a Series, shown with the catalogue's metadata and never with anyone's Library data. A Blog Post or a Meeting lists its References in order.
 _Avoid_: Referenced Edition, link, mention
 
 **Poster**:

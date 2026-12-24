@@ -1,7 +1,8 @@
 -- Anonymise a restored copy of production for local use. Run by infra/pull-prod.sh
 -- against the local copy only, never against Neon:
 --   psql -v ON_ERROR_STOP=1 -v keep_emails=you@example.com -f infra/scrub.sql <local copy>
--- The pull already excluded the data of sessions, invitations and login_attempts.
+-- The pull already excluded the data of sessions, push_tokens, invitations and
+-- login_attempts.
 \set ON_ERROR_STOP on
 BEGIN;
 
@@ -59,6 +60,13 @@ SET title        = 'redacted',
     poster_alt   = CASE WHEN poster_image_id IS NOT NULL THEN 'redacted' END
 WHERE author_id NOT IN (SELECT id FROM keep);
 
+-- Either Admin may have written any Meeting, so no row is anyone's to keep: a
+-- place can be a home address, and a link can let a stranger into a call.
+UPDATE meetings
+SET place       = CASE WHEN place IS NOT NULL THEN 'redacted' END,
+    link        = CASE WHEN link IS NOT NULL THEN 'https://example.invalid/' END,
+    description = CASE WHEN description IS NOT NULL THEN 'redacted' END;
+
 -- Prove it: fail (and roll back) if anything real is left.
 DO $$
 DECLARE n bigint;
@@ -95,9 +103,15 @@ BEGIN
       AND author_id NOT IN (SELECT id FROM keep);
     IF n > 0 THEN RAISE EXCEPTION '% Blog Posts of non-kept Users keep their words', n; END IF;
 
-    SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM invitations)
-         + (SELECT count(*) FROM login_attempts) INTO n;
-    IF n > 0 THEN RAISE EXCEPTION 'sessions, invitations or login attempts were not excluded'; END IF;
+    SELECT count(*) INTO n FROM meetings
+    WHERE place <> 'redacted' OR link <> 'https://example.invalid/' OR description <> 'redacted';
+    IF n > 0 THEN RAISE EXCEPTION '% Meetings keep their words', n; END IF;
+
+    SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM push_tokens)
+         + (SELECT count(*) FROM invitations) + (SELECT count(*) FROM login_attempts) INTO n;
+    IF n > 0 THEN
+        RAISE EXCEPTION 'sessions, push tokens, invitations or login attempts were not excluded';
+    END IF;
 END $$;
 
 COMMIT;

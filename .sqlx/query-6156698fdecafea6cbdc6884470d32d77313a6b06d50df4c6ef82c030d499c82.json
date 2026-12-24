@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.display_name::text AS display_name,\n                  a.going AS \"going?\", a.set_by_admin AS \"set_by_admin?\"\n           FROM users u\n           LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1\n           ORDER BY u.display_name, u.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "display_name",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "going?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meeting_answers",
+            "name": "going"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "set_by_admin?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meeting_answers",
+            "name": "set_by_admin"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "6156698fdecafea6cbdc6884470d32d77313a6b06d50df4c6ef82c030d499c82"
+}

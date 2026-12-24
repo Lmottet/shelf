@@ -44,3 +44,6 @@ services:
         sync: false
       - key: IMAGE_PUBLIC_BASE_URL
         sync: false
+      # Optional: push is on exactly when it is set
+      - key: EXPO_ACCESS_TOKEN
+        sync: false

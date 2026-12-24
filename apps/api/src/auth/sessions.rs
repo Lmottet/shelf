@@ -36,6 +36,12 @@ pub enum Kind {
     Mobile,
 }
 
+/// The expiry rule at `now`, for a query on Sessions: a Session is live when
+/// its `last_used_at` is after the first and its `created_at` after the second.
+pub(crate) fn live_after(now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTime) {
+    (now - IDLE, now - ABSOLUTE)
+}
+
 pub struct NewSession {
     /// The only time the raw token exists; hand it to the client.
     pub token: String,

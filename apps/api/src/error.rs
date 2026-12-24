@@ -83,6 +83,12 @@ pub enum ProblemCode {
     ImageStorageFailed,
     /// The text of a Quote is blank or too long.
     QuoteText,
+    /// The Meeting is cancelled, which is final.
+    MeetingCancelled,
+    /// The Meeting has started, which freezes a User's Answer.
+    MeetingStarted,
+    /// Only the mobile app's Sessions may do this.
+    MobileSessionRequired,
     RateLimited,
     Upstream,
     Internal,
@@ -110,6 +116,8 @@ pub enum ApiError {
     Unauthenticated,
     #[error("forbidden")]
     Forbidden,
+    #[error("a mobile Session is required")]
+    MobileSessionRequired,
     /// Also used for another User's private Library.
     #[error("not found")]
     NotFound,
@@ -120,6 +128,10 @@ pub enum ApiError {
     AlreadyDecided(String),
     #[error("the Reading is closed")]
     ReadingClosed,
+    #[error("the Meeting is cancelled")]
+    MeetingCancelled,
+    #[error("the Meeting has started")]
+    MeetingStarted,
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("the bot is still in the Guild")]
@@ -259,6 +271,10 @@ pub(crate) fn problem_for_status(status: StatusCode) -> Response {
     problem_response(status, code, title, detail)
 }
 
+fn forbidden(code: ProblemCode, detail: &str) -> Response {
+    problem_response(StatusCode::FORBIDDEN, code, "Forbidden", detail)
+}
+
 fn conflict(code: ProblemCode, detail: &str) -> Response {
     problem_response(StatusCode::CONFLICT, code, "Conflict", detail)
 }
@@ -266,6 +282,11 @@ fn conflict(code: ProblemCode, detail: &str) -> Response {
 fn unavailable(code: ProblemCode, detail: &str) -> Response {
     let status = StatusCode::SERVICE_UNAVAILABLE;
     problem_response(status, code, "Service Unavailable", detail)
+}
+
+fn retry_after(mut res: Response, secs: impl Into<HeaderValue>) -> Response {
+    res.headers_mut().insert(header::RETRY_AFTER, secs.into());
+    res
 }
 
 impl IntoResponse for ApiError {
@@ -291,11 +312,12 @@ impl IntoResponse for ApiError {
                 "Unauthenticated",
                 "Authentication is required.",
             ),
-            ApiError::Forbidden => problem_response(
-                StatusCode::FORBIDDEN,
-                ProblemCode::Forbidden,
-                "Forbidden",
-                "You are not allowed to do this.",
+            ApiError::Forbidden => {
+                forbidden(ProblemCode::Forbidden, "You are not allowed to do this.")
+            }
+            ApiError::MobileSessionRequired => forbidden(
+                ProblemCode::MobileSessionRequired,
+                "Only the mobile app may do this.",
             ),
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
             ApiError::Conflict(d) => conflict(ProblemCode::Conflict, d),
@@ -304,6 +326,12 @@ impl IntoResponse for ApiError {
                 ProblemCode::ReadingClosed,
                 "This Reading is finished or abandoned.",
             ),
+            ApiError::MeetingCancelled => {
+                conflict(ProblemCode::MeetingCancelled, "This Meeting is cancelled.")
+            }
+            ApiError::MeetingStarted => {
+                conflict(ProblemCode::MeetingStarted, "This Meeting has started.")
+            }
             ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",
@@ -336,23 +364,17 @@ impl IntoResponse for ApiError {
                     "Image storage failed.",
                 )
             }
-            ApiError::RateLimited { retry_after_secs } => {
-                let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);
-                res.headers_mut()
-                    .insert(header::RETRY_AFTER, HeaderValue::from(*retry_after_secs));
-                res
-            }
+            ApiError::RateLimited { retry_after_secs } => retry_after(
+                problem_for_status(StatusCode::TOO_MANY_REQUESTS),
+                *retry_after_secs,
+            ),
             ApiError::Unavailable => {
                 tracing::error!(error = %self, "database pool exhausted or unreachable");
-                let mut res = unavailable(
+                let res = unavailable(
                     ProblemCode::Unavailable,
                     "The service is temporarily unavailable.",
                 );
-                res.headers_mut().insert(
-                    header::RETRY_AFTER,
-                    HeaderValue::from(POOL_RETRY_AFTER_SECS),
-                );
-                res
+                retry_after(res, POOL_RETRY_AFTER_SECS)
             }
             ApiError::Upstream(_) => {
                 tracing::error!(error = %self, "upstream failure");

@@ -6,7 +6,7 @@ import type { Me } from '@shelf/contract/model';
 
 import { meKeys, meQueryOptions } from './index';
 
-const ada: Me = { id: 'u1', email: 'ada@example.com', role: 'member', display_name: 'Ada' };
+const ada: Me = { id: 'u1', email: 'ada@example.com', role: 'member', display_name: 'Ada', language: 'fr' };
 
 describe('meQueryOptions', () => {
   const client = new QueryClient();

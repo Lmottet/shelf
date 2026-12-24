@@ -44,10 +44,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 psql -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $COPY_DB"
 
-# Sessions, invitations and login attempts never leave production: their rows are
-# skipped at the source, so live tokens do not touch this machine.
+# Sessions, their push tokens, invitations and login attempts never leave
+# production: their rows are skipped at the source, so live tokens do not touch
+# this machine.
 pg_dump --format=custom --no-owner --no-acl \
   --exclude-table-data=sessions \
+  --exclude-table-data=push_tokens \
   --exclude-table-data=invitations \
   --exclude-table-data=login_attempts \
   --dbname="$NEON_DIRECT_URL" |

@@ -1,5 +1,6 @@
 export * from './api-connection';
 export * from './api-error';
+export * from './club';
 export * from './cover';
 export * from './i18n';
 export * from './isbn';

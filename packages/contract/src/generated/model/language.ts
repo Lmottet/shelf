@@ -6,7 +6,7 @@
  */
 
 /**
- * The language a Post is written in. Not an Edition's 3-letter code.
+ * French or English. Not an Edition's 3-letter code.
  */
 export type Language = typeof Language[keyof typeof Language];
 

@@ -20,7 +20,7 @@ function apiWithUser(user: Me, refuse?: () => Problem) {
     const body = (await request.json()) as UpdateMe;
     state.patches.push(body);
     if (refuse) return problemResponse(refuse());
-    state.user = { ...state.user, display_name: body.display_name };
+    state.user = { ...state.user, display_name: body.display_name ?? null };
     return HttpResponse.json(state.user);
   };
   const meUrl = apiUrl(getGetMeUrl());

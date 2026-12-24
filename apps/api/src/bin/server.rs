@@ -9,6 +9,7 @@ use shelf_api::{
     router::build_router,
     shutdown,
     state::AppState,
+    timer,
 };
 use tokio::{net::TcpListener, signal, sync::oneshot};
 use tracing_subscriber::EnvFilter;
@@ -36,6 +37,8 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("cannot bind {addr}"))?;
     tracing::info!(%addr, sha = %git_sha, "listening");
+    // Not awaited: it never holds up shutdown.
+    tokio::spawn(timer::run(state.clone()));
 
     memory::log_hourly();
 

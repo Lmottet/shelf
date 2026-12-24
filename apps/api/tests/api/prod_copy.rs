@@ -27,11 +27,16 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("blog_posts", "list_excerpt"),
     ("blog_posts", "body"),
     ("blog_posts", "poster_alt"),
+    ("meetings", "place"),
+    ("meetings", "link"),
+    ("meetings", "description"),
 ];
 
 /// Kept as it is in production, with why that is safe.
 const ALLOWED: &[(&str, &str, &str)] = &[
     ("users", "role", "one of two fixed values"),
+    ("users", "language", "fixed values"),
+    ("meeting_push_claims", "kind", "fixed values"),
     ("libraries", "visibility", "one of two fixed values"),
     ("editions", "title", "book metadata, manual Editions too"),
     ("authors", "name", "book metadata, manual Editions too"),
@@ -128,6 +133,27 @@ async fn every_text_column_is_accounted_for(pool: PgPool) {
     assert!(stale.is_empty(), "listed but not in the schema: {stale:?}");
 }
 
+/// Rows of a table pointing at one left in production would break the restore,
+/// and a push token reaches someone's phone.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn what_points_at_an_excluded_table_is_excluded_too(pool: PgPool) {
+    let children: Vec<(String, String)> = sqlx::query_as(
+        "SELECT conrelid::regclass::text, confrelid::regclass::text
+         FROM pg_constraint WHERE contype = 'f'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let excluded = never_dumped();
+    assert!(excluded.contains("push_tokens"));
+    for (child, parent) in children {
+        assert!(
+            !excluded.contains(parent.as_str()) || excluded.contains(child.as_str()),
+            "{child} references {parent}, whose data is never dumped"
+        );
+    }
+}
+
 /// Runs the scrub itself (as `psql` would, variable filled in) over a User who
 /// wrote `REAL` in every column listed as scrubbed.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -173,7 +199,13 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
                  '00000000-0000-7000-8000-000000000008', 'blog/p/i.png', 'image/png', 1,
                  now(), now());
          UPDATE blog_posts
-         SET poster_image_id = '00000000-0000-7000-8000-000000000009', poster_alt = 'REAL alt';",
+         SET poster_image_id = '00000000-0000-7000-8000-000000000009', poster_alt = 'REAL alt';
+         INSERT INTO meetings
+           (id, starts_at, place, link, description, created_by, created_at, schedule_set_at,
+            updated_at)
+         VALUES ('00000000-0000-7000-8000-00000000000b', now(), 'REAL address',
+                 'https://example.test/REAL', 'REAL plans',
+                 '00000000-0000-7000-8000-000000000001', now(), now(), now());",
     )
     .execute(&pool)
     .await

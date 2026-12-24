@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { Language } from './language';
 import type { Role } from './role';
 
 export interface Me {
@@ -19,5 +20,7 @@ export interface Me {
      */
   google_name?: string | null;
   id: string;
+  /** What Shelf writes to them in; French until they choose. */
+  language: Language;
   role: Role;
 }

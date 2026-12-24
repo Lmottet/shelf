@@ -12,6 +12,30 @@ use time::{Date, Duration, OffsetDateTime, UtcOffset};
 
 static PARIS: TimeZone = jiff::tz::get!("Europe/Paris");
 
+/// `at` as Europe/Paris reads it. An instant at the very ends of the calendar,
+/// which the zone rules do not reach, stays in UTC.
+pub(crate) fn in_paris(at: OffsetDateTime) -> OffsetDateTime {
+    Timestamp::from_second(at.unix_timestamp())
+        .ok()
+        .and_then(|instant| UtcOffset::from_whole_seconds(PARIS.to_offset(instant).seconds()).ok())
+        .and_then(|offset| at.checked_to_offset(offset))
+        .unwrap_or(at)
+}
+
+/// The instant Paris reads `date` at `hour`:00, in UTC. A time the clocks skip
+/// or repeat is resolved as jiff's "compatible" does. `None` past the ends of
+/// the calendar.
+pub(crate) fn paris_at(date: Date, hour: i8) -> Option<OffsetDateTime> {
+    let date = jiff::civil::Date::new(
+        i16::try_from(date.year()).ok()?,
+        i8::try_from(u8::from(date.month())).ok()?,
+        i8::try_from(date.day()).ok()?,
+    )
+    .ok()?;
+    let at = PARIS.to_timestamp(date.at(hour, 0, 0, 0)).ok()?;
+    OffsetDateTime::from_unix_timestamp(at.as_second()).ok()
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Clock {
     /// Shift applied to the system time; zero in production.
@@ -29,17 +53,8 @@ impl Clock {
 
     /// The calendar date in Europe/Paris at this instant: the day the Streak
     /// and every "today" a User sees are counted in.
-    ///
-    /// # Panics
-    ///
-    /// If the clock reads past the year 9999, which only a test could set.
-    #[allow(clippy::expect_used, reason = "only a year past 9999 is out of range")]
     pub(crate) fn today_in_paris(&self) -> Date {
-        let now = self.now();
-        let instant = Timestamp::from_second(now.unix_timestamp()).expect("now in range");
-        let offset = UtcOffset::from_whole_seconds(PARIS.to_offset(instant).seconds())
-            .expect("Paris is within a day of UTC");
-        now.to_offset(offset).date()
+        in_paris(self.now()).date()
     }
 
     /// Move time forward (or back, with a negative duration).

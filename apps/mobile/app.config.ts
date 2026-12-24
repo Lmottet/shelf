@@ -37,8 +37,7 @@ const BASE_PACKAGE = 'dev.lmottet.shelf';
  * The EAS project that builds and updates are published to. `eas init` cannot edit a dynamic
  * config: run it, then paste the id it prints here (README, "Releases"). Not a secret.
  */
-// Typed wide on purpose: until the id is pasted, a plain `undefined` would narrow every use to never.
-const EAS_PROJECT_ID = undefined as string | undefined;
+const EAS_PROJECT_ID = 'b3651d2a-4197-46e0-b453-b0e875cff60d' as string | undefined;
 
 /**
  * A production build or update inlines EXPO_PUBLIC_* from eas.json's production profile (README,
