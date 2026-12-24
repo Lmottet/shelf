@@ -183,6 +183,7 @@ Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the 
 
 - **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
 - The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
+- **Security headers:** the build writes `dist/_headers` (`apps/web/src/lib/security-headers.ts`), which Cloudflare applies to every asset. Its Content Security Policy allows the API in `VITE_API_URL` and the inline scripts of `index.html`, so a script Cloudflare injects (Web Analytics, Rocket Loader) is blocked until the policy names it.
 - **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main`.
 
 ### Domain and uptime

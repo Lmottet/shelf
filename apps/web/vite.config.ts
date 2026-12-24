@@ -2,15 +2,30 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { loadEnv } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 import { parseEnv } from './src/lib/env-schema.ts';
+import { securityHeaders } from './src/lib/security-headers.ts';
+
+/** Writes `dist/_headers`, from the API this build calls and the page it ships. */
+function headersFile(apiUrl: string): Plugin {
+  return {
+    name: 'shelf:headers-file',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const page = bundle['index.html'];
+      if (page?.type !== 'asset') this.error('no index.html to write _headers for');
+      this.emitFile({ type: 'asset', fileName: '_headers', source: securityHeaders(apiUrl, String(page.source)) });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   // Fail `vite` and `vite build` at once on a missing or bad VITE_API_URL, not later in the browser.
   // Tests get their own value below.
-  if (mode !== 'test') parseEnv(loadEnv(mode, import.meta.dirname, 'VITE_'));
+  const env = mode === 'test' ? undefined : parseEnv(loadEnv(mode, import.meta.dirname, 'VITE_'));
 
   return {
     server: { port: 5173, strictPort: true },
@@ -36,6 +51,7 @@ export default defineConfig(({ mode }) => {
       tanstackRouter({ autoCodeSplitting: true, target: 'react', routeFileIgnorePattern: String.raw`\.(test|spec)\.tsx?$` }),
       react(),
       tailwindcss(),
+      env && headersFile(env.VITE_API_URL),
     ],
     resolve: { tsconfigPaths: true },
     test: {
