@@ -27,7 +27,7 @@ use crate::{
     authors::links::AuthorIdentity,
     clock::Clock,
     config::Config,
-    editions::{CoverUrl, Format, Language, Source, Title, Year},
+    editions::{CoverUrl, Format, Language, PageCount, Source, Title, Year},
     series::seed::{self, SeriesSeed},
     text::Name,
 };
@@ -84,6 +84,9 @@ struct EditionDoc {
     covers: Vec<Option<i64>>,
     #[serde(default)]
     works: Vec<KeyRef>,
+    /// Of this edition. Read loosely: an odd value must not cost the book.
+    #[serde(default)]
+    number_of_pages: Value,
 }
 
 /// A Work names its authors with a role: `[{ "author": { "key": … } }]`.
@@ -192,6 +195,7 @@ impl OpenLibrary {
                 .find_map(|l| l.key.strip_prefix("/languages/"))
                 .and_then(Language::parse),
             format: Format::Physical,
+            page_count: PageCount::provided(&doc.number_of_pages),
         })
     }
 

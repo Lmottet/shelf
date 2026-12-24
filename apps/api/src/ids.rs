@@ -56,6 +56,8 @@ id! {
     pub(crate) LibraryId,
     /// A Library Item.
     pub(crate) LibraryItemId,
+    /// A Quote.
+    pub(crate) QuoteId,
     /// An Edition, shared or manual.
     pub(crate) EditionId,
     /// A Series.

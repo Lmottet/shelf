@@ -77,6 +77,8 @@ pub enum ProblemCode {
     ImageStorageUnavailable,
     /// Image storage did not do what was asked.
     ImageStorageFailed,
+    /// The text of a Quote is blank or too long.
+    QuoteText,
     RateLimited,
     Upstream,
     Internal,
