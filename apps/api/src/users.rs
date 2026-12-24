@@ -138,10 +138,10 @@ pub(crate) async fn me(
 pub(crate) struct UpdateMe {
     /// 1 to 40 characters, unique case-insensitively among Users.
     #[serde(default)]
-    #[schema(value_type = Option<String>)]
+    #[schema(value_type = Option<String>, nullable = false)]
     display_name: Patch<String>,
     #[serde(default)]
-    #[schema(value_type = Option<Language>)]
+    #[schema(value_type = Option<Language>, nullable = false)]
     language: Patch<Language>,
 }
 
@@ -243,9 +243,10 @@ pub(crate) async fn list(
 /// Remove a User.
 ///
 /// Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
-/// Tag Suggestions and manual Editions are deleted and their Invitation is
-/// revoked; shared Editions stay. It cannot be undone. A User who wrote Blog
-/// Posts (an Admin since demoted) is kept until those are deleted.
+/// Quotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and
+/// their Invitation is revoked; shared Editions and the Meetings they announced
+/// stay. It cannot be undone. A User who wrote Blog Posts (an Admin since
+/// demoted) is kept until those are deleted.
 #[utoipa::path(
     delete,
     operation_id = "remove_user",
@@ -286,7 +287,8 @@ pub(crate) async fn remove(
     .execute(&mut *tx)
     .await?;
     // Everything else they own goes with the row (ON DELETE CASCADE).
-    // Blog Posts do not: their foreign key refuses.
+    // Meetings only forget who announced them (ON DELETE SET NULL). Blog Posts
+    // do not go: their foreign key refuses.
     sqlx::query!("DELETE FROM users WHERE id = $1", id)
         .execute(&mut *tx)
         .await

@@ -36,13 +36,21 @@ enum Kind {
     Reminder,
 }
 
+impl Kind {
+    /// Planned from the start, rather than from something an Admin did.
+    fn is_timed(self) -> bool {
+        matches!(self, Kind::AnswerRequest | Kind::Reminder)
+    }
+}
+
 /// A Meeting that has not started, as the schedule reads it.
 struct Scheduled {
     id: Uuid,
     starts_at: OffsetDateTime,
     place: Option<String>,
     link: Option<String>,
-    created_by: UserId,
+    /// Null once that User is removed.
+    created_by: Option<UserId>,
     created_at: OffsetDateTime,
     /// When the current start was set.
     schedule_set_at: OffsetDateTime,
@@ -152,7 +160,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
                 .iter()
                 .any(|p| p.kind == push.kind && p.at > push.at && p.at <= now);
             let done = if superseded {
-                claim(state, meeting.id, push).await.map(|_| ())
+                claim(state, meeting, push).await.map(|_| ())
             } else {
                 deliver(state, meeting, push).await
             };
@@ -184,7 +192,7 @@ async fn read(
             starts_at: m.starts_at,
             place: m.place,
             link: m.link,
-            created_by: m.created_by.into(),
+            created_by: m.created_by.map(Into::into),
             created_at: m.created_at,
             schedule_set_at: m.schedule_set_at,
             changed_at: m.changed_at,
@@ -210,36 +218,47 @@ async fn read(
 }
 
 /// Claim, then send: only who takes the claim sends, and no transaction is
-/// held meanwhile. A claim of which Expo took nothing is given back.
+/// held meanwhile. A claim of which Expo took nothing is given back, and so is
+/// that of an event no phone could be told of. An Answer request or a Reminder
+/// is for its evening only, so that one is kept.
 async fn deliver(state: &AppState, meeting: &Scheduled, push: Planned) -> Result<(), ApiError> {
-    if !claim(state, meeting.id, push).await? {
+    if !claim(state, meeting, push).await? {
         return Ok(());
     }
     let sent = async {
         let users = recipients_of(state, meeting, push.kind).await?;
-        let subject = references::first_name(&state.db, meeting.id).await?;
+        let subject = references::first_subject(&state.db, meeting.id).await?;
         let message = wording::message(meeting, push.kind, subject.as_deref());
         push::send(state, &users, &message).await
     }
     .await;
-    if !matches!(sent, Ok(push::Sent::Done)) {
+    let keep = match sent {
+        Ok(push::Sent::Done) => true,
+        Ok(push::Sent::NoPhone) => push.kind.is_timed(),
+        Ok(push::Sent::Nothing) | Err(_) => false,
+    };
+    if !keep {
         release(state, meeting.id, push).await?;
     }
     sent.map(|_| ())
 }
 
 /// Whether this process took the claim. The Meeting is checked again, as an
-/// Admin may have cancelled or deleted it since it was read.
-async fn claim(state: &AppState, meeting: Uuid, push: Planned) -> Result<bool, ApiError> {
+/// Admin may have cancelled, moved or deleted it since it was read: a timed
+/// push is for the start it was planned from.
+async fn claim(state: &AppState, meeting: &Scheduled, push: Planned) -> Result<bool, ApiError> {
     let taken = sqlx::query!(
         "INSERT INTO meeting_push_claims (meeting_id, kind, planned_at, claimed_at)
          SELECT id, $2, $3, $4 FROM meetings
          WHERE id = $1 AND starts_at > $4 AND (cancelled_at IS NULL OR $2 = 'cancelled')
+           AND (NOT $5 OR schedule_set_at = $6)
          ON CONFLICT DO NOTHING",
-        meeting,
+        meeting.id,
         push.kind as Kind,
         push.at,
         state.clock.now(),
+        push.kind.is_timed(),
+        meeting.schedule_set_at,
     )
     .execute(&state.db)
     .await?
@@ -268,7 +287,7 @@ async fn recipients_of(
 ) -> Result<Vec<UserId>, ApiError> {
     let skipped = match kind {
         // The Admin who announced it knows.
-        Kind::Announced => Some(meeting.created_by.get()),
+        Kind::Announced => meeting.created_by.map(UserId::get),
         Kind::Changed | Kind::Cancelled => None,
         Kind::AnswerRequest => return answers::users_answering(&state.db, meeting.id, None).await,
         Kind::Reminder => {
@@ -313,7 +332,7 @@ mod tests {
                 starts_at,
                 place: None,
                 link: None,
-                created_by: Uuid::nil().into(),
+                created_by: None,
                 created_at: starts_at,
                 schedule_set_at: starts_at,
                 changed_at: None,

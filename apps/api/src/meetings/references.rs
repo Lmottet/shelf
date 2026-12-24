@@ -230,7 +230,7 @@ pub(super) async fn of_meetings(
 }
 
 /// The title or name of the first Reference of `meeting`, for its pushes.
-pub(super) async fn first_name(db: &PgPool, meeting: Uuid) -> Result<Option<String>, ApiError> {
+pub(super) async fn first_subject(db: &PgPool, meeting: Uuid) -> Result<Option<String>, ApiError> {
     let name = sqlx::query_scalar!(
         r#"SELECT COALESCE(e.title, s.name) AS "name!"
            FROM meeting_references r

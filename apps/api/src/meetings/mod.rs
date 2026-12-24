@@ -140,7 +140,6 @@ pub(crate) use meeting_query;
     operation_id = "list_meetings",
     responses(
         (status = 200, description = "Every Meeting", body = Vec<MeetingSummary>),
-        (status = 401, description = "Not signed in", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn list(

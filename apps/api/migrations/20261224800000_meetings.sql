@@ -12,8 +12,9 @@ CREATE TABLE meetings (
     link            text CONSTRAINT meetings_link_length CHECK (char_length(link) <= 2000),
     description     text
                     CONSTRAINT meetings_description_length CHECK (char_length(description) <= 2000),
-    -- Who announced it, so the announcement skips them. Not an owner.
-    created_by      uuid NOT NULL REFERENCES users (id),
+    -- Who announced it, so the announcement skips them. Not an owner: the
+    -- Meeting outlives them, and NULL skips nobody.
+    created_by      uuid REFERENCES users (id) ON DELETE SET NULL,
     -- The announcement instant.
     created_at      timestamptz NOT NULL,
     -- When the current start was set.

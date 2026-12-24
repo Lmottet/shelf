@@ -218,3 +218,53 @@ async fn a_push_that_comes_due_after_the_start_is_dropped(pool: PgPool) {
     let after = datetime!(2030-03-14 18:05 UTC);
     assert_eq!(timed_at(&u, after).await, got(&[]));
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_timed_push_with_no_phone_to_reach_is_not_sent_later(pool: PgPool) {
+    let u = club(pool).await;
+    march(&u).await;
+    let claimed = claims(&u).await;
+    sqlx::query("DELETE FROM push_tokens")
+        .execute(&u.pool)
+        .await
+        .unwrap();
+
+    assert_eq!(timed_at(&u, J7).await, got(&[]));
+
+    assert_eq!(claims(&u).await, claimed + 1);
+}
+
+/// The planner reads every Meeting before it sends the first push. The trigger
+/// stands in for an Admin who moves the second one in between.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_meeting_moved_while_the_run_sends_is_not_asked_about_for_its_old_date(pool: PgPool) {
+    let u = club(pool).await;
+    expo(&u.app.mock, Accepting).await;
+    let first = planned(&u, NOW, "2030-03-14T17:00:00Z").await;
+    let second = planned(&u, NOW, "2030-03-14T18:00:00Z").await;
+    let sql = format!(
+        "CREATE FUNCTION move_it() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+             UPDATE meetings
+             SET starts_at = '2030-03-22T18:00:00Z', schedule_set_at = NEW.claimed_at
+             WHERE id = '{}';
+             RETURN NEW;
+         END $$;
+         CREATE TRIGGER move_it BEFORE INSERT ON meeting_push_claims
+             FOR EACH ROW WHEN (NEW.meeting_id = '{}')
+             EXECUTE FUNCTION move_it();",
+        second["id"].as_str().unwrap(),
+        first["id"].as_str().unwrap(),
+    );
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+        .execute(&u.pool)
+        .await
+        .unwrap();
+
+    u.app.clock.set(J7);
+    let sent = run_at(&u, J7).await;
+
+    assert_ne!(sent, Vec::<Value>::new());
+    for message in sent {
+        assert_eq!(message["data"]["meeting_id"], first["id"]);
+    }
+}

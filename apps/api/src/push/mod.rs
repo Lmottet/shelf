@@ -38,7 +38,7 @@ fn is_expo_token(token: &str) -> bool {
             .any(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_graphic()))
 }
 
-/// No `Debug`: the token is what reaches someone's phone.
+// No `Debug`: the token is what reaches someone's phone.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RegisterPushToken {
@@ -181,9 +181,11 @@ pub(crate) struct Message {
 /// How a send ended.
 #[derive(Clone, Copy)]
 pub(crate) enum Sent {
-    /// Expo may have accepted a message, or there is no phone left to push to:
+    /// Expo may have accepted a message, or has refused every one for good:
     /// sending again would double it or do nothing.
     Done,
+    /// None of the Users has a phone registered, so nothing was sent.
+    NoPhone,
     /// Expo accepted none and refused one that may pass, so it may be sent
     /// again.
     Nothing,
@@ -200,6 +202,9 @@ pub(crate) async fn send(
         return Ok(Sent::Nothing);
     };
     let phones = recipients(state, users).await?;
+    if phones.is_empty() {
+        return Ok(Sent::NoPhone);
+    }
     let envelopes: Vec<_> = phones
         .iter()
         .map(|phone| {

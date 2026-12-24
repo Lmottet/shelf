@@ -5,9 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * No `Debug`: the token is what reaches someone's phone.
- */
 export interface RegisterPushToken {
   /** `ExponentPushToken[…]` or `ExpoPushToken[…]`, at most 255 characters. */
   token: string;

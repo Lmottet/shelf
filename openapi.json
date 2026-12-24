@@ -10433,7 +10433,7 @@
           "users"
         ],
         "summary": "Remove a User.",
-        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nTag Suggestions and manual Editions are deleted and their Invitation is\nrevoked; shared Editions stay. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
+        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and\ntheir Invitation is revoked; shared Editions and the Meetings they announced\nstay. It cannot be undone. A User who wrote Blog Posts (an Admin since\ndemoted) is kept until those are deleted.",
         "operationId": "remove_user",
         "parameters": [
           {
@@ -13043,7 +13043,6 @@
       },
       "RegisterPushToken": {
         "type": "object",
-        "description": "No `Debug`: the token is what reaches someone's phone.",
         "required": [
           "token"
         ],
@@ -13408,21 +13407,11 @@
         "description": "At least one of the two; an absent field keeps what is there.",
         "properties": {
           "display_name": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "1 to 40 characters, unique case-insensitively among Users."
           },
           "language": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Language"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/Language"
           }
         },
         "additionalProperties": false

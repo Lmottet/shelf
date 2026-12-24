@@ -10,10 +10,7 @@ import type { Language } from './language';
  * At least one of the two; an absent field keeps what is there.
  */
 export interface UpdateMe {
-  /**
-     * 1 to 40 characters, unique case-insensitively among Users.
-     * @nullable
-     */
-  display_name?: string | null;
-  language?: Language | null;
+  /** 1 to 40 characters, unique case-insensitively among Users. */
+  display_name?: string;
+  language?: Language;
 }

@@ -7003,9 +7003,10 @@ export const getRemoveUserUrl = (id: string,) => {
 
 /**
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
- * Tag Suggestions and manual Editions are deleted and their Invitation is
- * revoked; shared Editions stay. It cannot be undone. A User who wrote Blog
- * Posts (an Admin since demoted) is kept until those are deleted.
+ * Quotes, Meeting Answers, Tag Suggestions and manual Editions are deleted and
+ * their Invitation is revoked; shared Editions and the Meetings they announced
+ * stay. It cannot be undone. A User who wrote Blog Posts (an Admin since
+ * demoted) is kept until those are deleted.
  * @summary Remove a User.
  */
 export const removeUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeUserResponse> => {

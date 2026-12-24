@@ -351,6 +351,52 @@ async fn with_push_unconfigured_nothing_is_claimed_or_sent(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_announcement_with_no_phone_to_reach_waits_for_one(pool: PgPool) {
+    let u = cast(pool).await;
+    expo(&u.app.mock, Accepting).await;
+    announced(&u).await;
+
+    // Nothing to wake for: the next wake or hourly tick tries again.
+    assert_eq!(timer::run_due(&u.app.state).await, None);
+    assert_eq!(claims(&u).await, 0);
+    assert_eq!(requests(&u.app.mock).await.len(), 0);
+
+    register(&u.app, &u.ann, "ann").await;
+    timer::run_due(&u.app.state).await;
+    assert_eq!(messages(&u.app.mock).await.len(), 1);
+    assert_eq!(claims(&u).await, 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_demoted_admin_can_be_removed_and_their_meeting_stays(pool: PgPool) {
+    let u = club(pool).await;
+    expo(&u.app.mock, Accepting).await;
+    let eve = bearer_for(&u.app, "sub-eve", "eve@example.com", "admin").await;
+    u.app.clock.set(NOW);
+    let body = json!({ "starts_at": "2030-03-14T18:00:00Z" });
+    let (status, meeting) = api(&u.app, "POST", "/meetings", Some(&eve), Some(body)).await;
+    assert_eq!(status, 201, "{meeting}");
+    let (_, me) = api(&u.app, "GET", "/me", Some(&eve), None).await;
+    // The app cannot demote an Admin, so this takes manual SQL.
+    for sql in [
+        "ALTER TABLE users DISABLE TRIGGER users_protect_admin_update",
+        "UPDATE users SET role = 'member' WHERE google_sub = 'sub-eve'",
+        "ALTER TABLE users ENABLE TRIGGER users_protect_admin_update",
+    ] {
+        sqlx::query(sql).execute(&u.pool).await.unwrap();
+    }
+
+    let url = format!("/users/{}", me["id"].as_str().unwrap());
+    let res = api_raw(&u.app, "DELETE", &url, Some(&u.admin), None).await;
+
+    assert_eq!(res.status(), 204);
+    let (status, _) = api(&u.app, "GET", &path(&meeting), Some(&u.ann), None).await;
+    assert_eq!(status, 200);
+    // With no creator left to skip, everyone is told.
+    assert_eq!(run_at(&u, NOW).await.len(), 3);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_deleted_meeting_sends_nothing(pool: PgPool) {
     let u = club(pool).await;
     expo(&u.app.mock, Accepting).await;
