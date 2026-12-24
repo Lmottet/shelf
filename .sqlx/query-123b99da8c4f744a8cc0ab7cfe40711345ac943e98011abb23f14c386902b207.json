@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.day AS \"day!\"\n           FROM library_items i\n           JOIN readings r ON r.library_item_id = i.id\n           CROSS JOIN LATERAL (\n               VALUES (r.started_on), (r.finished_on)\n               UNION ALL\n               SELECT p.logged_on FROM progress_entries p WHERE p.reading_id = r.id\n           ) AS d (day)\n           WHERE i.user_id = $1 AND d.day <= $2\n           GROUP BY d.day\n           ORDER BY d.day",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "123b99da8c4f744a8cc0ab7cfe40711345ac943e98011abb23f14c386902b207"
+}

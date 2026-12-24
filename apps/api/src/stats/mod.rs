@@ -2,9 +2,10 @@
 //! everything else is computed on demand from the owner's history. Nothing
 //! depends on this module.
 
-mod badges;
+pub(crate) mod badges;
 mod goals;
 pub(crate) mod library;
+mod streak;
 
 use sqlx::PgPool;
 

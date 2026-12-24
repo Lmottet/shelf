@@ -130,6 +130,10 @@ fn cors(state: &AppState) -> CorsLayer {
 }
 
 /// Every route, with the policy it is served under.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one line per route, grouped by policy"
+)]
 pub(crate) fn routes() -> Routes {
     let anyone = OpenApiRouter::new()
         .routes(routes!(healthz))
@@ -178,7 +182,9 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(series::get, series::rename))
         .routes(routes!(series::set_membership, series::remove_membership))
         .routes(routes!(lookup::routes::lookup))
-        .routes(routes!(lookup::routes::confirm));
+        .routes(routes!(lookup::routes::confirm))
+        .routes(routes!(stats::badges::get_own))
+        .routes(routes!(stats::badges::get_of_library));
 
     let public = OpenApiRouter::new()
         .routes(routes!(blog::public::list))
