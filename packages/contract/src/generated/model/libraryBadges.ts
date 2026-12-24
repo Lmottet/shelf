@@ -4,11 +4,17 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { Badge } from './badge';
 import type { Streak } from './streak';
 
 /**
  * What a Library's owner has achieved by reading, over their whole history.
  */
 export interface LibraryBadges {
+  /**
+     * The Badges earned, oldest first. New keys will be added: ignore the
+     * ones you don't know.
+     */
+  badges: Badge[];
   streak: Streak;
 }

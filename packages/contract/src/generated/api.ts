@@ -3777,7 +3777,8 @@ export const getGetOwnLibraryBadgesUrl = () => {
 
 /**
  * The Streak counts consecutive days, in the Europe/Paris calendar, on which
- * you logged progress, started a Reading or finished one.
+ * you logged progress, started a Reading or finished one. Badges are worked
+ * out from your history up to today, so deleting data can remove one.
  * @summary Get your Streak and Badges.
  */
 export const getOwnLibraryBadges = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryBadgesResponse> => {

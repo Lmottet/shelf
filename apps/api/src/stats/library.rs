@@ -211,15 +211,12 @@ async fn year_goal(
     let Some((unit, target)) = goals::of_year(db, subject.owner, year).await? else {
         return Ok(None);
     };
-    let daily: Vec<(Date, i64)> = match unit {
-        GoalUnit::Books => finishes.to_vec(),
-        GoalUnit::Pages => gains.iter().map(|g| (g.on, g.pages)).collect(),
-    };
+    let progress = goals::progress(year, unit, target, finishes, gains);
     Ok(Some(YearGoal {
         unit,
         target,
-        progress: daily.iter().map(|(_, amount)| amount).sum(),
-        reached_on: pages::day_reaching(daily, target.into()).map(Day),
+        progress: progress.made,
+        reached_on: progress.reached_on.map(Day),
     }))
 }
 

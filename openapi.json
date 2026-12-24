@@ -5393,7 +5393,7 @@
           "stats"
         ],
         "summary": "Get your Streak and Badges.",
-        "description": "The Streak counts consecutive days, in the Europe/Paris calendar, on which\nyou logged progress, started a Reading or finished one.",
+        "description": "The Streak counts consecutive days, in the Europe/Paris calendar, on which\nyou logged progress, started a Reading or finished one. Badges are worked\nout from your history up to today, so deleting data can remove one.",
         "operationId": "get_own_library_badges",
         "responses": {
           "200": {
@@ -12023,6 +12023,55 @@
           }
         }
       },
+      "Badge": {
+        "type": "object",
+        "description": "A Badge the owner has earned.",
+        "required": [
+          "key",
+          "earned_on"
+        ],
+        "properties": {
+          "earned_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "key": {
+            "$ref": "#/components/schemas/BadgeKey"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The goal's year, on `reading_goal_reached`; null on every other key."
+          }
+        }
+      },
+      "BadgeKey": {
+        "type": "string",
+        "description": "An achievement. Their order here is the one Badges of one day come in.",
+        "enum": [
+          "books_finished_1",
+          "books_finished_10",
+          "books_finished_25",
+          "books_finished_50",
+          "books_finished_100",
+          "books_finished_250",
+          "books_finished_500",
+          "streak_7",
+          "streak_30",
+          "streak_100",
+          "streak_365",
+          "reading_goal_reached",
+          "all_formats",
+          "long_book",
+          "first_reread",
+          "first_quote",
+          "pages_10000",
+          "pages_50000"
+        ]
+      },
       "BlogImage": {
         "type": "object",
         "description": "An image of a Post, as Admins see it.",
@@ -12963,9 +13012,17 @@
         "type": "object",
         "description": "What a Library's owner has achieved by reading, over their whole history.",
         "required": [
-          "streak"
+          "streak",
+          "badges"
         ],
         "properties": {
+          "badges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Badge"
+            },
+            "description": "The Badges earned, oldest first. New keys will be added: ignore the\nones you don't know."
+          },
           "streak": {
             "$ref": "#/components/schemas/Streak"
           }

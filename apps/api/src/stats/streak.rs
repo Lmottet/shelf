@@ -44,14 +44,24 @@ pub(super) async fn activity_days(
     .await
 }
 
+/// The runs of consecutive days in `days` (ascending, distinct).
+fn runs(days: &[Date]) -> impl DoubleEndedIterator<Item = &[Date]> {
+    days.chunk_by(|a, b| a.next_day() == Some(*b))
+}
+
+/// The day a run first reached `length` days.
+pub(super) fn first_reaching(days: &[Date], length: usize) -> Option<Date> {
+    let nth = length.checked_sub(1)?;
+    runs(days).find_map(|run| run.get(nth).copied())
+}
+
 /// The Streak over `days` (ascending, distinct, none after `today`).
 pub(super) fn streak(days: &[Date], today: Date) -> Streak {
-    let runs = || days.chunk_by(|a, b| a.next_day() == Some(*b));
     let length = |run: &[Date]| u32::try_from(run.len()).unwrap_or(u32::MAX);
     let alive = |run: &&[Date]| run.last().copied() >= today.previous_day();
     Streak {
-        current: runs().next_back().filter(alive).map_or(0, length),
-        longest: runs().map(length).max().unwrap_or(0),
+        current: runs(days).next_back().filter(alive).map_or(0, length),
+        longest: runs(days).map(length).max().unwrap_or(0),
     }
 }
 

@@ -4,7 +4,10 @@
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use time::Date;
 use utoipa::ToSchema;
+
+use super::pages::{self, Gain};
 
 use crate::{
     auth::AuthUser,
@@ -73,6 +76,55 @@ pub(super) async fn of_year(
     .fetch_optional(db)
     .await?;
     Ok(goal.map(|g| (g.unit, g.target)))
+}
+
+/// Every goal `owner` ever set, as (year, unit, target), oldest year first.
+pub(super) async fn all(
+    db: &PgPool,
+    owner: UserId,
+) -> Result<Vec<(i32, GoalUnit, i32)>, sqlx::Error> {
+    let goals = sqlx::query!(
+        r#"SELECT year, unit AS "unit: GoalUnit", target
+           FROM reading_goals
+           WHERE user_id = $1
+           ORDER BY year"#,
+        owner.get(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(goals
+        .into_iter()
+        .map(|g| (g.year, g.unit, g.target))
+        .collect())
+}
+
+/// How far a year got toward its goal.
+pub(super) struct Progress {
+    /// Books finished or pages read in the year, by the unit.
+    pub(super) made: i64,
+    /// The day that first reached the target.
+    pub(super) reached_on: Option<Date>,
+}
+
+/// The one counting rule of a goal, for stats and Badges alike. `finishes`
+/// (books finished per day) and `gains` are oldest first; only those of
+/// `year` count.
+pub(super) fn progress(
+    year: i32,
+    unit: GoalUnit,
+    target: i32,
+    finishes: &[(Date, i64)],
+    gains: &[Gain],
+) -> Progress {
+    let daily: Vec<(Date, i64)> = match unit {
+        GoalUnit::Books => finishes.to_vec(),
+        GoalUnit::Pages => gains.iter().map(|g| (g.on, g.pages)).collect(),
+    };
+    let daily = daily.into_iter().filter(|(day, _)| day.year() == year);
+    Progress {
+        made: daily.clone().map(|(_, amount)| amount).sum(),
+        reached_on: pages::day_reaching(daily, target.into()),
+    }
 }
 
 /// A Reading goal for one calendar year.

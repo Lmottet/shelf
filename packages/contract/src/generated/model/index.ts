@@ -15,6 +15,8 @@ export * from './attendee';
 export * from './authorInput';
 export * from './authorPage';
 export * from './authorRef';
+export * from './badge';
+export * from './badgeKey';
 export * from './blogImage';
 export * from './blogImageUpload';
 export * from './blogImageUploadHeaders';
