@@ -1,0 +1,261 @@
+//! The Admin's writes. An edit or a cancellation locks the Meeting's row, so
+//! what it compares with is what it replaces. The notification columns are
+//! kept here: `schedule_set_at`, and `changed_at` with what it touched.
+
+use axum::{extract::State, http::StatusCode};
+use sqlx::PgConnection;
+use time::{Duration, OffsetDateTime};
+
+use super::{
+    Meeting, MeetingSummary,
+    input::{Details, MeetingChanges, NewMeeting},
+    meeting_query,
+};
+use crate::{
+    auth::AdminUser,
+    error::{ApiError, Problem},
+    extract::{Json, Path},
+    ids::MeetingId,
+    state::AppState,
+};
+
+/// Changes closer than this are told together.
+const ACCUMULATION: Duration = Duration::minutes(5);
+
+/// The last change of a start, a place or a link.
+#[derive(Clone, Copy)]
+struct Changed {
+    at: Option<OffsetDateTime>,
+    start: bool,
+    place: bool,
+    link: bool,
+}
+
+impl Changed {
+    /// The record once `old` becomes `new` at `now`.
+    fn after(self, old: &Details, new: &Details, now: OffsetDateTime) -> Self {
+        let start = old.starts_at != new.starts_at;
+        let place = old.place != new.place;
+        let link = old.link != new.link;
+        if !(start || place || link) {
+            return self;
+        }
+        let recent = self.at.is_some_and(|at| now - at < ACCUMULATION);
+        Self {
+            at: Some(now),
+            start: start || (recent && self.start),
+            place: place || (recent && self.place),
+            link: link || (recent && self.link),
+        }
+    }
+}
+
+/// A Meeting that may still be written to.
+struct Open {
+    details: Details,
+    schedule_set_at: OffsetDateTime,
+    changed: Changed,
+}
+
+/// Lock the Meeting until the transaction ends. A cancellation is final.
+async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiError> {
+    let row = sqlx::query!(
+        "SELECT starts_at, ends_at, place, link, description, cancelled_at, schedule_set_at,
+                changed_at, changed_start, changed_place, changed_link
+         FROM meetings WHERE id = $1 FOR UPDATE",
+        id.get(),
+    )
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if row.cancelled_at.is_some() {
+        return Err(ApiError::MeetingCancelled);
+    }
+    Ok(Open {
+        details: Details {
+            starts_at: row.starts_at,
+            ends_at: row.ends_at,
+            place: row.place,
+            link: row.link,
+            description: row.description,
+        },
+        schedule_set_at: row.schedule_set_at,
+        changed: Changed {
+            at: row.changed_at,
+            start: row.changed_start,
+            place: row.changed_place,
+            link: row.changed_link,
+        },
+    })
+}
+
+fn answer(summary: MeetingSummary) -> Json<Meeting> {
+    Json(Meeting { summary })
+}
+
+/// Announce a Meeting.
+///
+/// Any start is accepted, past included, so a gathering can be recorded after
+/// the fact. Text is trimmed.
+#[utoipa::path(
+    post,
+    path = "/meetings",
+    tag = "meetings",
+    operation_id = "create_meeting",
+    request_body = NewMeeting,
+    responses(
+        (status = 201, description = "The new Meeting", body = Meeting),
+        (status = 422, description = "An end not after the start, a text blank or too long, or a link that is not http(s)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn create(
+    admin: AdminUser,
+    State(state): State<AppState>,
+    Json(input): Json<NewMeeting>,
+) -> Result<(StatusCode, Json<Meeting>), ApiError> {
+    let details = input.checked()?;
+    let summary = meeting_query!(
+        "INSERT INTO meetings
+             (id, starts_at, ends_at, place, link, description, created_by, created_at,
+              schedule_set_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $8)
+         RETURNING",
+        "",
+        MeetingId::new().get(),
+        details.starts_at,
+        details.ends_at,
+        details.place,
+        details.link,
+        details.description,
+        admin.0.id.get(),
+        state.clock.now(),
+    )
+    .fetch_one(&state.db)
+    .await?;
+    Ok((StatusCode::CREATED, answer(summary)))
+}
+
+/// Change a Meeting.
+///
+/// An absent field is kept and `null` clears an optional one. Allowed after the
+/// start, never on a cancelled Meeting.
+#[utoipa::path(
+    patch,
+    path = "/meetings/{id}",
+    tag = "meetings",
+    operation_id = "update_meeting",
+    params(("id" = Uuid, Path, description = "Meeting id")),
+    request_body = MeetingChanges,
+    responses(
+        (status = 200, description = "The Meeting as it now is", body = Meeting),
+        (status = 404, description = "No such Meeting", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Meeting is cancelled (`meeting_cancelled`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "An end not after the start, a text blank or too long, a link that is not http(s), or a cleared start", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn update(
+    _: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<MeetingId>,
+    Json(input): Json<MeetingChanges>,
+) -> Result<Json<Meeting>, ApiError> {
+    let mut tx = state.db.begin().await?;
+    let open = lock_open(&mut tx, id).await?;
+    let new = input.applied_to(&open.details)?;
+    // Read under the lock, so edits are recorded in the order they are made.
+    let now = state.clock.now();
+    let changed = open.changed.after(&open.details, &new, now);
+    let schedule_set_at = if new.starts_at == open.details.starts_at {
+        open.schedule_set_at
+    } else {
+        now
+    };
+    let summary = meeting_query!(
+        "UPDATE meetings
+         SET starts_at = $2, ends_at = $3, place = $4, link = $5, description = $6,
+             schedule_set_at = $7, changed_at = $8, changed_start = $9, changed_place = $10,
+             changed_link = $11, updated_at = $12
+         WHERE id = $1
+         RETURNING",
+        "",
+        id.get(),
+        new.starts_at,
+        new.ends_at,
+        new.place,
+        new.link,
+        new.description,
+        schedule_set_at,
+        changed.at,
+        changed.start,
+        changed.place,
+        changed.link,
+        now,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(answer(summary))
+}
+
+/// Call a Meeting off.
+///
+/// It stays in the history, marked as cancelled. This cannot be undone.
+#[utoipa::path(
+    post,
+    path = "/meetings/{id}/cancel",
+    tag = "meetings",
+    operation_id = "cancel_meeting",
+    params(("id" = Uuid, Path, description = "Meeting id")),
+    responses(
+        (status = 200, description = "The cancelled Meeting", body = Meeting),
+        (status = 404, description = "No such Meeting", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Already cancelled (`meeting_cancelled`)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn cancel(
+    _: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<MeetingId>,
+) -> Result<Json<Meeting>, ApiError> {
+    let mut tx = state.db.begin().await?;
+    lock_open(&mut tx, id).await?;
+    let summary = meeting_query!(
+        "UPDATE meetings SET cancelled_at = $2, updated_at = $2 WHERE id = $1 RETURNING",
+        "",
+        id.get(),
+        state.clock.now(),
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(answer(summary))
+}
+
+/// Delete a Meeting created by mistake.
+///
+/// It leaves no trace.
+#[utoipa::path(
+    delete,
+    path = "/meetings/{id}",
+    tag = "meetings",
+    operation_id = "delete_meeting",
+    params(("id" = Uuid, Path, description = "Meeting id")),
+    responses(
+        (status = 204, description = "Deleted"),
+        (status = 404, description = "No such Meeting", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn delete(
+    _: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<MeetingId>,
+) -> Result<StatusCode, ApiError> {
+    let deleted = sqlx::query!("DELETE FROM meetings WHERE id = $1", id.get())
+        .execute(&state.db)
+        .await?
+        .rows_affected();
+    if deleted == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}

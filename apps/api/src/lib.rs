@@ -18,6 +18,7 @@ pub mod isbn;
 pub(crate) mod items;
 pub(crate) mod libraries;
 pub mod lookup;
+pub(crate) mod meetings;
 pub(crate) mod middleware;
 pub mod openapi;
 pub(crate) mod progress;

@@ -19,6 +19,7 @@ mod items;
 mod libraries;
 mod logs;
 mod lookup;
+mod meetings;
 mod prod_copy;
 mod progress;
 mod quotes;

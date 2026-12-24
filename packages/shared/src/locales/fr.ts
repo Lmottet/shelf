@@ -54,6 +54,7 @@ export const fr = {
     image_storage_unavailable: 'L’envoi d’images n’est pas disponible.',
     image_storage_failed: 'Le stockage des images ne répond pas. Réessayez plus tard.',
     quote_text: 'Une citation doit compter de 1 à 1 000 caractères.',
+    meeting_cancelled: 'Cette rencontre est annulée.',
     rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
     upstream: 'Un service externe est indisponible. Réessayez plus tard.',
     internal: 'Une erreur est survenue sur le serveur. Réessayez plus tard.',

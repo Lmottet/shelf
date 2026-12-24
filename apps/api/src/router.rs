@@ -25,7 +25,7 @@ use crate::{
     authors, blog, editions,
     error::ApiError,
     extract::Json,
-    invitations, items, libraries, lookup, middleware,
+    invitations, items, libraries, lookup, meetings, middleware,
     openapi::ApiDoc,
     progress, quotes, readings, series,
     state::AppState,
@@ -166,6 +166,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(editions::get))
         .routes(routes!(editions::set_authors))
         .routes(routes!(editions::fill))
+        .routes(routes!(meetings::list))
+        .routes(routes!(meetings::get))
         .routes(routes!(series::create, series::search))
         .routes(routes!(series::get, series::rename))
         .routes(routes!(series::set_membership, series::remove_membership))
@@ -192,6 +194,9 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(blog::lifecycle::publish))
         .routes(routes!(blog::lifecycle::unpublish))
         .routes(routes!(blog::references::set))
+        .routes(routes!(meetings::write::create))
+        .routes(routes!(meetings::write::update, meetings::write::delete))
+        .routes(routes!(meetings::write::cancel))
         .routes(routes!(series::delete))
         .routes(routes!(series::merge))
         .routes(routes!(editions::correct))

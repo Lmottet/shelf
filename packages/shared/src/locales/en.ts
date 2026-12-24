@@ -55,6 +55,7 @@ export const en = {
     image_storage_unavailable: 'Image uploads are not available.',
     image_storage_failed: 'Image storage is not responding. Please try again later.',
     quote_text: 'A Quote must be 1 to 1,000 characters.',
+    meeting_cancelled: 'This Meeting is cancelled.',
     rate_limited: 'Too many requests. Wait a moment, then try again.',
     upstream: 'An outside service is unavailable. Please try again later.',
     internal: 'Something went wrong on the server. Please try again later.',

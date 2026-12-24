@@ -30,6 +30,9 @@ import type {
   LookupRequest,
   LookupResult,
   Me,
+  Meeting,
+  MeetingChanges,
+  MeetingSummary,
   MergeAuthor,
   MergeSeries,
   MobileSession,
@@ -37,6 +40,7 @@ import type {
   NewBlogImage,
   NewBlogPost,
   NewInvitation,
+  NewMeeting,
   NewProgressEntry,
   NewQuote,
   NewReading,
@@ -4914,6 +4918,465 @@ export const listOwnSuggestions = async ( options?: Parameters<typeof kyFetch>[1
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listMeetingsResponse200 = {
+  data: MeetingSummary[]
+  status: 200
+}
+
+export type listMeetingsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listMeetingsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listMeetingsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listMeetingsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listMeetingsResponseSuccess = (listMeetingsResponse200) & {
+  headers: Headers;
+};
+export type listMeetingsResponseError = (listMeetingsResponse401 | listMeetingsResponse429 | listMeetingsResponse500 | listMeetingsResponse503) & {
+  headers: Headers;
+};
+
+export type listMeetingsResponse = (listMeetingsResponseSuccess | listMeetingsResponseError)
+
+export const getListMeetingsUrl = () => {
+
+
+
+
+  return `/meetings`
+}
+
+/**
+ * Upcoming ones (not started yet) soonest first, then past ones newest first.
+ * Cancelled Meetings keep their place.
+ * @summary List every Meeting.
+ */
+export const listMeetings = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listMeetingsResponse> => {
+
+  return kyFetch<listMeetingsResponse>(getListMeetingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createMeetingResponse201 = {
+  data: Meeting
+  status: 201
+}
+
+export type createMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createMeetingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createMeetingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createMeetingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createMeetingResponseSuccess = (createMeetingResponse201) & {
+  headers: Headers;
+};
+export type createMeetingResponseError = (createMeetingResponse400 | createMeetingResponse401 | createMeetingResponse403 | createMeetingResponse413 | createMeetingResponse415 | createMeetingResponse422 | createMeetingResponse429 | createMeetingResponse500 | createMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type createMeetingResponse = (createMeetingResponseSuccess | createMeetingResponseError)
+
+export const getCreateMeetingUrl = () => {
+
+
+
+
+  return `/meetings`
+}
+
+/**
+ * Any start is accepted, past included, so a gathering can be recorded after
+ * the fact. Text is trimmed.
+ * @summary Announce a Meeting.
+ */
+export const createMeeting = async (newMeeting: NewMeeting, options?: Parameters<typeof kyFetch>[1]): Promise<createMeetingResponse> => {
+
+  return kyFetch<createMeetingResponse>(getCreateMeetingUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newMeeting, options?.headers)
+  }
+);}
+
+
+
+export type getMeetingResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type getMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getMeetingResponseSuccess = (getMeetingResponse200) & {
+  headers: Headers;
+};
+export type getMeetingResponseError = (getMeetingResponse400 | getMeetingResponse401 | getMeetingResponse404 | getMeetingResponse429 | getMeetingResponse500 | getMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type getMeetingResponse = (getMeetingResponseSuccess | getMeetingResponseError)
+
+export const getGetMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}`
+}
+
+/**
+ * A cancelled one reads too, with `cancelled_at`.
+ * @summary Read one Meeting.
+ */
+export const getMeeting = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getMeetingResponse> => {
+
+  return kyFetch<getMeetingResponse>(getGetMeetingUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteMeetingResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteMeetingResponseSuccess = (deleteMeetingResponse204) & {
+  headers: Headers;
+};
+export type deleteMeetingResponseError = (deleteMeetingResponse400 | deleteMeetingResponse401 | deleteMeetingResponse403 | deleteMeetingResponse404 | deleteMeetingResponse429 | deleteMeetingResponse500 | deleteMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type deleteMeetingResponse = (deleteMeetingResponseSuccess | deleteMeetingResponseError)
+
+export const getDeleteMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}`
+}
+
+/**
+ * It leaves no trace.
+ * @summary Delete a Meeting created by mistake.
+ */
+export const deleteMeeting = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteMeetingResponse> => {
+
+  return kyFetch<deleteMeetingResponse>(getDeleteMeetingUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateMeetingResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type updateMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateMeetingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateMeetingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateMeetingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateMeetingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateMeetingResponseSuccess = (updateMeetingResponse200) & {
+  headers: Headers;
+};
+export type updateMeetingResponseError = (updateMeetingResponse400 | updateMeetingResponse401 | updateMeetingResponse403 | updateMeetingResponse404 | updateMeetingResponse409 | updateMeetingResponse413 | updateMeetingResponse415 | updateMeetingResponse422 | updateMeetingResponse429 | updateMeetingResponse500 | updateMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type updateMeetingResponse = (updateMeetingResponseSuccess | updateMeetingResponseError)
+
+export const getUpdateMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}`
+}
+
+/**
+ * An absent field is kept and `null` clears an optional one. Allowed after the
+ * start, never on a cancelled Meeting.
+ * @summary Change a Meeting.
+ */
+export const updateMeeting = async (id: string,
+    meetingChanges: MeetingChanges, options?: Parameters<typeof kyFetch>[1]): Promise<updateMeetingResponse> => {
+
+  return kyFetch<updateMeetingResponse>(getUpdateMeetingUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', meetingChanges, options?.headers)
+  }
+);}
+
+
+
+export type cancelMeetingResponse200 = {
+  data: Meeting
+  status: 200
+}
+
+export type cancelMeetingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type cancelMeetingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type cancelMeetingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type cancelMeetingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type cancelMeetingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type cancelMeetingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type cancelMeetingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type cancelMeetingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type cancelMeetingResponseSuccess = (cancelMeetingResponse200) & {
+  headers: Headers;
+};
+export type cancelMeetingResponseError = (cancelMeetingResponse400 | cancelMeetingResponse401 | cancelMeetingResponse403 | cancelMeetingResponse404 | cancelMeetingResponse409 | cancelMeetingResponse429 | cancelMeetingResponse500 | cancelMeetingResponse503) & {
+  headers: Headers;
+};
+
+export type cancelMeetingResponse = (cancelMeetingResponseSuccess | cancelMeetingResponseError)
+
+export const getCancelMeetingUrl = (id: string,) => {
+
+
+
+
+  return `/meetings/${id}/cancel`
+}
+
+/**
+ * It stays in the history, marked as cancelled. This cannot be undone.
+ * @summary Call a Meeting off.
+ */
+export const cancelMeeting = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<cancelMeetingResponse> => {
+
+  return kyFetch<cancelMeetingResponse>(getCancelMeetingUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

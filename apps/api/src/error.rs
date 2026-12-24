@@ -79,6 +79,8 @@ pub enum ProblemCode {
     ImageStorageFailed,
     /// The text of a Quote is blank or too long.
     QuoteText,
+    /// The Meeting is cancelled, which is final.
+    MeetingCancelled,
     RateLimited,
     Upstream,
     Internal,
@@ -116,6 +118,8 @@ pub enum ApiError {
     AlreadyDecided(String),
     #[error("the Reading is closed")]
     ReadingClosed,
+    #[error("the Meeting is cancelled")]
+    MeetingCancelled,
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("the User wrote Blog Posts")]
@@ -282,6 +286,9 @@ impl IntoResponse for ApiError {
                 ProblemCode::ReadingClosed,
                 "This Reading is finished or abandoned.",
             ),
+            ApiError::MeetingCancelled => {
+                conflict(ProblemCode::MeetingCancelled, "This Meeting is cancelled.")
+            }
             ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",

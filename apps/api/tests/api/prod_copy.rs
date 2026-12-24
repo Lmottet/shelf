@@ -26,6 +26,9 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("blog_posts", "list_excerpt"),
     ("blog_posts", "body"),
     ("blog_posts", "poster_alt"),
+    ("meetings", "place"),
+    ("meetings", "link"),
+    ("meetings", "description"),
 ];
 
 /// Kept as it is in production, with why that is safe.
@@ -170,7 +173,13 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
                  '00000000-0000-7000-8000-000000000008', 'blog/p/i.png', 'image/png', 1,
                  now(), now());
          UPDATE blog_posts
-         SET poster_image_id = '00000000-0000-7000-8000-000000000009', poster_alt = 'REAL alt';",
+         SET poster_image_id = '00000000-0000-7000-8000-000000000009', poster_alt = 'REAL alt';
+         INSERT INTO meetings
+           (id, starts_at, place, link, description, created_by, created_at, schedule_set_at,
+            updated_at)
+         VALUES ('00000000-0000-7000-8000-00000000000b', now(), 'REAL address',
+                 'https://example.test/REAL', 'REAL plans',
+                 '00000000-0000-7000-8000-000000000001', now(), now(), now());",
     )
     .execute(&pool)
     .await
