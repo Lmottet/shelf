@@ -79,6 +79,8 @@ pub enum ProblemCode {
     ImageStorageFailed,
     /// The text of a Quote is blank or too long.
     QuoteText,
+    /// Only the mobile app's Sessions may do this.
+    MobileSessionRequired,
     RateLimited,
     Upstream,
     Internal,
@@ -106,6 +108,8 @@ pub enum ApiError {
     Unauthenticated,
     #[error("forbidden")]
     Forbidden,
+    #[error("a mobile Session is required")]
+    MobileSessionRequired,
     /// Also used for another User's private Library.
     #[error("not found")]
     NotFound,
@@ -274,6 +278,12 @@ impl IntoResponse for ApiError {
                 ProblemCode::Forbidden,
                 "Forbidden",
                 "You are not allowed to do this.",
+            ),
+            ApiError::MobileSessionRequired => problem_response(
+                StatusCode::FORBIDDEN,
+                ProblemCode::MobileSessionRequired,
+                "Forbidden",
+                "Only the mobile app may do this.",
             ),
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
             ApiError::Conflict(d) => conflict(ProblemCode::Conflict, d),
