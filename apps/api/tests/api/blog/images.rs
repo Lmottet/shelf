@@ -302,6 +302,22 @@ async fn a_poster_is_a_confirmed_image_of_the_post_with_an_alt(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_second_admin_uploads_to_the_first_ones_post(pool: PgPool) {
+    let b = blog(pool).await;
+    let post = b.draft("T").await;
+    let sign = format!("{}/images", path_of(&post));
+    let body = json!({ "content_type": "image/png", "bytes": 7 });
+    let (status, upload) = b.call("POST", &sign, Some(&b.other), Some(body)).await;
+    assert_eq!(status, 201, "{upload}");
+
+    let image = upload["image_id"].as_str().unwrap();
+    b.storage_holds("image/png", 7).await;
+    let confirm = format!("{sign}/{image}/confirm");
+    let (status, got) = b.call("POST", &confirm, Some(&b.other), None).await;
+    assert_eq!(status, 200, "{got}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn only_admins_upload(pool: PgPool) {
     let b = blog(pool).await;
     let post = b.draft("T").await;

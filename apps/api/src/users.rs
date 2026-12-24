@@ -266,14 +266,10 @@ pub(crate) async fn remove(
     sqlx::query!("DELETE FROM users WHERE id = $1", id)
         .execute(&mut *tx)
         .await
-        .map_err(|e| {
-            let broken = e.as_database_error().and_then(|d| d.constraint());
-            if broken == Some("blog_posts_author_id_fkey") {
-                ApiError::UserHasBlogPosts
-            } else {
-                e.into()
-            }
-        })?;
+        .map_err(error::on_constraint(
+            "blog_posts_author_id_fkey",
+            ApiError::UserHasBlogPosts,
+        ))?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

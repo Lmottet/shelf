@@ -192,11 +192,12 @@ impl Reader<'_> {
         let admin_emails: Vec<Email> = parsed.iter().flatten().cloned().collect();
         if !admin_raw.is_empty() {
             if parsed.iter().any(Option::is_none) {
-                self.problems
-                    .push("ADMIN_EMAILS must be a comma-separated list of email addresses".into());
+                self.problems.push(format!(
+                    "{name} must be a comma-separated list of email addresses"
+                ));
             } else if admin_emails.len() > 2 {
                 self.problems
-                    .push("ADMIN_EMAILS may list at most two addresses".into());
+                    .push(format!("{name} may list at most two addresses"));
             }
         }
         admin_emails

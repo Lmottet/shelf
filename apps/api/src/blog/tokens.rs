@@ -37,8 +37,8 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
             found.push((start..start + url.len(), format!("{TOKEN}{name}")));
         }
     };
-    // The images open at this point: where each one's alt text ends so far.
-    let mut open: Vec<(usize, String, LinkType, String)> = Vec::new();
+    // The images open at this point.
+    let mut open: Vec<OpenImage> = Vec::new();
     let mut events = parser.into_offset_iter();
     while let Some((event, range)) = events.next() {
         match event {
@@ -47,19 +47,25 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
                 dest_url,
                 id,
                 ..
-            }) => open.push((
-                range.start + 2,
-                dest_url.into_string(),
+            }) => open.push(OpenImage {
+                alt_end: range.start + 2,
+                url: dest_url.into_string(),
                 link_type,
-                id.into_string(),
-            )),
+                label: id.into_string(),
+            }),
             Event::End(TagEnd::Image) => {
-                let Some((alt_end, url, link_type, label)) = open.pop() else {
+                let Some(OpenImage {
+                    alt_end,
+                    url,
+                    link_type,
+                    label,
+                }) = open.pop()
+                else {
                     continue;
                 };
                 // An image in an alt text is part of that text.
                 if let Some(outer) = open.last_mut() {
-                    outer.0 = outer.0.max(range.end);
+                    outer.alt_end = outer.alt_end.max(range.end);
                 }
                 if link_type == LinkType::Inline {
                     find(alt_end..range.end, &url);
@@ -73,7 +79,7 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
             }
             _ => {
                 if let Some(image) = open.last_mut() {
-                    image.0 = image.0.max(range.end);
+                    image.alt_end = image.alt_end.max(range.end);
                 }
             }
         }
@@ -86,6 +92,15 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
         stored.replace_range(at, &token);
     }
     stored
+}
+
+/// An image the parser is inside of.
+struct OpenImage {
+    /// Where its alt text ends, so far.
+    alt_end: usize,
+    url: String,
+    link_type: LinkType,
+    label: String,
 }
 
 pub(super) fn tokens_to_urls(body: &str, folder: &str) -> String {

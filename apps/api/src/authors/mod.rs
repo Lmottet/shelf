@@ -12,7 +12,7 @@ use crate::{
     auth::{AdminUser, AuthUser},
     blog,
     editions::{self, Edition},
-    error::{ApiError, Problem},
+    error::{self, ApiError, Problem},
     extract::{Json, Path, Query},
     ids::AuthorId,
     state::AppState,
@@ -246,17 +246,10 @@ pub(crate) async fn delete(
     sqlx::query!("DELETE FROM authors WHERE id = $1", id.get())
         .execute(&mut *tx)
         .await
-        .map_err(still_listed)?;
+        .map_err(error::on_constraint(
+            "edition_authors_author_id_fkey",
+            ApiError::AuthorListed,
+        ))?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// The foreign key is what refuses to delete a listed Author.
-fn still_listed(e: sqlx::Error) -> ApiError {
-    let broken = e.as_database_error().and_then(|d| d.constraint());
-    if broken == Some("edition_authors_author_id_fkey") {
-        ApiError::AuthorListed
-    } else {
-        e.into()
-    }
 }

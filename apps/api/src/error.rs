@@ -164,10 +164,19 @@ pub(crate) fn taken(
     constraint: &'static str,
     detail: &'static str,
 ) -> impl Fn(sqlx::Error) -> ApiError {
+    move |e| on_constraint(constraint, ApiError::Conflict(detail.to_string()))(e)
+}
+
+/// For `.map_err` on a statement that can break `constraint`: `refusal`, and
+/// any other failure as usual.
+pub(crate) fn on_constraint(
+    constraint: &'static str,
+    refusal: ApiError,
+) -> impl FnOnce(sqlx::Error) -> ApiError {
     move |e| {
         let broken = e.as_database_error().and_then(|d| d.constraint());
         if broken == Some(constraint) {
-            ApiError::Conflict(detail.to_string())
+            refusal
         } else {
             e.into()
         }
