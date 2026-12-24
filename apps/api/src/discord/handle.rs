@@ -1,14 +1,18 @@
 //! What the rest of the API shares with the bot, in `AppState`: the HTTP
-//! client and whether the gateway connection is up.
+//! client, which application it speaks for and whether the gateway connection is up.
 
 use std::{
     fmt,
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{Mutex, MutexGuard, OnceLock, PoisonError},
 };
 
 use secrecy::ExposeSecret;
 use time::{Duration, OffsetDateTime};
 use twilight_http::Client;
+use twilight_model::{
+    channel::message::AllowedMentions,
+    id::{Id, marker::ApplicationMarker},
+};
 
 use super::settings;
 use crate::{clock::Clock, config::Config};
@@ -17,6 +21,10 @@ pub struct Discord {
     http: Option<Client>,
     pub(super) settings: settings::Cache,
     clock: Clock,
+    /// Told by Discord when the bot first connects.
+    application_id: OnceLock<Id<ApplicationMarker>>,
+    /// Held while a command list is replaced.
+    pub(super) registering: tokio::sync::Mutex<()>,
     /// `None` while connected.
     down_since: Mutex<Option<OffsetDateTime>>,
 }
@@ -41,11 +49,15 @@ impl Discord {
             Client::builder()
                 .token(token.expose_secret().to_owned())
                 .proxy(format!("{host}{port}{prefix}"), url.scheme() == "http")
+                // Nothing the bot posts may notify anyone.
+                .default_allowed_mentions(AllowedMentions::default())
                 .build()
         });
         Self {
             http,
             settings: settings::Cache::default(),
+            application_id: OnceLock::new(),
+            registering: tokio::sync::Mutex::default(),
             down_since: Mutex::new(Some(clock.now())),
             clock,
         }
@@ -54,6 +66,17 @@ impl Discord {
     /// Discord's HTTP API as the bot; `None` when no token is set.
     pub fn http(&self) -> Option<&Client> {
         self.http.as_ref()
+    }
+
+    /// The client and the application whose commands it registers; `None`
+    /// without a token or before the first connection.
+    pub(super) fn application(&self) -> Option<(&Client, Id<ApplicationMarker>)> {
+        Some((self.http()?, *self.application_id.get()?))
+    }
+
+    pub(super) fn set_application(&self, id: Id<ApplicationMarker>) {
+        // The token names one application: it never changes.
+        let _ = self.application_id.set(id);
     }
 
     /// How long the gateway connection has been down, counted from startup

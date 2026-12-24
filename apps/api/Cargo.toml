@@ -39,6 +39,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
 twilight-gateway = { version = "0.18", default-features = false, features = ["rustls-platform-verifier"] }
 twilight-http = { version = "0.18", default-features = false, features = ["rustls-platform-verifier"] }
+twilight-interactions = "0.18"
 twilight-model = "0.18"
 twilight-util = { version = "0.18", default-features = false, features = ["permission-calculator"] }
 url = "2.5"

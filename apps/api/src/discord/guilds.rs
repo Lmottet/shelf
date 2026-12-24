@@ -8,6 +8,7 @@ use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::commands;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -163,9 +164,25 @@ pub(crate) async fn update(
     .await?
     .ok_or(ApiError::NotFound)?;
     state.discord.settings.changed().await;
-    // Slash commands are registered again here when a switch changed (#130);
-    // a refusal from Discord must not fail the save.
+    let switched = [commands, reactions, birthdays, songs]
+        .iter()
+        .any(Option::is_some);
+    if switched && guild.left_at.is_none() {
+        register_commands(&state, &guild.discord_id).await;
+    }
     Ok(Json(guild))
+}
+
+/// Bring a Guild's slash commands in line with its switches. The change is
+/// saved already: a Discord that refuses is only logged, and a slow one is
+/// left to finish on its own.
+async fn register_commands(state: &AppState, discord_id: &str) {
+    let Some(guild) = discord_id.parse().ok().and_then(Id::new_checked) else {
+        return;
+    };
+    let registration = tokio::spawn(commands::register_guild(state.clone(), guild));
+    // Neither a timeout nor a panic in the task fails the request.
+    let _ = tokio::time::timeout(state.config.provider_timeout, registration).await;
 }
 
 /// Delete a Guild the bot has left, with its settings, for good.

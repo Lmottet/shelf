@@ -5,8 +5,8 @@ use std::{sync::Arc, time::Duration};
 
 use axum::Router;
 use shelf_api::{
-    clock::Clock, config::Config, db, lookup::IsbnLookup, ratelimit::RateLimiter,
-    router::build_router, state::AppState,
+    clock::Clock, config::Config, db, discord::SlashCommand, lookup::IsbnLookup,
+    ratelimit::RateLimiter, router::build_router, state::AppState,
 };
 use sqlx::PgPool;
 use wiremock::MockServer;
@@ -112,6 +112,14 @@ pub(crate) fn unreachable_pool() -> PgPool {
 }
 
 impl TestApp {
+    /// Replace the bot's slash commands, whose production list is what
+    /// `AppState` starts with.
+    pub(crate) fn with_commands(mut self, commands: Vec<SlashCommand>) -> Self {
+        self.state.slash_commands = commands.into();
+        self.router = build_router(self.state.clone());
+        self
+    }
+
     /// Replace the per-User lookup limiter (burst, then one token per `refill`).
     pub(crate) fn with_lookup_limit(mut self, burst: u32, refill: Duration) -> Self {
         self.state.isbn_lookup = Arc::new(IsbnLookup::new(

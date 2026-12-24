@@ -24,13 +24,13 @@ use crate::support::{
     users_with_env,
 };
 
-const BOOK_GUILD: &str = "100000000000000001";
+pub(crate) const BOOK_GUILD: &str = "100000000000000001";
 
-fn dispatch(kind: &str, data: &Value) -> String {
+pub(crate) fn dispatch(kind: &str, data: &Value) -> String {
     json!({ "op": 0, "s": 1, "t": kind, "d": data }).to_string()
 }
 
-fn guild_create(id: &str, name: &str) -> String {
+pub(crate) fn guild_create(id: &str, name: &str) -> String {
     dispatch(
         "GUILD_CREATE",
         &json!({
@@ -52,11 +52,11 @@ fn guild_create(id: &str, name: &str) -> String {
     )
 }
 
-async fn hear(u: &Users, event: String) {
+pub(crate) async fn hear(u: &Users, event: String) {
     handle_event(&u.app.state, event).await.expect("handled");
 }
 
-async fn guilds(u: &Users) -> Vec<Value> {
+pub(crate) async fn guilds(u: &Users) -> Vec<Value> {
     let (status, body) = api(&u.app, "GET", "/discord/guilds", Some(&u.admin), None).await;
     assert_eq!(status, 200, "{body}");
     body.as_array().unwrap().clone()
@@ -117,7 +117,7 @@ fn unavailable_guild_create(id: &str) -> String {
 }
 
 /// READY, listing every Guild the bot is in, each still unavailable.
-fn ready(ids: &[&str]) -> String {
+pub(crate) fn ready(ids: &[&str]) -> String {
     let guilds: Vec<Value> = ids
         .iter()
         .map(|id| json!({ "id": id, "unavailable": true }))
@@ -153,7 +153,7 @@ fn guild_path(guild: &Value) -> String {
     format!("/discord/guilds/{}", guild["id"].as_str().unwrap())
 }
 
-async fn change_guild(u: &Users, guild: &Value, change: Value) -> (u16, Value) {
+pub(crate) async fn change_guild(u: &Users, guild: &Value, change: Value) -> (u16, Value) {
     let path = guild_path(guild);
     let (status, body) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(change)).await;
     (status, body)
@@ -473,9 +473,9 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
     assert_eq!(settings(&u, BOOK_GUILD).await, None);
 }
 
-const BOT: &str = "300000000000000004";
+pub(crate) const BOT: &str = "300000000000000004";
 const BOT_ROLE: &str = "500000000000000001";
-const TOKEN: (&str, &str) = ("DISCORD_BOT_TOKEN", "test-token");
+pub(crate) const TOKEN: (&str, &str) = ("DISCORD_BOT_TOKEN", "test-token");
 const VIEW: u64 = 1 << 10;
 const SEND: u64 = 1 << 11;
 

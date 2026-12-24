@@ -3,7 +3,11 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::{
-    auth::google::GoogleSignIn, clock::Clock, config::Config, discord::Discord, lookup::IsbnLookup,
+    auth::google::GoogleSignIn,
+    clock::Clock,
+    config::Config,
+    discord::{self, Discord, SlashCommand},
+    lookup::IsbnLookup,
     ratelimit::RateLimiter,
 };
 
@@ -22,6 +26,8 @@ pub struct AppState {
     pub ip_limiter: Arc<RateLimiter>,
     pub isbn_lookup: Arc<IsbnLookup>,
     pub discord: Arc<Discord>,
+    /// The bot's slash commands; its own list, except in tests.
+    pub slash_commands: Arc<[SlashCommand]>,
 }
 
 impl AppState {
@@ -39,6 +45,7 @@ impl AppState {
             ip_limiter: Arc::new(RateLimiter::ip_default()),
             isbn_lookup: Arc::new(isbn_lookup),
             discord,
+            slash_commands: discord::commands::all().into(),
         }
     }
 }
