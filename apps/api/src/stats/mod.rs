@@ -2,9 +2,10 @@
 //! everything else is computed on demand from the owner's history. Nothing
 //! depends on this module.
 
-mod badges;
+pub(crate) mod badges;
 pub(crate) mod goals;
 mod library;
+mod streak;
 
 use sqlx::PgPool;
 
@@ -16,13 +17,12 @@ use crate::{
 
 /// Whose history is asked for, and whether they are the one asking.
 #[derive(Debug, Clone, Copy)]
-#[allow(dead_code, reason = "read by the stats and badges routes")]
 struct Subject {
     owner: UserId,
+    #[allow(dead_code, reason = "read by the stats routes")]
     viewer_is_owner: bool,
 }
 
-#[allow(dead_code, reason = "used by the stats and badges routes")]
 impl Subject {
     fn own(user: UserId) -> Self {
         Self {

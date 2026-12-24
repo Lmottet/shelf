@@ -4642,6 +4642,108 @@
         ]
       }
     },
+    "/libraries/{id}/badges": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get the Streak and Badges of a Library.",
+        "description": "Open to everyone who may view the Library. Another User's private Library,\nfor Admins too, answers 404 exactly like a Library that does not exist.",
+        "operationId": "get_library_badges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The owner's Streak and Badges",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryBadges"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Library, or it is private and not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/libraries/{id}/items/{item_id}/quotes": {
       "get": {
         "tags": [
@@ -5114,6 +5216,76 @@
           },
           "422": {
             "description": "Unknown visibility",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/badges": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get your Streak and Badges.",
+        "description": "The Streak counts consecutive days, in the Europe/Paris calendar, on which\nyou logged progress, started a Reading or finished one.",
+        "operationId": "get_own_library_badges",
+        "responses": {
+          "200": {
+            "description": "Your Streak and Badges",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryBadges"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12547,6 +12719,18 @@
           }
         }
       },
+      "LibraryBadges": {
+        "type": "object",
+        "description": "What a Library's owner has achieved by reading, over their whole history.",
+        "required": [
+          "streak"
+        ],
+        "properties": {
+          "streak": {
+            "$ref": "#/components/schemas/Streak"
+          }
+        }
+      },
       "LibraryItemView": {
         "type": "object",
         "description": "One Library Item as a viewer sees it: Edition metadata, ownership\n(Wishlist marked), rating and Tags, and never notes.",
@@ -14174,6 +14358,28 @@
           "google",
           "manual"
         ]
+      },
+      "Streak": {
+        "type": "object",
+        "description": "Runs of consecutive days with reading activity, as day counts.",
+        "required": [
+          "current",
+          "longest"
+        ],
+        "properties": {
+          "current": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The run ending today or yesterday (Europe/Paris), otherwise 0.",
+            "minimum": 0
+          },
+          "longest": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The longest run ever.",
+            "minimum": 0
+          }
+        }
       },
       "SuggestionStatus": {
         "type": "string",
