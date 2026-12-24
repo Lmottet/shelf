@@ -26,6 +26,7 @@ import type {
   GuildChannel,
   Health,
   Invitation,
+  LengthChange,
   Library,
   LibraryView,
   ListBlogPostsParams,
@@ -39,12 +40,18 @@ import type {
   NewBlogImage,
   NewBlogPost,
   NewInvitation,
+  NewProgressEntry,
+  NewQuote,
   NewReading,
   NewSuggestion,
   NewTag,
   OwnLibraryItem,
   Problem,
+  ProgressEntry,
   PublicBlogPost,
+  Quote,
+  QuoteView,
+  QuoteWithEdition,
   Reading,
   RenameAuthor,
   SearchAuthorsParams,
@@ -60,6 +67,8 @@ import type {
   UpdateItem,
   UpdateLibrary,
   UpdateMe,
+  UpdateProgressEntry,
+  UpdateQuote,
   UpdateReading,
   UpdateTag,
   UserSummary
@@ -2486,6 +2495,97 @@ export const setEditionAuthors = async (id: string,
 
 
 
+export type fillEditionLengthResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type fillEditionLengthResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type fillEditionLengthResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type fillEditionLengthResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type fillEditionLengthResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type fillEditionLengthResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type fillEditionLengthResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type fillEditionLengthResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type fillEditionLengthResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type fillEditionLengthResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type fillEditionLengthResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type fillEditionLengthResponseSuccess = (fillEditionLengthResponse200) & {
+  headers: Headers;
+};
+export type fillEditionLengthResponseError = (fillEditionLengthResponse400 | fillEditionLengthResponse401 | fillEditionLengthResponse403 | fillEditionLengthResponse404 | fillEditionLengthResponse413 | fillEditionLengthResponse415 | fillEditionLengthResponse422 | fillEditionLengthResponse429 | fillEditionLengthResponse500 | fillEditionLengthResponse503) & {
+  headers: Headers;
+};
+
+export type fillEditionLengthResponse = (fillEditionLengthResponseSuccess | fillEditionLengthResponseError)
+
+export const getFillEditionLengthUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}/length`
+}
+
+/**
+ * On a shared Edition each field is written only while it is unknown: one
+ * already set keeps its value, with no error, and only an Admin changes it
+ * (through the correction). On your own manual Edition the fields overwrite,
+ * and `null` clears one. Absent fields stay.
+ * @summary Fill in an Edition's Length.
+ */
+export const fillEditionLength = async (id: string,
+    lengthChange: LengthChange, options?: Parameters<typeof kyFetch>[1]): Promise<fillEditionLengthResponse> => {
+
+  return kyFetch<fillEditionLengthResponse>(getFillEditionLengthUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', lengthChange, options?.headers)
+  }
+);}
+
+
+
 export type setEditionSeriesResponse200 = {
   data: Edition
   status: 200
@@ -3105,6 +3205,79 @@ export const viewLibrary = async (id: string, options?: Parameters<typeof kyFetc
 
 
 
+export type listLibraryItemQuotesResponse200 = {
+  data: QuoteView[]
+  status: 200
+}
+
+export type listLibraryItemQuotesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listLibraryItemQuotesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLibraryItemQuotesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listLibraryItemQuotesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLibraryItemQuotesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLibraryItemQuotesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLibraryItemQuotesResponseSuccess = (listLibraryItemQuotesResponse200) & {
+  headers: Headers;
+};
+export type listLibraryItemQuotesResponseError = (listLibraryItemQuotesResponse400 | listLibraryItemQuotesResponse401 | listLibraryItemQuotesResponse404 | listLibraryItemQuotesResponse429 | listLibraryItemQuotesResponse500 | listLibraryItemQuotesResponse503) & {
+  headers: Headers;
+};
+
+export type listLibraryItemQuotesResponse = (listLibraryItemQuotesResponseSuccess | listLibraryItemQuotesResponseError)
+
+export const getListLibraryItemQuotesUrl = (id: string,
+    itemId: string,) => {
+
+
+
+
+  return `/libraries/${id}/items/${itemId}/quotes`
+}
+
+/**
+ * Newest first, never with comments. A private Library that is not yours, an
+ * unknown Library and an item that is not in this Library all answer the same
+ * 404.
+ * @summary List the Quotes of one item in a Library.
+ */
+export const listLibraryItemQuotes = async (id: string,
+    itemId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemQuotesResponse> => {
+
+  return kyFetch<listLibraryItemQuotesResponse>(getListLibraryItemQuotesUrl(id,itemId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type getMeResponse200 = {
   data: Me
   status: 200
@@ -3710,6 +3883,330 @@ export const updateLibraryItem = async (id: string,
 
 
 
+export type listItemQuotesResponse200 = {
+  data: Quote[]
+  status: 200
+}
+
+export type listItemQuotesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listItemQuotesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listItemQuotesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listItemQuotesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listItemQuotesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listItemQuotesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listItemQuotesResponseSuccess = (listItemQuotesResponse200) & {
+  headers: Headers;
+};
+export type listItemQuotesResponseError = (listItemQuotesResponse400 | listItemQuotesResponse401 | listItemQuotesResponse404 | listItemQuotesResponse429 | listItemQuotesResponse500 | listItemQuotesResponse503) & {
+  headers: Headers;
+};
+
+export type listItemQuotesResponse = (listItemQuotesResponseSuccess | listItemQuotesResponseError)
+
+export const getListItemQuotesUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/quotes`
+}
+
+/**
+ * Newest first, with your private comments. Another User's item is a 404.
+ * @summary List the Quotes of one of your Library Items.
+ */
+export const listItemQuotes = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<listItemQuotesResponse> => {
+
+  return kyFetch<listItemQuotesResponse>(getListItemQuotesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addQuoteResponse201 = {
+  data: Quote
+  status: 201
+}
+
+export type addQuoteResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type addQuoteResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addQuoteResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type addQuoteResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addQuoteResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type addQuoteResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type addQuoteResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addQuoteResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type addQuoteResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type addQuoteResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type addQuoteResponseSuccess = (addQuoteResponse201) & {
+  headers: Headers;
+};
+export type addQuoteResponseError = (addQuoteResponse400 | addQuoteResponse401 | addQuoteResponse403 | addQuoteResponse404 | addQuoteResponse413 | addQuoteResponse415 | addQuoteResponse422 | addQuoteResponse429 | addQuoteResponse500 | addQuoteResponse503) & {
+  headers: Headers;
+};
+
+export type addQuoteResponse = (addQuoteResponseSuccess | addQuoteResponseError)
+
+export const getAddQuoteUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/quotes`
+}
+
+/**
+ * Allowed on any item, Wishlist included. The text is trimmed. The location
+ * is not checked against the Edition. Another User's item is a 404.
+ * @summary Add a Quote to one of your Library Items.
+ */
+export const addQuote = async (id: string,
+    newQuote: NewQuote, options?: Parameters<typeof kyFetch>[1]): Promise<addQuoteResponse> => {
+
+  return kyFetch<addQuoteResponse>(getAddQuoteUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newQuote, options?.headers)
+  }
+);}
+
+
+
+export type removeQuoteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeQuoteResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeQuoteResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeQuoteResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeQuoteResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeQuoteResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeQuoteResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeQuoteResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeQuoteResponseSuccess = (removeQuoteResponse204) & {
+  headers: Headers;
+};
+export type removeQuoteResponseError = (removeQuoteResponse400 | removeQuoteResponse401 | removeQuoteResponse403 | removeQuoteResponse404 | removeQuoteResponse429 | removeQuoteResponse500 | removeQuoteResponse503) & {
+  headers: Headers;
+};
+
+export type removeQuoteResponse = (removeQuoteResponseSuccess | removeQuoteResponseError)
+
+export const getRemoveQuoteUrl = (id: string,
+    quoteId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/quotes/${quoteId}`
+}
+
+/**
+ * Another User's item, or a Quote that is not on that item, is a 404.
+ * @summary Remove one of your Quotes.
+ */
+export const removeQuote = async (id: string,
+    quoteId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeQuoteResponse> => {
+
+  return kyFetch<removeQuoteResponse>(getRemoveQuoteUrl(id,quoteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateQuoteResponse200 = {
+  data: Quote
+  status: 200
+}
+
+export type updateQuoteResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateQuoteResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateQuoteResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateQuoteResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateQuoteResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateQuoteResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateQuoteResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateQuoteResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateQuoteResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateQuoteResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateQuoteResponseSuccess = (updateQuoteResponse200) & {
+  headers: Headers;
+};
+export type updateQuoteResponseError = (updateQuoteResponse400 | updateQuoteResponse401 | updateQuoteResponse403 | updateQuoteResponse404 | updateQuoteResponse413 | updateQuoteResponse415 | updateQuoteResponse422 | updateQuoteResponse429 | updateQuoteResponse500 | updateQuoteResponse503) & {
+  headers: Headers;
+};
+
+export type updateQuoteResponse = (updateQuoteResponseSuccess | updateQuoteResponseError)
+
+export const getUpdateQuoteUrl = (id: string,
+    quoteId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/quotes/${quoteId}`
+}
+
+/**
+ * Another User's item, or a Quote that is not on that item, is a 404.
+ * @summary Edit one of your Quotes.
+ */
+export const updateQuote = async (id: string,
+    quoteId: string,
+    updateQuoteBody: UpdateQuote, options?: Parameters<typeof kyFetch>[1]): Promise<updateQuoteResponse> => {
+
+  return kyFetch<updateQuoteResponse>(getUpdateQuoteUrl(id,quoteId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateQuoteBody, options?.headers)
+  }
+);}
+
+
+
 export type listReadingsResponse200 = {
   data: Reading[]
   status: 200
@@ -3855,6 +4352,9 @@ export const getCreateReadingUrl = (id: string,) => {
 /**
  * Allowed on any item, Wishlist included. Without a finish date the Reading
  * is in progress. Another User's item is a 404.
+ *
+ * `length` is filled first and `position` checked against the result. A
+ * refusal writes nothing, neither the Reading nor the Length.
  * @summary Record a Reading on one of your Library Items.
  */
 export const createReading = async (id: string,
@@ -4036,6 +4536,353 @@ export const updateReading = async (id: string,
 
 
 
+export type listProgressEntriesResponse200 = {
+  data: ProgressEntry[]
+  status: 200
+}
+
+export type listProgressEntriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listProgressEntriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listProgressEntriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listProgressEntriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listProgressEntriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listProgressEntriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listProgressEntriesResponseSuccess = (listProgressEntriesResponse200) & {
+  headers: Headers;
+};
+export type listProgressEntriesResponseError = (listProgressEntriesResponse400 | listProgressEntriesResponse401 | listProgressEntriesResponse404 | listProgressEntriesResponse429 | listProgressEntriesResponse500 | listProgressEntriesResponse503) & {
+  headers: Headers;
+};
+
+export type listProgressEntriesResponse = (listProgressEntriesResponseSuccess | listProgressEntriesResponseError)
+
+export const getListProgressEntriesUrl = (id: string,
+    readingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/progress`
+}
+
+/**
+ * Newest day first, then the last created: the first is the Reading's current
+ * position. Only you see them. Another User's item, or a Reading that is not
+ * on that item, is a 404.
+ * @summary List the Progress entries of one of your Readings.
+ */
+export const listProgressEntries = async (id: string,
+    readingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listProgressEntriesResponse> => {
+
+  return kyFetch<listProgressEntriesResponse>(getListProgressEntriesUrl(id,readingId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addProgressEntryResponse201 = {
+  data: ProgressEntry
+  status: 201
+}
+
+export type addProgressEntryResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type addProgressEntryResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addProgressEntryResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type addProgressEntryResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addProgressEntryResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type addProgressEntryResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type addProgressEntryResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type addProgressEntryResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addProgressEntryResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type addProgressEntryResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type addProgressEntryResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type addProgressEntryResponseSuccess = (addProgressEntryResponse201) & {
+  headers: Headers;
+};
+export type addProgressEntryResponseError = (addProgressEntryResponse400 | addProgressEntryResponse401 | addProgressEntryResponse403 | addProgressEntryResponse404 | addProgressEntryResponse409 | addProgressEntryResponse413 | addProgressEntryResponse415 | addProgressEntryResponse422 | addProgressEntryResponse429 | addProgressEntryResponse500 | addProgressEntryResponse503) & {
+  headers: Headers;
+};
+
+export type addProgressEntryResponse = (addProgressEntryResponseSuccess | addProgressEntryResponseError)
+
+export const getAddProgressEntryUrl = (id: string,
+    readingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/progress`
+}
+
+/**
+ * The unit follows the Edition's Format. A page runs from 0, a chapter from 1
+ * and the remaining minutes from 0, up to the Edition's Length when it is
+ * known. The date is not in the future, nor before the Reading's start. A
+ * finished or abandoned Reading takes no new entry. Logging never starts or
+ * finishes a Reading.
+ * @summary Log your progress in a Reading.
+ */
+export const addProgressEntry = async (id: string,
+    readingId: string,
+    newProgressEntry: NewProgressEntry, options?: Parameters<typeof kyFetch>[1]): Promise<addProgressEntryResponse> => {
+
+  return kyFetch<addProgressEntryResponse>(getAddProgressEntryUrl(id,readingId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newProgressEntry, options?.headers)
+  }
+);}
+
+
+
+export type removeProgressEntryResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeProgressEntryResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeProgressEntryResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeProgressEntryResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeProgressEntryResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeProgressEntryResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeProgressEntryResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeProgressEntryResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeProgressEntryResponseSuccess = (removeProgressEntryResponse204) & {
+  headers: Headers;
+};
+export type removeProgressEntryResponseError = (removeProgressEntryResponse400 | removeProgressEntryResponse401 | removeProgressEntryResponse403 | removeProgressEntryResponse404 | removeProgressEntryResponse429 | removeProgressEntryResponse500 | removeProgressEntryResponse503) & {
+  headers: Headers;
+};
+
+export type removeProgressEntryResponse = (removeProgressEntryResponseSuccess | removeProgressEntryResponseError)
+
+export const getRemoveProgressEntryUrl = (id: string,
+    readingId: string,
+    entryId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/progress/${entryId}`
+}
+
+/**
+ * Allowed on any Reading. Another User's item, or an entry that is not of that
+ * Reading on that item, is a 404.
+ * @summary Remove one of your Progress entries.
+ */
+export const removeProgressEntry = async (id: string,
+    readingId: string,
+    entryId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeProgressEntryResponse> => {
+
+  return kyFetch<removeProgressEntryResponse>(getRemoveProgressEntryUrl(id,readingId,entryId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateProgressEntryResponse200 = {
+  data: ProgressEntry
+  status: 200
+}
+
+export type updateProgressEntryResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateProgressEntryResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateProgressEntryResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateProgressEntryResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateProgressEntryResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateProgressEntryResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateProgressEntryResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateProgressEntryResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateProgressEntryResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateProgressEntryResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateProgressEntryResponseSuccess = (updateProgressEntryResponse200) & {
+  headers: Headers;
+};
+export type updateProgressEntryResponseError = (updateProgressEntryResponse400 | updateProgressEntryResponse401 | updateProgressEntryResponse403 | updateProgressEntryResponse404 | updateProgressEntryResponse413 | updateProgressEntryResponse415 | updateProgressEntryResponse422 | updateProgressEntryResponse429 | updateProgressEntryResponse500 | updateProgressEntryResponse503) & {
+  headers: Headers;
+};
+
+export type updateProgressEntryResponse = (updateProgressEntryResponseSuccess | updateProgressEntryResponseError)
+
+export const getUpdateProgressEntryUrl = (id: string,
+    readingId: string,
+    entryId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/progress/${entryId}`
+}
+
+/**
+ * Allowed on any Reading, finished ones included. The entry keeps its unit,
+ * whatever the Edition's Format is now. The entry's date, sent or kept, is
+ * checked against the Reading as it is now: not before its start, not after
+ * its finish date nor today. A position is checked against the Edition's
+ * Length only when sent, so one past a Length since corrected stays as logged.
+ * @summary Edit one of your Progress entries.
+ */
+export const updateProgressEntry = async (id: string,
+    readingId: string,
+    entryId: string,
+    updateProgressEntryBody: UpdateProgressEntry, options?: Parameters<typeof kyFetch>[1]): Promise<updateProgressEntryResponse> => {
+
+  return kyFetch<updateProgressEntryResponse>(getUpdateProgressEntryUrl(id,readingId,entryId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateProgressEntryBody, options?.headers)
+  }
+);}
+
+
+
 export type applyTagResponse200 = {
   data: OwnLibraryItem
   status: 200
@@ -4181,6 +5028,66 @@ export const detachTag = async (id: string,
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listOwnQuotesResponse200 = {
+  data: QuoteWithEdition[]
+  status: 200
+}
+
+export type listOwnQuotesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listOwnQuotesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listOwnQuotesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listOwnQuotesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listOwnQuotesResponseSuccess = (listOwnQuotesResponse200) & {
+  headers: Headers;
+};
+export type listOwnQuotesResponseError = (listOwnQuotesResponse401 | listOwnQuotesResponse429 | listOwnQuotesResponse500 | listOwnQuotesResponse503) & {
+  headers: Headers;
+};
+
+export type listOwnQuotesResponse = (listOwnQuotesResponseSuccess | listOwnQuotesResponseError)
+
+export const getListOwnQuotesUrl = () => {
+
+
+
+
+  return `/me/library/quotes`
+}
+
+/**
+ * Across your Library Items, newest first, each with its Edition and your
+ * private comments.
+ * @summary List all your Quotes.
+ */
+export const listOwnQuotes = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnQuotesResponse> => {
+
+  return kyFetch<listOwnQuotesResponse>(getListOwnQuotesUrl(),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

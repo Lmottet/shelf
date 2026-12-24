@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Outcome } from './outcome';
+import type { Progress } from './progress';
 
 /**
  * One pass through a Library Item.
@@ -20,6 +21,7 @@ export interface Reading {
   /** The Library Item this Reading belongs to. */
   library_item_id: string;
   outcome?: Outcome | null;
+  progress?: Progress | null;
   /**
      * `YYYY-MM-DD`, or null when unknown.
      * @nullable

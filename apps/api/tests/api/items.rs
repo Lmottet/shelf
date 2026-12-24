@@ -375,3 +375,132 @@ async fn the_longest_notes_fit_the_database_and_no_longer_ones(pool: PgPool) {
         Some("library_items_notes_length")
     );
 }
+
+// ---- Progress on items -------------------------------------------------------
+
+/// Ann's new item, of a manual Edition of 200 pages.
+async fn paged_item(u: &Users, title: &str) -> String {
+    let (status, edition) = api(
+        &u.app,
+        "POST",
+        "/editions",
+        Some(&u.ann),
+        Some(json!({ "title": title, "format": "physical", "page_count": 200 })),
+    )
+    .await;
+    assert_eq!(status, 201, "{edition}");
+    add_ok(u, &u.ann, edition["id"].as_str().unwrap(), "owned").await
+}
+
+/// Start a Reading on Ann's item, with `position` logged on it when given.
+async fn start_reading(u: &Users, item: &str, started_on: &str, position: Option<i32>) -> String {
+    let path = format!("/me/library/items/{item}/readings");
+    let body = Some(json!({ "started_on": started_on }));
+    let (status, reading) = api(&u.app, "POST", &path, Some(&u.ann), body).await;
+    assert_eq!(status, 201, "{reading}");
+    let reading = reading["id"].as_str().unwrap().to_string();
+    if let Some(position) = position {
+        let path = format!("{path}/{reading}/progress");
+        let body = Some(json!({ "position": position, "on": started_on }));
+        let (status, entry) = api(&u.app, "POST", &path, Some(&u.ann), body).await;
+        assert_eq!(status, 201, "{entry}");
+    }
+    reading
+}
+
+async fn close_reading(u: &Users, item: &str, reading: &str, outcome: &str) {
+    let path = format!("/me/library/items/{item}/readings/{reading}");
+    let body = Some(json!({ "finished_on": "2026-02-01", "outcome": outcome }));
+    let (status, reading) = api(&u.app, "PATCH", &path, Some(&u.ann), body).await;
+    assert_eq!(status, 200, "{reading}");
+}
+
+/// Each listed item's `progress`, by Edition title.
+fn progress_by_title(items: &Value) -> std::collections::BTreeMap<String, Value> {
+    items
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            let title = i["edition"]["title"].as_str().unwrap().to_string();
+            (title, i.get("progress").expect("a progress field").clone())
+        })
+        .collect()
+}
+
+fn page(position: i32, on: &str, percent: i32) -> Value {
+    json!({ "unit": "page", "position": position, "on": on, "percent": percent })
+}
+
+/// Ann's Library with one item in each state; only "Reading" and "Also
+/// reading" have a current position.
+async fn library_in_every_state(u: &Users) {
+    let reading = paged_item(u, "Reading").await;
+    start_reading(u, &reading, "2026-01-05", Some(50)).await;
+    let also = paged_item(u, "Also reading").await;
+    start_reading(u, &also, "2026-01-06", Some(120)).await;
+    for (title, outcome) in [("Finished", "finished"), ("Abandoned", "abandoned")] {
+        let item = paged_item(u, title).await;
+        let closed = start_reading(u, &item, "2026-01-05", Some(80)).await;
+        close_reading(u, &item, &closed, outcome).await;
+    }
+    paged_item(u, "Not started").await;
+    let unlogged = paged_item(u, "No entry").await;
+    start_reading(u, &unlogged, "2026-01-05", None).await;
+    // A re-read starts from nothing, not from the first pass's position.
+    let reread = paged_item(u, "Re-read").await;
+    let first = start_reading(u, &reread, "2026-01-05", Some(200)).await;
+    close_reading(u, &reread, &first, "finished").await;
+    start_reading(u, &reread, "2026-03-01", None).await;
+    // Only the latest Reading counts, even with an older one left open.
+    let older = paged_item(u, "Older open").await;
+    start_reading(u, &older, "2026-01-05", Some(30)).await;
+    let latest = start_reading(u, &older, "2026-01-10", None).await;
+    close_reading(u, &older, &latest, "finished").await;
+}
+
+fn expected_progress() -> std::collections::BTreeMap<String, Value> {
+    [
+        ("Reading", page(50, "2026-01-05", 25)),
+        ("Also reading", page(120, "2026-01-06", 60)),
+        ("Finished", Value::Null),
+        ("Abandoned", Value::Null),
+        ("Not started", Value::Null),
+        ("No entry", Value::Null),
+        ("Re-read", Value::Null),
+        ("Older open", Value::Null),
+    ]
+    .map(|(title, progress)| (title.to_string(), progress))
+    .into()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn your_items_being_read_show_where_you_stand(pool: PgPool) {
+    let u = users(pool).await;
+    library_in_every_state(&u).await;
+    let (status, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
+    assert_eq!(status, 200, "{list}");
+    assert_eq!(progress_by_title(&list), expected_progress());
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_visible_library_shows_the_current_position_and_a_private_one_nothing(pool: PgPool) {
+    let u = users(pool).await;
+    library_in_every_state(&u).await;
+    let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
+    let path = format!("/libraries/{}", library["id"].as_str().unwrap());
+
+    let (status, private) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+    let unknown = format!("/libraries/{}", uuid::Uuid::now_v7());
+    let (_, missing) = api(&u.app, "GET", &unknown, Some(&u.bob), None).await;
+    assert_eq!(status, 404);
+    assert_eq!(private["detail"], missing["detail"]);
+    assert!(private.get("items").is_none(), "{private}");
+
+    let body = Some(json!({ "visibility": "visible" }));
+    let (status, _) = api(&u.app, "PATCH", "/me/library", Some(&u.ann), body).await;
+    assert_eq!(status, 200);
+    let (status, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+    assert_eq!(status, 200, "{view}");
+    assert_eq!(progress_by_title(&view["items"]), expected_progress());
+}

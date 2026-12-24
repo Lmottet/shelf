@@ -56,12 +56,16 @@ id! {
     pub(crate) LibraryId,
     /// A Library Item.
     pub(crate) LibraryItemId,
+    /// A Quote.
+    pub(crate) QuoteId,
     /// An Edition, shared or manual.
     pub(crate) EditionId,
     /// A Series.
     pub(crate) SeriesId,
     /// A Reading.
     pub(crate) ReadingId,
+    /// A Progress entry of a Reading.
+    pub(crate) ProgressEntryId,
     /// A Tag.
     pub(crate) TagId,
     /// A Guild.

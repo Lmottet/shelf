@@ -2906,7 +2906,7 @@
             }
           },
           "422": {
-            "description": "Invalid title, year, language or ISBN-13, a blank or over-long Author name or an unknown Author id",
+            "description": "Invalid title, year, language, ISBN-13 or Length, a blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3591,6 +3591,158 @@
           },
           "422": {
             "description": "A blank or over-long Author name or an unknown Author id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/editions/{id}/length": {
+      "post": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Fill in an Edition's Length.",
+        "description": "On a shared Edition each field is written only while it is unknown: one\nalready set keeps its value, with no error, and only an Admin changes it\n(through the correction). On your own manual Edition the fields overwrite,\nand `null` clears one. Absent fields stay.",
+        "operationId": "fill_edition_length",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Edition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LengthChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Edition with the Length it now holds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Edition, or it is another User's manual Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value that is not a whole number within its bound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4441,6 +4593,121 @@
           },
           "404": {
             "description": "No such Library, or it is private and not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/libraries/{id}/items/{item_id}/quotes": {
+      "get": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "List the Quotes of one item in a Library.",
+        "description": "Newest first, never with comments. A private Library that is not yours, an\nunknown Library and an item that is not in this Library all answer the same\n404.",
+        "operationId": "list_library_item_quotes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item's Quotes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuoteView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in a Library you can see",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5372,6 +5639,536 @@
         ]
       }
     },
+    "/me/library/items/{id}/quotes": {
+      "get": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "List the Quotes of one of your Library Items.",
+        "description": "Newest first, with your private comments. Another User's item is a 404.",
+        "operationId": "list_item_quotes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item's Quotes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Quote"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "Add a Quote to one of your Library Items.",
+        "description": "Allowed on any item, Wishlist included. The text is trimmed. The location\nis not checked against the Edition. Another User's item is a 404.",
+        "operationId": "add_quote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new Quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Text blank or too long, location number out of range, or comment too long",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/items/{id}/quotes/{quote_id}": {
+      "delete": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "Remove one of your Quotes.",
+        "description": "Another User's item, or a Quote that is not on that item, is a 404.",
+        "operationId": "remove_quote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "quote_id",
+            "in": "path",
+            "description": "Quote id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Quote is removed"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Quote on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "Edit one of your Quotes.",
+        "description": "Another User's item, or a Quote that is not on that item, is a 404.",
+        "operationId": "update_quote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "quote_id",
+            "in": "path",
+            "description": "Quote id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateQuote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated Quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Quote on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Text blank, null or too long, location number out of range, comment too long, or spoiler null",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me/library/items/{id}/readings": {
       "get": {
         "tags": [
@@ -5481,7 +6278,7 @@
           "readings"
         ],
         "summary": "Record a Reading on one of your Library Items.",
-        "description": "Allowed on any item, Wishlist included. Without a finish date the Reading\nis in progress. Another User's item is a 404.",
+        "description": "Allowed on any item, Wishlist included. Without a finish date the Reading\nis in progress. Another User's item is a 404.\n\n`length` is filled first and `position` checked against the result. A\nrefusal writes nothing, neither the Reading nor the Length.",
         "operationId": "create_reading",
         "parameters": [
           {
@@ -5577,7 +6374,7 @@
             }
           },
           "422": {
-            "description": "Bad date, finish before start, or an outcome without a finish date",
+            "description": "Bad date, finish before start, an outcome without a finish date, `position` with `finished_on`, a position out of bounds (`progress_out_of_bounds`), a `position` on a Reading that starts after today (`entry_date_out_of_range`), or a bad Length",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5902,6 +6699,586 @@
         ]
       }
     },
+    "/me/library/items/{id}/readings/{reading_id}/progress": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "List the Progress entries of one of your Readings.",
+        "description": "Newest day first, then the last created: the first is the Reading's current\nposition. Only you see them. Another User's item, or a Reading that is not\non that item, is a 404.",
+        "operationId": "list_progress_entries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Reading's entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProgressEntry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Log your progress in a Reading.",
+        "description": "The unit follows the Edition's Format. A page runs from 0, a chapter from 1\nand the remaining minutes from 0, up to the Edition's Length when it is\nknown. The date is not in the future, nor before the Reading's start. A\nfinished or abandoned Reading takes no new entry. Logging never starts or\nfinishes a Reading.",
+        "operationId": "add_progress_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProgressEntry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Reading is finished or abandoned (`reading_closed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A position out of bounds (`progress_out_of_bounds`), a date out of range (`entry_date_out_of_range`), or a bad field",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/items/{id}/readings/{reading_id}/progress/{entry_id}": {
+      "delete": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Remove one of your Progress entries.",
+        "description": "Allowed on any Reading. Another User's item, or an entry that is not of that\nReading on that item, is a 404.",
+        "operationId": "remove_progress_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "description": "Progress entry id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The entry is removed"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such entry of a Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Edit one of your Progress entries.",
+        "description": "Allowed on any Reading, finished ones included. The entry keeps its unit,\nwhatever the Edition's Format is now. The entry's date, sent or kept, is\nchecked against the Reading as it is now: not before its start, not after\nits finish date nor today. A position is checked against the Edition's\nLength only when sent, so one past a Length since corrected stays as logged.",
+        "operationId": "update_progress_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "description": "Progress entry id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProgressEntry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such entry of a Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A position out of bounds (`progress_out_of_bounds`), a date, sent or kept, out of range (`entry_date_out_of_range`), or a bad field",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me/library/items/{id}/tags/{tag_id}": {
       "put": {
         "tags": [
@@ -6088,6 +7465,79 @@
           },
           "404": {
             "description": "No such item in your Library, or the Tag is not on it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/quotes": {
+      "get": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "List all your Quotes.",
+        "description": "Across your Library Items, newest first, each with its Edition and your\nprivate comments.",
+        "operationId": "list_own_quotes",
+        "responses": {
+          "200": {
+            "description": "Your Quotes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuoteWithEdition"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9008,11 +10458,29 @@
             },
             "description": "Replaces them all, in this order; absent keeps them."
           },
+          "chapter_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 1
+          },
           "cover_url": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 100000,
+            "minimum": 1
           },
           "format": {
             "oneOf": [
@@ -9029,6 +10497,15 @@
               "string",
               "null"
             ]
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 100000,
+            "minimum": 1
           },
           "publication_year": {
             "type": [
@@ -9062,11 +10539,31 @@
             },
             "description": "In the order the book lists them; a repeated Author keeps their first\nplace. A typed name is at most 500 characters."
           },
+          "chapter_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in chapters.",
+            "maximum": 10000,
+            "minimum": 1
+          },
           "cover_url": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in minutes of audio at 1x speed.",
+            "maximum": 100000,
+            "minimum": 1
           },
           "format": {
             "$ref": "#/components/schemas/Format"
@@ -9084,6 +10581,16 @@
               "null"
             ],
             "description": "3-letter language code, e.g. `eng`."
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in pages, if you know it.",
+            "maximum": 100000,
+            "minimum": 1
           },
           "publication_year": {
             "type": [
@@ -9124,11 +10631,27 @@
             },
             "description": "In the order the book lists them."
           },
+          "chapter_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in chapters, when known."
+          },
           "cover_url": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in minutes of audio at 1x speed, when known."
           },
           "fetched_at": {
             "type": [
@@ -9161,6 +10684,14 @@
               "null"
             ],
             "description": "3-letter language code."
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in pages, when known, whatever the Format."
           },
           "publication_year": {
             "type": [
@@ -9344,6 +10875,43 @@
           "en"
         ]
       },
+      "LengthChange": {
+        "type": "object",
+        "description": "A change to an Edition's Length.",
+        "properties": {
+          "chapter_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Chapters.",
+            "maximum": 10000,
+            "minimum": 1
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Minutes of audio at 1x speed.",
+            "maximum": 100000,
+            "minimum": 1
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Pages.",
+            "maximum": 100000,
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "Library": {
         "type": "object",
         "description": "A Library's header: who owns it and who can see it.",
@@ -9395,6 +10963,17 @@
           },
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "Where the owner stands: the latest Progress entry of the latest Reading\nwhile `reading_status` is `reading`, or null."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rating": {
             "type": [
@@ -9706,6 +11285,62 @@
         },
         "additionalProperties": false
       },
+      "NewProgressEntry": {
+        "type": "object",
+        "required": [
+          "position"
+        ],
+        "properties": {
+          "on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; today in Europe/Paris when left out."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "In the unit of the Edition's Format: the page reached, the chapter being\nread, or the minutes left."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewQuote": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Private text up to 20000 characters."
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QuoteLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spoiler": {
+            "type": "boolean",
+            "description": "Whether the passage gives something away. False when left out."
+          },
+          "text": {
+            "type": "string",
+            "description": "The passage, 1 to 1000 characters once trimmed."
+          }
+        },
+        "additionalProperties": false
+      },
       "NewReading": {
         "type": "object",
         "properties": {
@@ -9717,6 +11352,17 @@
             "format": "date",
             "description": "`YYYY-MM-DD`. Leave out for a Reading in progress."
           },
+          "length": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LengthChange",
+                "description": "The Edition's missing Length, filled as by `fill_edition_length`: on a\nshared Edition a field already set keeps its value, on your own manual\nEdition it is overwritten."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "outcome": {
             "oneOf": [
               {
@@ -9727,6 +11373,14 @@
                 "type": "null"
               }
             ]
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Where you already are: logged as a first Progress entry dated today in\nEurope/Paris, in the unit of the Edition's Format, within the same\nbounds as `add_progress_entry`. Not allowed with `finished_on`."
           },
           "started_on": {
             "type": [
@@ -9824,6 +11478,17 @@
           },
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "The latest Progress entry of the latest Reading while `reading_status`\nis `reading`, or null."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rating": {
             "type": [
@@ -9965,6 +11630,9 @@
           "guild_joined",
           "bot_disconnected",
           "user_has_blog_posts",
+          "reading_closed",
+          "progress_out_of_bounds",
+          "entry_date_out_of_range",
           "slug_frozen",
           "post_body_blank",
           "author_unnamed",
@@ -9976,9 +11644,90 @@
           "poster_image",
           "image_storage_unavailable",
           "image_storage_failed",
+          "quote_text",
           "rate_limited",
           "upstream",
           "internal"
+        ]
+      },
+      "Progress": {
+        "type": "object",
+        "description": "The current position of a Reading.",
+        "required": [
+          "unit",
+          "position",
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it was logged for, `YYYY-MM-DD`."
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0 to 100, rounded down; null when the Edition's Length is unknown."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ProgressUnit"
+          }
+        }
+      },
+      "ProgressEntry": {
+        "type": "object",
+        "description": "One Progress entry of a Reading.",
+        "required": [
+          "id",
+          "unit",
+          "position",
+          "on",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "on": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it was logged for, `YYYY-MM-DD`."
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0 to 100, rounded down; null when the Edition's Length is unknown."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ProgressUnit"
+          }
+        }
+      },
+      "ProgressUnit": {
+        "type": "string",
+        "enum": [
+          "page",
+          "chapter",
+          "remaining_minutes"
         ]
       },
       "PublicBlogPost": {
@@ -10008,6 +11757,147 @@
           }
         ],
         "description": "A published Blog Post in full."
+      },
+      "Quote": {
+        "type": "object",
+        "description": "One Quote as its owner sees it.",
+        "required": [
+          "id",
+          "library_item_id",
+          "text",
+          "spoiler",
+          "created_at"
+        ],
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Private to the owner."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Quote was captured; it never changes."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Library Item the passage was copied into."
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QuoteLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spoiler": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "QuoteLocation": {
+        "type": "object",
+        "description": "Where in the book a Quote is, whatever the Edition's Format.",
+        "required": [
+          "kind",
+          "number"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/QuoteLocationKind"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 100000,
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "QuoteLocationKind": {
+        "type": "string",
+        "enum": [
+          "page",
+          "chapter"
+        ]
+      },
+      "QuoteView": {
+        "type": "object",
+        "description": "One Quote as a viewer of its Library sees it: never the comment.",
+        "required": [
+          "id",
+          "library_item_id",
+          "text",
+          "spoiler",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Quote was captured; it never changes."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Library Item the passage was copied into."
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QuoteLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spoiler": {
+            "type": "boolean",
+            "description": "Whether the passage gives something away."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "QuoteWithEdition": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Quote"
+          },
+          {
+            "type": "object",
+            "required": [
+              "edition"
+            ],
+            "properties": {
+              "edition": {
+                "$ref": "#/components/schemas/Edition",
+                "description": "The Edition of the Quote's Library Item."
+              }
+            }
+          }
+        ],
+        "description": "One of your own Quotes, with the book it comes from."
       },
       "Reading": {
         "type": "object",
@@ -10044,6 +11934,17 @@
               {
                 "$ref": "#/components/schemas/Outcome",
                 "description": "Set exactly when `finished_on` is. For `abandoned`, `finished_on` is the\ndate the User stopped reading (the DNF date)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "Where the owner stands: the latest Progress entry, or null."
               },
               {
                 "type": "null"
@@ -10468,6 +12369,68 @@
           "display_name": {
             "type": "string",
             "description": "1 to 40 characters, unique case-insensitively among Users."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateProgressEntry": {
+        "type": "object",
+        "description": "A change to a Progress entry. Absent fields stay; neither can be cleared.",
+        "properties": {
+          "on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; when left out, the entry's date stays and is still checked."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "In the entry's own unit."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateQuote": {
+        "type": "object",
+        "description": "A change to one of your Quotes. Absent fields stay; `null` clears the\nlocation or the comment.",
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Private text up to 20000 characters, or null to clear."
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QuoteLocation",
+                "description": "Kind and number together, or null to clear."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spoiler": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Not nullable."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1 to 1000 characters once trimmed. Not nullable."
           }
         },
         "additionalProperties": false

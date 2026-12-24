@@ -1,0 +1,588 @@
+//! Progress entries: where the owner of a Reading stands on a given day. The
+//! latest one (newest day, then last created) is the Reading's current
+//! position. No entry write changes the Reading or its status.
+//!
+//! The unit follows the Edition's Format when the entry is written and stays
+//! with it, so a later Format correction rewrites no history: bounds and
+//! percentage follow the entry's unit, each against its own Length.
+
+use std::collections::HashMap;
+
+use axum::{extract::State, http::StatusCode};
+use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
+use time::{Date, OffsetDateTime};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::{
+    auth::AuthUser,
+    clock::Clock,
+    day::Day,
+    editions::{ChapterCount, DurationMinutes, Format, Length, PageCount},
+    error::{ApiError, Problem, ProblemCode},
+    extract::{Json, Patch, Path},
+    ids::{LibraryItemId, ProgressEntryId, ReadingId, UserId},
+    state::AppState,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub(crate) enum ProgressUnit {
+    /// The page reached, in a physical book.
+    Page,
+    /// The chapter being read, in an ebook.
+    Chapter,
+    /// The minutes left to listen at 1x speed, in an audiobook.
+    RemainingMinutes,
+}
+
+impl ProgressUnit {
+    fn of(format: Format) -> Self {
+        match format {
+            Format::Physical => Self::Page,
+            Format::Ebook => Self::Chapter,
+            Format::Audio => Self::RemainingMinutes,
+        }
+    }
+
+    /// The lowest position, and the highest while the Length is unknown.
+    fn range(self) -> (i32, i32) {
+        match self {
+            Self::Page => (0, PageCount::MAX),
+            Self::Chapter => (1, ChapterCount::MAX),
+            Self::RemainingMinutes => (0, DurationMinutes::MAX),
+        }
+    }
+
+    /// The part of `length` this unit is counted against.
+    fn of_length(self, length: Length) -> Option<i32> {
+        match self {
+            Self::Page => length.page_count,
+            Self::Chapter => length.chapter_count,
+            Self::RemainingMinutes => length.duration_minutes,
+        }
+    }
+}
+
+/// How far into `length` a position is, rounded down and held within 0 to 100:
+/// a Length corrected below an entry would leave that range.
+fn percent(unit: ProgressUnit, position: i32, length: Option<i32>) -> Option<i32> {
+    let length = i64::from(length.filter(|l| *l > 0)?);
+    let position = i64::from(position);
+    let done = match unit {
+        ProgressUnit::Page => position,
+        // The chapter being read is not finished.
+        ProgressUnit::Chapter => position - 1,
+        ProgressUnit::RemainingMinutes => length - position,
+    };
+    i32::try_from((done * 100 / length).clamp(0, 100)).ok()
+}
+
+/// The current position of a Reading.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct Progress {
+    unit: ProgressUnit,
+    position: i32,
+    /// The day it was logged for, `YYYY-MM-DD`.
+    #[schema(value_type = String, format = Date)]
+    on: Day,
+    /// 0 to 100, rounded down; null when the Edition's Length is unknown.
+    percent: Option<i32>,
+}
+
+/// One Progress entry of a Reading.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct ProgressEntry {
+    id: Uuid,
+    unit: ProgressUnit,
+    position: i32,
+    /// The day it was logged for, `YYYY-MM-DD`.
+    #[schema(value_type = String, format = Date)]
+    on: Day,
+    /// 0 to 100, rounded down; null when the Edition's Length is unknown.
+    percent: Option<i32>,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+}
+
+/// A Progress entry as its table holds it.
+struct EntryRow {
+    id: Uuid,
+    unit: ProgressUnit,
+    position: i32,
+    logged_on: Day,
+    created_at: OffsetDateTime,
+}
+
+impl EntryRow {
+    fn answer(self, length: Length) -> ProgressEntry {
+        ProgressEntry {
+            id: self.id,
+            unit: self.unit,
+            position: self.position,
+            on: self.logged_on,
+            percent: percent(self.unit, self.position, self.unit.of_length(length)),
+            created_at: self.created_at,
+        }
+    }
+}
+
+/// The current position of each of these Readings that has one. Whose they are
+/// is the caller's call.
+pub(crate) async fn of_readings(
+    db: impl sqlx::PgExecutor<'_>,
+    readings: &[Uuid],
+) -> Result<HashMap<Uuid, Progress>, ApiError> {
+    // The order of the entry list, so its first entry is always this one.
+    let rows = sqlx::query!(
+        r#"SELECT DISTINCT ON (p.reading_id)
+                  p.reading_id, p.unit AS "unit: ProgressUnit", p.position,
+                  p.logged_on AS "logged_on: Day",
+                  e.page_count, e.chapter_count, e.duration_minutes
+           FROM progress_entries p
+           JOIN readings r ON r.id = p.reading_id
+           JOIN library_items i ON i.id = r.library_item_id
+           JOIN editions e ON e.id = i.edition_id
+           WHERE p.reading_id = ANY($1)
+           ORDER BY p.reading_id, p.logged_on DESC, p.created_at DESC, p.id DESC"#,
+        readings
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let length = Length {
+                page_count: row.page_count,
+                chapter_count: row.chapter_count,
+                duration_minutes: row.duration_minutes,
+            };
+            let progress = Progress {
+                unit: row.unit,
+                position: row.position,
+                on: row.logged_on,
+                percent: percent(row.unit, row.position, row.unit.of_length(length)),
+            };
+            (row.reading_id, progress)
+        })
+        .collect())
+}
+
+/// What an entry of one of the owner's Readings is checked against.
+struct OwnReading {
+    started_on: Option<Day>,
+    finished_on: Option<Day>,
+    format: Format,
+    length: Length,
+}
+
+impl OwnReading {
+    /// `position`, if it fits this unit; only the cap bounds it while the
+    /// Length is unknown.
+    fn position(&self, unit: ProgressUnit, position: i64) -> Result<i32, ApiError> {
+        let (lowest, cap) = unit.range();
+        let highest = unit.of_length(self.length).unwrap_or(cap);
+        i32::try_from(position)
+            .ok()
+            .filter(|p| (lowest..=highest).contains(p))
+            .ok_or_else(|| ApiError::Refused {
+                code: ProblemCode::ProgressOutOfBounds,
+                detail: format!("position must be from {lowest} to {highest}").into(),
+            })
+    }
+
+    /// `on`, if it is within the Reading and not after `today`.
+    fn date(&self, on: Date, today: Date) -> Result<Day, ApiError> {
+        if let Some(Day(start)) = self.started_on
+            && on < start
+        {
+            return Err(ApiError::Refused {
+                code: ProblemCode::EntryDateOutOfRange,
+                detail: format!("on must be {start} or later").into(),
+            });
+        }
+        let latest = self.finished_on.map_or(today, |Day(end)| end.min(today));
+        if on > latest {
+            return Err(ApiError::Refused {
+                code: ProblemCode::EntryDateOutOfRange,
+                detail: format!("on must be {latest} or earlier").into(),
+            });
+        }
+        Ok(Day(on))
+    }
+}
+
+/// The [`OwnReading`] query, the owner named in the WHERE clause, with
+/// `$lock` at the end.
+macro_rules! own_reading_query {
+    ($lock:tt, $owner:expr, $item:expr, $reading:expr) => {
+        sqlx::query!(
+            r#"SELECT r.started_on AS "started_on: Day",
+                      r.finished_on AS "finished_on: Day",
+                      e.format AS "format: Format",
+                      e.page_count, e.chapter_count, e.duration_minutes
+               FROM readings r
+               JOIN library_items i ON i.id = r.library_item_id
+               JOIN editions e ON e.id = i.edition_id
+               WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3 "#
+                + $lock,
+            $reading.get(),
+            $item.get(),
+            $owner.get()
+        )
+        .map(|row| OwnReading {
+            started_on: row.started_on,
+            finished_on: row.finished_on,
+            format: row.format,
+            length: Length {
+                page_count: row.page_count,
+                chapter_count: row.chapter_count,
+                duration_minutes: row.duration_minutes,
+            },
+        })
+    };
+}
+
+/// `query_as!(EntryRow, ..)` with the columns filled in between `$before` and
+/// `$after`. The table is always called `p`.
+macro_rules! entry_query {
+    ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::query_as!(
+            EntryRow,
+            $before
+                + r#" p.id, p.unit AS "unit: ProgressUnit", p.position,
+                      p.logged_on AS "logged_on: Day", p.created_at "#
+                + $after,
+            $($arg),*
+        )
+    };
+}
+
+/// The owner's Reading, locked until the caller's transaction ends: entry
+/// writes take their turn, and a finish cannot slip in between the check and
+/// the write. 404 for anyone else's, or a Reading not on that item.
+async fn lock_own_reading(
+    conn: &mut PgConnection,
+    owner: UserId,
+    item: LibraryItemId,
+    reading: ReadingId,
+) -> Result<OwnReading, ApiError> {
+    own_reading_query!("FOR UPDATE OF r", owner, item, reading)
+        .fetch_optional(conn)
+        .await?
+        .ok_or(ApiError::NotFound)
+}
+
+/// Log `position` on the owner's open Reading, inside the caller's
+/// transaction, so it sees what that transaction has already written (a
+/// Reading just started, a Length just filled). `on` defaults to today.
+pub(crate) async fn add(
+    conn: &mut PgConnection,
+    clock: &Clock,
+    owner: UserId,
+    item: LibraryItemId,
+    reading: ReadingId,
+    position: i64,
+    on: Option<Day>,
+) -> Result<ProgressEntry, ApiError> {
+    let target = lock_own_reading(conn, owner, item, reading).await?;
+    if target.finished_on.is_some() {
+        return Err(ApiError::ReadingClosed);
+    }
+    let unit = ProgressUnit::of(target.format);
+    let position = target.position(unit, position)?;
+    let today = clock.today_in_paris();
+    let on = target.date(on.map_or(today, |d| d.0), today)?;
+    let row = entry_query!(
+        "INSERT INTO progress_entries AS p
+             (id, reading_id, unit, position, logged_on, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $6)
+         RETURNING",
+        "",
+        ProgressEntryId::new().get(),
+        reading.get(),
+        unit as ProgressUnit,
+        position,
+        on as Day,
+        clock.now(),
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(row.answer(target.length))
+}
+
+/// List the Progress entries of one of your Readings.
+///
+/// Newest day first, then the last created: the first is the Reading's current
+/// position. Only you see them. Another User's item, or a Reading that is not
+/// on that item, is a 404.
+#[utoipa::path(
+    get,
+    operation_id = "list_progress_entries",
+    path = "/me/library/items/{id}/readings/{reading_id}/progress",
+    tag = "progress",
+    params(
+        ("id" = Uuid, Path, description = "Library Item id"),
+        ("reading_id" = Uuid, Path, description = "Reading id"),
+    ),
+    responses(
+        (status = 200, description = "The Reading's entries", body = Vec<ProgressEntry>),
+        (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn list(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
+) -> Result<Json<Vec<ProgressEntry>>, ApiError> {
+    let target = own_reading_query!("", user.id, item, reading)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    let rows = entry_query!(
+        "SELECT",
+        "FROM progress_entries p
+         JOIN readings r ON r.id = p.reading_id
+         JOIN library_items i ON i.id = r.library_item_id
+         WHERE p.reading_id = $1 AND i.user_id = $2
+         ORDER BY p.logged_on DESC, p.created_at DESC, p.id DESC",
+        reading.get(),
+        user.id.get()
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(
+        rows.into_iter().map(|r| r.answer(target.length)).collect(),
+    ))
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NewProgressEntry {
+    /// In the unit of the Edition's Format: the page reached, the chapter being
+    /// read, or the minutes left.
+    #[schema(value_type = i32)]
+    position: i64,
+    /// `YYYY-MM-DD`; today in Europe/Paris when left out.
+    #[schema(value_type = Option<String>, format = Date)]
+    on: Option<Day>,
+}
+
+/// Log your progress in a Reading.
+///
+/// The unit follows the Edition's Format. A page runs from 0, a chapter from 1
+/// and the remaining minutes from 0, up to the Edition's Length when it is
+/// known. The date is not in the future, nor before the Reading's start. A
+/// finished or abandoned Reading takes no new entry. Logging never starts or
+/// finishes a Reading.
+#[utoipa::path(
+    post,
+    operation_id = "add_progress_entry",
+    path = "/me/library/items/{id}/readings/{reading_id}/progress",
+    tag = "progress",
+    params(
+        ("id" = Uuid, Path, description = "Library Item id"),
+        ("reading_id" = Uuid, Path, description = "Reading id"),
+    ),
+    request_body = NewProgressEntry,
+    responses(
+        (status = 201, description = "The new entry", body = ProgressEntry),
+        (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The Reading is finished or abandoned (`reading_closed`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A position out of bounds (`progress_out_of_bounds`), a date out of range (`entry_date_out_of_range`), or a bad field", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn create(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
+    Json(input): Json<NewProgressEntry>,
+) -> Result<(StatusCode, Json<ProgressEntry>), ApiError> {
+    let mut tx = state.db.begin().await?;
+    let entry = add(
+        &mut tx,
+        &state.clock,
+        user.id,
+        item,
+        reading,
+        input.position,
+        input.on,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(entry)))
+}
+
+/// A change to a Progress entry. Absent fields stay; neither can be cleared.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct UpdateProgressEntry {
+    /// In the entry's own unit.
+    #[serde(default)]
+    #[schema(value_type = Option<i32>)]
+    position: Patch<i64>,
+    /// `YYYY-MM-DD`; when left out, the entry's date stays and is still checked.
+    #[serde(default)]
+    #[schema(value_type = Option<String>, format = Date)]
+    on: Patch<Day>,
+}
+
+/// Edit one of your Progress entries.
+///
+/// Allowed on any Reading, finished ones included. The entry keeps its unit,
+/// whatever the Edition's Format is now. The entry's date, sent or kept, is
+/// checked against the Reading as it is now: not before its start, not after
+/// its finish date nor today. A position is checked against the Edition's
+/// Length only when sent, so one past a Length since corrected stays as logged.
+#[utoipa::path(
+    patch,
+    operation_id = "update_progress_entry",
+    path = "/me/library/items/{id}/readings/{reading_id}/progress/{entry_id}",
+    tag = "progress",
+    params(
+        ("id" = Uuid, Path, description = "Library Item id"),
+        ("reading_id" = Uuid, Path, description = "Reading id"),
+        ("entry_id" = Uuid, Path, description = "Progress entry id"),
+    ),
+    request_body = UpdateProgressEntry,
+    responses(
+        (status = 200, description = "The updated entry", body = ProgressEntry),
+        (status = 404, description = "No such entry of a Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A position out of bounds (`progress_out_of_bounds`), a date, sent or kept, out of range (`entry_date_out_of_range`), or a bad field", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn update(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path((item, reading, entry)): Path<(LibraryItemId, ReadingId, ProgressEntryId)>,
+    Json(input): Json<UpdateProgressEntry>,
+) -> Result<Json<ProgressEntry>, ApiError> {
+    let position = input.position.required("position")?;
+    let on = input.on.required("on")?;
+    let mut tx = state.db.begin().await?;
+    let target = lock_own_reading(&mut tx, user.id, item, reading).await?;
+    // Every entry write holds the Reading's lock, so this one stays put.
+    let kept = entry_query!(
+        "SELECT",
+        "FROM progress_entries p
+         JOIN readings r ON r.id = p.reading_id
+         JOIN library_items i ON i.id = r.library_item_id
+         WHERE p.id = $1 AND p.reading_id = $2 AND i.user_id = $3",
+        entry.get(),
+        reading.get(),
+        user.id.get()
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    let position = position
+        .map(|p| target.position(kept.unit, p))
+        .transpose()?;
+    let today = state.clock.today_in_paris();
+    let on = target.date(on.unwrap_or(kept.logged_on).0, today)?;
+    let row = entry_query!(
+        "UPDATE progress_entries p SET
+             position = COALESCE($4, p.position),
+             logged_on = $5,
+             updated_at = $6
+         FROM readings r
+         JOIN library_items i ON i.id = r.library_item_id
+         WHERE p.id = $1 AND p.reading_id = $2
+           AND r.id = p.reading_id AND i.user_id = $3
+         RETURNING",
+        "",
+        entry.get(),
+        reading.get(),
+        user.id.get(),
+        position,
+        on as Day,
+        state.clock.now(),
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(row.answer(target.length)))
+}
+
+/// Remove one of your Progress entries.
+///
+/// Allowed on any Reading. Another User's item, or an entry that is not of that
+/// Reading on that item, is a 404.
+#[utoipa::path(
+    delete,
+    operation_id = "remove_progress_entry",
+    path = "/me/library/items/{id}/readings/{reading_id}/progress/{entry_id}",
+    tag = "progress",
+    params(
+        ("id" = Uuid, Path, description = "Library Item id"),
+        ("reading_id" = Uuid, Path, description = "Reading id"),
+        ("entry_id" = Uuid, Path, description = "Progress entry id"),
+    ),
+    responses(
+        (status = 204, description = "The entry is removed"),
+        (status = 404, description = "No such entry of a Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn remove(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path((item, reading, entry)): Path<(LibraryItemId, ReadingId, ProgressEntryId)>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = state.db.begin().await?;
+    lock_own_reading(&mut tx, user.id, item, reading).await?;
+    let done = sqlx::query!(
+        "DELETE FROM progress_entries p USING readings r, library_items i
+         WHERE p.id = $1 AND p.reading_id = $2 AND r.id = p.reading_id
+           AND i.id = r.library_item_id AND i.user_id = $3",
+        entry.get(),
+        reading.get(),
+        user.id.get()
+    )
+    .execute(&mut *tx)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_unit_follows_the_format() {
+        assert_eq!(ProgressUnit::of(Format::Physical), ProgressUnit::Page);
+        assert_eq!(ProgressUnit::of(Format::Ebook), ProgressUnit::Chapter);
+        assert_eq!(
+            ProgressUnit::of(Format::Audio),
+            ProgressUnit::RemainingMinutes
+        );
+    }
+
+    #[test]
+    fn a_percentage_is_rounded_down_within_0_and_100() {
+        use ProgressUnit::{Chapter, Page, RemainingMinutes};
+        for (unit, position, length, want) in [
+            (Page, 0, 300, 0),
+            (Page, 299, 300, 99),
+            (Page, 301, 300, 100),
+            (Chapter, 1, 12, 0),
+            (Chapter, 12, 12, 91),
+            (Chapter, 20, 12, 100),
+            (RemainingMinutes, 1, 3, 66),
+            (RemainingMinutes, 0, 3, 100),
+            (RemainingMinutes, 4, 3, 0),
+        ] {
+            assert_eq!(
+                percent(unit, position, Some(length)),
+                Some(want),
+                "{unit:?} {position} of {length}"
+            );
+        }
+        assert_eq!(percent(Page, 10, None), None);
+    }
+}

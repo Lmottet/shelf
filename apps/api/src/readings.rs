@@ -12,16 +12,19 @@
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
-use time::{Date, OffsetDateTime, format_description::well_known::Iso8601};
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
+    day::Day,
+    editions::{self, LengthChange},
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
-    ids::{LibraryItemId, ReadingId},
+    ids::{EditionId, LibraryItemId, ReadingId},
     items::require_own_item,
+    progress::{self, Progress},
     state::AppState,
 };
 
@@ -50,40 +53,53 @@ pub(crate) struct Reading {
     outcome: Option<Outcome>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
+    /// Where the owner stands: the latest Progress entry, or null.
+    progress: Option<Progress>,
 }
 
-/// A calendar date, `YYYY-MM-DD` on the wire.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, sqlx::Type)]
-#[sqlx(transparent)]
-struct Day(Date);
-
-impl Serialize for Day {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let text = self.0.format(&Iso8601::DATE);
-        s.serialize_str(&text.map_err(serde::ser::Error::custom)?)
-    }
+/// A Reading as its table holds it. Only [`answer`] turns one into a
+/// [`Reading`].
+struct ReadingRow {
+    id: Uuid,
+    library_item_id: Uuid,
+    started_on: Option<Day>,
+    finished_on: Option<Day>,
+    outcome: Option<Outcome>,
+    created_at: OffsetDateTime,
 }
 
-impl<'de> Deserialize<'de> for Day {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let s = String::deserialize(d)?;
-        // Iso8601::DATE also accepts week and ordinal forms; keep one wire shape.
-        let b = s.as_bytes();
-        let shaped = b.len() == 10 && b[4] == b'-' && b[7] == b'-';
-        let date = shaped
-            .then(|| Date::parse(&s, &Iso8601::DATE).ok())
-            .flatten();
-        date.map(Day)
-            .ok_or_else(|| serde::de::Error::custom("must be a date, YYYY-MM-DD"))
-    }
+/// These Readings with their current positions, read for all at once.
+async fn answer(db: &sqlx::PgPool, rows: Vec<ReadingRow>) -> Result<Vec<Reading>, ApiError> {
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let mut progress = progress::of_readings(db, &ids).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| Reading {
+            progress: progress.remove(&row.id),
+            id: row.id,
+            library_item_id: row.library_item_id,
+            started_on: row.started_on,
+            finished_on: row.finished_on,
+            outcome: row.outcome,
+            created_at: row.created_at,
+        })
+        .collect())
 }
 
-/// `query_as!(Reading, ..)` with the columns filled in between `$before` and
+/// [`answer`] for one Reading.
+async fn answer_one(db: &sqlx::PgPool, row: ReadingRow) -> Result<Reading, ApiError> {
+    answer(db, vec![row])
+        .await?
+        .pop()
+        .ok_or_else(|| anyhow::anyhow!("one Reading in, none out").into())
+}
+
+/// `query_as!(ReadingRow, ..)` with the columns filled in between `$before` and
 /// `$after`. The table is always called `r`.
 macro_rules! reading_query {
     ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
-            Reading,
+            ReadingRow,
             $before
                 + r#" r.id, r.library_item_id, r.started_on AS "started_on: Day",
                       r.finished_on AS "finished_on: Day",
@@ -132,12 +148,24 @@ pub(crate) struct NewReading {
     /// Use `abandoned` for a did-not-finish; `finished_on` is then the date the
     /// User stopped reading.
     outcome: Option<Outcome>,
+    /// Where you already are: logged as a first Progress entry dated today in
+    /// Europe/Paris, in the unit of the Edition's Format, within the same
+    /// bounds as `add_progress_entry`. Not allowed with `finished_on`.
+    #[schema(value_type = Option<i32>)]
+    position: Option<i64>,
+    /// The Edition's missing Length, filled as by `fill_edition_length`: on a
+    /// shared Edition a field already set keeps its value, on your own manual
+    /// Edition it is overwritten.
+    length: Option<LengthChange>,
 }
 
 /// Record a Reading on one of your Library Items.
 ///
 /// Allowed on any item, Wishlist included. Without a finish date the Reading
 /// is in progress. Another User's item is a 404.
+///
+/// `length` is filled first and `position` checked against the result. A
+/// refusal writes nothing, neither the Reading nor the Length.
 #[utoipa::path(
     post,
     path = "/me/library/items/{id}/readings",
@@ -147,7 +175,7 @@ pub(crate) struct NewReading {
     responses(
         (status = 201, description = "The new Reading", body = Reading),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Bad date, finish before start, an outcome without a finish date, `position` with `finished_on`, a position out of bounds (`progress_out_of_bounds`), a `position` on a Reading that starts after today (`entry_date_out_of_range`), or a bad Length", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create_reading(
@@ -157,6 +185,14 @@ pub(crate) async fn create_reading(
     Json(input): Json<NewReading>,
 ) -> Result<(StatusCode, Json<Reading>), ApiError> {
     let outcome = settle(input.started_on, input.finished_on, input.outcome)?;
+    if input.position.is_some() && input.finished_on.is_some() {
+        return Err(ApiError::Validation(
+            "position cannot be given with finished_on: only a Reading in progress has one".into(),
+        ));
+    }
+    let now = state.clock.now();
+    let id = ReadingId::new();
+    let mut tx = state.db.begin().await?;
     let reading = reading_query!(
         "INSERT INTO readings AS r
              (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)
@@ -165,18 +201,36 @@ pub(crate) async fn create_reading(
          WHERE i.id = $2 AND i.user_id = $3
          RETURNING",
         "",
-        Uuid::now_v7(),
+        id.get(),
         item.get(),
         user.id.get(),
         input.started_on as Option<Day>,
         input.finished_on as Option<Day>,
         outcome as Option<Outcome>,
-        state.clock.now(),
+        now,
     )
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    Ok((StatusCode::CREATED, Json(reading)))
+    // The Length first: the position is checked against what is then stored.
+    if let Some(length) = &input.length {
+        let edition = sqlx::query_scalar!(
+            "SELECT edition_id FROM library_items WHERE id = $1 AND user_id = $2",
+            item.get(),
+            user.id.get(),
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        editions::fill_length(&mut tx, user.id, EditionId::from(edition), length, now).await?;
+    }
+    if let Some(position) = input.position {
+        progress::add(&mut tx, &state.clock, user.id, item, id, position, None).await?;
+    }
+    tx.commit().await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(answer_one(&state.db, reading).await?),
+    ))
 }
 
 /// List the Readings of one of your Library Items.
@@ -208,7 +262,7 @@ pub(crate) async fn list_readings(
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(readings))
+    Ok(Json(answer(&state.db, readings).await?))
 }
 
 /// A change to one of your Readings. Absent fields stay; `null` clears a
@@ -290,7 +344,7 @@ pub(crate) async fn update_reading(
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(Json(updated))
+    Ok(Json(answer_one(&state.db, updated).await?))
 }
 
 /// Remove one of your Readings.

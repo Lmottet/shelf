@@ -6,6 +6,9 @@
 //! [`OwnLibraryItem`] adds the notes and is only built for the owner. The viewer's
 //! shape is read for a Library that `libraries::read` let the caller see; the
 //! owner's shape and every write name the owner in their own WHERE clause.
+//!
+//! Both shapes show where the owner stands in a book being read: the current
+//! position of the latest Reading while it is open, never its history.
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -20,11 +23,12 @@ use crate::{
     extract::{Json, Patch, Path},
     ids::{EditionId, LibraryId, LibraryItemId, TagId, UserId},
     libraries::{self, Library, ReadableLibrary},
+    progress::{self, Progress},
     state::AppState,
     tags::{self, Tag},
 };
 
-const MAX_NOTES_CHARS: usize = 20_000;
+pub(crate) const MAX_NOTES_CHARS: usize = 20_000;
 
 // Where a Library Item stands, derived from its latest Reading (see `readings`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -59,6 +63,9 @@ pub(crate) struct LibraryItemView {
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
     tags: Vec<Tag>,
+    /// Where the owner stands: the latest Progress entry of the latest Reading
+    /// while `reading_status` is `reading`, or null.
+    progress: Option<Progress>,
 }
 
 /// One of your own Library Items, with your private notes.
@@ -74,6 +81,9 @@ pub(crate) struct OwnLibraryItem {
     /// Only ever returned to you.
     notes: Option<String>,
     tags: Vec<Tag>,
+    /// The latest Progress entry of the latest Reading while `reading_status`
+    /// is `reading`, or null.
+    progress: Option<Progress>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
 }
@@ -85,30 +95,58 @@ pub(crate) struct LibraryView {
     items: Vec<crate::items::LibraryItemView>,
 }
 
-/// Turn item rows into items of either shape: fetch every row's Edition and
-/// Tags (alphabetical) in two queries, then `build` each item. `ids` gives a
-/// row's item and Edition ids.
+/// Turn item rows into items of either shape: fetch every row's Edition, Tags
+/// (alphabetical) and current position in one query each, then `build` each
+/// item. `ids` gives a row's item and Edition ids, and the id of its latest
+/// Reading while that one is open.
 async fn assemble<R, T>(
     db: &sqlx::PgPool,
     rows: Vec<R>,
-    ids: impl Fn(&R) -> (Uuid, Uuid),
-    mut build: impl FnMut(R, Edition, Vec<Tag>) -> T,
+    ids: impl Fn(&R) -> (Uuid, Uuid, Option<Uuid>),
+    mut build: impl FnMut(R, Edition, Vec<Tag>, Option<Progress>) -> T,
 ) -> Result<Vec<T>, ApiError> {
-    let (item_ids, edition_ids): (Vec<_>, Vec<_>) = rows.iter().map(&ids).unzip();
-    let (mut editions, mut tags) = tokio::try_join!(
+    let item_ids: Vec<_> = rows.iter().map(|r| ids(r).0).collect();
+    let edition_ids: Vec<_> = rows.iter().map(|r| ids(r).1).collect();
+    let reading_ids: Vec<_> = rows.iter().filter_map(|r| ids(r).2).collect();
+    let (mut editions, mut tags, mut progress) = tokio::try_join!(
         editions::by_ids(db, &edition_ids),
-        tags::of_items(db, &item_ids)
+        tags::of_items(db, &item_ids),
+        progress::of_readings(db, &reading_ids)
     )?;
     rows.into_iter()
         .map(|r| {
-            let (item, edition) = ids(&r);
+            let (item, edition, reading) = ids(&r);
             let edition = editions.remove(&edition).ok_or_else(|| {
                 ApiError::from(anyhow::anyhow!("item refers to a missing Edition"))
             })?;
             let tags = tags.remove(&item).unwrap_or_default();
-            Ok(build(r, edition, tags))
+            let progress = reading.and_then(|id| progress.remove(&id));
+            Ok(build(r, edition, tags, progress))
         })
         .collect()
+}
+
+/// `query!(..)` for item rows: what both shapes read, then `$columns`, for the
+/// items `$filter` picks, oldest first. `open_reading` is the latest Reading
+/// while it is in progress.
+macro_rules! item_query {
+    ($columns:tt, $filter:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::query!(
+            r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
+                      s.status AS "reading_status!: ReadingStatus",
+                      CASE WHEN s.status = 'reading' THEN
+                          (SELECT k.id FROM reading_rank k
+                           WHERE k.library_item_id = i.id AND k.rank = 1)
+                      END AS "open_reading?" "#
+                + $columns
+                + " FROM library_items i
+                    JOIN library_item_reading_status s ON s.library_item_id = i.id
+                    WHERE "
+                + $filter
+                + " ORDER BY i.created_at, i.id",
+            $($arg),*
+        )
+    };
 }
 
 /// The items of a Library the viewer may read, in the viewer's shape: no
@@ -117,28 +155,21 @@ async fn view_items(
     db: &sqlx::PgPool,
     library: ReadableLibrary,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
-                  s.status AS "reading_status!: ReadingStatus"
-           FROM library_items i
-           JOIN library_item_reading_status s ON s.library_item_id = i.id
-           WHERE i.library_id = $1
-           ORDER BY i.created_at, i.id"#,
-        library.id().get(),
-    )
-    .fetch_all(db)
-    .await?;
+    let rows = item_query!("", "i.library_id = $1", library.id().get(),)
+        .fetch_all(db)
+        .await?;
     assemble(
         db,
         rows,
-        |r| (r.id, r.edition_id),
-        |r, edition, tags| LibraryItemView {
+        |r| (r.id, r.edition_id, r.open_reading),
+        |r, edition, tags, progress| LibraryItemView {
             id: r.id,
             edition: edition.for_viewer(),
             ownership: r.ownership,
             reading_status: r.reading_status,
             rating: r.rating,
             tags,
+            progress,
         },
     )
     .await
@@ -163,19 +194,32 @@ pub(crate) async fn require_own_item(
     .ok_or(ApiError::NotFound)
 }
 
+/// The usual 404 unless `item` is in the Library the viewer may read.
+pub(crate) async fn require_item_in(
+    db: &sqlx::PgPool,
+    library: ReadableLibrary,
+    item: LibraryItemId,
+) -> Result<(), ApiError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM library_items WHERE id = $1 AND library_id = $2",
+        item.get(),
+        library.id().get(),
+    )
+    .fetch_optional(db)
+    .await?
+    .map(|_| ())
+    .ok_or(ApiError::NotFound)
+}
+
 /// `user`'s own items (with notes), all of them or just `item`.
 async fn own_items(
     db: &sqlx::PgPool,
     user: UserId,
     item: Option<LibraryItemId>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
-                  i.notes, i.created_at, s.status AS "reading_status!: ReadingStatus"
-           FROM library_items i
-           JOIN library_item_reading_status s ON s.library_item_id = i.id
-           WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)
-           ORDER BY i.created_at, i.id"#,
+    let rows = item_query!(
+        ", i.notes, i.created_at",
+        "i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)",
         user.get(),
         item.map(LibraryItemId::get),
     )
@@ -184,8 +228,8 @@ async fn own_items(
     assemble(
         db,
         rows,
-        |r| (r.id, r.edition_id),
-        |r, edition, tags| OwnLibraryItem {
+        |r| (r.id, r.edition_id, r.open_reading),
+        |r, edition, tags, progress| OwnLibraryItem {
             id: r.id,
             edition,
             ownership: r.ownership,
@@ -193,6 +237,7 @@ async fn own_items(
             rating: r.rating,
             notes: r.notes,
             tags,
+            progress,
             created_at: r.created_at,
         },
     )

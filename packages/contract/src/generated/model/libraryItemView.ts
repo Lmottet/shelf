@@ -6,6 +6,7 @@
  */
 import type { Edition } from './edition';
 import type { Ownership } from './ownership';
+import type { Progress } from './progress';
 import type { ReadingStatus } from './readingStatus';
 import type { Tag } from './tag';
 
@@ -17,6 +18,7 @@ export interface LibraryItemView {
   edition: Edition;
   id: string;
   ownership: Ownership;
+  progress?: Progress | null;
   /**
      * 1 to 5, or null when unrated.
      * @nullable

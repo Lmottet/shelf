@@ -31,6 +31,13 @@ SET notes = NULL
 WHERE notes IS NOT NULL
   AND library_id NOT IN (SELECT l.id FROM libraries l JOIN keep k ON k.id = l.user_id);
 
+-- A Quote's text is NOT NULL and non-blank; the comment is private.
+UPDATE quotes
+SET text    = 'redacted',
+    comment = NULL
+WHERE library_item_id NOT IN
+    (SELECT i.id FROM library_items i JOIN keep k ON k.id = i.user_id);
+
 -- name is NOT NULL and non-blank, so it gets a placeholder.
 UPDATE tag_suggestions
 SET name = 'redacted',
@@ -68,6 +75,12 @@ BEGIN
     JOIN libraries l ON l.id = i.library_id
     WHERE i.notes IS NOT NULL AND l.user_id NOT IN (SELECT id FROM keep);
     IF n > 0 THEN RAISE EXCEPTION '% notes of non-kept Users remain', n; END IF;
+
+    SELECT count(*) INTO n FROM quotes q
+    JOIN library_items i ON i.id = q.library_item_id
+    WHERE (q.text <> 'redacted' OR q.comment IS NOT NULL)
+      AND i.user_id NOT IN (SELECT id FROM keep);
+    IF n > 0 THEN RAISE EXCEPTION '% Quotes of non-kept Users keep their words', n; END IF;
 
     SELECT count(*) INTO n FROM tag_suggestions
     WHERE (name <> 'redacted' OR note IS NOT NULL) AND suggested_by NOT IN (SELECT id FROM keep);

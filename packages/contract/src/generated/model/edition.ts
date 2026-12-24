@@ -17,8 +17,18 @@ export interface Edition {
   admin_locked: boolean;
   /** In the order the book lists them. */
   authors: AuthorRef[];
+  /**
+     * The Length in chapters, when known.
+     * @nullable
+     */
+  chapter_count?: number | null;
   /** @nullable */
   cover_url?: string | null;
+  /**
+     * The Length in minutes of audio at 1x speed, when known.
+     * @nullable
+     */
+  duration_minutes?: number | null;
   /** @nullable */
   fetched_at?: string | null;
   format: Format;
@@ -39,6 +49,11 @@ export interface Edition {
      * @nullable
      */
   language?: string | null;
+  /**
+     * The Length in pages, when known, whatever the Format.
+     * @nullable
+     */
+  page_count?: number | null;
   /** @nullable */
   publication_year?: number | null;
   /** The Series it is in, by Series name. */

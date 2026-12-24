@@ -20,7 +20,7 @@ pub(super) fn require_body(body: &str) -> Result<(), ApiError> {
     if body.trim().is_empty() {
         return Err(ApiError::Refused {
             code: ProblemCode::PostBodyBlank,
-            detail: "a published Post needs a body",
+            detail: "a published Post needs a body".into(),
         });
     }
     Ok(())
@@ -64,7 +64,7 @@ pub(crate) async fn publish(
         if !post.named {
             return Err(ApiError::Refused {
                 code: ProblemCode::AuthorUnnamed,
-                detail: "the author must choose a display name first",
+                detail: "the author must choose a display name first".into(),
             });
         }
         sqlx::query!(
