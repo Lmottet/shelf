@@ -9,6 +9,7 @@ import type {
   AddItem,
   AuthorPage,
   AuthorRef,
+  BotHealth,
   ConfirmRequest,
   CorrectEdition,
   CreateManualEdition,
@@ -1728,6 +1729,57 @@ export const getHealthzUrl = () => {
 export const healthz = async ( options?: Parameters<typeof kyFetch>[1]): Promise<healthzResponse> => {
 
   return kyFetch<healthzResponse>(getHealthzUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type botHealthResponse200 = {
+  data: BotHealth
+  status: 200
+}
+
+export type botHealthResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type botHealthResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type botHealthResponseSuccess = (botHealthResponse200) & {
+  headers: Headers;
+};
+export type botHealthResponseError = (botHealthResponse500 | botHealthResponse503) & {
+  headers: Headers;
+};
+
+export type botHealthResponse = (botHealthResponseSuccess | botHealthResponseError)
+
+export const getBotHealthUrl = () => {
+
+
+
+
+  return `/healthz/bot`
+}
+
+/**
+ * DB-free: never touches Postgres. Fails once the bot has been disconnected
+ * from Discord for more than 5 minutes, counted from startup when it never
+ * connected. An API with no bot token has no bot to lose.
+ * @summary Discord bot probe.
+ */
+export const botHealth = async ( options?: Parameters<typeof kyFetch>[1]): Promise<botHealthResponse> => {
+
+  return kyFetch<botHealthResponse>(getBotHealthUrl(),
   {
     ...options,
     method: 'GET'

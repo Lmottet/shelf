@@ -10,6 +10,7 @@ export * from './addItem';
 export * from './authorInput';
 export * from './authorPage';
 export * from './authorRef';
+export * from './botHealth';
 export * from './candidateView';
 export * from './confirmRequest';
 export * from './correctEdition';

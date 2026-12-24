@@ -18,7 +18,8 @@ mod google;
 mod library;
 pub(crate) mod migrations;
 pub(crate) use app::{
-    TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users, users_with_env,
+    TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, unreachable_state_with, users,
+    users_with_env,
 };
 pub(crate) use auth::*;
 pub(crate) use google::{CLIENT_ID, FakeGoogle, IdToken};

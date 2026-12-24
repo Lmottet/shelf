@@ -49,6 +49,8 @@ pub enum ProblemCode {
     AuthorListed,
     /// The bot is still in the Guild.
     GuildJoined,
+    /// The Discord bot has been disconnected for several minutes.
+    BotDisconnected,
     RateLimited,
     Upstream,
     Internal,
@@ -88,6 +90,8 @@ pub enum ApiError {
     AuthorListed,
     #[error("the bot is still in the Guild")]
     GuildJoined,
+    #[error("the Discord bot is disconnected")]
+    BotDisconnected,
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
     /// No database connection became free in time: worth retrying.
@@ -248,6 +252,14 @@ impl IntoResponse for ApiError {
                 ProblemCode::GuildJoined,
                 "Conflict",
                 "The bot is still in this Guild.",
+            ),
+            // Not logged: a monitor asks every few minutes, and the gateway
+            // already logs why the connection dropped.
+            ApiError::BotDisconnected => problem_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                ProblemCode::BotDisconnected,
+                "Service Unavailable",
+                "The Discord bot is disconnected.",
             ),
             ApiError::RateLimited { retry_after_secs } => {
                 let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);

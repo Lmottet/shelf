@@ -64,10 +64,6 @@ impl TestApp {
 }
 
 /// A valid `Config` whose external base URLs all live under `base`.
-pub(super) fn test_config(base: &str) -> Config {
-    test_config_with(base, &[])
-}
-
 fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
     let url = |name: &str| -> Option<String> {
         if let Some((_, value)) = env.iter().find(|(n, _)| *n == name) {
@@ -98,8 +94,13 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
 
 /// State with a pool pointing at nothing, for tests that must not need Postgres.
 pub(crate) fn unreachable_state() -> AppState {
+    unreachable_state_with(&[])
+}
+
+/// [`unreachable_state`] with some environment variables set differently.
+pub(crate) fn unreachable_state_with(env: &[(&str, &str)]) -> AppState {
     AppState::new(
-        Arc::new(test_config("http://127.0.0.1:1")),
+        Arc::new(test_config_with("http://127.0.0.1:1", env)),
         unreachable_pool(),
         Clock::real(),
     )

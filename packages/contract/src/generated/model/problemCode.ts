@@ -28,6 +28,7 @@ export const ProblemCode = {
   already_decided: 'already_decided',
   author_listed: 'author_listed',
   guild_joined: 'guild_joined',
+  bot_disconnected: 'bot_disconnected',
   rate_limited: 'rate_limited',
   upstream: 'upstream',
   internal: 'internal',

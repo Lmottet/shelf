@@ -62,7 +62,9 @@ impl Discord {
         self.down_since().map(|since| self.clock.now() - since)
     }
 
-    pub(super) fn set_connected(&self, connected: bool) {
+    /// Record that the gateway connection is up or down. Called again while
+    /// down, it keeps the time the connection was first lost.
+    pub fn set_connected(&self, connected: bool) {
         let mut down_since = self.down_since();
         if connected {
             *down_since = None;

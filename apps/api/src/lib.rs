@@ -17,6 +17,7 @@ pub mod isbn;
 pub(crate) mod items;
 pub(crate) mod libraries;
 pub mod lookup;
+pub mod memory;
 pub(crate) mod middleware;
 pub mod openapi;
 pub mod ratelimit;
