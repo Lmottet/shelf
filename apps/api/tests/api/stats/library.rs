@@ -118,6 +118,8 @@ async fn a_year_with_nothing_is_all_zeros(pool: PgPool) {
     let u = users(pool).await;
     let paper = item(&u, &u.ann, "physical", "owned").await;
     finished(&u, &u.ann, &paper, "2025-03-01").await;
+    let cozy = tag(&u, "Cozy", false, false).await;
+    apply(&u, &u.ann, &paper, &cozy).await;
 
     let empty = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
     assert_eq!(empty["books_finished"], 0);
@@ -281,7 +283,7 @@ async fn active_years_hold_a_start_a_finish_or_a_progress_entry(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_private_librarys_stats_look_like_no_library_to_others(pool: PgPool) {
+async fn others_cannot_tell_a_private_library_from_none(pool: PgPool) {
     let u = users(pool).await;
     let book = item(&u, &u.ann, "physical", "owned").await;
     finished(&u, &u.ann, &book, "2026-01-01").await;
