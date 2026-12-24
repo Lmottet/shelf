@@ -5,13 +5,14 @@ use std::time::Duration;
 
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
+use serde_json::Value;
 use url::Url;
 
 use super::{Answer, Candidate, MAX_AUTHORS, first_year, outbound::Outbound};
 use crate::{
     authors::links::AuthorIdentity,
     config::Config,
-    editions::{CoverUrl, Format, Language, Source, Title, Year},
+    editions::{CoverUrl, Format, Language, PageCount, Source, Title, Year},
     text::Name,
 };
 
@@ -46,6 +47,9 @@ struct VolumeInfo {
     identifiers: Vec<Identifier>,
     #[serde(rename = "imageLinks")]
     image_links: Option<ImageLinks>,
+    /// Read loosely: an odd value must not cost the book.
+    #[serde(rename = "pageCount", default)]
+    page_count: Value,
 }
 
 #[derive(Deserialize)]
@@ -143,6 +147,7 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
             .and_then(iso639_2b)
             .and_then(|l| Language::parse(&l)),
         format: Format::Physical,
+        page_count: PageCount::provided(&info.page_count),
     })
 }
 

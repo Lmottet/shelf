@@ -1,7 +1,8 @@
 //! ISBN lookup: `POST /editions/lookup`. Providers are played by a per-test
 //! wiremock server; fixtures under tests/api/fixtures are captured real
 //! responses (Open Library's from openlibrary.org on 2026-12-20, trimmed of
-//! bulky fields; the real /isbn/{isbn}.json answers 302 to /books/{key}.json).
+//! bulky fields, unless a test says otherwise; the real /isbn/{isbn}.json
+//! answers 302 to /books/{key}.json). Google Books' are hand-written.
 
 mod authors;
 mod concurrency;
@@ -20,6 +21,28 @@ use wiremock::{
 };
 
 const FOX: &str = "9780140328721";
+
+/// Valid ISBN-13s for tests that need a new book per case.
+const OTHER_ISBNS: [&str; 6] = [
+    "9780306406157",
+    "9780804429573",
+    "9782070360024",
+    "9782070612758",
+    "9782253004226",
+    "9782732487595",
+];
+
+/// What a provider might answer as a page count, and what Shelf keeps of it.
+fn page_counts() -> [(Value, Value); 6] {
+    [
+        (json!(100_000), json!(100_000)),
+        (json!(100_001), Value::Null),
+        (json!(0), Value::Null),
+        (json!(-5), Value::Null),
+        (json!(96.5), Value::Null),
+        (json!("96"), Value::Null),
+    ]
+}
 
 async fn lookup(app: &TestApp, bearer: Option<&str>, isbn: &str) -> (u16, Value) {
     api(
