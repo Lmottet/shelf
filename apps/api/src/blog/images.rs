@@ -143,7 +143,7 @@ pub(super) async fn require_confirmed(
     .await?
     .ok_or(ApiError::Refused {
         code: ProblemCode::PosterImage,
-        detail: "the Poster must be a confirmed image of this Post",
+        detail: "the Poster must be a confirmed image of this Post".into(),
     })?;
     Ok(())
 }
@@ -330,14 +330,14 @@ pub(crate) async fn sign(
         .find(|(t, _)| *t == input.content_type)
         .ok_or(ApiError::Refused {
             code: ProblemCode::ImageType,
-            detail: "an image is a PNG, a JPEG or a WebP",
+            detail: "an image is a PNG, a JPEG or a WebP".into(),
         })?;
     let bytes = u64::try_from(input.bytes)
         .ok()
         .filter(|b| (1..=MAX_BYTES).contains(b))
         .ok_or(ApiError::Refused {
             code: ProblemCode::ImageSize,
-            detail: "an image is at most 5 MiB",
+            detail: "an image is at most 5 MiB".into(),
         })?;
     let id = BlogImageId::new();
     let key = format!("{}{id}.{extension}", prefix(post));
@@ -430,7 +430,7 @@ pub(crate) async fn confirm(
         .await?
         .ok_or(ApiError::Refused {
             code: ProblemCode::ImageMissing,
-            detail: "nothing has been uploaded for this image",
+            detail: "nothing has been uploaded for this image".into(),
         })?;
     // Within the cap, since what was declared is.
     let announced = object.content_type == row.content_type
@@ -446,7 +446,7 @@ pub(crate) async fn confirm(
         .await?;
         return Err(ApiError::Refused {
             code: ProblemCode::ImageMismatch,
-            detail: "the uploaded file is not of the announced type and size",
+            detail: "the uploaded file is not of the announced type and size".into(),
         });
     }
     let kept = sqlx::query!(

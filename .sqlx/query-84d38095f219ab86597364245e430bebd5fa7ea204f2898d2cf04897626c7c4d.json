@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                  i.notes, i.created_at, s.status AS \"reading_status!: ReadingStatus\"\n           FROM library_items i\n           JOIN library_item_reading_status s ON s.library_item_id = i.id\n           WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)\n           ORDER BY i.created_at, i.id",
+  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN\n                          (SELECT k.id FROM reading_rank k\n                           WHERE k.library_item_id = i.id AND k.rank = 1)\n                      END AS \"open_reading?\" , i.notes, i.created_at FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2) ORDER BY i.created_at, i.id",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,23 @@
       },
       {
         "ordinal": 4,
+        "name": "reading_status!: ReadingStatus",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library_item_reading_status",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "open_reading?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
         "name": "notes",
         "type_info": "Text",
         "origin": {
@@ -59,24 +76,13 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 7,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
             "table": "library_items",
             "name": "created_at"
-          }
-        }
-      },
-      {
-        "ordinal": 6,
-        "name": "reading_status!: ReadingStatus",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "library_item_reading_status",
-            "name": "status"
           }
         }
       }
@@ -93,9 +99,10 @@
       false,
       true,
       true,
-      false,
-      true
+      null,
+      true,
+      false
     ]
   },
-  "hash": "8565d94aa46edad0b32eb4344f96c0c0b994f8cbe9afdb39534155f4d887f9ca"
+  "hash": "84d38095f219ab86597364245e430bebd5fa7ea204f2898d2cf04897626c7c4d"
 }

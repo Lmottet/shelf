@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                  s.status AS \"reading_status!: ReadingStatus\"\n           FROM library_items i\n           JOIN library_item_reading_status s ON s.library_item_id = i.id\n           WHERE i.library_id = $1\n           ORDER BY i.created_at, i.id",
+  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN\n                          (SELECT k.id FROM reading_rank k\n                           WHERE k.library_item_id = i.id AND k.rank = 1)\n                      END AS \"open_reading?\"  FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE i.library_id = $1 ORDER BY i.created_at, i.id",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,12 @@
             "name": "status"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "open_reading?",
+        "type_info": "Uuid",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -69,8 +75,9 @@
       false,
       false,
       true,
-      true
+      true,
+      null
     ]
   },
-  "hash": "29242ef7d5d6cacd236801f1fab99c67d338fa7f20902b1a987f916e8bf56eb1"
+  "hash": "4d46fd83df750549fd61d2013c273f5583f1a900e87ed7a4234b0b50ec66c93f"
 }

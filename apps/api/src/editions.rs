@@ -6,10 +6,14 @@
 //! them without their ISBN, and that ISBN lives in `manual_isbn13` so it
 //! never occupies the shared ISBN slot.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt};
 
 use axum::{extract::State, http::StatusCode};
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{self, Unexpected, Visitor},
+};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -61,6 +65,12 @@ pub struct Edition {
     /// 3-letter language code.
     language: Option<String>,
     format: Format,
+    /// The Length in pages, when known, whatever the Format.
+    page_count: Option<i32>,
+    /// The Length in chapters, when known.
+    chapter_count: Option<i32>,
+    /// The Length in minutes of audio at 1x speed, when known.
+    duration_minutes: Option<i32>,
     /// The ISBN-13: the shared one, or a manual Edition's own (shown to its
     /// creator only; null in another User's view of a Library).
     isbn13: Option<String>,
@@ -93,6 +103,9 @@ struct EditionRow {
     publication_year: Option<i32>,
     language: Option<String>,
     format: Format,
+    page_count: Option<i32>,
+    chapter_count: Option<i32>,
+    duration_minutes: Option<i32>,
     isbn13: Option<String>,
     source: Source,
     is_manual: bool,
@@ -108,6 +121,7 @@ macro_rules! edition_query {
             EditionRow,
             r#"SELECT id, title, cover_url, publication_year, language,
                       format AS "format: Format",
+                      page_count, chapter_count, duration_minutes,
                       COALESCE(isbn13, manual_isbn13) AS isbn13,
                       source AS "source: Source",
                       created_by IS NOT NULL AS "is_manual!",
@@ -131,6 +145,7 @@ pub struct Candidate {
     pub(crate) publication_year: Option<Year>,
     pub(crate) language: Option<Language>,
     pub(crate) format: Format,
+    pub(crate) page_count: Option<PageCount>,
 }
 
 /// Save a provider's answer as the shared Edition of `isbn`, and return
@@ -150,8 +165,8 @@ pub(crate) async fn insert_shared(
     let inserted = sqlx::query!(
         r#"INSERT INTO editions
              (id, title, cover_url, publication_year, language, format,
-              isbn13, source, fetched_at, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+              isbn13, source, fetched_at, created_at, page_count)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10)
            ON CONFLICT (isbn13) DO NOTHING"#,
         id.get(),
         &c.title as &Title,
@@ -162,6 +177,7 @@ pub(crate) async fn insert_shared(
         isbn as &Isbn13,
         c.source as Source,
         now,
+        c.page_count.map(|v| v.0),
     )
     .execute(&mut *tx)
     .await?;
@@ -202,6 +218,9 @@ pub(crate) async fn by_ids(
                 publication_year: row.publication_year,
                 language: row.language,
                 format: row.format,
+                page_count: row.page_count,
+                chapter_count: row.chapter_count,
+                duration_minutes: row.duration_minutes,
                 isbn13: row.isbn13,
                 source: row.source,
                 is_manual: row.is_manual,
@@ -351,6 +370,157 @@ impl Year {
     }
 }
 
+/// A number of pages, chapters or minutes, from 1 to `MAX`. Anything else in
+/// the body is refused as it is read, so the 422 names the field (from its
+/// path) and the bound (from here).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LengthValue<const MAX: i32>(i32);
+
+impl<const MAX: i32> LengthValue<MAX> {
+    pub(crate) const MAX: i32 = MAX;
+
+    fn new(n: i64) -> Option<Self> {
+        let n = i32::try_from(n).ok()?;
+        (1..=MAX).contains(&n).then_some(Self(n))
+    }
+
+    /// What a provider answered: anything but a whole number in range is
+    /// dropped.
+    pub(crate) fn provided(raw: &serde_json::Value) -> Option<Self> {
+        raw.as_i64().and_then(Self::new)
+    }
+}
+
+impl<'de, const MAX: i32> Deserialize<'de> for LengthValue<MAX> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Whole<const MAX: i32>;
+
+        impl<const MAX: i32> Visitor<'_> for Whole<MAX> {
+            type Value = LengthValue<MAX>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "a whole number from 1 to {MAX}")
+            }
+
+            fn visit_i64<E: de::Error>(self, n: i64) -> Result<Self::Value, E> {
+                LengthValue::new(n).ok_or_else(|| E::invalid_value(Unexpected::Signed(n), &self))
+            }
+
+            fn visit_u64<E: de::Error>(self, n: u64) -> Result<Self::Value, E> {
+                match i64::try_from(n) {
+                    Ok(n) => self.visit_i64(n),
+                    Err(_) => Err(E::invalid_value(Unexpected::Unsigned(n), &self)),
+                }
+            }
+        }
+
+        d.deserialize_i64(Whole)
+    }
+}
+
+/// As the table's CHECKs have them.
+pub(crate) type PageCount = LengthValue<100_000>;
+pub(crate) type ChapterCount = LengthValue<10_000>;
+pub(crate) type DurationMinutes = LengthValue<100_000>;
+
+/// The Length an Edition holds, each part possibly unknown.
+#[derive(Clone, Copy)]
+pub(crate) struct Length {
+    pub(crate) page_count: Option<i32>,
+    pub(crate) chapter_count: Option<i32>,
+    pub(crate) duration_minutes: Option<i32>,
+}
+
+/// A change to an Edition's Length.
+#[derive(Debug, Default, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LengthChange {
+    /// Pages.
+    #[serde(default)]
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
+    page_count: Patch<PageCount>,
+    /// Chapters.
+    #[serde(default)]
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 10_000)]
+    chapter_count: Patch<ChapterCount>,
+    /// Minutes of audio at 1x speed.
+    #[serde(default)]
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
+    duration_minutes: Patch<DurationMinutes>,
+}
+
+/// Fill the Length of an Edition `user` may see, inside the caller's
+/// transaction; 404 for any other. A shared Edition only takes what it lacks:
+/// a field already set keeps its value, and of two fills at once the first
+/// wins. The User's own manual Edition takes every field named, `null`
+/// clearing it. Not a correction, so `admin_locked` stays.
+pub(crate) async fn fill_length(
+    conn: &mut PgConnection,
+    user: UserId,
+    id: EditionId,
+    change: &LengthChange,
+    now: OffsetDateTime,
+) -> Result<(), ApiError> {
+    let done = sqlx::query!(
+        "UPDATE editions SET
+             page_count = CASE WHEN created_by IS NULL THEN COALESCE(page_count, $3)
+                               WHEN $4 THEN $3 ELSE page_count END,
+             chapter_count = CASE WHEN created_by IS NULL THEN COALESCE(chapter_count, $5)
+                                  WHEN $6 THEN $5 ELSE chapter_count END,
+             duration_minutes = CASE WHEN created_by IS NULL THEN COALESCE(duration_minutes, $7)
+                                     WHEN $8 THEN $7 ELSE duration_minutes END,
+             updated_at = $9
+         WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
+        id.get(),
+        user.get(),
+        change.page_count.as_value().map(|v| v.0),
+        change.page_count.is_given(),
+        change.chapter_count.as_value().map(|v| v.0),
+        change.chapter_count.is_given(),
+        change.duration_minutes.as_value().map(|v| v.0),
+        change.duration_minutes.is_given(),
+        now,
+    )
+    .execute(conn)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(())
+}
+
+/// Fill in an Edition's Length.
+///
+/// On a shared Edition each field is written only while it is unknown: one
+/// already set keeps its value, with no error, and only an Admin changes it
+/// (through the correction). On your own manual Edition the fields overwrite,
+/// and `null` clears one. Absent fields stay.
+#[utoipa::path(
+    post,
+    operation_id = "fill_edition_length",
+    path = "/editions/{id}/length",
+    tag = "editions",
+    params(("id" = Uuid, Path, description = "Edition id")),
+    request_body = LengthChange,
+    responses(
+        (status = 200, description = "The Edition with the Length it now holds", body = Edition),
+        (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A value that is not a whole number within its bound", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn fill(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<EditionId>,
+    Json(input): Json<LengthChange>,
+) -> Result<Json<Edition>, ApiError> {
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
+    fill_length(&mut tx, user.id, id, &input, now).await?;
+    tx.commit().await?;
+    Ok(Json(stored(&state.db, id).await?))
+}
+
 /// Parse an optional field, or answer 422 with `message`.
 fn field<T>(
     raw: Option<&str>,
@@ -404,6 +574,15 @@ pub(crate) struct CreateManualEdition {
     /// 3-letter language code, e.g. `eng`.
     language: Option<String>,
     format: Format,
+    /// The Length in pages, if you know it.
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
+    page_count: Option<PageCount>,
+    /// The Length in chapters.
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 10_000)]
+    chapter_count: Option<ChapterCount>,
+    /// The Length in minutes of audio at 1x speed.
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
+    duration_minutes: Option<DurationMinutes>,
     /// Optional ISBN you know, as ISBN-13 or ISBN-10 (hyphens allowed); stored
     /// as ISBN-13, kept apart from the shared catalogue.
     isbn13: Option<String>,
@@ -423,7 +602,7 @@ pub(crate) struct CreateManualEdition {
     request_body = CreateManualEdition,
     responses(
         (status = 201, description = "The new manual Edition", body = Edition),
-        (status = 422, description = "Invalid title, year, language or ISBN-13, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid title, year, language, ISBN-13 or Length, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create_manual(
@@ -447,8 +626,9 @@ pub(crate) async fn create_manual(
     sqlx::query!(
         "INSERT INTO editions
              (id, title, cover_url, publication_year, language, format,
-              manual_isbn13, source, created_by, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'manual', $8, $9)",
+              manual_isbn13, source, created_by, created_at,
+              page_count, chapter_count, duration_minutes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'manual', $8, $9, $10, $11, $12)",
         id.get(),
         title as Title,
         cover_url as Option<CoverUrl>,
@@ -458,6 +638,9 @@ pub(crate) async fn create_manual(
         isbn13 as Option<Isbn13>,
         user.id.get(),
         now,
+        input.page_count.map(|v| v.0),
+        input.chapter_count.map(|v| v.0),
+        input.duration_minutes.map(|v| v.0),
     )
     .execute(&mut *tx)
     .await?;
@@ -531,6 +714,15 @@ pub(crate) struct CorrectEdition {
     #[schema(value_type = Option<String>)]
     language: Patch<String>,
     format: Option<Format>,
+    #[serde(default)]
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
+    page_count: Patch<PageCount>,
+    #[serde(default)]
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 10_000)]
+    chapter_count: Patch<ChapterCount>,
+    #[serde(default)]
+    #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
+    duration_minutes: Patch<DurationMinutes>,
 }
 
 /// Correct a shared Edition (Admin).
@@ -578,7 +770,10 @@ pub(crate) async fn correct(
                language = CASE WHEN $7 THEN $8 ELSE language END,
                format = COALESCE($9, format),
                admin_locked = true,
-               updated_at = $10
+               updated_at = $10,
+               page_count = CASE WHEN $11 THEN $12 ELSE page_count END,
+               chapter_count = CASE WHEN $13 THEN $14 ELSE chapter_count END,
+               duration_minutes = CASE WHEN $15 THEN $16 ELSE duration_minutes END
            WHERE id = $1 AND created_by IS NULL"#,
         id.get(),
         new_title as Option<Title>,
@@ -590,6 +785,12 @@ pub(crate) async fn correct(
         new_language as Option<Language>,
         input.format as Option<Format>,
         now,
+        input.page_count.is_given(),
+        input.page_count.as_value().map(|v| v.0),
+        input.chapter_count.is_given(),
+        input.chapter_count.as_value().map(|v| v.0),
+        input.duration_minutes.is_given(),
+        input.duration_minutes.as_value().map(|v| v.0),
     )
     .execute(&mut *tx)
     .await?;

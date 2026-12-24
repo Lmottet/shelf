@@ -4,6 +4,7 @@
 use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::macros::datetime;
 
 async fn add_item(u: &Users, bearer: &str, isbn: &str, ownership: &str) -> String {
     let edition = shared_edition_once(&u.pool, isbn).await;
@@ -518,4 +519,152 @@ async fn simultaneous_edits_to_different_fields_both_survive(pool: PgPool) {
         assert_eq!(now["started_on"], "2026-01-01", "{now}");
         assert_eq!(now["finished_on"], "2026-02-01", "{now}");
     }
+}
+
+// ---- Starting a Reading with a position and the Length -------------------------
+
+/// The page count of the Edition behind `item`, as Ann's item shows it.
+async fn page_count_of(u: &Users, item: &str) -> Value {
+    let (status, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
+    assert_eq!(status, 200, "{list}");
+    list.as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == item)
+        .unwrap()["edition"]["page_count"]
+        .clone()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reading_starts_with_a_position_and_the_missing_length(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    // Already the 11th in Paris.
+    u.app.clock.set(datetime!(2026-01-10 23:30 UTC));
+
+    let body = json!({ "position": 50, "length": { "page_count": 200 } });
+    let (status, r) = log(&u, Some(&u.ann), &item, body).await;
+
+    assert_eq!(status, 201, "{r}");
+    assert_eq!(
+        r["progress"],
+        json!({ "unit": "page", "position": 50, "on": "2026-01-11", "percent": 25 })
+    );
+    assert_eq!(page_count_of(&u, &item).await, 200);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_length_someone_else_filled_wins(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let edition = shared_edition_once(&u.pool, BOOK).await;
+    let path = format!("/editions/{edition}/length");
+    let fill = json!({ "page_count": 300 });
+    let (status, _) = api(&u.app, "POST", &path, Some(&u.bob), Some(fill)).await;
+    assert_eq!(status, 200);
+
+    // Past the 200 Ann sends, within the 300 stored: 83% of 300.
+    let body = json!({ "position": 250, "length": { "page_count": 200 } });
+    let (status, r) = log(&u, Some(&u.ann), &item, body).await;
+
+    assert_eq!(status, 201, "{r}");
+    assert_eq!(r["progress"]["percent"], 83);
+    assert_eq!(page_count_of(&u, &item).await, 300);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_length_of_your_own_manual_edition_is_overwritten(pool: PgPool) {
+    let u = users(pool).await;
+    let body = json!({ "title": "Mine", "format": "ebook", "chapter_count": 10 });
+    let (status, edition) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 201, "{edition}");
+    let body = json!({ "edition_id": edition["id"], "ownership": "owned" });
+    let (status, item) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.ann),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{item}");
+    let item = item["id"].as_str().unwrap();
+
+    let body = json!({ "position": 16, "length": { "chapter_count": 20 } });
+    let (status, r) = log(&u, Some(&u.ann), item, body).await;
+
+    assert_eq!(status, 201, "{r}");
+    assert_eq!(r["progress"]["unit"], "chapter");
+    assert_eq!(r["progress"]["percent"], 75);
+}
+
+/// Neither a Reading nor a Length on Ann's `item`.
+async fn assert_nothing_written(u: &Users, item: &str) {
+    let (status, list) = api(&u.app, "GET", &path(item), Some(&u.ann), None).await;
+    assert_eq!((status, list), (200, json!([])));
+    assert_eq!(page_count_of(u, item).await, json!(null));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_refused_position_writes_neither_the_reading_nor_the_length(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    u.app.clock.set(datetime!(2026-01-10 12:00 UTC));
+    let length = json!({ "page_count": 100 });
+    for (body, code) in [
+        (
+            json!({ "position": 101, "length": length }),
+            "progress_out_of_bounds",
+        ),
+        (
+            json!({ "position": -1, "length": length }),
+            "progress_out_of_bounds",
+        ),
+        // Today is before the day this Reading starts.
+        (
+            json!({ "position": 1, "length": length, "started_on": "2026-01-11" }),
+            "entry_date_out_of_range",
+        ),
+        (
+            json!({ "position": 1, "length": length, "finished_on": "2026-01-09" }),
+            "validation",
+        ),
+        (json!({ "length": { "page_count": 0 } }), "validation"),
+    ] {
+        let (status, problem) = log(&u, Some(&u.ann), &item, body.clone()).await;
+        assert_eq!(status, 422, "{body}: {problem}");
+        assert_eq!(problem["code"], code, "{body}: {problem}");
+        assert_nothing_written(&u, &item).await;
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_re_read_starts_with_no_position(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let (status, first) = log(&u, Some(&u.ann), &item, json!({ "position": 12 })).await;
+    assert_eq!(status, 201, "{first}");
+    assert_eq!(first["progress"]["position"], 12);
+    let one = first["id"].as_str().unwrap();
+    let finish = json!({ "finished_on": "2026-02-01" });
+    let (status, _) = edit(&u, Some(&u.ann), &item, one, finish).await;
+    assert_eq!(status, 200);
+
+    let (status, second) = log(&u, Some(&u.ann), &item, json!({})).await;
+
+    assert_eq!(status, 201, "{second}");
+    assert_eq!(second["progress"], json!(null));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_position_and_length_need_login_and_your_own_item(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let body = json!({ "position": 1, "length": { "page_count": 100 } });
+
+    let (status, _) = log(&u, None, &item, body.clone()).await;
+    assert_eq!(status, 401);
+    let (status, _) = log(&u, Some(&u.bob), &item, body).await;
+    assert_eq!(status, 404);
+    assert_nothing_written(&u, &item).await;
 }

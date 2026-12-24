@@ -20,6 +20,8 @@ mod libraries;
 mod logs;
 mod lookup;
 mod prod_copy;
+mod progress;
+mod quotes;
 mod readings;
 mod rule_examples;
 mod series;

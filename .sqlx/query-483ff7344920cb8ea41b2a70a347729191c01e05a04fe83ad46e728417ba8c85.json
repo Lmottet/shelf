@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE progress_entries p SET\n             position = COALESCE($4, p.position),\n             logged_on = $5,\n             updated_at = $6\n         FROM readings r\n         JOIN library_items i ON i.id = r.library_item_id\n         WHERE p.id = $1 AND p.reading_id = $2\n           AND r.id = p.reading_id AND i.user_id = $3\n         RETURNING p.id, p.unit AS \"unit: ProgressUnit\", p.position,\n                      p.logged_on AS \"logged_on: Day\", p.created_at ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "unit: ProgressUnit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "unit"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "position",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "logged_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "logged_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Date",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "483ff7344920cb8ea41b2a70a347729191c01e05a04fe83ad46e728417ba8c85"
+}

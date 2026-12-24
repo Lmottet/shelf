@@ -27,7 +27,7 @@ use crate::{
     extract::Json,
     invitations, items, libraries, lookup, middleware,
     openapi::ApiDoc,
-    readings, series,
+    progress, quotes, readings, series,
     state::AppState,
     tags, users,
 };
@@ -150,6 +150,12 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(items::update, items::remove))
         .routes(routes!(readings::create_reading, readings::list_readings))
         .routes(routes!(readings::update_reading, readings::remove_reading))
+        .routes(routes!(progress::list, progress::create))
+        .routes(routes!(progress::update, progress::remove))
+        .routes(routes!(quotes::list_item_quotes, quotes::add_quote))
+        .routes(routes!(quotes::update_quote, quotes::remove_quote))
+        .routes(routes!(quotes::list_own_quotes))
+        .routes(routes!(quotes::list_library_item_quotes))
         .routes(routes!(tags::list_tags))
         .routes(routes!(items::apply_tag, items::detach_tag))
         .routes(routes!(tags::suggestions::suggest_tag))
@@ -159,6 +165,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(editions::create_manual))
         .routes(routes!(editions::get))
         .routes(routes!(editions::set_authors))
+        .routes(routes!(editions::fill))
         .routes(routes!(series::create, series::search))
         .routes(routes!(series::get, series::rename))
         .routes(routes!(series::set_membership, series::remove_membership))
