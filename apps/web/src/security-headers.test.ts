@@ -29,6 +29,11 @@ describe('the headers every page of the web app is served with', () => {
     expect(securityHeaders('https://api.example.test', html.replaceAll('\n', '\r\n'))).toBe(headers);
   });
 
+  it('finds an inline script however its tags are written', () => {
+    const shouted = `<head><SCRIPT>${script}</SCRIPT ></head>`;
+    expect(securityHeaders('https://api.example.test', shouted)).toBe(headers);
+  });
+
   it('lets the app call its API and nothing else', () => {
     expect(directive('connect-src')).toEqual(["'self'", 'https://api.example.test']);
   });

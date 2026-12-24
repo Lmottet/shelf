@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 export function securityHeaders(apiUrl: string, html: string): string {
   // The browser hashes a script after turning CRLF into LF.
   const inlineScripts = Array.from(
-    html.replaceAll('\r\n', '\n').matchAll(/<script>([\s\S]*?)<\/script>/g),
+    html.replaceAll('\r\n', '\n').matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi),
     ([, script = '']) => `'sha256-${createHash('sha256').update(script).digest('base64')}'`,
   );
 
