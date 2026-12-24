@@ -76,14 +76,7 @@ pub(crate) async fn register_push_token(
     }
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
-    // Locked, so that a logout cannot remove the Session under the insert.
-    let kind = sqlx::query_scalar!(
-        r#"SELECT kind AS "kind: Kind" FROM sessions WHERE id = $1 FOR KEY SHARE"#,
-        user.session_id,
-    )
-    .fetch_optional(&mut *tx)
-    .await?;
-    match kind {
+    match sessions::hold(&mut tx, user.session_id).await? {
         Some(Kind::Mobile) => {}
         Some(Kind::Web) => return Err(ApiError::MobileSessionRequired),
         None => return Err(ApiError::Unauthenticated),
@@ -116,7 +109,7 @@ pub(crate) async fn register_push_token(
 
 /// A phone to push to.
 pub struct Recipient {
-    pub user_id: UserId,
+    user_id: UserId,
     pub token: String,
     /// What the User reads.
     pub(crate) language: Language,

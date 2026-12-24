@@ -8,6 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use sqlx::PgConnection;
 use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -76,6 +77,18 @@ pub async fn create(state: &AppState, user_id: UserId, kind: Kind) -> Result<New
         token,
         expires_at: now + ABSOLUTE,
     })
+}
+
+/// The kind of this Session, which is held until the transaction ends so that
+/// no logout removes it meanwhile. None once it is gone.
+pub(crate) async fn hold(tx: &mut PgConnection, id: Uuid) -> Result<Option<Kind>, ApiError> {
+    let kind = sqlx::query_scalar!(
+        r#"SELECT kind AS "kind: Kind" FROM sessions WHERE id = $1 FOR KEY SHARE"#,
+        id,
+    )
+    .fetch_optional(tx)
+    .await?;
+    Ok(kind)
 }
 
 /// Find the live Session for `token` and slide its idle window.

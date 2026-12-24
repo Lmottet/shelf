@@ -1,5 +1,10 @@
 {
-  "about": "Rules the API enforces and @shelf/shared copies. Both test suites run these: apps/api (rule_examples.rs) and me.test.ts, isbn.test.ts. Change a rule by changing its examples first.",
+  "about": "Rules the API enforces and @shelf/shared copies. Both test suites run these: apps/api (rule_examples.rs) and me.test.ts, isbn.test.ts; the push channels, wording.rs and club.test.ts. Change a rule by changing its examples first.",
+  "pushChannels": {
+    "meetings": "meetings",
+    "answerRequests": "answer-requests",
+    "reminders": "reminders"
+  },
   "displayName": {
     "accepted": [
       {

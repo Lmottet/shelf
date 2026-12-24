@@ -18,6 +18,9 @@ const BATCH: usize = 100;
 /// The most receipts Expo gives in one request.
 const RECEIPT_BATCH: usize = 1000;
 const TIMEOUT: Duration = Duration::from_secs(10);
+/// Shorter than [`TIMEOUT`], so that an Expo that cannot be reached is told
+/// apart from one that is slow to answer.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The waits before the second and the third attempt.
 const BACKOFF: [Duration; 2] = [Duration::from_millis(250), Duration::from_millis(750)];
 
@@ -128,6 +131,7 @@ impl Expo {
         )]
         let http = reqwest::Client::builder()
             .redirect(redirect::Policy::none())
+            .connect_timeout(CONNECT_TIMEOUT)
             .timeout(TIMEOUT)
             .build()
             .expect("static reqwest client configuration");
@@ -211,7 +215,12 @@ impl Expo {
                     }
                 }
                 Err(error) => {
+                    // Past connecting, Expo may have the messages.
+                    let may_have_them = !error.is_connect();
                     tracing::warn!(error = %error.without_url(), "Expo send failed");
+                    if may_have_them {
+                        return unknown(batch.len());
+                    }
                 }
             }
             let Some(wait) = waits.next() else {
@@ -222,20 +231,24 @@ impl Expo {
     }
 }
 
+/// What is said of `sent` messages Expo may or may not have taken.
+fn unknown(sent: usize) -> Vec<Outcome> {
+    (0..sent).map(|_| Outcome::Unknown).collect()
+}
+
 /// The tickets of a successful answer, one per message of the batch. An answer
 /// that cannot be read, or does not have one each, leaves every message
 /// unknown.
 async fn outcomes(res: reqwest::Response, sent: usize) -> Vec<Outcome> {
-    let unknown = || (0..sent).map(|_| Outcome::Unknown).collect();
     let tickets = match res.json::<Tickets>().await {
         Ok(answer) if answer.data.len() == sent => answer.data,
         Ok(_) => {
             tracing::warn!("Expo answered with the wrong number of tickets");
-            return unknown();
+            return unknown(sent);
         }
         Err(error) => {
             tracing::warn!(error = %error.without_url(), "Expo answer unreadable");
-            return unknown();
+            return unknown(sent);
         }
     };
     tickets

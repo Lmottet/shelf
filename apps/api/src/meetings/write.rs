@@ -3,13 +3,12 @@
 //! kept here: `schedule_set_at`, and `changed_at` with what it touched.
 
 use axum::{extract::State, http::StatusCode};
-use sqlx::PgConnection;
 use time::{Duration, OffsetDateTime};
 
 use super::{
-    Meeting, answers,
+    Changed, Meeting, answers,
     input::{Details, MeetingChanges, NewMeeting},
-    meeting_query,
+    lock_open, meeting_query,
     references::References,
 };
 use crate::{
@@ -22,15 +21,6 @@ use crate::{
 
 /// Changes closer than this are told together.
 const ACCUMULATION: Duration = Duration::minutes(5);
-
-/// The last change of a start, a place or a link.
-#[derive(Clone, Copy)]
-struct Changed {
-    at: Option<OffsetDateTime>,
-    start: bool,
-    place: bool,
-    link: bool,
-}
 
 impl Changed {
     /// The record once `old` becomes `new` at `now`.
@@ -49,45 +39,6 @@ impl Changed {
             link: link || (recent && self.link),
         }
     }
-}
-
-/// A Meeting that may still be written to.
-pub(super) struct Open {
-    pub(super) details: Details,
-    schedule_set_at: OffsetDateTime,
-    changed: Changed,
-}
-
-/// Lock the Meeting until the transaction ends. A cancellation is final.
-pub(super) async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiError> {
-    let row = sqlx::query!(
-        "SELECT starts_at, ends_at, place, link, description, cancelled_at, schedule_set_at,
-                changed_at, changed_start, changed_place, changed_link
-         FROM meetings WHERE id = $1 FOR UPDATE",
-        id.get(),
-    )
-    .fetch_optional(db)
-    .await?
-    .ok_or(ApiError::NotFound)?;
-    if row.cancelled_at.is_some() {
-        return Err(ApiError::MeetingCancelled);
-    }
-    Ok(Open {
-        details: Details {
-            starts_at: row.starts_at,
-            ends_at: row.ends_at,
-            place: row.place,
-            link: row.link,
-            description: row.description,
-        },
-        schedule_set_at: row.schedule_set_at,
-        changed: Changed {
-            at: row.changed_at,
-            start: row.changed_start,
-            place: row.changed_place,
-            link: row.changed_link,
-        },
-    })
 }
 
 /// Announce a Meeting.
