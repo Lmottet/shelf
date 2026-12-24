@@ -7,19 +7,27 @@
 mod wording;
 
 use serde::Serialize;
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::{error::ApiError, ids::UserId, push, state::AppState};
+use super::{answers, references};
+use crate::{clock, error::ApiError, ids::UserId, push, state::AppState};
+
+/// How many days before the start, in Paris, those yet to answer are asked.
+const ANSWER_REQUEST_DAYS: [i64; 3] = [7, 3, 1];
+const REMINDER_DAYS: i64 = 1;
+/// The Paris hour of the Answer requests and the Reminder.
+const EVENING: i8 = 20;
+/// An Answer request this close to the announcement says nothing new.
+const AFTER_ANNOUNCEMENT: Duration = Duration::hours(24);
+/// Answer requests and Reminders are planned only for Meetings this close,
+/// which is more than the earliest of them needs.
+const TIMED_WINDOW: Duration = Duration::days(8);
 
 /// Which push of a Meeting a claim is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
-#[allow(
-    dead_code,
-    reason = "the column takes all five; the timed two are planned later"
-)]
 enum Kind {
     Announced,
     Changed,
@@ -36,6 +44,8 @@ struct Scheduled {
     link: Option<String>,
     created_by: UserId,
     created_at: OffsetDateTime,
+    /// When the current start was set.
+    schedule_set_at: OffsetDateTime,
     /// The last change of the start, the place or the link, and which of them
     /// it and those just before it touched.
     changed_at: Option<OffsetDateTime>,
@@ -52,8 +62,33 @@ struct Planned {
     at: OffsetDateTime,
 }
 
-/// Every push the Meeting plans, sent or not.
-fn plan(meeting: &Scheduled) -> Vec<Planned> {
+/// 20:00 in Paris, `days` before the Paris date of the start.
+fn evening_before(meeting: &Scheduled, days: i64) -> Option<OffsetDateTime> {
+    let date = clock::in_paris(meeting.starts_at).date();
+    clock::paris_at(date.checked_sub(Duration::days(days))?, EVENING)
+}
+
+/// The Answer requests and the Reminder of the current start. One whose time had
+/// passed when the start was set is not planned.
+fn timed(meeting: &Scheduled) -> impl Iterator<Item = Planned> {
+    let at = |kind, days| {
+        Some(Planned {
+            kind,
+            at: evening_before(meeting, days)?,
+        })
+    };
+    let requests = ANSWER_REQUEST_DAYS
+        .into_iter()
+        .filter_map(move |days| at(Kind::AnswerRequest, days))
+        // A reschedule keeps the announcement's instant.
+        .filter(|p| p.at - meeting.created_at >= AFTER_ANNOUNCEMENT);
+    requests
+        .chain(at(Kind::Reminder, REMINDER_DAYS))
+        .filter(|p| p.at > meeting.schedule_set_at)
+}
+
+/// Every push the Meeting plans at `now`, sent or not.
+fn plan(meeting: &Scheduled, now: OffsetDateTime) -> Vec<Planned> {
     let mut planned = vec![Planned {
         kind: Kind::Announced,
         at: meeting.created_at,
@@ -67,6 +102,9 @@ fn plan(meeting: &Scheduled) -> Vec<Planned> {
             .into_iter()
             .filter_map(|(kind, at)| Some(Planned { kind, at: at? })),
     );
+    if meeting.starts_at - now <= TIMED_WINDOW {
+        planned.extend(timed(meeting));
+    }
     // A cancelled Meeting says nothing but that it is cancelled.
     if meeting.cancelled_at.is_some() {
         planned.retain(|p| p.kind == Kind::Cancelled);
@@ -96,7 +134,8 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     };
     let mut next: Option<OffsetDateTime> = None;
     for meeting in &meetings {
-        for push in plan(meeting) {
+        let planned = plan(meeting, now);
+        for &push in &planned {
             let done = claimed
                 .iter()
                 .any(|c| c.0 == meeting.id && c.1 == push.kind && c.2 == push.at);
@@ -105,7 +144,19 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
             }
             if push.at > now {
                 next = Some(next.map_or(push.at, |next| next.min(push.at)));
-            } else if let Err(error) = deliver(state, meeting, push).await {
+                continue;
+            }
+            // Of several of a kind due at once, after an outage say, only the
+            // latest is sent: the others are claimed, and that is all.
+            let superseded = planned
+                .iter()
+                .any(|p| p.kind == push.kind && p.at > push.at && p.at <= now);
+            let done = if superseded {
+                claim(state, meeting.id, push).await.map(|_| ())
+            } else {
+                deliver(state, meeting, push).await
+            };
+            if let Err(error) = done {
                 tracing::error!(%error, meeting_id = %meeting.id, kind = ?push.kind, "push failed");
             }
         }
@@ -119,8 +170,8 @@ async fn read(
     now: OffsetDateTime,
 ) -> Result<(Vec<Scheduled>, Vec<(Uuid, Kind, OffsetDateTime)>), ApiError> {
     let meetings = sqlx::query!(
-        "SELECT id, starts_at, place, link, created_by, created_at, changed_at, changed_start,
-                changed_place, changed_link, cancelled_at
+        "SELECT id, starts_at, place, link, created_by, created_at, schedule_set_at, changed_at,
+                changed_start, changed_place, changed_link, cancelled_at
          FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
         now,
     )
@@ -135,6 +186,7 @@ async fn read(
             link: m.link,
             created_by: m.created_by.into(),
             created_at: m.created_at,
+            schedule_set_at: m.schedule_set_at,
             changed_at: m.changed_at,
             changed_start: m.changed_start,
             changed_place: m.changed_place,
@@ -165,7 +217,8 @@ async fn deliver(state: &AppState, meeting: &Scheduled, push: Planned) -> Result
     }
     let sent = async {
         let users = recipients_of(state, meeting, push.kind).await?;
-        let message = wording::message(meeting, push.kind);
+        let subject = references::first_name(&state.db, meeting.id).await?;
+        let message = wording::message(meeting, push.kind, subject.as_deref());
         push::send(state, &users, &message).await
     }
     .await;
@@ -217,9 +270,10 @@ async fn recipients_of(
         // The Admin who announced it knows.
         Kind::Announced => Some(meeting.created_by.get()),
         Kind::Changed | Kind::Cancelled => None,
-        // They depend on the Answers: no one until they are chosen by them,
-        // so planning these alone pushes the whole club nothing.
-        Kind::AnswerRequest | Kind::Reminder => return Ok(Vec::new()),
+        Kind::AnswerRequest => return answers::users_answering(&state.db, meeting.id, None).await,
+        Kind::Reminder => {
+            return answers::users_answering(&state.db, meeting.id, Some(true)).await;
+        }
     };
     let users = sqlx::query_scalar!("SELECT id FROM users WHERE id IS DISTINCT FROM $1", skipped,)
         .fetch_all(&state.db)

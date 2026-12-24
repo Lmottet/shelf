@@ -17,10 +17,10 @@ use wiremock::{
 use super::{create, path};
 use crate::support::*;
 
-const SEND: &str = "/expo/--/api/v2/push/send";
+pub(super) const SEND: &str = "/expo/--/api/v2/push/send";
 
 /// Expo accepting every message: one `ok` ticket each.
-struct Accepting;
+pub(super) struct Accepting;
 
 impl Respond for Accepting {
     fn respond(&self, request: &Request) -> ResponseTemplate {
@@ -32,7 +32,7 @@ impl Respond for Accepting {
     }
 }
 
-async fn expo(mock: &MockServer, answer: impl Respond + 'static) {
+pub(super) async fn expo(mock: &MockServer, answer: impl Respond + 'static) {
     Mock::given(method("POST"))
         .and(at(SEND))
         .respond_with(answer)
@@ -41,7 +41,7 @@ async fn expo(mock: &MockServer, answer: impl Respond + 'static) {
 }
 
 /// The requests Expo got so far, each as its list of messages.
-async fn requests(mock: &MockServer) -> Vec<Vec<Value>> {
+pub(super) async fn requests(mock: &MockServer) -> Vec<Vec<Value>> {
     mock.received_requests()
         .await
         .unwrap()
@@ -52,17 +52,17 @@ async fn requests(mock: &MockServer) -> Vec<Vec<Value>> {
 }
 
 /// Every message of every request, in the order of the phones.
-async fn messages(mock: &MockServer) -> Vec<Value> {
+pub(super) async fn messages(mock: &MockServer) -> Vec<Value> {
     let mut all: Vec<Value> = requests(mock).await.into_iter().flatten().collect();
     all.sort_by_key(|m| m["to"].as_str().unwrap().to_owned());
     all
 }
 
-fn phone(name: &str) -> String {
+pub(super) fn phone(name: &str) -> String {
     format!("ExponentPushToken[{name}]")
 }
 
-async fn register(app: &TestApp, bearer: &str, name: &str) {
+pub(super) async fn register(app: &TestApp, bearer: &str, name: &str) {
     let body = json!({ "token": phone(name) });
     let res = api_raw(app, "PUT", "/me/push-token", Some(bearer), Some(body)).await;
     assert_eq!(res.status(), 204);
@@ -86,7 +86,7 @@ async fn cast(pool: PgPool) -> Users {
 
 /// The usual cast with a phone each, Bob reading English, and an Expo that
 /// accepts everything unless the test mounts something first.
-async fn club(pool: PgPool) -> Users {
+pub(super) async fn club(pool: PgPool) -> Users {
     let u = cast(pool).await;
     register(&u.app, &u.admin, "admin").await;
     register(&u.app, &u.ann, "ann").await;
@@ -101,12 +101,12 @@ fn rfc3339(at: OffsetDateTime) -> String {
     at.format(&Rfc3339).unwrap()
 }
 
-fn parsed(value: &Value) -> OffsetDateTime {
+pub(super) fn parsed(value: &Value) -> OffsetDateTime {
     OffsetDateTime::parse(value.as_str().unwrap(), &Rfc3339).unwrap()
 }
 
 /// The wire keeps microseconds; so does what `run_due` returns.
-const NOW: OffsetDateTime = datetime!(2030-03-01 12:00 UTC);
+pub(super) const NOW: OffsetDateTime = datetime!(2030-03-01 12:00 UTC);
 
 /// A Meeting announced at [`NOW`], on Thursday 14 March at 19:00 Paris.
 async fn announced(u: &Users) -> Value {
@@ -118,7 +118,7 @@ async fn announced(u: &Users) -> Value {
     .await
 }
 
-async fn claims(u: &Users) -> i64 {
+pub(super) async fn claims(u: &Users) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM meeting_push_claims")
         .fetch_one(&u.pool)
         .await
@@ -203,7 +203,8 @@ async fn an_announcement_the_server_slept_through_goes_out_until_the_start(pool:
     let started = create(&u, json!({ "starts_at": "2030-03-02T18:00:00Z" })).await;
     let ahead = create(&u, json!({ "starts_at": "2030-03-14T18:00:00Z" })).await;
 
-    u.app.clock.set(datetime!(2030-03-10 08:00 UTC));
+    // Before any Answer request is due.
+    u.app.clock.set(datetime!(2030-03-07 08:00 UTC));
     timer::run_due(&u.app.state).await;
 
     let sent = messages(&u.app.mock).await;
@@ -434,12 +435,12 @@ async fn the_running_timer_sends_when_a_write_wakes_it(pool: PgPool) {
     task.abort();
 }
 
-async fn edit(u: &Users, meeting: &Value, body: Value) {
+pub(super) async fn edit(u: &Users, meeting: &Value, body: Value) {
     let (status, _) = api(&u.app, "PATCH", &path(meeting), Some(&u.admin), Some(body)).await;
     assert_eq!(status, 200);
 }
 
-async fn cancel(u: &Users, meeting: &Value) {
+pub(super) async fn cancel(u: &Users, meeting: &Value) {
     let url = format!("{}/cancel", path(meeting));
     let (status, _) = api(&u.app, "POST", &url, Some(&u.admin), None).await;
     assert_eq!(status, 200);
@@ -447,7 +448,7 @@ async fn cancel(u: &Users, meeting: &Value) {
 
 /// What a run sends, shortly after `at`: `Clock` moves on from where it is set,
 /// so what was written at `at` is stamped a little after it.
-async fn run_at(u: &Users, at: OffsetDateTime) -> Vec<Value> {
+pub(super) async fn run_at(u: &Users, at: OffsetDateTime) -> Vec<Value> {
     let before = requests(&u.app.mock).await.len();
     u.app.clock.set(at + time::Duration::seconds(30));
     timer::run_due(&u.app.state).await;
@@ -656,4 +657,83 @@ async fn a_change_or_a_cancellation_after_the_start_is_dropped(pool: PgPool) {
 
     assert_eq!(run_at(&u, after).await, Vec::<Value>::new());
     assert_eq!(claims(&u).await, 1, "only the announcement's");
+}
+
+/// Create a shared Series and a Meeting that discusses it, then `more`.
+async fn discussing(u: &Users, name: &str, more: Value) -> Value {
+    let body = json!({ "name": name });
+    let (status, series) = api(&u.app, "POST", "/series", Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 201, "{series}");
+    let mut body = json!({
+        "starts_at": "2030-03-14T18:00:00Z",
+        "references": [{ "kind": "series", "id": series["id"] }],
+    });
+    body.as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    u.app.clock.set(NOW);
+    create(u, body).await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_push_names_the_first_book_discussed(pool: PgPool) {
+    let u = club(pool).await;
+    expo(&u.app.mock, Accepting).await;
+    let book = shared_edition(&u.app.db, "9780000000001", "Germinal").await;
+    let meeting = discussing(&u, "Les Rougon-Macquart", json!({ "place": "Chez Léa" })).await;
+
+    let announced = run_at(&u, NOW).await;
+    assert_eq!(
+        announced[0]["body"],
+        "Jeudi 14 mars à 19:00 · Les Rougon-Macquart · Chez Léa"
+    );
+
+    u.app.clock.set(minutes(10));
+    let body = json!({ "references": [{ "kind": "edition", "id": book }], "place": "Au café" });
+    edit(&u, &meeting, body).await;
+    assert_eq!(
+        run_at(&u, minutes(10)).await[1]["body"],
+        "Jeudi 14 mars à 19:00 · Germinal · Nouveau lieu : Au café"
+    );
+
+    u.app.clock.set(minutes(20));
+    cancel(&u, &meeting).await;
+    assert_eq!(
+        run_at(&u, minutes(20)).await[2]["body"],
+        "Thursday 14 March at 19:00 · Germinal · Au café"
+    );
+}
+
+/// Every text at its longest once in JSON, where a control character takes six
+/// bytes and a backslash two.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_longest_message_fits_what_expo_takes(pool: PgPool) {
+    let u = club(pool).await;
+    expo(&u.app.mock, Accepting).await;
+    let longest_token = format!(
+        "admin{}",
+        "x".repeat(255 - "ExponentPushToken[admin]".len())
+    );
+    register(&u.app, &u.admin, &longest_token).await;
+    let name = "\u{1}".repeat(500);
+    let meeting = discussing(&u, &name, json!({})).await;
+    run_at(&u, NOW).await;
+
+    for (minute, fill) in [(10, "\\"), (20, "a")] {
+        u.app.clock.set(minutes(minute));
+        let link = format!("https://meet.example/{}", fill.repeat(2_000 - 21));
+        let body = json!({
+            "starts_at": format!("2030-09-25T18:{minute}:00Z"),
+            "place": format!("{}{minute}", "\u{1}".repeat(198)),
+            "link": link,
+        });
+        edit(&u, &meeting, body).await;
+        let sent = run_at(&u, minutes(minute)).await;
+        assert_eq!(sent.len(), 3);
+        for message in &sent {
+            let bytes = serde_json::to_vec(message).unwrap().len();
+            assert!(bytes <= 4096, "{bytes} bytes");
+        }
+        assert!(sent[0]["body"].as_str().unwrap().contains("…"));
+    }
 }

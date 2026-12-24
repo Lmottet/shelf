@@ -5,6 +5,7 @@ mod answers;
 mod pushes;
 mod reads;
 mod references;
+mod timed;
 mod writes;
 
 use crate::support::*;

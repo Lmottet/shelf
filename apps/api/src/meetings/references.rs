@@ -164,3 +164,20 @@ pub(super) async fn of_meetings(
     }
     Ok(cards)
 }
+
+/// The title or name of the first Reference of `meeting`, for its pushes.
+pub(super) async fn first_name(db: &PgPool, meeting: Uuid) -> Result<Option<String>, ApiError> {
+    let name = sqlx::query_scalar!(
+        r#"SELECT COALESCE(e.title, s.name) AS "name!"
+           FROM meeting_references r
+           LEFT JOIN editions e ON e.id = r.edition_id
+           LEFT JOIN series s ON s.id = r.series_id
+           WHERE r.meeting_id = $1
+           ORDER BY r.position
+           LIMIT 1"#,
+        meeting,
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(name)
+}

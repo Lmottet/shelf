@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, starts_at, place, link, created_by, created_at, changed_at, changed_start,\n                changed_place, changed_link, cancelled_at\n         FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
+  "query": "SELECT id, starts_at, place, link, created_by, created_at, schedule_set_at, changed_at,\n                changed_start, changed_place, changed_link, cancelled_at\n         FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
   "describe": {
     "columns": [
       {
@@ -71,6 +71,17 @@
       },
       {
         "ordinal": 6,
+        "name": "schedule_set_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "schedule_set_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "changed_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "changed_start",
         "type_info": "Bool",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "changed_place",
         "type_info": "Bool",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "changed_link",
         "type_info": "Bool",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "cancelled_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -137,6 +148,7 @@
       true,
       false,
       false,
+      false,
       true,
       false,
       false,
@@ -144,5 +156,5 @@
       true
     ]
   },
-  "hash": "57c2379310dabaf59e490bb1e658d831bf9aeab63dbafb7b1beb5b62218e0f44"
+  "hash": "6b90cb12472ac505212a17bc0c16f371a9b84b4bc8c467351ffb32f0aa393283"
 }

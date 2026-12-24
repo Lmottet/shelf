@@ -22,6 +22,20 @@ pub(crate) fn in_paris(at: OffsetDateTime) -> OffsetDateTime {
         .unwrap_or(at)
 }
 
+/// The instant Paris reads `date` at `hour`:00, in UTC. A time the clocks skip
+/// or repeat is resolved as jiff's "compatible" does. `None` past the ends of
+/// the calendar.
+pub(crate) fn paris_at(date: Date, hour: i8) -> Option<OffsetDateTime> {
+    let date = jiff::civil::Date::new(
+        i16::try_from(date.year()).ok()?,
+        i8::try_from(u8::from(date.month())).ok()?,
+        i8::try_from(date.day()).ok()?,
+    )
+    .ok()?;
+    let at = PARIS.to_timestamp(date.at(hour, 0, 0, 0)).ok()?;
+    OffsetDateTime::from_unix_timestamp(at.as_second()).ok()
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Clock {
     /// Shift applied to the system time; zero in production.

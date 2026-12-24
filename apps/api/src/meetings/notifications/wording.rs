@@ -1,6 +1,8 @@
 //! What a push says, in French and in English, with `GLOSSARY.md`'s terms.
 //! Times are Europe/Paris, the club's, whatever the phone's zone.
 
+use std::borrow::Cow;
+
 use serde_json::json;
 use time::{Month, OffsetDateTime};
 
@@ -37,7 +39,7 @@ const FR: Words = Words {
     changed: "Rencontre modifiée",
     cancelled: "Rencontre annulée",
     answer_request: "Serez-vous à la rencontre ?",
-    reminder: "Rencontre demain",
+    reminder: "Rappel de rencontre",
     new_start: "Nouvelle date : ",
     new_place: "Nouveau lieu : ",
     place_removed: "Lieu retiré",
@@ -70,7 +72,7 @@ const EN: Words = Words {
     changed: "Meeting changed",
     cancelled: "Meeting cancelled",
     answer_request: "Are you going to the Meeting?",
-    reminder: "Meeting tomorrow",
+    reminder: "Meeting reminder",
     new_start: "New date: ",
     new_place: "New place: ",
     place_removed: "Place removed",
@@ -135,9 +137,45 @@ fn when(at: OffsetDateTime, words: &Words) -> String {
     )
 }
 
-/// The longest link a push gives: with the rest of a message it stays within
-/// the 4096 bytes Expo takes. Any ASCII link fits.
+// A message stays within the 4096 bytes Expo takes, counted as JSON writes it:
+// these two, a place of 200 characters at six bytes each, and some 500 bytes for
+// the rest.
+
+/// The longest link a push gives. Any ASCII link without a backslash or a quote
+/// fits.
 const MAX_LINK_BYTES: usize = 2_000;
+
+/// The longest title or name a push gives; a longer one is cut short.
+const MAX_SUBJECT_BYTES: usize = 300;
+
+/// The bytes `text` takes inside a JSON string.
+fn json_bytes(text: &str) -> usize {
+    text.chars()
+        .map(|c| match c {
+            '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
+            c if c < ' ' => 6,
+            c => c.len_utf8(),
+        })
+        .sum()
+}
+
+/// `subject`, ending in "…" if it has to be cut.
+fn shortened(subject: &str) -> Cow<'_, str> {
+    if json_bytes(subject) <= MAX_SUBJECT_BYTES {
+        return subject.into();
+    }
+    let mut room = MAX_SUBJECT_BYTES - '…'.len_utf8();
+    let mut cut = String::new();
+    for c in subject.chars() {
+        let Some(left) = room.checked_sub(json_bytes(c.encode_utf8(&mut [0; 4]))) else {
+            break;
+        };
+        room = left;
+        cut.push(c);
+    }
+    cut.push('…');
+    cut.into()
+}
 
 /// The start, the first book discussed and the place, those there are.
 fn body(
@@ -167,7 +205,7 @@ fn changed_body(meeting: &Scheduled, subject: Option<&str>, words: &Words) -> St
         (place, false) => place.clone(),
     };
     let link = meeting.changed_link.then(|| match &meeting.link {
-        Some(link) if link.len() <= MAX_LINK_BYTES => format!("{}{link}", words.new_link),
+        Some(link) if json_bytes(link) <= MAX_LINK_BYTES => format!("{}{link}", words.new_link),
         Some(_) => words.link_changed.to_owned(),
         None => words.link_removed.to_owned(),
     });
@@ -200,9 +238,9 @@ fn channel(kind: Kind) -> &'static str {
 }
 
 /// The push of `kind` for `meeting`; tapping it opens the Meeting.
-pub(super) fn message(meeting: &Scheduled, kind: Kind) -> push::Message {
-    // The first Reference's title or Series name, once a Meeting has them.
-    let subject: Option<&str> = None;
+pub(super) fn message(meeting: &Scheduled, kind: Kind, subject: Option<&str>) -> push::Message {
+    let subject = subject.map(shortened);
+    let subject = subject.as_deref();
     let text = |language| {
         let words = words(language);
         let body = match kind {
@@ -292,6 +330,18 @@ mod tests {
     #[test]
     fn the_last_instant_a_meeting_can_have_is_still_written() {
         assert!(when(datetime!(9999-12-31 23:59 UTC), &FR).contains("décembre"));
+    }
+
+    #[test]
+    fn a_long_subject_is_cut_to_what_json_may_take() {
+        assert_eq!(shortened("Dune"), "Dune");
+        for c in ['a', 'é', '"', '\\', '\n', '\u{1}'] {
+            let cut = shortened(&c.to_string().repeat(500)).into_owned();
+            assert!(cut.ends_with('…'));
+            let written = serde_json::to_string(&cut).unwrap().len() - 2;
+            assert_eq!(written, json_bytes(&cut));
+            assert!((MAX_SUBJECT_BYTES - 5..=MAX_SUBJECT_BYTES).contains(&written));
+        }
     }
 
     #[test]

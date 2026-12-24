@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -200,6 +200,25 @@ async fn write(
         }
     };
     Ok(())
+}
+
+/// The Users whose Answer to `meeting` is `going`; with `None`, those who have
+/// not answered.
+pub(super) async fn users_answering(
+    db: &PgPool,
+    meeting: Uuid,
+    going: Option<bool>,
+) -> Result<Vec<UserId>, ApiError> {
+    let users = sqlx::query_scalar!(
+        "SELECT u.id FROM users u
+         LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1
+         WHERE a.going IS NOT DISTINCT FROM $2",
+        meeting,
+        going,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(users.into_iter().map(Into::into).collect())
 }
 
 /// Say whether you are going to a Meeting.
