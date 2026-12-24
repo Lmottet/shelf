@@ -70,4 +70,6 @@ id! {
     pub(crate) ProgressEntryId,
     /// A Tag.
     pub(crate) TagId,
+    /// A Guild.
+    pub(crate) GuildId,
 }

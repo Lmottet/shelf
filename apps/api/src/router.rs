@@ -22,7 +22,7 @@ use crate::{
     access::{self, Policies, Policy, Routes},
     auth,
     auth::Public,
-    authors, blog, editions,
+    authors, blog, discord, editions,
     error::ApiError,
     extract::Json,
     invitations, items, libraries, lookup, meetings, middleware,
@@ -131,7 +131,9 @@ fn cors(state: &AppState) -> CorsLayer {
 
 /// Every route, with the policy it is served under.
 pub(crate) fn routes() -> Routes {
-    let anyone = OpenApiRouter::new().routes(routes!(healthz));
+    let anyone = OpenApiRouter::new()
+        .routes(routes!(healthz))
+        .routes(routes!(discord::health::bot_health));
 
     let app_sign_in = OpenApiRouter::new().routes(routes!(auth::routes::google_mobile));
 
@@ -195,7 +197,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(blog::images::confirm))
         .routes(routes!(blog::lifecycle::publish))
         .routes(routes!(blog::lifecycle::unpublish))
-        .routes(routes!(blog::references::set))
+        .routes(routes!(blog::admin::set_references))
         .routes(routes!(meetings::write::create))
         .routes(routes!(meetings::write::update, meetings::write::delete))
         .routes(routes!(meetings::write::cancel))
@@ -205,6 +207,9 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))
+        .routes(routes!(discord::guilds::list))
+        .routes(routes!(discord::guilds::update, discord::guilds::delete))
+        .routes(routes!(discord::channels::list))
         .routes(routes!(users::list))
         .routes(routes!(users::remove))
         .routes(routes!(tags::create_tag))

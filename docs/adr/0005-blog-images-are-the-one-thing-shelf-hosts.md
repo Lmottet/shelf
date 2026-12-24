@@ -16,4 +16,4 @@ status: accepted
 - **Embedding the Canva design as an iframe.** Rejected: heavy, needs a looser CSP, and bad for SEO.
 - **Uploads through the API, or images in Postgres.** Rejected: pushes bytes through Render's free instance, and Neon Free has 0.5 GB of storage.
 
-**Consequences**: The stack gains a second Cloudflare product, a bucket, credentials, and a CORS rule for the web origin. Backups do not cover R2. Losing the bucket loses blog images, which an Admin can upload again. The `img.` domain waits on the domain decision.
+**Consequences**: The stack gains a second Cloudflare product, a bucket, credentials, and a CORS rule for the web origin. Backups do not cover R2. Losing the bucket loses blog images, which an Admin can upload again. The `img.` domain waits on the domain decision. Deleting a Post can leave behind an upload that was still in flight, since its signed URL stays valid for 10 minutes, and nothing removes that object. This is accepted: it takes an Admin deleting a Post while uploading to it, and costs at most 5 MiB an upload.

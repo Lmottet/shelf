@@ -150,8 +150,9 @@ async fn timing_auth_endpoints_are_rate_limited_per_ip(pool: PgPool) {
 }
 
 /// The routes anyone may call. Everything else must refuse a stranger.
-const OPEN: [(&str, &str); 4] = [
+const OPEN: [(&str, &str); 5] = [
     ("GET", "/healthz"),
+    ("GET", "/healthz/bot"),
     ("POST", "/auth/google/mobile"),
     ("GET", "/blog/posts"),
     ("GET", "/blog/posts/{slug}"),
@@ -224,7 +225,7 @@ fn the_contract_lists_the_failures_any_route_can_answer() {
         let at = format!("{method} {path}");
         assert!(op["responses"]["500"].is_object(), "{at}: 500");
         let limited = op["responses"]["429"].is_object();
-        assert_eq!(limited, path != "/healthz", "{at}: 429");
+        assert_eq!(limited, !path.starts_with("/healthz"), "{at}: 429");
         let has_input = op["requestBody"].is_object() || op["parameters"].is_array();
         assert_eq!(op["responses"]["400"].is_object(), has_input, "{at}: 400");
     }

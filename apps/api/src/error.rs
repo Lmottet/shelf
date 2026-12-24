@@ -47,6 +47,10 @@ pub enum ProblemCode {
     AlreadyDecided,
     /// An Edition still lists the Author.
     AuthorListed,
+    /// The bot is still in the Guild.
+    GuildJoined,
+    /// The Discord bot has been disconnected for several minutes.
+    BotDisconnected,
     /// The User wrote Blog Posts, which keep their byline.
     UserHasBlogPosts,
     /// A finished or abandoned Reading takes no new Progress entry.
@@ -130,6 +134,10 @@ pub enum ApiError {
     MeetingStarted,
     #[error("an Edition still lists the Author")]
     AuthorListed,
+    #[error("the bot is still in the Guild")]
+    GuildJoined,
+    #[error("the Discord bot is disconnected")]
+    BotDisconnected,
     #[error("the User wrote Blog Posts")]
     UserHasBlogPosts,
     /// A 422 that clients tell apart from a field that does not fit. The
@@ -176,10 +184,19 @@ pub(crate) fn taken(
     constraint: &'static str,
     detail: &'static str,
 ) -> impl Fn(sqlx::Error) -> ApiError {
+    move |e| on_constraint(constraint, ApiError::Conflict(detail.to_string()))(e)
+}
+
+/// For `.map_err` on a statement that can break `constraint`: `refusal`, and
+/// any other failure as usual.
+pub(crate) fn on_constraint(
+    constraint: &'static str,
+    refusal: ApiError,
+) -> impl FnOnce(sqlx::Error) -> ApiError {
     move |e| {
         let broken = e.as_database_error().and_then(|d| d.constraint());
         if broken == Some(constraint) {
-            ApiError::Conflict(detail.to_string())
+            refusal
         } else {
             e.into()
         }
@@ -262,6 +279,16 @@ fn conflict(code: ProblemCode, detail: &str) -> Response {
     problem_response(StatusCode::CONFLICT, code, "Conflict", detail)
 }
 
+fn unavailable(code: ProblemCode, detail: &str) -> Response {
+    let status = StatusCode::SERVICE_UNAVAILABLE;
+    problem_response(status, code, "Service Unavailable", detail)
+}
+
+fn retry_after(mut res: Response, secs: impl Into<HeaderValue>) -> Response {
+    res.headers_mut().insert(header::RETRY_AFTER, secs.into());
+    res
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match &self {
@@ -309,16 +336,23 @@ impl IntoResponse for ApiError {
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",
             ),
+            ApiError::GuildJoined => {
+                conflict(ProblemCode::GuildJoined, "The bot is still in this Guild.")
+            }
+            // Not logged: a monitor asks every few minutes, and the gateway
+            // already logs why the connection dropped.
+            ApiError::BotDisconnected => unavailable(
+                ProblemCode::BotDisconnected,
+                "The Discord bot is disconnected.",
+            ),
             ApiError::UserHasBlogPosts => {
                 conflict(ProblemCode::UserHasBlogPosts, "This User wrote Blog Posts.")
             }
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
             }
-            ApiError::StorageUnavailable => problem_response(
-                StatusCode::SERVICE_UNAVAILABLE,
+            ApiError::StorageUnavailable => unavailable(
                 ProblemCode::ImageStorageUnavailable,
-                "Service Unavailable",
                 "Image storage is not configured.",
             ),
             ApiError::StorageFailed(_) => {
@@ -330,25 +364,17 @@ impl IntoResponse for ApiError {
                     "Image storage failed.",
                 )
             }
-            ApiError::RateLimited { retry_after_secs } => {
-                let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);
-                res.headers_mut()
-                    .insert(header::RETRY_AFTER, HeaderValue::from(*retry_after_secs));
-                res
-            }
+            ApiError::RateLimited { retry_after_secs } => retry_after(
+                problem_for_status(StatusCode::TOO_MANY_REQUESTS),
+                *retry_after_secs,
+            ),
             ApiError::Unavailable => {
                 tracing::error!(error = %self, "database pool exhausted or unreachable");
-                let mut res = problem_response(
-                    StatusCode::SERVICE_UNAVAILABLE,
+                let res = unavailable(
                     ProblemCode::Unavailable,
-                    "Service Unavailable",
                     "The service is temporarily unavailable.",
                 );
-                res.headers_mut().insert(
-                    header::RETRY_AFTER,
-                    HeaderValue::from(POOL_RETRY_AFTER_SECS),
-                );
-                res
+                retry_after(res, POOL_RETRY_AFTER_SECS)
             }
             ApiError::Upstream(_) => {
                 tracing::error!(error = %self, "upstream failure");

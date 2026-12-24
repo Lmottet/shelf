@@ -27,6 +27,8 @@ export const ProblemCode = {
   conflict: 'conflict',
   already_decided: 'already_decided',
   author_listed: 'author_listed',
+  guild_joined: 'guild_joined',
+  bot_disconnected: 'bot_disconnected',
   user_has_blog_posts: 'user_has_blog_posts',
   reading_closed: 'reading_closed',
   progress_out_of_bounds: 'progress_out_of_bounds',

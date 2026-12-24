@@ -53,7 +53,7 @@ impl Clock {
 
     /// The calendar date in Europe/Paris at this instant: the day the Streak
     /// and every "today" a User sees are counted in.
-    pub fn today_in_paris(&self) -> Date {
+    pub(crate) fn today_in_paris(&self) -> Date {
         in_paris(self.now()).date()
     }
 

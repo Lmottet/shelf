@@ -301,3 +301,19 @@ async fn cookies_are_secure_only_when_the_api_is_served_over_https(pool: PgPool)
         }
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn starting_a_sign_in_forgets_expired_login_attempts(pool: PgPool) {
+    let (app, _google) = setup(pool.clone()).await;
+    start(&app, None).await;
+    app.clock.advance(time::Duration::minutes(5));
+    start(&app, None).await;
+    app.clock.advance(time::Duration::minutes(6));
+    start(&app, None).await;
+
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM login_attempts")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 2, "the first expired, the second is still live");
+}

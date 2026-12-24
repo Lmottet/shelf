@@ -63,6 +63,9 @@ pub struct Config {
     pub google_books_base_url: Url,
     pub google_jwks_url: Url,
     pub google_token_url: Url,
+    /// Without it there is no Discord bot.
+    pub discord_bot_token: Option<SecretString>,
+    pub discord_api_base_url: Url,
     /// Overall budget for one ISBN lookup.
     pub isbn_lookup_deadline: Duration,
     /// Timeout for each outbound provider call.
@@ -109,6 +112,8 @@ impl fmt::Debug for Config {
             )
             .field("google_jwks_url", &self.google_jwks_url.as_str())
             .field("google_token_url", &self.google_token_url.as_str())
+            .field("discord_bot_token", &self.discord_bot_token)
+            .field("discord_api_base_url", &self.discord_api_base_url.as_str())
             .field("isbn_lookup_deadline", &self.isbn_lookup_deadline)
             .field("provider_timeout", &self.provider_timeout)
             .field("provider_min_interval", &self.provider_min_interval)
@@ -197,11 +202,12 @@ impl Reader<'_> {
         let admin_emails: Vec<Email> = parsed.iter().flatten().cloned().collect();
         if !admin_raw.is_empty() {
             if parsed.iter().any(Option::is_none) {
-                self.problems
-                    .push("ADMIN_EMAILS must be a comma-separated list of email addresses".into());
+                self.problems.push(format!(
+                    "{name} must be a comma-separated list of email addresses"
+                ));
             } else if admin_emails.len() > 2 {
                 self.problems
-                    .push("ADMIN_EMAILS may list at most two addresses".into());
+                    .push(format!("{name} may list at most two addresses"));
             }
         }
         admin_emails
@@ -274,6 +280,10 @@ impl Config {
     }
 
     /// Build from any variable source (tests pass a map instead of the real env).
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one flat read of every variable, then the struct"
+    )]
     pub fn from_lookup(lookup: &dyn Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let mut r = Reader {
             lookup,
@@ -318,6 +328,9 @@ impl Config {
             Some("https://oauth2.googleapis.com/token"),
             &["http", "https"],
         );
+
+        let discord_bot_token = r.raw("DISCORD_BOT_TOKEN").map(SecretString::from);
+        let discord_api_base_url = r.base_url("DISCORD_API_BASE_URL", Some("https://discord.com"));
 
         let isbn_lookup_deadline = r.millis("ISBN_LOOKUP_DEADLINE_MS", 8000);
         let provider_timeout = r.millis("PROVIDER_TIMEOUT_MS", 4000);
@@ -364,6 +377,8 @@ impl Config {
             google_books_base_url,
             google_jwks_url,
             google_token_url,
+            discord_bot_token,
+            discord_api_base_url,
             isbn_lookup_deadline,
             provider_timeout,
             provider_min_interval,
@@ -418,6 +433,8 @@ mod tests {
         assert_eq!(admins, ["a@example.com", "b@example.com"]);
         assert_eq!(c.open_library_base_url.as_str(), "https://openlibrary.org/");
         assert_eq!(c.google_client_secret.expose_secret(), "s3cr3t-value");
+        assert!(c.discord_bot_token.is_none());
+        assert_eq!(c.discord_api_base_url.as_str(), "https://discord.com/");
     }
 
     #[test]
@@ -563,8 +580,10 @@ mod tests {
                 "an image storage secret leaked in Debug output"
             );
         }
-        let dbg = format!("{:?}", load(&valid()).unwrap());
-        for secret in ["hunter2", "s3cr3t-value", "books-key"] {
+        let mut v = valid();
+        v.insert("DISCORD_BOT_TOKEN", "bot-token-value");
+        let dbg = format!("{:?}", load(&v).unwrap());
+        for secret in ["hunter2", "s3cr3t-value", "books-key", "bot-token-value"] {
             assert!(!dbg.contains(secret), "{secret} leaked in Debug output");
         }
     }

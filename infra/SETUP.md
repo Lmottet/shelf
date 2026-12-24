@@ -121,6 +121,37 @@ Phones without Google Play services get no push.
 
 Expo's terms, read on 2026-12-24: the service is free, up to 600 notifications a second per project and 100 messages per send request; `getReceipts` takes up to 1,000 ids, and receipts are cleared after 24 hours.
 
+### Discord
+
+The bot runs inside the API process (ADR 0006) and only when `DISCORD_BOT_TOKEN` is set. It needs two applications in the [Discord developer portal](https://discord.com/developers/applications): **production**, which reuses ninie's so the invited Guilds keep it, and **development**, for one private test Guild, so that development never answers in a real one.
+
+For both applications:
+
+1. **Installation**: set **Install Link** to **None** (Discord refuses to turn Public Bot off otherwise).
+2. **Bot** > turn **Public Bot** off, so only you can add it to a Guild.
+3. **Bot** > **Privileged Gateway Intents** > turn **Message Content Intent** on. Nothing else privileged.
+4. Invite it to a Guild by opening `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot+applications.commands&permissions=274877992000`. The permissions are View Channel, Send Messages, Send Messages in Threads, Read Message History, Add Reactions and Embed Links.
+5. **Bot** > **Reset Token** shows the token once.
+
+Where the tokens go:
+
+- **Production**: `DISCORD_BOT_TOKEN` in Render > Environment, and nowhere else. It never reaches a developer machine; if it does, reset it.
+- **Development**: `DISCORD_BOT_TOKEN` in your gitignored `.env`.
+- **CI** has none.
+
+Once connected, the log says nothing about each Guild; they are listed at `/admin/discord`. A fatal refusal (a bad token, an intent not enabled) is logged as an error and the bot stays off until the next deploy, while the API keeps serving.
+
+**Go live** only once the final product name is chosen and DNS is set up (see "Domain and uptime"). In this order:
+
+1. Deploy.
+2. Set the production token. The bot records its Guilds on connecting; check that they are listed at `/admin/discord`.
+3. Run the one-off ninie import.
+4. Switch features on, per Guild.
+
+There is no switch-over and no rollback: ninie is already off.
+
+**Memory:** the API logs its resident memory at startup and every hour (message `memory use`, field `resident_mib`, in Render > Logs). The startup line is written before the bot connects, so it is the baseline: after setting the token, compare the hourly lines with the free instance's 512 MB. Nothing is logged off Linux.
+
 ### Cloudflare R2 (Blog images)
 
 Blog Post images are the one thing Shelf hosts (ADR 0005). Dashboard labels below follow Cloudflare's docs as of 2026-12-23. Until these steps are done the image endpoints answer 503 and everything else works.
@@ -167,6 +198,7 @@ Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the 
 
 - **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
 - The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
+- **Security headers:** the build writes `dist/_headers` (`apps/web/src/lib/security-headers.ts`), which Cloudflare applies to every asset. Its Content Security Policy allows the API in `VITE_API_URL` and the inline scripts of `index.html`, so a script Cloudflare injects (Web Analytics, Rocket Loader) is blocked until the policy names it.
 - **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main`.
 
 ### Domain and uptime
@@ -174,7 +206,10 @@ Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the 
 - `img.<your-domain>`: connected from R2, not by a CNAME (see "Cloudflare R2").
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
 - Then move the mobile app to it: `EXPO_PUBLIC_API_URL` in the production profile of `apps/mobile/eas.json`, shipped as an over-the-air update (`apps/mobile/README.md`, "Releases"). Keep the `onrender.com` address working until installed apps have taken the update.
-- Uptime ping on `https://api.<your-domain>/healthz` every 5 minutes (keeps the free instance warm).
+- Two [UptimeRobot](https://uptimerobot.com) HTTP monitors on the domain, every 5 minutes, both alerting by email:
+  - `https://api.<your-domain>/healthz`: the API is up. The ping also keeps the free instance awake.
+  - `https://api.<your-domain>/healthz/bot`: fails with 503 once the bot has been disconnected from Discord for more than 5 minutes. It stays green while no `DISCORD_BOT_TOKEN` is set.
+- Render's own health check (`render.yaml`) stays on `/healthz`, so a bot problem never restarts the API.
 
 ## Rollback
 

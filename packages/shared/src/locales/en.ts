@@ -10,6 +10,7 @@ export const en = {
     wishlist: 'Wishlist',
     reading: 'Reading',
     tag: 'Tag',
+    guild: 'Guild',
     readingStatus: {
       not_started: 'Not started',
       reading: 'Reading',
@@ -42,6 +43,8 @@ export const en = {
     progress_out_of_bounds: 'This position is outside the Length of the book.',
     entry_date_out_of_range: 'This date is outside the Reading, or in the future.',
     author_listed: 'This Author is still on an Edition.',
+    guild_joined: 'The bot is still in this Guild.',
+    bot_disconnected: 'The Discord bot is disconnected.',
     user_has_blog_posts: 'This User wrote Blog Posts: delete them first.',
     slug_frozen: 'The address of a published Blog Post no longer changes.',
     post_body_blank: 'A published Blog Post needs a text.',

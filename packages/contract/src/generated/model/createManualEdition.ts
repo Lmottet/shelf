@@ -13,7 +13,8 @@ import type { Format } from './format';
 export interface CreateManualEdition {
   /**
      * In the order the book lists them; a repeated Author keeps their first
-     * place. A typed name is at most 500 characters.
+     * place. At most 50, and a typed name is at most 500 characters.
+     * @maxItems 50
      */
   authors?: AuthorInput[];
   /**

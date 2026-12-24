@@ -135,6 +135,18 @@ async fn references_are_kept_in_order_replaced_and_cleared(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_second_admin_sets_the_references_of_the_first_ones_post(pool: PgPool) {
+    let b = blog(pool).await;
+    let post = b.draft("T").await;
+    let series = b.series("Les Rougon-Macquart").await;
+    let body = json!([reference("series", &series)]);
+    let path = references_of(&post);
+    let (status, set) = b.call("PUT", &path, Some(&b.other), Some(body)).await;
+    assert_eq!(status, 200, "{set}");
+    assert_eq!(cards(&set), expected(&[("series", &series)]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_post_takes_thirty_references_and_no_more(pool: PgPool) {
     let b = blog(pool).await;
     let post = b.draft("T").await;

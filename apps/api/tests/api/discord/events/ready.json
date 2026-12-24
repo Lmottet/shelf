@@ -1,0 +1,46 @@
+{
+  "op": 0,
+  "s": 1,
+  "t": "READY",
+  "d": {
+    "v": 10,
+    "user_settings": {},
+    "user": {
+      "verified": true,
+      "username": "someone",
+      "primary_guild": null,
+      "mfa_enabled": false,
+      "id": "300000000000000004",
+      "global_name": null,
+      "flags": 0,
+      "email": null,
+      "discriminator": "9054",
+      "clan": null,
+      "bot": true,
+      "avatar": "00000000000000000000000000000001"
+    },
+    "shard": [0, 1],
+    "session_type": "normal",
+    "session_id": "test-session",
+    "resume_gateway_url": "wss://gateway.example",
+    "relationships": [],
+    "private_channels": [],
+    "presences": [],
+    "guilds": [
+      {
+        "unavailable": true,
+        "id": "100000000000000001"
+      }
+    ],
+    "guild_join_requests": [],
+    "geo_ordered_rtc_regions": ["europe", "europe", "europe", "europe", "europe"],
+    "game_relationships": [],
+    "auth": {},
+    "application": {
+      "id": "300000000000000004",
+      "flags_new": "565248",
+      "flags": 565248
+    },
+    "_trace": ["redacted"]
+  }
+}

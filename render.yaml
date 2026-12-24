@@ -32,6 +32,8 @@ services:
         sync: false
       - key: ADMIN_EMAILS
         sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
       - key: R2_ENDPOINT
         sync: false
       - key: R2_BUCKET

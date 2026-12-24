@@ -12,6 +12,7 @@ mod auth;
 mod authors;
 mod blog;
 mod contract;
+mod discord;
 mod editions;
 mod http;
 mod invitations;
