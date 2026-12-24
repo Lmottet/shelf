@@ -39,6 +39,7 @@ export const ProblemCode = {
   poster_image: 'poster_image',
   image_storage_unavailable: 'image_storage_unavailable',
   image_storage_failed: 'image_storage_failed',
+  quote_text: 'quote_text',
   rate_limited: 'rate_limited',
   upstream: 'upstream',
   internal: 'internal',

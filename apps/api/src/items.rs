@@ -24,7 +24,7 @@ use crate::{
     tags::{self, Tag},
 };
 
-const MAX_NOTES_CHARS: usize = 20_000;
+pub(crate) const MAX_NOTES_CHARS: usize = 20_000;
 
 // Where a Library Item stands, derived from its latest Reading (see `readings`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]

@@ -36,12 +36,14 @@ import type {
   NewBlogImage,
   NewBlogPost,
   NewInvitation,
+  NewQuote,
   NewReading,
   NewSuggestion,
   NewTag,
   OwnLibraryItem,
   Problem,
   PublicBlogPost,
+  Quote,
   Reading,
   RenameAuthor,
   SearchAuthorsParams,
@@ -56,6 +58,7 @@ import type {
   UpdateItem,
   UpdateLibrary,
   UpdateMe,
+  UpdateQuote,
   UpdateReading,
   UpdateTag,
   UserSummary
@@ -3338,6 +3341,330 @@ export const updateLibraryItem = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateItem, options?.headers)
+  }
+);}
+
+
+
+export type listItemQuotesResponse200 = {
+  data: Quote[]
+  status: 200
+}
+
+export type listItemQuotesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listItemQuotesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listItemQuotesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listItemQuotesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listItemQuotesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listItemQuotesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listItemQuotesResponseSuccess = (listItemQuotesResponse200) & {
+  headers: Headers;
+};
+export type listItemQuotesResponseError = (listItemQuotesResponse400 | listItemQuotesResponse401 | listItemQuotesResponse404 | listItemQuotesResponse429 | listItemQuotesResponse500 | listItemQuotesResponse503) & {
+  headers: Headers;
+};
+
+export type listItemQuotesResponse = (listItemQuotesResponseSuccess | listItemQuotesResponseError)
+
+export const getListItemQuotesUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/quotes`
+}
+
+/**
+ * Newest first, with your private comments. Another User's item is a 404.
+ * @summary List the Quotes of one of your Library Items.
+ */
+export const listItemQuotes = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<listItemQuotesResponse> => {
+
+  return kyFetch<listItemQuotesResponse>(getListItemQuotesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addQuoteResponse201 = {
+  data: Quote
+  status: 201
+}
+
+export type addQuoteResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type addQuoteResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addQuoteResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type addQuoteResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addQuoteResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type addQuoteResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type addQuoteResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addQuoteResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type addQuoteResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type addQuoteResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type addQuoteResponseSuccess = (addQuoteResponse201) & {
+  headers: Headers;
+};
+export type addQuoteResponseError = (addQuoteResponse400 | addQuoteResponse401 | addQuoteResponse403 | addQuoteResponse404 | addQuoteResponse413 | addQuoteResponse415 | addQuoteResponse422 | addQuoteResponse429 | addQuoteResponse500 | addQuoteResponse503) & {
+  headers: Headers;
+};
+
+export type addQuoteResponse = (addQuoteResponseSuccess | addQuoteResponseError)
+
+export const getAddQuoteUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/quotes`
+}
+
+/**
+ * Allowed on any item, Wishlist included. The text is trimmed. The location
+ * is not checked against the Edition. Another User's item is a 404.
+ * @summary Add a Quote to one of your Library Items.
+ */
+export const addQuote = async (id: string,
+    newQuote: NewQuote, options?: Parameters<typeof kyFetch>[1]): Promise<addQuoteResponse> => {
+
+  return kyFetch<addQuoteResponse>(getAddQuoteUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newQuote, options?.headers)
+  }
+);}
+
+
+
+export type removeQuoteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeQuoteResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeQuoteResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeQuoteResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeQuoteResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeQuoteResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeQuoteResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeQuoteResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeQuoteResponseSuccess = (removeQuoteResponse204) & {
+  headers: Headers;
+};
+export type removeQuoteResponseError = (removeQuoteResponse400 | removeQuoteResponse401 | removeQuoteResponse403 | removeQuoteResponse404 | removeQuoteResponse429 | removeQuoteResponse500 | removeQuoteResponse503) & {
+  headers: Headers;
+};
+
+export type removeQuoteResponse = (removeQuoteResponseSuccess | removeQuoteResponseError)
+
+export const getRemoveQuoteUrl = (id: string,
+    quoteId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/quotes/${quoteId}`
+}
+
+/**
+ * Another User's item, or a Quote that is not on that item, is a 404.
+ * @summary Remove one of your Quotes.
+ */
+export const removeQuote = async (id: string,
+    quoteId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeQuoteResponse> => {
+
+  return kyFetch<removeQuoteResponse>(getRemoveQuoteUrl(id,quoteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateQuoteResponse200 = {
+  data: Quote
+  status: 200
+}
+
+export type updateQuoteResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateQuoteResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateQuoteResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateQuoteResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateQuoteResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateQuoteResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateQuoteResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateQuoteResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateQuoteResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateQuoteResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateQuoteResponseSuccess = (updateQuoteResponse200) & {
+  headers: Headers;
+};
+export type updateQuoteResponseError = (updateQuoteResponse400 | updateQuoteResponse401 | updateQuoteResponse403 | updateQuoteResponse404 | updateQuoteResponse413 | updateQuoteResponse415 | updateQuoteResponse422 | updateQuoteResponse429 | updateQuoteResponse500 | updateQuoteResponse503) & {
+  headers: Headers;
+};
+
+export type updateQuoteResponse = (updateQuoteResponseSuccess | updateQuoteResponseError)
+
+export const getUpdateQuoteUrl = (id: string,
+    quoteId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/quotes/${quoteId}`
+}
+
+/**
+ * Another User's item, or a Quote that is not on that item, is a 404.
+ * @summary Edit one of your Quotes.
+ */
+export const updateQuote = async (id: string,
+    quoteId: string,
+    updateQuoteBody: UpdateQuote, options?: Parameters<typeof kyFetch>[1]): Promise<updateQuoteResponse> => {
+
+  return kyFetch<updateQuoteResponse>(getUpdateQuoteUrl(id,quoteId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateQuoteBody, options?.headers)
   }
 );}
 
