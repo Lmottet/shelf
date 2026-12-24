@@ -176,6 +176,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))
         .routes(routes!(discord::guilds::list))
+        .routes(routes!(discord::guilds::update, discord::guilds::delete))
+        .routes(routes!(discord::channels::list))
         .routes(routes!(users::list))
         .routes(routes!(users::remove))
         .routes(routes!(tags::create_tag))

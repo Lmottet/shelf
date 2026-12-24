@@ -159,7 +159,12 @@ pub(crate) struct Users {
 }
 
 pub(crate) async fn users(pool: PgPool) -> Users {
-    let app = TestApp::new(pool.clone()).await;
+    users_with_env(pool, &[]).await
+}
+
+/// [`users`] on an app with some environment variables set differently.
+pub(crate) async fn users_with_env(pool: PgPool, env: &[(&str, &str)]) -> Users {
+    let app = TestApp::with_env(pool.clone(), env).await;
     let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
     let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
     let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;

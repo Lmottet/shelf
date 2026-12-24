@@ -39,6 +39,7 @@ export const en = {
     conflict: 'This already exists.',
     already_decided: 'This has already been decided.',
     author_listed: 'This Author is still on an Edition.',
+    guild_joined: 'The bot is still in this Guild.',
     rate_limited: 'Too many requests. Wait a moment, then try again.',
     upstream: 'An outside service is unavailable. Please try again later.',
     internal: 'Something went wrong on the server. Please try again later.',

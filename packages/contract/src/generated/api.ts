@@ -16,6 +16,7 @@ import type {
   EditionAuthors,
   GetSeriesParams,
   Guild,
+  GuildChannel,
   Health,
   Invitation,
   Library,
@@ -44,6 +45,7 @@ import type {
   SessionInfo,
   Tag,
   TagSuggestion,
+  UpdateGuild,
   UpdateItem,
   UpdateLibrary,
   UpdateMe,
@@ -751,6 +753,254 @@ export const getListGuildsUrl = () => {
 export const listGuilds = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listGuildsResponse> => {
 
   return kyFetch<listGuildsResponse>(getListGuildsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteGuildResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteGuildResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteGuildResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteGuildResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteGuildResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteGuildResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type deleteGuildResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteGuildResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteGuildResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteGuildResponseSuccess = (deleteGuildResponse204) & {
+  headers: Headers;
+};
+export type deleteGuildResponseError = (deleteGuildResponse400 | deleteGuildResponse401 | deleteGuildResponse403 | deleteGuildResponse404 | deleteGuildResponse409 | deleteGuildResponse429 | deleteGuildResponse500 | deleteGuildResponse503) & {
+  headers: Headers;
+};
+
+export type deleteGuildResponse = (deleteGuildResponseSuccess | deleteGuildResponseError)
+
+export const getDeleteGuildUrl = (id: string,) => {
+
+
+
+
+  return `/discord/guilds/${id}`
+}
+
+/**
+ * Admin only. A Guild the bot is still in is refused.
+ * @summary Delete a Guild the bot has left, with its settings, for good.
+ */
+export const deleteGuild = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteGuildResponse> => {
+
+  return kyFetch<deleteGuildResponse>(getDeleteGuildUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateGuildResponse200 = {
+  data: Guild
+  status: 200
+}
+
+export type updateGuildResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateGuildResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateGuildResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateGuildResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateGuildResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateGuildResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateGuildResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateGuildResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateGuildResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateGuildResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateGuildResponseSuccess = (updateGuildResponse200) & {
+  headers: Headers;
+};
+export type updateGuildResponseError = (updateGuildResponse400 | updateGuildResponse401 | updateGuildResponse403 | updateGuildResponse404 | updateGuildResponse413 | updateGuildResponse415 | updateGuildResponse422 | updateGuildResponse429 | updateGuildResponse500 | updateGuildResponse503) & {
+  headers: Headers;
+};
+
+export type updateGuildResponse = (updateGuildResponseSuccess | updateGuildResponseError)
+
+export const getUpdateGuildUrl = (id: string,) => {
+
+
+
+
+  return `/discord/guilds/${id}`
+}
+
+/**
+ * Admin only. The channel is not checked against Discord, so saving works
+ * while Discord cannot be reached.
+ * @summary Change a Guild's feature switches or its channel for timed posts.
+ */
+export const updateGuild = async (id: string,
+    updateGuildBody: UpdateGuild, options?: Parameters<typeof kyFetch>[1]): Promise<updateGuildResponse> => {
+
+  return kyFetch<updateGuildResponse>(getUpdateGuildUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateGuildBody, options?.headers)
+  }
+);}
+
+
+
+export type listGuildChannelsResponse200 = {
+  data: GuildChannel[]
+  status: 200
+}
+
+export type listGuildChannelsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listGuildChannelsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listGuildChannelsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listGuildChannelsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listGuildChannelsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listGuildChannelsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listGuildChannelsResponse502 = {
+  data: Problem
+  status: 502
+}
+
+export type listGuildChannelsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listGuildChannelsResponseSuccess = (listGuildChannelsResponse200) & {
+  headers: Headers;
+};
+export type listGuildChannelsResponseError = (listGuildChannelsResponse400 | listGuildChannelsResponse401 | listGuildChannelsResponse403 | listGuildChannelsResponse404 | listGuildChannelsResponse429 | listGuildChannelsResponse500 | listGuildChannelsResponse502 | listGuildChannelsResponse503) & {
+  headers: Headers;
+};
+
+export type listGuildChannelsResponse = (listGuildChannelsResponseSuccess | listGuildChannelsResponseError)
+
+export const getListGuildChannelsUrl = (id: string,) => {
+
+
+
+
+  return `/discord/guilds/${id}/channels`
+}
+
+/**
+ * Admin only. Asked of Discord each time: the text and announcement channels
+ * the bot may both see and write in, in Discord's order.
+ * @summary List the channels of a Guild that the bot can post in.
+ */
+export const listGuildChannels = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<listGuildChannelsResponse> => {
+
+  return kyFetch<listGuildChannelsResponse>(getListGuildChannelsUrl(id),
   {
     ...options,
     method: 'GET'

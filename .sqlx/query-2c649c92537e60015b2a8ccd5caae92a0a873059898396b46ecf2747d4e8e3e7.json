@@ -1,0 +1,121 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE guilds\n           SET commands_enabled = COALESCE($2, commands_enabled),\n               reactions_enabled = COALESCE($3, reactions_enabled),\n               birthdays_enabled = COALESCE($4, birthdays_enabled),\n               songs_enabled = COALESCE($5, songs_enabled),\n               post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,\n               updated_at = $8\n           WHERE id = $1\n           RETURNING id, discord_id::text AS \"discord_id!\", name, commands_enabled,\n                     reactions_enabled, birthdays_enabled, songs_enabled,\n                     post_channel_id::text AS post_channel_id, left_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "discord_id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "commands_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "commands_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "reactions_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "reactions_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "birthdays_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "birthdays_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "songs_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "songs_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "post_channel_id",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "left_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "left_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "2c649c92537e60015b2a8ccd5caae92a0a873059898396b46ecf2747d4e8e3e7"
+}

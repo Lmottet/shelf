@@ -6,9 +6,9 @@ import { listGuilds } from '@shelf/contract';
 import { errorMessageKey, guildsQueryOptions } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardHeader } from '@/components/ui/card';
 import { unwrap } from '@/lib/api';
+
+import { GuildCard } from './GuildCard';
 
 /** Every Guild the bot is in or has been in, one card each, in the API's order (left ones last). */
 export function Guilds() {
@@ -29,12 +29,7 @@ export function Guilds() {
         <ul aria-labelledby='guilds-title' className='flex flex-col gap-3'>
           {guilds.data.map((guild) => (
             <li key={guild.id}>
-              <Card>
-                <CardHeader className='flex items-center justify-between gap-3'>
-                  <h3 className='min-w-0 font-semibold wrap-break-word'>{guild.name}</h3>
-                  {guild.left_at ? <Badge variant='outline'>{t('left')}</Badge> : null}
-                </CardHeader>
-              </Card>
+              <GuildCard guild={guild} />
             </li>
           ))}
         </ul>

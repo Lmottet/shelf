@@ -47,6 +47,8 @@ pub enum ProblemCode {
     AlreadyDecided,
     /// An Edition still lists the Author.
     AuthorListed,
+    /// The bot is still in the Guild.
+    GuildJoined,
     RateLimited,
     Upstream,
     Internal,
@@ -84,6 +86,8 @@ pub enum ApiError {
     AlreadyDecided(String),
     #[error("an Edition still lists the Author")]
     AuthorListed,
+    #[error("the bot is still in the Guild")]
+    GuildJoined,
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
     /// No database connection became free in time: worth retrying.
@@ -238,6 +242,12 @@ impl IntoResponse for ApiError {
                 ProblemCode::AuthorListed,
                 "Conflict",
                 "An Edition still lists this Author.",
+            ),
+            ApiError::GuildJoined => problem_response(
+                StatusCode::CONFLICT,
+                ProblemCode::GuildJoined,
+                "Conflict",
+                "The bot is still in this Guild.",
             ),
             ApiError::RateLimited { retry_after_secs } => {
                 let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);

@@ -35,6 +35,7 @@ extend-glob = ["fr.ts", "strings.ts", "DisplayNameStep.test.tsx"]
 
 [type.french.extend-words]
 adresse = "adresse"
+commandes = "commandes"
 contient = "contient"
 cours = "cours"
 informations = "informations"

@@ -1,0 +1,90 @@
+//! The Guild settings the bot acts on, held in memory so that a message or a
+//! command does not cost a query. Read again after a change, and once they are
+//! 5 minutes old; nothing reloads them while nothing asks.
+
+use std::collections::HashMap;
+
+use time::{Duration, OffsetDateTime};
+use tokio::sync::Mutex;
+use twilight_model::id::{
+    Id,
+    marker::{ChannelMarker, GuildMarker},
+};
+
+use crate::state::AppState;
+
+const RELOAD_AFTER: Duration = Duration::minutes(5);
+
+/// What an Admin chose for one Guild.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one independent switch per column"
+)]
+pub struct GuildSettings {
+    pub commands_enabled: bool,
+    pub reactions_enabled: bool,
+    pub birthdays_enabled: bool,
+    pub songs_enabled: bool,
+    pub post_channel_id: Option<Id<ChannelMarker>>,
+}
+
+#[derive(Debug)]
+struct Loaded {
+    at: OffsetDateTime,
+    guilds: HashMap<u64, GuildSettings>,
+}
+
+/// Locked while loading, so that a load started before a change cannot store
+/// what it read after the change was announced.
+#[derive(Debug, Default)]
+pub(super) struct Cache(Mutex<Option<Loaded>>);
+
+impl Cache {
+    /// What is held no longer matches the database.
+    pub(super) async fn changed(&self) {
+        *self.0.lock().await = None;
+    }
+}
+
+/// The settings of a Guild; `None` when the bot has never been in it.
+pub async fn guild_settings(
+    state: &AppState,
+    guild: Id<GuildMarker>,
+) -> Result<Option<GuildSettings>, sqlx::Error> {
+    let mut cache = state.discord.settings.0.lock().await;
+    let now = state.clock.now();
+    let loaded = match &mut *cache {
+        Some(loaded) if now - loaded.at < RELOAD_AFTER => loaded,
+        slot => slot.insert(Loaded {
+            at: now,
+            guilds: load(state).await?,
+        }),
+    };
+    Ok(loaded.guilds.get(&guild.get()).cloned())
+}
+
+async fn load(state: &AppState) -> Result<HashMap<u64, GuildSettings>, sqlx::Error> {
+    let rows = sqlx::query!(
+        "SELECT discord_id, commands_enabled, reactions_enabled, birthdays_enabled,
+                songs_enabled, post_channel_id
+         FROM guilds"
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let settings = GuildSettings {
+                commands_enabled: row.commands_enabled,
+                reactions_enabled: row.reactions_enabled,
+                birthdays_enabled: row.birthdays_enabled,
+                songs_enabled: row.songs_enabled,
+                post_channel_id: row
+                    .post_channel_id
+                    .and_then(|id| Id::new_checked(id.cast_unsigned())),
+            };
+            (row.discord_id.cast_unsigned(), settings)
+        })
+        .collect())
+}

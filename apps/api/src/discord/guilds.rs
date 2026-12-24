@@ -1,14 +1,20 @@
 //! Guilds: the Discord servers the bot is in, or has been in. The bot writes
 //! them from gateway events; Admins list them.
 
-use axum::extract::State;
-use serde::Serialize;
+use axum::{extract::State, http::StatusCode};
+use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{auth::AdminUser, error::ApiError, extract::Json, ids::GuildId, state::AppState};
+use crate::{
+    auth::AdminUser,
+    error::{ApiError, Problem},
+    extract::{Json, Patch, Path},
+    ids::GuildId,
+    state::AppState,
+};
 
 /// A Discord server the bot is in, or has been in, with its settings.
 #[derive(Serialize, ToSchema)]
@@ -62,6 +68,145 @@ pub(crate) async fn list(
     Ok(Json(guilds))
 }
 
+/// A change to a Guild's settings. Absent fields stay.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct UpdateGuild {
+    /// Whether fun slash commands are on. Not nullable.
+    #[serde(default)]
+    #[schema(value_type = Option<bool>)]
+    commands_enabled: Patch<bool>,
+    /// Not nullable.
+    #[serde(default)]
+    #[schema(value_type = Option<bool>)]
+    reactions_enabled: Patch<bool>,
+    /// Not nullable.
+    #[serde(default)]
+    #[schema(value_type = Option<bool>)]
+    birthdays_enabled: Patch<bool>,
+    /// Not nullable.
+    #[serde(default)]
+    #[schema(value_type = Option<bool>)]
+    songs_enabled: Patch<bool>,
+    /// Discord's id of the channel for timed posts, or null for none.
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    post_channel_id: Patch<String>,
+}
+
+/// A channel id as it is stored: digits, positive.
+fn channel_id(wire: &str) -> Result<i64, ApiError> {
+    wire.parse()
+        .ok()
+        .filter(|id| *id > 0)
+        .ok_or_else(|| ApiError::Validation("post_channel_id is not a channel id".into()))
+}
+
+/// Change a Guild's feature switches or its channel for timed posts.
+///
+/// Admin only. The channel is not checked against Discord, so saving works
+/// while Discord cannot be reached.
+#[utoipa::path(
+    patch,
+    operation_id = "update_guild",
+    path = "/discord/guilds/{id}",
+    tag = "discord",
+    params(("id" = Uuid, Path, description = "Guild id")),
+    request_body = UpdateGuild,
+    responses(
+        (status = 200, description = "The Guild with its new settings", body = Guild),
+        (status = 404, description = "No Guild with this id", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A switch set to null, or not a channel id", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn update(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<GuildId>,
+    Json(input): Json<UpdateGuild>,
+) -> Result<Json<Guild>, ApiError> {
+    let commands = input.commands_enabled.required("commands_enabled")?;
+    let reactions = input.reactions_enabled.required("reactions_enabled")?;
+    let birthdays = input.birthdays_enabled.required("birthdays_enabled")?;
+    let songs = input.songs_enabled.required("songs_enabled")?;
+    let sets_channel = input.post_channel_id.is_given();
+    let channel = input
+        .post_channel_id
+        .as_value()
+        .map(|wire| channel_id(wire))
+        .transpose()?;
+    // One statement touching only what was named, so two quick edits of
+    // different settings cannot undo each other.
+    let guild = sqlx::query_as!(
+        Guild,
+        r#"UPDATE guilds
+           SET commands_enabled = COALESCE($2, commands_enabled),
+               reactions_enabled = COALESCE($3, reactions_enabled),
+               birthdays_enabled = COALESCE($4, birthdays_enabled),
+               songs_enabled = COALESCE($5, songs_enabled),
+               post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,
+               updated_at = $8
+           WHERE id = $1
+           RETURNING id, discord_id::text AS "discord_id!", name, commands_enabled,
+                     reactions_enabled, birthdays_enabled, songs_enabled,
+                     post_channel_id::text AS post_channel_id, left_at"#,
+        id.get(),
+        commands,
+        reactions,
+        birthdays,
+        songs,
+        sets_channel,
+        channel,
+        state.clock.now(),
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    state.discord.settings.changed().await;
+    // Slash commands are registered again here when a switch changed (#130);
+    // a refusal from Discord must not fail the save.
+    Ok(Json(guild))
+}
+
+/// Delete a Guild the bot has left, with its settings, for good.
+///
+/// Admin only. A Guild the bot is still in is refused.
+#[utoipa::path(
+    delete,
+    operation_id = "delete_guild",
+    path = "/discord/guilds/{id}",
+    tag = "discord",
+    params(("id" = Uuid, Path, description = "Guild id")),
+    responses(
+        (status = 204, description = "The Guild is deleted"),
+        (status = 404, description = "No Guild with this id", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The bot is still in the Guild (`guild_joined`)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn delete(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<GuildId>,
+) -> Result<StatusCode, ApiError> {
+    let done = sqlx::query!(
+        "DELETE FROM guilds WHERE id = $1 AND left_at IS NOT NULL",
+        id.get()
+    )
+    .execute(&state.db)
+    .await?;
+    if done.rows_affected() == 0 {
+        let joined = sqlx::query_scalar!("SELECT 1 FROM guilds WHERE id = $1", id.get())
+            .fetch_optional(&state.db)
+            .await?;
+        return Err(match joined {
+            Some(_) => ApiError::GuildJoined,
+            None => ApiError::NotFound,
+        });
+    }
+    state.discord.settings.changed().await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Discord ids use the whole `u64` range on the wire, but stay far below
 /// `i64::MAX` (they are timestamps); Postgres has no unsigned type.
 fn stored(id: Id<GuildMarker>) -> i64 {
@@ -88,6 +233,8 @@ pub(super) async fn joined(
     )
     .execute(&state.db)
     .await?;
+    // A new Guild has settings at once. A rename or a removal changes none.
+    state.discord.settings.changed().await;
     Ok(())
 }
 

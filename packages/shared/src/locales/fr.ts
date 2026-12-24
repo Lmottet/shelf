@@ -38,6 +38,7 @@ export const fr = {
     conflict: 'Cet élément existe déjà.',
     already_decided: 'Une décision a déjà été prise.',
     author_listed: 'Une Édition mentionne encore cet auteur.',
+    guild_joined: 'Le bot est encore dans cette Guilde.',
     rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
     upstream: 'Un service externe est indisponible. Réessayez plus tard.',
     internal: 'Une erreur est survenue sur le serveur. Réessayez plus tard.',

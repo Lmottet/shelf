@@ -17,7 +17,9 @@ pub(crate) mod contract;
 mod google;
 mod library;
 pub(crate) mod migrations;
-pub(crate) use app::{TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users};
+pub(crate) use app::{
+    TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, users, users_with_env,
+};
 pub(crate) use auth::*;
 pub(crate) use google::{CLIENT_ID, FakeGoogle, IdToken};
 pub(crate) use library::{api, api_raw, author_names, refused_by, shared_edition};

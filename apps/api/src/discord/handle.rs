@@ -10,10 +10,12 @@ use secrecy::ExposeSecret;
 use time::{Duration, OffsetDateTime};
 use twilight_http::Client;
 
+use super::settings;
 use crate::{clock::Clock, config::Config};
 
 pub struct Discord {
     http: Option<Client>,
+    pub(super) settings: settings::Cache,
     clock: Clock,
     /// `None` while connected.
     down_since: Mutex<Option<OffsetDateTime>>,
@@ -43,6 +45,7 @@ impl Discord {
         });
         Self {
             http,
+            settings: settings::Cache::default(),
             down_since: Mutex::new(Some(clock.now())),
             clock,
         }
