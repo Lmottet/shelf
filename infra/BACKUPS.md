@@ -66,7 +66,7 @@ If EAS ever loses the key, decrypt the archive in `apps/mobile` and use `eas cre
 
 `infra/pull-prod.sh` dumps Neon straight into a local database `shelf_prod_copy`:
 
-- the data of `sessions`, `invitations` and `login_attempts` is never dumped, so live tokens and invitee emails do not reach your machine;
+- the data of `sessions`, `push_tokens`, `invitations` and `login_attempts` is never dumped, so live tokens and invitee emails do not reach your machine;
 - `infra/scrub.sql` then anonymises every User (email, Google `sub`, Google name, display name) except the emails in `KEEP_EMAILS`, blanks `library_items.notes` and Tag Suggestion notes and replaces Tag Suggestion names for everyone else, and fails and rolls back if anything real is left;
 - it refuses to run if `KEEP_EMAILS` matches nobody;
 - if it stops before the scrub has committed (an error, a typo in `KEEP_EMAILS`, Ctrl-C), it drops `shelf_prod_copy`, so no unscrubbed copy stays behind. A process killed outright (`kill -9`, power loss) cannot clean up: drop the database by hand.

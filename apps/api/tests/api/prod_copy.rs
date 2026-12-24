@@ -131,6 +131,27 @@ async fn every_text_column_is_accounted_for(pool: PgPool) {
     assert!(stale.is_empty(), "listed but not in the schema: {stale:?}");
 }
 
+/// Rows of a table pointing at one left in production would break the restore,
+/// and a push token reaches someone's phone.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn what_points_at_an_excluded_table_is_excluded_too(pool: PgPool) {
+    let children: Vec<(String, String)> = sqlx::query_as(
+        "SELECT conrelid::regclass::text, confrelid::regclass::text
+         FROM pg_constraint WHERE contype = 'f'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let excluded = never_dumped();
+    assert!(excluded.contains("push_tokens"));
+    for (child, parent) in children {
+        assert!(
+            !excluded.contains(parent.as_str()) || excluded.contains(child.as_str()),
+            "{child} references {parent}, whose data is never dumped"
+        );
+    }
+}
+
 /// Runs the scrub itself (as `psql` would, variable filled in) over a User who
 /// wrote `REAL` in every column listed as scrubbed.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

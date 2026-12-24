@@ -81,6 +81,8 @@ pub enum ProblemCode {
     QuoteText,
     /// The Meeting is cancelled, which is final.
     MeetingCancelled,
+    /// Only the mobile app's Sessions may do this.
+    MobileSessionRequired,
     RateLimited,
     Upstream,
     Internal,
@@ -108,6 +110,8 @@ pub enum ApiError {
     Unauthenticated,
     #[error("forbidden")]
     Forbidden,
+    #[error("a mobile Session is required")]
+    MobileSessionRequired,
     /// Also used for another User's private Library.
     #[error("not found")]
     NotFound,
@@ -246,6 +250,10 @@ pub(crate) fn problem_for_status(status: StatusCode) -> Response {
     problem_response(status, code, title, detail)
 }
 
+fn forbidden(code: ProblemCode, detail: &str) -> Response {
+    problem_response(StatusCode::FORBIDDEN, code, "Forbidden", detail)
+}
+
 fn conflict(code: ProblemCode, detail: &str) -> Response {
     problem_response(StatusCode::CONFLICT, code, "Conflict", detail)
 }
@@ -273,11 +281,12 @@ impl IntoResponse for ApiError {
                 "Unauthenticated",
                 "Authentication is required.",
             ),
-            ApiError::Forbidden => problem_response(
-                StatusCode::FORBIDDEN,
-                ProblemCode::Forbidden,
-                "Forbidden",
-                "You are not allowed to do this.",
+            ApiError::Forbidden => {
+                forbidden(ProblemCode::Forbidden, "You are not allowed to do this.")
+            }
+            ApiError::MobileSessionRequired => forbidden(
+                ProblemCode::MobileSessionRequired,
+                "Only the mobile app may do this.",
             ),
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
             ApiError::Conflict(d) => conflict(ProblemCode::Conflict, d),

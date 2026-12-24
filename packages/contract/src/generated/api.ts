@@ -54,6 +54,7 @@ import type {
   QuoteView,
   QuoteWithEdition,
   Reading,
+  RegisterPushToken,
   RenameAuthor,
   SearchAuthorsParams,
   SearchSeriesParams,
@@ -4727,6 +4728,95 @@ export const listOwnQuotes = async ( options?: Parameters<typeof kyFetch>[1]): P
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type registerPushTokenResponse204 = {
+  data: void
+  status: 204
+}
+
+export type registerPushTokenResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type registerPushTokenResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type registerPushTokenResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type registerPushTokenResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type registerPushTokenResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type registerPushTokenResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type registerPushTokenResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type registerPushTokenResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type registerPushTokenResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type registerPushTokenResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type registerPushTokenResponseSuccess = (registerPushTokenResponse204) & {
+  headers: Headers;
+};
+export type registerPushTokenResponseError = (registerPushTokenResponse400 | registerPushTokenResponse401 | registerPushTokenResponse403 | registerPushTokenResponse409 | registerPushTokenResponse413 | registerPushTokenResponse415 | registerPushTokenResponse422 | registerPushTokenResponse429 | registerPushTokenResponse500 | registerPushTokenResponse503) & {
+  headers: Headers;
+};
+
+export type registerPushTokenResponse = (registerPushTokenResponseSuccess | registerPushTokenResponseError)
+
+export const getRegisterPushTokenUrl = () => {
+
+
+
+
+  return `/me/push-token`
+}
+
+/**
+ * For mobile Sessions, at sign-in and at every app start: it replaces the
+ * Session's token. A token registered by another Session, of this User or
+ * another, moves to this one. It goes when the Session ends.
+ * @summary Register this phone's Expo push token for the current Session.
+ */
+export const registerPushToken = async (registerPushTokenBody: RegisterPushToken, options?: Parameters<typeof kyFetch>[1]): Promise<registerPushTokenResponse> => {
+
+  return kyFetch<registerPushTokenResponse>(getRegisterPushTokenUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', registerPushTokenBody, options?.headers)
   }
 );}
 

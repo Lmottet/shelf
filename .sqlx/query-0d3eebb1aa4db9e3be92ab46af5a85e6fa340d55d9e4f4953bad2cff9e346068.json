@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO push_tokens (session_id, token, created_at, updated_at)\n         VALUES ($1, $2, $3, $3)\n         ON CONFLICT (session_id)\n         DO UPDATE SET token = excluded.token, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0d3eebb1aa4db9e3be92ab46af5a85e6fa340d55d9e4f4953bad2cff9e346068"
+}

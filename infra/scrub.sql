@@ -1,7 +1,8 @@
 -- Anonymise a restored copy of production for local use. Run by infra/pull-prod.sh
 -- against the local copy only, never against Neon:
 --   psql -v ON_ERROR_STOP=1 -v keep_emails=you@example.com -f infra/scrub.sql <local copy>
--- The pull already excluded the data of sessions, invitations and login_attempts.
+-- The pull already excluded the data of sessions, push_tokens, invitations and
+-- login_attempts.
 \set ON_ERROR_STOP on
 BEGIN;
 
@@ -99,9 +100,11 @@ BEGIN
     WHERE place <> 'redacted' OR link <> 'https://example.invalid/' OR description <> 'redacted';
     IF n > 0 THEN RAISE EXCEPTION '% Meetings keep their words', n; END IF;
 
-    SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM invitations)
-         + (SELECT count(*) FROM login_attempts) INTO n;
-    IF n > 0 THEN RAISE EXCEPTION 'sessions, invitations or login attempts were not excluded'; END IF;
+    SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM push_tokens)
+         + (SELECT count(*) FROM invitations) + (SELECT count(*) FROM login_attempts) INTO n;
+    IF n > 0 THEN
+        RAISE EXCEPTION 'sessions, push tokens, invitations or login attempts were not excluded';
+    END IF;
 END $$;
 
 COMMIT;

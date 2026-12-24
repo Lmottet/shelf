@@ -78,6 +78,7 @@ export * from './quoteView';
 export * from './quoteWithEdition';
 export * from './reading';
 export * from './readingStatus';
+export * from './registerPushToken';
 export * from './renameAuthor';
 export * from './role';
 export * from './searchAuthorsParams';
