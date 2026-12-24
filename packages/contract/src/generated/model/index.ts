@@ -35,6 +35,7 @@ export * from './health';
 export * from './invitation';
 export * from './invitationStatus';
 export * from './language';
+export * from './lengthChange';
 export * from './library';
 export * from './libraryItemView';
 export * from './libraryView';

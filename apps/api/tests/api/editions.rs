@@ -1,7 +1,7 @@
 //! Editions: manual (private to their creator) and shared (Admin-edited).
 
 use crate::support::*;
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
 // ---- POST /editions (manual) -----------------------------------------------
@@ -401,4 +401,190 @@ async fn the_migration_shortens_over_long_titles(pool: PgPool) {
     .await
     .unwrap();
     assert!(valid, "the CHECK was never validated");
+}
+
+// ---- Length ------------------------------------------------------------------
+
+/// An Edition's page count, chapter count and duration.
+fn length_of(edition: &Value) -> Value {
+    json!([
+        edition["page_count"],
+        edition["chapter_count"],
+        edition["duration_minutes"]
+    ])
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_manual_edition_takes_its_length_and_has_none_by_default(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "Shared").await;
+    let path = format!("/editions/{shared}");
+    let (_, ed) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+    for field in ["page_count", "chapter_count", "duration_minutes"] {
+        assert_eq!(ed.get(field), Some(&Value::Null), "{field}: {ed}");
+    }
+    let body = json!({ "title": "X", "format": "audio", "page_count": 100_000,
+        "chapter_count": 10_000, "duration_minutes": 100_000 });
+    let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 201, "{ed}");
+    assert_eq!(length_of(&ed), json!([100_000, 10_000, 100_000]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_admin_correction_sets_keeps_and_clears_the_length(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let path = format!("/editions/{shared}");
+    for (patch, expected) in [
+        (
+            json!({ "page_count": 96, "chapter_count": 12, "duration_minutes": 65 }),
+            json!([96, 12, 65]),
+        ),
+        (json!({ "page_count": 100 }), json!([100, 12, 65])),
+        (
+            json!({ "chapter_count": null, "duration_minutes": null }),
+            json!([100, null, null]),
+        ),
+        (json!({ "page_count": null }), json!([null, null, null])),
+    ] {
+        let (status, ed) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(patch)).await;
+        assert_eq!(status, 200, "{ed}");
+        assert_eq!(length_of(&ed), expected);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_fill_sets_a_missing_length_and_keeps_a_set_one(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let path = format!("/editions/{shared}/length");
+    let (status, ed) = api(
+        &u.app,
+        "POST",
+        &path,
+        Some(&u.ann),
+        Some(json!({ "page_count": 96 })),
+    )
+    .await;
+    assert_eq!(status, 200, "{ed}");
+    assert_eq!(length_of(&ed), json!([96, null, null]));
+    assert_eq!(ed["admin_locked"], false);
+    let body = json!({ "page_count": 120, "chapter_count": 12 });
+    let (status, ed) = api(&u.app, "POST", &path, Some(&u.bob), Some(body)).await;
+    assert_eq!(status, 200, "{ed}");
+    assert_eq!(length_of(&ed), json!([96, 12, null]));
+    let body = json!({ "page_count": null, "duration_minutes": 65 });
+    let (status, ed) = api(&u.app, "POST", &path, Some(&u.bob), Some(body)).await;
+    assert_eq!(status, 200, "{ed}");
+    assert_eq!(length_of(&ed), json!([96, 12, 65]));
+    let (_, read) = api(
+        &u.app,
+        "GET",
+        &format!("/editions/{shared}"),
+        Some(&u.ann),
+        None,
+    )
+    .await;
+    assert_eq!(length_of(&read), json!([96, 12, 65]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_creator_of_a_manual_edition_overwrites_and_clears_its_length(pool: PgPool) {
+    let u = users(pool).await;
+    let id = manual_for(&u, &u.ann).await;
+    let path = format!("/editions/{id}/length");
+    for (body, expected) in [
+        (
+            json!({ "page_count": 96, "chapter_count": 12 }),
+            json!([96, 12, null]),
+        ),
+        (json!({ "page_count": 100 }), json!([100, 12, null])),
+        (
+            json!({ "chapter_count": null, "duration_minutes": 65 }),
+            json!([100, null, 65]),
+        ),
+    ] {
+        let (status, ed) = api(&u.app, "POST", &path, Some(&u.ann), Some(body)).await;
+        assert_eq!(status, 200, "{ed}");
+        assert_eq!(length_of(&ed), expected);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn filling_a_length_requires_login(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let path = format!("/editions/{shared}/length");
+    let (status, _) = api(
+        &u.app,
+        "POST",
+        &path,
+        None,
+        Some(json!({ "page_count": 1 })),
+    )
+    .await;
+    assert_eq!(status, 401);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn another_users_manual_edition_and_an_unknown_one_cannot_be_filled(pool: PgPool) {
+    let u = users(pool).await;
+    let manual = manual_for(&u, &u.ann).await;
+    for (who, id) in [
+        (&u.bob, manual.clone()),
+        (&u.admin, manual.clone()),
+        (&u.bob, uuid::Uuid::now_v7().to_string()),
+    ] {
+        let path = format!("/editions/{id}/length");
+        let body = json!({ "page_count": 5 });
+        let (status, got) = api(&u.app, "POST", &path, Some(who), Some(body)).await;
+        assert_eq!(status, 404, "{got}");
+    }
+    let path = format!("/editions/{manual}");
+    let (_, ed) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(ed["page_count"], Value::Null);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_length_that_is_not_a_positive_whole_number_within_its_cap_is_a_422(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let correct = format!("/editions/{shared}");
+    let fill = format!("/editions/{shared}/length");
+    for (field, cap) in [
+        ("page_count", 100_000_i64),
+        ("chapter_count", 10_000),
+        ("duration_minutes", 100_000),
+    ] {
+        for bad in [
+            json!(0),
+            json!(-1),
+            json!(1.5),
+            json!("12"),
+            json!(cap + 1),
+            json!(4_294_967_297_i64),
+        ] {
+            let patch = json!({ field: bad });
+            let mut create = patch.clone();
+            create["title"] = json!("X");
+            create["format"] = json!("ebook");
+            for (method, path, who, body) in [
+                ("POST", "/editions", &u.ann, create),
+                ("PATCH", correct.as_str(), &u.admin, patch.clone()),
+                ("POST", fill.as_str(), &u.ann, patch.clone()),
+            ] {
+                let (status, problem) = api(&u.app, method, path, Some(who), Some(body)).await;
+                assert_eq!(status, 422, "{method} {field}={bad} -> {problem}");
+                let detail = problem["detail"].as_str().unwrap();
+                assert!(detail.contains(field), "{field}={bad}: {detail}");
+                assert!(
+                    detail.contains(&format!("from 1 to {cap}")),
+                    "{field}={bad}: {detail}"
+                );
+            }
+        }
+    }
+    let (_, ed) = api(&u.app, "GET", &correct, Some(&u.ann), None).await;
+    assert_eq!(length_of(&ed), json!([null, null, null]));
+    assert_eq!(ed["admin_locked"], false);
 }

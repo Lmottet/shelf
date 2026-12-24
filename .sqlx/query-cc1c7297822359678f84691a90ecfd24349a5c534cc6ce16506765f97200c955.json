@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE editions SET\n             page_count = CASE WHEN created_by IS NULL THEN COALESCE(page_count, $3)\n                               WHEN $4 THEN $3 ELSE page_count END,\n             chapter_count = CASE WHEN created_by IS NULL THEN COALESCE(chapter_count, $5)\n                                  WHEN $6 THEN $5 ELSE chapter_count END,\n             duration_minutes = CASE WHEN created_by IS NULL THEN COALESCE(duration_minutes, $7)\n                                     WHEN $8 THEN $7 ELSE duration_minutes END,\n             updated_at = $9\n         WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Bool",
+        "Int4",
+        "Bool",
+        "Int4",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cc1c7297822359678f84691a90ecfd24349a5c534cc6ce16506765f97200c955"
+}

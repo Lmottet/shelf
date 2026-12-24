@@ -23,6 +23,7 @@ import type {
   GetSeriesParams,
   Health,
   Invitation,
+  LengthChange,
   Library,
   LibraryView,
   ListBlogPostsParams,
@@ -2165,6 +2166,97 @@ export const setEditionAuthors = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', editionAuthors, options?.headers)
+  }
+);}
+
+
+
+export type fillEditionLengthResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type fillEditionLengthResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type fillEditionLengthResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type fillEditionLengthResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type fillEditionLengthResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type fillEditionLengthResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type fillEditionLengthResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type fillEditionLengthResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type fillEditionLengthResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type fillEditionLengthResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type fillEditionLengthResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type fillEditionLengthResponseSuccess = (fillEditionLengthResponse200) & {
+  headers: Headers;
+};
+export type fillEditionLengthResponseError = (fillEditionLengthResponse400 | fillEditionLengthResponse401 | fillEditionLengthResponse403 | fillEditionLengthResponse404 | fillEditionLengthResponse413 | fillEditionLengthResponse415 | fillEditionLengthResponse422 | fillEditionLengthResponse429 | fillEditionLengthResponse500 | fillEditionLengthResponse503) & {
+  headers: Headers;
+};
+
+export type fillEditionLengthResponse = (fillEditionLengthResponseSuccess | fillEditionLengthResponseError)
+
+export const getFillEditionLengthUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}/length`
+}
+
+/**
+ * On a shared Edition each field is written only while it is unknown: one
+ * already set keeps its value, with no error, and only an Admin changes it
+ * (through the correction). On your own manual Edition the fields overwrite,
+ * and `null` clears one. Absent fields stay.
+ * @summary Fill in an Edition's Length.
+ */
+export const fillEditionLength = async (id: string,
+    lengthChange: LengthChange, options?: Parameters<typeof kyFetch>[1]): Promise<fillEditionLengthResponse> => {
+
+  return kyFetch<fillEditionLengthResponse>(getFillEditionLengthUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', lengthChange, options?.headers)
   }
 );}
 
