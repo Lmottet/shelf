@@ -10,11 +10,12 @@ use super::{
     Meeting, answers,
     input::{Details, MeetingChanges, NewMeeting},
     meeting_query,
+    references::References,
 };
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Patch, Path},
     ids::MeetingId,
     state::AppState,
 };
@@ -92,7 +93,7 @@ pub(super) async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Op
 /// Announce a Meeting.
 ///
 /// Any start is accepted, past included, so a gathering can be recorded after
-/// the fact. Text is trimmed.
+/// the fact. Text is trimmed. References point at shared Editions and Series.
 #[utoipa::path(
     post,
     path = "/meetings",
@@ -101,16 +102,18 @@ pub(super) async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Op
     request_body = NewMeeting,
     responses(
         (status = 201, description = "The new Meeting", body = Meeting),
-        (status = 422, description = "An end not after the start, a text blank or too long, or a link that is not http(s)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "An end not after the start, a text blank or too long, a link that is not http(s), more than 10 References, or one that is not in the shared catalogue (`reference_not_found`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create(
     admin: AdminUser,
     State(state): State<AppState>,
-    Json(input): Json<NewMeeting>,
+    Json(mut input): Json<NewMeeting>,
 ) -> Result<(StatusCode, Json<Meeting>), ApiError> {
+    let references = References::checked(input.references.take().unwrap_or_default())?;
     let details = input.checked()?;
     let mut tx = state.db.begin().await?;
+    references.hold_targets(&mut tx).await?;
     let row = meeting_query!(
         "INSERT INTO meetings
              (id, starts_at, ends_at, place, link, description, created_by, created_at,
@@ -129,10 +132,14 @@ pub(crate) async fn create(
     )
     .fetch_one(&mut *tx)
     .await?;
+    references.replace(&mut tx, row.id).await?;
     let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
     state.timer_wake.notify_one();
-    Ok((StatusCode::CREATED, Json(meeting)))
+    Ok((
+        StatusCode::CREATED,
+        meeting.with_references(&state.db).await?,
+    ))
 }
 
 /// Change a Meeting.
@@ -150,17 +157,28 @@ pub(crate) async fn create(
         (status = 200, description = "The Meeting as it now is", body = Meeting),
         (status = 404, description = "No such Meeting", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Meeting is cancelled (`meeting_cancelled`)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "An end not after the start, a text blank or too long, a link that is not http(s), or a cleared start", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "An end not after the start, a text blank or too long, a link that is not http(s), a cleared start, more than 10 References, or one that is not in the shared catalogue (`reference_not_found`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update(
     admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
-    Json(input): Json<MeetingChanges>,
+    Json(mut input): Json<MeetingChanges>,
 ) -> Result<Json<Meeting>, ApiError> {
+    let references = match std::mem::take(&mut input.references) {
+        Patch::Keep => None,
+        Patch::Clear => Some(References::checked(Vec::new())?),
+        Patch::Set(sent) => Some(References::checked(sent)?),
+    };
     let mut tx = state.db.begin().await?;
+    // Held before the Meeting, which is still told first if it takes no write.
+    let held = match &references {
+        Some(references) => references.hold_targets(&mut tx).await,
+        None => Ok(()),
+    };
     let open = lock_open(&mut tx, id).await?;
+    held?;
     let new = input.applied_to(&open.details)?;
     // Read under the lock, so edits are recorded in the order they are made.
     let now = state.clock.now();
@@ -193,13 +211,16 @@ pub(crate) async fn update(
     )
     .fetch_one(&mut *tx)
     .await?;
+    if let Some(references) = references {
+        references.replace(&mut tx, row.id).await?;
+    }
     let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
     // Only a start, a place or a link is told.
     if changed.at != open.changed.at {
         state.timer_wake.notify_one();
     }
-    Ok(Json(meeting))
+    meeting.with_references(&state.db).await
 }
 
 /// Call a Meeting off.
@@ -235,7 +256,7 @@ pub(crate) async fn cancel(
     let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
     state.timer_wake.notify_one();
-    Ok(Json(meeting))
+    meeting.with_references(&state.db).await
 }
 
 /// Delete a Meeting created by mistake.

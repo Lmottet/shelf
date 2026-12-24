@@ -10,7 +10,7 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{Meeting, MeetingRow, MeetingSummary, write::lock_open};
+use super::{Meeting, MeetingRow, MeetingSummary, Unreferenced, write::lock_open};
 use crate::{
     auth::{AdminUser, AuthUser, Role},
     error::{ApiError, Problem},
@@ -110,7 +110,7 @@ pub(super) async fn detail(
     db: &mut PgConnection,
     row: MeetingRow,
     viewer: &AuthUser,
-) -> Result<Meeting, ApiError> {
+) -> Result<Unreferenced, ApiError> {
     let users = sqlx::query!(
         r#"SELECT u.id, u.display_name::text AS display_name,
                   a.going AS "going?", a.set_by_admin AS "set_by_admin?"
@@ -147,12 +147,12 @@ pub(super) async fn detail(
         not_going: count(&not_going),
         no_answer: count(&no_answer),
     };
-    Ok(Meeting {
+    Ok(Unreferenced(Meeting {
         summary: row.summary(counts, mine),
         going,
         not_going,
         no_answer: matches!(viewer.role, Role::Admin).then_some(no_answer),
-    })
+    }))
 }
 
 /// The Meeting's row, once an Answer to it has been written.
@@ -234,7 +234,7 @@ pub(crate) async fn answer(
     let row = row(&mut tx, id).await?;
     let meeting = detail(&mut tx, row, &user).await?;
     tx.commit().await?;
-    Ok(Json(meeting))
+    meeting.with_references(&state.db).await
 }
 
 /// An Admin's write of someone else's Answer, at any time.
@@ -259,7 +259,7 @@ async fn record(
     let row = row(&mut tx, id).await?;
     let meeting = detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
-    Ok(Json(meeting))
+    meeting.with_references(&state.db).await
 }
 
 /// Set a User's Answer.
