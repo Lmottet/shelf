@@ -353,4 +353,22 @@ mod tests {
         );
         assert_eq!(body(at, None, None, &EN), "Thursday 14 March at 19:00");
     }
+
+    /// Held to the examples `club.ts` is held to.
+    #[test]
+    fn the_channels_are_those_the_app_creates() {
+        let examples: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../packages/shared/src/rule-examples.json"
+        ))
+        .expect("rule-examples.json parses");
+        for (kind, name) in [
+            (Kind::Announced, "meetings"),
+            (Kind::Changed, "meetings"),
+            (Kind::Cancelled, "meetings"),
+            (Kind::AnswerRequest, "answerRequests"),
+            (Kind::Reminder, "reminders"),
+        ] {
+            assert_eq!(examples["pushChannels"][name], channel(kind), "{kind:?}");
+        }
+    }
 }

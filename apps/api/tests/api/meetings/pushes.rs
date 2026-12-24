@@ -2,13 +2,20 @@
 //! read the requests the mock server got. The background loop is not started by
 //! `TestApp`; one test starts it, to hold the wakes.
 
-use std::time::Duration;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use futures_util::FutureExt;
 use serde_json::{Value, json};
 use shelf_api::timer;
 use sqlx::PgPool;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339, macros::datetime};
+use tokio::{io::AsyncReadExt, net::TcpListener};
 use wiremock::{
     Mock, MockServer, Request, Respond, ResponseTemplate,
     matchers::{method, path as at},
@@ -782,4 +789,98 @@ async fn the_longest_message_fits_what_expo_takes(pool: PgPool) {
         }
         assert!(sent[0]["body"].as_str().unwrap().contains("…"));
     }
+}
+
+/// An Expo that reads each request and hangs up without answering, so it may
+/// have taken the messages. Returns its URL and the requests it read.
+async fn hanging_up() -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let read = Arc::new(AtomicUsize::new(0));
+    let counter = read.clone();
+    tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            if socket.read(&mut [0; 4096]).await.unwrap() > 0 {
+                counter.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+    });
+    (url, read)
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_request_that_expo_may_have_taken_is_not_sent_again(pool: PgPool) {
+    let u = club(pool.clone()).await;
+    let (url, read) = hanging_up().await;
+    let other = TestApp::with_env(pool, &[("EXPO_PUSH_BASE_URL", &url)]).await;
+    announced(&u).await;
+    // Past the announcement, which was stamped a little after NOW.
+    other.clock.set(minutes(1));
+
+    timer::run_due(&other.state).await;
+    timer::run_due(&other.state).await;
+
+    assert_eq!(read.load(Ordering::SeqCst), 1);
+    assert_eq!(claims(&u).await, 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_expo_that_cannot_be_reached_releases_the_claim(pool: PgPool) {
+    let u = club(pool.clone()).await;
+    // A port that was just free, with nothing listening.
+    let url = {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        format!("http://{}", listener.local_addr().unwrap())
+    };
+    let other = TestApp::with_env(pool, &[("EXPO_PUSH_BASE_URL", &url)]).await;
+    announced(&u).await;
+    // Past the announcement, which was stamped a little after NOW.
+    other.clock.set(minutes(1));
+
+    let next = timer::run_due(&other.state).await;
+
+    assert_eq!(next, None, "it was due");
+    assert_eq!(claims(&u).await, 0);
+}
+
+/// [`Accepting`], late enough for a test to write while a send is under way.
+struct Slowly;
+
+impl Respond for Slowly {
+    fn respond(&self, request: &Request) -> ResponseTemplate {
+        Accepting.respond(request).set_delay(Duration::from_secs(2))
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_push_says_what_the_meeting_says_when_it_is_sent(pool: PgPool) {
+    let u = club(pool).await;
+    expo(&u.app.mock, Slowly).await;
+    announced(&u).await;
+    // Starts later, so it is told after the first.
+    let later = create(
+        &u,
+        json!({ "starts_at": "2030-03-20T18:00:00Z", "place": "Chez Léa" }),
+    )
+    .await;
+
+    let editing = async {
+        while requests(&u.app.mock).await.is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        edit(&u, &later, json!({ "place": "Au café" })).await;
+    };
+    let (sent, ()) = tokio::join!(run_at(&u, NOW), editing);
+
+    let told: Vec<_> = sent
+        .iter()
+        .filter(|m| m["data"]["meeting_id"] == later["id"])
+        .map(|m| m["body"].as_str().unwrap())
+        .collect();
+    assert_eq!(told.len(), 2);
+    assert!(
+        told.iter().all(|body| body.ends_with("· Au café")),
+        "{told:?}"
+    );
 }

@@ -9,12 +9,12 @@ pub(crate) mod write;
 
 use axum::extract::State;
 use serde::Serialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use self::references::MeetingReference;
+use self::{input::Details, references::MeetingReference};
 use crate::{
     auth::AuthUser,
     error::{ApiError, Problem},
@@ -89,6 +89,54 @@ pub(crate) struct Meeting {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     no_answer: Option<Vec<answers::MeetingAnswer>>,
+}
+
+/// The last change of a start, a place or a link.
+#[derive(Clone, Copy)]
+struct Changed {
+    at: Option<OffsetDateTime>,
+    start: bool,
+    place: bool,
+    link: bool,
+}
+
+/// A Meeting that may still be written to.
+struct Open {
+    details: Details,
+    schedule_set_at: OffsetDateTime,
+    changed: Changed,
+}
+
+/// Lock the Meeting until the transaction ends. A cancellation is final.
+async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiError> {
+    let row = sqlx::query!(
+        "SELECT starts_at, ends_at, place, link, description, cancelled_at, schedule_set_at,
+                changed_at, changed_start, changed_place, changed_link
+         FROM meetings WHERE id = $1 FOR UPDATE",
+        id.get(),
+    )
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if row.cancelled_at.is_some() {
+        return Err(ApiError::MeetingCancelled);
+    }
+    Ok(Open {
+        details: Details {
+            starts_at: row.starts_at,
+            ends_at: row.ends_at,
+            place: row.place,
+            link: row.link,
+            description: row.description,
+        },
+        schedule_set_at: row.schedule_set_at,
+        changed: Changed {
+            at: row.changed_at,
+            start: row.changed_start,
+            place: row.changed_place,
+            link: row.changed_link,
+        },
+    })
 }
 
 /// Fill in the cards of these Meetings. They are read from the pool, so a

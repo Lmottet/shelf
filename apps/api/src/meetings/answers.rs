@@ -10,7 +10,7 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{Meeting, MeetingRow, MeetingSummary, Unreferenced, write::lock_open};
+use super::{Meeting, MeetingRow, MeetingSummary, Unreferenced, lock_open};
 use crate::{
     auth::{AdminUser, AuthUser, Role},
     error::{ApiError, Problem},

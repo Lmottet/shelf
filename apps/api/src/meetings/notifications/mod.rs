@@ -1,10 +1,13 @@
 //! Which pushes are due for which Meetings, to whom, and their claims.
 //! Everything is computed when the timer runs; only the claims are stored.
 //!
-//! A new kind is a line in [`plan`], an arm in [`recipients_of`] and its words
-//! and channel in [`wording`].
+//! A new kind is a line in [`plan`], an arm in [`Kind::is_timed`] and in
+//! [`recipients_of`], its words and channel in [`wording`], and a migration
+//! that lets `meeting_push_claims.kind` hold it.
 
 mod wording;
+
+use std::collections::HashSet;
 
 use serde::Serialize;
 use time::{Duration, OffsetDateTime};
@@ -25,7 +28,7 @@ const AFTER_ANNOUNCEMENT: Duration = Duration::hours(24);
 const TIMED_WINDOW: Duration = Duration::days(8);
 
 /// Which push of a Meeting a claim is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 enum Kind {
@@ -39,7 +42,10 @@ enum Kind {
 impl Kind {
     /// Planned from the start, rather than from something an Admin did.
     fn is_timed(self) -> bool {
-        matches!(self, Kind::AnswerRequest | Kind::Reminder)
+        match self {
+            Kind::AnswerRequest | Kind::Reminder => true,
+            Kind::Announced | Kind::Changed | Kind::Cancelled => false,
+        }
     }
 }
 
@@ -144,10 +150,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     for meeting in &meetings {
         let planned = plan(meeting, now);
         for &push in &planned {
-            let done = claimed
-                .iter()
-                .any(|c| c.0 == meeting.id && c.1 == push.kind && c.2 == push.at);
-            if done {
+            if claimed.contains(&(meeting.id, push.kind, push.at)) {
                 continue;
             }
             if push.at > now {
@@ -176,7 +179,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
 async fn read(
     state: &AppState,
     now: OffsetDateTime,
-) -> Result<(Vec<Scheduled>, Vec<(Uuid, Kind, OffsetDateTime)>), ApiError> {
+) -> Result<(Vec<Scheduled>, HashSet<(Uuid, Kind, OffsetDateTime)>), ApiError> {
     let meetings = sqlx::query!(
         "SELECT id, starts_at, place, link, created_by, created_at, schedule_set_at, changed_at,
                 changed_start, changed_place, changed_link, cancelled_at
@@ -222,9 +225,10 @@ async fn read(
 /// that of an event no phone could be told of. An Answer request or a Reminder
 /// is for its evening only, so that one is kept.
 async fn deliver(state: &AppState, meeting: &Scheduled, push: Planned) -> Result<(), ApiError> {
-    if !claim(state, meeting, push).await? {
+    let Some(meeting) = claim(state, meeting, push).await? else {
         return Ok(());
-    }
+    };
+    let meeting = &meeting;
     let sent = async {
         let users = recipients_of(state, meeting, push.kind).await?;
         let subject = references::first_subject(&state.db, meeting.id).await?;
@@ -243,16 +247,29 @@ async fn deliver(state: &AppState, meeting: &Scheduled, push: Planned) -> Result
     sent.map(|_| ())
 }
 
-/// Whether this process took the claim. The Meeting is checked again, as an
-/// Admin may have cancelled, moved or deleted it since it was read: a timed
-/// push is for the start it was planned from.
-async fn claim(state: &AppState, meeting: &Scheduled, push: Planned) -> Result<bool, ApiError> {
+/// Take the claim; None when this process did not. The Meeting is checked
+/// again, as an Admin may have cancelled, moved or deleted it since it was
+/// read: a timed push is for the start it was planned from.
+///
+/// The Meeting comes back with its start, place and link as they are now, which
+/// is what the push says. What changed stays as read: a later edit has its own
+/// push, and replaces the flags.
+async fn claim(
+    state: &AppState,
+    meeting: &Scheduled,
+    push: Planned,
+) -> Result<Option<Scheduled>, ApiError> {
     let taken = sqlx::query!(
-        "INSERT INTO meeting_push_claims (meeting_id, kind, planned_at, claimed_at)
-         SELECT id, $2, $3, $4 FROM meetings
-         WHERE id = $1 AND starts_at > $4 AND (cancelled_at IS NULL OR $2 = 'cancelled')
-           AND (NOT $5 OR schedule_set_at = $6)
-         ON CONFLICT DO NOTHING",
+        "WITH taken AS (
+             INSERT INTO meeting_push_claims (meeting_id, kind, planned_at, claimed_at)
+             SELECT id, $2, $3, $4 FROM meetings
+             WHERE id = $1 AND starts_at > $4 AND (cancelled_at IS NULL OR $2 = 'cancelled')
+               AND (NOT $5 OR schedule_set_at = $6)
+             ON CONFLICT DO NOTHING
+             RETURNING meeting_id
+         )
+         SELECT m.starts_at, m.place, m.link
+         FROM meetings m JOIN taken t ON t.meeting_id = m.id",
         meeting.id,
         push.kind as Kind,
         push.at,
@@ -260,10 +277,14 @@ async fn claim(state: &AppState, meeting: &Scheduled, push: Planned) -> Result<b
         push.kind.is_timed(),
         meeting.schedule_set_at,
     )
-    .execute(&state.db)
-    .await?
-    .rows_affected();
-    Ok(taken == 1)
+    .fetch_optional(&state.db)
+    .await?;
+    Ok(taken.map(|now| Scheduled {
+        starts_at: now.starts_at,
+        place: now.place,
+        link: now.link,
+        ..*meeting
+    }))
 }
 
 async fn release(state: &AppState, meeting: Uuid, push: Planned) -> Result<(), ApiError> {
