@@ -14,8 +14,9 @@ company, and one maintainer who builds releases by hand.
   account, and published as GitHub Releases on the public repo, tagged `mobile-v<version>`. No store
   submission. EAS increments `versionCode`; the version name is bumped by hand.
 - **Signing**: EAS generates and holds the release keystore. It is downloaded once, encrypted with
-  `age` to the same key as the database backups, and kept offline. It is never committed, encrypted
-  or not (`infra/BACKUPS.md`, "Android release keystore").
+  `age` to the same key as the database backups, and kept in the private `shelf-ops` repo and in
+  one place away from GitHub. It is never committed to the public repo, encrypted or not
+  (`infra/BACKUPS.md`, "Android release keystore").
 - **Updates**: `expo-updates` is in the first production build. It listens on the `production`
   channel only; the development variant has it disabled. The runtime version comes from the
   `fingerprint` policy. Updates are published by hand with `update:production`, which pins the
