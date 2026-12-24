@@ -220,7 +220,8 @@ pub(crate) async fn list(
 ///
 /// Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
 /// Tag Suggestions and manual Editions are deleted and their Invitation is
-/// revoked; shared Editions stay. It cannot be undone.
+/// revoked; shared Editions stay. It cannot be undone. A User who wrote Blog
+/// Posts (an Admin since demoted) is kept until those are deleted.
 #[utoipa::path(
     delete,
     operation_id = "remove_user",
@@ -230,6 +231,7 @@ pub(crate) async fn list(
     responses(
         (status = 204, description = "Removed"),
         (status = 404, description = "No User with this id", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "They wrote Blog Posts (`user_has_blog_posts`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn remove(
@@ -260,9 +262,18 @@ pub(crate) async fn remove(
     .execute(&mut *tx)
     .await?;
     // Everything else they own goes with the row (ON DELETE CASCADE).
+    // Blog Posts do not: their foreign key refuses.
     sqlx::query!("DELETE FROM users WHERE id = $1", id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(|e| {
+            let broken = e.as_database_error().and_then(|d| d.constraint());
+            if broken == Some("blog_posts_author_id_fkey") {
+                ApiError::UserHasBlogPosts
+            } else {
+                e.into()
+            }
+        })?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -7,9 +7,15 @@
 import type {
   AcceptSuggestion,
   AddItem,
+  AdminBlogPost,
   AuthorPage,
   AuthorRef,
+  BlogImageUpload,
+  BlogPostChanges,
+  BlogPostPage,
+  BlogReferenceInput,
   ConfirmRequest,
+  ConfirmedBlogImage,
   CorrectEdition,
   CreateManualEdition,
   Edition,
@@ -19,6 +25,7 @@ import type {
   Invitation,
   Library,
   LibraryView,
+  ListBlogPostsParams,
   LookupRequest,
   LookupResult,
   Me,
@@ -26,12 +33,15 @@ import type {
   MergeSeries,
   MobileSession,
   MobileSignIn,
+  NewBlogImage,
+  NewBlogPost,
   NewInvitation,
   NewReading,
   NewSuggestion,
   NewTag,
   OwnLibraryItem,
   Problem,
+  PublicBlogPost,
   Reading,
   RenameAuthor,
   SearchAuthorsParams,
@@ -77,6 +87,824 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
   headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
   body: JSON.stringify(body),
 });
+
+export type listAdminBlogPostsResponse200 = {
+  data: AdminBlogPost[]
+  status: 200
+}
+
+export type listAdminBlogPostsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listAdminBlogPostsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listAdminBlogPostsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listAdminBlogPostsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listAdminBlogPostsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listAdminBlogPostsResponseSuccess = (listAdminBlogPostsResponse200) & {
+  headers: Headers;
+};
+export type listAdminBlogPostsResponseError = (listAdminBlogPostsResponse401 | listAdminBlogPostsResponse403 | listAdminBlogPostsResponse429 | listAdminBlogPostsResponse500 | listAdminBlogPostsResponse503) & {
+  headers: Headers;
+};
+
+export type listAdminBlogPostsResponse = (listAdminBlogPostsResponseSuccess | listAdminBlogPostsResponseError)
+
+export const getListAdminBlogPostsUrl = () => {
+
+
+
+
+  return `/admin/blog/posts`
+}
+
+/**
+ * Drafts and published Posts, most recently edited first.
+ * @summary Every Blog Post.
+ */
+export const listAdminBlogPosts = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listAdminBlogPostsResponse> => {
+
+  return kyFetch<listAdminBlogPostsResponse>(getListAdminBlogPostsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createBlogPostResponse201 = {
+  data: AdminBlogPost
+  status: 201
+}
+
+export type createBlogPostResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createBlogPostResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createBlogPostResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createBlogPostResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createBlogPostResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createBlogPostResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createBlogPostResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createBlogPostResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createBlogPostResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createBlogPostResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createBlogPostResponseSuccess = (createBlogPostResponse201) & {
+  headers: Headers;
+};
+export type createBlogPostResponseError = (createBlogPostResponse400 | createBlogPostResponse401 | createBlogPostResponse403 | createBlogPostResponse409 | createBlogPostResponse413 | createBlogPostResponse415 | createBlogPostResponse422 | createBlogPostResponse429 | createBlogPostResponse500 | createBlogPostResponse503) & {
+  headers: Headers;
+};
+
+export type createBlogPostResponse = (createBlogPostResponseSuccess | createBlogPostResponseError)
+
+export const getCreateBlogPostUrl = () => {
+
+
+
+
+  return `/admin/blog/posts`
+}
+
+/**
+ * The caller is its author. Without a `slug`, one is made from the title, with
+ * a number when another Post has it.
+ * @summary Create a draft Blog Post.
+ */
+export const createBlogPost = async (newBlogPost: NewBlogPost, options?: Parameters<typeof kyFetch>[1]): Promise<createBlogPostResponse> => {
+
+  return kyFetch<createBlogPostResponse>(getCreateBlogPostUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newBlogPost, options?.headers)
+  }
+);}
+
+
+
+export type getAdminBlogPostResponse200 = {
+  data: AdminBlogPost
+  status: 200
+}
+
+export type getAdminBlogPostResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getAdminBlogPostResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getAdminBlogPostResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type getAdminBlogPostResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getAdminBlogPostResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getAdminBlogPostResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getAdminBlogPostResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getAdminBlogPostResponseSuccess = (getAdminBlogPostResponse200) & {
+  headers: Headers;
+};
+export type getAdminBlogPostResponseError = (getAdminBlogPostResponse400 | getAdminBlogPostResponse401 | getAdminBlogPostResponse403 | getAdminBlogPostResponse404 | getAdminBlogPostResponse429 | getAdminBlogPostResponse500 | getAdminBlogPostResponse503) & {
+  headers: Headers;
+};
+
+export type getAdminBlogPostResponse = (getAdminBlogPostResponseSuccess | getAdminBlogPostResponseError)
+
+export const getGetAdminBlogPostUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}`
+}
+
+/**
+ * A draft as much as a published Post.
+ * @summary One Blog Post.
+ */
+export const getAdminBlogPost = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getAdminBlogPostResponse> => {
+
+  return kyFetch<getAdminBlogPostResponse>(getGetAdminBlogPostUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteBlogPostResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteBlogPostResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteBlogPostResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteBlogPostResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteBlogPostResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteBlogPostResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteBlogPostResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteBlogPostResponse502 = {
+  data: Problem
+  status: 502
+}
+
+export type deleteBlogPostResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteBlogPostResponseSuccess = (deleteBlogPostResponse204) & {
+  headers: Headers;
+};
+export type deleteBlogPostResponseError = (deleteBlogPostResponse400 | deleteBlogPostResponse401 | deleteBlogPostResponse403 | deleteBlogPostResponse404 | deleteBlogPostResponse429 | deleteBlogPostResponse500 | deleteBlogPostResponse502 | deleteBlogPostResponse503) & {
+  headers: Headers;
+};
+
+export type deleteBlogPostResponse = (deleteBlogPostResponseSuccess | deleteBlogPostResponseError)
+
+export const getDeleteBlogPostUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}`
+}
+
+/**
+ * For good, its images with it: there is no undoing it.
+ * @summary Delete a Blog Post.
+ */
+export const deleteBlogPost = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteBlogPostResponse> => {
+
+  return kyFetch<deleteBlogPostResponse>(getDeleteBlogPostUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateBlogPostResponse200 = {
+  data: AdminBlogPost
+  status: 200
+}
+
+export type updateBlogPostResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateBlogPostResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateBlogPostResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateBlogPostResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateBlogPostResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateBlogPostResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateBlogPostResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateBlogPostResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateBlogPostResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateBlogPostResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateBlogPostResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateBlogPostResponseSuccess = (updateBlogPostResponse200) & {
+  headers: Headers;
+};
+export type updateBlogPostResponseError = (updateBlogPostResponse400 | updateBlogPostResponse401 | updateBlogPostResponse403 | updateBlogPostResponse404 | updateBlogPostResponse409 | updateBlogPostResponse413 | updateBlogPostResponse415 | updateBlogPostResponse422 | updateBlogPostResponse429 | updateBlogPostResponse500 | updateBlogPostResponse503) & {
+  headers: Headers;
+};
+
+export type updateBlogPostResponse = (updateBlogPostResponseSuccess | updateBlogPostResponseError)
+
+export const getUpdateBlogPostUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}`
+}
+
+/**
+ * Published or not: only what the body names changes. A published Post keeps
+ * a body. Images the Post no longer uses are removed once an hour old.
+ * @summary Edit a Blog Post.
+ */
+export const updateBlogPost = async (id: string,
+    blogPostChanges: BlogPostChanges, options?: Parameters<typeof kyFetch>[1]): Promise<updateBlogPostResponse> => {
+
+  return kyFetch<updateBlogPostResponse>(getUpdateBlogPostUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', blogPostChanges, options?.headers)
+  }
+);}
+
+
+
+export type signBlogImageUploadResponse201 = {
+  data: BlogImageUpload
+  status: 201
+}
+
+export type signBlogImageUploadResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type signBlogImageUploadResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type signBlogImageUploadResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type signBlogImageUploadResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type signBlogImageUploadResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type signBlogImageUploadResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type signBlogImageUploadResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type signBlogImageUploadResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type signBlogImageUploadResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type signBlogImageUploadResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type signBlogImageUploadResponseSuccess = (signBlogImageUploadResponse201) & {
+  headers: Headers;
+};
+export type signBlogImageUploadResponseError = (signBlogImageUploadResponse400 | signBlogImageUploadResponse401 | signBlogImageUploadResponse403 | signBlogImageUploadResponse404 | signBlogImageUploadResponse413 | signBlogImageUploadResponse415 | signBlogImageUploadResponse422 | signBlogImageUploadResponse429 | signBlogImageUploadResponse500 | signBlogImageUploadResponse503) & {
+  headers: Headers;
+};
+
+export type signBlogImageUploadResponse = (signBlogImageUploadResponseSuccess | signBlogImageUploadResponseError)
+
+export const getSignBlogImageUploadUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}/images`
+}
+
+/**
+ * Answers a URL the browser uploads the file to, straight to storage. The
+ * image counts once it is confirmed.
+ * @summary Start an image upload.
+ */
+export const signBlogImageUpload = async (id: string,
+    newBlogImage: NewBlogImage, options?: Parameters<typeof kyFetch>[1]): Promise<signBlogImageUploadResponse> => {
+
+  return kyFetch<signBlogImageUploadResponse>(getSignBlogImageUploadUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newBlogImage, options?.headers)
+  }
+);}
+
+
+
+export type confirmBlogImageResponse200 = {
+  data: ConfirmedBlogImage
+  status: 200
+}
+
+export type confirmBlogImageResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type confirmBlogImageResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type confirmBlogImageResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type confirmBlogImageResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type confirmBlogImageResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type confirmBlogImageResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type confirmBlogImageResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type confirmBlogImageResponse502 = {
+  data: Problem
+  status: 502
+}
+
+export type confirmBlogImageResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type confirmBlogImageResponseSuccess = (confirmBlogImageResponse200) & {
+  headers: Headers;
+};
+export type confirmBlogImageResponseError = (confirmBlogImageResponse400 | confirmBlogImageResponse401 | confirmBlogImageResponse403 | confirmBlogImageResponse404 | confirmBlogImageResponse422 | confirmBlogImageResponse429 | confirmBlogImageResponse500 | confirmBlogImageResponse502 | confirmBlogImageResponse503) & {
+  headers: Headers;
+};
+
+export type confirmBlogImageResponse = (confirmBlogImageResponseSuccess | confirmBlogImageResponseError)
+
+export const getConfirmBlogImageUrl = (id: string,
+    imageId: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}/images/${imageId}/confirm`
+}
+
+/**
+ * Checks that storage holds what was announced. An object of another type or
+ * size is removed, and its upload with it.
+ * @summary Confirm an image upload.
+ */
+export const confirmBlogImage = async (id: string,
+    imageId: string, options?: Parameters<typeof kyFetch>[1]): Promise<confirmBlogImageResponse> => {
+
+  return kyFetch<confirmBlogImageResponse>(getConfirmBlogImageUrl(id,imageId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type publishBlogPostResponse200 = {
+  data: AdminBlogPost
+  status: 200
+}
+
+export type publishBlogPostResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type publishBlogPostResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type publishBlogPostResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type publishBlogPostResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type publishBlogPostResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type publishBlogPostResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type publishBlogPostResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type publishBlogPostResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type publishBlogPostResponseSuccess = (publishBlogPostResponse200) & {
+  headers: Headers;
+};
+export type publishBlogPostResponseError = (publishBlogPostResponse400 | publishBlogPostResponse401 | publishBlogPostResponse403 | publishBlogPostResponse404 | publishBlogPostResponse422 | publishBlogPostResponse429 | publishBlogPostResponse500 | publishBlogPostResponse503) & {
+  headers: Headers;
+};
+
+export type publishBlogPostResponse = (publishBlogPostResponseSuccess | publishBlogPostResponseError)
+
+export const getPublishBlogPostUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}/publish`
+}
+
+/**
+ * The first publication dates the Post and freezes its slug; publishing again
+ * keeps both. A published Post is answered as it is.
+ * @summary Publish a Blog Post.
+ */
+export const publishBlogPost = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<publishBlogPostResponse> => {
+
+  return kyFetch<publishBlogPostResponse>(getPublishBlogPostUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type setBlogPostReferencesResponse200 = {
+  data: AdminBlogPost
+  status: 200
+}
+
+export type setBlogPostReferencesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type setBlogPostReferencesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type setBlogPostReferencesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type setBlogPostReferencesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type setBlogPostReferencesResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type setBlogPostReferencesResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type setBlogPostReferencesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setBlogPostReferencesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type setBlogPostReferencesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type setBlogPostReferencesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type setBlogPostReferencesResponseSuccess = (setBlogPostReferencesResponse200) & {
+  headers: Headers;
+};
+export type setBlogPostReferencesResponseError = (setBlogPostReferencesResponse400 | setBlogPostReferencesResponse401 | setBlogPostReferencesResponse403 | setBlogPostReferencesResponse404 | setBlogPostReferencesResponse413 | setBlogPostReferencesResponse415 | setBlogPostReferencesResponse422 | setBlogPostReferencesResponse429 | setBlogPostReferencesResponse500 | setBlogPostReferencesResponse503) & {
+  headers: Headers;
+};
+
+export type setBlogPostReferencesResponse = (setBlogPostReferencesResponseSuccess | setBlogPostReferencesResponseError)
+
+export const getSetBlogPostReferencesUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}/references`
+}
+
+/**
+ * The ordered list replaces the one the Post had. A target listed twice keeps
+ * its first place. At most 30.
+ * @summary Set a Blog Post's References.
+ */
+export const setBlogPostReferences = async (id: string,
+    blogReferenceInput: BlogReferenceInput[], options?: Parameters<typeof kyFetch>[1]): Promise<setBlogPostReferencesResponse> => {
+
+  return kyFetch<setBlogPostReferencesResponse>(getSetBlogPostReferencesUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', blogReferenceInput, options?.headers)
+  }
+);}
+
+
+
+export type unpublishBlogPostResponse200 = {
+  data: AdminBlogPost
+  status: 200
+}
+
+export type unpublishBlogPostResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type unpublishBlogPostResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type unpublishBlogPostResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type unpublishBlogPostResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type unpublishBlogPostResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type unpublishBlogPostResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type unpublishBlogPostResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type unpublishBlogPostResponseSuccess = (unpublishBlogPostResponse200) & {
+  headers: Headers;
+};
+export type unpublishBlogPostResponseError = (unpublishBlogPostResponse400 | unpublishBlogPostResponse401 | unpublishBlogPostResponse403 | unpublishBlogPostResponse404 | unpublishBlogPostResponse429 | unpublishBlogPostResponse500 | unpublishBlogPostResponse503) & {
+  headers: Headers;
+};
+
+export type unpublishBlogPostResponse = (unpublishBlogPostResponseSuccess | unpublishBlogPostResponseError)
+
+export const getUnpublishBlogPostUrl = (id: string,) => {
+
+
+
+
+  return `/admin/blog/posts/${id}/unpublish`
+}
+
+/**
+ * It returns to draft. Its publication date and frozen slug stay.
+ * @summary Unpublish a Blog Post.
+ */
+export const unpublishBlogPost = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<unpublishBlogPostResponse> => {
+
+  return kyFetch<unpublishBlogPostResponse>(getUnpublishBlogPostUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
 
 export type googleMobileResponse200 = {
   data: MobileSession
@@ -691,6 +1519,137 @@ export const mergeAuthor = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', mergeAuthorBody, options?.headers)
+  }
+);}
+
+
+
+export type listBlogPostsResponse200 = {
+  data: BlogPostPage
+  status: 200
+}
+
+export type listBlogPostsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listBlogPostsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listBlogPostsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listBlogPostsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listBlogPostsResponseSuccess = (listBlogPostsResponse200) & {
+  headers: Headers;
+};
+export type listBlogPostsResponseError = (listBlogPostsResponse400 | listBlogPostsResponse429 | listBlogPostsResponse500 | listBlogPostsResponse503) & {
+  headers: Headers;
+};
+
+export type listBlogPostsResponse = (listBlogPostsResponseSuccess | listBlogPostsResponseError)
+
+export const getListBlogPostsUrl = (params?: ListBlogPostsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/blog/posts?${stringifiedParams}` : `/blog/posts`
+}
+
+/**
+ * Newest publication first, 20 to a page. Open to anyone; a signed-in caller
+ * gets the same answer.
+ * @summary The published Blog Posts.
+ */
+export const listBlogPosts = async (params?: ListBlogPostsParams, options?: Parameters<typeof kyFetch>[1]): Promise<listBlogPostsResponse> => {
+
+  return kyFetch<listBlogPostsResponse>(getListBlogPostsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getBlogPostResponse200 = {
+  data: PublicBlogPost
+  status: 200
+}
+
+export type getBlogPostResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getBlogPostResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getBlogPostResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getBlogPostResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getBlogPostResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getBlogPostResponseSuccess = (getBlogPostResponse200) & {
+  headers: Headers;
+};
+export type getBlogPostResponseError = (getBlogPostResponse400 | getBlogPostResponse404 | getBlogPostResponse429 | getBlogPostResponse500 | getBlogPostResponse503) & {
+  headers: Headers;
+};
+
+export type getBlogPostResponse = (getBlogPostResponseSuccess | getBlogPostResponseError)
+
+export const getGetBlogPostUrl = (slug: string,) => {
+
+
+
+
+  return `/blog/posts/${slug}`
+}
+
+/**
+ * Open to anyone; a signed-in caller gets the same answer.
+ * @summary One published Blog Post, by its slug.
+ */
+export const getBlogPost = async (slug: string, options?: Parameters<typeof kyFetch>[1]): Promise<getBlogPostResponse> => {
+
+  return kyFetch<getBlogPostResponse>(getGetBlogPostUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -4275,6 +5234,11 @@ export type removeUserResponse404 = {
   status: 404
 }
 
+export type removeUserResponse409 = {
+  data: Problem
+  status: 409
+}
+
 export type removeUserResponse429 = {
   data: Problem
   status: 429
@@ -4293,7 +5257,7 @@ export type removeUserResponse503 = {
 export type removeUserResponseSuccess = (removeUserResponse204) & {
   headers: Headers;
 };
-export type removeUserResponseError = (removeUserResponse400 | removeUserResponse401 | removeUserResponse403 | removeUserResponse404 | removeUserResponse429 | removeUserResponse500 | removeUserResponse503) & {
+export type removeUserResponseError = (removeUserResponse400 | removeUserResponse401 | removeUserResponse403 | removeUserResponse404 | removeUserResponse409 | removeUserResponse429 | removeUserResponse500 | removeUserResponse503) & {
   headers: Headers;
 };
 
@@ -4310,7 +5274,8 @@ export const getRemoveUserUrl = (id: string,) => {
 /**
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
  * Tag Suggestions and manual Editions are deleted and their Invitation is
- * revoked; shared Editions stay. It cannot be undone.
+ * revoked; shared Editions stay. It cannot be undone. A User who wrote Blog
+ * Posts (an Admin since demoted) is kept until those are deleted.
  * @summary Remove a User.
  */
 export const removeUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeUserResponse> => {

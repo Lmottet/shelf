@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Captured from R2 (the shelf-blog-dev bucket) on 2026-12-23 UTC: elements,
+  their order, the percent-encoded keys and how LastModified is written
+  (e.g. 2026-12-23T23:51:16.796Z). R2 sends it on one line. The tests fill in
+  the {placeholders}, which stand for the captured names, keys and times.
+-->
+<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Name>shelf-test</Name>
+  <Contents>
+    <Key>{key1}</Key>
+    <Size>7</Size>
+    <LastModified>{modified1}</LastModified>
+    <ETag>&quot;8777836f01f722d4968c6e9edca40d1a&quot;</ETag>
+    <StorageClass>STANDARD</StorageClass>
+  </Contents>
+  <Contents>
+    <Key>{key2}</Key>
+    <Size>7</Size>
+    <LastModified>{modified2}</LastModified>
+    <ETag>&quot;8777836f01f722d4968c6e9edca40d1a&quot;</ETag>
+    <StorageClass>STANDARD</StorageClass>
+  </Contents>
+  {truncation}
+  <Prefix>{prefix}</Prefix>
+  <MaxKeys>1000</MaxKeys>
+  <KeyCount>2</KeyCount>
+  <EncodingType>url</EncodingType>
+</ListBucketResult>

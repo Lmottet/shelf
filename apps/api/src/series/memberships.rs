@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// A Series an Edition is in, as the Edition lists it.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub(crate) struct SeriesMembership {
     series_id: Uuid,
     /// The Series' name.

@@ -47,6 +47,30 @@ pub enum ProblemCode {
     AlreadyDecided,
     /// An Edition still lists the Author.
     AuthorListed,
+    /// The User wrote Blog Posts, which keep their byline.
+    UserHasBlogPosts,
+    /// The slug of a published Blog Post no longer changes.
+    SlugFrozen,
+    /// A Blog Post with a blank body cannot be published.
+    PostBodyBlank,
+    /// The Blog Post's author has no display name to sign it with.
+    AuthorUnnamed,
+    /// A Reference of a Blog Post names nothing in the shared catalogue.
+    ReferenceNotFound,
+    /// An image must be a PNG, a JPEG or a WebP.
+    ImageType,
+    /// An image is larger than what is taken, or empty.
+    ImageSize,
+    /// Nothing was uploaded for the image.
+    ImageMissing,
+    /// What was uploaded is not of the announced type and size.
+    ImageMismatch,
+    /// The Poster is not a confirmed image of the Blog Post.
+    PosterImage,
+    /// The server has no image storage.
+    ImageStorageUnavailable,
+    /// Image storage did not do what was asked.
+    ImageStorageFailed,
     RateLimited,
     Upstream,
     Internal,
@@ -84,6 +108,19 @@ pub enum ApiError {
     AlreadyDecided(String),
     #[error("an Edition still lists the Author")]
     AuthorListed,
+    #[error("the User wrote Blog Posts")]
+    UserHasBlogPosts,
+    /// A 422 that clients tell apart from a field that does not fit.
+    #[error("refused: {detail}")]
+    Refused {
+        code: ProblemCode,
+        detail: &'static str,
+    },
+    #[error("no image storage is configured")]
+    StorageUnavailable,
+    /// The cause is logged, never sent.
+    #[error("image storage failure: {0}")]
+    StorageFailed(String),
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
     /// No database connection became free in time: worth retrying.
@@ -194,6 +231,10 @@ pub(crate) fn problem_for_status(status: StatusCode) -> Response {
     problem_response(status, code, title, detail)
 }
 
+fn conflict(code: ProblemCode, detail: &str) -> Response {
+    problem_response(StatusCode::CONFLICT, code, "Conflict", detail)
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match &self {
@@ -224,21 +265,33 @@ impl IntoResponse for ApiError {
                 "You are not allowed to do this.",
             ),
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
-            ApiError::Conflict(d) => {
-                problem_response(StatusCode::CONFLICT, ProblemCode::Conflict, "Conflict", d)
-            }
-            ApiError::AlreadyDecided(d) => problem_response(
-                StatusCode::CONFLICT,
-                ProblemCode::AlreadyDecided,
-                "Conflict",
-                d,
-            ),
-            ApiError::AuthorListed => problem_response(
-                StatusCode::CONFLICT,
+            ApiError::Conflict(d) => conflict(ProblemCode::Conflict, d),
+            ApiError::AlreadyDecided(d) => conflict(ProblemCode::AlreadyDecided, d),
+            ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
-                "Conflict",
                 "An Edition still lists this Author.",
             ),
+            ApiError::UserHasBlogPosts => {
+                conflict(ProblemCode::UserHasBlogPosts, "This User wrote Blog Posts.")
+            }
+            ApiError::Refused { code, detail } => {
+                problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
+            }
+            ApiError::StorageUnavailable => problem_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                ProblemCode::ImageStorageUnavailable,
+                "Service Unavailable",
+                "Image storage is not configured.",
+            ),
+            ApiError::StorageFailed(_) => {
+                tracing::error!(error = %self, "image storage failure");
+                problem_response(
+                    StatusCode::BAD_GATEWAY,
+                    ProblemCode::ImageStorageFailed,
+                    "Bad Gateway",
+                    "Image storage failed.",
+                )
+            }
             ApiError::RateLimited { retry_after_secs } => {
                 let mut res = problem_for_status(StatusCode::TOO_MANY_REQUESTS);
                 res.headers_mut()

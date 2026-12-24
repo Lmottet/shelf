@@ -22,7 +22,7 @@ use crate::{
     access::{self, Policies, Policy, Routes},
     auth,
     auth::Public,
-    authors, editions,
+    authors, blog, editions,
     error::ApiError,
     extract::Json,
     invitations, items, libraries, lookup, middleware,
@@ -165,11 +165,26 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(lookup::routes::lookup))
         .routes(routes!(lookup::routes::confirm));
 
+    let public = OpenApiRouter::new()
+        .routes(routes!(blog::public::list))
+        .routes(routes!(blog::public::get));
+
     // A path may serve callers of both kinds (GET /editions/{id} is any
     // User's, PATCH is an Admin's): each operation sits in its own group.
     let admin = OpenApiRouter::new()
         .routes(routes!(authors::rename, authors::delete))
         .routes(routes!(authors::merge))
+        .routes(routes!(blog::admin::list, blog::admin::create))
+        .routes(routes!(
+            blog::admin::get,
+            blog::admin::update,
+            blog::admin::delete
+        ))
+        .routes(routes!(blog::images::sign))
+        .routes(routes!(blog::images::confirm))
+        .routes(routes!(blog::lifecycle::publish))
+        .routes(routes!(blog::lifecycle::unpublish))
+        .routes(routes!(blog::references::set))
         .routes(routes!(series::delete))
         .routes(routes!(series::merge))
         .routes(routes!(editions::correct))
@@ -185,6 +200,7 @@ pub(crate) fn routes() -> Routes {
 
     Routes::new(ApiDoc::openapi())
         .group(Policy::PROBE, anyone)
+        .group(Policy::PUBLIC, public)
         .group(Policy::APP_SIGN_IN, app_sign_in)
         .group(Policy::SIGN_OUT, sign_out)
         .group(Policy::SIGNED_IN, signed_in)

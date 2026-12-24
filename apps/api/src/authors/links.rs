@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// An Author as an Edition lists them.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub(crate) struct AuthorRef {
     pub(super) id: Uuid,
     pub(super) name: String,

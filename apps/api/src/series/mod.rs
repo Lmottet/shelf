@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AdminUser, AuthUser},
+    blog,
     editions::{self, Edition, Language},
     error::{ApiError, Problem},
     extract::{Json, Path, Query},
@@ -381,6 +382,7 @@ pub(crate) async fn merge(
         return Err(ApiError::NotFound);
     }
     memberships::move_all(&mut tx, id, into, now).await?;
+    blog::references::repoint(&mut tx, id.get(), into.get()).await?;
     // Deleted before its key is copied: a key belongs to one Series at a time.
     let key = sqlx::query_scalar!(
         "DELETE FROM series WHERE id = $1 RETURNING ol_series_key",
@@ -421,11 +423,16 @@ pub(crate) async fn delete(
     State(state): State<AppState>,
     Path(id): Path<SeriesId>,
 ) -> Result<StatusCode, ApiError> {
-    let done = sqlx::query!("DELETE FROM series WHERE id = $1", id.get())
-        .execute(&state.db)
+    let mut tx = state.db.begin().await?;
+    sqlx::query!("SELECT id FROM series WHERE id = $1 FOR UPDATE", id.get())
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    // Before the cascade takes their References.
+    blog::references::lock_posts(&mut tx, id.get()).await?;
+    sqlx::query!("DELETE FROM series WHERE id = $1", id.get())
+        .execute(&mut *tx)
         .await?;
-    if done.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

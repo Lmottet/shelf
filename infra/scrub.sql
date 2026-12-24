@@ -37,6 +37,17 @@ SET name = 'redacted',
     note = NULL
 WHERE suggested_by NOT IN (SELECT id FROM keep);
 
+-- A draft is someone's unpublished words. The slug is made from the title.
+UPDATE blog_posts
+SET title        = 'redacted',
+    slug         = 'redacted-' || replace(id::text, '-', ''),
+    excerpt      = NULL,
+    list_excerpt = 'redacted',
+    body         = 'redacted',
+    -- A Poster keeps an alt text, as its CHECK asks.
+    poster_alt   = CASE WHEN poster_image_id IS NOT NULL THEN 'redacted' END
+WHERE author_id NOT IN (SELECT id FROM keep);
+
 -- Prove it: fail (and roll back) if anything real is left.
 DO $$
 DECLARE n bigint;
@@ -57,6 +68,12 @@ BEGIN
     SELECT count(*) INTO n FROM tag_suggestions
     WHERE (name <> 'redacted' OR note IS NOT NULL) AND suggested_by NOT IN (SELECT id FROM keep);
     IF n > 0 THEN RAISE EXCEPTION '% Tag Suggestions of non-kept Users keep their words', n; END IF;
+
+    SELECT count(*) INTO n FROM blog_posts
+    WHERE (title <> 'redacted' OR slug NOT LIKE 'redacted-%' OR excerpt IS NOT NULL
+           OR list_excerpt <> 'redacted' OR body <> 'redacted' OR poster_alt <> 'redacted')
+      AND author_id NOT IN (SELECT id FROM keep);
+    IF n > 0 THEN RAISE EXCEPTION '% Blog Posts of non-kept Users keep their words', n; END IF;
 
     SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM invitations)
          + (SELECT count(*) FROM login_attempts) INTO n;

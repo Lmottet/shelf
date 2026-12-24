@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM blog_images i USING blog_posts p\n         WHERE p.id = $1 AND i.post_id = p.id AND i.created_at < $2\n           AND (i.confirmed_at IS NULL\n                OR (p.poster_image_id IS DISTINCT FROM i.id AND strpos(p.body, i.id::text) = 0))\n         RETURNING i.object_key",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "object_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_images",
+            "name": "object_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "429a772cdbfcdfb402d6a6c23ece04aa8b460b562553bdf3b5b0164dcb1a33ff"
+}
