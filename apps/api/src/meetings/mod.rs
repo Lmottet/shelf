@@ -1,6 +1,7 @@
 //! Meetings of the book club: every User reads them, Admins write them (in
 //! [`write`]). The server keeps instants only, never a time zone.
 
+pub(crate) mod answers;
 mod input;
 pub(crate) mod write;
 
@@ -18,6 +19,37 @@ use crate::{
     state::AppState,
 };
 
+/// A Meeting's own columns.
+pub(crate) struct MeetingRow {
+    id: Uuid,
+    starts_at: OffsetDateTime,
+    ends_at: Option<OffsetDateTime>,
+    place: Option<String>,
+    link: Option<String>,
+    description: Option<String>,
+    cancelled_at: Option<OffsetDateTime>,
+}
+
+impl MeetingRow {
+    fn summary(
+        self,
+        counts: answers::AnswerCounts,
+        my_answer: Option<answers::Answer>,
+    ) -> MeetingSummary {
+        MeetingSummary {
+            id: self.id,
+            starts_at: self.starts_at,
+            ends_at: self.ends_at,
+            place: self.place,
+            link: self.link,
+            description: self.description,
+            cancelled_at: self.cancelled_at,
+            counts,
+            my_answer,
+        }
+    }
+}
+
 /// A Meeting as the list shows it.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct MeetingSummary {
@@ -34,6 +66,9 @@ pub(crate) struct MeetingSummary {
     /// Set once the Meeting is called off, for good.
     #[serde(with = "time::serde::rfc3339::option")]
     cancelled_at: Option<OffsetDateTime>,
+    counts: answers::AnswerCounts,
+    /// The caller's own Answer; null when they have not given one.
+    my_answer: Option<answers::Answer>,
 }
 
 /// One Meeting in detail.
@@ -41,14 +76,20 @@ pub(crate) struct MeetingSummary {
 pub(crate) struct Meeting {
     #[serde(flatten)]
     summary: MeetingSummary,
+    going: Vec<answers::MeetingAnswer>,
+    not_going: Vec<answers::MeetingAnswer>,
+    /// Users without an Answer, for an Admin only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    no_answer: Option<Vec<answers::MeetingAnswer>>,
 }
 
-/// `query_as!(MeetingSummary, ..)` with the columns filled in between `$before`
+/// `query_as!(MeetingRow, ..)` with the columns filled in between `$before`
 /// and `$after`: the one place that maps the table to what is read.
 macro_rules! meeting_query {
     ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
-            MeetingSummary,
+            $crate::meetings::MeetingRow,
             $before
                 + " id, starts_at, ends_at, place, link, description, cancelled_at "
                 + $after,
@@ -73,7 +114,7 @@ pub(crate) use meeting_query;
     )
 )]
 pub(crate) async fn list(
-    _: AuthUser,
+    user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<MeetingSummary>>, ApiError> {
     let meetings = meeting_query!(
@@ -85,7 +126,8 @@ pub(crate) async fn list(
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(meetings))
+    let mut db = state.db.acquire().await?;
+    Ok(Json(answers::summaries(&mut db, meetings, user.id).await?))
 }
 
 /// Read one Meeting.
@@ -103,13 +145,14 @@ pub(crate) async fn list(
     )
 )]
 pub(crate) async fn get(
-    _: AuthUser,
+    user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
 ) -> Result<Json<Meeting>, ApiError> {
-    let summary = meeting_query!("SELECT", "FROM meetings WHERE id = $1", id.get())
+    let row = meeting_query!("SELECT", "FROM meetings WHERE id = $1", id.get())
         .fetch_optional(&state.db)
         .await?
         .ok_or(ApiError::NotFound)?;
-    Ok(Json(Meeting { summary }))
+    let mut db = state.db.acquire().await?;
+    Ok(Json(answers::detail(&mut db, row, &user).await?))
 }

@@ -44,6 +44,7 @@ export const ProblemCode = {
   image_storage_failed: 'image_storage_failed',
   quote_text: 'quote_text',
   meeting_cancelled: 'meeting_cancelled',
+  meeting_started: 'meeting_started',
   mobile_session_required: 'mobile_session_required',
   rate_limited: 'rate_limited',
   upstream: 'upstream',

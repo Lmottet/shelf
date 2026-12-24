@@ -81,6 +81,8 @@ pub enum ProblemCode {
     QuoteText,
     /// The Meeting is cancelled, which is final.
     MeetingCancelled,
+    /// The Meeting has started, which freezes a User's Answer.
+    MeetingStarted,
     /// Only the mobile app's Sessions may do this.
     MobileSessionRequired,
     RateLimited,
@@ -124,6 +126,8 @@ pub enum ApiError {
     ReadingClosed,
     #[error("the Meeting is cancelled")]
     MeetingCancelled,
+    #[error("the Meeting has started")]
+    MeetingStarted,
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("the User wrote Blog Posts")]
@@ -297,6 +301,9 @@ impl IntoResponse for ApiError {
             ),
             ApiError::MeetingCancelled => {
                 conflict(ProblemCode::MeetingCancelled, "This Meeting is cancelled.")
+            }
+            ApiError::MeetingStarted => {
+                conflict(ProblemCode::MeetingStarted, "This Meeting has started.")
             }
             ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,

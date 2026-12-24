@@ -5,6 +5,12 @@ use sqlx::PgPool;
 use time::macros::datetime;
 use uuid::Uuid;
 
+/// A detail as a User who is no Admin reads it.
+fn without_silent_names(mut meeting: Value) -> Value {
+    meeting.as_object_mut().unwrap().remove("no_answer");
+    meeting
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn every_user_reads_a_meeting_with_every_optional_field(pool: PgPool) {
     let u = users(pool).await;
@@ -27,11 +33,16 @@ async fn every_user_reads_a_meeting_with_every_optional_field(pool: PgPool) {
         "link": "https://meet.example.test/club",
         "description": "We talk about chapter one.",
         "cancelled_at": null,
+        "counts": { "going": 0, "not_going": 0, "no_answer": 3 },
+        "my_answer": null,
     });
-    assert_eq!(made, expected);
+    let mut detail = expected.clone();
+    detail["going"] = json!([]);
+    detail["not_going"] = json!([]);
+    assert_eq!(without_silent_names(made.clone()), detail);
 
     let (status, got) = api(&u.app, "GET", &path(&made), Some(&u.ann), None).await;
-    assert_eq!((status, got), (200, expected.clone()));
+    assert_eq!((status, got), (200, detail));
     let (status, list) = api(&u.app, "GET", "/meetings", Some(&u.bob), None).await;
     assert_eq!((status, list), (200, json!([expected])));
 }
@@ -44,7 +55,7 @@ async fn a_meeting_needs_only_a_start(pool: PgPool) {
         assert_eq!(made[field], Value::Null, "{field}");
     }
     let (_, got) = api(&u.app, "GET", &path(&made), Some(&u.ann), None).await;
-    assert_eq!(got, made);
+    assert_eq!(got, without_silent_names(made));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

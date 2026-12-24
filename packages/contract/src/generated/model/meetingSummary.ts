@@ -4,6 +4,8 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { Answer } from './answer';
+import type { AnswerCounts } from './answerCounts';
 
 /**
  * A Meeting as the list shows it.
@@ -14,6 +16,7 @@ export interface MeetingSummary {
      * @nullable
      */
   cancelled_at?: string | null;
+  counts: AnswerCounts;
   /** @nullable */
   description?: string | null;
   /** @nullable */
@@ -24,6 +27,7 @@ export interface MeetingSummary {
      * @nullable
      */
   link?: string | null;
+  my_answer?: Answer | null;
   /**
      * Where people meet, as free text.
      * @nullable
