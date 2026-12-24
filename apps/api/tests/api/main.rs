@@ -12,7 +12,6 @@ mod auth;
 mod authors;
 mod contract;
 mod discord;
-mod discord_commands;
 mod editions;
 mod http;
 mod invitations;

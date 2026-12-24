@@ -3,6 +3,8 @@
 //! The events are not captures: they were written on 2026-12-23 from Discord's
 //! documented shapes and twilight 0.18's models, with invented names and ids.
 
+mod commands;
+
 use time::Duration;
 use twilight_gateway::{Intents, Shard, ShardId};
 use wiremock::{
@@ -24,13 +26,13 @@ use crate::support::{
     users_with_env,
 };
 
-pub(crate) const BOOK_GUILD: &str = "100000000000000001";
+const BOOK_GUILD: &str = "100000000000000001";
 
-pub(crate) fn dispatch(kind: &str, data: &Value) -> String {
+fn dispatch(kind: &str, data: &Value) -> String {
     json!({ "op": 0, "s": 1, "t": kind, "d": data }).to_string()
 }
 
-pub(crate) fn guild_create(id: &str, name: &str) -> String {
+fn guild_create(id: &str, name: &str) -> String {
     dispatch(
         "GUILD_CREATE",
         &json!({
@@ -52,11 +54,11 @@ pub(crate) fn guild_create(id: &str, name: &str) -> String {
     )
 }
 
-pub(crate) async fn hear(u: &Users, event: String) {
+async fn hear(u: &Users, event: String) {
     handle_event(&u.app.state, event).await.expect("handled");
 }
 
-pub(crate) async fn guilds(u: &Users) -> Vec<Value> {
+async fn guilds(u: &Users) -> Vec<Value> {
     let (status, body) = api(&u.app, "GET", "/discord/guilds", Some(&u.admin), None).await;
     assert_eq!(status, 200, "{body}");
     body.as_array().unwrap().clone()
@@ -117,7 +119,7 @@ fn unavailable_guild_create(id: &str) -> String {
 }
 
 /// READY, listing every Guild the bot is in, each still unavailable.
-pub(crate) fn ready(ids: &[&str]) -> String {
+fn ready(ids: &[&str]) -> String {
     let guilds: Vec<Value> = ids
         .iter()
         .map(|id| json!({ "id": id, "unavailable": true }))
@@ -153,7 +155,7 @@ fn guild_path(guild: &Value) -> String {
     format!("/discord/guilds/{}", guild["id"].as_str().unwrap())
 }
 
-pub(crate) async fn change_guild(u: &Users, guild: &Value, change: Value) -> (u16, Value) {
+async fn change_guild(u: &Users, guild: &Value, change: Value) -> (u16, Value) {
     let path = guild_path(guild);
     let (status, body) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(change)).await;
     (status, body)
@@ -473,9 +475,9 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
     assert_eq!(settings(&u, BOOK_GUILD).await, None);
 }
 
-pub(crate) const BOT: &str = "300000000000000004";
+const BOT: &str = "300000000000000004";
 const BOT_ROLE: &str = "500000000000000001";
-pub(crate) const TOKEN: (&str, &str) = ("DISCORD_BOT_TOKEN", "test-token");
+const TOKEN: (&str, &str) = ("DISCORD_BOT_TOKEN", "test-token");
 const VIEW: u64 = 1 << 10;
 const SEND: u64 = 1 << 11;
 

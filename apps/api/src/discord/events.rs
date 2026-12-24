@@ -50,9 +50,9 @@ pub(super) async fn take_in(state: &AppState, json: String) -> Result<Reply, Eve
         // others were removed while it was away.
         Event::Ready(ready) => {
             state.discord.set_connected(true);
+            state.discord.set_application(ready.application.id);
             let present: Vec<_> = ready.guilds.iter().map(|guild| guild.id).collect();
             guilds::left_all_but(state, &present).await?;
-            state.discord.set_application(ready.application.id);
             reply = Some(Box::pin(commands::register_global(state.clone())));
         }
         Event::Resumed => state.discord.set_connected(true),

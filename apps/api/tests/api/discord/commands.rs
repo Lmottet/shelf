@@ -15,10 +15,8 @@ use wiremock::{
     matchers::{method, path},
 };
 
-use crate::{
-    discord::{BOOK_GUILD, BOT, TOKEN, change_guild, dispatch, guild_create, guilds, hear, ready},
-    support::{Users, users_with_env},
-};
+use super::{BOOK_GUILD, BOT, TOKEN, change_guild, dispatch, guild_create, guilds, hear, ready};
+use crate::support::{Users, users_with_env};
 
 const GLOBAL: &str = "/discord/api/v10/applications/300000000000000004/commands";
 
