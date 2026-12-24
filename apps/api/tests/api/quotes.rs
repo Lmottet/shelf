@@ -308,3 +308,166 @@ async fn a_quote_is_not_reached_through_another_of_your_items(pool: PgPool) {
     assert_eq!(list(&u, Some(&u.ann), &other).await.1, json!([]));
     assert_eq!(list(&u, Some(&u.ann), &item).await.1, json!([quote]));
 }
+
+async fn own(u: &Users, bearer: Option<&str>) -> (u16, Value) {
+    api(&u.app, "GET", "/me/library/quotes", bearer, None).await
+}
+
+async fn viewed(u: &Users, bearer: Option<&str>, library: &str, item: &str) -> (u16, Value) {
+    let path = format!("/libraries/{library}/items/{item}/quotes");
+    api(&u.app, "GET", &path, bearer, None).await
+}
+
+/// The id of a User's Library.
+async fn library_id(u: &Users, bearer: &str) -> String {
+    let (status, library) = api(&u.app, "GET", "/me/library", Some(bearer), None).await;
+    assert_eq!(status, 200, "{library}");
+    library["id"].as_str().unwrap().to_string()
+}
+
+async fn set_visibility(u: &Users, bearer: &str, visibility: &str) {
+    let body = json!({ "visibility": visibility });
+    let (status, e) = api(&u.app, "PATCH", "/me/library", Some(bearer), Some(body)).await;
+    assert_eq!(status, 200, "{e}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_reads_all_their_quotes_each_with_its_edition(pool: PgPool) {
+    let u = users(pool).await;
+    assert_eq!(own(&u, Some(&u.ann)).await, (200, json!([])));
+
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let other = add_item(&u, &u.ann, OTHER_BOOK, "wishlist").await;
+    let first = added(&u, &item, json!({ "text": "First.", "comment": "why" })).await;
+    u.app.clock.advance(time::Duration::minutes(1));
+    let second = added(&u, &other, json!({ "text": "Second." })).await;
+    u.app.clock.advance(time::Duration::minutes(1));
+    let third = added(&u, &item, json!({ "text": "Third." })).await;
+    // The same instant: the newer id breaks the tie.
+    let fourth = added(&u, &other, json!({ "text": "Fourth." })).await;
+    // Bob has a Quote on the same Edition.
+    let (status, bobs) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.bob),
+        Some(json!({
+            "edition_id": edition_of(&u, &item).await,
+            "ownership": "owned",
+        })),
+    )
+    .await;
+    assert_eq!(status, 201, "{bobs}");
+    let body = json!({ "text": "Bob's." });
+    let (status, bobs) = add(&u, Some(&u.bob), bobs["id"].as_str().unwrap(), body).await;
+    assert_eq!(status, 201, "{bobs}");
+
+    let with_edition = async |quote: &Value, item: &str| {
+        let mut want = quote.clone();
+        let path = format!("/editions/{}", edition_of(&u, item).await);
+        let (status, edition) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+        assert_eq!(status, 200, "{edition}");
+        want["edition"] = edition;
+        want
+    };
+    let (status, quotes) = own(&u, Some(&u.ann)).await;
+    assert_eq!(status, 200, "{quotes}");
+    assert_eq!(
+        quotes,
+        json!([
+            with_edition(&fourth, &other).await,
+            with_edition(&third, &item).await,
+            with_edition(&second, &other).await,
+            with_edition(&first, &item).await,
+        ])
+    );
+}
+
+async fn edition_of(u: &Users, item: &str) -> String {
+    let id: uuid::Uuid = item.parse().unwrap();
+    sqlx::query_scalar::<_, uuid::Uuid>("SELECT edition_id FROM library_items WHERE id = $1")
+        .bind(id)
+        .fetch_one(&u.pool)
+        .await
+        .unwrap()
+        .to_string()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_member_reads_a_visible_librarys_item_quotes_without_comments(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let bare = add_item(&u, &u.ann, OTHER_BOOK, "owned").await;
+    let first = added(
+        &u,
+        &item,
+        json!({
+            "text": "So it goes.",
+            "location": { "kind": "page", "number": 12 },
+            "comment": "private",
+            "spoiler": true,
+        }),
+    )
+    .await;
+    u.app.clock.advance(time::Duration::minutes(1));
+    let second = added(&u, &item, json!({ "text": "Poo-tee-weet?" })).await;
+    set_visibility(&u, &u.ann, "visible").await;
+    let library = library_id(&u, &u.ann).await;
+
+    let mut want = json!([second, first]);
+    for quote in want.as_array_mut().unwrap() {
+        assert!(quote.as_object_mut().unwrap().remove("comment").is_some());
+    }
+    // The owner gets the viewer's shape here too.
+    for viewer in [&u.bob, &u.admin, &u.ann] {
+        let (status, quotes) = viewed(&u, Some(viewer), &library, &item).await;
+        assert_eq!(status, 200, "{quotes}");
+        assert_eq!(quotes, want);
+    }
+    assert_eq!(
+        viewed(&u, Some(&u.bob), &library, &bare).await,
+        (200, json!([]))
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_private_or_unknown_library_and_a_foreign_item_are_not_found(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    added(&u, &item, json!({ "text": "So it goes." })).await;
+    let anns = library_id(&u, &u.ann).await;
+    let bobs = library_id(&u, &u.bob).await;
+    set_visibility(&u, &u.bob, "visible").await;
+    let unknown = uuid::Uuid::now_v7().to_string();
+
+    let mut refusals = vec![];
+    for (viewer, library, item) in [
+        // Private, for another User and an Admin alike.
+        (&u.bob, &anns, &item),
+        (&u.admin, &anns, &item),
+        (&u.bob, &unknown, &item),
+        // Ann's private item asked for through a visible Library.
+        (&u.bob, &bobs, &item),
+        (&u.bob, &bobs, &unknown),
+    ] {
+        let (status, mut e) = viewed(&u, Some(viewer), library, item).await;
+        assert_eq!(status, 404, "{e}");
+        e.as_object_mut().unwrap().remove("request_id");
+        refusals.push(e);
+    }
+    assert!(refusals.windows(2).all(|w| w[0] == w[1]), "{refusals:?}");
+
+    // Her own item through another Library, both hers to read.
+    assert_eq!(viewed(&u, Some(&u.ann), &bobs, &item).await.0, 404);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn reading_quotes_needs_a_login(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    set_visibility(&u, &u.ann, "visible").await;
+    let library = library_id(&u, &u.ann).await;
+
+    assert_eq!(own(&u, None).await.0, 401);
+    assert_eq!(viewed(&u, None, &library, &item).await.0, 401);
+}

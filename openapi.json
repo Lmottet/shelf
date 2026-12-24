@@ -4127,6 +4127,121 @@
         ]
       }
     },
+    "/libraries/{id}/items/{item_id}/quotes": {
+      "get": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "List the Quotes of one item in a Library.",
+        "description": "Newest first, never with comments. A private Library that is not yours, an\nunknown Library and an item that is not in this Library all answer the same\n404.",
+        "operationId": "list_library_item_quotes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item's Quotes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuoteView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in a Library you can see",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -6255,6 +6370,79 @@
           },
           "404": {
             "description": "No such item in your Library, or the Tag is not on it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/quotes": {
+      "get": {
+        "tags": [
+          "quotes"
+        ],
+        "summary": "List all your Quotes.",
+        "description": "Across your Library Items, newest first, each with its Edition and your\nprivate comments.",
+        "operationId": "list_own_quotes",
+        "responses": {
+          "200": {
+            "description": "Your Quotes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuoteWithEdition"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10321,6 +10509,70 @@
           "page",
           "chapter"
         ]
+      },
+      "QuoteView": {
+        "type": "object",
+        "description": "One Quote as a viewer of its Library sees it: never the comment.",
+        "required": [
+          "id",
+          "library_item_id",
+          "text",
+          "spoiler",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Quote was captured; it never changes."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Library Item the passage was copied into."
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QuoteLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spoiler": {
+            "type": "boolean",
+            "description": "Whether the passage gives something away."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "QuoteWithEdition": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Quote"
+          },
+          {
+            "type": "object",
+            "required": [
+              "edition"
+            ],
+            "properties": {
+              "edition": {
+                "$ref": "#/components/schemas/Edition",
+                "description": "The Edition of the Quote's Library Item."
+              }
+            }
+          }
+        ],
+        "description": "One of your own Quotes, with the book it comes from."
       },
       "Reading": {
         "type": "object",

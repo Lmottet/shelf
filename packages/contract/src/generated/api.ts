@@ -45,6 +45,8 @@ import type {
   Problem,
   PublicBlogPost,
   Quote,
+  QuoteView,
+  QuoteWithEdition,
   Reading,
   RenameAuthor,
   SearchAuthorsParams,
@@ -2833,6 +2835,79 @@ export const viewLibrary = async (id: string, options?: Parameters<typeof kyFetc
 
 
 
+export type listLibraryItemQuotesResponse200 = {
+  data: QuoteView[]
+  status: 200
+}
+
+export type listLibraryItemQuotesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listLibraryItemQuotesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLibraryItemQuotesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listLibraryItemQuotesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLibraryItemQuotesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLibraryItemQuotesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLibraryItemQuotesResponseSuccess = (listLibraryItemQuotesResponse200) & {
+  headers: Headers;
+};
+export type listLibraryItemQuotesResponseError = (listLibraryItemQuotesResponse400 | listLibraryItemQuotesResponse401 | listLibraryItemQuotesResponse404 | listLibraryItemQuotesResponse429 | listLibraryItemQuotesResponse500 | listLibraryItemQuotesResponse503) & {
+  headers: Headers;
+};
+
+export type listLibraryItemQuotesResponse = (listLibraryItemQuotesResponseSuccess | listLibraryItemQuotesResponseError)
+
+export const getListLibraryItemQuotesUrl = (id: string,
+    itemId: string,) => {
+
+
+
+
+  return `/libraries/${id}/items/${itemId}/quotes`
+}
+
+/**
+ * Newest first, never with comments. A private Library that is not yours, an
+ * unknown Library and an item that is not in this Library all answer the same
+ * 404.
+ * @summary List the Quotes of one item in a Library.
+ */
+export const listLibraryItemQuotes = async (id: string,
+    itemId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemQuotesResponse> => {
+
+  return kyFetch<listLibraryItemQuotesResponse>(getListLibraryItemQuotesUrl(id,itemId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type getMeResponse200 = {
   data: Me
   status: 200
@@ -4233,6 +4308,66 @@ export const detachTag = async (id: string,
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listOwnQuotesResponse200 = {
+  data: QuoteWithEdition[]
+  status: 200
+}
+
+export type listOwnQuotesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listOwnQuotesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listOwnQuotesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listOwnQuotesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listOwnQuotesResponseSuccess = (listOwnQuotesResponse200) & {
+  headers: Headers;
+};
+export type listOwnQuotesResponseError = (listOwnQuotesResponse401 | listOwnQuotesResponse429 | listOwnQuotesResponse500 | listOwnQuotesResponse503) & {
+  headers: Headers;
+};
+
+export type listOwnQuotesResponse = (listOwnQuotesResponseSuccess | listOwnQuotesResponseError)
+
+export const getListOwnQuotesUrl = () => {
+
+
+
+
+  return `/me/library/quotes`
+}
+
+/**
+ * Across your Library Items, newest first, each with its Edition and your
+ * private comments.
+ * @summary List all your Quotes.
+ */
+export const listOwnQuotes = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnQuotesResponse> => {
+
+  return kyFetch<listOwnQuotesResponse>(getListOwnQuotesUrl(),
+  {
+    ...options,
+    method: 'GET'
 
 
   }
