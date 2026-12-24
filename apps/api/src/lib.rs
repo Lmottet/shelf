@@ -34,5 +34,6 @@ pub mod state;
 pub(crate) mod storage;
 pub(crate) mod tags;
 pub(crate) mod text;
+pub mod timer;
 pub(crate) mod typeahead;
 pub mod users;

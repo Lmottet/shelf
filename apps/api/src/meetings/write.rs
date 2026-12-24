@@ -135,6 +135,7 @@ pub(crate) async fn create(
     references.replace(&mut tx, row.id).await?;
     let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
+    state.timer_wake.notify_one();
     Ok((
         StatusCode::CREATED,
         meeting.with_references(&state.db).await?,
@@ -215,6 +216,10 @@ pub(crate) async fn update(
     }
     let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
+    // Only a start, a place or a link is told.
+    if changed.at != open.changed.at {
+        state.timer_wake.notify_one();
+    }
     meeting.with_references(&state.db).await
 }
 
@@ -250,6 +255,7 @@ pub(crate) async fn cancel(
     .await?;
     let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
+    state.timer_wake.notify_one();
     meeting.with_references(&state.db).await
 }
 
@@ -279,5 +285,6 @@ pub(crate) async fn delete(
     if deleted == 0 {
         return Err(ApiError::NotFound);
     }
+    state.timer_wake.notify_one();
     Ok(StatusCode::NO_CONTENT)
 }

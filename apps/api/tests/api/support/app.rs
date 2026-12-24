@@ -20,7 +20,8 @@ pub(crate) struct TestApp {
     pub state: AppState,
     pub db: PgPool,
     pub clock: Clock,
-    /// Stands in for Open Library, Google Books and Google's JWKS/token endpoints.
+    /// Stands in for Open Library, Google Books and Google's JWKS/token endpoints
+    /// and Expo.
     pub mock: MockServer,
     pub config: Config,
 }
@@ -102,6 +103,8 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
             "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
             "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
             "PROVIDER_MIN_INTERVAL_MS" => "0".into(),
+            "EXPO_ACCESS_TOKEN" => "test-expo-token".into(),
+            "EXPO_PUSH_BASE_URL" => format!("{base}/expo"),
             "R2_ENDPOINT" => format!("{base}/r2"),
             "R2_BUCKET" => "shelf-test".into(),
             "R2_ACCESS_KEY_ID" => "test-key-id".into(),

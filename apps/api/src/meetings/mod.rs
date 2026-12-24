@@ -3,6 +3,7 @@
 
 pub(crate) mod answers;
 mod input;
+pub(crate) mod notifications;
 mod references;
 pub(crate) mod write;
 

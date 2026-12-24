@@ -9,6 +9,7 @@ use shelf_api::{
     router::build_router,
     shutdown,
     state::AppState,
+    timer,
 };
 use tokio::{net::TcpListener, signal};
 use tracing_subscriber::EnvFilter;
@@ -30,12 +31,14 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState::new(std::sync::Arc::new(config), db.clone(), Clock::real());
     let git_sha = state.config.git_sha.clone();
     let port = state.config.port;
-    let app = build_router(state);
+    let app = build_router(state.clone());
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = TcpListener::bind(addr)
         .await
         .with_context(|| format!("cannot bind {addr}"))?;
     tracing::info!(%addr, sha = %git_sha, "listening");
+    // Not awaited: it never holds up shutdown.
+    tokio::spawn(timer::run(state));
 
     // An error here is a non-zero exit.
     shutdown::serve(listener, app, db, shutdown_signal(), SHUTDOWN_GRACE).await
