@@ -1,12 +1,19 @@
 //! Push tokens: a mobile Session registers its phone's token, and the token
-//! goes when the Session ends.
+//! goes when the Session ends, or when Expo says the phone is gone. The latter
+//! is driven as in production, a Meeting announced and the timer run, with Expo
+//! answering as `fixtures/expo` (see its README).
 
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use shelf_api::auth::sessions::{self, Kind};
+use shelf_api::timer;
 use sqlx::PgPool;
 use uuid::Uuid;
+use wiremock::{
+    Mock, MockServer, Request, Respond, ResponseTemplate,
+    matchers::{method, path as at},
+};
 
 use crate::auth::count;
 use crate::support::*;
@@ -224,4 +231,315 @@ async fn an_expired_sessions_token_is_no_recipient(pool: PgPool) {
         u.app.clock.advance(time::Duration::days(24));
     }
     assert_eq!(read_tokens(&u.app, &[bob]).await, [""; 0]);
+}
+
+const SEND: &str = "/expo/--/api/v2/push/send";
+const RECEIPTS: &str = "/expo/--/api/v2/push/getReceipts";
+const GONE_TICKET: &str = include_str!("fixtures/expo/tickets_device_not_registered.json");
+const GONE_RECEIPT: &str = include_str!("fixtures/expo/receipts_device_not_registered.json");
+const OK_RECEIPTS: &str = include_str!("fixtures/expo/receipts_ok.json");
+
+/// A ticket per message, chosen by the phone it goes to.
+struct Tickets<F>(F);
+
+impl<F: Fn(&str) -> Value + Send + Sync> Respond for Tickets<F> {
+    fn respond(&self, request: &Request) -> ResponseTemplate {
+        let messages: Vec<Value> = request.body_json().unwrap();
+        let tickets: Vec<_> = messages
+            .iter()
+            .map(|m| (self.0)(m["to"].as_str().unwrap()))
+            .collect();
+        ResponseTemplate::new(200).set_body_json(json!({ "data": tickets }))
+    }
+}
+
+/// The documentation's two tickets: a phone that is gone, and one accepted.
+fn fixture_ticket(gone: bool) -> Value {
+    let answer: Value = serde_json::from_str(GONE_TICKET).unwrap();
+    answer["data"][usize::from(!gone)].clone()
+}
+
+/// An accepted ticket whose receipt id is the phone it went to.
+fn accepted(to: &str) -> Value {
+    json!({ "status": "ok", "id": to })
+}
+
+fn refused(code: &str, to: &str) -> Value {
+    json!({
+        "status": "error",
+        "message": format!("\"{to}\" was refused"),
+        "details": { "error": code },
+    })
+}
+
+/// The fixture's receipt of one status, under the id of `to`.
+fn receipt(fixture: &str) -> Value {
+    let answer: Value = serde_json::from_str(fixture).unwrap();
+    answer["data"]["XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"].clone()
+}
+
+async fn answer(mock: &MockServer, route: &str, with: impl Respond + 'static) {
+    Mock::given(method("POST"))
+        .and(at(route))
+        .respond_with(with)
+        .mount(mock)
+        .await;
+}
+
+fn receipts(data: &Value) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_json(json!({ "data": data }))
+}
+
+/// What each request to `route` carried.
+async fn bodies(mock: &MockServer, route: &str) -> Vec<Value> {
+    mock.received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| r.url.path() == route)
+        .map(|r| r.body_json().unwrap())
+        .collect()
+}
+
+/// The phones of each send, sorted.
+async fn sends(mock: &MockServer) -> Vec<Vec<String>> {
+    bodies(mock, SEND)
+        .await
+        .iter()
+        .map(|messages| {
+            let mut to: Vec<String> = messages
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m["to"].as_str().unwrap().to_owned())
+                .collect();
+            to.sort();
+            to
+        })
+        .collect()
+}
+
+/// The ids of each receipts request, sorted.
+async fn asked(mock: &MockServer) -> Vec<Vec<String>> {
+    bodies(mock, RECEIPTS)
+        .await
+        .iter()
+        .map(|body| {
+            let mut ids: Vec<String> = serde_json::from_value(body["ids"].clone()).unwrap();
+            ids.sort();
+            ids
+        })
+        .collect()
+}
+
+/// Ann and Bob with a phone each. The Admin, who announces, is told nothing.
+async fn phones(pool: PgPool) -> Users {
+    let u = users(pool).await;
+    assert_eq!(register(&u.app, &u.ann, PHONE).await.0, 204);
+    assert_eq!(register(&u.app, &u.bob, OTHER_PHONE).await.0, 204);
+    u
+}
+
+/// Announce a Meeting in two weeks and run what is due.
+async fn announce(u: &Users) {
+    let start = u.app.clock.now() + time::Duration::days(14);
+    let start = start
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap();
+    let body = json!({ "starts_at": start });
+    let (status, _) = api(&u.app, "POST", "/meetings", Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 201);
+    timer::run_due(&u.app.state).await;
+}
+
+async fn later(u: &Users, by: time::Duration) {
+    u.app.clock.advance(by);
+    timer::run_due(&u.app.state).await;
+}
+
+const MINUTE: time::Duration = time::Duration::MINUTE;
+
+async fn claims(u: &Users) -> i64 {
+    count(&u.app, "meeting_push_claims").await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_gone_ticket_forgets_that_phone(pool: PgPool) {
+    let u = phones(pool).await;
+    let tickets = Tickets(|to: &str| fixture_ticket(to == PHONE));
+    answer(&u.app.mock, SEND, tickets).await;
+
+    announce(&u).await;
+    assert_eq!(tokens_of(&u.app, &[&u.ann, &u.bob]).await, [OTHER_PHONE]);
+    assert_eq!(count(&u.app, "push_tokens").await, 1);
+
+    announce(&u).await;
+    assert_eq!(
+        sends(&u.app.mock).await,
+        [vec![OTHER_PHONE, PHONE], vec![OTHER_PHONE]]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_push_only_gone_phones_refused_is_not_retried(pool: PgPool) {
+    let u = phones(pool).await;
+    answer(&u.app.mock, SEND, Tickets(|_: &str| fixture_ticket(true))).await;
+
+    announce(&u).await;
+    assert_eq!(count(&u.app, "push_tokens").await, 0);
+    assert_eq!(claims(&u).await, 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_retry_after_refusals_leaves_the_gone_phone_out(pool: PgPool) {
+    let u = phones(pool).await;
+    let tickets = Tickets(|to: &str| {
+        if to == PHONE {
+            fixture_ticket(true)
+        } else {
+            refused("MessageRateExceeded", to)
+        }
+    });
+    answer(&u.app.mock, SEND, tickets).await;
+
+    announce(&u).await;
+    assert_eq!(claims(&u).await, 0);
+    timer::run_due(&u.app.state).await;
+    assert_eq!(
+        sends(&u.app.mock).await,
+        [vec![OTHER_PHONE, PHONE], vec![OTHER_PHONE]]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_phone_that_cannot_be_forgotten_does_not_send_the_push_again(pool: PgPool) {
+    let u = phones(pool).await;
+    sqlx::raw_sql(
+        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql
+             AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
+         CREATE TRIGGER refuse BEFORE DELETE ON push_tokens
+             FOR EACH ROW EXECUTE FUNCTION refuse();",
+    )
+    .execute(&u.pool)
+    .await
+    .unwrap();
+    let tickets = Tickets(|to: &str| fixture_ticket(to == PHONE));
+    answer(&u.app.mock, SEND, tickets).await;
+
+    announce(&u).await;
+    assert_eq!(claims(&u).await, 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_gone_receipt_fetched_after_15_minutes_forgets_that_phone(pool: PgPool) {
+    let u = phones(pool).await;
+    answer(&u.app.mock, SEND, Tickets(accepted)).await;
+    let data = json!({ PHONE: receipt(GONE_RECEIPT), OTHER_PHONE: receipt(OK_RECEIPTS) });
+    answer(&u.app.mock, RECEIPTS, receipts(&data)).await;
+    announce(&u).await;
+
+    later(&u, 14 * MINUTE).await;
+    assert_eq!(asked(&u.app.mock).await, Vec::<Vec<String>>::new());
+    assert_eq!(count(&u.app, "push_tokens").await, 2);
+
+    later(&u, MINUTE).await;
+    assert_eq!(asked(&u.app.mock).await, [[OTHER_PHONE, PHONE]]);
+    assert_eq!(tokens_of(&u.app, &[&u.ann, &u.bob]).await, [OTHER_PHONE]);
+    let sent = u.app.mock.received_requests().await.unwrap();
+    let fetch = sent.iter().find(|r| r.url.path() == RECEIPTS).unwrap();
+    assert_eq!(fetch.headers["authorization"], "Bearer test-expo-token");
+
+    later(&u, time::Duration::HOUR).await;
+    assert_eq!(asked(&u.app.mock).await.len(), 1, "answered, so forgotten");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_receipt_not_there_yet_is_asked_for_again_for_a_day(pool: PgPool) {
+    let u = phones(pool).await;
+    answer(&u.app.mock, SEND, Tickets(accepted)).await;
+    // First Expo is down, then it has one receipt of the two.
+    Mock::given(at(RECEIPTS))
+        .respond_with(ResponseTemplate::new(503))
+        .up_to_n_times(1)
+        .mount(&u.app.mock)
+        .await;
+    let data = json!({ OTHER_PHONE: receipt(OK_RECEIPTS) });
+    answer(&u.app.mock, RECEIPTS, receipts(&data)).await;
+    announce(&u).await;
+
+    later(&u, 15 * MINUTE).await;
+    later(&u, time::Duration::HOUR).await;
+    later(&u, time::Duration::HOUR).await;
+    later(&u, time::Duration::days(1)).await;
+    let both = vec![OTHER_PHONE, PHONE];
+    assert_eq!(
+        asked(&u.app.mock).await,
+        [both.clone(), both, vec![PHONE]],
+        "cleared by Expo after a day"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_phone_registered_again_since_the_send_is_kept(pool: PgPool) {
+    let u = phones(pool).await;
+    answer(&u.app.mock, SEND, Tickets(accepted)).await;
+    let data = json!({ PHONE: receipt(GONE_RECEIPT) });
+    answer(&u.app.mock, RECEIPTS, receipts(&data)).await;
+    announce(&u).await;
+    assert_eq!(register(&u.app, &u.ann, PHONE).await.0, 204);
+
+    later(&u, 15 * MINUTE).await;
+    assert_eq!(asked(&u.app.mock).await.len(), 1);
+    assert_eq!(count(&u.app, "push_tokens").await, 2);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn receipts_are_fetched_with_the_database_away(pool: PgPool) {
+    let u = phones(pool).await;
+    answer(&u.app.mock, SEND, Tickets(accepted)).await;
+    answer(&u.app.mock, RECEIPTS, receipts(&json!({}))).await;
+    announce(&u).await;
+
+    u.app.clock.advance(15 * MINUTE);
+    let mut state = u.app.state.clone();
+    state.db = unreachable_pool();
+    timer::run_due(&state).await;
+    assert_eq!(asked(&u.app.mock).await.len(), 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn other_errors_are_logged_by_user_without_the_token(pool: PgPool) {
+    let logs = crate::logs::capture();
+    let u = phones(pool).await;
+    let tickets = Tickets(|to: &str| {
+        if to == PHONE {
+            refused("MessageTooBig", to)
+        } else {
+            accepted(to)
+        }
+    });
+    answer(&u.app.mock, SEND, tickets).await;
+    let mut failed = receipt(GONE_RECEIPT);
+    failed["details"]["error"] = json!("InvalidCredentials");
+    answer(
+        &u.app.mock,
+        RECEIPTS,
+        receipts(&json!({ OTHER_PHONE: failed })),
+    )
+    .await;
+
+    announce(&u).await;
+    later(&u, 15 * MINUTE).await;
+
+    let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
+    for (bearer, code) in [(&u.ann, "MessageTooBig"), (&u.bob, "InvalidCredentials")] {
+        let user = user_id(&u.app, bearer).await.to_string();
+        assert!(
+            logs.lines()
+                .any(|line| line.contains(&user) && line.contains(code)),
+            "{code} of {user}: {logs}"
+        );
+    }
+    assert!(!logs.contains("PushToken["), "{logs}");
+    assert_eq!(count(&u.app, "push_tokens").await, 2);
 }
