@@ -280,3 +280,49 @@ async fn recipients_of(
         .await?;
     Ok(users.into_iter().map(Into::into).collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use time::macros::datetime;
+
+    use super::*;
+
+    #[test]
+    fn the_evening_is_counted_from_the_paris_date_across_a_dst_change() {
+        for (starts_at, days, evening) in [
+            // Already 15 March in Paris.
+            (
+                datetime!(2030-03-14 23:30 UTC),
+                1,
+                datetime!(2030-03-14 19:00 UTC),
+            ),
+            // The clocks go back on 27 October.
+            (
+                datetime!(2030-10-29 18:00 UTC),
+                3,
+                datetime!(2030-10-26 18:00 UTC),
+            ),
+            (
+                datetime!(2030-10-29 18:00 UTC),
+                1,
+                datetime!(2030-10-28 19:00 UTC),
+            ),
+        ] {
+            let meeting = Scheduled {
+                id: Uuid::nil(),
+                starts_at,
+                place: None,
+                link: None,
+                created_by: Uuid::nil().into(),
+                created_at: starts_at,
+                schedule_set_at: starts_at,
+                changed_at: None,
+                changed_start: false,
+                changed_place: false,
+                changed_link: false,
+                cancelled_at: None,
+            };
+            assert_eq!(evening_before(&meeting, days), Some(evening));
+        }
+    }
+}
