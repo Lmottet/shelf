@@ -488,10 +488,8 @@ pub(crate) async fn update(
         on as Option<Day>,
         state.clock.now(),
     )
-    .fetch_optional(&mut *tx)
-    .await?
-    // Gone with its Reading's item: a cascade takes no lock of ours first.
-    .ok_or(ApiError::NotFound)?;
+    .fetch_one(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(Json(row.answer(target.length())))
 }
