@@ -4,7 +4,7 @@ import type { getMeResponse, Me, Problem, updateMeResponse } from '@shelf/contra
 
 import { ApiError, createUnwrap } from './index';
 
-const me = { id: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', email: 'ada@example.com', role: 'member', display_name: 'Ada' } as const;
+const me = { id: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', email: 'ada@example.com', role: 'member', display_name: 'Ada', language: 'fr' } as const;
 
 const problem = (status: number, code: Problem['code']): Problem => ({
   type: `urn:shelf:problem:${code}`,

@@ -20,6 +20,7 @@ const ADA: Me = {
   display_name: 'Ada',
   google_name: 'Ada Lovelace',
   role: 'admin',
+  language: 'fr',
 };
 const NEWCOMER: Me = { ...ADA, display_name: null, role: 'member' };
 
@@ -219,6 +220,17 @@ describe('bootstrap', () => {
 
     expect(h.state()).toMatchObject({ status: 'signedIn', me: ADA });
     expect(h.store.data.get('session.token')).toBe(TOKEN);
+  });
+
+  it('still shows a User cached before Me had a language', async () => {
+    const { language: _, ...cached } = ADA;
+    const h = harness({ store: memoryStore({ 'session.token': TOKEN, 'session.me': JSON.stringify(cached) }) });
+    h.answers['GET /me'] = unreachable;
+    await (
+      await h.state().bootstrap()
+    ).revalidated;
+
+    expect(h.state()).toMatchObject({ status: 'signedIn', me: ADA });
   });
 
   it('ends the Session when revalidation finds it revoked', async () => {
