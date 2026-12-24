@@ -278,6 +278,17 @@ async fn tickets_that_all_refuse_release_the_claim(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_success_without_one_ticket_per_message_keeps_the_claim(pool: PgPool) {
+    let u = club(pool).await;
+    let none = json!({ "data": [] });
+    expo(&u.app.mock, ResponseTemplate::new(200).set_body_json(none)).await;
+    announced(&u).await;
+
+    timer::run_due(&u.app.state).await;
+    assert_eq!(claims(&u).await, 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_unreadable_success_keeps_the_claim(pool: PgPool) {
     let u = club(pool).await;
     expo(&u.app.mock, ResponseTemplate::new(200).set_body_string("?")).await;

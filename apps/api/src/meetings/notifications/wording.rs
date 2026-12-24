@@ -4,7 +4,7 @@
 use serde_json::json;
 use time::{Month, OffsetDateTime};
 
-use super::{Kind, MEETINGS_CHANNEL, Scheduled};
+use super::{Kind, Scheduled};
 use crate::{clock, language::Language, push};
 
 /// Every word of a language: a key one of them lacks does not compile.
@@ -140,6 +140,16 @@ fn title(kind: Kind, words: &Words) -> &'static str {
     }
 }
 
+/// The Android channel a User switches the kind off with; a contract with the
+/// app, as `@shelf/shared` has it.
+fn channel(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Announced | Kind::Changed | Kind::Cancelled => "meetings",
+        Kind::AnswerRequest => "answer-requests",
+        Kind::Reminder => "reminders",
+    }
+}
+
 /// The push of `kind` for `meeting`; tapping it opens the Meeting.
 pub(super) fn message(meeting: &Scheduled, kind: Kind) -> push::Message {
     // The first Reference's title or Series name, once a Meeting has them.
@@ -154,7 +164,7 @@ pub(super) fn message(meeting: &Scheduled, kind: Kind) -> push::Message {
     push::Message {
         fr: text(Language::Fr),
         en: text(Language::En),
-        channel_id: MEETINGS_CHANNEL,
+        channel_id: channel(kind),
         data: json!({ "meeting_id": meeting.id, "kind": kind }),
     }
 }

@@ -27,6 +27,16 @@ pub(super) struct Envelope<'a> {
     pub(super) data: &'a serde_json::Value,
 }
 
+/// How one message ended.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Outcome {
+    Accepted,
+    /// Expo did not take it: sending it again cannot double it.
+    Refused,
+    /// Expo may have taken it: sending it again could double it.
+    Unknown,
+}
+
 /// What Expo says of one message, in the order the messages were sent.
 #[derive(Deserialize)]
 struct Ticket {
@@ -74,17 +84,18 @@ impl Expo {
         }
     }
 
-    /// Send every batch, a failed one not stopping the next. Whether Expo may
-    /// have accepted any message.
-    pub(super) async fn send(&self, messages: &[Envelope<'_>]) -> bool {
-        let mut accepted = false;
+    /// Send every batch, a failed one not stopping the next. One outcome per
+    /// message, in the order given.
+    pub(super) async fn send(&self, messages: &[Envelope<'_>]) -> Vec<Outcome> {
+        let mut outcomes = Vec::with_capacity(messages.len());
         for batch in messages.chunks(BATCH) {
-            accepted |= self.send_batch(batch).await;
+            outcomes.extend(self.send_batch(batch).await);
         }
-        accepted
+        outcomes
     }
 
-    async fn send_batch(&self, batch: &[Envelope<'_>]) -> bool {
+    async fn send_batch(&self, batch: &[Envelope<'_>]) -> Vec<Outcome> {
+        let refused = || vec![Outcome::Refused; batch.len()];
         let mut waits = BACKOFF.iter();
         loop {
             let answer = self
@@ -95,12 +106,12 @@ impl Expo {
                 .send()
                 .await;
             match answer {
-                Ok(res) if res.status().is_success() => return accepted(res).await,
+                Ok(res) if res.status().is_success() => return outcomes(res, batch.len()).await,
                 Ok(res) => {
                     let status = res.status();
                     tracing::warn!(status = status.as_u16(), "Expo refused a send");
                     if status != StatusCode::TOO_MANY_REQUESTS && !status.is_server_error() {
-                        return false;
+                        return refused();
                     }
                 }
                 Err(error) => {
@@ -108,27 +119,41 @@ impl Expo {
                 }
             }
             let Some(wait) = waits.next() else {
-                return false;
+                return refused();
             };
             tokio::time::sleep(*wait).await;
         }
     }
 }
 
-/// Whether the tickets of a successful answer hold an accepted message. An
-/// answer that cannot be read counts as one: sending again could double it.
-async fn accepted(res: reqwest::Response) -> bool {
-    match res.json::<Answer>().await {
-        Ok(answer) => {
-            let refused = answer.data.iter().filter(|t| t.status != "ok").count();
-            if refused > 0 {
-                tracing::warn!(refused, "Expo refused some messages");
-            }
-            refused < answer.data.len()
+/// The tickets of a successful answer, one per message of the batch. An answer
+/// that cannot be read, or does not have one each, leaves every message
+/// unknown.
+async fn outcomes(res: reqwest::Response, sent: usize) -> Vec<Outcome> {
+    let tickets = match res.json::<Answer>().await {
+        Ok(answer) if answer.data.len() == sent => answer.data,
+        Ok(_) => {
+            tracing::warn!("Expo answered with the wrong number of tickets");
+            return vec![Outcome::Unknown; sent];
         }
         Err(error) => {
             tracing::warn!(error = %error.without_url(), "Expo answer unreadable");
-            true
+            return vec![Outcome::Unknown; sent];
         }
+    };
+    let outcomes: Vec<_> = tickets
+        .iter()
+        .map(|ticket| {
+            if ticket.status == "ok" {
+                Outcome::Accepted
+            } else {
+                Outcome::Refused
+            }
+        })
+        .collect();
+    let refused = outcomes.iter().filter(|o| **o == Outcome::Refused).count();
+    if refused > 0 {
+        tracing::warn!(refused, "Expo refused some messages");
     }
+    outcomes
 }

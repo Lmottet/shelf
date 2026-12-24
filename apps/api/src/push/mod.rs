@@ -1,6 +1,6 @@
 //! Push notifications: the tokens phones register, one per mobile Session. A
 //! token goes when its Session ends (the foreign key cascades). Tokens are
-//! never logged and never returned by a route. [`send`] pushes to Users
+//! never logged and never returned by a route. `send` pushes to Users
 //! through Expo; this module knows nothing of what it is told to say.
 
 mod expo;
@@ -209,9 +209,11 @@ pub(crate) async fn send(
             }
         })
         .collect();
-    if envelopes.is_empty() || expo.send(&envelopes).await {
-        Ok(Sent::Done)
-    } else {
+    // One per envelope, so per phone, in the same order.
+    let outcomes = expo.send(&envelopes).await;
+    if !outcomes.is_empty() && outcomes.iter().all(|o| *o == expo::Outcome::Refused) {
         Ok(Sent::Nothing)
+    } else {
+        Ok(Sent::Done)
     }
 }

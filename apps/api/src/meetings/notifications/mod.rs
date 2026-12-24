@@ -1,8 +1,8 @@
 //! Which pushes are due for which Meetings, to whom, and their claims.
 //! Everything is computed when the timer runs; only the claims are stored.
 //!
-//! A new kind is a line in [`plan`], an arm in [`recipients_of`] and one in
-//! [`wording::message`].
+//! A new kind is a line in [`plan`], an arm in [`recipients_of`] and its words
+//! and channel in [`wording`].
 
 mod wording;
 
@@ -27,10 +27,6 @@ enum Kind {
     AnswerRequest,
     Reminder,
 }
-
-/// The Android channel of the pushes about a Meeting itself; a contract with
-/// the app, as `@shelf/shared` has it.
-const MEETINGS_CHANNEL: &str = "meetings";
 
 /// A Meeting that has not started, as the schedule reads it.
 struct Scheduled {
@@ -198,7 +194,10 @@ async fn recipients_of(
     let skipped = match kind {
         // The Admin who announced it knows.
         Kind::Announced => Some(meeting.created_by.get()),
-        Kind::Changed | Kind::Cancelled | Kind::AnswerRequest | Kind::Reminder => None,
+        Kind::Changed | Kind::Cancelled => None,
+        // They depend on the Answers: no one until they are chosen by them,
+        // so planning these alone pushes the whole club nothing.
+        Kind::AnswerRequest | Kind::Reminder => return Ok(Vec::new()),
     };
     let users = sqlx::query_scalar!("SELECT id FROM users WHERE id IS DISTINCT FROM $1", skipped,)
         .fetch_all(&state.db)
