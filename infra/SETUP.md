@@ -135,7 +135,7 @@ Once connected, the log says nothing about each Guild; they are listed at `/admi
 
 There is no switch-over and no rollback: ninie is already off.
 
-**Memory:** the API logs its resident memory at startup and every hour (message `memory use`, field `resident_mib`, in Render > Logs). After setting the token, compare it with the free instance's 512 MB. Nothing is logged off Linux.
+**Memory:** the API logs its resident memory at startup and every hour (message `memory use`, field `resident_mib`, in Render > Logs). The startup line is written before the bot connects, so it is the baseline: after setting the token, compare the hourly lines with the free instance's 512 MB. Nothing is logged off Linux.
 
 ### Web app
 
