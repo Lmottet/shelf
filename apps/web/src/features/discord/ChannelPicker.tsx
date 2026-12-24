@@ -24,12 +24,14 @@ export function ChannelPicker({ guild, disabled, onPick }: Readonly<ChannelPicke
   const id = useId();
   const channels = useQuery(guildChannelsQueryOptions(guild.id, (signal) => unwrap(listGuildChannels(guild.id, { signal }))));
 
-  if (channels.isError) return <ErrorAlert>{t('channelsError')}</ErrorAlert>;
-
   const saved = guild.post_channel_id ?? '';
   const isListed = channels.data?.some((channel) => channel.discord_id === saved) ?? false;
   // Saved, but not offered: still shown, as what it is.
   const isMissing = saved !== '' && !isListed;
+  // Without a list, nothing is known about the saved channel.
+  let missingLabel: string = t('unavailableChannel');
+  if (channels.isPending) missingLabel = t('loading');
+  else if (channels.isLoadingError) missingLabel = t('savedChannel');
 
   return (
     <div className='flex flex-col gap-1.5'>
@@ -45,7 +47,7 @@ export function ChannelPicker({ guild, disabled, onPick }: Readonly<ChannelPicke
         <NativeSelectOption value=''>{t('noChannel')}</NativeSelectOption>
         {isMissing ? (
           <NativeSelectOption value={saved} disabled>
-            {channels.isPending ? t('loading') : t('unavailableChannel')}
+            {missingLabel}
           </NativeSelectOption>
         ) : null}
         {channels.data?.map((channel) => (
@@ -54,7 +56,8 @@ export function ChannelPicker({ guild, disabled, onPick }: Readonly<ChannelPicke
           </NativeSelectOption>
         ))}
       </NativeSelect>
-      {isMissing && channels.isSuccess ? <p className='text-destructive text-sm'>{t('unavailableChannelHint')}</p> : null}
+      {isMissing && channels.data ? <p className='text-destructive text-sm'>{t('unavailableChannelHint')}</p> : null}
+      {channels.isLoadingError ? <ErrorAlert>{t('channelsError')}</ErrorAlert> : null}
     </div>
   );
 }

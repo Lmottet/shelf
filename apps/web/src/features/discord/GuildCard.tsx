@@ -45,13 +45,21 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
   const update = useMutation({
     mutationFn: (change: UpdateGuild) => unwrap(updateGuild(guild.id, change)),
     onMutate: () => queryClient.cancelQueries({ queryKey: guildKeys.list() }),
-    onSuccess: (saved) => {
+    onSuccess: async (saved) => {
+      // A refetch begun while saving could answer later, with the old settings.
+      await queryClient.cancelQueries({ queryKey: guildKeys.list() });
       queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.map((other) => (other.id === saved.id ? saved : other)));
+    },
+    // The Guild may be gone. Not awaited: the message must not wait for the list.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
     },
   });
   const removal = useMutation({
     mutationFn: () => unwrap(deleteGuild(guild.id)),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // As above: a late list must not bring the card back.
+      await queryClient.cancelQueries({ queryKey: guildKeys.list() });
       queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.filter((other) => other.id !== guild.id));
     },
     // Refused: the bot may be back in the Guild.

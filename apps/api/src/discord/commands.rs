@@ -4,9 +4,9 @@
 //! A handler only returns the text of its reply: sending it is done here, so
 //! that no command can skip its check or notify anyone.
 
-use std::{collections::HashMap, time::Duration};
+use std::{any::Any, collections::HashMap, panic, time::Duration};
 
-use futures_util::future::BoxFuture;
+use futures_util::{FutureExt, future::BoxFuture};
 use twilight_http::{
     api_error::ApiError as DiscordError,
     error::{Error, ErrorType},
@@ -33,6 +33,9 @@ const ALREADY_ACKNOWLEDGED: u64 = 40060;
 /// How long reading a Guild's switches may hold back an acknowledgement, which
 /// Discord waits 3 seconds for.
 const SWITCH_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// How long a command may run before its caller is told that it failed.
+const RUN_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Who may run a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,13 +172,17 @@ pub(super) async fn register_again(state: AppState) {
     }
 }
 
-/// Whether a Guild has fun slash commands on. Off when that cannot be told.
-async fn fun_commands_on(state: &AppState, guild: Option<Id<GuildMarker>>) -> bool {
+/// Why a fun command may not run in this Guild; `None` when it may. It does
+/// not when the switch cannot be read.
+async fn fun_command_refusal(state: &AppState, guild: Option<Id<GuildMarker>>) -> Option<Refusal> {
     let Some(guild) = guild else {
-        return false;
+        return Some(Refusal::SwitchedOff);
     };
-    let read = tokio::time::timeout(SWITCH_TIMEOUT, guild_settings(state, guild)).await;
-    matches!(read, Ok(Ok(Some(settings))) if settings.commands_enabled)
+    match tokio::time::timeout(SWITCH_TIMEOUT, guild_settings(state, guild)).await {
+        Ok(Ok(Some(settings))) if settings.commands_enabled => None,
+        Ok(Ok(_)) => Some(Refusal::SwitchedOff),
+        Ok(Err(_)) | Err(_) => Some(Refusal::Unreadable),
+    }
 }
 
 /// twilight's errors quote Discord's answer, so only its status is told. The
@@ -218,17 +225,15 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         return;
     };
     // Discord may still list a command that was switched off.
-    let switched_off =
-        command.menu == Menu::FunCommands && !fun_commands_on(&state, interaction.guild_id).await;
-    // There are no Discord links yet, so nobody is a linked User or an Admin.
-    let refused = if switched_off {
-        Some(Refusal::SwitchedOff)
-    } else {
-        match command.audience {
-            Audience::Anyone => None,
-            Audience::LinkedUser | Audience::Admin => Some(Refusal::NoAccess),
-        }
+    let switched_off = match command.menu {
+        Menu::FunCommands => fun_command_refusal(&state, interaction.guild_id).await,
+        Menu::Global => None,
     };
+    // There are no Discord links yet, so nobody is a linked User or an Admin.
+    let refused = switched_off.or(match command.audience {
+        Audience::Anyone => None,
+        Audience::LinkedUser | Audience::Admin => Some(Refusal::NoAccess),
+    });
 
     let client = http.interaction(interaction.application_id);
     let acknowledgement = InteractionResponse {
@@ -252,9 +257,10 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         return;
     }
 
-    let reply = match refused {
-        None => (command.run)(state.clone(), *data).await,
-        Some(refusal) => refusal.text(interaction.locale.as_deref()).to_owned(),
+    let locale = interaction.locale.as_deref();
+    let (reply, panicked) = match refused {
+        None => run(command.run, state.clone(), *data, locale).await,
+        Some(refusal) => (refusal.text(locale).to_owned(), None),
     };
     let sent = client
         .update_response(&interaction.token)
@@ -264,13 +270,42 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         let status = status(&error);
         tracing::warn!(?status, "Discord command not answered");
     }
+    // Answered first; the panic is still the task's.
+    if let Some(panic) = panicked {
+        panic::resume_unwind(panic);
+    }
 }
 
-/// Why a command is not run.
+/// Run a command: its reply, and the panic if it had one. A command that
+/// panics or takes too long is answered with a failure, so that its caller is
+/// not left waiting.
+async fn run(
+    run: Run,
+    state: AppState,
+    data: CommandData,
+    locale: Option<&str>,
+) -> (String, Option<Box<dyn Any + Send>>) {
+    // Nothing the command shares is read again after a panic.
+    let running = panic::AssertUnwindSafe(async move { run(state, data).await }).catch_unwind();
+    let failed = || Refusal::Failed.text(locale).to_owned();
+    match tokio::time::timeout(RUN_TIMEOUT, running).await {
+        Ok(Ok(reply)) => (reply, None),
+        Ok(Err(panic)) => (failed(), Some(panic)),
+        Err(_) => {
+            tracing::warn!("Discord command took too long");
+            (failed(), None)
+        }
+    }
+}
+
+/// Why a command gets no reply of its own.
 #[derive(Clone, Copy)]
 enum Refusal {
     NoAccess,
     SwitchedOff,
+    /// Whether it is switched off cannot be told.
+    Unreadable,
+    Failed,
 }
 
 impl Refusal {
@@ -281,6 +316,12 @@ impl Refusal {
             Self::NoAccess => "You do not have access to this command.",
             Self::SwitchedOff if french => "Cette commande est désactivée dans cette Guilde.",
             Self::SwitchedOff => "This command is switched off in this Guild.",
+            Self::Unreadable if french => {
+                "Impossible de lire les réglages pour le moment. Réessayez."
+            }
+            Self::Unreadable => "The settings cannot be read right now. Try again.",
+            Self::Failed if french => "La commande a échoué. Réessayez.",
+            Self::Failed => "The command failed. Try again.",
         }
     }
 }

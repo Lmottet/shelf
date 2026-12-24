@@ -584,6 +584,39 @@ async fn only_channels_the_bot_can_post_in_are_listed(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn channels_are_listed_category_by_category(pool: PgPool) {
+    let (u, guild) = a_guild_with_a_bot(pool, &[TOKEN]).await;
+    discord_knows_the_bot(&u).await;
+    let within = |mut channel: Value, category: u64| {
+        channel["parent_id"] = json!(category.to_string());
+        channel
+    };
+    let listed = json!([
+        within(channel(1, 0, "b-first", 0, &[]), 20),
+        within(channel(2, 0, "a-second", 1, &[]), 10),
+        within(channel(3, 0, "b-second", 1, &[]), 20),
+        within(channel(4, 0, "a-first", 0, &[]), 10),
+        channel(20, 4, "B", 1, &[]),
+        channel(10, 4, "A", 0, &[]),
+        channel(5, 0, "outside", 7, &[]),
+    ]);
+    discord_answers(&u, &format!("guilds/{BOOK_GUILD}/channels"), ok(&listed)).await;
+
+    let (status, body) = channels(&u, &guild, Some(&u.admin)).await;
+    assert_eq!(status, 200, "{body}");
+    let names: Vec<_> = body
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|channel| channel["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        ["outside", "a-first", "a-second", "b-first", "b-second"]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_discord_refusal_is_a_bad_gateway(pool: PgPool) {
     let (u, guild) = a_guild_with_a_bot(pool, &[TOKEN]).await;
     discord_knows_the_bot(&u).await;

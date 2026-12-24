@@ -16,7 +16,7 @@ export function Guilds() {
   const guilds = useQuery(guildsQueryOptions((signal) => unwrap(listGuilds({ signal }))));
 
   if (guilds.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (guilds.isError) return <ErrorAlert>{t(errorMessageKey(guilds.error))}</ErrorAlert>;
+  if (guilds.isLoadingError) return <ErrorAlert>{t(errorMessageKey(guilds.error))}</ErrorAlert>;
 
   return (
     <section className='flex flex-col gap-3'>

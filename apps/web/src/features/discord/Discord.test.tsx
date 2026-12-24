@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -163,7 +163,7 @@ describe('the settings on a Guild card', () => {
     expect(guild.getByRole('combobox', { name: 'Channel for timed posts' })).toHaveDisplayValue('Unavailable channel');
   });
 
-  it('shows an error on the picker only when Discord cannot be asked', async () => {
+  it('still clears the saved channel when Discord cannot be asked', async () => {
     const sent: UpdateGuild[] = [];
     const saved = aGuild({ post_channel_id: '11' });
     const down = http.get(apiUrl(getListGuildChannelsUrl(saved.id)), () => problemResponse(aProblem(502, 'upstream')));
@@ -172,12 +172,42 @@ describe('the settings on a Guild card', () => {
     const guild = await card('Book Club');
 
     expect(await guild.findByRole('alert')).toHaveTextContent('The channels could not be read from Discord.');
-    expect(guild.queryByRole('combobox')).not.toBeInTheDocument();
+    const picker = guild.getByRole('combobox', { name: 'Channel for timed posts' });
+    expect(picker).toHaveDisplayValue('Saved channel');
     expect(guild.queryByText(/no longer exists/)).not.toBeInTheDocument();
+    await user.selectOptions(picker, 'No channel');
+    await waitFor(() => {
+      expect(picker).toHaveDisplayValue('No channel');
+    });
+    expect(sent).toEqual([{ post_channel_id: null }]);
     await user.click(guild.getByRole('switch', { name: 'Reactions' }));
     await waitFor(() => {
       expect(guild.getByRole('switch', { name: 'Reactions' })).toBeChecked();
     });
+  });
+
+  it('keeps the list and the picker when reading them again fails', async () => {
+    let isDown = false;
+    const guildsUrl = apiUrl(getListGuildsUrl());
+    const channelsUrl = apiUrl(getListGuildChannelsUrl(aGuild().id));
+    const refusal = aProblem(403, 'forbidden');
+    const outage = aProblem(502, 'upstream');
+    const lists = http.get(guildsUrl, () => (isDown ? problemResponse(refusal) : HttpResponse.json([aGuild()])));
+    const listed = http.get(channelsUrl, () => (isDown ? problemResponse(outage) : HttpResponse.json(channels)));
+    server.use(admin(), lists, listed);
+    const { queryClient } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+    await guild.findByRole('option', { name: '#music' });
+
+    isDown = true;
+    await act(async () => {
+      await queryClient.refetchQueries();
+      // The query client tells components on a later tick.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(guild.getByRole('option', { name: '#music' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('says when a setting was not saved, and leaves it as it was', async () => {
