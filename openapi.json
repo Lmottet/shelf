@@ -10367,6 +10367,17 @@
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
           },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "Where the owner stands: the latest Progress entry of the latest Reading\nwhile `reading_status` is `reading`, or null."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "rating": {
             "type": [
               "integer",
@@ -10851,6 +10862,17 @@
           },
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "The latest Progress entry of the latest Reading while `reading_status`\nis `reading`, or null."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rating": {
             "type": [
