@@ -12,7 +12,8 @@ import type { Format } from './format';
  */
 export interface CorrectEdition {
   /**
-     * Replaces them all, in this order; absent keeps them.
+     * Replaces them all, in this order; absent keeps them. At most 50.
+     * @maxItems 50
      * @nullable
      */
   authors?: AuthorInput[] | null;

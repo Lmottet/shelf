@@ -588,3 +588,44 @@ async fn a_length_that_is_not_a_positive_whole_number_within_its_cap_is_a_422(po
     assert_eq!(length_of(&ed), json!([null, null, null]));
     assert_eq!(ed["admin_locked"], false);
 }
+
+// ---- how many Authors one Edition lists ------------------------------------
+
+fn typed_authors(n: usize) -> Value {
+    (0..n)
+        .map(|i| json!({ "name": format!("Writer {i}") }))
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_manual_edition_lists_at_most_50_authors(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let body = |n| json!({ "title": "X", "format": "ebook", "authors": typed_authors(n) });
+
+    let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body(50))).await;
+    assert_eq!(status, 201, "{ed}");
+    let (status, problem) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body(51))).await;
+    assert_eq!(status, 422, "{problem}");
+
+    let id = ed["id"].as_str().unwrap();
+    let too_many = json!({ "authors": typed_authors(51) });
+    let path = format!("/editions/{id}/authors");
+    let (status, problem) = api(&u.app, "PUT", &path, Some(&u.ann), Some(too_many)).await;
+    assert_eq!(status, 422, "{problem}");
+
+    let authors: i64 = sqlx::query_scalar("SELECT count(*) FROM authors")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(authors, 50);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_admin_correction_lists_at_most_50_authors(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let shared = shared_edition(&pool, "9780140328721", "T").await;
+    let body = json!({ "authors": typed_authors(51) });
+    let path = format!("/editions/{shared}");
+    let (status, problem) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 422, "{problem}");
+}

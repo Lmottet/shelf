@@ -32,12 +32,15 @@ pub(crate) struct Begun {
     pub challenge: String,
 }
 
-/// Begin a Login attempt that returns to `redirect_path`.
+/// Begin a Login attempt that returns to `redirect_path`. Anyone can, so this
+/// also forgets the expired ones: waiting for a sign-in to do it would let the
+/// table grow for as long as nobody signs in.
 pub(crate) async fn begin(
     db: &PgPool,
     redirect_path: &str,
     now: OffsetDateTime,
 ) -> Result<Begun, sqlx::Error> {
+    purge_expired(db, now).await?;
     let cookie_token = random_token();
     let (state, nonce, verifier) = (random_token(), random_token(), random_token());
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));

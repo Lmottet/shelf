@@ -2906,7 +2906,7 @@
             }
           },
           "422": {
-            "description": "Invalid title, year, language, ISBN-13 or Length, a blank or over-long Author name or an unknown Author id",
+            "description": "Invalid title, year, language, ISBN-13 or Length, more than 50 Authors, a blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3438,7 +3438,7 @@
             }
           },
           "422": {
-            "description": "Invalid field, a blank or over-long Author name or an unknown Author id",
+            "description": "Invalid field, more than 50 Authors, a blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3590,7 +3590,7 @@
             }
           },
           "422": {
-            "description": "A blank or over-long Author name or an unknown Author id",
+            "description": "More than 50 Authors, a blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10456,7 +10456,8 @@
             "items": {
               "$ref": "#/components/schemas/AuthorInput"
             },
-            "description": "Replaces them all, in this order; absent keeps them."
+            "description": "Replaces them all, in this order; absent keeps them. At most 50.",
+            "maxItems": 50
           },
           "chapter_count": {
             "type": [
@@ -10537,7 +10538,8 @@
             "items": {
               "$ref": "#/components/schemas/AuthorInput"
             },
-            "description": "In the order the book lists them; a repeated Author keeps their first\nplace. A typed name is at most 500 characters."
+            "description": "In the order the book lists them; a repeated Author keeps their first\nplace. At most 50, and a typed name is at most 500 characters.",
+            "maxItems": 50
           },
           "chapter_count": {
             "type": [
@@ -10727,7 +10729,8 @@
             "items": {
               "$ref": "#/components/schemas/AuthorInput"
             },
-            "description": "All of them, in the order the book lists them; a repeated Author keeps\ntheir first place."
+            "description": "All of them, in the order the book lists them; a repeated Author keeps\ntheir first place. At most 50.",
+            "maxItems": 50
           }
         },
         "additionalProperties": false

@@ -16,6 +16,10 @@ use crate::{
     text::Name,
 };
 
+/// The most Authors a User or an Admin may give one Edition: each new name is
+/// its own insert, made while holding [`lock`].
+const MAX_GIVEN: usize = 50;
+
 /// An Author as an Edition lists them.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub(crate) struct AuthorRef {
@@ -182,15 +186,20 @@ pub(crate) async fn set_by_identity(
     set(tx, edition, &ids).await
 }
 
-/// Make these, picked or typed, the Edition's Authors, in order. A blank or
-/// over-long name or an unknown id is a 422, and the caller's transaction must then be
-/// dropped. Call it in the transaction that writes the Edition, after [`lock`].
+/// Make these, picked or typed, the Edition's Authors, in order. More than
+/// [`MAX_GIVEN`], a blank or over-long name or an unknown id is a 422, and the
+/// caller's transaction must then be dropped. Call it in the transaction that writes the Edition, after [`lock`].
 pub(crate) async fn set_as_given(
     tx: &mut PgConnection,
     edition: EditionId,
     authors: &[AuthorInput],
     now: OffsetDateTime,
 ) -> Result<(), ApiError> {
+    if authors.len() > MAX_GIVEN {
+        return Err(ApiError::Validation(format!(
+            "an Edition lists at most {MAX_GIVEN} Authors"
+        )));
+    }
     let picked: Vec<Uuid> = authors
         .iter()
         .filter_map(|a| match a {
