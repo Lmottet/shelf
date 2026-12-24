@@ -39,7 +39,7 @@ export const fr = {
     already_decided: 'Une décision a déjà été prise.',
     reading_closed: 'Cette lecture est terminée ou abandonnée : on ne peut plus y ajouter de progression.',
     progress_out_of_bounds: 'Cette position est hors des limites du livre.',
-    entry_date_out_of_range: 'Cette date est hors de la période de la lecture ou dans le futur.',
+    entry_date_out_of_range: 'Cette date est hors de la période de la lecture ou postérieure à aujourd’hui.',
     author_listed: 'Une Édition mentionne encore cet auteur.',
     user_has_blog_posts: 'Cet utilisateur a écrit des billets de blog : supprimez-les d’abord.',
     slug_frozen: 'L’adresse d’un billet de blog déjà publié ne change plus.',

@@ -394,7 +394,7 @@ async fn edition_of(u: &Users, item: &str) -> String {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_member_reads_a_visible_librarys_item_quotes_without_comments(pool: PgPool) {
+async fn a_member_reads_the_item_quotes_of_a_visible_library_without_comments(pool: PgPool) {
     let u = users(pool).await;
     let item = add_item(&u, &u.ann, BOOK, "owned").await;
     let bare = add_item(&u, &u.ann, OTHER_BOOK, "owned").await;
