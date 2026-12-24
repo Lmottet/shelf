@@ -55,6 +55,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("editions", "source", "fixed values"),
     ("library_items", "ownership", "fixed values"),
     ("readings", "outcome", "fixed values"),
+    ("progress_entries", "unit", "fixed values"),
     ("isbn_lookup_miss", "isbn13", "ISBN"),
     (
         "tags",

@@ -23,6 +23,7 @@ use crate::{
     extract::{Json, Patch, Path},
     ids::{LibraryItemId, ReadingId},
     items::require_own_item,
+    progress::{self, Progress},
     state::AppState,
 };
 
@@ -51,14 +52,53 @@ pub(crate) struct Reading {
     outcome: Option<Outcome>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
+    /// Where the owner stands: the latest Progress entry, or null.
+    progress: Option<Progress>,
 }
 
-/// `query_as!(Reading, ..)` with the columns filled in between `$before` and
+/// A Reading as its table holds it. Only [`answer`] turns one into a
+/// [`Reading`].
+struct ReadingRow {
+    id: Uuid,
+    library_item_id: Uuid,
+    started_on: Option<Day>,
+    finished_on: Option<Day>,
+    outcome: Option<Outcome>,
+    created_at: OffsetDateTime,
+}
+
+/// These Readings with their current positions, read for all at once.
+async fn answer(db: &sqlx::PgPool, rows: Vec<ReadingRow>) -> Result<Vec<Reading>, ApiError> {
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let mut progress = progress::of_readings(db, &ids).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| Reading {
+            progress: progress.remove(&row.id),
+            id: row.id,
+            library_item_id: row.library_item_id,
+            started_on: row.started_on,
+            finished_on: row.finished_on,
+            outcome: row.outcome,
+            created_at: row.created_at,
+        })
+        .collect())
+}
+
+/// [`answer`] for one Reading.
+async fn answer_one(db: &sqlx::PgPool, row: ReadingRow) -> Result<Reading, ApiError> {
+    answer(db, vec![row])
+        .await?
+        .pop()
+        .ok_or_else(|| anyhow::anyhow!("one Reading in, none out").into())
+}
+
+/// `query_as!(ReadingRow, ..)` with the columns filled in between `$before` and
 /// `$after`. The table is always called `r`.
 macro_rules! reading_query {
     ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
-            Reading,
+            ReadingRow,
             $before
                 + r#" r.id, r.library_item_id, r.started_on AS "started_on: Day",
                       r.finished_on AS "finished_on: Day",
@@ -151,7 +191,10 @@ pub(crate) async fn create_reading(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    Ok((StatusCode::CREATED, Json(reading)))
+    Ok((
+        StatusCode::CREATED,
+        Json(answer_one(&state.db, reading).await?),
+    ))
 }
 
 /// List the Readings of one of your Library Items.
@@ -183,7 +226,7 @@ pub(crate) async fn list_readings(
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(readings))
+    Ok(Json(answer(&state.db, readings).await?))
 }
 
 /// A change to one of your Readings. Absent fields stay; `null` clears a
@@ -265,7 +308,7 @@ pub(crate) async fn update_reading(
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(Json(updated))
+    Ok(Json(answer_one(&state.db, updated).await?))
 }
 
 /// Remove one of your Readings.

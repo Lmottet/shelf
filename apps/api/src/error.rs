@@ -49,6 +49,12 @@ pub enum ProblemCode {
     AuthorListed,
     /// The User wrote Blog Posts, which keep their byline.
     UserHasBlogPosts,
+    /// A finished or abandoned Reading takes no new Progress entry.
+    ReadingClosed,
+    /// A position outside what the Edition and its unit allow.
+    ProgressOutOfBounds,
+    /// A Progress entry dated in the future or outside its Reading.
+    EntryDateOutOfRange,
     /// The slug of a published Blog Post no longer changes.
     SlugFrozen,
     /// A Blog Post with a blank body cannot be published.
@@ -106,6 +112,12 @@ pub enum ApiError {
     /// A 409 of its own: "already exists" would be the wrong thing to say.
     #[error("already decided: {0}")]
     AlreadyDecided(String),
+    #[error("the Reading is closed")]
+    ReadingClosed,
+    /// A 422 of its own whose detail names the field and the bound, never
+    /// what was sent.
+    #[error("out of range: {detail}")]
+    OutOfRange { code: ProblemCode, detail: String },
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("the User wrote Blog Posts")]
@@ -267,6 +279,13 @@ impl IntoResponse for ApiError {
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
             ApiError::Conflict(d) => conflict(ProblemCode::Conflict, d),
             ApiError::AlreadyDecided(d) => conflict(ProblemCode::AlreadyDecided, d),
+            ApiError::ReadingClosed => conflict(
+                ProblemCode::ReadingClosed,
+                "This Reading is finished or abandoned.",
+            ),
+            ApiError::OutOfRange { code, detail } => {
+                problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
+            }
             ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",

@@ -62,6 +62,8 @@ id! {
     pub(crate) SeriesId,
     /// A Reading.
     pub(crate) ReadingId,
+    /// A Progress entry of a Reading.
+    pub(crate) ProgressEntryId,
     /// A Tag.
     pub(crate) TagId,
 }

@@ -27,7 +27,7 @@ use crate::{
     extract::Json,
     invitations, items, libraries, lookup, middleware,
     openapi::ApiDoc,
-    readings, series,
+    progress, readings, series,
     state::AppState,
     tags, users,
 };
@@ -150,6 +150,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(items::update, items::remove))
         .routes(routes!(readings::create_reading, readings::list_readings))
         .routes(routes!(readings::update_reading, readings::remove_reading))
+        .routes(routes!(progress::list, progress::create))
+        .routes(routes!(progress::update, progress::remove))
         .routes(routes!(tags::list_tags))
         .routes(routes!(items::apply_tag, items::detach_tag))
         .routes(routes!(tags::suggestions::suggest_tag))

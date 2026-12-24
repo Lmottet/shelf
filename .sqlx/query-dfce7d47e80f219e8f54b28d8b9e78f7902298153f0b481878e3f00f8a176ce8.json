@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO progress_entries\n             (id, reading_id, unit, position, logged_on, created_at, updated_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $6)\n           RETURNING id, unit AS \"unit: ProgressUnit\", position,\n                     logged_on AS \"logged_on: Day\", created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "unit: ProgressUnit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "unit"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "position",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "logged_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "logged_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int4",
+        "Date",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "dfce7d47e80f219e8f54b28d8b9e78f7902298153f0b481878e3f00f8a176ce8"
+}
