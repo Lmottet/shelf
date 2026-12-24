@@ -5,7 +5,7 @@ use secrecy::ExposeSecret;
 use shelf_api::{
     clock::Clock,
     config::{Config, LogFormat},
-    db, discord,
+    db, discord, memory,
     router::build_router,
     shutdown,
     state::AppState,
@@ -36,6 +36,8 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("cannot bind {addr}"))?;
     tracing::info!(%addr, sha = %git_sha, "listening");
+
+    memory::log_hourly();
 
     // Only now that the port is ours: a second local server has exited above,
     // before it could connect as a second bot.

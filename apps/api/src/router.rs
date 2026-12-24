@@ -131,7 +131,9 @@ fn cors(state: &AppState) -> CorsLayer {
 
 /// Every route, with the policy it is served under.
 pub(crate) fn routes() -> Routes {
-    let anyone = OpenApiRouter::new().routes(routes!(healthz));
+    let anyone = OpenApiRouter::new()
+        .routes(routes!(healthz))
+        .routes(routes!(discord::health::bot_health));
 
     let app_sign_in = OpenApiRouter::new().routes(routes!(auth::routes::google_mobile));
 

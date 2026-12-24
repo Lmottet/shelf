@@ -18,7 +18,7 @@ pub struct AppState {
     pub google: Arc<GoogleSignIn>,
     /// Per-IP limiter for `/auth/*`.
     pub auth_limiter: Arc<RateLimiter>,
-    /// Global per-IP limiter for every route except `/healthz`.
+    /// Global per-IP limiter for every route except the health probes.
     pub ip_limiter: Arc<RateLimiter>,
     pub isbn_lookup: Arc<IsbnLookup>,
     pub discord: Arc<Discord>,

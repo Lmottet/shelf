@@ -126,6 +126,17 @@ Where the tokens go:
 
 Once connected, the log says nothing about each Guild; they are listed at `/admin/discord`. A fatal refusal (a bad token, an intent not enabled) is logged as an error and the bot stays off until the next deploy, while the API keeps serving.
 
+**Go live** only once the final product name is chosen and DNS is set up (see "Domain and uptime"). In this order:
+
+1. Deploy.
+2. Set the production token. The bot records its Guilds on connecting; check that they are listed at `/admin/discord`.
+3. Run the one-off ninie import.
+4. Switch features on, per Guild.
+
+There is no switch-over and no rollback: ninie is already off.
+
+**Memory:** the API logs its resident memory at startup and every hour (message `memory use`, field `resident_mib`, in Render > Logs). After setting the token, compare it with the free instance's 512 MB. Nothing is logged off Linux.
+
 ### Web app
 
 Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the custom domain). Every Deploy builds it with `API_BASE_URL` as `VITE_API_URL` and runs `wrangler deploy`, once the API release is healthy.
@@ -138,7 +149,10 @@ Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the 
 
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
 - Then move the mobile app to it: `EXPO_PUBLIC_API_URL` in the production profile of `apps/mobile/eas.json`, shipped as an over-the-air update (`apps/mobile/README.md`, "Releases"). Keep the `onrender.com` address working until installed apps have taken the update.
-- Uptime ping on `https://api.<your-domain>/healthz` every 5 minutes (keeps the free instance warm).
+- Two [UptimeRobot](https://uptimerobot.com) HTTP monitors on the domain, every 5 minutes, both alerting by email:
+  - `https://api.<your-domain>/healthz`: the API is up. The ping also keeps the free instance awake.
+  - `https://api.<your-domain>/healthz/bot`: fails with 503 once the bot has been disconnected from Discord for more than 5 minutes. It stays green while no `DISCORD_BOT_TOKEN` is set.
+- Render's own health check (`render.yaml`) stays on `/healthz`, so a bot problem never restarts the API.
 
 ## Rollback
 

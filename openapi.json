@@ -2103,6 +2103,48 @@
         }
       }
     },
+    "/healthz/bot": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Discord bot probe.",
+        "description": "DB-free: never touches Postgres. Fails once the bot has been disconnected\nfrom Discord for more than 5 minutes, counted from startup when it never\nconnected. An API with no bot token has no bot to lose.",
+        "operationId": "bot_health",
+        "responses": {
+          "200": {
+            "description": "No bot is configured, or it is connected or was within the last 5 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotHealth"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bot has been disconnected for more than 5 minutes (`bot_disconnected`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/invitations": {
       "get": {
         "tags": [
@@ -6570,6 +6612,17 @@
           }
         }
       },
+      "BotHealth": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
       "CandidateView": {
         "type": "object",
         "description": "Metadata Google Books returned for an ISBN, not yet an Edition.",
@@ -7477,6 +7530,7 @@
           "conflict",
           "already_decided",
           "author_listed",
+          "bot_disconnected",
           "rate_limited",
           "upstream",
           "internal"

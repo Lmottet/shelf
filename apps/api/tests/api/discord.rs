@@ -11,10 +11,12 @@ use wiremock::{
 };
 
 use serde_json::{Value, json};
-use shelf_api::discord::handle_event;
+use shelf_api::{discord::handle_event, router::build_router, state::AppState};
 use sqlx::PgPool;
 
-use crate::support::{TestApp, Users, api, users};
+use crate::support::{
+    TestApp, Users, api, get, json_body, unreachable_state, unreachable_state_with, users,
+};
 
 const BOOK_GUILD: &str = "100000000000000001";
 
@@ -297,6 +299,66 @@ async fn a_resumed_session_counts_as_connected(pool: PgPool) {
     let u = users(pool).await;
     hear(&u, dispatch("RESUMED", &json!({}))).await;
     assert_eq!(u.app.state.discord.down_for(), None);
+}
+
+/// `GET /healthz/bot` as an external monitor asks it: not signed in, and with
+/// no database behind the app.
+async fn bot_health(state: &AppState) -> (u16, Value) {
+    let res = get(build_router(state.clone()), "/healthz/bot").await;
+    let status = res.status().as_u16();
+    (status, json_body(res).await)
+}
+
+/// A bot that should be connected, on an app whose Postgres is unreachable.
+fn state_with_a_bot() -> AppState {
+    unreachable_state_with(&[("DISCORD_BOT_TOKEN", "test-token")])
+}
+
+/// What the gateway tells the app when its connection drops.
+fn drop_connection(state: &AppState) {
+    state.discord.set_connected(false);
+}
+
+#[tokio::test]
+async fn without_a_token_the_bot_is_never_reported_down() {
+    let state = unreachable_state();
+    state.clock.advance(Duration::hours(1));
+    assert_eq!(bot_health(&state).await, (200, json!({ "status": "ok" })));
+}
+
+#[tokio::test]
+async fn a_bot_that_never_connects_is_reported_down_after_five_minutes() {
+    let state = state_with_a_bot();
+    state.clock.advance(Duration::minutes(4));
+    assert_eq!(bot_health(&state).await.0, 200);
+
+    state.clock.advance(Duration::minutes(2));
+    let (status, body) = bot_health(&state).await;
+    assert_eq!(status, 503, "{body}");
+    assert_eq!(body["code"], "bot_disconnected");
+}
+
+#[tokio::test]
+async fn a_dropped_bot_is_reported_down_five_minutes_after_the_drop() {
+    let state = state_with_a_bot();
+    handle_event(&state, dispatch("RESUMED", &json!({})))
+        .await
+        .unwrap();
+    state.clock.advance(Duration::hours(3));
+    assert_eq!(bot_health(&state).await.0, 200);
+
+    drop_connection(&state);
+    state.clock.advance(Duration::minutes(4));
+    // Every failed reconnect says so again: the five minutes do not restart.
+    drop_connection(&state);
+    assert_eq!(bot_health(&state).await.0, 200);
+    state.clock.advance(Duration::minutes(2));
+    assert_eq!(bot_health(&state).await.0, 503);
+
+    handle_event(&state, dispatch("RESUMED", &json!({})))
+        .await
+        .unwrap();
+    assert_eq!(bot_health(&state).await.0, 200);
 }
 
 /// The live connection is not tested, but building its TLS connector panics

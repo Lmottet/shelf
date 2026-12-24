@@ -132,3 +132,19 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
         assert!(!logs.contains(secret), "secret #{n} (from 0) was logged");
     }
 }
+
+#[tokio::test]
+async fn health_probes_are_left_out_of_the_request_log() {
+    let logs = capture();
+    let state = unreachable_state_with(&[("DISCORD_BOT_TOKEN", "test-token")]);
+    let router = shelf_api::router::build_router(state.clone());
+    assert_eq!(get(router.clone(), "/healthz").await.status(), 200);
+    assert_eq!(get(router.clone(), "/healthz/bot").await.status(), 200);
+    state.clock.advance(time::Duration::minutes(6));
+    assert_eq!(get(router.clone(), "/healthz/bot").await.status(), 503);
+    assert_eq!(get(router, "/me").await.status(), 401);
+
+    let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
+    assert!(logs.contains("route=\"/me\""), "nothing captured: {logs}");
+    assert!(!logs.contains("healthz"), "{logs}");
+}
