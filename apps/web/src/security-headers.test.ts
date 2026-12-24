@@ -1,0 +1,48 @@
+import { createHash } from 'node:crypto';
+
+import { describe, expect, it } from 'vitest';
+
+import { securityHeaders } from './lib/security-headers.ts';
+
+const script = "\n      document.documentElement.classList.add('dark');\n    ";
+const html = `<head><script>${script}</script><script type="module" src="/assets/a.js"></script></head>`;
+const headers = securityHeaders('https://api.example.test/', html);
+
+function directive(name: string): string[] {
+  const policy = /Content-Security-Policy: (.*)/.exec(headers)?.[1] ?? '';
+  const found = policy.split('; ').find((part) => part.startsWith(`${name} `));
+  return found?.split(' ').slice(1) ?? [];
+}
+
+const hashOf = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+
+describe('the headers every page of the web app is served with', () => {
+  it('applies them to every path', () => {
+    expect(headers.startsWith('/*\n')).toBe(true);
+  });
+
+  it('runs only the app its own scripts and the inline ones index.html holds', () => {
+    expect(directive('script-src')).toEqual(["'self'", hashOf(script)]);
+  });
+
+  it('hashes an inline script as the browser reads it, whatever the line endings', () => {
+    expect(securityHeaders('https://api.example.test', html.replaceAll('\n', '\r\n'))).toBe(headers);
+  });
+
+  it('lets the app call its API and nothing else', () => {
+    expect(directive('connect-src')).toEqual(["'self'", 'https://api.example.test']);
+  });
+
+  it('shows covers from any https host', () => {
+    expect(directive('img-src')).toEqual(["'self'", 'data:', 'https:']);
+  });
+
+  it('refuses framing, sniffing and plain http', () => {
+    expect(directive('frame-ancestors')).toEqual(["'none'"]);
+    expect(headers).toContain('  X-Frame-Options: DENY\n');
+    expect(headers).toContain('  X-Content-Type-Options: nosniff\n');
+    expect(headers).toContain('  Strict-Transport-Security: max-age=31536000\n');
+    expect(headers).toContain('  Referrer-Policy: strict-origin-when-cross-origin\n');
+    expect(headers).toContain('  Permissions-Policy: camera=(), geolocation=(), microphone=()\n');
+  });
+});
