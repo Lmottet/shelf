@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      created_by IS NOT NULL AS \"is_manual!\",\n                      admin_locked, fetched_at\n               FROM editions WHERE id = ANY($1)",
+  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      created_by IS NOT NULL AS \"is_manual!\",\n                      admin_locked, fetched_at\n               FROM editions WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -71,12 +71,45 @@
       },
       {
         "ordinal": 6,
+        "name": "page_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "page_count"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "chapter_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "chapter_count"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "duration_minutes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "duration_minutes"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "isbn13",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 10,
         "name": "source: Source",
         "type_info": "Text",
         "origin": {
@@ -87,13 +120,13 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 11,
         "name": "is_manual!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 12,
         "name": "admin_locked",
         "type_info": "Bool",
         "origin": {
@@ -104,7 +137,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 13,
         "name": "fetched_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -127,6 +160,9 @@
       true,
       true,
       false,
+      true,
+      true,
+      true,
       null,
       false,
       null,
@@ -134,5 +170,5 @@
       true
     ]
   },
-  "hash": "b0b197617e04edae28b558845265bd58fa84d522b231817a4a583d1a36946d5a"
+  "hash": "b2de2a82ffe746cf8dd0aa1673b09f3bfad2042cc8a82cf3478bc23b3aba7c9d"
 }

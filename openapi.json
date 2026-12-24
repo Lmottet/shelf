@@ -2433,7 +2433,7 @@
             }
           },
           "422": {
-            "description": "Invalid title, year, language or ISBN-13, a blank or over-long Author name or an unknown Author id",
+            "description": "Invalid title, year, language, ISBN-13 or Length, a blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3118,6 +3118,158 @@
           },
           "422": {
             "description": "A blank or over-long Author name or an unknown Author id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/editions/{id}/length": {
+      "post": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Fill in an Edition's Length.",
+        "description": "On a shared Edition each field is written only while it is unknown: one\nalready set keeps its value, with no error, and only an Admin changes it\n(through the correction). On your own manual Edition the fields overwrite,\nand `null` clears one. Absent fields stay.",
+        "operationId": "fill_edition_length",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Edition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LengthChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Edition with the Length it now holds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Edition, or it is another User's manual Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value that is not a whole number within its bound",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9012,11 +9164,29 @@
             },
             "description": "Replaces them all, in this order; absent keeps them."
           },
+          "chapter_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 1
+          },
           "cover_url": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 100000,
+            "minimum": 1
           },
           "format": {
             "oneOf": [
@@ -9033,6 +9203,15 @@
               "string",
               "null"
             ]
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 100000,
+            "minimum": 1
           },
           "publication_year": {
             "type": [
@@ -9066,11 +9245,31 @@
             },
             "description": "In the order the book lists them; a repeated Author keeps their first\nplace. A typed name is at most 500 characters."
           },
+          "chapter_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in chapters.",
+            "maximum": 10000,
+            "minimum": 1
+          },
           "cover_url": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in minutes of audio at 1x speed.",
+            "maximum": 100000,
+            "minimum": 1
           },
           "format": {
             "$ref": "#/components/schemas/Format"
@@ -9088,6 +9287,16 @@
               "null"
             ],
             "description": "3-letter language code, e.g. `eng`."
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in pages, if you know it.",
+            "maximum": 100000,
+            "minimum": 1
           },
           "publication_year": {
             "type": [
@@ -9128,11 +9337,27 @@
             },
             "description": "In the order the book lists them."
           },
+          "chapter_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in chapters, when known."
+          },
           "cover_url": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in minutes of audio at 1x speed, when known."
           },
           "fetched_at": {
             "type": [
@@ -9165,6 +9390,14 @@
               "null"
             ],
             "description": "3-letter language code."
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Length in pages, when known, whatever the Format."
           },
           "publication_year": {
             "type": [
@@ -9276,6 +9509,43 @@
           "fr",
           "en"
         ]
+      },
+      "LengthChange": {
+        "type": "object",
+        "description": "A change to an Edition's Length.",
+        "properties": {
+          "chapter_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Chapters.",
+            "maximum": 10000,
+            "minimum": 1
+          },
+          "duration_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Minutes of audio at 1x speed.",
+            "maximum": 100000,
+            "minimum": 1
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Pages.",
+            "maximum": 100000,
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
       },
       "Library": {
         "type": "object",

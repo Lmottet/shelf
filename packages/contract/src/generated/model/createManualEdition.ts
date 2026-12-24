@@ -16,8 +16,22 @@ export interface CreateManualEdition {
      * place. A typed name is at most 500 characters.
      */
   authors?: AuthorInput[];
+  /**
+     * The Length in chapters.
+     * @minimum 1
+     * @maximum 10000
+     * @nullable
+     */
+  chapter_count?: number | null;
   /** @nullable */
   cover_url?: string | null;
+  /**
+     * The Length in minutes of audio at 1x speed.
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  duration_minutes?: number | null;
   format: Format;
   /**
      * Optional ISBN you know, as ISBN-13 or ISBN-10 (hyphens allowed); stored
@@ -30,6 +44,13 @@ export interface CreateManualEdition {
      * @nullable
      */
   language?: string | null;
+  /**
+     * The Length in pages, if you know it.
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  page_count?: number | null;
   /** @nullable */
   publication_year?: number | null;
   /** At most 500 characters. */

@@ -16,11 +16,29 @@ export interface CorrectEdition {
      * @nullable
      */
   authors?: AuthorInput[] | null;
+  /**
+     * @minimum 1
+     * @maximum 10000
+     * @nullable
+     */
+  chapter_count?: number | null;
   /** @nullable */
   cover_url?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  duration_minutes?: number | null;
   format?: Format | null;
   /** @nullable */
   language?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  page_count?: number | null;
   /** @nullable */
   publication_year?: number | null;
   /**
