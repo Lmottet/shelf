@@ -1,8 +1,18 @@
-//! What the bot does with one gateway event.
+//! What the bot does with the gateway events.
+//!
+//! Taking an event never waits, so that the connection is always being read.
+//! What it says about a Guild is stored behind, one event at a time and in the
+//! order they came: a resume does not send an event again, so a database that
+//! fails is tried until it takes it.
 
-use futures_util::future::BoxFuture;
+use std::{panic, time::Duration};
+
+use tokio::{sync::mpsc, task::JoinSet};
 use twilight_gateway::{Event, EventTypeFlags};
-use twilight_model::gateway::payload::incoming::GuildCreate;
+use twilight_model::{
+    gateway::payload::incoming::GuildCreate,
+    id::{Id, marker::GuildMarker},
+};
 
 use super::{commands, guilds};
 use crate::state::AppState;
@@ -15,64 +25,175 @@ const WANTED: EventTypeFlags = EventTypeFlags::READY
     .union(EventTypeFlags::GUILD_DELETE)
     .union(EventTypeFlags::INTERACTION_CREATE);
 
-/// Why an event was not handled. Never carries the event: it holds names.
+/// The wait before storing is first tried again; it doubles up to the longest.
+const FIRST_RETRY: Duration = Duration::from_millis(500);
+const LONGEST_RETRY: Duration = Duration::from_secs(30);
+
+/// Why an event was not taken. Never carries the event: it holds names.
 #[derive(Debug, thiserror::Error)]
 pub enum EventError {
     #[error("the event could not be read")]
     Unreadable,
-    #[error("the event could not be stored: {0}")]
-    Database(#[from] sqlx::Error),
 }
 
-/// What an event leaves to say to Discord. The live connection runs it on the
-/// side: a slow Discord must not stop the gateway from being read.
-pub(super) type Reply = Option<BoxFuture<'static, ()>>;
+/// What one event leaves to store.
+enum Write {
+    /// The bot is in these Guilds and no other.
+    Present(Vec<Id<GuildMarker>>),
+    Joined(Id<GuildMarker>, String),
+    Renamed(Id<GuildMarker>, String),
+    Left(Id<GuildMarker>),
+}
 
-/// Do everything one gateway event asks for. `json` is the whole payload as
-/// Discord sends it, for the live connection and for tests alike.
-pub async fn handle_event(state: &AppState, json: String) -> Result<(), EventError> {
-    if let Some(reply) = take_in(state, json).await? {
-        reply.await;
+impl Write {
+    async fn store(&self, state: &AppState) -> Result<(), sqlx::Error> {
+        match self {
+            Self::Present(present) => guilds::left_all_but(state, present).await,
+            Self::Joined(guild, name) => guilds::joined(state, *guild, name).await,
+            Self::Renamed(guild, name) => guilds::renamed(state, *guild, name).await,
+            Self::Left(guild) => guilds::left(state, *guild).await,
+        }
     }
+}
+
+/// Where gateway events go in, for the live connection and for tests alike.
+/// Dropping it abandons what is not done yet: the next connection tells every
+/// Guild again.
+#[derive(Debug)]
+pub struct Intake {
+    state: AppState,
+    writes: mpsc::UnboundedSender<Write>,
+    storing: JoinSet<()>,
+    /// What is being said to Discord.
+    replies: JoinSet<()>,
+}
+
+impl Intake {
+    /// Must be called inside a Tokio runtime.
+    pub fn new(state: AppState) -> Self {
+        let (writes, queued) = mpsc::unbounded_channel();
+        let mut storing = JoinSet::new();
+        storing.spawn(store_in_order(state.clone(), queued));
+        Self {
+            state,
+            writes,
+            storing,
+            replies: JoinSet::new(),
+        }
+    }
+
+    /// Act on one gateway event. `json` is the whole payload as Discord sends
+    /// it. What needs the database or Discord is left to run behind.
+    pub fn take(&mut self, json: String) -> Result<(), EventError> {
+        reap(&mut self.replies);
+        // twilight's errors quote the event, so they are dropped here.
+        let Some(event) =
+            twilight_gateway::parse(json, WANTED).map_err(|_| EventError::Unreadable)?
+        else {
+            return Ok(());
+        };
+        let state = &self.state;
+        match Event::from(event) {
+            // Lists every Guild the bot is in, unavailable ones included: the
+            // others were removed while it was away.
+            Event::Ready(ready) => {
+                state.discord.set_connected(true);
+                state.discord.set_application(ready.application.id);
+                self.replies.spawn(commands::register_global(state.clone()));
+                let present = ready.guilds.iter().map(|guild| guild.id).collect();
+                self.store(Write::Present(present));
+            }
+            Event::Resumed => {
+                state.discord.set_connected(true);
+                self.replies.spawn(commands::register_again(state.clone()));
+            }
+            Event::GuildCreate(created) => {
+                // An unavailable Guild comes without a name.
+                if let GuildCreate::Available(guild) = *created {
+                    self.store(Write::Joined(guild.id, guild.name));
+                }
+            }
+            Event::GuildUpdate(guild) => {
+                self.store(Write::Renamed(guild.id, guild.name.clone()));
+            }
+            // `unavailable` is an outage: the bot is still in the Guild.
+            Event::GuildDelete(guild) if guild.unavailable != Some(true) => {
+                self.store(Write::Left(guild.id));
+            }
+            // Not behind the writes: Discord waits 3 seconds for an answer.
+            Event::InteractionCreate(created) => {
+                self.replies
+                    .spawn(commands::dispatch(state.clone(), created.0));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Wait until everything taken is stored and answered.
+    pub async fn finish(self) {
+        let Self {
+            writes,
+            mut storing,
+            mut replies,
+            ..
+        } = self;
+        drop(writes);
+        join_all(&mut storing).await;
+        join_all(&mut replies).await;
+    }
+
+    fn store(&self, write: Write) {
+        // Refused only if the storing task has failed.
+        if self.writes.send(write).is_err() {
+            tracing::error!("Discord events are no longer stored");
+        }
+    }
+}
+
+/// Take one event and wait for all it leads to.
+pub async fn handle_event(state: &AppState, json: String) -> Result<(), EventError> {
+    let mut intake = Intake::new(state.clone());
+    intake.take(json)?;
+    intake.finish().await;
     Ok(())
 }
 
-/// Store what an event says, in the order events come, and return the rest.
-pub(super) async fn take_in(state: &AppState, json: String) -> Result<Reply, EventError> {
-    // twilight's errors quote the event, so they are dropped here.
-    let Some(event) = twilight_gateway::parse(json, WANTED).map_err(|_| EventError::Unreadable)?
-    else {
-        return Ok(None);
-    };
-    let mut reply: Reply = None;
-    match Event::from(event) {
-        // Lists every Guild the bot is in, unavailable ones included: the
-        // others were removed while it was away.
-        Event::Ready(ready) => {
-            state.discord.set_connected(true);
-            state.discord.set_application(ready.application.id);
-            let present: Vec<_> = ready.guilds.iter().map(|guild| guild.id).collect();
-            guilds::left_all_but(state, &present).await?;
-            reply = Some(Box::pin(commands::register_global(state.clone())));
+async fn store_in_order(state: AppState, mut queued: mpsc::UnboundedReceiver<Write>) {
+    let mut registrations = JoinSet::new();
+    while let Some(write) = queued.recv().await {
+        let mut wait = FIRST_RETRY;
+        while let Err(error) = write.store(&state).await {
+            tracing::warn!(%error, ?wait, "Discord event not stored, trying again");
+            tokio::time::sleep(wait).await;
+            wait = (wait * 2).min(LONGEST_RETRY);
         }
-        Event::Resumed => state.discord.set_connected(true),
-        Event::GuildCreate(created) => {
-            // An unavailable Guild comes without a name.
-            if let GuildCreate::Available(guild) = *created {
-                guilds::joined(state, guild.id, &guild.name).await?;
-                // Each connection brings every Guild again.
-                reply = Some(Box::pin(commands::register_guild(state.clone(), guild.id)));
-            }
+        reap(&mut registrations);
+        // Each connection brings every Guild again. Its list depends on its
+        // settings, so it is registered once it is stored.
+        if let Write::Joined(guild, _) = write {
+            registrations.spawn(commands::register_guild(state.clone(), guild));
         }
-        Event::GuildUpdate(guild) => guilds::renamed(state, guild.id, &guild.name).await?,
-        // `unavailable` is an outage: the bot is still in the Guild.
-        Event::GuildDelete(guild) if guild.unavailable != Some(true) => {
-            guilds::left(state, guild.id).await?;
-        }
-        Event::InteractionCreate(created) => {
-            reply = Some(Box::pin(commands::dispatch(state.clone(), created.0)));
-        }
-        _ => {}
     }
-    Ok(reply)
+    join_all(&mut registrations).await;
+}
+
+/// Clear away the tasks that have ended.
+fn reap(tasks: &mut JoinSet<()>) {
+    while let Some(done) = tasks.try_join_next() {
+        if let Err(error) = done {
+            tracing::error!(%error, "a Discord task failed");
+        }
+    }
+}
+
+/// Wait for every task, passing on a panic.
+async fn join_all(tasks: &mut JoinSet<()>) {
+    while let Some(done) = tasks.join_next().await {
+        if let Err(error) = done
+            && error.is_panic()
+        {
+            panic::resume_unwind(error.into_panic());
+        }
+    }
 }

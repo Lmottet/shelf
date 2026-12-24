@@ -14,7 +14,7 @@ use wiremock::{
 
 use serde_json::{Value, json};
 use shelf_api::{
-    discord::{GuildSettings, guild_settings, handle_event},
+    discord::{GuildSettings, Intake, guild_settings, handle_event},
     router::build_router,
     state::AppState,
 };
@@ -713,4 +713,41 @@ async fn a_dropped_bot_is_reported_down_five_minutes_after_the_drop() {
 #[tokio::test]
 async fn the_gateway_connector_can_be_built() {
     let _shard = Shard::new(ShardId::ONE, "test-token".into(), Intents::GUILDS);
+}
+
+/// Every query on Guilds fails until they are put back: a database that fails
+/// for a while.
+async fn guilds_table(pool: &PgPool, there: bool) {
+    let rename = if there {
+        "ALTER TABLE guilds_away RENAME TO guilds"
+    } else {
+        "ALTER TABLE guilds RENAME TO guilds_away"
+    };
+    sqlx::query(rename).execute(pool).await.unwrap();
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn events_the_database_fails_on_are_stored_later_in_order(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    hear(&u, guild_create(CHESS_GUILD, "Chess")).await;
+    guilds_table(&pool, false).await;
+
+    let mut intake = Intake::new(u.app.state.clone());
+    for event in [
+        guild_create(BOOK_GUILD, "Book Club"),
+        guild_delete(BOOK_GUILD),
+        guild_delete(CHESS_GUILD),
+    ] {
+        intake.take(event).expect("taken without waiting");
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    guilds_table(&pool, true).await;
+    tokio::time::timeout(std::time::Duration::from_secs(20), intake.finish())
+        .await
+        .expect("stored once the database answers");
+
+    let listed = guilds(&u).await;
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    // Joined then removed, in that order.
+    assert!(listed.iter().all(|guild| guild["left_at"] != Value::Null));
 }

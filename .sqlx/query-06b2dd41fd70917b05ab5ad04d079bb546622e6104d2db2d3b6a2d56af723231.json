@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, discord_id::text AS \"discord_id!\", name, commands_enabled,\n                  reactions_enabled, birthdays_enabled, songs_enabled,\n                  post_channel_id::text AS post_channel_id, left_at\n           FROM guilds\n           ORDER BY left_at IS NOT NULL, lower(name), id",
+  "query": "SELECT id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at FROM guilds ORDER BY left_at IS NOT NULL, lower(name), id",
   "describe": {
     "columns": [
       {
@@ -16,9 +16,14 @@
       },
       {
         "ordinal": 1,
-        "name": "discord_id!",
-        "type_info": "Text",
-        "origin": "Expression"
+        "name": "discord_id: DiscordId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "discord_id"
+          }
+        }
       },
       {
         "ordinal": 2,
@@ -98,7 +103,7 @@
     },
     "nullable": [
       false,
-      null,
+      false,
       false,
       false,
       false,
@@ -108,5 +113,5 @@
       true
     ]
   },
-  "hash": "a288975635241fe4907ce8186c6bfb6b24d25c767f61e7abe4d6aa279ce7a56a"
+  "hash": "06b2dd41fd70917b05ab5ad04d079bb546622e6104d2db2d3b6a2d56af723231"
 }

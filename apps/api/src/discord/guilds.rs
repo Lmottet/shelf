@@ -2,7 +2,7 @@
 //! them from gateway events; Admins list them.
 
 use axum::{extract::State, http::StatusCode};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use time::OffsetDateTime;
 use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
@@ -17,6 +17,46 @@ use crate::{
     state::AppState,
 };
 
+/// A Discord id as Postgres holds it, having no unsigned type. They are
+/// timestamps, far below `i64::MAX`. On the wire it is a string of digits.
+#[derive(Debug, Clone, Copy, sqlx::Type)]
+#[sqlx(transparent)]
+pub(super) struct DiscordId(i64);
+
+impl DiscordId {
+    /// `None` for 0, which is no id.
+    pub(super) fn id<T>(self) -> Option<Id<T>> {
+        Id::new_checked(self.0.cast_unsigned())
+    }
+}
+
+impl<T> From<Id<T>> for DiscordId {
+    fn from(id: Id<T>) -> Self {
+        Self(id.get().cast_signed())
+    }
+}
+
+impl Serialize for DiscordId {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&self.0)
+    }
+}
+
+/// The only column list of a `Guild`: `head` ends where the columns start.
+macro_rules! guild_query {
+    ($head:tt, $tail:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::query_as!(
+            Guild,
+            $head
+                + r#" id, discord_id AS "discord_id: DiscordId", name, commands_enabled,
+                      reactions_enabled, birthdays_enabled, songs_enabled,
+                      post_channel_id::text AS post_channel_id, left_at "#
+                + $tail,
+            $($arg),*
+        )
+    };
+}
+
 /// A Discord server the bot is in, or has been in, with its settings.
 #[derive(Serialize, ToSchema)]
 #[allow(
@@ -26,7 +66,8 @@ use crate::{
 pub(crate) struct Guild {
     id: Uuid,
     /// Discord's id of the server: digits, too large for a JSON number.
-    discord_id: String,
+    #[schema(value_type = String)]
+    discord_id: DiscordId,
     name: String,
     /// Whether fun slash commands are on.
     commands_enabled: bool,
@@ -56,13 +97,9 @@ pub(crate) async fn list(
     _admin: AdminUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Guild>>, ApiError> {
-    let guilds = sqlx::query_as!(
-        Guild,
-        r#"SELECT id, discord_id::text AS "discord_id!", name, commands_enabled,
-                  reactions_enabled, birthdays_enabled, songs_enabled,
-                  post_channel_id::text AS post_channel_id, left_at
-           FROM guilds
-           ORDER BY left_at IS NOT NULL, lower(name), id"#
+    let guilds = guild_query!(
+        "SELECT",
+        "FROM guilds ORDER BY left_at IS NOT NULL, lower(name), id",
     )
     .fetch_all(&state.db)
     .await?;
@@ -138,8 +175,7 @@ pub(crate) async fn update(
         .transpose()?;
     // One statement touching only what was named, so two quick edits of
     // different settings cannot undo each other.
-    let guild = sqlx::query_as!(
-        Guild,
+    let guild = guild_query!(
         r#"UPDATE guilds
            SET commands_enabled = COALESCE($2, commands_enabled),
                reactions_enabled = COALESCE($3, reactions_enabled),
@@ -148,9 +184,8 @@ pub(crate) async fn update(
                post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,
                updated_at = $8
            WHERE id = $1
-           RETURNING id, discord_id::text AS "discord_id!", name, commands_enabled,
-                     reactions_enabled, birthdays_enabled, songs_enabled,
-                     post_channel_id::text AS post_channel_id, left_at"#,
+           RETURNING"#,
+        "",
         id.get(),
         commands,
         reactions,
@@ -168,7 +203,7 @@ pub(crate) async fn update(
         .iter()
         .any(Option::is_some);
     if switched && guild.left_at.is_none() {
-        register_commands(&state, &guild.discord_id).await;
+        register_commands(&state, guild.discord_id).await;
     }
     Ok(Json(guild))
 }
@@ -176,8 +211,8 @@ pub(crate) async fn update(
 /// Bring a Guild's slash commands in line with its switches. The change is
 /// saved already: a Discord that refuses is only logged, and a slow one is
 /// left to finish on its own.
-async fn register_commands(state: &AppState, discord_id: &str) {
-    let Some(guild) = discord_id.parse().ok().and_then(Id::new_checked) else {
+async fn register_commands(state: &AppState, discord_id: DiscordId) {
+    let Some(guild) = discord_id.id() else {
         return;
     };
     let registration = tokio::spawn(commands::register_guild(state.clone(), guild));
@@ -224,12 +259,6 @@ pub(crate) async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Discord ids use the whole `u64` range on the wire, but stay far below
-/// `i64::MAX` (they are timestamps); Postgres has no unsigned type.
-fn stored(id: Id<GuildMarker>) -> i64 {
-    id.get().cast_signed()
-}
-
 /// Record a Guild the bot is in. A repeated join changes only the name; a join
 /// after a removal brings the Guild back with the settings it had.
 pub(super) async fn joined(
@@ -244,7 +273,7 @@ pub(super) async fn joined(
          SET name = excluded.name, left_at = NULL, updated_at = excluded.updated_at
          WHERE guilds.name <> excluded.name OR guilds.left_at IS NOT NULL",
         GuildId::new().get(),
-        stored(discord_id),
+        DiscordId::from(discord_id) as DiscordId,
         name,
         state.clock.now(),
     )
@@ -262,7 +291,7 @@ pub(super) async fn renamed(
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "UPDATE guilds SET name = $2, updated_at = $3 WHERE discord_id = $1 AND name <> $2",
-        stored(discord_id),
+        DiscordId::from(discord_id) as DiscordId,
         name,
         state.clock.now(),
     )
@@ -276,7 +305,7 @@ pub(super) async fn left(state: &AppState, discord_id: Id<GuildMarker>) -> Resul
     sqlx::query!(
         "UPDATE guilds SET left_at = $2, updated_at = $2
          WHERE discord_id = $1 AND left_at IS NULL",
-        stored(discord_id),
+        DiscordId::from(discord_id) as DiscordId,
         state.clock.now(),
     )
     .execute(&state.db)
@@ -289,7 +318,7 @@ pub(super) async fn left_all_but(
     state: &AppState,
     present: &[Id<GuildMarker>],
 ) -> Result<(), sqlx::Error> {
-    let present: Vec<i64> = present.iter().copied().map(stored).collect();
+    let present: Vec<i64> = present.iter().map(|&id| DiscordId::from(id).0).collect();
     sqlx::query!(
         "UPDATE guilds SET left_at = $2, updated_at = $2
          WHERE left_at IS NULL AND discord_id <> ALL($1)",

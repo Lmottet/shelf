@@ -40,13 +40,7 @@ pub(crate) async fn bot_health(
     _: Public,
     State(state): State<AppState>,
 ) -> Result<Json<BotHealth>, ApiError> {
-    // Without a token the connection counts as down since startup.
-    let lost = state.discord.http().is_some()
-        && state
-            .discord
-            .down_for()
-            .is_some_and(|down| down > TOLERATED_OUTAGE);
-    if lost {
+    if state.discord.is_lost(TOLERATED_OUTAGE) {
         return Err(ApiError::BotDisconnected);
     }
     Ok(Json(BotHealth { status: "ok" }))

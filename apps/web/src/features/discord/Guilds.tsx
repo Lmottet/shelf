@@ -20,7 +20,7 @@ export function Guilds() {
 
   return (
     <section className='flex flex-col gap-3'>
-      <h2 id='guilds-title' className='text-lg font-semibold'>
+      <h2 id='guilds-title' className='font-serif text-2xl font-semibold'>
         {t('guilds')}
       </h2>
       {guilds.data.length === 0 ? (

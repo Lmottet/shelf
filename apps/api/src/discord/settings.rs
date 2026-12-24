@@ -11,6 +11,7 @@ use twilight_model::id::{
     marker::{ChannelMarker, GuildMarker},
 };
 
+use super::guilds::DiscordId;
 use crate::state::AppState;
 
 const RELOAD_AFTER: Duration = Duration::minutes(5);
@@ -66,25 +67,24 @@ pub async fn guild_settings(
 
 async fn load(state: &AppState) -> Result<HashMap<u64, GuildSettings>, sqlx::Error> {
     let rows = sqlx::query!(
-        "SELECT discord_id, commands_enabled, reactions_enabled, birthdays_enabled,
-                songs_enabled, post_channel_id
-         FROM guilds"
+        r#"SELECT discord_id AS "discord_id: DiscordId", commands_enabled, reactions_enabled,
+                  birthdays_enabled, songs_enabled,
+                  post_channel_id AS "post_channel_id: DiscordId"
+           FROM guilds"#
     )
     .fetch_all(&state.db)
     .await?;
     Ok(rows
         .into_iter()
-        .map(|row| {
+        .filter_map(|row| {
             let settings = GuildSettings {
                 commands_enabled: row.commands_enabled,
                 reactions_enabled: row.reactions_enabled,
                 birthdays_enabled: row.birthdays_enabled,
                 songs_enabled: row.songs_enabled,
-                post_channel_id: row
-                    .post_channel_id
-                    .and_then(|id| Id::new_checked(id.cast_unsigned())),
+                post_channel_id: row.post_channel_id.and_then(DiscordId::id),
             };
-            (row.discord_id.cast_unsigned(), settings)
+            Some((row.discord_id.id::<GuildMarker>()?.get(), settings))
         })
         .collect())
 }

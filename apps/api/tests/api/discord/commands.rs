@@ -4,7 +4,7 @@
 use futures_util::future::BoxFuture;
 use serde_json::{Value, json};
 use shelf_api::{
-    discord::{Audience, Descriptions, Menu, Run, SlashCommand},
+    discord::{Audience, Descriptions, Intake, Menu, Run, SlashCommand},
     state::AppState,
 };
 use sqlx::PgPool;
@@ -15,7 +15,9 @@ use wiremock::{
     matchers::{method, path},
 };
 
-use super::{BOOK_GUILD, BOT, TOKEN, change_guild, dispatch, guild_create, guilds, hear, ready};
+use super::{
+    BOOK_GUILD, BOT, TOKEN, change_guild, dispatch, guild_create, guilds, guilds_table, hear, ready,
+};
 use crate::support::{Users, users_with_env};
 
 const GLOBAL: &str = "/discord/api/v10/applications/300000000000000004/commands";
@@ -56,6 +58,24 @@ async fn an_empty_list_replaces_the_global_list_and_each_guilds(pool: PgPool) {
 
     assert_eq!(registered(&u, GLOBAL).await, [json!([])]);
     assert_eq!(registered(&u, &guild_menu(BOOK_GUILD)).await, [json!([])]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_global_list_is_registered_while_the_database_fails(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    discord_takes_registrations(&u).await;
+    guilds_table(&pool, false).await;
+    let mut intake = Intake::new(u.app.state.clone());
+    intake.take(ready(&[])).expect("taken");
+
+    let sent = async {
+        while registered(&u, GLOBAL).await.is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(8), sent)
+        .await
+        .expect("registered without the database");
 }
 
 #[derive(CreateCommand)]
@@ -171,7 +191,30 @@ async fn a_switch_is_saved_when_discord_refuses_and_the_next_connect_retries(poo
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_switch_is_saved_when_discord_is_slow(pool: PgPool) {
+async fn a_resume_registers_again_what_discord_refused(pool: PgPool) {
+    let mut u = users_with_env(pool, &[TOKEN]).await;
+    u.app = u.app.with_commands(a_menu());
+    let refusing = Mock::given(method("PUT"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount_as_scoped(&u.app.mock)
+        .await;
+    connect(&u).await;
+    drop(refusing);
+    u.app.mock.reset().await;
+    discord_takes_registrations(&u).await;
+
+    hear(&u, dispatch("RESUMED", &json!({}))).await;
+    assert_eq!(names(&u, GLOBAL).await, [["ping"]]);
+    assert_eq!(names(&u, &guild_menu(BOOK_GUILD)).await, [["roll"]]);
+
+    // Nothing is left to retry.
+    hear(&u, dispatch("RESUMED", &json!({}))).await;
+    assert_eq!(names(&u, GLOBAL).await.len(), 1);
+    assert_eq!(names(&u, &guild_menu(BOOK_GUILD)).await.len(), 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn timing_a_switch_is_saved_when_discord_is_slow(pool: PgPool) {
     let env = [TOKEN, ("PROVIDER_TIMEOUT_MS", "200")];
     let u = users_with_env(pool, &env).await;
     hear(&u, ready(&[])).await;
@@ -198,9 +241,14 @@ const REPLY: &str =
 
 /// Someone, unknown to Shelf, runs a slash command.
 fn runs(name: &str, locale: &str) -> String {
+    runs_in(BOOK_GUILD, name, locale)
+}
+
+fn runs_in(guild: &str, name: &str, locale: &str) -> String {
     dispatch(
         "INTERACTION_CREATE",
         &json!({
+            "guild_id": guild,
             "id": "600000000000000001", "application_id": BOT, "type": 2,
             "token": TOKEN_OF_THE_INTERACTION, "version": 1, "locale": locale,
             "attachment_size_limit": 0, "entitlements": [],
@@ -342,5 +390,33 @@ async fn a_command_for_a_linked_user_or_an_admin_is_refused(pool: PgPool) {
             assert_eq!(said[0].2["data"]["flags"], 64, "{audience:?}");
             assert_eq!(said[1].2["content"], refusal, "{audience:?}");
         }
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_switched_off_fun_command_does_not_run(pool: PgPool) {
+    let commands = vec![command::<Roll>(
+        Audience::Anyone,
+        Menu::FunCommands,
+        must_not_run,
+    )];
+    let u = with_commands(pool, commands, &[TOKEN]).await;
+    connect(&u).await;
+    let guild = guilds(&u).await[0].clone();
+    let (status, body) = change_guild(&u, &guild, json!({ "commands_enabled": false })).await;
+    assert_eq!(status, 200, "{body}");
+
+    // Discord may still list the command.
+    for (locale, refusal) in [
+        ("fr", "Cette commande est désactivée dans cette Guilde."),
+        ("en-US", "This command is switched off in this Guild."),
+    ] {
+        u.app.mock.reset().await;
+        discord_hears_back(&u, accepted()).await;
+        hear(&u, runs("roll", locale)).await;
+
+        let said = said(&u).await;
+        assert_eq!(said[0].2["data"]["flags"], 64);
+        assert_eq!(said[1].2["content"], refusal);
     }
 }

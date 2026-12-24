@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT discord_id FROM guilds WHERE id = $1",
+  "query": "SELECT discord_id AS \"discord_id: DiscordId\" FROM guilds WHERE id = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "discord_id",
+        "name": "discord_id: DiscordId",
         "type_info": "Int8",
         "origin": {
           "Table": {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "14c96cb0637afcc32d2096e0160ff6a28e6575166da59eb35a6038d96c3c4ea5"
+  "hash": "4dcf6e9baa7c48d8bad1d4a8d8213675b1dbd782e0ae3608640427cf788abd3b"
 }

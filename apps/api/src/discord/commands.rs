@@ -4,7 +4,7 @@
 //! A handler only returns the text of its reply: sending it is done here, so
 //! that no command can skip its check or notify anyone.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
 use futures_util::future::BoxFuture;
 use twilight_http::{
@@ -29,6 +29,10 @@ use crate::state::AppState;
 
 /// Discord's refusal of a second acknowledgement.
 const ALREADY_ACKNOWLEDGED: u64 = 40060;
+
+/// How long reading a Guild's switches may hold back an acknowledgement, which
+/// Discord waits 3 seconds for.
+const SWITCH_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Who may run a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,7 +117,9 @@ pub(super) async fn register_global(state: AppState) {
     let _one_at_a_time = state.discord.registering.lock().await;
     let commands = definitions(&state, Menu::Global);
     let client = http.interaction(application);
-    if let Err(error) = client.set_global_commands(&commands).await {
+    let sent = client.set_global_commands(&commands).await;
+    state.discord.record_registration(None, sent.is_ok());
+    if let Err(error) = sent {
         not_registered("global", &error);
     }
 }
@@ -129,8 +135,12 @@ pub(super) async fn register_guild(state: AppState, guild: Id<GuildMarker>) {
     let _one_at_a_time = state.discord.registering.lock().await;
     let settings = match guild_settings(&state, guild).await {
         Ok(Some(settings)) => settings,
-        Ok(None) => return,
+        Ok(None) => {
+            state.discord.record_registration(Some(guild), true);
+            return;
+        }
         Err(error) => {
+            state.discord.record_registration(Some(guild), false);
             tracing::warn!(%error, "Discord commands not registered");
             return;
         }
@@ -141,9 +151,31 @@ pub(super) async fn register_guild(state: AppState, guild: Id<GuildMarker>) {
         Vec::new()
     };
     let client = http.interaction(application);
-    if let Err(error) = client.set_guild_commands(guild, &commands).await {
+    let sent = client.set_guild_commands(guild, &commands).await;
+    state.discord.record_registration(Some(guild), sent.is_ok());
+    if let Err(error) = sent {
         not_registered("guild", &error);
     }
+}
+
+/// Register again each list that could not be, at a connect that would not
+/// otherwise: a resume brings no Guild.
+pub(super) async fn register_again(state: AppState) {
+    for list in state.discord.unregistered() {
+        match list {
+            None => register_global(state.clone()).await,
+            Some(guild) => register_guild(state.clone(), guild).await,
+        }
+    }
+}
+
+/// Whether a Guild has fun slash commands on. Off when that cannot be told.
+async fn fun_commands_on(state: &AppState, guild: Option<Id<GuildMarker>>) -> bool {
+    let Some(guild) = guild else {
+        return false;
+    };
+    let read = tokio::time::timeout(SWITCH_TIMEOUT, guild_settings(state, guild)).await;
+    matches!(read, Ok(Ok(Some(settings))) if settings.commands_enabled)
 }
 
 /// twilight's errors quote Discord's answer, so only its status is told. The
@@ -185,10 +217,17 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     let Some(http) = state.discord.http() else {
         return;
     };
+    // Discord may still list a command that was switched off.
+    let switched_off =
+        command.menu == Menu::FunCommands && !fun_commands_on(&state, interaction.guild_id).await;
     // There are no Discord links yet, so nobody is a linked User or an Admin.
-    let allowed = match command.audience {
-        Audience::Anyone => true,
-        Audience::LinkedUser | Audience::Admin => false,
+    let refused = if switched_off {
+        Some(Refusal::SwitchedOff)
+    } else {
+        match command.audience {
+            Audience::Anyone => None,
+            Audience::LinkedUser | Audience::Admin => Some(Refusal::NoAccess),
+        }
     };
 
     let client = http.interaction(interaction.application_id);
@@ -198,7 +237,7 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
             // The client's default does not apply to this call.
             allowed_mentions: Some(AllowedMentions::default()),
             // A refusal is shown to its caller alone.
-            flags: (!allowed).then_some(MessageFlags::EPHEMERAL),
+            flags: refused.map(|_| MessageFlags::EPHEMERAL),
             ..InteractionResponseData::default()
         }),
     };
@@ -213,10 +252,9 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         return;
     }
 
-    let reply = if allowed {
-        (command.run)(state.clone(), *data).await
-    } else {
-        refusal(interaction.locale.as_deref()).to_owned()
+    let reply = match refused {
+        None => (command.run)(state.clone(), *data).await,
+        Some(refusal) => refusal.text(interaction.locale.as_deref()).to_owned(),
     };
     let sent = client
         .update_response(&interaction.token)
@@ -228,10 +266,21 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     }
 }
 
-fn refusal(locale: Option<&str>) -> &'static str {
-    if locale == Some("fr") {
-        "Vous n’avez pas accès à cette commande."
-    } else {
-        "You do not have access to this command."
+/// Why a command is not run.
+#[derive(Clone, Copy)]
+enum Refusal {
+    NoAccess,
+    SwitchedOff,
+}
+
+impl Refusal {
+    fn text(self, locale: Option<&str>) -> &'static str {
+        let french = locale == Some("fr");
+        match self {
+            Self::NoAccess if french => "Vous n’avez pas accès à cette commande.",
+            Self::NoAccess => "You do not have access to this command.",
+            Self::SwitchedOff if french => "Cette commande est désactivée dans cette Guilde.",
+            Self::SwitchedOff => "This command is switched off in this Guild.",
+        }
     }
 }

@@ -14,6 +14,7 @@ use twilight_model::{
 use twilight_util::permission_calculator::PermissionCalculator;
 use utoipa::ToSchema;
 
+use super::guilds::DiscordId;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -51,11 +52,15 @@ pub(crate) async fn list(
     State(state): State<AppState>,
     Path(id): Path<GuildId>,
 ) -> Result<Json<Vec<GuildChannel>>, ApiError> {
-    let guild = sqlx::query_scalar!("SELECT discord_id FROM guilds WHERE id = $1", id.get())
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    let guild = Id::new_checked(guild.cast_unsigned())
+    let guild = sqlx::query_scalar!(
+        r#"SELECT discord_id AS "discord_id: DiscordId" FROM guilds WHERE id = $1"#,
+        id.get()
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    let guild = guild
+        .id()
         .ok_or_else(|| anyhow::anyhow!("a Guild is stored with id 0"))?;
     let http = state
         .discord

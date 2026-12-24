@@ -2,6 +2,7 @@
 //! client, which application it speaks for and whether the gateway connection is up.
 
 use std::{
+    collections::HashSet,
     fmt,
     sync::{Mutex, MutexGuard, OnceLock, PoisonError},
 };
@@ -11,7 +12,10 @@ use time::{Duration, OffsetDateTime};
 use twilight_http::Client;
 use twilight_model::{
     channel::message::AllowedMentions,
-    id::{Id, marker::ApplicationMarker},
+    id::{
+        Id,
+        marker::{ApplicationMarker, GuildMarker},
+    },
 };
 
 use super::settings;
@@ -25,6 +29,9 @@ pub struct Discord {
     application_id: OnceLock<Id<ApplicationMarker>>,
     /// Held while a command list is replaced.
     pub(super) registering: tokio::sync::Mutex<()>,
+    /// The command lists Discord did not take: a Guild's, or `None` for the
+    /// global one.
+    unregistered: Mutex<HashSet<Option<Id<GuildMarker>>>>,
     /// `None` while connected.
     down_since: Mutex<Option<OffsetDateTime>>,
 }
@@ -58,6 +65,7 @@ impl Discord {
             settings: settings::Cache::default(),
             application_id: OnceLock::new(),
             registering: tokio::sync::Mutex::default(),
+            unregistered: Mutex::default(),
             down_since: Mutex::new(Some(clock.now())),
             clock,
         }
@@ -77,6 +85,32 @@ impl Discord {
     pub(super) fn set_application(&self, id: Id<ApplicationMarker>) {
         // The token names one application: it never changes.
         let _ = self.application_id.set(id);
+    }
+
+    pub(super) fn record_registration(&self, list: Option<Id<GuildMarker>>, taken: bool) {
+        let mut unregistered = self.unregistered_lists();
+        if taken {
+            unregistered.remove(&list);
+        } else {
+            unregistered.insert(list);
+        }
+    }
+
+    pub(super) fn unregistered(&self) -> Vec<Option<Id<GuildMarker>>> {
+        self.unregistered_lists().iter().copied().collect()
+    }
+
+    fn unregistered_lists(&self) -> MutexGuard<'_, HashSet<Option<Id<GuildMarker>>>> {
+        // Each change is one insert or remove.
+        self.unregistered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether there is a bot, and it has been disconnected for longer than
+    /// `tolerated`. Without a token the connection counts as down since startup.
+    pub(super) fn is_lost(&self, tolerated: Duration) -> bool {
+        self.http.is_some() && self.down_for().is_some_and(|down| down > tolerated)
     }
 
     /// How long the gateway connection has been down, counted from startup

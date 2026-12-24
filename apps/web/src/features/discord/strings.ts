@@ -4,9 +4,9 @@ import type { TranslationsOf } from '@shelf/shared';
 export const fr = {
   title: 'Discord',
   nav: 'Sections Discord',
-  guilds: 'Guildes',
+  guilds: '$t(domain:guild)s',
   loading: 'Chargement…',
-  empty: 'Le bot n’est encore dans aucune Guilde.',
+  empty: 'Le bot n’est encore dans aucune $t(domain:guild).',
   left: 'Quittée',
   commandsEnabled: 'Commandes slash amusantes',
   reactionsEnabled: 'Réactions',
@@ -27,9 +27,9 @@ export const fr = {
 export const en = {
   title: 'Discord',
   nav: 'Discord sections',
-  guilds: 'Guilds',
+  guilds: '$t(domain:guild)s',
   loading: 'Loading…',
-  empty: 'The bot is not in any Guild yet.',
+  empty: 'The bot is not in any $t(domain:guild) yet.',
   left: 'Left',
   commandsEnabled: 'Fun slash commands',
   reactionsEnabled: 'Reactions',

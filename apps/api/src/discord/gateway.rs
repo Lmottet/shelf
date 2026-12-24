@@ -6,17 +6,16 @@ use std::{pin::Pin, time::Duration};
 use futures_util::Stream;
 
 use secrecy::ExposeSecret;
-use tokio::{
-    sync::oneshot,
-    task::{JoinHandle, JoinSet},
-};
+use tokio::{sync::oneshot, task::JoinHandle};
 use twilight_gateway::{CloseFrame, Intents, Message, Shard, ShardId, error::ReceiveMessageError};
 
-use super::events::take_in;
+use super::events::Intake;
 use crate::state::AppState;
 
 /// How long Discord is given to answer a close.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
+/// How long what was taken is given to be stored and answered, when stopping.
+const FINISH_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// The running bot.
 #[derive(Debug)]
@@ -55,30 +54,24 @@ pub fn start(state: AppState) -> Option<Bot> {
 async fn run(state: AppState, token: String, mut stopped: oneshot::Receiver<()>) {
     // Panics if TLS cannot be set up, so it is built inside the task.
     let mut shard = Shard::new(ShardId::ONE, token, Intents::GUILDS);
-    // Replies still running when the bot stops are dropped with it.
-    let mut replies = JoinSet::new();
+    // Never waited on inside the loop: heartbeats and the stop signal are only
+    // seen while the shard is polled.
+    let mut intake = Intake::new(state.clone());
     loop {
-        while let Some(done) = replies.try_join_next() {
-            if let Err(error) = done {
-                tracing::error!(%error, "a Discord reply failed");
-            }
-        }
         let item = tokio::select! {
             _ = &mut stopped => break,
             item = next(&mut shard) => item,
         };
-        // Only READY and RESUMED mark the bot connected (`handle_event`).
+        // Only READY and RESUMED mark the bot connected (`Intake::take`).
         if !shard.state().is_identified() {
             state.discord.set_connected(false);
         }
         match item {
-            Some(Ok(Message::Text(json))) => match take_in(&state, json).await {
-                Ok(Some(reply)) => {
-                    replies.spawn(reply);
+            Some(Ok(Message::Text(json))) => {
+                if let Err(error) = intake.take(json) {
+                    tracing::warn!(%error, "Discord event not handled");
                 }
-                Ok(None) => {}
-                Err(error) => tracing::warn!(%error, "Discord event not handled"),
-            },
+            }
             Some(Ok(Message::Close(frame))) => {
                 let code = frame.map(|frame| frame.code);
                 tracing::warn!(?code, "Discord gateway closed");
@@ -93,7 +86,11 @@ async fn run(state: AppState, token: String, mut stopped: oneshot::Receiver<()>)
             }
         }
     }
-    close(shard).await;
+    let finish = tokio::time::timeout(FINISH_TIMEOUT, intake.finish());
+    let ((), finished) = tokio::join!(close(shard), finish);
+    if finished.is_err() {
+        tracing::warn!("Discord events left unfinished");
+    }
 }
 
 /// Say goodbye, so the bot shows offline at once. A shard that is not
