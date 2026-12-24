@@ -14,7 +14,7 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use super::{
-    BlogPostStatus, Language,
+    BlogPostStatus,
     images::{self, Poster},
     references::{self, BlogReference},
     slug, updated_at,
@@ -23,6 +23,7 @@ use crate::{
     auth::Public,
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Path, Query},
+    language::Language,
     state::AppState,
 };
 

@@ -3044,10 +3044,10 @@ export const getUpdateMeUrl = () => {
 }
 
 /**
- * Never assigned automatically: Users pick one after first login (the Google
- * name is offered as `google_name`). Another User's name, compared
- * case-insensitively, is a conflict.
- * @summary Choose or change your display name.
+ * A display name is never assigned automatically: Users pick one after first
+ * login (the Google name is offered as `google_name`). Another User's name,
+ * compared case-insensitively, is a conflict, and then nothing changes.
+ * @summary Change your display name, your language or both.
  */
 export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<typeof kyFetch>[1]): Promise<updateMeResponse> => {
 

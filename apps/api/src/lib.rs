@@ -16,6 +16,7 @@ pub(crate) mod ids;
 pub(crate) mod invitations;
 pub mod isbn;
 pub(crate) mod items;
+pub(crate) mod language;
 pub(crate) mod libraries;
 pub mod lookup;
 pub(crate) mod middleware;

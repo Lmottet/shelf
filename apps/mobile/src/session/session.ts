@@ -9,6 +9,7 @@ import {
   displayNameRefusal,
   isDisplayNameMissing,
   isUnauthorized,
+  languages,
   validateDisplayName,
   type ApiConnection,
   type DisplayNameRefusal,
@@ -292,6 +293,8 @@ const cachedMeSchema = z.object({
   role: z.enum(['admin', 'member']),
   display_name: z.string().nullish(),
   google_name: z.string().nullish(),
+  // Absent from a Me cached before it had one: the User stays signed in offline.
+  language: z.enum(languages).default('fr'),
 }) satisfies z.ZodType<Me>;
 
 function parseJson(raw: string): unknown {

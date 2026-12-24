@@ -31,6 +31,7 @@ const SCRUBBED: &[(&str, &str)] = &[
 /// Kept as it is in production, with why that is safe.
 const ALLOWED: &[(&str, &str, &str)] = &[
     ("users", "role", "one of two fixed values"),
+    ("users", "language", "fixed values"),
     ("libraries", "visibility", "one of two fixed values"),
     ("editions", "title", "book metadata, manual Editions too"),
     ("authors", "name", "book metadata, manual Editions too"),

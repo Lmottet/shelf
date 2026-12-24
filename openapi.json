@@ -4315,8 +4315,8 @@
         "tags": [
           "auth"
         ],
-        "summary": "Choose or change your display name.",
-        "description": "Never assigned automatically: Users pick one after first login (the Google\nname is offered as `google_name`). Another User's name, compared\ncase-insensitively, is a conflict.",
+        "summary": "Change your display name, your language or both.",
+        "description": "A display name is never assigned automatically: Users pick one after first\nlogin (the Google name is offered as `google_name`). Another User's name,\ncompared case-insensitively, is a conflict, and then nothing changes.",
         "operationId": "update_me",
         "requestBody": {
           "content": {
@@ -4330,7 +4330,7 @@
         },
         "responses": {
           "200": {
-            "description": "The signed-in User with the new name",
+            "description": "The signed-in User with the changes",
             "content": {
               "application/json": {
                 "schema": {
@@ -4400,7 +4400,7 @@
             }
           },
           "422": {
-            "description": "Empty, too long or containing control characters",
+            "description": "Neither field, `null`, an unknown language, or a name that is empty, too long or containing control characters",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10405,7 +10405,7 @@
       },
       "Language": {
         "type": "string",
-        "description": "The language a Post is written in. Not an Edition's 3-letter code.",
+        "description": "French or English. Not an Edition's 3-letter code.",
         "enum": [
           "fr",
           "en"
@@ -10649,7 +10649,8 @@
         "required": [
           "id",
           "email",
-          "role"
+          "role",
+          "language"
         ],
         "properties": {
           "display_name": {
@@ -10672,6 +10673,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "description": "What Shelf writes to them in; French until they choose."
           },
           "role": {
             "$ref": "#/components/schemas/Role"
@@ -11869,13 +11874,24 @@
       },
       "UpdateMe": {
         "type": "object",
-        "required": [
-          "display_name"
-        ],
+        "description": "At least one of the two; an absent field keeps what is there.",
         "properties": {
           "display_name": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "1 to 40 characters, unique case-insensitively among Users."
+          },
+          "language": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
