@@ -309,3 +309,206 @@ async fn a_deleted_meeting_takes_its_references_with_it(pool: PgPool) {
         .unwrap();
     assert_eq!(left, 0);
 }
+
+async fn merge(u: &Users, from: &str, into: &str) {
+    let path = format!("/series/{from}/merge");
+    let body = json!({ "into": into });
+    let (status, survivor) = api(&u.app, "POST", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{survivor}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_merge_moves_the_reference_to_the_survivor(pool: PgPool) {
+    let u = users(pool).await;
+    let from = series(&u, "Rougon").await;
+    let into = series(&u, "Les Rougon-Macquart").await;
+    let upcoming = referring(&u, &[reference("series", &from)]).await;
+    let called_off = referring(&u, &[reference("series", &from)]).await;
+    let cancel = format!("{}/cancel", path(&called_off));
+    let (status, _) = api(&u.app, "POST", &cancel, Some(&u.admin), None).await;
+    assert_eq!(status, 200);
+    let before: Vec<_> = [read(&u, &upcoming).await, read(&u, &called_off).await].into();
+    let columns = "SELECT array_agg((m.*)::text ORDER BY id) FROM meetings m";
+    let rows: Vec<String> = sqlx::query_scalar(columns)
+        .fetch_one(&u.pool)
+        .await
+        .unwrap();
+
+    merge(&u, &from, &into).await;
+
+    for mut meeting in before {
+        meeting["references"][0]["series"] = json!({ "id": into, "name": "Les Rougon-Macquart" });
+        assert_eq!(read(&u, &meeting).await, meeting);
+    }
+    // What the catalogue does is not a change of the Meeting.
+    let after: Vec<String> = sqlx::query_scalar(columns)
+        .fetch_one(&u.pool)
+        .await
+        .unwrap();
+    assert_eq!(after, rows);
+}
+
+/// The stored places, which the API shows only as an order.
+async fn places(u: &Users, meeting: &Value) -> Vec<i32> {
+    let id: Uuid = meeting["id"].as_str().unwrap().parse().unwrap();
+    sqlx::query_scalar(
+        "SELECT position FROM meeting_references WHERE meeting_id = $1 ORDER BY position",
+    )
+    .bind(id)
+    .fetch_all(&u.pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_meeting_referencing_both_series_keeps_the_earlier_place(pool: PgPool) {
+    let u = users(pool).await;
+    let from = series(&u, "A").await;
+    let into = series(&u, "B").await;
+    let one = edition(&u, "9780000000001", "One").await;
+    let two = edition(&u, "9780000000002", "Two").await;
+    let survivor_first = referring(
+        &u,
+        &[
+            reference("edition", &one),
+            reference("series", &into),
+            reference("series", &from),
+            reference("edition", &two),
+        ],
+    )
+    .await;
+    let merged_first = referring(
+        &u,
+        &[
+            reference("series", &from),
+            reference("edition", &one),
+            reference("series", &into),
+            reference("edition", &two),
+        ],
+    )
+    .await;
+
+    merge(&u, &from, &into).await;
+
+    assert_eq!(
+        cards(&read(&u, &survivor_first).await),
+        expected(&[("edition", &one), ("series", &into), ("edition", &two)])
+    );
+    assert_eq!(
+        cards(&read(&u, &merged_first).await),
+        expected(&[("series", &into), ("edition", &one), ("edition", &two)])
+    );
+    for meeting in [&survivor_first, &merged_first] {
+        assert_eq!(places(&u, meeting).await, [1, 2, 3]);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_deleted_series_takes_its_reference_and_the_meeting_stays(pool: PgPool) {
+    let u = users(pool).await;
+    let cycle = series(&u, "Les Rougon-Macquart").await;
+    let book = edition(&u, "9780000000001", "Germinal").await;
+    let listed = [reference("series", &cycle), reference("edition", &book)];
+    let mut meeting = referring(&u, &listed).await;
+
+    let path = format!("/series/{cycle}");
+    let (status, _) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 204);
+
+    meeting["references"].as_array_mut().unwrap().remove(0);
+    assert_eq!(read(&u, &meeting).await, meeting);
+}
+
+/// Delete a Series two Meetings reference, while a transaction stands in for a
+/// merge of something else they reference: it holds both Meetings, then writes
+/// the Series' Reference rows one after the other, the `first` Meeting's first.
+/// Neither side may fail. A deletion that takes rows without holding their
+/// Meetings deadlocks in one of the two orders.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_series_deletion_waits_its_turn_behind_a_merge_of_meetings(pool: PgPool) {
+    let u = users(pool).await;
+    for first in [0, 1] {
+        let cycle = series(&u, &format!("S{first}")).await;
+        let mut meetings = Vec::new();
+        for _ in 0..2 {
+            let meeting = referring(&u, &[reference("series", &cycle)]).await;
+            meetings.push(meeting["id"].as_str().unwrap().parse::<Uuid>().unwrap());
+        }
+        meetings.sort();
+        let db = &u.app.db;
+        let target: Uuid = cycle.parse().unwrap();
+        let take = |meeting: Uuid| {
+            sqlx::query(
+                "SELECT position FROM meeting_references
+                 WHERE meeting_id = $1 AND series_id = $2 FOR UPDATE",
+            )
+            .bind(meeting)
+            .bind(target)
+        };
+
+        let mut merge = db.begin().await.unwrap();
+        sqlx::query("SELECT id FROM meetings WHERE id = ANY($1) ORDER BY id FOR UPDATE")
+            .bind(&meetings)
+            .execute(&mut *merge)
+            .await
+            .unwrap();
+        take(meetings[first]).execute(&mut *merge).await.unwrap();
+
+        let path = format!("/series/{cycle}");
+        let delete = api(&u.app, "DELETE", &path, Some(&u.admin), None);
+        let carry_on = async {
+            // Once the deletion waits for something the merge holds.
+            let waiting = "SELECT count(*) FROM pg_stat_activity
+                           WHERE datname = current_database() AND wait_event_type = 'Lock'";
+            for tries in 0.. {
+                let blocked: i64 = sqlx::query_scalar(waiting).fetch_one(db).await.unwrap();
+                if blocked > 0 {
+                    break;
+                }
+                assert!(tries < 500, "the deletion never waited");
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            take(meetings[1 - first]).execute(&mut *merge).await?;
+            merge.commit().await
+        };
+        let ((status, problem), merged) = tokio::join!(delete, carry_on);
+        assert!(merged.is_ok(), "order {first}: {merged:?}");
+        assert_eq!(status, 204, "order {first}: {problem}");
+    }
+}
+
+/// Merges and a save of the same Meeting at once: none fails or deadlocks.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn merges_and_a_save_of_the_same_meeting_all_succeed(pool: PgPool) {
+    let u = users(pool).await;
+    let last = edition(&u, "9780000000001", "Germinal").await;
+    let meeting = starting(&u, START).await;
+    for round in 0..10 {
+        let mut merged = Vec::new();
+        for n in 0..4 {
+            merged.push(series(&u, &format!("S{round}-{n}")).await);
+        }
+        let mut listed: Vec<Value> = merged.iter().map(|id| reference("series", id)).collect();
+        listed.push(reference("edition", &last));
+        let (status, set) = patch(&u, &meeting, json!({ "references": listed })).await;
+        assert_eq!(status, 200, "{set}");
+        // By turns a save naming what is being merged, and one dropping it.
+        let resaved: Vec<Value> = if round % 2 == 0 {
+            listed.iter().rev().cloned().collect()
+        } else {
+            vec![reference("edition", &last)]
+        };
+
+        let ((), (), (status, saved)) = tokio::join!(
+            merge(&u, &merged[0], &merged[1]),
+            merge(&u, &merged[2], &merged[3]),
+            patch(&u, &meeting, json!({ "references": resaved })),
+        );
+        // The save wins, or comes after a merge and names what is gone.
+        assert!(status == 200 || status == 422, "{saved}");
+        let kept = cards(&read(&u, &meeting).await);
+        assert!(kept.contains(&expected(&[("edition", &last)])[0]));
+        let dense: Vec<i32> = (1..).take(kept.len()).collect();
+        assert_eq!(places(&u, &meeting).await, dense, "round {round}");
+    }
+}

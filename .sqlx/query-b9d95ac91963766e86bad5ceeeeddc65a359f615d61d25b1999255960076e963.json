@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM meeting_references r USING meeting_references other\n         WHERE r.meeting_id = ANY($3) AND other.meeting_id = r.meeting_id\n           AND r.series_id IN ($1, $2) AND other.series_id IN ($1, $2)\n           AND r.position > other.position",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9d95ac91963766e86bad5ceeeeddc65a359f615d61d25b1999255960076e963"
+}
