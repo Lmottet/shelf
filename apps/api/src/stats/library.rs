@@ -1,1 +1,356 @@
-//! The stats of one Library.
+//! The stats of one Library: counted on every read from its owner's history,
+//! per year or all time.
+
+use axum::extract::State;
+use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
+use time::{Date, Month};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use super::Subject;
+use crate::{
+    auth::AuthUser,
+    day::Day,
+    editions::Format,
+    error::{ApiError, Problem},
+    extract::{Json, Path, Query},
+    ids::LibraryId,
+    readings::Outcome,
+    state::AppState,
+    tags::{self, Tag},
+};
+
+const TOP_TAGS: i64 = 10;
+
+/// What a Library's owner read in one year, or over all time.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct LibraryStats {
+    /// The year asked for; null for all time.
+    year: Option<i32>,
+    /// Finished Readings, re-reads and Wishlist items included.
+    books_finished: i64,
+    pages_read: i64,
+    /// Abandoned Readings, never counted as finished.
+    abandoned: i64,
+    /// Finished Readings whose Edition has no page count.
+    finished_without_page_count: i64,
+    /// The 12 months of the year; null for all time.
+    months: Option<Vec<MonthStats>>,
+    /// The year's Reading goal; null for all time or when the year has none.
+    goal: Option<YearGoal>,
+    /// The finished books by Format: always the three of them.
+    formats: Vec<FormatCount>,
+    /// The ten Tags most found on the books finished, most first. Spoiler
+    /// Tags are only there for the owner.
+    top_tags: Vec<TagCount>,
+    /// The average rating of the books finished, each once, to one decimal;
+    /// null when none is rated.
+    average_rating: Option<f64>,
+    /// The years with any Reading or Progress entry, oldest first, whatever
+    /// year is asked for.
+    active_years: Vec<i32>,
+}
+
+#[derive(Clone, Serialize, ToSchema)]
+pub(crate) struct MonthStats {
+    /// 1 to 12.
+    month: u8,
+    books_finished: i64,
+    pages_read: i64,
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct FormatCount {
+    format: Format,
+    books_finished: i64,
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct TagCount {
+    tag: Tag,
+    /// The finished books carrying it.
+    books: i64,
+}
+
+/// What a Reading goal counts.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+#[allow(dead_code, reason = "built once the stats report the goal")]
+pub(crate) enum GoalUnit {
+    /// Books finished.
+    Books,
+    /// Pages read.
+    Pages,
+}
+
+/// A year's Reading goal and how far the year got.
+#[derive(Serialize, ToSchema)]
+#[allow(dead_code, reason = "built once the stats report the goal")]
+pub(crate) struct YearGoal {
+    unit: GoalUnit,
+    target: i32,
+    /// Books finished or pages read in the year, by the unit.
+    progress: i64,
+    /// The day progress first reached the target; null until it does.
+    #[schema(value_type = Option<String>, format = Date)]
+    reached_on: Option<Day>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct StatsQuery {
+    year: Option<i32>,
+}
+
+/// The dates stats are asked for: one calendar year, or all of them.
+#[derive(Clone, Copy)]
+struct Period {
+    year: Option<i32>,
+    from: Option<Date>,
+    to: Option<Date>,
+}
+
+impl Period {
+    fn of(year: Option<i32>) -> Result<Self, ApiError> {
+        let Some(asked) = year else {
+            return Ok(Self {
+                year,
+                from: None,
+                to: None,
+            });
+        };
+        let day = |month, day| Date::from_calendar_date(asked, month, day).ok();
+        match (day(Month::January, 1), day(Month::December, 31)) {
+            (from @ Some(_), to @ Some(_)) if (1..=9999).contains(&asked) => {
+                Ok(Self { year, from, to })
+            }
+            _ => Err(ApiError::Validation("year must be 1 to 9999".into())),
+        }
+    }
+}
+
+/// The finished and abandoned Readings of a period, added up.
+struct Counts {
+    books_finished: i64,
+    abandoned: i64,
+    months: [i64; 12],
+    formats: [FormatCount; 3],
+}
+
+async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT EXTRACT(MONTH FROM r.finished_on)::int AS "month!",
+                  e.format AS "format: Format",
+                  r.outcome AS "outcome!: Outcome",
+                  count(*) AS "readings!"
+           FROM readings r
+           JOIN library_items i ON i.id = r.library_item_id
+           JOIN editions e ON e.id = i.edition_id
+           WHERE i.user_id = $1
+             AND r.finished_on IS NOT NULL
+             AND ($2::date IS NULL OR r.finished_on >= $2)
+             AND ($3::date IS NULL OR r.finished_on <= $3)
+           GROUP BY 1, 2, 3"#,
+        subject.owner.get(),
+        period.from,
+        period.to,
+    )
+    .fetch_all(db)
+    .await?;
+    let mut counts = Counts {
+        books_finished: 0,
+        abandoned: 0,
+        months: [0; 12],
+        formats: [Format::Physical, Format::Ebook, Format::Audio].map(|format| FormatCount {
+            format,
+            books_finished: 0,
+        }),
+    };
+    for row in rows {
+        if row.outcome == Outcome::Abandoned {
+            counts.abandoned += row.readings;
+            continue;
+        }
+        counts.books_finished += row.readings;
+        // EXTRACT(MONTH) is 1 to 12.
+        if let Some(month) = usize::try_from(row.month - 1)
+            .ok()
+            .and_then(|i| counts.months.get_mut(i))
+        {
+            *month += row.readings;
+        }
+        for format in &mut counts.formats {
+            if format.format == row.format {
+                format.books_finished += row.readings;
+            }
+        }
+    }
+    Ok(counts)
+}
+
+/// Each Tag counts a Library Item once, however often it was read. Spoiler
+/// Tags are left out before the cut unless the owner is asking.
+async fn top_tags(
+    db: &PgPool,
+    subject: Subject,
+    period: Period,
+) -> Result<Vec<TagCount>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT t.id, count(*) AS "books!"
+           FROM library_items i
+           JOIN item_tags it ON it.library_item_id = i.id
+           JOIN tags t ON t.id = it.tag_id
+           WHERE i.user_id = $1
+             AND ($4 OR NOT t.is_spoiler)
+             AND EXISTS (
+                 SELECT 1 FROM readings r
+                 WHERE r.library_item_id = i.id AND r.outcome = 'finished'
+                   AND ($2::date IS NULL OR r.finished_on >= $2)
+                   AND ($3::date IS NULL OR r.finished_on <= $3))
+           GROUP BY t.id
+           ORDER BY count(*) DESC, t.name, t.id
+           LIMIT $5"#,
+        subject.owner.get(),
+        period.from,
+        period.to,
+        subject.viewer_is_owner,
+        TOP_TAGS,
+    )
+    .fetch_all(db)
+    .await?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let mut tags = tags::by_ids(db, &ids).await?;
+    // A Tag deleted between the two reads is simply gone.
+    Ok(rows
+        .iter()
+        .filter_map(|r| {
+            Some(TagCount {
+                tag: tags.remove(&r.id)?,
+                books: r.books,
+            })
+        })
+        .collect())
+}
+
+/// The rating sits on the Library Item, so a re-read does not count it twice.
+async fn average_rating(
+    db: &PgPool,
+    subject: Subject,
+    period: Period,
+) -> Result<Option<f64>, ApiError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT round(avg(i.rating), 1)::float8 AS average
+           FROM library_items i
+           WHERE i.user_id = $1
+             AND EXISTS (
+                 SELECT 1 FROM readings r
+                 WHERE r.library_item_id = i.id AND r.outcome = 'finished'
+                   AND ($2::date IS NULL OR r.finished_on >= $2)
+                   AND ($3::date IS NULL OR r.finished_on <= $3))"#,
+        subject.owner.get(),
+        period.from,
+        period.to,
+    )
+    .fetch_one(db)
+    .await?)
+}
+
+/// The years holding a Reading's start or finish, or a Progress entry.
+async fn active_years(db: &PgPool, subject: Subject) -> Result<Vec<i32>, ApiError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT DISTINCT EXTRACT(YEAR FROM d.day)::int AS "year!"
+           FROM library_items i
+           JOIN readings r ON r.library_item_id = i.id
+           LEFT JOIN progress_entries p ON p.reading_id = r.id
+           CROSS JOIN LATERAL (VALUES (r.started_on), (r.finished_on), (p.logged_on)) AS d (day)
+           WHERE i.user_id = $1 AND d.day IS NOT NULL
+           ORDER BY 1"#,
+        subject.owner.get(),
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+async fn stats(
+    db: &PgPool,
+    subject: Subject,
+    period: Period,
+) -> Result<Json<LibraryStats>, ApiError> {
+    let counts = counts(db, subject, period).await?;
+    let months = period.year.map(|_| {
+        (1..=12)
+            .zip(counts.months)
+            .map(|(month, books_finished)| MonthStats {
+                month,
+                books_finished,
+                pages_read: 0,
+            })
+            .collect()
+    });
+    Ok(Json(LibraryStats {
+        year: period.year,
+        books_finished: counts.books_finished,
+        pages_read: 0,
+        abandoned: counts.abandoned,
+        finished_without_page_count: 0,
+        months,
+        goal: None,
+        formats: counts.formats.into(),
+        top_tags: top_tags(db, subject, period).await?,
+        average_rating: average_rating(db, subject, period).await?,
+        active_years: active_years(db, subject).await?,
+    }))
+}
+
+/// Get your Library's stats.
+///
+/// What you read in a year, or over all time when none is asked for.
+#[utoipa::path(
+    get,
+    operation_id = "get_own_library_stats",
+    path = "/me/library/stats",
+    tag = "stats",
+    params(("year" = Option<i32>, Query, description = "A year, 1 to 9999; all time when left out")),
+    responses(
+        (status = 200, description = "Your Library's stats", body = LibraryStats),
+        (status = 422, description = "The year is not 1 to 9999", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn get_own(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Query(query): Query<StatsQuery>,
+) -> Result<Json<LibraryStats>, ApiError> {
+    let period = Period::of(query.year)?;
+    stats(&state.db, Subject::own(user.id), period).await
+}
+
+/// Get a Library's stats.
+///
+/// What its owner read in a year, or over all time when none is asked for.
+/// The Library must be visible or your own.
+#[utoipa::path(
+    get,
+    operation_id = "get_library_stats",
+    path = "/libraries/{id}/stats",
+    tag = "stats",
+    params(
+        ("id" = Uuid, Path, description = "Library id"),
+        ("year" = Option<i32>, Query, description = "A year, 1 to 9999; all time when left out"),
+    ),
+    responses(
+        (status = 200, description = "The Library's stats", body = LibraryStats),
+        (status = 404, description = "No such Library, or it is private", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The year is not 1 to 9999", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn get(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<LibraryId>,
+    Query(query): Query<StatsQuery>,
+) -> Result<Json<LibraryStats>, ApiError> {
+    let period = Period::of(query.year)?;
+    let subject = Subject::of_library(&state.db, user.id, id).await?;
+    stats(&state.db, subject, period).await
+}

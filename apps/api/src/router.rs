@@ -29,7 +29,7 @@ use crate::{
     openapi::ApiDoc,
     progress, push, quotes, readings, series,
     state::AppState,
-    tags, users,
+    stats, tags, users,
 };
 
 #[derive(Serialize, ToSchema)]
@@ -149,6 +149,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(libraries::get_own, libraries::update_own))
         .routes(routes!(libraries::directory))
         .routes(routes!(items::view))
+        .routes(routes!(stats::library::get_own))
+        .routes(routes!(stats::library::get))
         .routes(routes!(items::add, items::list_own))
         .routes(routes!(items::update, items::remove))
         .routes(routes!(readings::create_reading, readings::list_readings))

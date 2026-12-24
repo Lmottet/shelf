@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXTRACT(MONTH FROM r.finished_on)::int AS \"month!\",\n                  e.format AS \"format: Format\",\n                  r.outcome AS \"outcome!: Outcome\",\n                  count(*) AS \"readings!\"\n           FROM readings r\n           JOIN library_items i ON i.id = r.library_item_id\n           JOIN editions e ON e.id = i.edition_id\n           WHERE i.user_id = $1\n             AND r.finished_on IS NOT NULL\n             AND ($2::date IS NULL OR r.finished_on >= $2)\n             AND ($3::date IS NULL OR r.finished_on <= $3)\n           GROUP BY 1, 2, 3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "month!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "format: Format",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "format"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "outcome!: Outcome",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "readings!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "be25dd64d95026e6edacce525cb9738f24d30c4a59e7f0a2351c4f756c2da1ad"
+}

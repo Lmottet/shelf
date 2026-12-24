@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT EXTRACT(YEAR FROM d.day)::int AS \"year!\"\n           FROM library_items i\n           JOIN readings r ON r.library_item_id = i.id\n           LEFT JOIN progress_entries p ON p.reading_id = r.id\n           CROSS JOIN LATERAL (VALUES (r.started_on), (r.finished_on), (p.logged_on)) AS d (day)\n           WHERE i.user_id = $1 AND d.day IS NOT NULL\n           ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "year!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2cab737c622770b013ce3602a0c95dc6507ac6ddc58e7da08478e61065d27db1"
+}

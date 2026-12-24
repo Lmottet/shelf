@@ -22,6 +22,8 @@ import type {
   CreateManualEdition,
   Edition,
   EditionAuthors,
+  GetLibraryStatsParams,
+  GetOwnLibraryStatsParams,
   GetSeriesParams,
   Guild,
   GuildChannel,
@@ -29,6 +31,7 @@ import type {
   Invitation,
   LengthChange,
   Library,
+  LibraryStats,
   LibraryView,
   ListBlogPostsParams,
   LookupRequest,
@@ -3284,6 +3287,90 @@ export const listLibraryItemQuotes = async (id: string,
 
 
 
+export type getLibraryStatsResponse200 = {
+  data: LibraryStats
+  status: 200
+}
+
+export type getLibraryStatsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getLibraryStatsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getLibraryStatsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getLibraryStatsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getLibraryStatsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getLibraryStatsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getLibraryStatsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getLibraryStatsResponseSuccess = (getLibraryStatsResponse200) & {
+  headers: Headers;
+};
+export type getLibraryStatsResponseError = (getLibraryStatsResponse400 | getLibraryStatsResponse401 | getLibraryStatsResponse404 | getLibraryStatsResponse422 | getLibraryStatsResponse429 | getLibraryStatsResponse500 | getLibraryStatsResponse503) & {
+  headers: Headers;
+};
+
+export type getLibraryStatsResponse = (getLibraryStatsResponseSuccess | getLibraryStatsResponseError)
+
+export const getGetLibraryStatsUrl = (id: string,
+    params?: GetLibraryStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/libraries/${id}/stats?${stringifiedParams}` : `/libraries/${id}/stats`
+}
+
+/**
+ * What its owner read in a year, or over all time when none is asked for.
+ * The Library must be visible or your own.
+ * @summary Get a Library's stats.
+ */
+export const getLibraryStats = async (id: string,
+    params?: GetLibraryStatsParams, options?: Parameters<typeof kyFetch>[1]): Promise<getLibraryStatsResponse> => {
+
+  return kyFetch<getLibraryStatsResponse>(getGetLibraryStatsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type getMeResponse200 = {
   data: Me
   status: 200
@@ -5091,6 +5178,82 @@ export const getListOwnQuotesUrl = () => {
 export const listOwnQuotes = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnQuotesResponse> => {
 
   return kyFetch<listOwnQuotesResponse>(getListOwnQuotesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getOwnLibraryStatsResponse200 = {
+  data: LibraryStats
+  status: 200
+}
+
+export type getOwnLibraryStatsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getOwnLibraryStatsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getOwnLibraryStatsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getOwnLibraryStatsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getOwnLibraryStatsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getOwnLibraryStatsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getOwnLibraryStatsResponseSuccess = (getOwnLibraryStatsResponse200) & {
+  headers: Headers;
+};
+export type getOwnLibraryStatsResponseError = (getOwnLibraryStatsResponse400 | getOwnLibraryStatsResponse401 | getOwnLibraryStatsResponse422 | getOwnLibraryStatsResponse429 | getOwnLibraryStatsResponse500 | getOwnLibraryStatsResponse503) & {
+  headers: Headers;
+};
+
+export type getOwnLibraryStatsResponse = (getOwnLibraryStatsResponseSuccess | getOwnLibraryStatsResponseError)
+
+export const getGetOwnLibraryStatsUrl = (params?: GetOwnLibraryStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/me/library/stats?${stringifiedParams}` : `/me/library/stats`
+}
+
+/**
+ * What you read in a year, or over all time when none is asked for.
+ * @summary Get your Library's stats.
+ */
+export const getOwnLibraryStats = async (params?: GetOwnLibraryStatsParams, options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryStatsResponse> => {
+
+  return kyFetch<getOwnLibraryStatsResponse>(getGetOwnLibraryStatsUrl(params),
   {
     ...options,
     method: 'GET'
