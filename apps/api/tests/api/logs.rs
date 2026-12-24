@@ -39,7 +39,7 @@ impl io::Write for ThisThread {
 
 /// Capture what the server's default filter would write. The subscriber is the
 /// process's one global, so that no callsite is cached as disabled.
-fn capture() -> Buffer {
+pub(crate) fn capture() -> Buffer {
     static SUBSCRIBE: Once = Once::new();
     SUBSCRIBE.call_once(|| {
         tracing_subscriber::fmt()

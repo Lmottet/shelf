@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.status AS \"status: BlogPostStatus\", p.body,\n                  u.display_name IS NOT NULL AS \"named!\"\n           FROM blog_posts p JOIN users u ON u.id = p.author_id\n           WHERE p.id = $1\n           FOR UPDATE OF p",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status: BlogPostStatus",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blog_posts",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "named!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "5a9099263ebd1fd69e4d9502866ce87afcecf0c8c6e884bb235ce192ec71c457"
+}

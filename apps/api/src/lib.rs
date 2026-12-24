@@ -3,6 +3,7 @@
 pub mod access;
 pub mod auth;
 pub(crate) mod authors;
+pub(crate) mod blog;
 pub mod clock;
 pub mod config;
 pub mod db;
@@ -26,6 +27,7 @@ pub mod router;
 pub(crate) mod series;
 pub mod shutdown;
 pub mod state;
+pub(crate) mod storage;
 pub(crate) mod tags;
 pub(crate) mod text;
 pub(crate) mod typeahead;

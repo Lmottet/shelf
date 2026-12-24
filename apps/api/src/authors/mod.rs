@@ -10,6 +10,7 @@ use uuid::Uuid;
 use self::links::AuthorRef;
 use crate::{
     auth::{AdminUser, AuthUser},
+    blog,
     editions::{self, Edition},
     error::{ApiError, Problem},
     extract::{Json, Path, Query},
@@ -194,6 +195,20 @@ pub(crate) async fn merge(
     }
     let mut tx = state.db.begin().await?;
     links::lock(&mut tx).await?;
+    // Both held until commit, so that no Reference joins the merged Author and
+    // goes with it. In id order, like a save of References holds them.
+    let locked = sqlx::query_scalar!(
+        "SELECT id FROM authors WHERE id IN ($1, $2) ORDER BY id FOR UPDATE",
+        id.get(),
+        input.into.get(),
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    if locked.len() != 2 {
+        return Err(ApiError::NotFound);
+    }
+    // Here and not in `links`, which `editions` and so `blog` build on.
+    blog::references::repoint(&mut tx, id.get(), input.into.get()).await?;
     let survivor = links::merge(&mut tx, id, input.into, state.clock.now()).await?;
     tx.commit().await?;
     Ok(Json(survivor))
@@ -222,13 +237,16 @@ pub(crate) async fn delete(
     let mut tx = state.db.begin().await?;
     // So that no write is left linking the Author it has just matched.
     links::lock(&mut tx).await?;
-    let done = sqlx::query!("DELETE FROM authors WHERE id = $1", id.get())
+    sqlx::query!("SELECT id FROM authors WHERE id = $1 FOR UPDATE", id.get())
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    // Before the cascade takes their References.
+    blog::references::lock_posts(&mut tx, id.get()).await?;
+    sqlx::query!("DELETE FROM authors WHERE id = $1", id.get())
         .execute(&mut *tx)
         .await
         .map_err(still_listed)?;
-    if done.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

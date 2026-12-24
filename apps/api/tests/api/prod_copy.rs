@@ -19,6 +19,12 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("tag_suggestions", "name"),
     ("tag_suggestions", "note"),
     ("guilds", "name"),
+    ("blog_posts", "title"),
+    ("blog_posts", "slug"),
+    ("blog_posts", "excerpt"),
+    ("blog_posts", "list_excerpt"),
+    ("blog_posts", "body"),
+    ("blog_posts", "poster_alt"),
 ];
 
 /// Kept as it is in production, with why that is safe.
@@ -58,6 +64,10 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     ("tags", "color", "a colour code"),
     ("tag_suggestions", "status", "fixed values"),
+    ("blog_posts", "status", "fixed values"),
+    ("blog_posts", "language", "fixed values"),
+    ("blog_images", "object_key", "made from two ids"),
+    ("blog_images", "content_type", "fixed values"),
     ("_sqlx_migrations", "description", "migration file names"),
 ];
 
@@ -142,7 +152,20 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
                 ('00000000-0000-7000-8000-000000000007',
                  '00000000-0000-7000-8000-000000000001', 'Kept tag', 'Kept why', now());
          INSERT INTO guilds (id, discord_id, name, created_at, updated_at)
-         VALUES ('00000000-0000-7000-8000-000000000008', 1, 'REAL friends', now(), now());",
+         VALUES ('00000000-0000-7000-8000-000000000008', 1, 'REAL friends', now(), now());
+         INSERT INTO blog_posts
+           (id, author_id, status, title, slug, excerpt, list_excerpt, body, language,
+            edited_at, created_at)
+         VALUES ('00000000-0000-7000-8000-000000000008',
+                 '00000000-0000-7000-8000-000000000002', 'draft', 'REAL title', 'real-slug',
+                 'REAL excerpt', 'REAL excerpt', 'REAL body', 'fr', now(), now());
+         INSERT INTO blog_images
+           (id, post_id, object_key, content_type, declared_bytes, confirmed_at, created_at)
+         VALUES ('00000000-0000-7000-8000-000000000009',
+                 '00000000-0000-7000-8000-000000000008', 'blog/p/i.png', 'image/png', 1,
+                 now(), now());
+         UPDATE blog_posts
+         SET poster_image_id = '00000000-0000-7000-8000-000000000009', poster_alt = 'REAL alt';",
     )
     .execute(&pool)
     .await
@@ -183,7 +206,7 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
 }
 
 async fn count_real(pool: &PgPool, table: &str, column: &str) -> i64 {
-    let sql = format!("SELECT count(*) FROM {table} WHERE {column}::text LIKE '%REAL%'");
+    let sql = format!("SELECT count(*) FROM {table} WHERE {column}::text ILIKE '%REAL%'");
     sqlx::query_scalar(AssertSqlSafe(sql))
         .fetch_one(pool)
         .await

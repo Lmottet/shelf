@@ -32,6 +32,19 @@ impl TestApp {
         Self::with_env(pool, &[]).await
     }
 
+    /// A server with no image storage: the five variables left blank.
+    pub(crate) async fn without_image_storage(pool: PgPool) -> Self {
+        let blank = [
+            "R2_ENDPOINT",
+            "R2_BUCKET",
+            "R2_ACCESS_KEY_ID",
+            "R2_SECRET_ACCESS_KEY",
+            "IMAGE_PUBLIC_BASE_URL",
+        ]
+        .map(|name| (name, ""));
+        Self::with_env(pool, &blank).await
+    }
+
     /// [`Self::new`] with some environment variables set differently.
     pub(crate) async fn with_env(pool: PgPool, env: &[(&str, &str)]) -> Self {
         let generous = RateLimiter::new(1000, Duration::from_millis(1));
@@ -86,6 +99,11 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
             "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
             "PROVIDER_MIN_INTERVAL_MS" => "0".into(),
             "DISCORD_API_BASE_URL" => format!("{base}/discord"),
+            "R2_ENDPOINT" => format!("{base}/r2"),
+            "R2_BUCKET" => "shelf-test".into(),
+            "R2_ACCESS_KEY_ID" => "test-key-id".into(),
+            "R2_SECRET_ACCESS_KEY" => "test-secret".into(),
+            "IMAGE_PUBLIC_BASE_URL" => "https://img.example.test".into(),
             _ => return None,
         })
     };

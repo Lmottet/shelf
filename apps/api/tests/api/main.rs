@@ -10,6 +10,7 @@ mod support;
 
 mod auth;
 mod authors;
+mod blog;
 mod contract;
 mod discord;
 mod editions;

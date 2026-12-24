@@ -16,6 +16,36 @@ pub enum LogFormat {
     Pretty,
 }
 
+/// Where Blog images live: an R2 bucket, and the public address it is read at.
+#[derive(Clone)]
+pub struct ImageStorageConfig {
+    /// The S3 endpoint, without the bucket.
+    pub endpoint: Url,
+    pub bucket: String,
+    pub access_key_id: SecretString,
+    pub secret_access_key: SecretString,
+    pub public_base_url: Url,
+}
+
+impl fmt::Debug for ImageStorageConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ImageStorageConfig")
+            .field("endpoint", &self.endpoint.host_str())
+            .field("bucket", &self.bucket)
+            .field("public_base_url", &self.public_base_url.as_str())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Set together or not at all.
+const IMAGE_STORAGE_VARS: [&str; 5] = [
+    "R2_ENDPOINT",
+    "R2_BUCKET",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "IMAGE_PUBLIC_BASE_URL",
+];
+
 #[derive(Clone)]
 pub struct Config {
     pub database_url: SecretString,
@@ -46,6 +76,8 @@ pub struct Config {
     pub port: u16,
     pub log_format: LogFormat,
     pub git_sha: String,
+    /// None when unconfigured: image endpoints then answer 503.
+    pub image_storage: Option<ImageStorageConfig>,
 }
 
 /// Written by hand so a `{:?}` of the config (or of `AppState`) never prints
@@ -85,6 +117,7 @@ impl fmt::Debug for Config {
             .field("port", &self.port)
             .field("log_format", &self.log_format)
             .field("git_sha", &self.git_sha)
+            .field("image_storage", &self.image_storage)
             .finish()
     }
 }
@@ -153,10 +186,45 @@ impl Reader<'_> {
         }
     }
 
+    /// At most two comma-separated addresses.
+    fn admin_emails(&mut self, name: &str) -> Vec<Email> {
+        let admin_raw = self.required(name);
+        let parsed: Vec<Option<Email>> = admin_raw
+            .split(',')
+            .filter(|e| !e.trim().is_empty())
+            .map(Email::parse)
+            .collect();
+        let admin_emails: Vec<Email> = parsed.iter().flatten().cloned().collect();
+        if !admin_raw.is_empty() {
+            if parsed.iter().any(Option::is_none) {
+                self.problems
+                    .push("ADMIN_EMAILS must be a comma-separated list of email addresses".into());
+            } else if admin_emails.len() > 2 {
+                self.problems
+                    .push("ADMIN_EMAILS may list at most two addresses".into());
+            }
+        }
+        admin_emails
+    }
+
+    /// None when all five variables are absent; a partial set is a problem.
+    fn image_storage(&mut self) -> Option<ImageStorageConfig> {
+        IMAGE_STORAGE_VARS
+            .iter()
+            .any(|name| self.raw(name).is_some())
+            .then(|| ImageStorageConfig {
+                endpoint: self.url("R2_ENDPOINT", None, &["http", "https"]),
+                bucket: self.required("R2_BUCKET"),
+                access_key_id: self.required("R2_ACCESS_KEY_ID").into(),
+                secret_access_key: self.required("R2_SECRET_ACCESS_KEY").into(),
+                public_base_url: self.base_url("IMAGE_PUBLIC_BASE_URL", None),
+            })
+    }
+
     /// A URL that paths are joined onto. `Url::join` drops a last segment with
     /// no slash after it, so `.../books/v1` is read as `.../books/v1/`.
-    fn base_url(&mut self, name: &str, default: &str) -> Url {
-        let mut url = self.url(name, Some(default), &["http", "https"]);
+    fn base_url(&mut self, name: &str, default: Option<&str>) -> Url {
+        let mut url = self.url(name, default, &["http", "https"]);
         if !url.path().ends_with('/') {
             let path = format!("{}/", url.path());
             url.set_path(&path);
@@ -236,27 +304,13 @@ impl Config {
                 .push("OPEN_LIBRARY_CONTACT_EMAIL must be an email address".into());
         }
 
-        let admin_raw = r.required("ADMIN_EMAILS");
-        let parsed: Vec<Option<Email>> = admin_raw
-            .split(',')
-            .filter(|e| !e.trim().is_empty())
-            .map(Email::parse)
-            .collect();
-        let admin_emails: Vec<Email> = parsed.iter().flatten().cloned().collect();
-        if !admin_raw.is_empty() {
-            if parsed.iter().any(Option::is_none) {
-                r.problems
-                    .push("ADMIN_EMAILS must be a comma-separated list of email addresses".into());
-            } else if admin_emails.len() > 2 {
-                r.problems
-                    .push("ADMIN_EMAILS may list at most two addresses".into());
-            }
-        }
+        let admin_emails = r.admin_emails("ADMIN_EMAILS");
 
-        let open_library_base_url = r.base_url("OPEN_LIBRARY_BASE_URL", "https://openlibrary.org");
+        let open_library_base_url =
+            r.base_url("OPEN_LIBRARY_BASE_URL", Some("https://openlibrary.org"));
         let google_books_base_url = r.base_url(
             "GOOGLE_BOOKS_BASE_URL",
-            "https://www.googleapis.com/books/v1",
+            Some("https://www.googleapis.com/books/v1"),
         );
         let google_jwks_url = r.url(
             "GOOGLE_JWKS_URL",
@@ -270,7 +324,7 @@ impl Config {
         );
 
         let discord_bot_token = r.raw("DISCORD_BOT_TOKEN").map(SecretString::from);
-        let discord_api_base_url = r.base_url("DISCORD_API_BASE_URL", "https://discord.com");
+        let discord_api_base_url = r.base_url("DISCORD_API_BASE_URL", Some("https://discord.com"));
 
         let isbn_lookup_deadline = r.millis("ISBN_LOOKUP_DEADLINE_MS", 8000);
         let provider_timeout = r.millis("PROVIDER_TIMEOUT_MS", 4000);
@@ -294,6 +348,8 @@ impl Config {
             }
         };
         let git_sha = r.raw("GIT_SHA").unwrap_or_else(|| "dev".to_string());
+
+        let image_storage = r.image_storage();
 
         if !r.problems.is_empty() {
             return Err(ConfigError(r.problems));
@@ -321,6 +377,7 @@ impl Config {
             port,
             log_format,
             git_sha,
+            image_storage,
         })
     }
 }
@@ -454,8 +511,53 @@ mod tests {
         assert!(problems(&v).contains("GOOGLE_CLIENT_ID is missing"));
     }
 
+    fn with_image_storage() -> HashMap<&'static str, &'static str> {
+        let mut v = valid();
+        v.extend([
+            ("R2_ENDPOINT", "https://account.r2.cloudflarestorage.com"),
+            ("R2_BUCKET", "shelf-blog"),
+            ("R2_ACCESS_KEY_ID", "r2-key-id"),
+            ("R2_SECRET_ACCESS_KEY", "r2-secret"),
+            (
+                "IMAGE_PUBLIC_BASE_URL",
+                "https://img.example.test/blog-host",
+            ),
+        ]);
+        v
+    }
+
+    #[test]
+    fn image_storage_is_all_or_nothing() {
+        assert!(load(&valid()).unwrap().image_storage.is_none());
+        let mut blank = valid();
+        for name in IMAGE_STORAGE_VARS {
+            blank.insert(name, "  ");
+        }
+        assert!(load(&blank).unwrap().image_storage.is_none());
+
+        let storage = load(&with_image_storage()).unwrap().image_storage.unwrap();
+        assert_eq!(
+            storage.public_base_url.as_str(),
+            "https://img.example.test/blog-host/"
+        );
+
+        for name in IMAGE_STORAGE_VARS {
+            let mut partial = with_image_storage();
+            partial.insert(name, "");
+            let msg = problems(&partial);
+            assert!(msg.contains(&format!("{name} is missing")), "{msg}");
+        }
+    }
+
     #[test]
     fn debug_output_never_contains_secrets() {
+        let printed = format!("{:?}", load(&with_image_storage()).unwrap());
+        for secret in ["r2-key-id", "r2-secret"] {
+            assert!(
+                !printed.contains(secret),
+                "an image storage secret leaked in Debug output"
+            );
+        }
         let mut v = valid();
         v.insert("DISCORD_BOT_TOKEN", "bot-token-value");
         let dbg = format!("{:?}", load(&v).unwrap());

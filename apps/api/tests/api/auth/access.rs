@@ -150,10 +150,12 @@ async fn timing_auth_endpoints_are_rate_limited_per_ip(pool: PgPool) {
 }
 
 /// The routes anyone may call. Everything else must refuse a stranger.
-const OPEN: [(&str, &str); 3] = [
+const OPEN: [(&str, &str); 5] = [
     ("GET", "/healthz"),
     ("GET", "/healthz/bot"),
     ("POST", "/auth/google/mobile"),
+    ("GET", "/blog/posts"),
+    ("GET", "/blog/posts/{slug}"),
 ];
 
 /// A floor under the size of the contract, so that the sweeps below cannot pass

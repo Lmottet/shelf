@@ -9,6 +9,7 @@ use crate::{
     discord::{self, Discord, SlashCommand},
     lookup::IsbnLookup,
     ratelimit::RateLimiter,
+    storage::Storage,
 };
 
 /// Shared application state, cloned into every handler.
@@ -28,6 +29,8 @@ pub struct AppState {
     pub discord: Arc<Discord>,
     /// The bot's slash commands; its own list, except in tests.
     pub slash_commands: Arc<[SlashCommand]>,
+    /// Image storage; none when it is not configured.
+    pub(crate) storage: Option<Arc<Storage>>,
 }
 
 impl AppState {
@@ -36,7 +39,12 @@ impl AppState {
         let per_user = RateLimiter::lookup_default();
         let isbn_lookup = IsbnLookup::new(&config, db.clone(), clock.clone(), per_user);
         let discord = Arc::new(Discord::new(&config, clock.clone()));
+        let storage = config
+            .image_storage
+            .as_ref()
+            .map(|c| Arc::new(Storage::new(c)));
         Self {
+            storage,
             config,
             db,
             clock,
