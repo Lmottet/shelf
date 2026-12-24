@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 
-use crate::{meetings, state::AppState};
+use crate::{meetings, push, state::AppState};
 
 /// The longest sleep: what recovers a lost wake or a failed send.
 const SAFETY_TICK: Duration = Duration::from_hours(1);
@@ -19,7 +19,11 @@ const SAFETY_TICK: Duration = Duration::from_hours(1);
 ///
 /// A job is a function that runs what is due and answers its own next instant;
 /// a new one is one more line here. A job logs its own errors.
+///
+/// Push receipts are read first, so that a phone they say is gone is not sent
+/// to in the same run. They name no instant, so they never wake the database.
 pub async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
+    push::read_receipts(state).await;
     [meetings::notifications::run_due(state).await]
         .into_iter()
         .flatten()

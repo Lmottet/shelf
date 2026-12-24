@@ -1,14 +1,18 @@
 //! Push notifications: the tokens phones register, one per mobile Session. A
-//! token goes when its Session ends (the foreign key cascades). Tokens are
-//! never logged and never returned by a route. `send` pushes to Users
-//! through Expo; this module knows nothing of what it is told to say.
+//! token goes when its Session ends (the foreign key cascades), or when a
+//! ticket or a receipt says its phone is gone. Tokens are never logged and
+//! never returned by a route. `send` pushes to Users through Expo; this module
+//! knows nothing of what it is told to say.
 
 mod expo;
+mod receipts;
 
 pub(crate) use expo::Expo;
+pub(crate) use receipts::read_receipts;
 
 use axum::{extract::State, http::StatusCode};
 use serde::Deserialize;
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use crate::{
@@ -116,6 +120,8 @@ pub struct Recipient {
     pub token: String,
     /// What the User reads.
     pub(crate) language: Language,
+    /// When the token was last registered.
+    registered_at: OffsetDateTime,
 }
 
 /// Written by hand: never the token.
@@ -133,7 +139,7 @@ pub async fn recipients(state: &AppState, users: &[UserId]) -> Result<Vec<Recipi
     let ids: Vec<_> = users.iter().map(|id| id.get()).collect();
     let (used_after, created_after) = sessions::live_after(state.clock.now());
     let rows = sqlx::query!(
-        r#"SELECT s.user_id, p.token, u.language AS "language: Language"
+        r#"SELECT s.user_id, p.token, p.updated_at, u.language AS "language: Language"
            FROM push_tokens p
            JOIN sessions s ON s.id = p.session_id
            JOIN users u ON u.id = s.user_id
@@ -151,6 +157,7 @@ pub async fn recipients(state: &AppState, users: &[UserId]) -> Result<Vec<Recipi
             user_id: r.user_id.into(),
             token: r.token,
             language: r.language,
+            registered_at: r.updated_at,
         })
         .collect())
 }
@@ -174,10 +181,11 @@ pub(crate) struct Message {
 /// How a send ended.
 #[derive(Clone, Copy)]
 pub(crate) enum Sent {
-    /// Expo may have accepted a message, or there was no phone to push to:
+    /// Expo may have accepted a message, or there is no phone left to push to:
     /// sending again would double it or do nothing.
     Done,
-    /// Expo accepted none, so it may be sent again.
+    /// Expo accepted none and refused one that may pass, so it may be sent
+    /// again.
     Nothing,
 }
 
@@ -211,9 +219,55 @@ pub(crate) async fn send(
         .collect();
     // One per envelope, so per phone, in the same order.
     let outcomes = expo.send(&envelopes).await;
-    if !outcomes.is_empty() && outcomes.iter().all(|o| *o == expo::Outcome::Refused) {
+    drop(envelopes);
+    let sent_at = state.clock.now();
+    let (mut may_have_it, mut may_pass) = (false, false);
+    let mut tickets = Vec::new();
+    let mut gone = Vec::new();
+    for (phone, outcome) in phones.into_iter().zip(outcomes) {
+        match outcome {
+            expo::Outcome::Accepted(id) => {
+                may_have_it = true;
+                tickets.extend(id.map(|id| receipts::Ticket { id, sent_at, phone }));
+            }
+            expo::Outcome::Unknown => may_have_it = true,
+            expo::Outcome::Gone => gone.push(phone),
+            expo::Outcome::Refused(code) => {
+                may_pass = true;
+                if let Some(code) = code {
+                    tracing::warn!(user_id = %phone.user_id, error = ?code, "Expo refused a message");
+                }
+            }
+        }
+    }
+    expo.awaiting.add(tickets);
+    forget(state, &gone).await;
+    if may_pass && !may_have_it {
         Ok(Sent::Nothing)
     } else {
         Ok(Sent::Done)
+    }
+}
+
+/// Delete the tokens of phones Expo says are gone, unless registered again
+/// since they were sent to. A failure is only logged: an error from here would
+/// have an accepted push sent again, and the next one will say so again.
+async fn forget(state: &AppState, gone: &[Recipient]) {
+    if gone.is_empty() {
+        return;
+    }
+    let tokens: Vec<_> = gone.iter().map(|p| p.token.clone()).collect();
+    let registered: Vec<_> = gone.iter().map(|p| p.registered_at).collect();
+    let deleted = sqlx::query!(
+        "DELETE FROM push_tokens p
+         USING UNNEST($1::text[], $2::timestamptz[]) AS gone (token, updated_at)
+         WHERE p.token = gone.token AND p.updated_at = gone.updated_at",
+        &tokens,
+        &registered,
+    )
+    .execute(&state.db)
+    .await;
+    if let Err(error) = deleted {
+        tracing::error!(%error, "cannot forget the phones that are gone");
     }
 }

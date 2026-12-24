@@ -1,16 +1,22 @@
 //! The [Expo Push Service](https://docs.expo.dev/push-notifications/sending-notifications/):
-//! one request per 100 messages, retried on what may pass. Request and ticket
-//! shapes as its documentation gave them on 2026-12-21.
+//! one send request per 100 messages, retried on what may pass, and the
+//! receipts of what it accepted. Shapes as its documentation gave them on
+//! 2026-12-24 (`tests/api/fixtures/expo`).
 
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use reqwest::{StatusCode, redirect};
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use url::Url;
+
+use super::receipts::Awaiting;
 
 /// The most messages Expo takes in one request.
 const BATCH: usize = 100;
+/// The most receipts Expo gives in one request.
+const RECEIPT_BATCH: usize = 1000;
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// The waits before the second and the third attempt.
 const BACKOFF: [Duration; 2] = [Duration::from_millis(250), Duration::from_millis(750)];
@@ -28,30 +34,74 @@ pub(super) struct Envelope<'a> {
 }
 
 /// How one message ended.
-#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Outcome {
-    Accepted,
+    /// With the id of its receipt, when Expo gave one.
+    Accepted(Option<String>),
+    /// Expo did not take it: the phone is no longer registered.
+    Gone,
     /// Expo did not take it: sending it again cannot double it.
-    Refused,
+    /// With the error of its ticket; none when the whole request was refused.
+    Refused(Option<ErrorCode>),
     /// Expo may have taken it: sending it again could double it.
     Unknown,
 }
 
-/// What Expo says of one message, in the order the messages were sent.
-#[derive(Deserialize)]
-struct Ticket {
-    status: String,
+/// Why a ticket or a receipt failed. Only this is ever logged of one: Expo's
+/// `message` may quote the token.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ErrorCode {
+    DeviceNotRegistered,
+    MessageTooBig,
+    MessageRateExceeded,
+    MismatchSenderId,
+    InvalidCredentials,
+    Other,
 }
 
+/// What Expo says of one message: its ticket, and later its receipt.
 #[derive(Deserialize)]
-struct Answer {
-    data: Vec<Ticket>,
+struct Verdict {
+    status: String,
+    /// A ticket's receipt id.
+    id: Option<String>,
+    details: Option<Value>,
+}
+
+impl Verdict {
+    fn result(&self) -> Result<(), ErrorCode> {
+        if self.status == "ok" {
+            return Ok(());
+        }
+        let error = self.details.as_ref().and_then(|d| d.get("error"));
+        Err(match error.and_then(Value::as_str) {
+            Some("DeviceNotRegistered") => ErrorCode::DeviceNotRegistered,
+            Some("MessageTooBig") => ErrorCode::MessageTooBig,
+            Some("MessageRateExceeded") => ErrorCode::MessageRateExceeded,
+            Some("MismatchSenderId") => ErrorCode::MismatchSenderId,
+            Some("InvalidCredentials") => ErrorCode::InvalidCredentials,
+            _ => ErrorCode::Other,
+        })
+    }
+}
+
+/// The tickets, in the order the messages were sent.
+#[derive(Deserialize)]
+struct Tickets {
+    data: Vec<Verdict>,
+}
+
+/// The receipts Expo has, by id.
+#[derive(Deserialize)]
+struct Receipts {
+    data: HashMap<String, Verdict>,
 }
 
 pub(crate) struct Expo {
     http: reqwest::Client,
     send_url: Url,
+    receipts_url: Url,
     access_token: SecretString,
+    pub(super) awaiting: Awaiting,
 }
 
 /// Written by hand: never the access token.
@@ -68,6 +118,10 @@ impl Expo {
     pub(crate) fn new(base: &Url, access_token: SecretString) -> Self {
         #[allow(clippy::expect_used, reason = "a literal relative path always joins")]
         let send_url = base.join("--/api/v2/push/send").expect("static path");
+        #[allow(clippy::expect_used, reason = "a literal relative path always joins")]
+        let receipts_url = base
+            .join("--/api/v2/push/getReceipts")
+            .expect("static path");
         #[allow(
             clippy::expect_used,
             reason = "the builder fails only if TLS cannot start"
@@ -80,7 +134,9 @@ impl Expo {
         Self {
             http,
             send_url,
+            receipts_url,
             access_token,
+            awaiting: Awaiting::default(),
         }
     }
 
@@ -94,17 +150,57 @@ impl Expo {
         outcomes
     }
 
+    /// The receipts Expo has for these ids. An id it has none for yet, or
+    /// whose request failed, is absent: asked once, the caller keeps it.
+    pub(super) async fn receipts(&self, ids: &[&str]) -> HashMap<String, Result<(), ErrorCode>> {
+        #[derive(Serialize)]
+        struct Ids<'a> {
+            ids: &'a [&'a str],
+        }
+        let mut receipts = HashMap::new();
+        for ids in ids.chunks(RECEIPT_BATCH) {
+            let res = match self.post(&self.receipts_url, &Ids { ids }).await {
+                Ok(res) if res.status().is_success() => res,
+                Ok(res) => {
+                    let status = res.status().as_u16();
+                    tracing::warn!(status, "Expo refused a receipts request");
+                    continue;
+                }
+                Err(error) => {
+                    tracing::warn!(error = %error.without_url(), "Expo receipts request failed");
+                    continue;
+                }
+            };
+            match res.json::<Receipts>().await {
+                Ok(answer) => {
+                    receipts.extend(answer.data.into_iter().map(|(id, v)| (id, v.result())));
+                }
+                Err(error) => {
+                    tracing::warn!(error = %error.without_url(), "Expo receipts unreadable");
+                }
+            }
+        }
+        receipts
+    }
+
+    async fn post(
+        &self,
+        url: &Url,
+        body: &(impl Serialize + ?Sized),
+    ) -> reqwest::Result<reqwest::Response> {
+        self.http
+            .post(url.clone())
+            .bearer_auth(self.access_token.expose_secret())
+            .json(body)
+            .send()
+            .await
+    }
+
     async fn send_batch(&self, batch: &[Envelope<'_>]) -> Vec<Outcome> {
-        let refused = || vec![Outcome::Refused; batch.len()];
+        let refused = || batch.iter().map(|_| Outcome::Refused(None)).collect();
         let mut waits = BACKOFF.iter();
         loop {
-            let answer = self
-                .http
-                .post(self.send_url.clone())
-                .bearer_auth(self.access_token.expose_secret())
-                .json(batch)
-                .send()
-                .await;
+            let answer = self.post(&self.send_url, batch).await;
             match answer {
                 Ok(res) if res.status().is_success() => return outcomes(res, batch.len()).await,
                 Ok(res) => {
@@ -130,30 +226,24 @@ impl Expo {
 /// that cannot be read, or does not have one each, leaves every message
 /// unknown.
 async fn outcomes(res: reqwest::Response, sent: usize) -> Vec<Outcome> {
-    let tickets = match res.json::<Answer>().await {
+    let unknown = || (0..sent).map(|_| Outcome::Unknown).collect();
+    let tickets = match res.json::<Tickets>().await {
         Ok(answer) if answer.data.len() == sent => answer.data,
         Ok(_) => {
             tracing::warn!("Expo answered with the wrong number of tickets");
-            return vec![Outcome::Unknown; sent];
+            return unknown();
         }
         Err(error) => {
             tracing::warn!(error = %error.without_url(), "Expo answer unreadable");
-            return vec![Outcome::Unknown; sent];
+            return unknown();
         }
     };
-    let outcomes: Vec<_> = tickets
-        .iter()
-        .map(|ticket| {
-            if ticket.status == "ok" {
-                Outcome::Accepted
-            } else {
-                Outcome::Refused
-            }
+    tickets
+        .into_iter()
+        .map(|ticket| match ticket.result() {
+            Ok(()) => Outcome::Accepted(ticket.id),
+            Err(ErrorCode::DeviceNotRegistered) => Outcome::Gone,
+            Err(code) => Outcome::Refused(Some(code)),
         })
-        .collect();
-    let refused = outcomes.iter().filter(|o| **o == Outcome::Refused).count();
-    if refused > 0 {
-        tracing::warn!(refused, "Expo refused some messages");
-    }
-    outcomes
+        .collect()
 }
