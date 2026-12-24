@@ -12,7 +12,8 @@ import type { AuthorInput } from './authorInput';
 export interface EditionAuthors {
   /**
      * All of them, in the order the book lists them; a repeated Author keeps
-     * their first place.
+     * their first place. At most 50.
+     * @maxItems 50
      */
   authors: AuthorInput[];
 }

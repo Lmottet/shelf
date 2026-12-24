@@ -566,8 +566,9 @@ pub(crate) struct CreateManualEdition {
     /// At most 500 characters.
     title: String,
     /// In the order the book lists them; a repeated Author keeps their first
-    /// place. A typed name is at most 500 characters.
+    /// place. At most 50, and a typed name is at most 500 characters.
     #[serde(default)]
+    #[schema(max_items = 50)]
     authors: Vec<AuthorInput>,
     cover_url: Option<String>,
     publication_year: Option<i32>,
@@ -602,7 +603,7 @@ pub(crate) struct CreateManualEdition {
     request_body = CreateManualEdition,
     responses(
         (status = 201, description = "The new manual Edition", body = Edition),
-        (status = 422, description = "Invalid title, year, language, ISBN-13 or Length, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid title, year, language, ISBN-13 or Length, more than 50 Authors, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create_manual(
@@ -702,7 +703,8 @@ pub(crate) struct CorrectEdition {
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     title: Patch<String>,
-    /// Replaces them all, in this order; absent keeps them.
+    /// Replaces them all, in this order; absent keeps them. At most 50.
+    #[schema(max_items = 50)]
     authors: Option<Vec<AuthorInput>>,
     #[serde(default)]
     #[schema(value_type = Option<String>)]
@@ -740,7 +742,7 @@ pub(crate) struct CorrectEdition {
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
         (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid field, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid field, more than 50 Authors, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn correct(
@@ -809,7 +811,8 @@ pub(crate) async fn correct(
 #[serde(deny_unknown_fields)]
 pub(crate) struct EditionAuthors {
     /// All of them, in the order the book lists them; a repeated Author keeps
-    /// their first place.
+    /// their first place. At most 50.
+    #[schema(max_items = 50)]
     authors: Vec<AuthorInput>,
 }
 
@@ -827,7 +830,7 @@ pub(crate) struct EditionAuthors {
     responses(
         (status = 200, description = "The Edition with its new Authors", body = Edition),
         (status = 404, description = "No such Edition, or not your own manual Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "More than 50 Authors, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn set_authors(
