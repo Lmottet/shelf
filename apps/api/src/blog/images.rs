@@ -45,6 +45,13 @@ pub(crate) struct Poster {
     alt: String,
 }
 
+/// The Poster as it is stored.
+#[derive(Clone, PartialEq)]
+pub(super) struct StoredPoster {
+    pub(super) image_id: Uuid,
+    pub(super) alt: String,
+}
+
 /// Which image is the Poster, and what it shows.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -56,12 +63,15 @@ pub(crate) struct PosterChoice {
 }
 
 impl PosterChoice {
-    /// The image and its alt text as they are stored.
-    pub(super) fn checked(self) -> Result<(Uuid, String), ApiError> {
+    /// The choice as it is stored.
+    pub(super) fn checked(self) -> Result<StoredPoster, ApiError> {
         let alt = text::typed(&self.alt, MAX_ALT_CHARS).ok_or_else(|| {
             ApiError::Validation(format!("alt must be 1 to {MAX_ALT_CHARS} characters"))
         })?;
-        Ok((self.image_id, alt))
+        Ok(StoredPoster {
+            image_id: self.image_id,
+            alt,
+        })
     }
 }
 
