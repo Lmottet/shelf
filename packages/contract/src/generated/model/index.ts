@@ -70,6 +70,8 @@ export * from './publicBlogPost';
 export * from './quote';
 export * from './quoteLocation';
 export * from './quoteLocationKind';
+export * from './quoteView';
+export * from './quoteWithEdition';
 export * from './reading';
 export * from './readingStatus';
 export * from './renameAuthor';

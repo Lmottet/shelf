@@ -154,6 +154,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(progress::update, progress::remove))
         .routes(routes!(quotes::list_item_quotes, quotes::add_quote))
         .routes(routes!(quotes::update_quote, quotes::remove_quote))
+        .routes(routes!(quotes::list_own_quotes))
+        .routes(routes!(quotes::list_library_item_quotes))
         .routes(routes!(tags::list_tags))
         .routes(routes!(items::apply_tag, items::detach_tag))
         .routes(routes!(tags::suggestions::suggest_tag))

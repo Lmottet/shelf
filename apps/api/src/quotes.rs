@@ -1,7 +1,13 @@
 //! Quotes: passages a User copies into one of their Library Items, on any
 //! ownership. A Quote is kept when the ownership changes and goes with the
-//! item. Every query names the owner, so another User's item or Quote gives
-//! the same 404 as a missing one.
+//! item.
+//!
+//! Two shapes leave this module. [`Quote`] is the owner's, and every query for
+//! it names the owner, so another User's item or Quote gives the same 404 as a
+//! missing one. [`QuoteView`] is what a viewer of a Library gets: it has no
+//! comment field and its query never selects the column.
+
+use std::collections::HashMap;
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -11,10 +17,12 @@ use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
+    editions::{self, Edition},
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Patch, Path},
-    ids::{LibraryItemId, QuoteId},
-    items::{MAX_NOTES_CHARS, require_own_item},
+    ids::{LibraryId, LibraryItemId, QuoteId},
+    items::{MAX_NOTES_CHARS, require_item_in, require_own_item},
+    libraries,
     state::AppState,
     text,
 };
@@ -56,6 +64,36 @@ pub(crate) struct Quote {
     created_at: OffsetDateTime,
 }
 
+/// One Quote as a viewer of its Library sees it: never the comment.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct QuoteView {
+    id: Uuid,
+    /// The Library Item the passage was copied into.
+    library_item_id: Uuid,
+    text: String,
+    location: Option<QuoteLocation>,
+    /// Whether the passage gives something away.
+    spoiler: bool,
+    /// When the Quote was captured; it never changes.
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+}
+
+/// One of your own Quotes, with the book it comes from.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct QuoteWithEdition {
+    #[serde(flatten)]
+    quote: Quote,
+    /// The Edition of the Quote's Library Item.
+    edition: Edition,
+}
+
+/// The two location columns, which the database keeps both set or both null.
+fn location_of(kind: Option<QuoteLocationKind>, number: Option<i32>) -> Option<QuoteLocation> {
+    kind.zip(number)
+        .map(|(kind, number)| QuoteLocation { kind, number })
+}
+
 /// A row of `quotes`, the location still in its two columns.
 struct Row {
     id: Uuid,
@@ -74,10 +112,7 @@ impl From<Row> for Quote {
             id: r.id,
             library_item_id: r.library_item_id,
             text: r.text,
-            location: r
-                .location_kind
-                .zip(r.location_number)
-                .map(|(kind, number)| QuoteLocation { kind, number }),
+            location: location_of(r.location_kind, r.location_number),
             comment: r.comment,
             spoiler: r.spoiler,
             created_at: r.created_at,
@@ -342,4 +377,107 @@ pub(crate) async fn remove_quote(
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// List all your Quotes.
+///
+/// Across your Library Items, newest first, each with its Edition and your
+/// private comments.
+#[utoipa::path(
+    get,
+    path = "/me/library/quotes",
+    tag = "quotes",
+    responses(
+        (status = 200, description = "Your Quotes", body = Vec<QuoteWithEdition>),
+    )
+)]
+pub(crate) async fn list_own_quotes(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<QuoteWithEdition>>, ApiError> {
+    let rows = quote_query!(
+        "SELECT",
+        "FROM quotes q
+         JOIN library_items i ON i.id = q.library_item_id
+         WHERE i.user_id = $1
+         ORDER BY q.created_at DESC, q.id DESC",
+        user.id.get()
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let item_ids: Vec<Uuid> = rows.iter().map(|r| r.library_item_id).collect();
+    let edition_of: HashMap<Uuid, Uuid> = sqlx::query!(
+        "SELECT id, edition_id FROM library_items WHERE user_id = $1 AND id = ANY($2)",
+        user.id.get(),
+        &item_ids
+    )
+    .fetch_all(&state.db)
+    .await?
+    .into_iter()
+    .map(|i| (i.id, i.edition_id))
+    .collect();
+    let edition_ids: Vec<Uuid> = edition_of.values().copied().collect();
+    let editions = editions::by_ids(&state.db, &edition_ids).await?;
+    // An item removed since the first query has taken its Quotes with it.
+    Ok(Json(
+        rows.into_iter()
+            .filter_map(|r| {
+                let edition = editions.get(edition_of.get(&r.library_item_id)?)?.clone();
+                Some(QuoteWithEdition {
+                    quote: r.into(),
+                    edition,
+                })
+            })
+            .collect(),
+    ))
+}
+
+/// List the Quotes of one item in a Library.
+///
+/// Newest first, never with comments. A private Library that is not yours, an
+/// unknown Library and an item that is not in this Library all answer the same
+/// 404.
+#[utoipa::path(
+    get,
+    path = "/libraries/{id}/items/{item_id}/quotes",
+    tag = "quotes",
+    params(
+        ("id" = Uuid, Path, description = "Library id"),
+        ("item_id" = Uuid, Path, description = "Library Item id"),
+    ),
+    responses(
+        (status = 200, description = "The item's Quotes", body = Vec<QuoteView>),
+        (status = 404, description = "No such item in a Library you can see", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn list_library_item_quotes(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path((library, item)): Path<(LibraryId, LibraryItemId)>,
+) -> Result<Json<Vec<QuoteView>>, ApiError> {
+    let (_, readable) = libraries::read_one(&state.db, user.id, library).await?;
+    require_item_in(&state.db, readable, item).await?;
+    let rows = sqlx::query!(
+        r#"SELECT id, library_item_id, text,
+                  location_kind AS "location_kind: QuoteLocationKind",
+                  location_number, spoiler, created_at
+           FROM quotes
+           WHERE library_item_id = $1
+           ORDER BY created_at DESC, id DESC"#,
+        item.get(),
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|r| QuoteView {
+                id: r.id,
+                library_item_id: r.library_item_id,
+                text: r.text,
+                location: location_of(r.location_kind, r.location_number),
+                spoiler: r.spoiler,
+                created_at: r.created_at,
+            })
+            .collect(),
+    ))
 }

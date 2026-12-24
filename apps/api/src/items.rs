@@ -163,6 +163,23 @@ pub(crate) async fn require_own_item(
     .ok_or(ApiError::NotFound)
 }
 
+/// The usual 404 unless `item` is in the Library the viewer may read.
+pub(crate) async fn require_item_in(
+    db: &sqlx::PgPool,
+    library: ReadableLibrary,
+    item: LibraryItemId,
+) -> Result<(), ApiError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM library_items WHERE id = $1 AND library_id = $2",
+        item.get(),
+        library.id().get(),
+    )
+    .fetch_optional(db)
+    .await?
+    .map(|_| ())
+    .ok_or(ApiError::NotFound)
+}
+
 /// `user`'s own items (with notes), all of them or just `item`.
 async fn own_items(
     db: &sqlx::PgPool,
