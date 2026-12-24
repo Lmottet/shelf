@@ -8,7 +8,7 @@ import type { Badge } from './badge';
 import type { Streak } from './streak';
 
 /**
- * What a Library's owner has achieved by reading, over their whole history.
+ * The Streak and Badges of a Library's owner, over their whole history.
  */
 export interface LibraryBadges {
   /**

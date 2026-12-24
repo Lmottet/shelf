@@ -17,14 +17,10 @@ pub(crate) struct Streak {
     longest: u32,
 }
 
-/// The days that count toward `owner`'s Streak, ascending and each once: a
-/// Progress entry's date, and a Reading's start and finish dates, whatever its
-/// outcome. Days after `today` are left out.
-pub(super) async fn activity_days(
-    db: &PgPool,
-    owner: UserId,
-    today: Date,
-) -> Result<Vec<Date>, sqlx::Error> {
+/// `owner`'s activity days, ascending and each once: a Progress entry's date,
+/// and a Reading's start and finish dates, whatever its outcome. Future ones
+/// are included.
+pub(super) async fn activity_days(db: &PgPool, owner: UserId) -> Result<Vec<Date>, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT d.day AS "day!"
            FROM library_items i
@@ -34,11 +30,10 @@ pub(super) async fn activity_days(
                UNION ALL
                SELECT p.logged_on FROM progress_entries p WHERE p.reading_id = r.id
            ) AS d (day)
-           WHERE i.user_id = $1 AND d.day <= $2
+           WHERE i.user_id = $1 AND d.day IS NOT NULL
            GROUP BY d.day
            ORDER BY d.day"#,
         owner.get(),
-        today,
     )
     .fetch_all(db)
     .await

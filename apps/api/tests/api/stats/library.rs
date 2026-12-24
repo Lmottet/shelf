@@ -1,45 +1,11 @@
 //! The stats routes.
 
+use super::*;
 use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 const OWN: &str = "/me/library/stats";
-
-/// A new manual Edition of `format` in the Library of `bearer`; returns the
-/// Library Item's id.
-async fn item(u: &Users, bearer: &str, format: &str, ownership: &str) -> String {
-    let (status, edition) = api(
-        &u.app,
-        "POST",
-        "/editions",
-        Some(bearer),
-        Some(json!({ "title": "Book", "format": format })),
-    )
-    .await;
-    assert_eq!(status, 201, "{edition}");
-    let (status, item) = api(
-        &u.app,
-        "POST",
-        "/me/library/items",
-        Some(bearer),
-        Some(json!({ "edition_id": edition["id"], "ownership": ownership })),
-    )
-    .await;
-    assert_eq!(status, 201, "{item}");
-    item["id"].as_str().unwrap().to_string()
-}
-
-async fn reading(u: &Users, bearer: &str, item: &str, body: Value) -> String {
-    let path = format!("/me/library/items/{item}/readings");
-    let (status, reading) = api(&u.app, "POST", &path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{reading}");
-    reading["id"].as_str().unwrap().to_string()
-}
-
-async fn finished(u: &Users, bearer: &str, item: &str, on: &str) -> String {
-    reading(u, bearer, item, json!({ "finished_on": on })).await
-}
 
 async fn abandoned(u: &Users, bearer: &str, item: &str, on: &str) {
     let body = json!({ "finished_on": on, "outcome": "abandoned" });
@@ -201,18 +167,6 @@ async fn the_top_ten_tags_count_each_finished_book_once(pool: PgPool) {
     assert_eq!(cozy["color"], "#aa00ff");
 }
 
-async fn library_stats(u: &Users, bearer: &str) -> String {
-    let (status, library) = api(&u.app, "GET", "/me/library", Some(bearer), None).await;
-    assert_eq!(status, 200);
-    format!("/libraries/{}/stats", library["id"].as_str().unwrap())
-}
-
-async fn set_visible(u: &Users, bearer: &str) {
-    let body = json!({ "visibility": "visible" });
-    let (status, _) = api(&u.app, "PATCH", "/me/library", Some(bearer), Some(body)).await;
-    assert_eq!(status, 200);
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn spoiler_tags_are_only_for_the_owner(pool: PgPool) {
     let u = users(pool).await;
@@ -226,7 +180,7 @@ async fn spoiler_tags_are_only_for_the_owner(pool: PgPool) {
     let cozy = tag(&u, "cozy", false, false).await;
     apply(&u, &u.ann, &book, &cozy).await;
     set_visible(&u, &u.ann).await;
-    let viewed = library_stats(&u, &u.ann).await;
+    let viewed = library_path(&u, &u.ann, "stats").await;
 
     for path in [OWN, viewed.as_str()] {
         let own = stats(&u, &u.ann, path).await;
@@ -288,7 +242,7 @@ async fn others_cannot_tell_a_private_library_from_none(pool: PgPool) {
     let u = users(pool).await;
     let book = item(&u, &u.ann, "physical", "owned").await;
     finished(&u, &u.ann, &book, "2026-01-01").await;
-    let viewed = library_stats(&u, &u.ann).await;
+    let viewed = library_path(&u, &u.ann, "stats").await;
 
     for path in [OWN, viewed.as_str()] {
         assert_eq!(stats(&u, &u.ann, path).await["books_finished"], 1);
@@ -307,7 +261,7 @@ async fn others_cannot_tell_a_private_library_from_none(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn stats_need_a_login(pool: PgPool) {
     let u = users(pool).await;
-    let viewed = library_stats(&u, &u.ann).await;
+    let viewed = library_path(&u, &u.ann, "stats").await;
     for path in [OWN, viewed.as_str()] {
         let (status, _) = api(&u.app, "GET", path, None, None).await;
         assert_eq!(status, 401, "{path}");
@@ -317,43 +271,24 @@ async fn stats_need_a_login(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_year_outside_1_to_9999_is_refused(pool: PgPool) {
     let u = users(pool).await;
-    let viewed = library_stats(&u, &u.ann).await;
+    let viewed = library_path(&u, &u.ann, "stats").await;
     for path in [OWN, viewed.as_str()] {
-        for year in [0, -1, 10_000] {
+        for year in [0_i64, -1, 10_000, 99_999_999_999] {
             let path = format!("{path}?year={year}");
             let (status, problem) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
-            assert_eq!((status, &problem["code"]), (422, &json!("validation")));
+            assert_eq!(
+                (status, &problem["code"], &problem["detail"]),
+                (
+                    422,
+                    &json!("validation"),
+                    &json!("year must be between 1 and 9999")
+                )
+            );
         }
         for year in [1, 9999] {
             stats(&u, &u.ann, &format!("{path}?year={year}")).await;
         }
     }
-}
-
-/// A manual Edition with this Format and Length (pages, chapters, minutes) in
-/// the Library of `bearer`; returns the Library Item's id and the Edition's.
-async fn book(u: &Users, bearer: &str, format: &str, length: [Option<i32>; 3]) -> (String, String) {
-    let body = json!({
-        "title": "Book", "format": format, "page_count": length[0],
-        "chapter_count": length[1], "duration_minutes": length[2],
-    });
-    let (status, edition) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{edition}");
-    let body = json!({ "edition_id": edition["id"], "ownership": "owned" });
-    let path = "/me/library/items";
-    let (status, item) = api(&u.app, "POST", path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{item}");
-    let text = |v: &Value| v.as_str().unwrap().to_string();
-    (text(&item["id"]), text(&edition["id"]))
-}
-
-const PAPER_300: [Option<i32>; 3] = [Some(300), None, None];
-
-async fn log(u: &Users, bearer: &str, item: &str, reading: &str, position: i32, on: &str) {
-    let path = format!("/me/library/items/{item}/readings/{reading}/progress");
-    let body = json!({ "position": position, "on": on });
-    let (status, entry) = api(&u.app, "POST", &path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{entry}");
 }
 
 async fn finish(u: &Users, bearer: &str, item: &str, reading: &str, body: Value) {
@@ -498,13 +433,6 @@ async fn old_entries_convert_in_their_own_unit_after_a_format_correction(pool: P
     assert_eq!(monthly_pages(&year)[..2], [60, 40]);
 }
 
-async fn set_goal(u: &Users, year: i32, unit: &str, target: i32) {
-    let path = format!("/me/reading-goals/{year}");
-    let body = json!({ "unit": unit, "target": target });
-    let (status, body) = api(&u.app, "PUT", &path, Some(&u.ann), Some(body)).await;
-    assert_eq!(status, 200, "{body}");
-}
-
 fn goal(unit: &str, target: i64, progress: i64, reached_on: Option<&str>) -> Value {
     json!({ "unit": unit, "target": target, "progress": progress, "reached_on": reached_on })
 }
@@ -522,10 +450,10 @@ async fn a_books_goal_is_reached_on_the_finish_that_meets_the_target(pool: PgPoo
     abandoned(&u, &u.ann, &item, "2026-02-01").await; // never counts
     finished(&u, &u.ann, &item, "2026-04-01").await;
 
-    set_goal(&u, 2026, "books", 2).await;
+    set_goal(&u, &u.ann, 2026, "books", 2).await;
     let met = goal("books", 2, 3, Some("2026-03-01"));
     assert_eq!(stats(&u, &u.ann, year).await["goal"], met);
-    set_goal(&u, 2026, "books", 4).await;
+    set_goal(&u, &u.ann, 2026, "books", 4).await;
     let short = goal("books", 4, 3, None);
     assert_eq!(stats(&u, &u.ann, year).await["goal"], short);
     // All time has no goal.
@@ -546,10 +474,10 @@ async fn a_pages_goal_is_reached_the_first_day_the_total_gets_there(pool: PgPool
     log(&u, &u.ann, &second, &two, 100, "2026-04-01").await;
 
     let year = "/me/library/stats?year=2026";
-    set_goal(&u, 2026, "pages", 250).await;
+    set_goal(&u, &u.ann, 2026, "pages", 250).await;
     let met = goal("pages", 250, 300, Some("2026-03-01"));
     assert_eq!(stats(&u, &u.ann, year).await["goal"], met);
-    set_goal(&u, 2026, "pages", 301).await;
+    set_goal(&u, &u.ann, 2026, "pages", 301).await;
     let short = goal("pages", 301, 300, None);
     assert_eq!(stats(&u, &u.ann, year).await["goal"], short);
 }
@@ -559,8 +487,8 @@ async fn a_goal_shows_to_those_who_may_see_the_library(pool: PgPool) {
     let u = users(pool).await;
     let (item, _) = book(&u, &u.ann, "physical", PAPER_300).await;
     finished(&u, &u.ann, &item, "2026-01-01").await;
-    set_goal(&u, 2026, "pages", 300).await;
-    let viewed = format!("{}?year=2026", library_stats(&u, &u.ann).await);
+    set_goal(&u, &u.ann, 2026, "pages", 300).await;
+    let viewed = format!("{}?year=2026", library_path(&u, &u.ann, "stats").await);
 
     let (status, _) = api(&u.app, "GET", &viewed, Some(&u.bob), None).await;
     assert_eq!(status, 404);

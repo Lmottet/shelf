@@ -126,6 +126,7 @@ async fn a_year_or_target_out_of_bounds_is_refused_naming_it(pool: PgPool) {
     for (year, goal, detail) in [
         (0, books(1), year_range),
         (10_000, books(1), year_range),
+        (99_999_999_999, books(1), year_range),
         (2026, books(0), books_range),
         (2026, books(-1), books_range),
         (2026, books(10_001), books_range),
@@ -139,7 +140,7 @@ async fn a_year_or_target_out_of_bounds_is_refused_naming_it(pool: PgPool) {
             "{e}"
         );
     }
-    for year in [0, 10_000] {
+    for year in [0, 10_000, 99_999_999_999] {
         let (status, e) = remove(&u, Some(&u.ann), year).await;
         assert_eq!((status, &e["detail"]), (422, &json!(year_range)), "{e}");
     }

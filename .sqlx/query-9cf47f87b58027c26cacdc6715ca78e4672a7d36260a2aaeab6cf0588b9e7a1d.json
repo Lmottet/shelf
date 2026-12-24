@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT unit AS \"unit: GoalUnit\", target\n           FROM reading_goals\n           WHERE user_id = $1 AND year = $2",
+  "query": "SELECT year, unit AS \"unit: GoalUnit\", target\n           FROM reading_goals\n           WHERE user_id = $1 AND year = $2",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "year",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "reading_goals",
+            "name": "year"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "unit: GoalUnit",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "target",
         "type_info": "Int4",
         "origin": {
@@ -34,8 +45,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "ac28351f62d490b6d9e1aee273600a563c97e727561a8ec415fe257d556b9bcc"
+  "hash": "9cf47f87b58027c26cacdc6715ca78e4672a7d36260a2aaeab6cf0588b9e7a1d"
 }

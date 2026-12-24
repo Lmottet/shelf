@@ -7,7 +7,10 @@ use sqlx::PgPool;
 use time::Date;
 use utoipa::ToSchema;
 
-use super::pages::{self, Gain};
+use super::{
+    check_year,
+    pages::{self, Gain},
+};
 
 use crate::{
     auth::AuthUser,
@@ -37,15 +40,6 @@ impl GoalUnit {
     }
 }
 
-fn check_year(year: i32) -> Result<(), ApiError> {
-    if (1..=9999).contains(&year) {
-        return Ok(());
-    }
-    Err(ApiError::Validation(
-        "year must be between 1 and 9999".into(),
-    ))
-}
-
 fn check_target(unit: GoalUnit, target: i32) -> Result<(), ApiError> {
     let max = unit.max_target();
     if (1..=max).contains(&target) {
@@ -60,30 +54,36 @@ fn check_target(unit: GoalUnit, target: i32) -> Result<(), ApiError> {
     )))
 }
 
-/// The unit and target of `owner`'s goal for `year`, if they set one.
+/// A Reading goal for one calendar year.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+pub(crate) struct ReadingGoal {
+    pub(super) year: i32,
+    pub(super) unit: GoalUnit,
+    pub(super) target: i32,
+}
+
+/// `owner`'s goal for `year`, if they set one.
 pub(super) async fn of_year(
     db: &PgPool,
     owner: UserId,
     year: i32,
-) -> Result<Option<(GoalUnit, i32)>, sqlx::Error> {
-    let goal = sqlx::query!(
-        r#"SELECT unit AS "unit: GoalUnit", target
+) -> Result<Option<ReadingGoal>, sqlx::Error> {
+    sqlx::query_as!(
+        ReadingGoal,
+        r#"SELECT year, unit AS "unit: GoalUnit", target
            FROM reading_goals
            WHERE user_id = $1 AND year = $2"#,
         owner.get(),
         year,
     )
     .fetch_optional(db)
-    .await?;
-    Ok(goal.map(|g| (g.unit, g.target)))
+    .await
 }
 
-/// Every goal `owner` ever set, as (year, unit, target), oldest year first.
-pub(super) async fn all(
-    db: &PgPool,
-    owner: UserId,
-) -> Result<Vec<(i32, GoalUnit, i32)>, sqlx::Error> {
-    let goals = sqlx::query!(
+/// Every goal `owner` ever set, oldest year first.
+pub(super) async fn all(db: &PgPool, owner: UserId) -> Result<Vec<ReadingGoal>, sqlx::Error> {
+    sqlx::query_as!(
+        ReadingGoal,
         r#"SELECT year, unit AS "unit: GoalUnit", target
            FROM reading_goals
            WHERE user_id = $1
@@ -91,48 +91,32 @@ pub(super) async fn all(
         owner.get(),
     )
     .fetch_all(db)
-    .await?;
-    Ok(goals
-        .into_iter()
-        .map(|g| (g.year, g.unit, g.target))
-        .collect())
+    .await
 }
 
 /// How far a year got toward its goal.
-pub(super) struct Progress {
+pub(super) struct GoalTally {
     /// Books finished or pages read in the year, by the unit.
     pub(super) made: i64,
     /// The day that first reached the target.
     pub(super) reached_on: Option<Date>,
 }
 
-/// The one counting rule of a goal, for stats and Badges alike. `finishes`
-/// (books finished per day) and `gains` are oldest first; only those of
-/// `year` count.
-pub(super) fn progress(
-    year: i32,
-    unit: GoalUnit,
-    target: i32,
-    finishes: &[(Date, i64)],
-    gains: &[Gain],
-) -> Progress {
-    let daily: Vec<(Date, i64)> = match unit {
-        GoalUnit::Books => finishes.to_vec(),
-        GoalUnit::Pages => gains.iter().map(|g| (g.on, g.pages)).collect(),
-    };
-    let daily = daily.into_iter().filter(|(day, _)| day.year() == year);
-    Progress {
-        made: daily.clone().map(|(_, amount)| amount).sum(),
-        reached_on: pages::day_reaching(daily, target.into()),
+impl ReadingGoal {
+    /// The one counting rule of a goal, for stats and Badges alike.
+    /// `finishes` (books finished per day) and `gains` are oldest first; only
+    /// those of the goal's year count.
+    pub(super) fn tally(self, finishes: &[(Date, i64)], gains: &[Gain]) -> GoalTally {
+        let daily: Vec<(Date, i64)> = match self.unit {
+            GoalUnit::Books => finishes.to_vec(),
+            GoalUnit::Pages => gains.iter().map(|g| (g.on, g.pages)).collect(),
+        };
+        let daily = daily.into_iter().filter(|(day, _)| day.year() == self.year);
+        GoalTally {
+            made: daily.clone().map(|(_, amount)| amount).sum(),
+            reached_on: pages::day_reaching(daily, self.target.into()),
+        }
     }
-}
-
-/// A Reading goal for one calendar year.
-#[derive(Serialize, ToSchema)]
-pub(crate) struct ReadingGoal {
-    year: i32,
-    unit: GoalUnit,
-    target: i32,
 }
 
 /// The goal to set. It replaces the year's goal whole.
@@ -162,10 +146,10 @@ pub(crate) struct SetReadingGoal {
 pub(crate) async fn set(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(year): Path<i32>,
+    Path(year): Path<i64>,
     Json(SetReadingGoal { unit, target }): Json<SetReadingGoal>,
 ) -> Result<Json<ReadingGoal>, ApiError> {
-    check_year(year)?;
+    let year = check_year(year)?;
     check_target(unit, target)?;
     sqlx::query!(
         "INSERT INTO reading_goals (user_id, year, unit, target, created_at, updated_at)
@@ -200,9 +184,9 @@ pub(crate) async fn set(
 pub(crate) async fn remove(
     user: AuthUser,
     State(state): State<AppState>,
-    Path(year): Path<i32>,
+    Path(year): Path<i64>,
 ) -> Result<StatusCode, ApiError> {
-    check_year(year)?;
+    let year = check_year(year)?;
     sqlx::query!(
         "DELETE FROM reading_goals WHERE user_id = $1 AND year = $2",
         user.id.get(),

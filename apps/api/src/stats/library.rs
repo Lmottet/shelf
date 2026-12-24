@@ -9,9 +9,10 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{
-    Subject,
+    Subject, check_year,
     goals::{self, GoalUnit},
     pages::{self, Gain},
+    streak,
 };
 use crate::{
     auth::AuthUser,
@@ -94,7 +95,7 @@ pub(crate) struct YearGoal {
 
 #[derive(Deserialize)]
 pub(crate) struct StatsQuery {
-    year: Option<i32>,
+    year: Option<i64>,
 }
 
 /// The dates stats are asked for: one calendar year, or all of them.
@@ -110,21 +111,23 @@ impl Period {
         self.from.is_none_or(|from| from <= day) && self.to.is_none_or(|to| day <= to)
     }
 
-    fn of(year: Option<i32>) -> Result<Self, ApiError> {
-        let Some(asked) = year else {
+    fn of(asked: Option<i64>) -> Result<Self, ApiError> {
+        let Some(asked) = asked else {
             return Ok(Self {
-                year,
+                year: None,
                 from: None,
                 to: None,
             });
         };
-        let day = |month, day| Date::from_calendar_date(asked, month, day).ok();
-        match (day(Month::January, 1), day(Month::December, 31)) {
-            (from @ Some(_), to @ Some(_)) if (1..=9999).contains(&asked) => {
-                Ok(Self { year, from, to })
-            }
-            _ => Err(ApiError::Validation("year must be 1 to 9999".into())),
-        }
+        let year = check_year(asked)?;
+        let day = |month, day| {
+            Date::from_calendar_date(year, month, day).map_err(|e| ApiError::Internal(e.into()))
+        };
+        Ok(Self {
+            year: Some(year),
+            from: Some(day(Month::January, 1)?),
+            to: Some(day(Month::December, 31)?),
+        })
     }
 }
 
@@ -136,7 +139,7 @@ struct Counts {
     /// Books finished on each day that has any, oldest first.
     finishes: Vec<(Date, i64)>,
     months: [i64; 12],
-    formats: [FormatCount; 3],
+    formats: [FormatCount; Format::ALL.len()],
 }
 
 async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts, ApiError> {
@@ -167,7 +170,7 @@ async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts,
         finished_without_page_count: 0,
         finishes: Vec::new(),
         months: [0; 12],
-        formats: [Format::Physical, Format::Ebook, Format::Audio].map(|format| FormatCount {
+        formats: Format::ALL.map(|format| FormatCount {
             format,
             books_finished: 0,
         }),
@@ -208,16 +211,34 @@ async fn year_goal(
     finishes: &[(Date, i64)],
     gains: &[Gain],
 ) -> Result<Option<YearGoal>, ApiError> {
-    let Some((unit, target)) = goals::of_year(db, subject.owner, year).await? else {
+    let Some(goal) = goals::of_year(db, subject.owner, year).await? else {
         return Ok(None);
     };
-    let progress = goals::progress(year, unit, target, finishes, gains);
+    let tally = goal.tally(finishes, gains);
     Ok(Some(YearGoal {
-        unit,
-        target,
-        progress: progress.made,
-        reached_on: progress.reached_on.map(Day),
+        unit: goal.unit,
+        target: goal.target,
+        progress: tally.made,
+        reached_on: tally.reached_on.map(Day),
     }))
+}
+
+/// `$kind!` of a query over the Library Items `i` finished in the period
+/// `$2` to `$3` (null: unbounded), with that condition between `$before` and
+/// `$after`.
+macro_rules! finished_items_query {
+    ($kind:ident, $before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
+        sqlx::$kind!(
+            $before
+                + r#" EXISTS (
+                    SELECT 1 FROM readings r
+                    WHERE r.library_item_id = i.id AND r.outcome = 'finished'
+                      AND ($2::date IS NULL OR r.finished_on >= $2)
+                      AND ($3::date IS NULL OR r.finished_on <= $3)) "#
+                + $after,
+            $($arg),*
+        )
+    };
 }
 
 /// Each Tag counts a Library Item once, however often it was read. Spoiler
@@ -227,21 +248,18 @@ async fn top_tags(
     subject: Subject,
     period: Period,
 ) -> Result<Vec<TagCount>, ApiError> {
-    let rows = sqlx::query!(
+    let rows = finished_items_query!(
+        query,
         r#"SELECT t.id, count(*) AS "books!"
            FROM library_items i
            JOIN item_tags it ON it.library_item_id = i.id
            JOIN tags t ON t.id = it.tag_id
            WHERE i.user_id = $1
              AND ($4 OR NOT t.is_spoiler)
-             AND EXISTS (
-                 SELECT 1 FROM readings r
-                 WHERE r.library_item_id = i.id AND r.outcome = 'finished'
-                   AND ($2::date IS NULL OR r.finished_on >= $2)
-                   AND ($3::date IS NULL OR r.finished_on <= $3))
-           GROUP BY t.id
-           ORDER BY count(*) DESC, t.name, t.id
-           LIMIT $5"#,
+             AND"#,
+        "GROUP BY t.id
+         ORDER BY count(*) DESC, t.name, t.id
+         LIMIT $5",
         subject.owner.get(),
         period.from,
         period.to,
@@ -270,15 +288,12 @@ async fn average_rating(
     subject: Subject,
     period: Period,
 ) -> Result<Option<f64>, ApiError> {
-    Ok(sqlx::query_scalar!(
+    Ok(finished_items_query!(
+        query_scalar,
         r#"SELECT round(avg(i.rating), 1)::float8 AS average
            FROM library_items i
-           WHERE i.user_id = $1
-             AND EXISTS (
-                 SELECT 1 FROM readings r
-                 WHERE r.library_item_id = i.id AND r.outcome = 'finished'
-                   AND ($2::date IS NULL OR r.finished_on >= $2)
-                   AND ($3::date IS NULL OR r.finished_on <= $3))"#,
+           WHERE i.user_id = $1 AND"#,
+        "",
         subject.owner.get(),
         period.from,
         period.to,
@@ -287,20 +302,12 @@ async fn average_rating(
     .await?)
 }
 
-/// The years holding a Reading's start or finish, or a Progress entry.
-async fn active_years(db: &PgPool, subject: Subject) -> Result<Vec<i32>, ApiError> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT DISTINCT EXTRACT(YEAR FROM d.day)::int AS "year!"
-           FROM library_items i
-           JOIN readings r ON r.library_item_id = i.id
-           LEFT JOIN progress_entries p ON p.reading_id = r.id
-           CROSS JOIN LATERAL (VALUES (r.started_on), (r.finished_on), (p.logged_on)) AS d (day)
-           WHERE i.user_id = $1 AND d.day IS NOT NULL
-           ORDER BY 1"#,
-        subject.owner.get(),
-    )
-    .fetch_all(db)
-    .await?)
+/// The years holding an activity day, future ones included.
+async fn active_years(db: &PgPool, subject: Subject) -> Result<Vec<i32>, sqlx::Error> {
+    let days = streak::activity_days(db, subject.owner).await?;
+    let mut years: Vec<i32> = days.into_iter().map(Date::year).collect();
+    years.dedup();
+    Ok(years)
 }
 
 async fn stats(
@@ -389,7 +396,7 @@ pub(crate) async fn get_own(
         (status = 422, description = "The year is not 1 to 9999", body = Problem, content_type = "application/problem+json"),
     )
 )]
-pub(crate) async fn get(
+pub(crate) async fn get_of_library(
     user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<LibraryId>,

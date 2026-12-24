@@ -12050,7 +12050,7 @@
       },
       "BadgeKey": {
         "type": "string",
-        "description": "An achievement. Their order here is the one Badges of one day come in.",
+        "description": "Which Badge it is. Their order here is the one Badges of one day come in.",
         "enum": [
           "books_finished_1",
           "books_finished_10",
@@ -13010,7 +13010,7 @@
       },
       "LibraryBadges": {
         "type": "object",
-        "description": "What a Library's owner has achieved by reading, over their whole history.",
+        "description": "The Streak and Badges of a Library's owner, over their whole history.",
         "required": [
           "streak",
           "badges"

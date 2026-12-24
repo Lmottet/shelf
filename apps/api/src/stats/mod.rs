@@ -16,6 +16,15 @@ use crate::{
     libraries,
 };
 
+/// The calendar year asked for, if it is one a goal or stats can have. It is
+/// read wider than `i32` so that a huge one is refused here too.
+fn check_year(year: i64) -> Result<i32, ApiError> {
+    i32::try_from(year)
+        .ok()
+        .filter(|year| (1..=9999).contains(year))
+        .ok_or_else(|| ApiError::Validation("year must be between 1 and 9999".into()))
+}
+
 /// Whose history is asked for, and whether they are the one asking.
 #[derive(Debug, Clone, Copy)]
 struct Subject {
@@ -33,14 +42,8 @@ impl Subject {
 
     /// The owner of a Library `viewer` may read; the usual 404 otherwise.
     async fn of_library(db: &PgPool, viewer: UserId, id: LibraryId) -> Result<Self, ApiError> {
-        let (_, readable) = libraries::read_one(db, viewer, id).await?;
-        let owner = sqlx::query_scalar!(
-            "SELECT user_id FROM libraries WHERE id = $1",
-            readable.id().get(),
-        )
-        .fetch_one(db)
-        .await?;
-        let owner = UserId::from(owner);
+        let (library, _) = libraries::read_one(db, viewer, id).await?;
+        let owner = library.owner_id();
         Ok(Self {
             owner,
             viewer_is_owner: owner == viewer,

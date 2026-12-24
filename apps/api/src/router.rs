@@ -151,7 +151,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(libraries::directory))
         .routes(routes!(items::view))
         .routes(routes!(stats::library::get_own))
-        .routes(routes!(stats::library::get))
+        .routes(routes!(stats::library::get_of_library))
         .routes(routes!(items::add, items::list_own))
         .routes(routes!(items::update, items::remove))
         .routes(routes!(readings::create_reading, readings::list_readings))

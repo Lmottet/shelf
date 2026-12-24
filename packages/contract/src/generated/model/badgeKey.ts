@@ -6,7 +6,7 @@
  */
 
 /**
- * An achievement. Their order here is the one Badges of one day come in.
+ * Which Badge it is. Their order here is the one Badges of one day come in.
  */
 export type BadgeKey = typeof BadgeKey[keyof typeof BadgeKey];
 

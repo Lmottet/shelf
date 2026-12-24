@@ -24,7 +24,7 @@ struct Entry {
 }
 
 /// What one Reading's pages are worked out from.
-struct History {
+struct ReadingEntries {
     id: Uuid,
     /// The Edition's, as it is now.
     length: Length,
@@ -57,10 +57,10 @@ pub(super) async fn gains(db: &PgPool, owner: UserId) -> Result<Vec<Gain>, sqlx:
     .fetch_all(db)
     .await?;
 
-    let mut readings: Vec<History> = Vec::new();
+    let mut readings: Vec<ReadingEntries> = Vec::new();
     for row in rows {
         if readings.last().is_none_or(|r| r.id != row.id) {
-            readings.push(History {
+            readings.push(ReadingEntries {
                 id: row.id,
                 length: Length {
                     page_count: row.page_count,
@@ -84,25 +84,16 @@ pub(super) async fn gains(db: &PgPool, owner: UserId) -> Result<Vec<Gain>, sqlx:
     Ok(gains)
 }
 
-/// How many pages into the book a position is, in exact integer arithmetic,
-/// rounded down and held within the book. `None` while the page count or the
-/// unit's own Length is unknown.
+/// How many pages into the book a position is. `None` while the page count or
+/// the unit's own Length is unknown.
 fn point(unit: ProgressUnit, position: i32, length: Length) -> Option<i64> {
     let pages = i64::from(length.page_count?);
-    let whole = i64::from(unit.of_length(length).filter(|l| *l > 0)?);
-    let position = i64::from(position);
-    let point = match unit {
-        ProgressUnit::Page => position,
-        // The chapter being read is not finished.
-        ProgressUnit::Chapter => (position - 1) * pages / whole,
-        ProgressUnit::RemainingMinutes => (whole - position) * pages / whole,
-    };
-    Some(point.clamp(0, pages))
+    unit.done_out_of(position, unit.of_length(length), pages)
 }
 
 /// Each entry gains what it goes past the furthest point so far, and a finish
 /// gains the rest of the book. Without a page count there is nothing to gain.
-fn daily_gains(reading: &History) -> Vec<Gain> {
+fn daily_gains(reading: &ReadingEntries) -> Vec<Gain> {
     let Some(page_count) = reading.length.page_count.map(i64::from) else {
         return Vec::new();
     };
@@ -211,8 +202,8 @@ mod tests {
         assert_eq!(point(Chapter, 2, no_page_count), None);
     }
 
-    fn reading(length: Length, finished_on: Option<Date>, pages: &[(i32, Date)]) -> History {
-        History {
+    fn reading(length: Length, finished_on: Option<Date>, pages: &[(i32, Date)]) -> ReadingEntries {
+        ReadingEntries {
             id: Uuid::nil(),
             length,
             finished_on,
@@ -227,7 +218,7 @@ mod tests {
         }
     }
 
-    fn gained(reading: &History) -> Vec<(Date, i64)> {
+    fn gained(reading: &ReadingEntries) -> Vec<(Date, i64)> {
         daily_gains(reading)
             .iter()
             .map(|g| (g.on, g.pages))
@@ -256,7 +247,7 @@ mod tests {
             page_count: Some(100),
             ..UNKNOWN
         };
-        let read = History {
+        let read = ReadingEntries {
             entries: vec![Entry {
                 unit: Chapter,
                 position: 2,

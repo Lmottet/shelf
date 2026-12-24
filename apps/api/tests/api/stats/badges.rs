@@ -1,5 +1,6 @@
 //! Badges and the Streak.
 
+use super::*;
 use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -16,38 +17,12 @@ async fn cast(pool: PgPool) -> Users {
 
 /// A Library Item of a new Edition in the Library of `bearer`.
 async fn item(u: &Users, bearer: &str) -> String {
-    item_of(u, bearer, "physical", 300).await
+    book(u, bearer, "physical", PAPER_300).await.0
 }
 
-async fn item_of(u: &Users, bearer: &str, format: &str, page_count: u32) -> String {
-    let body = json!({ "title": "Book", "format": format, "page_count": page_count });
-    let (status, edition) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{edition}");
-    let body = json!({ "edition_id": edition["id"], "ownership": "owned" });
-    let (status, item) = api(
-        &u.app,
-        "POST",
-        "/me/library/items",
-        Some(bearer),
-        Some(body),
-    )
-    .await;
-    assert_eq!(status, 201, "{item}");
-    item["id"].as_str().unwrap().to_string()
-}
-
-async fn reading(u: &Users, bearer: &str, item: &str, body: Value) -> String {
-    let path = format!("/me/library/items/{item}/readings");
-    let (status, reading) = api(&u.app, "POST", &path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{reading}");
-    reading["id"].as_str().unwrap().to_string()
-}
-
-async fn entry(u: &Users, bearer: &str, item: &str, reading: &str, on: &str) {
-    let path = format!("/me/library/items/{item}/readings/{reading}/progress");
-    let body = json!({ "position": 10, "on": on });
-    let (status, entry) = api(&u.app, "POST", &path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{entry}");
+async fn item_of(u: &Users, bearer: &str, format: &str, page_count: i32) -> String {
+    let length = [Some(page_count), None, None];
+    book(u, bearer, format, length).await.0
 }
 
 async fn streak(u: &Users, bearer: &str, path: &str) -> Value {
@@ -69,7 +44,7 @@ async fn entry_start_and_finish_days_all_count(pool: PgPool) {
     let first = reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-07" })).await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(0, 1));
 
-    entry(&u, &u.ann, &book, &first, "2026-03-08").await;
+    log(&u, &u.ann, &book, &first, 10, "2026-03-08").await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(0, 2));
 
     let finished = json!({ "finished_on": "2026-03-09" });
@@ -87,10 +62,10 @@ async fn a_backdated_entry_repairs_the_streak(pool: PgPool) {
     let u = cast(pool).await;
     let book = item(&u, &u.ann).await;
     let id = reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-07" })).await;
-    entry(&u, &u.ann, &book, &id, "2026-03-09").await;
+    log(&u, &u.ann, &book, &id, 10, "2026-03-09").await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
 
-    entry(&u, &u.ann, &book, &id, "2026-03-08").await;
+    log(&u, &u.ann, &book, &id, 10, "2026-03-08").await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(3, 3));
 }
 
@@ -119,8 +94,7 @@ async fn others_see_the_streak_of_a_visible_library(pool: PgPool) {
     let u = cast(pool).await;
     let book = item(&u, &u.ann).await;
     reading(&u, &u.ann, &book, json!({ "finished_on": "2026-03-10" })).await;
-    let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
-    let viewed = format!("/libraries/{}/badges", library["id"].as_str().unwrap());
+    let viewed = library_path(&u, &u.ann, "badges").await;
 
     // The owner reads their own private Library on both routes.
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
@@ -141,9 +115,7 @@ async fn others_see_the_streak_of_a_visible_library(pool: PgPool) {
         assert_eq!(private, missing);
     }
 
-    let body = json!({ "visibility": "visible" });
-    let (status, _) = api(&u.app, "PATCH", "/me/library", Some(&u.ann), Some(body)).await;
-    assert_eq!(status, 200);
+    set_visible(&u, &u.ann).await;
     assert_eq!(streak(&u, &u.bob, &viewed).await, counts(1, 1));
     let (status, seen) = api(&u.app, "GET", &viewed, Some(&u.bob), None).await;
     assert_eq!(status, 200, "{seen}");
@@ -169,17 +141,6 @@ fn goal_badge(year: i32, earned_on: &str) -> Value {
     json!({ "key": "reading_goal_reached", "earned_on": earned_on, "year": year })
 }
 
-async fn finish(u: &Users, bearer: &str, item: &str, on: &str) -> String {
-    reading(u, bearer, item, json!({ "finished_on": on })).await
-}
-
-async fn goal(u: &Users, bearer: &str, year: i32, unit: &str, target: u32) {
-    let path = format!("/me/reading-goals/{year}");
-    let body = json!({ "unit": unit, "target": target });
-    let (status, goal) = api(&u.app, "PUT", &path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 200, "{goal}");
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn finished_books_and_a_week_of_reading_earn_their_badges(pool: PgPool) {
     let u = cast(pool).await;
@@ -191,7 +152,7 @@ async fn finished_books_and_a_week_of_reading_earn_their_badges(pool: PgPool) {
 
     for day in 1..=10 {
         let book = item(&u, &u.ann).await;
-        finish(&u, &u.ann, &book, &format!("2026-01-{day:02}")).await;
+        finished(&u, &u.ann, &book, &format!("2026-01-{day:02}")).await;
     }
     assert_eq!(
         badges(&u, &u.ann).await,
@@ -206,12 +167,12 @@ async fn finished_books_and_a_week_of_reading_earn_their_badges(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn each_year_that_reached_its_goal_has_a_badge(pool: PgPool) {
     let u = cast(pool).await;
-    goal(&u, &u.ann, 2024, "books", 1).await;
-    goal(&u, &u.ann, 2025, "pages", 500).await;
-    goal(&u, &u.ann, 2026, "books", 5).await;
+    set_goal(&u, &u.ann, 2024, "books", 1).await;
+    set_goal(&u, &u.ann, 2025, "pages", 500).await;
+    set_goal(&u, &u.ann, 2026, "books", 5).await;
     for on in ["2024-05-01", "2025-02-01", "2025-04-01", "2026-02-01"] {
         let book = item(&u, &u.ann).await;
-        finish(&u, &u.ann, &book, on).await;
+        finished(&u, &u.ann, &book, on).await;
     }
     assert_eq!(
         badges(&u, &u.ann).await,
@@ -227,15 +188,15 @@ async fn each_year_that_reached_its_goal_has_a_badge(pool: PgPool) {
 async fn every_format_and_a_long_book_earn_badges_until_deleted(pool: PgPool) {
     let u = cast(pool).await;
     let paper = item_of(&u, &u.ann, "physical", 799).await;
-    finish(&u, &u.ann, &paper, "2026-01-01").await;
+    finished(&u, &u.ann, &paper, "2026-01-01").await;
     let ebook = item_of(&u, &u.ann, "ebook", 800).await;
-    finish(&u, &u.ann, &ebook, "2026-01-03").await;
+    finished(&u, &u.ann, &ebook, "2026-01-03").await;
     let first = badge("books_finished_1", "2026-01-01");
     let long = badge("long_book", "2026-01-03");
     assert_eq!(badges(&u, &u.ann).await, json!([first, long]));
 
     let audio = item_of(&u, &u.ann, "audio", 100).await;
-    let heard = finish(&u, &u.ann, &audio, "2026-01-05").await;
+    let heard = finished(&u, &u.ann, &audio, "2026-01-05").await;
     let all = badge("all_formats", "2026-01-05");
     assert_eq!(badges(&u, &u.ann).await, json!([first, long, all]));
 
@@ -250,13 +211,13 @@ async fn a_reread_is_of_the_same_library_item(pool: PgPool) {
     let u = cast(pool).await;
     // Two Editions of one book are two Library Items.
     let paper = item(&u, &u.ann).await;
-    finish(&u, &u.ann, &paper, "2026-01-01").await;
+    finished(&u, &u.ann, &paper, "2026-01-01").await;
     let other = item_of(&u, &u.ann, "physical", 300).await;
-    finish(&u, &u.ann, &other, "2026-01-03").await;
+    finished(&u, &u.ann, &other, "2026-01-03").await;
     let first = badge("books_finished_1", "2026-01-01");
     assert_eq!(badges(&u, &u.ann).await, json!([first]));
 
-    finish(&u, &u.ann, &paper, "2026-02-01").await;
+    finished(&u, &u.ann, &paper, "2026-02-01").await;
     let again = badge("first_reread", "2026-02-01");
     assert_eq!(badges(&u, &u.ann).await, json!([first, again]));
 }
@@ -286,7 +247,7 @@ async fn pages_badges_are_dated_when_the_total_crosses(pool: PgPool) {
     let u = cast(pool).await;
     for on in ["2026-01-01", "2026-01-20"] {
         let book = item_of(&u, &u.ann, "physical", 6000).await;
-        finish(&u, &u.ann, &book, on).await;
+        finished(&u, &u.ann, &book, on).await;
     }
     assert_eq!(
         badges(&u, &u.ann).await,
@@ -301,9 +262,9 @@ async fn pages_badges_are_dated_when_the_total_crosses(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn nothing_dated_after_today_earns_a_badge(pool: PgPool) {
     let u = cast(pool).await;
-    goal(&u, &u.ann, 2026, "books", 1).await;
+    set_goal(&u, &u.ann, 2026, "books", 1).await;
     let book = item_of(&u, &u.ann, "physical", 20_000).await;
-    finish(&u, &u.ann, &book, "2026-03-11").await;
+    finished(&u, &u.ann, &book, "2026-03-11").await;
     // Stats count it in the year it names.
     let path = "/me/library/stats?year=2026";
     let (status, stats) = api(&u.app, "GET", path, Some(&u.ann), None).await;

@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::{
     Subject,
-    goals::{self, GoalUnit},
+    goals::{self, ReadingGoal},
     pages::{self, Gain},
     streak::{self, Streak},
 };
@@ -27,7 +27,7 @@ use crate::{
     state::AppState,
 };
 
-/// An achievement. Their order here is the one Badges of one day come in.
+/// Which Badge it is. Their order here is the one Badges of one day come in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, ToSchema)]
 pub(crate) enum BadgeKey {
     #[serde(rename = "books_finished_1")]
@@ -122,7 +122,7 @@ struct Finish {
 
 /// What Badges are earned from. Nothing in it is dated after today.
 #[derive(Default)]
-struct History {
+struct BadgeHistory {
     /// By finish date, then in the order they were recorded.
     finishes: Vec<Finish>,
     /// Oldest day first.
@@ -131,12 +131,11 @@ struct History {
     days: Vec<Date>,
     /// The day of the first Quote.
     first_quote: Option<Date>,
-    /// (year, unit, target).
-    goals: Vec<(i32, GoalUnit, i32)>,
+    goals: Vec<ReadingGoal>,
 }
 
 /// The Badges `history` earns, oldest first.
-fn earned(history: &History) -> Vec<Badge> {
+fn earned(history: &BadgeHistory) -> Vec<Badge> {
     let finishes = &history.finishes;
     let mut badges = Vec::new();
     let mut add = |key, on: Option<Date>| badges.extend(on.map(|on| Badge::new(key, on)));
@@ -148,12 +147,12 @@ fn earned(history: &History) -> Vec<Badge> {
         add(key, streak::first_reaching(&history.days, length));
     }
 
-    let mut formats = Vec::with_capacity(3);
+    let mut formats = Vec::with_capacity(Format::ALL.len());
     let all_formats = finishes.iter().find(|f| {
         if !formats.contains(&f.format) {
             formats.push(f.format);
         }
-        formats.len() == 3
+        formats.len() == Format::ALL.len()
     });
     add(BadgeKey::AllFormats, all_formats.map(|f| f.on));
     let long = finishes
@@ -170,12 +169,11 @@ fn earned(history: &History) -> Vec<Badge> {
     }
 
     let books: Vec<(Date, i64)> = finishes.iter().map(|f| (f.on, 1)).collect();
-    badges.extend(history.goals.iter().filter_map(|&(year, unit, target)| {
-        let progress = goals::progress(year, unit, target, &books, &history.gains);
-        let badge = Badge::new(BadgeKey::ReadingGoalReached, progress.reached_on?);
+    badges.extend(history.goals.iter().filter_map(|goal| {
+        let reached_on = goal.tally(&books, &history.gains).reached_on?;
         Some(Badge {
-            year: Some(year),
-            ..badge
+            year: Some(goal.year),
+            ..Badge::new(BadgeKey::ReadingGoalReached, reached_on)
         })
     }));
 
@@ -217,7 +215,7 @@ async fn first_quote(db: &PgPool, owner: UserId) -> Result<Option<Date>, sqlx::E
     Ok(at.map(|at| clock::in_paris(at).date()))
 }
 
-/// What a Library's owner has achieved by reading, over their whole history.
+/// The Streak and Badges of a Library's owner, over their whole history.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct LibraryBadges {
     streak: Streak,
@@ -231,10 +229,12 @@ async fn badges_of(state: &AppState, subject: Subject) -> Result<Json<LibraryBad
     let (db, owner) = (&state.db, subject.owner);
     let mut gains = pages::gains(db, owner).await?;
     gains.retain(|gain| gain.on <= today);
-    let history = History {
+    let mut days = streak::activity_days(db, owner).await?;
+    days.retain(|day| *day <= today);
+    let history = BadgeHistory {
         finishes: finishes(db, owner, today).await?,
         gains,
-        days: streak::activity_days(db, owner, today).await?,
+        days,
         first_quote: first_quote(db, owner).await?.filter(|day| *day <= today),
         goals: goals::all(db, owner).await?,
     };
@@ -292,6 +292,7 @@ pub(crate) async fn get_of_library(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stats::goals::GoalUnit;
     use BadgeKey::*;
     use time::macros::date;
 
@@ -315,7 +316,11 @@ mod tests {
         finish(n, Format::Physical, None)
     }
 
-    fn keys(history: &History) -> Vec<(BadgeKey, Date)> {
+    fn goal(year: i32, unit: GoalUnit, target: i32) -> ReadingGoal {
+        ReadingGoal { year, unit, target }
+    }
+
+    fn keys(history: &BadgeHistory) -> Vec<(BadgeKey, Date)> {
         earned(history)
             .iter()
             .map(|b| (b.key, b.earned_on.0))
@@ -324,14 +329,14 @@ mod tests {
 
     #[test]
     fn no_history_earns_nothing() {
-        assert_eq!(keys(&History::default()), []);
+        assert_eq!(keys(&BadgeHistory::default()), []);
     }
 
     #[test]
     fn the_nth_finish_earns_the_books_badges() {
-        let history = History {
+        let history = BadgeHistory {
             finishes: (0..500).map(paper).collect(),
-            ..History::default()
+            ..BadgeHistory::default()
         };
         assert_eq!(
             keys(&history),
@@ -350,9 +355,9 @@ mod tests {
     #[test]
     fn a_streak_badge_is_dated_in_the_first_run_long_enough() {
         // Six days, a break, then a year and more without one.
-        let history = History {
+        let history = BadgeHistory {
             days: (0..6).chain(10..400).map(day).collect(),
-            ..History::default()
+            ..BadgeHistory::default()
         };
         assert_eq!(
             keys(&history),
@@ -367,14 +372,14 @@ mod tests {
 
     #[test]
     fn the_third_format_completes_the_set() {
-        let history = History {
+        let history = BadgeHistory {
             finishes: vec![
                 finish(0, Format::Ebook, None),
                 finish(1, Format::Ebook, None),
                 finish(2, Format::Audio, None),
                 finish(3, Format::Physical, None),
             ],
-            ..History::default()
+            ..BadgeHistory::default()
         };
         assert_eq!(
             keys(&history),
@@ -384,13 +389,13 @@ mod tests {
 
     #[test]
     fn a_long_book_has_800_pages_or_more() {
-        let history = History {
+        let history = BadgeHistory {
             finishes: vec![
                 finish(0, Format::Physical, Some(799)),
                 finish(1, Format::Physical, Some(800)),
                 finish(2, Format::Physical, Some(900)),
             ],
-            ..History::default()
+            ..BadgeHistory::default()
         };
         assert_eq!(
             keys(&history),
@@ -402,9 +407,9 @@ mod tests {
     fn the_second_finish_of_one_item_is_the_first_reread() {
         let again = |n, item| Finish { item, ..paper(n) };
         let (one, two) = (Uuid::from_u128(1), Uuid::from_u128(2));
-        let history = History {
+        let history = BadgeHistory {
             finishes: vec![again(0, one), again(1, two), again(2, two), again(3, one)],
-            ..History::default()
+            ..BadgeHistory::default()
         };
         assert_eq!(
             keys(&history),
@@ -415,27 +420,27 @@ mod tests {
     #[test]
     fn pages_badges_are_dated_when_the_running_total_gets_there() {
         let gain = |n, pages| Gain { on: day(n), pages };
-        let history = History {
+        let history = BadgeHistory {
             gains: vec![gain(0, 9_999), gain(1, 1), gain(2, 39_999), gain(3, 1)],
-            ..History::default()
+            ..BadgeHistory::default()
         };
         assert_eq!(keys(&history), [(Pages10000, day(1)), (Pages50000, day(3))]);
     }
 
     #[test]
     fn each_goal_reached_is_a_badge_of_its_year() {
-        let history = History {
+        let history = BadgeHistory {
             finishes: vec![paper(-10), paper(1)],
             gains: vec![Gain {
                 on: day(1),
                 pages: 300,
             }],
             goals: vec![
-                (2025, GoalUnit::Books, 1),
-                (2026, GoalUnit::Pages, 300),
-                (2027, GoalUnit::Books, 1),
+                goal(2025, GoalUnit::Books, 1),
+                goal(2026, GoalUnit::Pages, 300),
+                goal(2027, GoalUnit::Books, 1),
             ],
-            ..History::default()
+            ..BadgeHistory::default()
         };
         let goals: Vec<_> = earned(&history)
             .iter()
@@ -447,12 +452,12 @@ mod tests {
 
     #[test]
     fn badges_of_one_day_come_in_list_order() {
-        let history = History {
+        let history = BadgeHistory {
             finishes: vec![finish(1, Format::Physical, Some(800))],
             first_quote: Some(day(1)),
-            goals: vec![(2026, GoalUnit::Books, 1)],
+            goals: vec![goal(2026, GoalUnit::Books, 1)],
             days: (-5..2).map(day).collect(),
-            ..History::default()
+            ..BadgeHistory::default()
         };
         assert_eq!(
             keys(&history),

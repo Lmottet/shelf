@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT round(avg(i.rating), 1)::float8 AS average\n           FROM library_items i\n           WHERE i.user_id = $1 AND EXISTS (\n                    SELECT 1 FROM readings r\n                    WHERE r.library_item_id = i.id AND r.outcome = 'finished'\n                      AND ($2::date IS NULL OR r.finished_on >= $2)\n                      AND ($3::date IS NULL OR r.finished_on <= $3)) ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "average",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6ba236348b237fc0f628c787fac4be78637f4fead1f767da8226354f0024e8dc"
+}

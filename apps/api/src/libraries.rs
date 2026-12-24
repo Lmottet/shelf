@@ -56,6 +56,12 @@ pub(crate) struct UpdateLibrary {
     visibility: Visibility,
 }
 
+impl Library {
+    pub(crate) fn owner_id(&self) -> UserId {
+        UserId::from(self.owner.id)
+    }
+}
+
 /// Which Libraries a read is after. Whatever the scope, the result only holds
 /// Libraries the viewer may see.
 pub(crate) enum Scope {

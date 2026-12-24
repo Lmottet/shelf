@@ -42,6 +42,11 @@ pub(crate) enum Format {
     Audio,
 }
 
+impl Format {
+    /// Every Format, in the order they are listed in.
+    pub(crate) const ALL: [Self; 3] = [Self::Physical, Self::Ebook, Self::Audio];
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]

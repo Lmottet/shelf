@@ -56,6 +56,21 @@ impl ProgressUnit {
         }
     }
 
+    /// How far done a position is, out of `scale`, in exact integer arithmetic,
+    /// rounded down and held within 0 to `scale`. `length` is this unit's own
+    /// ([`Self::of_length`]); `None` while it is unknown.
+    pub(crate) fn done_out_of(self, position: i32, length: Option<i32>, scale: i64) -> Option<i64> {
+        let length = i64::from(length.filter(|l| *l > 0)?);
+        let position = i64::from(position);
+        let done = match self {
+            Self::Page => position,
+            // The chapter being read is not finished.
+            Self::Chapter => position - 1,
+            Self::RemainingMinutes => length - position,
+        };
+        Some((done * scale / length).clamp(0, scale))
+    }
+
     /// The part of `length` this unit is counted against.
     pub(crate) fn of_length(self, length: Length) -> Option<i32> {
         match self {
@@ -69,15 +84,7 @@ impl ProgressUnit {
 /// How far into `length` a position is, rounded down and held within 0 to 100:
 /// a Length corrected below an entry would leave that range.
 fn percent(unit: ProgressUnit, position: i32, length: Option<i32>) -> Option<i32> {
-    let length = i64::from(length.filter(|l| *l > 0)?);
-    let position = i64::from(position);
-    let done = match unit {
-        ProgressUnit::Page => position,
-        // The chapter being read is not finished.
-        ProgressUnit::Chapter => position - 1,
-        ProgressUnit::RemainingMinutes => length - position,
-    };
-    i32::try_from((done * 100 / length).clamp(0, 100)).ok()
+    i32::try_from(unit.done_out_of(position, length, 100)?).ok()
 }
 
 /// The current position of a Reading.
