@@ -5,6 +5,7 @@
 pub(crate) mod badges;
 pub(crate) mod goals;
 pub(crate) mod library;
+mod pages;
 mod streak;
 
 use sqlx::PgPool;

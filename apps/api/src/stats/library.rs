@@ -8,7 +8,11 @@ use time::{Date, Month};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{Subject, goals::GoalUnit};
+use super::{
+    Subject,
+    goals::{self, GoalUnit},
+    pages::{self, Gain},
+};
 use crate::{
     auth::AuthUser,
     day::Day,
@@ -30,6 +34,9 @@ pub(crate) struct LibraryStats {
     year: Option<i32>,
     /// Finished Readings, re-reads and Wishlist items included.
     books_finished: i64,
+    /// Pages gained: what each Progress entry goes past the furthest point of
+    /// its Reading, and the rest of the book on the day it is finished, against
+    /// the Edition's current page count.
     pages_read: i64,
     /// Abandoned Readings, never counted as finished.
     abandoned: i64,
@@ -75,7 +82,6 @@ pub(crate) struct TagCount {
 
 /// A year's Reading goal and how far the year got.
 #[derive(Serialize, ToSchema)]
-#[allow(dead_code, reason = "built once the stats report the goal")]
 pub(crate) struct YearGoal {
     unit: GoalUnit,
     target: i32,
@@ -100,6 +106,10 @@ struct Period {
 }
 
 impl Period {
+    fn holds(&self, day: Date) -> bool {
+        self.from.is_none_or(|from| from <= day) && self.to.is_none_or(|to| day <= to)
+    }
+
     fn of(year: Option<i32>) -> Result<Self, ApiError> {
         let Some(asked) = year else {
             return Ok(Self {
@@ -122,13 +132,17 @@ impl Period {
 struct Counts {
     books_finished: i64,
     abandoned: i64,
+    finished_without_page_count: i64,
+    /// Books finished on each day that has any, oldest first.
+    finishes: Vec<(Date, i64)>,
     months: [i64; 12],
     formats: [FormatCount; 3],
 }
 
 async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts, ApiError> {
     let rows = sqlx::query!(
-        r#"SELECT EXTRACT(MONTH FROM r.finished_on)::int AS "month!",
+        r#"SELECT r.finished_on AS "finished_on!",
+                  e.page_count IS NULL AS "without_page_count!",
                   e.format AS "format: Format",
                   r.outcome AS "outcome!: Outcome",
                   count(*) AS "readings!"
@@ -139,7 +153,8 @@ async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts,
              AND r.finished_on IS NOT NULL
              AND ($2::date IS NULL OR r.finished_on >= $2)
              AND ($3::date IS NULL OR r.finished_on <= $3)
-           GROUP BY 1, 2, 3"#,
+           GROUP BY 1, 2, 3, 4
+           ORDER BY 1"#,
         subject.owner.get(),
         period.from,
         period.to,
@@ -149,6 +164,8 @@ async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts,
     let mut counts = Counts {
         books_finished: 0,
         abandoned: 0,
+        finished_without_page_count: 0,
+        finishes: Vec::new(),
         months: [0; 12],
         formats: [Format::Physical, Format::Ebook, Format::Audio].map(|format| FormatCount {
             format,
@@ -161,11 +178,11 @@ async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts,
             continue;
         }
         counts.books_finished += row.readings;
-        // EXTRACT(MONTH) is 1 to 12.
-        if let Some(month) = usize::try_from(row.month - 1)
-            .ok()
-            .and_then(|i| counts.months.get_mut(i))
-        {
+        if row.without_page_count {
+            counts.finished_without_page_count += row.readings;
+        }
+        counts.finishes.push((row.finished_on, row.readings));
+        if let Some(month) = counts.months.get_mut(month_index(row.finished_on)) {
             *month += row.readings;
         }
         for format in &mut counts.formats {
@@ -175,6 +192,35 @@ async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts,
         }
     }
     Ok(counts)
+}
+
+/// Where `day` falls among the 12 monthly rows.
+fn month_index(day: Date) -> usize {
+    usize::from(u8::from(day.month()) - 1)
+}
+
+/// The year's goal, if it has one, with how far the books finished or the
+/// pages read that year got.
+async fn year_goal(
+    db: &PgPool,
+    subject: Subject,
+    year: i32,
+    finishes: &[(Date, i64)],
+    gains: &[Gain],
+) -> Result<Option<YearGoal>, ApiError> {
+    let Some((unit, target)) = goals::of_year(db, subject.owner, year).await? else {
+        return Ok(None);
+    };
+    let daily: Vec<(Date, i64)> = match unit {
+        GoalUnit::Books => finishes.to_vec(),
+        GoalUnit::Pages => gains.iter().map(|g| (g.on, g.pages)).collect(),
+    };
+    Ok(Some(YearGoal {
+        unit,
+        target,
+        progress: daily.iter().map(|(_, amount)| amount).sum(),
+        reached_on: pages::day_reaching(daily, target.into()).map(Day),
+    }))
 }
 
 /// Each Tag counts a Library Item once, however often it was read. Spoiler
@@ -266,24 +312,37 @@ async fn stats(
     period: Period,
 ) -> Result<Json<LibraryStats>, ApiError> {
     let counts = counts(db, subject, period).await?;
+    let mut gains = pages::gains(db, subject.owner).await?;
+    gains.retain(|gain| period.holds(gain.on));
+    let mut monthly_pages = [0; 12];
+    for gain in &gains {
+        if let Some(month) = monthly_pages.get_mut(month_index(gain.on)) {
+            *month += gain.pages;
+        }
+    }
     let months = period.year.map(|_| {
         (1..=12)
             .zip(counts.months)
-            .map(|(month, books_finished)| MonthStats {
+            .zip(monthly_pages)
+            .map(|((month, books_finished), pages_read)| MonthStats {
                 month,
                 books_finished,
-                pages_read: 0,
+                pages_read,
             })
             .collect()
     });
+    let goal = match period.year {
+        Some(year) => year_goal(db, subject, year, &counts.finishes, &gains).await?,
+        None => None,
+    };
     Ok(Json(LibraryStats {
         year: period.year,
         books_finished: counts.books_finished,
-        pages_read: 0,
+        pages_read: gains.iter().map(|gain| gain.pages).sum(),
         abandoned: counts.abandoned,
-        finished_without_page_count: 0,
+        finished_without_page_count: counts.finished_without_page_count,
         months,
-        goal: None,
+        goal,
         formats: counts.formats.into(),
         top_tags: top_tags(db, subject, period).await?,
         average_rating: average_rating(db, subject, period).await?,

@@ -13097,7 +13097,8 @@
           },
           "pages_read": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Pages gained: what each Progress entry goes past the furthest point of\nits Reading, and the rest of the book on the day it is finished, against\nthe Edition's current page count."
           },
           "top_tags": {
             "type": "array",

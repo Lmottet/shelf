@@ -63,7 +63,7 @@ async fn setting_and_removing_need_a_signed_in_user(pool: PgPool) {
     assert_eq!(status, 401, "{body}");
 }
 
-/// Every stored goal, by owner's email then year. No route reads goals back yet.
+/// Every stored goal, by owner's email then year. Only a year's stats show one.
 async fn stored(pool: &PgPool) -> Vec<(String, i32, String, i32)> {
     sqlx::query_as(
         "SELECT u.email::text, g.year, g.unit, g.target

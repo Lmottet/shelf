@@ -38,6 +38,11 @@ export interface LibraryStats {
      * @nullable
      */
   months?: MonthStats[] | null;
+  /**
+     * Pages gained: what each Progress entry goes past the furthest point of
+     * its Reading, and the rest of the book on the day it is finished, against
+     * the Edition's current page count.
+     */
   pages_read: number;
   /**
      * The ten Tags most found on the books finished, most first. Spoiler

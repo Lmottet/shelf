@@ -57,7 +57,7 @@ impl ProgressUnit {
     }
 
     /// The part of `length` this unit is counted against.
-    fn of_length(self, length: Length) -> Option<i32> {
+    pub(crate) fn of_length(self, length: Length) -> Option<i32> {
         match self {
             Self::Page => length.page_count,
             Self::Chapter => length.chapter_count,

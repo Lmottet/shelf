@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT unit AS \"unit: GoalUnit\", target\n           FROM reading_goals\n           WHERE user_id = $1 AND year = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "unit: GoalUnit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reading_goals",
+            "name": "unit"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "target",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "reading_goals",
+            "name": "target"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ac28351f62d490b6d9e1aee273600a563c97e727561a8ec415fe257d556b9bcc"
+}

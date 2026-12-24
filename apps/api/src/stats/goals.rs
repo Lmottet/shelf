@@ -9,8 +9,10 @@ use crate::{
     auth::AuthUser,
     error::{ApiError, Problem},
     extract::{Json, Path},
+    ids::UserId,
     state::AppState,
 };
+use sqlx::PgPool;
 
 /// What a Reading goal counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -53,6 +55,24 @@ fn check_target(unit: GoalUnit, target: i32) -> Result<(), ApiError> {
     Err(ApiError::Validation(format!(
         "target must be between 1 and {max} {counted}"
     )))
+}
+
+/// The unit and target of `owner`'s goal for `year`, if they set one.
+pub(super) async fn of_year(
+    db: &PgPool,
+    owner: UserId,
+    year: i32,
+) -> Result<Option<(GoalUnit, i32)>, sqlx::Error> {
+    let goal = sqlx::query!(
+        r#"SELECT unit AS "unit: GoalUnit", target
+           FROM reading_goals
+           WHERE user_id = $1 AND year = $2"#,
+        owner.get(),
+        year,
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(goal.map(|g| (g.unit, g.target)))
 }
 
 /// A Reading goal for one calendar year.
