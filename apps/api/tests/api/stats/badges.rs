@@ -111,7 +111,7 @@ async fn today_is_the_paris_date(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_visible_librarys_streak_is_seen_by_others(pool: PgPool) {
+async fn others_see_the_streak_of_a_visible_library(pool: PgPool) {
     let u = cast(pool).await;
     let book = item(&u, &u.ann).await;
     reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-10" })).await;
