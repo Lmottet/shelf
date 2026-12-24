@@ -1,6 +1,5 @@
 //! The Google Books fallback and confirming its candidate. Fixtures are
-//! hand-written from the documented volumes shape (no API key was available);
-//! see `fixtures/google_books/README.md`.
+//! captured; see `fixtures/google_books/README.md`.
 
 use super::*;
 
@@ -20,9 +19,9 @@ async fn a_google_hit_is_shown_as_a_candidate_and_not_saved(pool: PgPool) {
     let c = &body["candidate"];
     assert_eq!(c["source"], "google");
     assert_eq!(c["isbn13"], FOX);
-    assert_eq!(c["title"], "Fantastic Mr Fox");
+    assert_eq!(c["title"], "Fantastic Mr. Fox");
     assert_eq!(c["authors"], json!(["Roald Dahl"]));
-    assert_eq!(c["publication_year"], 2007);
+    assert_eq!(c["publication_year"], 1988);
     assert_eq!(c["language"], "eng");
     assert_eq!(c["format"], "physical");
     assert_eq!(c.get("page_count"), None, "{c}");
@@ -30,7 +29,7 @@ async fn a_google_hit_is_shown_as_a_candidate_and_not_saved(pool: PgPool) {
         c["cover_url"]
             .as_str()
             .unwrap()
-            .starts_with("https://books.google.com/books/content?id=HAND_WRITTEN_VOLUME_ID"),
+            .starts_with("https://books.google.com/books/content?id=DlQbmJc5WlQC"),
         "{c}"
     );
     assert_eq!(
@@ -172,8 +171,8 @@ async fn confirming_saves_the_cached_candidate_as_a_shared_google_edition(pool: 
     assert_eq!(status, 200, "{ed}");
     assert_eq!(ed["source"], "google");
     assert_eq!(ed["isbn13"], FOX);
-    assert_eq!(ed["title"], "Fantastic Mr Fox");
-    assert_eq!(ed["page_count"], 96);
+    assert_eq!(ed["title"], "Fantastic Mr. Fox");
+    assert_eq!(ed["page_count"], 100);
     assert_eq!(ed["is_manual"], false);
     assert!(ed["fetched_at"].is_string());
     assert!(
