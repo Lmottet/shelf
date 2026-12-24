@@ -400,8 +400,7 @@ async fn pages_gained_past_the_furthest_point_count_on_the_day_logged(pool: PgPo
     assert_eq!(stats(&u, &u.ann, OWN).await["pages_read"], 300);
 }
 
-/// An entry of an ebook or audiobook, and the finish, convert through the
-/// unit's own Length.
+/// An entry of an ebook or audiobook converts through its unit's own Length.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn chapters_and_remaining_minutes_convert_into_pages(pool: PgPool) {
     let u = users(pool).await;

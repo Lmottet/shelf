@@ -251,6 +251,23 @@ mod tests {
     }
 
     #[test]
+    fn a_finish_without_a_convertible_entry_gains_the_whole_book() {
+        let pages_only = Length {
+            page_count: Some(100),
+            ..UNKNOWN
+        };
+        let read = History {
+            entries: vec![Entry {
+                unit: Chapter,
+                position: 2,
+                on: FIRST,
+            }],
+            ..reading(pages_only, Some(SECOND), &[])
+        };
+        assert_eq!(gained(&read), [(SECOND, 100)]);
+    }
+
+    #[test]
     fn a_target_is_reached_on_the_first_day_the_total_gets_there() {
         let daily = [(FIRST, 5), (SECOND, 5)];
         assert_eq!(day_reaching(daily, 5), Some(FIRST));
