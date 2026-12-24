@@ -66,7 +66,7 @@ pub(crate) async fn problem_json(req: Request, next: Next) -> Response {
 }
 
 /// One log line per request: method, matched route, status, latency.
-/// No PII. `/healthz` is excluded.
+/// No PII. The health probes are excluded: monitors call them all day.
 pub(crate) async fn log_requests(req: Request, next: Next) -> Response {
     let method = req.method().clone();
     let route = req
@@ -75,7 +75,7 @@ pub(crate) async fn log_requests(req: Request, next: Next) -> Response {
         .map_or_else(|| "unmatched".to_string(), |p| p.as_str().to_string());
     let start = Instant::now();
     let res = next.run(req).await;
-    if route != "/healthz" {
+    if !matches!(route.as_str(), "/healthz" | "/healthz/bot") {
         tracing::info!(
             %method,
             route,

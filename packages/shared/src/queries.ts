@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Me } from '@shelf/contract/model';
+import type { Guild, GuildChannel, Me } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -26,4 +26,34 @@ export function meQueryOptions(fetchMe: (signal: AbortSignal) => Promise<Me>) {
     queryKey: meKeys.detail(),
     queryFn: ({ signal }: QueryFunctionContext<MeDetailKey>) => fetchMe(signal),
   } satisfies QueryObserverOptions<Me, ApiError, Me, Me, MeDetailKey>;
+}
+
+type GuildListKey = DataTag<readonly ['guilds', 'list'], Guild[], ApiError>;
+
+/** Cache keys for Discord Guilds (Admins). */
+export const guildKeys = {
+  /** Prefix of every query about Guilds. */
+  all: ['guilds'] as const,
+  /** Every Guild (`GET /discord/guilds`). After changing one, update or invalidate this only: channels are asked of Discord. */
+  list: () => [...guildKeys.all, 'list'] as const as GuildListKey,
+  /** The channels of one Guild the bot can post in (`GET /discord/guilds/{id}/channels`). */
+  channels: (guildId: string) => [...guildKeys.all, 'channels', guildId] as const as GuildChannelsKey,
+};
+
+type GuildChannelsKey = DataTag<readonly ['guilds', 'channels', string], GuildChannel[], ApiError>;
+
+/** Query options for one Guild's channels. `fetchChannels` is the app's configured call, as for {@link meQueryOptions}. */
+export function guildChannelsQueryOptions(guildId: string, fetchChannels: (signal: AbortSignal) => Promise<GuildChannel[]>) {
+  return {
+    queryKey: guildKeys.channels(guildId),
+    queryFn: ({ signal }: QueryFunctionContext<GuildChannelsKey>) => fetchChannels(signal),
+  } satisfies QueryObserverOptions<GuildChannel[], ApiError, GuildChannel[], GuildChannel[], GuildChannelsKey>;
+}
+
+/** Query options for the Guild list. `fetchGuilds` is the app's configured call, as for {@link meQueryOptions}. */
+export function guildsQueryOptions(fetchGuilds: (signal: AbortSignal) => Promise<Guild[]>) {
+  return {
+    queryKey: guildKeys.list(),
+    queryFn: ({ signal }: QueryFunctionContext<GuildListKey>) => fetchGuilds(signal),
+  } satisfies QueryObserverOptions<Guild[], ApiError, Guild[], Guild[], GuildListKey>;
 }

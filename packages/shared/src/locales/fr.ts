@@ -9,6 +9,7 @@ export const fr = {
     wishlist: 'Liste d’envies',
     reading: 'Lecture',
     tag: 'Tag',
+    guild: 'Guilde',
     readingStatus: {
       not_started: 'Pas commencé',
       reading: 'En cours',
@@ -41,6 +42,8 @@ export const fr = {
     progress_out_of_bounds: 'Cette position est hors des limites du livre.',
     entry_date_out_of_range: 'Cette date est hors de la période de la lecture ou postérieure à aujourd’hui.',
     author_listed: 'Une Édition mentionne encore cet auteur.',
+    guild_joined: 'Le bot est encore dans cette Guilde.',
+    bot_disconnected: 'Le bot Discord est déconnecté.',
     user_has_blog_posts: 'Cet utilisateur a écrit des billets de blog : supprimez-les d’abord.',
     slug_frozen: 'L’adresse d’un billet de blog déjà publié ne change plus.',
     post_body_blank: 'Un billet de blog publié doit avoir un texte.',

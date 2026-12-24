@@ -44,6 +44,10 @@ SET name = 'redacted',
     note = NULL
 WHERE suggested_by NOT IN (SELECT id FROM keep);
 
+-- A friend group's Discord server name can name people, and belongs to no User.
+UPDATE guilds
+SET name = 'redacted';
+
 -- A draft is someone's unpublished words. The slug is made from the title.
 UPDATE blog_posts
 SET title        = 'redacted',
@@ -81,6 +85,9 @@ BEGIN
     SELECT count(*) INTO n FROM tag_suggestions
     WHERE (name <> 'redacted' OR note IS NOT NULL) AND suggested_by NOT IN (SELECT id FROM keep);
     IF n > 0 THEN RAISE EXCEPTION '% Tag Suggestions of non-kept Users keep their words', n; END IF;
+
+    SELECT count(*) INTO n FROM guilds WHERE name <> 'redacted';
+    IF n > 0 THEN RAISE EXCEPTION '% Guilds keep their name', n; END IF;
 
     SELECT count(*) INTO n FROM blog_posts
     WHERE (title <> 'redacted' OR slug NOT LIKE 'redacted-%' OR excerpt IS NOT NULL

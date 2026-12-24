@@ -20,6 +20,7 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("quotes", "comment"),
     ("tag_suggestions", "name"),
     ("tag_suggestions", "note"),
+    ("guilds", "name"),
     ("blog_posts", "title"),
     ("blog_posts", "slug"),
     ("blog_posts", "excerpt"),
@@ -158,6 +159,8 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
                  '00000000-0000-7000-8000-000000000002', 'REAL tag', 'REAL why', now()),
                 ('00000000-0000-7000-8000-000000000007',
                  '00000000-0000-7000-8000-000000000001', 'Kept tag', 'Kept why', now());
+         INSERT INTO guilds (id, discord_id, name, created_at, updated_at)
+         VALUES ('00000000-0000-7000-8000-000000000008', 1, 'REAL friends', now(), now());
          INSERT INTO blog_posts
            (id, author_id, status, title, slug, excerpt, list_excerpt, body, language,
             edited_at, created_at)

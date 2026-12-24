@@ -47,6 +47,10 @@ pub enum ProblemCode {
     AlreadyDecided,
     /// An Edition still lists the Author.
     AuthorListed,
+    /// The bot is still in the Guild.
+    GuildJoined,
+    /// The Discord bot has been disconnected for several minutes.
+    BotDisconnected,
     /// The User wrote Blog Posts, which keep their byline.
     UserHasBlogPosts,
     /// A finished or abandoned Reading takes no new Progress entry.
@@ -118,6 +122,10 @@ pub enum ApiError {
     ReadingClosed,
     #[error("an Edition still lists the Author")]
     AuthorListed,
+    #[error("the bot is still in the Guild")]
+    GuildJoined,
+    #[error("the Discord bot is disconnected")]
+    BotDisconnected,
     #[error("the User wrote Blog Posts")]
     UserHasBlogPosts,
     /// A 422 that clients tell apart from a field that does not fit. The
@@ -255,6 +263,11 @@ fn conflict(code: ProblemCode, detail: &str) -> Response {
     problem_response(StatusCode::CONFLICT, code, "Conflict", detail)
 }
 
+fn unavailable(code: ProblemCode, detail: &str) -> Response {
+    let status = StatusCode::SERVICE_UNAVAILABLE;
+    problem_response(status, code, "Service Unavailable", detail)
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match &self {
@@ -295,16 +308,23 @@ impl IntoResponse for ApiError {
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",
             ),
+            ApiError::GuildJoined => {
+                conflict(ProblemCode::GuildJoined, "The bot is still in this Guild.")
+            }
+            // Not logged: a monitor asks every few minutes, and the gateway
+            // already logs why the connection dropped.
+            ApiError::BotDisconnected => unavailable(
+                ProblemCode::BotDisconnected,
+                "The Discord bot is disconnected.",
+            ),
             ApiError::UserHasBlogPosts => {
                 conflict(ProblemCode::UserHasBlogPosts, "This User wrote Blog Posts.")
             }
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
             }
-            ApiError::StorageUnavailable => problem_response(
-                StatusCode::SERVICE_UNAVAILABLE,
+            ApiError::StorageUnavailable => unavailable(
                 ProblemCode::ImageStorageUnavailable,
-                "Service Unavailable",
                 "Image storage is not configured.",
             ),
             ApiError::StorageFailed(_) => {
@@ -324,10 +344,8 @@ impl IntoResponse for ApiError {
             }
             ApiError::Unavailable => {
                 tracing::error!(error = %self, "database pool exhausted or unreachable");
-                let mut res = problem_response(
-                    StatusCode::SERVICE_UNAVAILABLE,
+                let mut res = unavailable(
                     ProblemCode::Unavailable,
-                    "Service Unavailable",
                     "The service is temporarily unavailable.",
                 );
                 res.headers_mut().insert(

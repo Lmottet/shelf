@@ -1,0 +1,242 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import {
+  getDeleteGuildUrl,
+  getListGuildChannelsUrl,
+  getListGuildsUrl,
+  getUpdateGuildUrl,
+  type Guild,
+  type GuildChannel,
+  type UpdateGuild,
+} from '@shelf/contract';
+
+import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { renderApp } from '@/test/render-app';
+import { server } from '@/test/server';
+
+function aGuild(overrides: Partial<Guild> = {}): Guild {
+  return {
+    id: '01936f7e-0000-7000-8000-000000000101',
+    discord_id: '100000000000000001',
+    name: 'Book Club',
+    commands_enabled: true,
+    reactions_enabled: false,
+    birthdays_enabled: false,
+    songs_enabled: false,
+    post_channel_id: null,
+    left_at: null,
+    ...overrides,
+  };
+}
+
+function guildsHandler(guilds: Guild[]) {
+  return http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json(guilds));
+}
+
+const admin = () => meHandler(aMe({ role: 'admin' }));
+
+const channels: GuildChannel[] = [
+  { discord_id: '11', name: 'general' },
+  { discord_id: '12', name: 'music' },
+];
+
+function channelsHandler(guild: Guild) {
+  return http.get(apiUrl(getListGuildChannelsUrl(guild.id)), () => HttpResponse.json(channels));
+}
+
+/** Saves like the API, and records each body it was sent. */
+function updateHandler(guild: Guild, sent: UpdateGuild[]) {
+  let saved = guild;
+  return http.patch(apiUrl(getUpdateGuildUrl(guild.id)), async ({ request }) => {
+    const change = (await request.json()) as UpdateGuild;
+    sent.push(change);
+    saved = { ...saved, ...(change as Partial<Guild>) };
+    return HttpResponse.json(saved);
+  });
+}
+
+async function card(name: string) {
+  const heading = await screen.findByRole('heading', { name });
+  return within(heading.closest('li') as HTMLElement);
+}
+
+describe('the Discord section of the Admin area', () => {
+  it('is reached from the Admin page and lists the Guilds as the API orders them', async () => {
+    server.use(admin(), guildsHandler([aGuild(), aGuild({ id: 'left', name: 'Atlas', left_at: '2026-12-01T10:00:00Z' })]), channelsHandler(aGuild()));
+    const { router, user } = renderApp('/admin', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('link', { name: 'Discord' }));
+
+    expect(await screen.findByRole('heading', { name: 'Discord' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/discord');
+    const sections = screen.getByRole('navigation', { name: 'Discord sections' });
+    expect(within(sections).getByRole('link', { name: 'Guilds' })).toHaveAttribute('aria-current', 'page');
+
+    const list = await screen.findByRole('list', { name: 'Guilds' });
+    const [present, left] = within(list).getAllByRole('listitem') as [HTMLElement, HTMLElement];
+    expect(within(present).getByRole('heading', { name: 'Book Club' })).toBeInTheDocument();
+    expect(within(present).queryByText('Left')).not.toBeInTheDocument();
+    expect(within(left).getByRole('heading', { name: 'Atlas' })).toBeInTheDocument();
+    expect(within(left).getByText('Left')).toBeInTheDocument();
+  });
+
+  it('says so in French when the bot is in no Guild', async () => {
+    server.use(admin(), guildsHandler([]));
+    renderApp('/admin/discord');
+
+    expect(await screen.findByText('Le bot n’est encore dans aucune Guilde.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Guildes' })).toBeInTheDocument();
+  });
+
+  it('shows why the Guilds could not be read', async () => {
+    const refusal = aProblem(403, 'forbidden');
+    const refused = http.get(apiUrl(getListGuildsUrl()), () => problemResponse(refusal));
+    server.use(admin(), refused);
+    renderApp('/admin/discord', { languages: ['en'] });
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('sends other Users home', async () => {
+    server.use(meHandler(aMe({ role: 'member' })));
+    const { router } = renderApp('/admin/discord', { languages: ['en'] });
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('the settings on a Guild card', () => {
+  it('saves each switch on its own, at once', async () => {
+    const sent: UpdateGuild[] = [];
+    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()), updateHandler(aGuild(), sent));
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+
+    for (const [label, was] of [
+      ['Fun slash commands', true],
+      ['Reactions', false],
+      ['Birthdays', false],
+      ['Random Songs', false],
+    ] as const) {
+      const toggle = guild.getByRole('switch', { name: label });
+      expect(toggle).toHaveAttribute('aria-checked', String(was));
+      await user.click(toggle);
+      await waitFor(() => {
+        expect(toggle).toHaveAttribute('aria-checked', String(!was));
+      });
+    }
+
+    expect(sent).toEqual([{ commands_enabled: false }, { reactions_enabled: true }, { birthdays_enabled: true }, { songs_enabled: true }]);
+  });
+
+  it('picks the channel for timed posts by name, or none', async () => {
+    const sent: UpdateGuild[] = [];
+    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()), updateHandler(aGuild(), sent));
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+    const picker = guild.getByRole('combobox', { name: 'Channel for timed posts' });
+    await guild.findByRole('option', { name: '#music' });
+
+    await user.selectOptions(picker, '#music');
+    await waitFor(() => {
+      expect(picker).toHaveDisplayValue('#music');
+    });
+    await user.selectOptions(picker, 'No channel');
+    await waitFor(() => {
+      expect(picker).toHaveDisplayValue('No channel');
+    });
+
+    expect(sent).toEqual([{ post_channel_id: '12' }, { post_channel_id: null }]);
+    expect(guild.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('flags a saved channel the bot cannot post in any more', async () => {
+    const saved = aGuild({ post_channel_id: '99' });
+    server.use(admin(), guildsHandler([saved]), channelsHandler(saved));
+    renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+
+    expect(await guild.findByText('The saved channel no longer exists, or the bot cannot post in it.')).toBeInTheDocument();
+    expect(guild.getByRole('combobox', { name: 'Channel for timed posts' })).toHaveDisplayValue('Unavailable channel');
+  });
+
+  it('shows an error on the picker only when Discord cannot be asked', async () => {
+    const sent: UpdateGuild[] = [];
+    const saved = aGuild({ post_channel_id: '11' });
+    const down = http.get(apiUrl(getListGuildChannelsUrl(saved.id)), () => problemResponse(aProblem(502, 'upstream')));
+    server.use(admin(), guildsHandler([saved]), down, updateHandler(saved, sent));
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+
+    expect(await guild.findByRole('alert')).toHaveTextContent('The channels could not be read from Discord.');
+    expect(guild.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(guild.queryByText(/no longer exists/)).not.toBeInTheDocument();
+    await user.click(guild.getByRole('switch', { name: 'Reactions' }));
+    await waitFor(() => {
+      expect(guild.getByRole('switch', { name: 'Reactions' })).toBeChecked();
+    });
+  });
+
+  it('says when a setting was not saved, and leaves it as it was', async () => {
+    const failure = aProblem(500, 'internal');
+    const url = apiUrl(getUpdateGuildUrl(aGuild().id));
+    const refused = http.patch(url, () => problemResponse(failure));
+    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()), refused);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+
+    await user.click(guild.getByRole('switch', { name: 'Reactions' }));
+
+    expect(await guild.findByRole('alert')).toBeInTheDocument();
+    expect(guild.getByRole('switch', { name: 'Reactions' })).not.toBeChecked();
+  });
+});
+
+describe('deleting a Guild the bot has left', () => {
+  const left = aGuild({ name: 'Atlas', left_at: '2026-12-01T10:00:00Z' });
+
+  it('asks first, then removes the card', async () => {
+    let deletions = 0;
+    const deletion = http.delete(apiUrl(getDeleteGuildUrl(left.id)), () => {
+      deletions += 1;
+      return new HttpResponse(null, { status: 204 });
+    });
+    server.use(admin(), guildsHandler([left]), deletion);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Atlas');
+    // Nothing to set on a Guild the bot is not in.
+    expect(guild.queryByRole('switch')).not.toBeInTheDocument();
+
+    await user.click(guild.getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete Atlas?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(deletions).toBe(0);
+
+    await user.click(guild.getByRole('button', { name: 'Delete' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete for good' }));
+
+    expect(await screen.findByText('The bot is not in any Guild yet.')).toBeInTheDocument();
+    expect(deletions).toBe(1);
+  });
+
+  it('shows the refusal and the Guild again when the bot has come back', async () => {
+    let lists = 0;
+    const list = http.get(apiUrl(getListGuildsUrl()), () => {
+      lists += 1;
+      return HttpResponse.json([lists === 1 ? left : { ...left, left_at: null }]);
+    });
+    const refused = http.delete(apiUrl(getDeleteGuildUrl(left.id)), () => problemResponse(aProblem(409, 'guild_joined')));
+    server.use(admin(), list, refused, channelsHandler(left));
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Atlas');
+
+    await user.click(guild.getByRole('button', { name: 'Delete' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete for good' }));
+
+    expect(await guild.findByRole('alert')).toHaveTextContent('The bot is still in this Guild.');
+    expect(await guild.findByRole('switch', { name: 'Reactions' })).toBeInTheDocument();
+  });
+});

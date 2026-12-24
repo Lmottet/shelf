@@ -11,6 +11,19 @@ async fn healthz_reports_ok_and_the_commit_sha() {
     assert_eq!(body, serde_json::json!({"status": "ok", "sha": TEST_SHA}));
 }
 
+/// A monitor must be answered whatever else its address is doing. The router
+/// keeps production's limiter (a burst of 50), and HEAD is what some monitors
+/// send.
+#[tokio::test]
+async fn health_probes_are_not_rate_limited() {
+    let app = app();
+    for _ in 0..60 {
+        assert_eq!(get(app.clone(), "/healthz/bot").await.status(), 200);
+    }
+    let head = Request::head("/healthz/bot").body(Body::empty()).unwrap();
+    assert_eq!(send_unchecked(app, head).await.status(), 200);
+}
+
 fn assert_problem(body: &serde_json::Value, status: u16, code: &str) {
     assert_eq!(body["status"], status);
     assert_eq!(body["code"], code);

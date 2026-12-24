@@ -3,8 +3,13 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::{
-    auth::google::GoogleSignIn, clock::Clock, config::Config, lookup::IsbnLookup,
-    ratelimit::RateLimiter, storage::Storage,
+    auth::google::GoogleSignIn,
+    clock::Clock,
+    config::Config,
+    discord::{self, Discord, SlashCommand},
+    lookup::IsbnLookup,
+    ratelimit::RateLimiter,
+    storage::Storage,
 };
 
 /// Shared application state, cloned into every handler.
@@ -18,9 +23,12 @@ pub struct AppState {
     pub google: Arc<GoogleSignIn>,
     /// Per-IP limiter for `/auth/*`.
     pub auth_limiter: Arc<RateLimiter>,
-    /// Global per-IP limiter for every route except `/healthz`.
+    /// Global per-IP limiter for every route except the health probes.
     pub ip_limiter: Arc<RateLimiter>,
     pub isbn_lookup: Arc<IsbnLookup>,
+    pub discord: Arc<Discord>,
+    /// The bot's slash commands; its own list, except in tests.
+    pub slash_commands: Arc<[SlashCommand]>,
     /// Image storage; none when it is not configured.
     pub(crate) storage: Option<Arc<Storage>>,
 }
@@ -30,6 +38,7 @@ impl AppState {
         let google = Arc::new(GoogleSignIn::new(&config, clock.clone()));
         let per_user = RateLimiter::lookup_default();
         let isbn_lookup = IsbnLookup::new(&config, db.clone(), clock.clone(), per_user);
+        let discord = Arc::new(Discord::new(&config, clock.clone()));
         let storage = config
             .image_storage
             .as_ref()
@@ -43,6 +52,8 @@ impl AppState {
             auth_limiter: Arc::new(RateLimiter::auth_default()),
             ip_limiter: Arc::new(RateLimiter::ip_default()),
             isbn_lookup: Arc::new(isbn_lookup),
+            discord,
+            slash_commands: discord::commands::all().into(),
         }
     }
 }

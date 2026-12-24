@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT discord_id AS \"discord_id: DiscordId\", commands_enabled, reactions_enabled,\n                  birthdays_enabled, songs_enabled,\n                  post_channel_id AS \"post_channel_id: DiscordId\"\n           FROM guilds",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "discord_id: DiscordId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "discord_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "commands_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "commands_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "reactions_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "reactions_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "birthdays_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "birthdays_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "songs_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "songs_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "post_channel_id: DiscordId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "post_channel_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "9d6c8519a556d4622fedecfecea2728cac9ae9a80c9ee33a6bf4a9f019cd0df3"
+}

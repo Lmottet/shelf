@@ -5,8 +5,8 @@ use std::{sync::Arc, time::Duration};
 
 use axum::Router;
 use shelf_api::{
-    clock::Clock, config::Config, db, lookup::IsbnLookup, ratelimit::RateLimiter,
-    router::build_router, state::AppState,
+    clock::Clock, config::Config, db, discord::SlashCommand, lookup::IsbnLookup,
+    ratelimit::RateLimiter, router::build_router, state::AppState,
 };
 use sqlx::PgPool;
 use wiremock::MockServer;
@@ -77,10 +77,6 @@ impl TestApp {
 }
 
 /// A valid `Config` whose external base URLs all live under `base`.
-pub(super) fn test_config(base: &str) -> Config {
-    test_config_with(base, &[])
-}
-
 fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
     let url = |name: &str| -> Option<String> {
         if let Some((_, value)) = env.iter().find(|(n, _)| *n == name) {
@@ -102,6 +98,7 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
             "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
             "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
             "PROVIDER_MIN_INTERVAL_MS" => "0".into(),
+            "DISCORD_API_BASE_URL" => format!("{base}/discord"),
             "R2_ENDPOINT" => format!("{base}/r2"),
             "R2_BUCKET" => "shelf-test".into(),
             "R2_ACCESS_KEY_ID" => "test-key-id".into(),
@@ -115,8 +112,13 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
 
 /// State with a pool pointing at nothing, for tests that must not need Postgres.
 pub(crate) fn unreachable_state() -> AppState {
+    unreachable_state_with(&[])
+}
+
+/// [`unreachable_state`] with some environment variables set differently.
+pub(crate) fn unreachable_state_with(env: &[(&str, &str)]) -> AppState {
     AppState::new(
-        Arc::new(test_config("http://127.0.0.1:1")),
+        Arc::new(test_config_with("http://127.0.0.1:1", env)),
         unreachable_pool(),
         Clock::real(),
     )
@@ -128,6 +130,14 @@ pub(crate) fn unreachable_pool() -> PgPool {
 }
 
 impl TestApp {
+    /// Replace the bot's slash commands, whose production list is what
+    /// `AppState` starts with.
+    pub(crate) fn with_commands(mut self, commands: Vec<SlashCommand>) -> Self {
+        self.state.slash_commands = commands.into();
+        self.router = build_router(self.state.clone());
+        self
+    }
+
     /// Replace the per-User lookup limiter (burst, then one token per `refill`).
     pub(crate) fn with_lookup_limit(mut self, burst: u32, refill: Duration) -> Self {
         self.state.isbn_lookup = Arc::new(IsbnLookup::new(
@@ -176,7 +186,12 @@ pub(crate) struct Users {
 }
 
 pub(crate) async fn users(pool: PgPool) -> Users {
-    let app = TestApp::new(pool.clone()).await;
+    users_with_env(pool, &[]).await
+}
+
+/// [`users`] on an app with some environment variables set differently.
+pub(crate) async fn users_with_env(pool: PgPool, env: &[(&str, &str)]) -> Users {
+    let app = TestApp::with_env(pool.clone(), env).await;
     let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
     let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
     let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;

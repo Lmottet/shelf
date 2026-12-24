@@ -1,0 +1,122 @@
+import { useId } from 'react';
+
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { useTranslation } from 'react-i18next';
+
+import { deleteGuild, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
+import { errorMessageKey, guildKeys } from '@shelf/shared';
+
+import { ErrorAlert } from '@/components/ErrorAlert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { unwrap } from '@/lib/api';
+
+import { ChannelPicker } from './ChannelPicker';
+
+const SWITCHES = [
+  ['commands_enabled', 'commandsEnabled'],
+  ['reactions_enabled', 'reactionsEnabled'],
+  ['birthdays_enabled', 'birthdaysEnabled'],
+  ['songs_enabled', 'songsEnabled'],
+] as const;
+
+/** One Guild: its settings while the bot is in it, its deletion once the bot has left. */
+export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
+  const { t } = useTranslation(['discord', 'errors']);
+  const queryClient = useQueryClient();
+  const id = useId();
+
+  // Saved at once. One change at a time, so that a late answer cannot undo a newer one.
+  const update = useMutation({
+    mutationFn: (change: UpdateGuild) => unwrap(updateGuild(guild.id, change)),
+    onMutate: () => queryClient.cancelQueries({ queryKey: guildKeys.list() }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.map((other) => (other.id === saved.id ? saved : other)));
+    },
+  });
+  const removal = useMutation({
+    mutationFn: () => unwrap(deleteGuild(guild.id)),
+    onSuccess: () => {
+      queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.filter((other) => other.id !== guild.id));
+    },
+    // Refused: the bot may be back in the Guild.
+    onError: () => queryClient.invalidateQueries({ queryKey: guildKeys.list() }),
+  });
+  const error = update.error ?? removal.error;
+
+  return (
+    <Card>
+      <CardHeader className='flex items-center justify-between gap-3'>
+        <h3 className='min-w-0 font-semibold wrap-break-word'>{guild.name}</h3>
+        {guild.left_at ? <Badge variant='outline'>{t('left')}</Badge> : null}
+      </CardHeader>
+      <CardContent className='flex flex-col gap-3'>
+        {guild.left_at ? (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant='outline' className='self-start' disabled={removal.isPending}>
+                {t('delete')}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('deleteTitle', { name: guild.name })}</AlertDialogTitle>
+                <AlertDialogDescription>{t('deleteWarning')}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+                <AlertDialogAction
+                  variant='destructive'
+                  onClick={() => {
+                    removal.mutate();
+                  }}
+                >
+                  {t('deleteConfirm')}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : (
+          <>
+            {SWITCHES.map(([field, label]) => (
+              <div key={field} className='flex items-center justify-between gap-3'>
+                <Label htmlFor={`${id}-${field}`}>{t(label)}</Label>
+                <Switch
+                  id={`${id}-${field}`}
+                  checked={guild[field]}
+                  disabled={update.isPending}
+                  onCheckedChange={(checked) => {
+                    update.mutate({ [field]: checked });
+                  }}
+                />
+              </div>
+            ))}
+            <ChannelPicker
+              guild={guild}
+              disabled={update.isPending}
+              onPick={(channel) => {
+                update.mutate({ post_channel_id: channel });
+              }}
+            />
+          </>
+        )}
+        {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
+      </CardContent>
+    </Card>
+  );
+}

@@ -5,12 +5,12 @@ use secrecy::ExposeSecret;
 use shelf_api::{
     clock::Clock,
     config::{Config, LogFormat},
-    db,
+    db, discord, memory,
     router::build_router,
     shutdown,
     state::AppState,
 };
-use tokio::{net::TcpListener, signal};
+use tokio::{net::TcpListener, signal, sync::oneshot};
 use tracing_subscriber::EnvFilter;
 
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
@@ -30,15 +30,32 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState::new(std::sync::Arc::new(config), db.clone(), Clock::real());
     let git_sha = state.config.git_sha.clone();
     let port = state.config.port;
-    let app = build_router(state);
+    let app = build_router(state.clone());
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = TcpListener::bind(addr)
         .await
         .with_context(|| format!("cannot bind {addr}"))?;
     tracing::info!(%addr, sha = %git_sha, "listening");
 
+    memory::log_hourly();
+
+    // Only now that the port is ours: a second local server has exited above,
+    // before it could connect as a second bot.
+    let bot = discord::start(state);
+    let (stopping, stop_asked) = oneshot::channel();
+    let signal = async move {
+        shutdown_signal().await;
+        let _ = stopping.send(());
+    };
+    let bot_stopped = async move {
+        let _ = stop_asked.await;
+        if let Some(bot) = bot {
+            bot.stop().await;
+        }
+    };
+
     // An error here is a non-zero exit.
-    shutdown::serve(listener, app, db, shutdown_signal(), SHUTDOWN_GRACE).await
+    shutdown::serve(listener, app, db, signal, bot_stopped, SHUTDOWN_GRACE).await
 }
 
 fn init_tracing(format: LogFormat) {
