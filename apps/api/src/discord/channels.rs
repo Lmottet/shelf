@@ -1,7 +1,7 @@
 //! The channels of a Guild the bot can post in, asked of Discord each time:
 //! channels, roles and the bot's membership all change there.
 
-use std::fmt;
+use std::{collections::HashMap, fmt};
 
 use axum::extract::State;
 use serde::Serialize;
@@ -126,8 +126,19 @@ async fn ask(http: &Client, guild: Id<GuildMarker>) -> Result<Vec<GuildChannel>,
             .contains(Permissions::VIEW_CHANNEL | Permissions::SEND_MESSAGES)
     };
 
+    // Positions count within a category. Channels outside one come first.
+    let categories: HashMap<_, _> = channels
+        .iter()
+        .filter(|channel| channel.kind == ChannelType::GuildCategory)
+        .map(|category| (category.id, category.position))
+        .collect();
     channels.retain(can_post);
-    channels.sort_by_key(|channel| (channel.position, channel.id));
+    channels.sort_by_key(|channel| {
+        let category = channel
+            .parent_id
+            .and_then(|id| Some((*categories.get(&id)?, id)));
+        (category, channel.position, channel.id)
+    });
     Ok(channels
         .into_iter()
         .filter_map(|channel| {

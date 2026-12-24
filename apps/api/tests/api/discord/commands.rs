@@ -412,3 +412,60 @@ async fn a_switched_off_fun_command_does_not_run(pool: PgPool) {
         assert_eq!(said[1].2["content"], refusal);
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_fun_command_asks_to_try_again_when_the_switch_cannot_be_read(pool: PgPool) {
+    let commands = vec![command::<Roll>(
+        Audience::Anyone,
+        Menu::FunCommands,
+        must_not_run,
+    )];
+    let u = with_commands(pool.clone(), commands, &[TOKEN]).await;
+    discord_hears_back(&u, accepted()).await;
+    guilds_table(&pool, false).await;
+    hear(&u, runs("roll", "en-US")).await;
+
+    let said = said(&u).await;
+    assert_eq!(said[0].2["data"]["flags"], 64);
+    assert_eq!(
+        said[1].2["content"],
+        "The settings cannot be read right now. Try again."
+    );
+}
+
+fn panics(_: AppState, _: CommandData) -> BoxFuture<'static, String> {
+    Box::pin(async { panic!("a command failed") })
+}
+
+fn never_ends(_: AppState, _: CommandData) -> BoxFuture<'static, String> {
+    Box::pin(std::future::pending())
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_command_that_panics_is_answered_with_a_failure(pool: PgPool) {
+    let commands = vec![command::<Ping>(Audience::Anyone, Menu::Global, panics)];
+    let u = with_commands(pool, commands, &[TOKEN]).await;
+    discord_hears_back(&u, accepted()).await;
+    // Unlike `hear`, the intake logs the panic as it does live.
+    let mut intake = Intake::new(u.app.state.clone());
+    intake.take(runs("ping", "fr")).expect("taken");
+    intake.finish().await;
+
+    assert_eq!(
+        said(&u).await[1].2["content"],
+        "La commande a échoué. Réessayez."
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn timing_a_command_that_never_ends_is_answered_with_a_failure(pool: PgPool) {
+    let commands = vec![command::<Ping>(Audience::Anyone, Menu::Global, never_ends)];
+    let u = with_commands(pool, commands, &[TOKEN]).await;
+    discord_hears_back(&u, accepted()).await;
+    hear(&u, runs("ping", "en-US")).await;
+
+    assert_eq!(
+        said(&u).await[1].2["content"],
+        "The command failed. Try again."
+    );
+}

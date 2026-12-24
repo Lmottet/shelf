@@ -198,26 +198,29 @@ pub(crate) async fn update(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    state.discord.settings.changed().await;
     let switched = [commands, reactions, birthdays, songs]
         .iter()
         .any(Option::is_some);
-    if switched && guild.left_at.is_none() {
-        register_commands(&state, guild.discord_id).await;
-    }
+    let register = (switched && guild.left_at.is_none()).then_some(guild.discord_id);
+    apply(&state, register).await;
     Ok(Json(guild))
 }
 
-/// Bring a Guild's slash commands in line with its switches. The change is
-/// saved already: a Discord that refuses is only logged, and a slow one is
-/// left to finish on its own.
-async fn register_commands(state: &AppState, discord_id: DiscordId) {
-    let Some(guild) = discord_id.id() else {
-        return;
-    };
-    let registration = tokio::spawn(commands::register_guild(state.clone(), guild));
+/// Bring the bot in line with a change that is saved already, and the slash
+/// commands of `register` with its switches. In a task of its own, so that a
+/// request that is dropped cannot leave the bot on the old settings. A Discord
+/// that refuses is only logged, and a slow one is left to finish on its own.
+async fn apply(state: &AppState, register: Option<DiscordId>) {
+    let wait = state.config.provider_timeout;
+    let state = state.clone();
+    let applying = tokio::spawn(async move {
+        state.discord.settings.changed().await;
+        if let Some(guild) = register.and_then(DiscordId::id) {
+            commands::register_guild(state, guild).await;
+        }
+    });
     // Neither a timeout nor a panic in the task fails the request.
-    let _ = tokio::time::timeout(state.config.provider_timeout, registration).await;
+    let _ = tokio::time::timeout(wait, applying).await;
 }
 
 /// Delete a Guild the bot has left, with its settings, for good.
@@ -255,7 +258,7 @@ pub(crate) async fn delete(
             None => ApiError::NotFound,
         });
     }
-    state.discord.settings.changed().await;
+    apply(&state, None).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
