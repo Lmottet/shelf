@@ -29,7 +29,7 @@ use crate::{
     openapi::ApiDoc,
     progress, push, quotes, readings, series,
     state::AppState,
-    tags, users,
+    stats, tags, users,
 };
 
 #[derive(Serialize, ToSchema)]
@@ -176,7 +176,9 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(series::get, series::rename))
         .routes(routes!(series::set_membership, series::remove_membership))
         .routes(routes!(lookup::routes::lookup))
-        .routes(routes!(lookup::routes::confirm));
+        .routes(routes!(lookup::routes::confirm))
+        .routes(routes!(stats::badges::get_own))
+        .routes(routes!(stats::badges::get_of_library));
 
     let public = OpenApiRouter::new()
         .routes(routes!(blog::public::list))

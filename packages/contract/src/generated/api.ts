@@ -29,6 +29,7 @@ import type {
   Invitation,
   LengthChange,
   Library,
+  LibraryBadges,
   LibraryView,
   ListBlogPostsParams,
   LookupRequest,
@@ -3211,6 +3212,76 @@ export const viewLibrary = async (id: string, options?: Parameters<typeof kyFetc
 
 
 
+export type getLibraryBadgesResponse200 = {
+  data: LibraryBadges
+  status: 200
+}
+
+export type getLibraryBadgesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getLibraryBadgesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getLibraryBadgesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getLibraryBadgesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getLibraryBadgesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getLibraryBadgesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getLibraryBadgesResponseSuccess = (getLibraryBadgesResponse200) & {
+  headers: Headers;
+};
+export type getLibraryBadgesResponseError = (getLibraryBadgesResponse400 | getLibraryBadgesResponse401 | getLibraryBadgesResponse404 | getLibraryBadgesResponse429 | getLibraryBadgesResponse500 | getLibraryBadgesResponse503) & {
+  headers: Headers;
+};
+
+export type getLibraryBadgesResponse = (getLibraryBadgesResponseSuccess | getLibraryBadgesResponseError)
+
+export const getGetLibraryBadgesUrl = (id: string,) => {
+
+
+
+
+  return `/libraries/${id}/badges`
+}
+
+/**
+ * Open to everyone who may view the Library. Another User's private Library,
+ * for Admins too, answers 404 exactly like a Library that does not exist.
+ * @summary Get the Streak and Badges of a Library.
+ */
+export const getLibraryBadges = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getLibraryBadgesResponse> => {
+
+  return kyFetch<getLibraryBadgesResponse>(getGetLibraryBadgesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type listLibraryItemQuotesResponse200 = {
   data: QuoteView[]
   status: 200
@@ -3568,6 +3639,66 @@ export const updateOwnLibrary = async (updateLibrary: UpdateLibrary, options?: P
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateLibrary, options?.headers)
+  }
+);}
+
+
+
+export type getOwnLibraryBadgesResponse200 = {
+  data: LibraryBadges
+  status: 200
+}
+
+export type getOwnLibraryBadgesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getOwnLibraryBadgesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getOwnLibraryBadgesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getOwnLibraryBadgesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getOwnLibraryBadgesResponseSuccess = (getOwnLibraryBadgesResponse200) & {
+  headers: Headers;
+};
+export type getOwnLibraryBadgesResponseError = (getOwnLibraryBadgesResponse401 | getOwnLibraryBadgesResponse429 | getOwnLibraryBadgesResponse500 | getOwnLibraryBadgesResponse503) & {
+  headers: Headers;
+};
+
+export type getOwnLibraryBadgesResponse = (getOwnLibraryBadgesResponseSuccess | getOwnLibraryBadgesResponseError)
+
+export const getGetOwnLibraryBadgesUrl = () => {
+
+
+
+
+  return `/me/library/badges`
+}
+
+/**
+ * The Streak counts consecutive days, in the Europe/Paris calendar, on which
+ * you logged progress, started a Reading or finished one.
+ * @summary Get your Streak and Badges.
+ */
+export const getOwnLibraryBadges = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryBadgesResponse> => {
+
+  return kyFetch<getOwnLibraryBadgesResponse>(getGetOwnLibraryBadgesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
