@@ -16,7 +16,8 @@ use wiremock::{
 };
 
 use super::{
-    BOOK_GUILD, BOT, TOKEN, change_guild, dispatch, guild_create, guilds, guilds_table, hear, ready,
+    BOOK_GUILD, BOT, TOKEN, captured, change_guild, guild_create, guilds, guilds_table, hear,
+    ready, resumed,
 };
 use crate::support::{Users, users_with_env};
 
@@ -203,12 +204,12 @@ async fn a_resume_registers_again_what_discord_refused(pool: PgPool) {
     u.app.mock.reset().await;
     discord_takes_registrations(&u).await;
 
-    hear(&u, dispatch("RESUMED", &json!({}))).await;
+    hear(&u, resumed()).await;
     assert_eq!(names(&u, GLOBAL).await, [["ping"]]);
     assert_eq!(names(&u, &guild_menu(BOOK_GUILD)).await, [["roll"]]);
 
     // Nothing is left to retry.
-    hear(&u, dispatch("RESUMED", &json!({}))).await;
+    hear(&u, resumed()).await;
     assert_eq!(names(&u, GLOBAL).await.len(), 1);
     assert_eq!(names(&u, &guild_menu(BOOK_GUILD)).await.len(), 1);
 }
@@ -245,21 +246,12 @@ fn runs(name: &str, locale: &str) -> String {
 }
 
 fn runs_in(guild: &str, name: &str, locale: &str) -> String {
-    dispatch(
-        "INTERACTION_CREATE",
-        &json!({
-            "guild_id": guild,
-            "id": "600000000000000001", "application_id": BOT, "type": 2,
-            "token": TOKEN_OF_THE_INTERACTION, "version": 1, "locale": locale,
-            "attachment_size_limit": 0, "entitlements": [],
-            "authorizing_integration_owners": {},
-            "user": {
-                "id": "200000000000000002", "username": "someone", "discriminator": "0000",
-                "avatar": null
-            },
-            "data": { "id": "700000000000000001", "name": name, "type": 1 }
-        }),
-    )
+    let mut event = captured(include_str!("events/interaction_create.json"));
+    event["d"]["guild_id"] = guild.into();
+    event["d"]["token"] = TOKEN_OF_THE_INTERACTION.into();
+    event["d"]["data"]["name"] = name.into();
+    event["d"]["locale"] = locale.into();
+    event.to_string()
 }
 
 /// Discord accepting the reply to a command, and answering the acknowledgement

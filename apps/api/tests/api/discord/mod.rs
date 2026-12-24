@@ -1,7 +1,9 @@
 //! The bot seen from outside: one gateway event in, the Guild list out.
 //!
-//! The events are not captures: they were written on 2026-12-23 from Discord's
-//! documented shapes and twilight 0.18's models, with invented names and ids.
+//! The events in `events/` were captured on 2026-12-24 from the development
+//! application in a private test Guild. Ids, names, tokens and times are
+//! invented, and the channel and role lists are cut to one of each kind. Only
+//! what cannot be made to happen, an outage, is written by hand.
 
 mod commands;
 
@@ -32,26 +34,20 @@ fn dispatch(kind: &str, data: &Value) -> String {
     json!({ "op": 0, "s": 1, "t": kind, "d": data }).to_string()
 }
 
+/// A captured event, for a test to change what it is about.
+fn captured(json: &str) -> Value {
+    serde_json::from_str(json).expect("a captured event")
+}
+
 fn guild_create(id: &str, name: &str) -> String {
-    dispatch(
-        "GUILD_CREATE",
-        &json!({
-            "id": id, "name": name, "icon": null, "splash": null, "discovery_splash": null,
-            "banner": null, "description": null, "vanity_url_code": null,
-            "application_id": null, "afk_channel_id": null, "afk_timeout": 300,
-            "system_channel_id": null, "system_channel_flags": 0, "rules_channel_id": null,
-            "public_updates_channel_id": null, "safety_alerts_channel_id": null,
-            "owner_id": "200000000000000002", "verification_level": 0,
-            "default_message_notifications": 0, "explicit_content_filter": 0,
-            "mfa_level": 0, "nsfw_level": 0, "premium_tier": 0,
-            "premium_progress_bar_enabled": false, "preferred_locale": "en-US",
-            "features": [], "roles": [], "emojis": [], "stickers": [],
-            "channels": [], "threads": [], "members": [], "presences": [],
-            "voice_states": [], "stage_instances": [], "guild_scheduled_events": [],
-            "joined_at": "2026-01-02T03:04:05.000000+00:00", "large": false,
-            "member_count": 3, "unavailable": false
-        }),
-    )
+    let mut event = captured(include_str!("events/guild_create.json"));
+    event["d"]["id"] = id.into();
+    event["d"]["name"] = name.into();
+    event.to_string()
+}
+
+fn resumed() -> String {
+    include_str!("events/resumed.json").to_owned()
 }
 
 async fn hear(u: &Users, event: String) {
@@ -101,13 +97,16 @@ async fn only_an_admin_lists_guilds(pool: PgPool) {
 const CHESS_GUILD: &str = "100000000000000003";
 
 fn guild_update(id: &str, name: &str) -> String {
-    let mut event: Value = serde_json::from_str(&guild_create(id, name)).unwrap();
-    event["t"] = "GUILD_UPDATE".into();
+    let mut event = captured(include_str!("events/guild_update.json"));
+    event["d"]["id"] = id.into();
+    event["d"]["name"] = name.into();
     event.to_string()
 }
 
 fn guild_delete(id: &str) -> String {
-    dispatch("GUILD_DELETE", &json!({ "id": id }))
+    let mut event = captured(include_str!("events/guild_delete.json"));
+    event["d"]["id"] = id.into();
+    event.to_string()
 }
 
 fn outage(id: &str) -> String {
@@ -124,20 +123,9 @@ fn ready(ids: &[&str]) -> String {
         .iter()
         .map(|id| json!({ "id": id, "unavailable": true }))
         .collect();
-    dispatch(
-        "READY",
-        &json!({
-            "v": 10,
-            "user": {
-                "id": "300000000000000004", "username": "shelf-test", "discriminator": "0000",
-                "avatar": null, "bot": true, "mfa_enabled": true
-            },
-            "application": { "id": "300000000000000004", "flags": 0 },
-            "guilds": guilds,
-            "session_id": "test-session",
-            "resume_gateway_url": "wss://gateway.example"
-        }),
-    )
+    let mut event = captured(include_str!("events/ready.json"));
+    event["d"]["guilds"] = guilds.into();
+    event.to_string()
 }
 
 /// Settings an Admin chose for every Guild.
@@ -377,7 +365,7 @@ async fn the_bot_is_down_until_discord_greets_it(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_resumed_session_counts_as_connected(pool: PgPool) {
     let u = users(pool).await;
-    hear(&u, dispatch("RESUMED", &json!({}))).await;
+    hear(&u, resumed()).await;
     assert_eq!(u.app.state.discord.down_for(), None);
 }
 
@@ -688,9 +676,7 @@ async fn a_bot_that_never_connects_is_reported_down_after_five_minutes() {
 #[tokio::test]
 async fn a_dropped_bot_is_reported_down_five_minutes_after_the_drop() {
     let state = state_with_a_bot();
-    handle_event(&state, dispatch("RESUMED", &json!({})))
-        .await
-        .unwrap();
+    handle_event(&state, resumed()).await.unwrap();
     state.clock.advance(Duration::hours(3));
     assert_eq!(bot_health(&state).await.0, 200);
 
@@ -702,9 +688,7 @@ async fn a_dropped_bot_is_reported_down_five_minutes_after_the_drop() {
     state.clock.advance(Duration::minutes(2));
     assert_eq!(bot_health(&state).await.0, 503);
 
-    handle_event(&state, dispatch("RESUMED", &json!({})))
-        .await
-        .unwrap();
+    handle_event(&state, resumed()).await.unwrap();
     assert_eq!(bot_health(&state).await.0, 200);
 }
 
