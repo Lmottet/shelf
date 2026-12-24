@@ -143,7 +143,7 @@ async fn an_update_keeps_what_is_absent_and_clears_what_is_null(pool: PgPool) {
     for field in ["ends_at", "place", "link", "description"] {
         assert_eq!(cleared[field], Value::Null, "{field}");
     }
-    let (_, got) = api(&u.app, "GET", &path(&made), Some(&u.ann), None).await;
+    let (_, got) = api(&u.app, "GET", &path(&made), Some(&u.admin), None).await;
     assert_eq!(got, cleared);
 }
 
@@ -248,7 +248,7 @@ async fn a_cancelled_meeting_is_kept_and_takes_no_more_writes(pool: PgPool) {
     let (status, cancelled) = api(&u.app, "POST", &cancel, Some(&u.admin), None).await;
     assert_eq!(status, 200, "{cancelled}");
     assert!(cancelled["cancelled_at"].is_string());
-    let (_, got) = api(&u.app, "GET", &path(&made), Some(&u.ann), None).await;
+    let (_, got) = api(&u.app, "GET", &path(&made), Some(&u.admin), None).await;
     assert_eq!(got, cancelled);
 
     for (method, at, body) in [
@@ -260,7 +260,7 @@ async fn a_cancelled_meeting_is_kept_and_takes_no_more_writes(pool: PgPool) {
         assert_eq!(status, 409, "{method} {problem}");
         assert_eq!(problem["code"], "meeting_cancelled");
     }
-    let (_, after) = api(&u.app, "GET", &path(&made), Some(&u.ann), None).await;
+    let (_, after) = api(&u.app, "GET", &path(&made), Some(&u.admin), None).await;
     assert_eq!(after, cancelled);
 
     // A mistake can still be removed.
@@ -288,6 +288,7 @@ async fn only_an_admin_writes_meetings(pool: PgPool) {
     let u = users(pool).await;
     let made = create(&u, full()).await;
     let cancel = format!("{}/cancel", path(&made));
+    let (_, before) = api(&u.app, "GET", "/meetings", Some(&u.ann), None).await;
     for (method, at, body) in [
         ("POST", "/meetings".to_string(), Some(full())),
         ("PATCH", path(&made), Some(json!({ "place": "Park" }))),
@@ -300,7 +301,8 @@ async fn only_an_admin_writes_meetings(pool: PgPool) {
         assert_eq!(status, 403, "{method} {at}");
     }
     let (_, list) = api(&u.app, "GET", "/meetings", Some(&u.ann), None).await;
-    assert_eq!(list, json!([made]));
+    assert_eq!(list, before);
+    assert_eq!(list[0]["id"], made["id"]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

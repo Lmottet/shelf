@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 use time::{Duration, OffsetDateTime};
 
 use super::{
-    Meeting, MeetingSummary,
+    Meeting, answers,
     input::{Details, MeetingChanges, NewMeeting},
     meeting_query,
 };
@@ -51,14 +51,14 @@ impl Changed {
 }
 
 /// A Meeting that may still be written to.
-struct Open {
-    details: Details,
+pub(super) struct Open {
+    pub(super) details: Details,
     schedule_set_at: OffsetDateTime,
     changed: Changed,
 }
 
 /// Lock the Meeting until the transaction ends. A cancellation is final.
-async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiError> {
+pub(super) async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiError> {
     let row = sqlx::query!(
         "SELECT starts_at, ends_at, place, link, description, cancelled_at, schedule_set_at,
                 changed_at, changed_start, changed_place, changed_link
@@ -89,10 +89,6 @@ async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiErro
     })
 }
 
-fn answer(summary: MeetingSummary) -> Json<Meeting> {
-    Json(Meeting { summary })
-}
-
 /// Announce a Meeting.
 ///
 /// Any start is accepted, past included, so a gathering can be recorded after
@@ -114,7 +110,8 @@ pub(crate) async fn create(
     Json(input): Json<NewMeeting>,
 ) -> Result<(StatusCode, Json<Meeting>), ApiError> {
     let details = input.checked()?;
-    let summary = meeting_query!(
+    let mut tx = state.db.begin().await?;
+    let row = meeting_query!(
         "INSERT INTO meetings
              (id, starts_at, ends_at, place, link, description, created_by, created_at,
               schedule_set_at, updated_at)
@@ -130,10 +127,12 @@ pub(crate) async fn create(
         admin.0.id.get(),
         state.clock.now(),
     )
-    .fetch_one(&state.db)
+    .fetch_one(&mut *tx)
     .await?;
+    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
+    tx.commit().await?;
     state.timer_wake.notify_one();
-    Ok((StatusCode::CREATED, answer(summary)))
+    Ok((StatusCode::CREATED, Json(meeting)))
 }
 
 /// Change a Meeting.
@@ -155,7 +154,7 @@ pub(crate) async fn create(
     )
 )]
 pub(crate) async fn update(
-    _: AdminUser,
+    admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
     Json(input): Json<MeetingChanges>,
@@ -171,7 +170,7 @@ pub(crate) async fn update(
     } else {
         now
     };
-    let summary = meeting_query!(
+    let row = meeting_query!(
         "UPDATE meetings
          SET starts_at = $2, ends_at = $3, place = $4, link = $5, description = $6,
              schedule_set_at = $7, changed_at = $8, changed_start = $9, changed_place = $10,
@@ -194,12 +193,13 @@ pub(crate) async fn update(
     )
     .fetch_one(&mut *tx)
     .await?;
+    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
     // Only a start, a place or a link is told.
     if changed.at != open.changed.at {
         state.timer_wake.notify_one();
     }
-    Ok(answer(summary))
+    Ok(Json(meeting))
 }
 
 /// Call a Meeting off.
@@ -218,13 +218,13 @@ pub(crate) async fn update(
     )
 )]
 pub(crate) async fn cancel(
-    _: AdminUser,
+    admin: AdminUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
 ) -> Result<Json<Meeting>, ApiError> {
     let mut tx = state.db.begin().await?;
     lock_open(&mut tx, id).await?;
-    let summary = meeting_query!(
+    let row = meeting_query!(
         "UPDATE meetings SET cancelled_at = $2, updated_at = $2 WHERE id = $1 RETURNING",
         "",
         id.get(),
@@ -232,9 +232,10 @@ pub(crate) async fn cancel(
     )
     .fetch_one(&mut *tx)
     .await?;
+    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
     state.timer_wake.notify_one();
-    Ok(answer(summary))
+    Ok(Json(meeting))
 }
 
 /// Delete a Meeting created by mistake.

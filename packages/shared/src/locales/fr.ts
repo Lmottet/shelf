@@ -55,6 +55,7 @@ export const fr = {
     image_storage_failed: 'Le stockage des images ne répond pas. Réessayez plus tard.',
     quote_text: 'Une citation doit compter de 1 à 1 000 caractères.',
     meeting_cancelled: 'Cette rencontre est annulée.',
+    meeting_started: 'Cette rencontre a commencé.',
     mobile_session_required: 'Cette action se fait depuis l’application mobile.',
     rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
     upstream: 'Un service externe est indisponible. Réessayez plus tard.',

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO meeting_answers\n                     (meeting_id, user_id, going, set_by_admin, updated_at)\n                 VALUES ($1, $2, $3, $4, $5)\n                 ON CONFLICT (meeting_id, user_id) DO UPDATE\n                 SET going = $3, set_by_admin = $4, updated_at = $5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3205707b9fe8c1a1f1a61a31dfc0b41de134e71127e2f16875ed2c300ec2868"
+}

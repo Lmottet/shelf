@@ -4,9 +4,15 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { MeetingAnswer } from './meetingAnswer';
 import type { MeetingSummary } from './meetingSummary';
 
 /**
  * One Meeting in detail.
  */
-export type Meeting = MeetingSummary;
+export type Meeting = MeetingSummary & {
+  going: MeetingAnswer[];
+  /** Users without an Answer, for an Admin only. */
+  no_answer?: MeetingAnswer[];
+  not_going: MeetingAnswer[];
+};
