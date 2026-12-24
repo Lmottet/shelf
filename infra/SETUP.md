@@ -116,7 +116,7 @@ Phones without Google Play services get no push.
 2. **EAS project**: set `EAS_PROJECT_ID` in `apps/mobile/app.config.ts` to the project's id (`apps/mobile/README.md`, "Releases"). The app needs it to get an Expo push token.
 3. **FCM V1 key**: in Firebase, **Project settings > Service accounts > Generate new private key**. Upload it with `eas credentials` in `apps/mobile`: **Android > production > Google Service Account > Manage your Google Service Account Key for Push Notifications (FCM V1) > Set up > Upload a new service account key**. Then delete the local JSON file. It never goes into git.
 4. **Access token**: on [expo.dev access tokens](https://expo.dev/settings/access-tokens), create a token and turn on **enhanced push security**, so only a caller with the token can push to the app. It is safe to do now; keep the token for step 6.
-5. **Phones**: install that APK and have everyone open it, signed in. A phone registers for push even while push is off.
+5. **Phones**: install the APK that carries `expo-notifications` (#105) and have everyone open it, signed in. A phone registers for push even while push is off.
 6. **Render**, last: set `EXPO_ACCESS_TOKEN` on the API service. From then on, the announcements of upcoming Meetings that were never sent go out late. A push goes out once: as soon as one phone takes it, it is closed for everyone, and a phone that registers later never gets it. So set it only once the phones have registered.
 
 Expo's terms, read on 2026-12-24: the service is free, up to 600 notifications a second per project and 100 messages per send request; `getReceipts` takes up to 1,000 ids, and receipts are cleared after 24 hours.
