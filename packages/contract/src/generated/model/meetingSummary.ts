@@ -6,6 +6,7 @@
  */
 import type { Answer } from './answer';
 import type { AnswerCounts } from './answerCounts';
+import type { MeetingReference } from './meetingReference';
 
 /**
  * A Meeting as the list shows it.
@@ -33,5 +34,7 @@ export interface MeetingSummary {
      * @nullable
      */
   place?: string | null;
+  /** The books it discusses, in order. */
+  references: MeetingReference[];
   starts_at: string;
 }

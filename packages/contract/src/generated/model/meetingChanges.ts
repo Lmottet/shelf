@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { MeetingReferenceInput } from './meetingReferenceInput';
 
 export interface MeetingChanges {
   /**
@@ -26,5 +27,11 @@ export interface MeetingChanges {
      * @nullable
      */
   place?: string | null;
+  /**
+     * Replaces the whole list, in order: at most 10, a repeated one kept in
+     * its first place. Absent keeps the list; `null` or `[]` clears it.
+     * @nullable
+     */
+  references?: MeetingReferenceInput[] | null;
   starts_at?: string;
 }

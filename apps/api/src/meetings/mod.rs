@@ -4,14 +4,17 @@
 pub(crate) mod answers;
 mod input;
 pub(crate) mod notifications;
+mod references;
 pub(crate) mod write;
 
 use axum::extract::State;
 use serde::Serialize;
+use sqlx::PgPool;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use self::references::MeetingReference;
 use crate::{
     auth::AuthUser,
     error::{ApiError, Problem},
@@ -44,6 +47,7 @@ impl MeetingRow {
             place: self.place,
             link: self.link,
             description: self.description,
+            references: Vec::new(),
             cancelled_at: self.cancelled_at,
             counts,
             my_answer,
@@ -64,6 +68,8 @@ pub(crate) struct MeetingSummary {
     /// Where to join online: an `http` or `https` URL.
     link: Option<String>,
     description: Option<String>,
+    /// The books it discusses, in order.
+    references: Vec<MeetingReference>,
     /// Set once the Meeting is called off, for good.
     #[serde(with = "time::serde::rfc3339::option")]
     cancelled_at: Option<OffsetDateTime>,
@@ -83,6 +89,29 @@ pub(crate) struct Meeting {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     no_answer: Option<Vec<answers::MeetingAnswer>>,
+}
+
+/// Fill in the cards of these Meetings. They are read from the pool, so a
+/// writer commits first.
+async fn add_references(db: &PgPool, meetings: &mut [MeetingSummary]) -> Result<(), ApiError> {
+    let ids: Vec<Uuid> = meetings.iter().map(|m| m.id).collect();
+    let mut references = references::of_meetings(db, &ids).await?;
+    for meeting in meetings {
+        meeting.references = references.remove(&meeting.id).unwrap_or_default();
+    }
+    Ok(())
+}
+
+/// A Meeting whose cards are still to be read: the only way to answer with it
+/// is to read them.
+struct Unreferenced(Meeting);
+
+impl Unreferenced {
+    async fn with_references(self, db: &PgPool) -> Result<Json<Meeting>, ApiError> {
+        let mut meeting = self.0;
+        add_references(db, std::slice::from_mut(&mut meeting.summary)).await?;
+        Ok(Json(meeting))
+    }
 }
 
 /// `query_as!(MeetingRow, ..)` with the columns filled in between `$before`
@@ -128,7 +157,11 @@ pub(crate) async fn list(
     .fetch_all(&state.db)
     .await?;
     let mut db = state.db.acquire().await?;
-    Ok(Json(answers::summaries(&mut db, meetings, user.id).await?))
+    let mut meetings = answers::summaries(&mut db, meetings, user.id).await?;
+    // Before the cards ask the pool for another connection.
+    drop(db);
+    add_references(&state.db, &mut meetings).await?;
+    Ok(Json(meetings))
 }
 
 /// Read one Meeting.
@@ -155,5 +188,8 @@ pub(crate) async fn get(
         .await?
         .ok_or(ApiError::NotFound)?;
     let mut db = state.db.acquire().await?;
-    Ok(Json(answers::detail(&mut db, row, &user).await?))
+    let meeting = answers::detail(&mut db, row, &user).await?;
+    // Before the cards ask the pool for another connection.
+    drop(db);
+    meeting.with_references(&state.db).await
 }

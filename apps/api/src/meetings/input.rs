@@ -4,6 +4,7 @@ use serde::Deserialize;
 use time::{OffsetDateTime, UtcOffset};
 use utoipa::ToSchema;
 
+use super::references::MeetingReferenceInput;
 use crate::{error::ApiError, extract::Patch, text};
 
 /// The database's CHECKs say the same as these three.
@@ -74,6 +75,9 @@ pub(crate) struct NewMeeting {
     link: Option<String>,
     /// Up to 2000 characters.
     description: Option<String>,
+    /// The books it discusses, in order: at most 10, a repeated one kept in its
+    /// first place.
+    pub(super) references: Option<Vec<MeetingReferenceInput>>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -98,6 +102,11 @@ pub(crate) struct MeetingChanges {
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     description: Patch<String>,
+    /// Replaces the whole list, in order: at most 10, a repeated one kept in
+    /// its first place. Absent keeps the list; `null` or `[]` clears it.
+    #[serde(default)]
+    #[schema(value_type = Option<Vec<MeetingReferenceInput>>)]
+    pub(super) references: Patch<Vec<MeetingReferenceInput>>,
 }
 
 /// The fields of a Meeting that an Admin sets, each as it is stored.
