@@ -14,6 +14,14 @@ struct Words {
     cancelled: &'static str,
     answer_request: &'static str,
     reminder: &'static str,
+    /// What a `changed` push puts before each new value, or says of one that
+    /// was cleared or is too long to give.
+    new_start: &'static str,
+    new_place: &'static str,
+    place_removed: &'static str,
+    new_link: &'static str,
+    link_removed: &'static str,
+    link_changed: &'static str,
     /// Monday first.
     weekdays: [&'static str; 7],
     /// January first.
@@ -30,6 +38,12 @@ const FR: Words = Words {
     cancelled: "Rencontre annulée",
     answer_request: "Serez-vous à la rencontre ?",
     reminder: "Rencontre demain",
+    new_start: "Nouvelle date : ",
+    new_place: "Nouveau lieu : ",
+    place_removed: "Lieu retiré",
+    new_link: "Nouveau lien : ",
+    link_removed: "Lien retiré",
+    link_changed: "Lien modifié",
     weekdays: [
         "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
     ],
@@ -57,6 +71,12 @@ const EN: Words = Words {
     cancelled: "Meeting cancelled",
     answer_request: "Are you going to the Meeting?",
     reminder: "Meeting tomorrow",
+    new_start: "New date: ",
+    new_place: "New place: ",
+    place_removed: "Place removed",
+    new_link: "New link: ",
+    link_removed: "Link removed",
+    link_changed: "Link changed",
     weekdays: [
         "Monday",
         "Tuesday",
@@ -115,6 +135,10 @@ fn when(at: OffsetDateTime, words: &Words) -> String {
     )
 }
 
+/// The longest link a push gives: with the rest of a message it stays within
+/// the 4096 bytes Expo takes. Any ASCII link fits.
+const MAX_LINK_BYTES: usize = 2_000;
+
 /// The start, the first book discussed and the place, those there are.
 fn body(
     starts_at: OffsetDateTime,
@@ -123,11 +147,36 @@ fn body(
     words: &Words,
 ) -> String {
     let when = when(starts_at, words);
-    [Some(when.as_str()), subject, place]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ")
+    join([Some(when.as_str()), subject, place])
+}
+
+fn join<'a>(parts: impl IntoIterator<Item = Option<&'a str>>) -> String {
+    parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")
+}
+
+/// [`body`] naming what changed, each with its new value. The link is only
+/// given when it changed.
+fn changed_body(meeting: &Scheduled, subject: Option<&str>, words: &Words) -> String {
+    let mut start = when(meeting.starts_at, words);
+    if meeting.changed_start {
+        start.insert_str(0, words.new_start);
+    }
+    let place = match (&meeting.place, meeting.changed_place) {
+        (Some(place), true) => Some(format!("{}{place}", words.new_place)),
+        (None, true) => Some(words.place_removed.to_owned()),
+        (place, false) => place.clone(),
+    };
+    let link = meeting.changed_link.then(|| match &meeting.link {
+        Some(link) if link.len() <= MAX_LINK_BYTES => format!("{}{link}", words.new_link),
+        Some(_) => words.link_changed.to_owned(),
+        None => words.link_removed.to_owned(),
+    });
+    join([
+        Some(start.as_str()),
+        subject,
+        place.as_deref(),
+        link.as_deref(),
+    ])
 }
 
 fn title(kind: Kind, words: &Words) -> &'static str {
@@ -156,9 +205,13 @@ pub(super) fn message(meeting: &Scheduled, kind: Kind) -> push::Message {
     let subject: Option<&str> = None;
     let text = |language| {
         let words = words(language);
+        let body = match kind {
+            Kind::Changed => changed_body(meeting, subject, words),
+            _ => body(meeting.starts_at, subject, meeting.place.as_deref(), words),
+        };
         push::Text {
             title: title(kind, words).to_owned(),
-            body: body(meeting.starts_at, subject, meeting.place.as_deref(), words),
+            body,
         }
     };
     push::Message {
@@ -184,6 +237,12 @@ mod tests {
                 words.cancelled,
                 words.answer_request,
                 words.reminder,
+                words.new_start,
+                words.new_place,
+                words.place_removed,
+                words.new_link,
+                words.link_removed,
+                words.link_changed,
                 words.at,
                 words.first,
             ];

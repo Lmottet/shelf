@@ -350,14 +350,10 @@ async fn with_push_unconfigured_nothing_is_claimed_or_sent(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_cancelled_or_deleted_meeting_is_never_announced(pool: PgPool) {
+async fn a_deleted_meeting_sends_nothing(pool: PgPool) {
     let u = club(pool).await;
     expo(&u.app.mock, Accepting).await;
-    let cancelled = announced(&u).await;
     let deleted = announced(&u).await;
-    let url = format!("{}/cancel", path(&cancelled));
-    let (status, _) = api(&u.app, "POST", &url, Some(&u.admin), None).await;
-    assert_eq!(status, 200);
     let res = api_raw(&u.app, "DELETE", &path(&deleted), Some(&u.admin), None).await;
     assert_eq!(res.status(), 204);
 
@@ -436,4 +432,228 @@ async fn the_running_timer_sends_when_a_write_wakes_it(pool: PgPool) {
         .await
         .expect("sent on the wake");
     task.abort();
+}
+
+async fn edit(u: &Users, meeting: &Value, body: Value) {
+    let (status, _) = api(&u.app, "PATCH", &path(meeting), Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200);
+}
+
+async fn cancel(u: &Users, meeting: &Value) {
+    let url = format!("{}/cancel", path(meeting));
+    let (status, _) = api(&u.app, "POST", &url, Some(&u.admin), None).await;
+    assert_eq!(status, 200);
+}
+
+/// What a run sends, shortly after `at`: `Clock` moves on from where it is set,
+/// so what was written at `at` is stamped a little after it.
+async fn run_at(u: &Users, at: OffsetDateTime) -> Vec<Value> {
+    let before = requests(&u.app.mock).await.len();
+    u.app.clock.set(at + time::Duration::seconds(30));
+    timer::run_due(&u.app.state).await;
+    let mut sent: Vec<Value> = requests(&u.app.mock)
+        .await
+        .split_off(before)
+        .into_iter()
+        .flatten()
+        .collect();
+    sent.sort_by_key(|m| m["to"].as_str().unwrap().to_owned());
+    sent
+}
+
+/// The messages to the Admin, Ann (French both) and Bob (English).
+fn to_all(meeting: &Value, kind: &str, fr: (&str, &str), en: (&str, &str)) -> Vec<Value> {
+    let data = json!({ "meeting_id": meeting["id"], "kind": kind });
+    [("admin", fr), ("ann", fr), ("bob", en)]
+        .into_iter()
+        .map(|(name, (title, body))| {
+            json!({
+                "to": phone(name),
+                "title": title,
+                "body": body,
+                "channelId": "meetings",
+                "priority": "normal",
+                "data": data,
+            })
+        })
+        .collect()
+}
+
+/// An announced Meeting whose announcement has gone out.
+async fn told(u: &Users) -> Value {
+    expo(&u.app.mock, Accepting).await;
+    let meeting = announced(u).await;
+    assert_eq!(run_at(u, NOW).await.len(), 2);
+    meeting
+}
+
+fn minutes(n: i64) -> OffsetDateTime {
+    NOW + time::Duration::minutes(n)
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_new_start_is_told_once_to_everyone(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+
+    u.app.clock.set(minutes(10));
+    edit(&u, &meeting, json!({ "starts_at": "2030-03-15T18:30:00Z" })).await;
+
+    assert_eq!(
+        run_at(&u, minutes(10)).await,
+        to_all(
+            &meeting,
+            "changed",
+            (
+                "Rencontre modifiée",
+                "Nouvelle date : Vendredi 15 mars à 19:30 · Chez Léa"
+            ),
+            (
+                "Meeting changed",
+                "New date: Friday 15 March at 19:30 · Chez Léa"
+            ),
+        )
+    );
+    assert_eq!(run_at(&u, minutes(70)).await, Vec::<Value>::new());
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn edits_two_minutes_apart_push_twice_the_second_naming_both(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+
+    u.app.clock.set(minutes(10));
+    edit(&u, &meeting, json!({ "place": "Au café" })).await;
+    let first = run_at(&u, minutes(10)).await;
+    u.app.clock.set(minutes(12));
+    edit(&u, &meeting, json!({ "link": "https://meet.example/x" })).await;
+    let second = run_at(&u, minutes(12)).await;
+
+    assert_eq!(
+        first,
+        to_all(
+            &meeting,
+            "changed",
+            (
+                "Rencontre modifiée",
+                "Jeudi 14 mars à 19:00 · Nouveau lieu : Au café"
+            ),
+            (
+                "Meeting changed",
+                "Thursday 14 March at 19:00 · New place: Au café"
+            ),
+        )
+    );
+    assert_eq!(
+        second,
+        to_all(
+            &meeting,
+            "changed",
+            (
+                "Rencontre modifiée",
+                "Jeudi 14 mars à 19:00 · Nouveau lieu : Au café · Nouveau lien : https://meet.example/x"
+            ),
+            (
+                "Meeting changed",
+                "Thursday 14 March at 19:00 · New place: Au café · New link: https://meet.example/x"
+            ),
+        )
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_cleared_place_or_link_is_named(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    u.app.clock.set(minutes(10));
+    edit(&u, &meeting, json!({ "link": "https://meet.example/x" })).await;
+    run_at(&u, minutes(10)).await;
+
+    u.app.clock.set(minutes(30));
+    edit(&u, &meeting, json!({ "place": null, "link": null })).await;
+
+    assert_eq!(
+        run_at(&u, minutes(30)).await,
+        to_all(
+            &meeting,
+            "changed",
+            (
+                "Rencontre modifiée",
+                "Jeudi 14 mars à 19:00 · Lieu retiré · Lien retiré"
+            ),
+            (
+                "Meeting changed",
+                "Thursday 14 March at 19:00 · Place removed · Link removed"
+            ),
+        )
+    );
+}
+
+/// Expo takes 4096 bytes a message: a longer link is left to the Meeting.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_link_too_long_for_a_push_is_named_without_its_value(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    u.app.clock.set(minutes(10));
+    let link = format!("https://meet.example/{}", "é".repeat(1_500));
+    edit(&u, &meeting, json!({ "link": link })).await;
+
+    let sent = run_at(&u, minutes(10)).await;
+
+    assert_eq!(
+        sent[2]["body"],
+        "Thursday 14 March at 19:00 · Chez Léa · Link changed"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_description_an_end_or_an_answer_set_by_an_admin_pushes_nothing(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    u.app.clock.set(minutes(10));
+    edit(&u, &meeting, json!({ "description": "Bring cake" })).await;
+    edit(&u, &meeting, json!({ "ends_at": "2030-03-14T20:00:00Z" })).await;
+    let (_, me) = api(&u.app, "GET", "/me", Some(&u.ann), None).await;
+    let url = format!("{}/answers/{}", path(&meeting), me["id"].as_str().unwrap());
+    let body = json!({ "going": true });
+    let (status, _) = api(&u.app, "PUT", &url, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200);
+
+    assert_eq!(run_at(&u, minutes(10)).await, Vec::<Value>::new());
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_cancellation_is_told_to_everyone_and_nothing_after_it(pool: PgPool) {
+    let u = club(pool).await;
+    expo(&u.app.mock, Accepting).await;
+    let meeting = announced(&u).await;
+    // Neither the announcement nor the change has gone out yet.
+    u.app.clock.set(minutes(1));
+    edit(&u, &meeting, json!({ "place": "Au café" })).await;
+    u.app.clock.set(minutes(2));
+    cancel(&u, &meeting).await;
+
+    assert_eq!(
+        run_at(&u, minutes(2)).await,
+        to_all(
+            &meeting,
+            "cancelled",
+            ("Rencontre annulée", "Jeudi 14 mars à 19:00 · Au café"),
+            ("Meeting cancelled", "Thursday 14 March at 19:00 · Au café"),
+        )
+    );
+    assert_eq!(run_at(&u, minutes(70)).await, Vec::<Value>::new());
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_change_or_a_cancellation_after_the_start_is_dropped(pool: PgPool) {
+    let u = club(pool).await;
+    let changed = told(&u).await;
+    let after = datetime!(2030-03-14 19:00 UTC);
+    u.app.clock.set(after);
+    edit(&u, &changed, json!({ "place": "Au café" })).await;
+    cancel(&u, &changed).await;
+
+    assert_eq!(run_at(&u, after).await, Vec::<Value>::new());
+    assert_eq!(claims(&u).await, 1, "only the announcement's");
 }
