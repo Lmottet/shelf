@@ -2,6 +2,7 @@
 //! are not on the wire, so their rules are read from the database.
 
 mod reads;
+mod references;
 mod writes;
 
 use crate::support::*;

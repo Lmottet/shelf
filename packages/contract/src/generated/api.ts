@@ -5144,7 +5144,7 @@ export const getCreateMeetingUrl = () => {
 
 /**
  * Any start is accepted, past included, so a gathering can be recorded after
- * the fact. Text is trimmed.
+ * the fact. Text is trimmed. References point at shared Editions and Series.
  * @summary Announce a Meeting.
  */
 export const createMeeting = async (newMeeting: NewMeeting, options?: Parameters<typeof kyFetch>[1]): Promise<createMeetingResponse> => {

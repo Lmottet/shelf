@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { MeetingReferenceInput } from './meetingReferenceInput';
 
 export interface NewMeeting {
   /**
@@ -26,6 +27,12 @@ export interface NewMeeting {
      * @nullable
      */
   place?: string | null;
+  /**
+     * The books it discusses, in order: at most 10, a repeated one kept in its
+     * first place.
+     * @nullable
+     */
+  references?: MeetingReferenceInput[] | null;
   /** Past instants are accepted. */
   starts_at: string;
 }

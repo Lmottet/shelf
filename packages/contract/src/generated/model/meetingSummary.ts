@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { MeetingReference } from './meetingReference';
 
 /**
  * A Meeting as the list shows it.
@@ -29,5 +30,7 @@ export interface MeetingSummary {
      * @nullable
      */
   place?: string | null;
+  /** The books it discusses, in order. */
+  references: MeetingReference[];
   starts_at: string;
 }

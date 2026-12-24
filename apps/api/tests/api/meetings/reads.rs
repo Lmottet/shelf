@@ -27,6 +27,7 @@ async fn every_user_reads_a_meeting_with_every_optional_field(pool: PgPool) {
         "link": "https://meet.example.test/club",
         "description": "We talk about chapter one.",
         "cancelled_at": null,
+        "references": [],
     });
     assert_eq!(made, expected);
 

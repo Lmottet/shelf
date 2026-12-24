@@ -2,14 +2,17 @@
 //! [`write`]). The server keeps instants only, never a time zone.
 
 mod input;
+mod references;
 pub(crate) mod write;
 
 use axum::extract::State;
 use serde::Serialize;
+use sqlx::PgPool;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use self::references::MeetingReference;
 use crate::{
     auth::AuthUser,
     error::{ApiError, Problem},
@@ -31,8 +34,21 @@ pub(crate) struct MeetingSummary {
     /// Where to join online: an `http` or `https` URL.
     link: Option<String>,
     description: Option<String>,
+    /// The books it discusses, in order.
+    references: Vec<MeetingReference>,
     /// Set once the Meeting is called off, for good.
     #[serde(with = "time::serde::rfc3339::option")]
+    cancelled_at: Option<OffsetDateTime>,
+}
+
+/// A row of `meetings`, as far as it is read.
+struct MeetingRow {
+    id: Uuid,
+    starts_at: OffsetDateTime,
+    ends_at: Option<OffsetDateTime>,
+    place: Option<String>,
+    link: Option<String>,
+    description: Option<String>,
     cancelled_at: Option<OffsetDateTime>,
 }
 
@@ -43,12 +59,36 @@ pub(crate) struct Meeting {
     summary: MeetingSummary,
 }
 
-/// `query_as!(MeetingSummary, ..)` with the columns filled in between `$before`
+/// What is read of these Meetings, in their order.
+async fn summaries(db: &PgPool, rows: Vec<MeetingRow>) -> Result<Vec<MeetingSummary>, ApiError> {
+    let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let mut references = references::of_meetings(db, &ids).await?;
+    let summaries = rows.into_iter().map(|row| MeetingSummary {
+        id: row.id,
+        starts_at: row.starts_at,
+        ends_at: row.ends_at,
+        place: row.place,
+        link: row.link,
+        description: row.description,
+        references: references.remove(&row.id).unwrap_or_default(),
+        cancelled_at: row.cancelled_at,
+    });
+    Ok(summaries.collect())
+}
+
+/// One Meeting in detail, from its row.
+async fn detail(db: &PgPool, row: MeetingRow) -> Result<Json<Meeting>, ApiError> {
+    let summary = summaries(db, vec![row]).await?.pop();
+    let summary = summary.ok_or(ApiError::NotFound)?;
+    Ok(Json(Meeting { summary }))
+}
+
+/// `query_as!(MeetingRow, ..)` with the columns filled in between `$before`
 /// and `$after`: the one place that maps the table to what is read.
 macro_rules! meeting_query {
     ($before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
-            MeetingSummary,
+            MeetingRow,
             $before
                 + " id, starts_at, ends_at, place, link, description, cancelled_at "
                 + $after,
@@ -85,7 +125,7 @@ pub(crate) async fn list(
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(meetings))
+    Ok(Json(summaries(&state.db, meetings).await?))
 }
 
 /// Read one Meeting.
@@ -107,9 +147,9 @@ pub(crate) async fn get(
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
 ) -> Result<Json<Meeting>, ApiError> {
-    let summary = meeting_query!("SELECT", "FROM meetings WHERE id = $1", id.get())
+    let row = meeting_query!("SELECT", "FROM meetings WHERE id = $1", id.get())
         .fetch_optional(&state.db)
         .await?
         .ok_or(ApiError::NotFound)?;
-    Ok(Json(Meeting { summary }))
+    detail(&state.db, row).await
 }
