@@ -193,7 +193,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(blog::images::confirm))
         .routes(routes!(blog::lifecycle::publish))
         .routes(routes!(blog::lifecycle::unpublish))
-        .routes(routes!(blog::references::set))
+        .routes(routes!(blog::admin::set_references))
         .routes(routes!(series::delete))
         .routes(routes!(series::merge))
         .routes(routes!(editions::correct))

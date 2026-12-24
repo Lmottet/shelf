@@ -7,8 +7,10 @@ use utoipa::ToSchema;
 
 use super::{
     BlogPostStatus, Language, excerpt,
-    images::{self, PosterChoice},
-    lifecycle, slug,
+    images::{self, PosterChoice, StoredPoster},
+    lifecycle,
+    references::{self, BlogReferenceInput},
+    slug,
     view::{self, AdminBlogPost},
 };
 use crate::{
@@ -19,7 +21,6 @@ use crate::{
     state::AppState,
     text,
 };
-use uuid::Uuid;
 
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_EXCERPT_CHARS: usize = 300;
@@ -236,8 +237,7 @@ struct Content {
     body: String,
     language: Language,
     rating: Option<i16>,
-    /// The image and its alt text.
-    poster: Option<(Uuid, String)>,
+    poster: Option<StoredPoster>,
 }
 
 impl BlogPostChanges {
@@ -312,7 +312,10 @@ pub(crate) async fn update(
         body: row.body,
         language: row.language,
         rating: row.rating,
-        poster: row.poster_image_id.zip(row.poster_alt),
+        poster: row
+            .poster_image_id
+            .zip(row.poster_alt)
+            .map(|(image_id, alt)| StoredPoster { image_id, alt }),
     };
     // Only a Poster this request names is checked: other edits need none.
     let chosen = changes.poster.as_value().map(|c| c.image_id);
@@ -359,8 +362,8 @@ pub(crate) async fn update(
             next.language as Language,
             next.rating,
             edited_at,
-            next.poster.as_ref().map(|p| p.0),
-            next.poster.as_ref().map(|p| p.1.as_str()),
+            next.poster.as_ref().map(|p| p.image_id),
+            next.poster.as_ref().map(|p| p.alt.as_str()),
         )
         .execute(&mut *tx)
         .await
@@ -369,6 +372,33 @@ pub(crate) async fn update(
     // Before the view asks the pool for another connection.
     tx.commit().await?;
     images::sweep(&state, id).await;
+    Ok(Json(view::one(&state, id).await?))
+}
+
+/// Set a Blog Post's References.
+///
+/// The ordered list replaces the one the Post had. A target listed twice keeps
+/// its first place. At most 30.
+#[utoipa::path(
+    put,
+    operation_id = "set_blog_post_references",
+    path = "/admin/blog/posts/{id}/references",
+    tag = "blog",
+    params(("id" = Uuid, Path, description = "Blog Post id")),
+    request_body = Vec<BlogReferenceInput>,
+    responses(
+        (status = 200, description = "The Post with its new References", body = AdminBlogPost),
+        (status = 404, description = "No such Post", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "More than 30 References, or one is not in the shared catalogue (`reference_not_found`)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn set_references(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<BlogPostId>,
+    Json(input): Json<Vec<BlogReferenceInput>>,
+) -> Result<Json<AdminBlogPost>, ApiError> {
+    references::replace(&state, id, input).await?;
     Ok(Json(view::one(&state, id).await?))
 }
 

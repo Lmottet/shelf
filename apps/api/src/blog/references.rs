@@ -4,18 +4,14 @@
 
 use std::collections::{HashMap, HashSet};
 
-use axum::extract::State;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::view::{self, AdminBlogPost};
 use crate::{
-    auth::AdminUser,
     editions::{self, Edition},
-    error::{ApiError, Problem, ProblemCode},
-    extract::{Json, Path},
+    error::{ApiError, ProblemCode},
     ids::BlogPostId,
     state::AppState,
 };
@@ -222,29 +218,13 @@ async fn hold_targets(tx: &mut PgConnection, targets: &[ReferenceTarget]) -> Res
     Ok(())
 }
 
-/// Set a Blog Post's References.
-///
-/// The ordered list replaces the one the Post had. A target listed twice keeps
-/// its first place. At most 30.
-#[utoipa::path(
-    put,
-    operation_id = "set_blog_post_references",
-    path = "/admin/blog/posts/{id}/references",
-    tag = "blog",
-    params(("id" = Uuid, Path, description = "Blog Post id")),
-    request_body = Vec<BlogReferenceInput>,
-    responses(
-        (status = 200, description = "The Post with its new References", body = AdminBlogPost),
-        (status = 404, description = "No such Post", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "More than 30 References, or one is not in the shared catalogue (`reference_not_found`)", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn set(
-    _admin: AdminUser,
-    State(state): State<AppState>,
-    Path(id): Path<BlogPostId>,
-    Json(input): Json<Vec<BlogReferenceInput>>,
-) -> Result<Json<AdminBlogPost>, ApiError> {
+/// Replace the References of a Post with this ordered list, a target listed
+/// twice keeping its first place.
+pub(super) async fn replace(
+    state: &AppState,
+    id: BlogPostId,
+    input: Vec<BlogReferenceInput>,
+) -> Result<(), ApiError> {
     let mut seen = HashSet::new();
     let targets: Vec<ReferenceTarget> = input
         .into_iter()
@@ -309,7 +289,6 @@ pub(crate) async fn set(
         .execute(&mut *tx)
         .await?;
     }
-    // Before the view asks the pool for another connection.
     tx.commit().await?;
-    Ok(Json(view::one(&state, id).await?))
+    Ok(())
 }
