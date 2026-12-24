@@ -20,6 +20,7 @@ pub(crate) mod libraries;
 pub mod lookup;
 pub(crate) mod middleware;
 pub mod openapi;
+pub(crate) mod quotes;
 pub mod ratelimit;
 pub(crate) mod readings;
 pub mod router;
