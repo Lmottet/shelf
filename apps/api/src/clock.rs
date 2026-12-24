@@ -34,7 +34,7 @@ impl Clock {
     ///
     /// If the clock reads past the year 9999, which only a test could set.
     #[allow(clippy::expect_used, reason = "only a year past 9999 is out of range")]
-    pub fn today_in_paris(&self) -> Date {
+    pub(crate) fn today_in_paris(&self) -> Date {
         let now = self.now();
         let instant = Timestamp::from_second(now.unix_timestamp()).expect("now in range");
         let offset = UtcOffset::from_whole_seconds(PARIS.to_offset(instant).seconds())

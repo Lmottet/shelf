@@ -613,6 +613,10 @@ async fn progress_requires_login(pool: PgPool) {
 async fn another_users_reading_answers_404(pool: PgPool) {
     let book = book(pool, "physical", PAGES).await;
     let entry = book.added(json!({ "position": 10 })).await;
+    // A visible Library shows the current position, never the history.
+    let body = json!({ "visibility": "visible" });
+    let (status, library) = book.call("PATCH", "/me/library", Some(body)).await;
+    assert_eq!(status, 200, "{library}");
     for bearer in [&book.u.bob, &book.u.admin] {
         for (method, path, body) in calls(&book.path(), entry["id"].as_str().unwrap()) {
             let (status, got) = api(&book.u.app, method, &path, Some(bearer), body).await;
