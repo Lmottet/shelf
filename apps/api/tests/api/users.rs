@@ -216,3 +216,55 @@ async fn removing_an_unknown_user_is_not_found(pool: PgPool) {
 
     assert_eq!(status, 404);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn any_user_lists_the_names_of_users_to_pick_from(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
+    // Libraries are private until their owner says otherwise.
+    let zoe = bearer_for(&app, "sub-z", "z@example.com", "member").await;
+    let ann = bearer_for(&app, "sub-a", "a@example.com", "member").await;
+    let mut ids = Vec::new();
+    // Mixed case: names sort as people read them, not by code point.
+    for (bearer, name) in [(&ann, "ann"), (&admin, "Bea"), (&zoe, "Zoe")] {
+        let body = Some(json!({ "display_name": name }));
+        let (status, me) = api(&app, "PATCH", "/me", Some(bearer), body).await;
+        assert_eq!(status, 200, "{me}");
+        ids.push(me["id"].clone());
+    }
+
+    let (status, names) = api(&app, "GET", "/users/names", Some(&zoe), None).await;
+
+    assert_eq!(status, 200);
+    // The whole body: nothing but the id and the name of each.
+    assert_eq!(
+        names,
+        json!([
+            { "id": ids[0], "display_name": "ann" },
+            { "id": ids[1], "display_name": "Bea" },
+            { "id": ids[2], "display_name": "Zoe" },
+        ])
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_without_a_display_name_cannot_be_picked(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let ann = bearer_for(&app, "sub-a", "a@example.com", "member").await;
+    bearer_for(&app, "sub-new", "new@example.com", "member").await;
+    let body = Some(json!({ "display_name": "Ann" }));
+    let (_, me) = api(&app, "PATCH", "/me", Some(&ann), body).await;
+
+    let (_, names) = api(&app, "GET", "/users/names", Some(&ann), None).await;
+
+    assert_eq!(names, json!([{ "id": me["id"], "display_name": "Ann" }]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn listing_names_requires_login(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+
+    let (status, _) = api(&app, "GET", "/users/names", None, None).await;
+
+    assert_eq!(status, 401);
+}

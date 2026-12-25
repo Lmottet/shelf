@@ -129,6 +129,7 @@ export * from './updateProgressEntry';
 export * from './updateQuote';
 export * from './updateReading';
 export * from './updateTag';
+export * from './userName';
 export * from './userSummary';
 export * from './visibility';
 export * from './yearGoal';

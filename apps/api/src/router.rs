@@ -144,6 +144,7 @@ pub(crate) fn routes() -> Routes {
 
     let signed_in = OpenApiRouter::new()
         .routes(routes!(users::me, users::update_me))
+        .routes(routes!(users::list_names))
         .routes(routes!(auth::sessions::list_sessions))
         .routes(routes!(auth::sessions::revoke_session))
         .routes(routes!(push::register_push_token))
