@@ -113,8 +113,29 @@ async fn adding_needs_an_edition_you_can_see(pool: PgPool) {
 async fn an_unknown_ownership_is_rejected(pool: PgPool) {
     let u = users(pool.clone()).await;
     let a = shared_edition(&pool, "9780140328721", "Book").await;
-    let (status, _) = add(&u, &u.ann, a, "borrowed").await;
+    let (status, _) = add(&u, &u.ann, a, "lent").await;
     assert_eq!(status, 422);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn borrowed_cannot_be_written_yet(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let a = shared_edition(&pool, "9780140328721", "Book").await;
+    let b = shared_edition(&pool, "9780306406157", "Other").await;
+    let item = add_ok(&u, &u.ann, a, "owned").await;
+    let added = add(&u, &u.ann, b, "borrowed").await;
+    let body = json!({ "ownership": "borrowed", "rating": 4 });
+    let updated = patch(&u, Some(&u.ann), &item, body).await;
+    for (status, problem) in [added, updated] {
+        assert_eq!(status, 422, "{problem}");
+        assert_eq!(problem["code"], "validation", "{problem}");
+        let detail = problem["detail"].as_str().unwrap();
+        assert!(detail.contains("ownership"), "{problem}");
+    }
+    let (_, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["ownership"], "owned");
+    assert_eq!(list[0]["rating"], json!(null));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -133,6 +154,34 @@ async fn the_item_endpoints_require_login(pool: PgPool) {
         let (status, _) = api(&u.app, method, path, None, body).await;
         assert_eq!(status, 401, "{method} {path}");
     }
+}
+
+/// The next release stores `borrowed`; this one must already decode it (the
+/// CHECK still refuses it, so the test drops it).
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_borrowed_row_is_decoded_for_its_owner_and_a_viewer(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let a = shared_edition(&pool, "9780140328721", "Book").await;
+    let item = add_ok(&u, &u.ann, a, "owned").await;
+    sqlx::query("ALTER TABLE library_items DROP CONSTRAINT library_items_ownership_check")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE library_items SET ownership = 'borrowed' WHERE id = $1")
+        .bind(item.parse::<uuid::Uuid>().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (status, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
+    assert_eq!(status, 200, "{list}");
+    assert_eq!(list[0]["ownership"], "borrowed");
+    let visible = Some(json!({ "visibility": "visible" }));
+    let (status, library) = api(&u.app, "PATCH", "/me/library", Some(&u.ann), visible).await;
+    assert_eq!(status, 200, "{library}");
+    let path = format!("/libraries/{}", library["id"].as_str().unwrap());
+    let (status, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+    assert_eq!(status, 200, "{view}");
+    assert_eq!(view["items"][0]["ownership"], "borrowed");
 }
 
 // ---- PATCH /me/library/items/{id} --------------------------------------------

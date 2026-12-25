@@ -55,8 +55,12 @@ pub(crate) enum ReadingStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
+// The doc comment is the contract's description.
+/// Whether the Edition is owned, borrowed or on the Wishlist. `borrowed` is
+/// accepted from the next release: until then, writing it answers 422.
 pub(crate) enum Ownership {
     Owned,
+    Borrowed,
     /// Wanted but not owned yet.
     Wishlist,
 }
@@ -280,6 +284,17 @@ pub(crate) async fn own_item(
         .ok_or(ApiError::NotFound)
 }
 
+/// `borrowed` is decoded one release before it can be written, so that the
+/// release which stores it still has a predecessor able to read it.
+fn check_ownership(ownership: Option<Ownership>) -> Result<(), ApiError> {
+    if ownership == Some(Ownership::Borrowed) {
+        return Err(ApiError::Validation(
+            "ownership cannot be borrowed yet".into(),
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AddItem {
@@ -304,7 +319,7 @@ pub(crate) struct AddItem {
         (status = 201, description = "The new Library Item", body = OwnLibraryItem),
         (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Edition is already in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Unknown ownership", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Unknown ownership, or `borrowed`", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn add(
@@ -312,6 +327,7 @@ pub(crate) async fn add(
     State(state): State<AppState>,
     Json(input): Json<AddItem>,
 ) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
+    check_ownership(Some(input.ownership))?;
     editions::require_visible(&state.db, user.id, input.edition_id).await?;
     let id = LibraryItemId::new();
     let now = state.clock.now();
@@ -391,7 +407,7 @@ pub(crate) struct UpdateItem {
     responses(
         (status = 200, description = "The updated Library Item", body = OwnLibraryItem),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Rating outside 1 to 5, notes too long, or ownership null", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Rating outside 1 to 5, notes too long, or ownership null or `borrowed`", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update(
@@ -401,6 +417,7 @@ pub(crate) async fn update(
     Json(input): Json<UpdateItem>,
 ) -> Result<Json<OwnLibraryItem>, ApiError> {
     let ownership = input.ownership.required("ownership")?;
+    check_ownership(ownership)?;
     if input
         .rating
         .as_value()
