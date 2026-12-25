@@ -16,7 +16,7 @@ async fn cast(pool: PgPool) -> Users {
 }
 
 /// A Library Item of a new Edition in the Library of `bearer`.
-async fn item(u: &Users, bearer: &str) -> String {
+async fn paper_book(u: &Users, bearer: &str) -> String {
     book(u, bearer, "physical", PAPER_300).await.0
 }
 
@@ -39,7 +39,7 @@ fn counts(current: u32, longest: u32) -> Value {
 async fn entry_start_and_finish_days_all_count(pool: PgPool) {
     let u = cast(pool).await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(0, 0));
-    let book = item(&u, &u.ann).await;
+    let book = paper_book(&u, &u.ann).await;
 
     let first = reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-07" })).await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(0, 1));
@@ -60,7 +60,7 @@ async fn entry_start_and_finish_days_all_count(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_backdated_entry_repairs_the_streak(pool: PgPool) {
     let u = cast(pool).await;
-    let book = item(&u, &u.ann).await;
+    let book = paper_book(&u, &u.ann).await;
     let id = reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-07" })).await;
     log(&u, &u.ann, &book, &id, 10, "2026-03-09").await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
@@ -72,18 +72,20 @@ async fn a_backdated_entry_repairs_the_streak(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn days_after_today_are_ignored(pool: PgPool) {
     let u = cast(pool).await;
-    let book = item(&u, &u.ann).await;
+    let book = paper_book(&u, &u.ann).await;
     reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-10" })).await;
     let ahead = json!({ "started_on": "2026-03-11", "finished_on": "2026-03-12" });
     reading(&u, &u.ann, &book, ahead).await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
+    // Nor does the finish dated ahead earn anything.
+    assert_eq!(badges(&u, &u.ann).await, json!([]));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn today_is_the_paris_date(pool: PgPool) {
     let u = cast(pool).await;
     u.app.clock.set(datetime!(2026-03-10 23:30 UTC));
-    let book = item(&u, &u.ann).await;
+    let book = paper_book(&u, &u.ann).await;
     // Already today in Paris, though still tomorrow in UTC.
     reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-11" })).await;
     assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
@@ -92,7 +94,7 @@ async fn today_is_the_paris_date(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn others_see_the_streak_of_a_visible_library(pool: PgPool) {
     let u = cast(pool).await;
-    let book = item(&u, &u.ann).await;
+    let book = paper_book(&u, &u.ann).await;
     reading(&u, &u.ann, &book, json!({ "finished_on": "2026-03-10" })).await;
     let viewed = library_path(&u, &u.ann, "badges").await;
 
@@ -145,13 +147,13 @@ fn goal_badge(year: i32, earned_on: &str) -> Value {
 async fn finished_books_and_a_week_of_reading_earn_their_badges(pool: PgPool) {
     let u = cast(pool).await;
     assert_eq!(badges(&u, &u.ann).await, json!([]));
-    let dropped = item(&u, &u.ann).await;
+    let dropped = paper_book(&u, &u.ann).await;
     let abandoned = json!({ "finished_on": "2025-06-01", "outcome": "abandoned" });
     reading(&u, &u.ann, &dropped, abandoned).await;
     assert_eq!(badges(&u, &u.ann).await, json!([]));
 
     for day in 1..=10 {
-        let book = item(&u, &u.ann).await;
+        let book = paper_book(&u, &u.ann).await;
         finished(&u, &u.ann, &book, &format!("2026-01-{day:02}")).await;
     }
     assert_eq!(
@@ -171,7 +173,7 @@ async fn each_year_that_reached_its_goal_has_a_badge(pool: PgPool) {
     set_goal(&u, &u.ann, 2025, "pages", 500).await;
     set_goal(&u, &u.ann, 2026, "books", 5).await;
     for on in ["2024-05-01", "2025-02-01", "2025-04-01", "2026-02-01"] {
-        let book = item(&u, &u.ann).await;
+        let book = paper_book(&u, &u.ann).await;
         finished(&u, &u.ann, &book, on).await;
     }
     assert_eq!(
@@ -210,7 +212,7 @@ async fn every_format_and_a_long_book_earn_badges_until_deleted(pool: PgPool) {
 async fn a_reread_is_of_the_same_library_item(pool: PgPool) {
     let u = cast(pool).await;
     // Two Editions of one book are two Library Items.
-    let paper = item(&u, &u.ann).await;
+    let paper = paper_book(&u, &u.ann).await;
     finished(&u, &u.ann, &paper, "2026-01-01").await;
     let other = item_of(&u, &u.ann, "physical", 300).await;
     finished(&u, &u.ann, &other, "2026-01-03").await;
@@ -225,7 +227,7 @@ async fn a_reread_is_of_the_same_library_item(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn the_first_quote_is_dated_in_paris(pool: PgPool) {
     let u = cast(pool).await;
-    let book = item(&u, &u.ann).await;
+    let book = paper_book(&u, &u.ann).await;
     let path = format!("/me/library/items/{book}/quotes");
     for at in [
         datetime!(2026-01-15 23:30 UTC),

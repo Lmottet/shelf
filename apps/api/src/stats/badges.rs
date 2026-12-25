@@ -168,9 +168,9 @@ fn earned(history: &BadgeHistory) -> Vec<Badge> {
         add(key, pages::day_reaching(daily, target));
     }
 
-    let books: Vec<(Date, i64)> = finishes.iter().map(|f| (f.on, 1)).collect();
+    let finish_days: Vec<(Date, i64)> = finishes.iter().map(|f| (f.on, 1)).collect();
     badges.extend(history.goals.iter().filter_map(|goal| {
-        let reached_on = goal.tally(&books, &history.gains).reached_on?;
+        let reached_on = goal.tally(&finish_days, &history.gains).reached_on?;
         Some(Badge {
             year: Some(goal.year),
             ..Badge::new(BadgeKey::ReadingGoalReached, reached_on)
@@ -181,8 +181,8 @@ fn earned(history: &BadgeHistory) -> Vec<Badge> {
     badges
 }
 
-/// `owner`'s finished Readings up to `today`.
-async fn finishes(db: &PgPool, owner: UserId, today: Date) -> Result<Vec<Finish>, sqlx::Error> {
+/// `owner`'s finished Readings.
+async fn finishes(db: &PgPool, owner: UserId) -> Result<Vec<Finish>, sqlx::Error> {
     sqlx::query_as!(
         Finish,
         r#"SELECT r.finished_on AS "on!: Date",
@@ -192,10 +192,9 @@ async fn finishes(db: &PgPool, owner: UserId, today: Date) -> Result<Vec<Finish>
            FROM library_items i
            JOIN readings r ON r.library_item_id = i.id
            JOIN editions e ON e.id = i.edition_id
-           WHERE i.user_id = $1 AND r.outcome = 'finished' AND r.finished_on <= $2
+           WHERE i.user_id = $1 AND r.outcome = 'finished'
            ORDER BY r.finished_on, r.created_at, r.id"#,
         owner.get(),
-        today,
     )
     .fetch_all(db)
     .await
@@ -229,10 +228,12 @@ async fn badges_of(state: &AppState, subject: Subject) -> Result<Json<LibraryBad
     let (db, owner) = (&state.db, subject.owner);
     let mut gains = pages::gains(db, owner).await?;
     gains.retain(|gain| gain.on <= today);
+    let mut finishes = finishes(db, owner).await?;
+    finishes.retain(|finish| finish.on <= today);
     let mut days = streak::activity_days(db, owner).await?;
     days.retain(|day| *day <= today);
     let history = BadgeHistory {
-        finishes: finishes(db, owner, today).await?,
+        finishes,
         gains,
         days,
         first_quote: first_quote(db, owner).await?.filter(|day| *day <= today),
@@ -325,6 +326,22 @@ mod tests {
             .iter()
             .map(|b| (b.key, b.earned_on.0))
             .collect()
+    }
+
+    #[test]
+    fn a_threshold_badge_is_named_for_its_number() {
+        let named = |prefix: &str, key: BadgeKey, n: String| {
+            assert_eq!(serde_json::to_value(key).unwrap(), format!("{prefix}_{n}"));
+        };
+        for (key, n) in BOOKS {
+            named("books_finished", key, n.to_string());
+        }
+        for (key, n) in STREAKS {
+            named("streak", key, n.to_string());
+        }
+        for (key, n) in PAGES {
+            named("pages", key, n.to_string());
+        }
     }
 
     #[test]

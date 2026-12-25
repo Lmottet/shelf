@@ -7,7 +7,7 @@
 import type { Tag } from './tag';
 
 export interface TagCount {
-  /** The finished books carrying it. */
+  /** The finished books carrying it, each counted once. */
   books: number;
   tag: Tag;
 }

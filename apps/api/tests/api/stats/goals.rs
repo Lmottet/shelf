@@ -132,6 +132,7 @@ async fn a_year_or_target_out_of_bounds_is_refused_naming_it(pool: PgPool) {
         (2026, books(10_001), books_range),
         (2026, pages(0), pages_range),
         (2026, pages(10_000_001), pages_range),
+        (2026, books(3_000_000_000), books_range),
     ] {
         let (status, e) = set(&u, Some(&u.ann), year, goal).await;
         assert_eq!(
