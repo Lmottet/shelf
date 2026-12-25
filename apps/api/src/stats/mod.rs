@@ -4,6 +4,7 @@
 
 pub(crate) mod badges;
 pub(crate) mod goals;
+mod lending;
 pub(crate) mod library;
 mod pages;
 mod streak;

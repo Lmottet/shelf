@@ -3433,7 +3433,8 @@ export const getGetLibraryStatsUrl = (id: string,
 }
 
 /**
- * What its owner read in a year, or over all time when none is asked for.
+ * What its owner read and lent in a year, or over all time when none is
+ * asked for.
  * The Library must be visible or your own.
  * @summary Get a Library's stats.
  */
@@ -5559,7 +5560,7 @@ export const getGetOwnLibraryStatsUrl = (params?: GetOwnLibraryStatsParams,) => 
 }
 
 /**
- * What you read in a year, or over all time when none is asked for.
+ * What you read and lent in a year, or over all time when none is asked for.
  * @summary Get your Library's stats.
  */
 export const getOwnLibraryStats = async (params?: GetOwnLibraryStatsParams, options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryStatsResponse> => {

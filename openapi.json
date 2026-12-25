@@ -4865,7 +4865,7 @@
           "stats"
         ],
         "summary": "Get a Library's stats.",
-        "description": "What its owner read in a year, or over all time when none is asked for.\nThe Library must be visible or your own.",
+        "description": "What its owner read and lent in a year, or over all time when none is\nasked for.\nThe Library must be visible or your own.",
         "operationId": "get_library_stats",
         "parameters": [
           {
@@ -8162,7 +8162,7 @@
           "stats"
         ],
         "summary": "Get your Library's stats.",
-        "description": "What you read in a year, or over all time when none is asked for.",
+        "description": "What you read and lent in a year, or over all time when none is asked for.",
         "operationId": "get_own_library_stats",
         "parameters": [
           {
@@ -12990,7 +12990,8 @@
           "first_reread",
           "first_quote",
           "pages_10000",
-          "pages_50000"
+          "pages_50000",
+          "loans_given_5"
         ]
       },
       "BlogImage": {
@@ -14073,12 +14074,13 @@
       },
       "LibraryStats": {
         "type": "object",
-        "description": "What a Library's owner read in one year, or over all time.",
+        "description": "What a Library's owner read and lent in one year, or over all time.",
         "required": [
           "books_finished",
           "pages_read",
           "abandoned",
           "finished_without_page_count",
+          "loans_given",
           "formats",
           "top_tags",
           "active_years"
@@ -14132,6 +14134,11 @@
                 "type": "null"
               }
             ]
+          },
+          "loans_given": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Loans to another User still named on them, returned or not, by the day\neach started, or was recorded when it has none."
           },
           "months": {
             "type": [

@@ -30,4 +30,5 @@ export const BadgeKey = {
   first_quote: 'first_quote',
   pages_10000: 'pages_10000',
   pages_50000: 'pages_50000',
+  loans_given_5: 'loans_given_5',
 } as const;
