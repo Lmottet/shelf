@@ -20,8 +20,8 @@ export interface OwnLoan {
   library_item_id: string;
   /**
      * The name of someone outside the app, as you typed it, or the last
-     * display name of a borrower who has since been removed. Only ever
-     * returned to you.
+     * display name of a borrower who took their name off or has since been
+     * removed. Only ever returned to you.
      * @nullable
      */
   name?: string | null;

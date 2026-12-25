@@ -3,9 +3,10 @@
 //! Loan, on a lent item only) or a name, shown to no one but the item's owner.
 //! An item keeps its past Loans and has at most one open.
 //!
-//! An in-app Loan is one record, owned by the lender. Its borrower reads it and
-//! marks it returned whatever either Library's visibility: the one exception to
-//! the visibility gate, so those queries name the borrower in their own WHERE
+//! An in-app Loan is one record, owned by the lender. Its borrower reads it,
+//! marks it returned, takes their name off it or adds its Edition to their own
+//! Library whatever either Library's visibility: the one exception to the
+//! visibility gate, so those queries name the borrower in their own WHERE
 //! clause and select nothing of the lender's item but its Edition. Every other
 //! query names the owner. Anyone else gets the same 404 as for a missing item or
 //! Loan.
@@ -71,8 +72,8 @@ pub(crate) struct OwnLoan {
     /// The User borrowing, or null when `name` says who.
     borrower: Option<UserName>,
     /// The name of someone outside the app, as you typed it, or the last
-    /// display name of a borrower who has since been removed. Only ever
-    /// returned to you.
+    /// display name of a borrower who took their name off or has since been
+    /// removed. Only ever returned to you.
     name: Option<String>,
     /// `YYYY-MM-DD`, or null when unknown.
     #[schema(value_type = Option<String>, format = Date)]
@@ -315,12 +316,18 @@ fn check_direction(direction: LoanDirection, names_a_user: bool) -> Result<(), A
 }
 
 /// Whether `borrower`'s item can still be the one linked to an open Loan: it is
-/// borrowed and records no receipt from elsewhere.
+/// borrowed and records no receipt from elsewhere. `locked` is the item held by
+/// this transaction: one linked since it was chosen cannot stay, as locking it
+/// now would break the order.
 async fn can_stay_linked(
     db: &mut PgConnection,
     borrower: Uuid,
     item: Uuid,
+    locked: Option<(UserId, LibraryItemId)>,
 ) -> Result<bool, ApiError> {
+    if locked.is_none_or(|(_, locked)| locked.get() != item) {
+        return Ok(false);
+    }
     let can = sqlx::query_scalar!(
         r#"SELECT EXISTS (
                SELECT 1 FROM library_items i
@@ -660,7 +667,7 @@ pub(crate) async fn update_loan(
     check_direction(current.direction, borrower.is_some())?;
     if reopens
         && let (Some(borrower), Some(theirs)) = (borrower, link)
-        && !can_stay_linked(&mut tx, borrower, theirs).await?
+        && !can_stay_linked(&mut tx, borrower, theirs, linked).await?
     {
         // Never refused: the lender is not told what the borrower did.
         link = None;

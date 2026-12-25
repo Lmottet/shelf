@@ -15347,7 +15347,7 @@
               "string",
               "null"
             ],
-            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who has since been removed. Only ever\nreturned to you."
+            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who took their name off or has since been\nremoved. Only ever returned to you."
           },
           "returned_on": {
             "type": [
