@@ -247,6 +247,26 @@ async fn a_wishlist_item_accepts_readings(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_borrowed_items_reading_is_kept_when_its_ownership_changes(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "borrowed").await;
+    let body = json!({ "started_on": "2026-01-05", "finished_on": "2026-01-20" });
+    let (status, reading) = log(&u, Some(&u.ann), &item, body).await;
+    assert_eq!(status, 201, "{reading}");
+    expect_status(&u, &u.ann, &item, "finished").await;
+
+    let item_path = format!("/me/library/items/{item}");
+    for ownership in ["owned", "wishlist", "borrowed"] {
+        let body = Some(json!({ "ownership": ownership }));
+        let (status, got) = api(&u.app, "PATCH", &item_path, Some(&u.ann), body).await;
+        assert_eq!(status, 200, "{got}");
+        assert_eq!(got["reading_status"], "finished");
+        let (_, list) = api(&u.app, "GET", &path(&item), Some(&u.ann), None).await;
+        assert_eq!(list, json!([reading]));
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn invalid_readings_are_rejected(pool: PgPool) {
     let u = users(pool).await;
     let item = add_item(&u, &u.ann, BOOK, "owned").await;

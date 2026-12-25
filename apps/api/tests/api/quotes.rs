@@ -260,6 +260,21 @@ async fn quotes_stay_from_wishlist_to_owned_and_go_with_the_item(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_borrowed_items_quote_is_kept_when_its_ownership_changes(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "borrowed").await;
+    let quote = added(&u, &item, json!({ "text": "So it goes." })).await;
+
+    let item_path = format!("/me/library/items/{item}");
+    for ownership in ["owned", "wishlist", "borrowed"] {
+        let body = Some(json!({ "ownership": ownership }));
+        let (status, _) = api(&u.app, "PATCH", &item_path, Some(&u.ann), body).await;
+        assert_eq!(status, 200);
+        assert_eq!(list(&u, Some(&u.ann), &item).await.1, json!([quote]));
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn every_quote_route_needs_a_login(pool: PgPool) {
     let u = users(pool).await;
     let item = add_item(&u, &u.ann, BOOK, "owned").await;

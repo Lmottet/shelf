@@ -4094,7 +4094,7 @@ export const getUpdateLibraryItemUrl = (id: string,) => {
 }
 
 /**
- * Move Wishlist to owned, set or clear the rating (1 to 5), set or clear the
+ * Change the ownership, set or clear the rating (1 to 5), set or clear the
  * private notes. Another User's item is a 404.
  * @summary Update one of your Library Items.
  */

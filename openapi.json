@@ -5628,7 +5628,7 @@
             }
           },
           "422": {
-            "description": "Unknown ownership, or `borrowed`",
+            "description": "Unknown ownership",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5787,7 +5787,7 @@
           "items"
         ],
         "summary": "Update one of your Library Items.",
-        "description": "Move Wishlist to owned, set or clear the rating (1 to 5), set or clear the\nprivate notes. Another User's item is a 404.",
+        "description": "Change the ownership, set or clear the rating (1 to 5), set or clear the\nprivate notes. Another User's item is a 404.",
         "operationId": "update_library_item",
         "parameters": [
           {
@@ -5883,7 +5883,7 @@
             }
           },
           "422": {
-            "description": "Rating outside 1 to 5, notes too long, or ownership null or `borrowed`",
+            "description": "Rating outside 1 to 5, notes too long, or ownership null",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14053,7 +14053,7 @@
       },
       "Ownership": {
         "type": "string",
-        "description": "Whether the Edition is owned, borrowed or on the Wishlist. `borrowed` is\naccepted from the next release: until then, writing it answers 422.",
+        "description": "Whether the Edition is owned, borrowed or on the Wishlist.",
         "enum": [
           "owned",
           "borrowed",
@@ -14950,7 +14950,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Ownership",
-                "description": "Move between Wishlist and owned. Not nullable."
+                "description": "Owned, borrowed or Wishlist. Not nullable."
               },
               {
                 "type": "null"
