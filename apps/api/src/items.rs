@@ -293,10 +293,12 @@ pub(crate) async fn borrow(
         Ownership::Owned => return Err(ApiError::AlreadyOwned),
         Ownership::Wishlist => {
             sqlx::query!(
-                "UPDATE library_items SET ownership = $2, updated_at = $3 WHERE id = $1",
+                "UPDATE library_items SET ownership = $2, updated_at = $3
+                 WHERE id = $1 AND user_id = $4",
                 row.id,
                 Ownership::Borrowed as Ownership,
                 now,
+                user.get(),
             )
             .execute(db)
             .await?;

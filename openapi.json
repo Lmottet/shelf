@@ -8589,7 +8589,7 @@
             }
           },
           "409": {
-            "description": "Reopening it while the item has another open Loan (`loan_open`), or when the item's ownership no longer matches it (`loan_needs_ownership`)",
+            "description": "Reopening it while the item has another open Loan, or a received one while the item is linked to an open Loan made to you (`loan_open`), or when the item's ownership no longer matches it (`loan_needs_ownership`)",
             "content": {
               "application/problem+json": {
                 "schema": {

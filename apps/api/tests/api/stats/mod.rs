@@ -2,8 +2,8 @@
 
 mod badges;
 mod goals;
-mod lending;
 mod library;
+mod loans_given;
 
 use crate::support::*;
 use serde_json::{Value, json};

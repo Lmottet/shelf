@@ -933,3 +933,165 @@ async fn only_the_borrower_uses_the_borrower_routes(pool: PgPool) {
         Value::Null
     );
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_received_loan_is_not_reopened_beside_a_linked_open_loan(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let theirs = item(&u, &u.bob, "9780140328721", "borrowed").await;
+    let (status, received) = start(&u, Some(&u.bob), &theirs, json!({ "name": "Library" })).await;
+    assert_eq!(status, 201, "{received}");
+    let received = received["id"].as_str().unwrap();
+    assert_eq!(
+        give_back(&u, Some(&u.bob), received, json!({})).await.0,
+        200
+    );
+
+    // The same Edition, now lent to Bob by Ann, onto the item he already has.
+    let edition = own_item(&u, &u.bob, &theirs).await["edition"]["id"].clone();
+    let body = json!({ "edition_id": edition, "ownership": "owned" });
+    let (status, owned) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.ann),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{owned}");
+    let loan = lend(
+        &u,
+        owned["id"].as_str().unwrap(),
+        json!({ "borrower_id": bob }),
+    )
+    .await;
+    assert_eq!(take(&u, &u.bob, &loan).await, theirs);
+
+    let reopen = json!({ "returned_on": null });
+    let (status, problem) = edit(&u, Some(&u.bob), received, reopen.clone()).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_open")));
+    assert_eq!(give_back(&u, Some(&u.ann), &loan, json!({})).await.0, 200);
+    assert_eq!(edit(&u, Some(&u.bob), received, reopen).await.0, 200);
+}
+
+/// Return once some statement waits for a lock.
+async fn until_blocked(db: &PgPool) {
+    let waiting = "SELECT count(*) FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
+    for tries in 0.. {
+        let blocked: i64 = sqlx::query_scalar(waiting).fetch_one(db).await.unwrap();
+        if blocked > 0 {
+            break;
+        }
+        assert!(tries < 500, "nothing ever waited");
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_link_made_while_the_lender_reopens_is_kept(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    assert_eq!(give_back(&u, Some(&u.ann), &loan, json!({})).await.0, 200);
+
+    // Hold Ann's item: her reopen has read the Loan, unlinked, and waits.
+    let db = &u.app.db;
+    let mut held = db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM library_items WHERE id = $1::uuid FOR UPDATE")
+        .bind(&owned)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let reopen = edit(&u, Some(&u.ann), &loan, json!({ "returned_on": null }));
+    let carry_on = async {
+        until_blocked(db).await;
+        let theirs = take(&u, &u.bob, &loan).await;
+        held.commit().await.unwrap();
+        theirs
+    };
+    let ((status, reopened), theirs) = tokio::join!(reopen, carry_on);
+    assert_eq!(status, 200, "{reopened}");
+    assert_eq!(borrowed(&u, &u.bob).await[0]["borrowed_item_id"], theirs);
+}
+
+/// Whether nobody holds the Loan.
+async fn lockable(db: &PgPool, loan: &str) -> bool {
+    sqlx::query("SELECT id FROM loans WHERE id = $1::uuid FOR UPDATE NOWAIT")
+        .bind(loan)
+        .fetch_optional(db)
+        .await
+        .is_ok()
+}
+
+// Removing a User meets the other writers in the lock order, items before
+// Loans, so that neither side can deadlock.
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn removing_a_borrower_takes_their_items_before_the_loans(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    let theirs = take(&u, &u.bob, &loan).await;
+
+    // Bob deleting the linked item holds it, and wants the Loan next.
+    let db = &u.app.db;
+    let mut held = db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM library_items WHERE id = $1::uuid FOR UPDATE")
+        .bind(&theirs)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let path = format!("/users/{bob}");
+    let removal = api(&u.app, "DELETE", &path, Some(&u.admin), None);
+    let carry_on = async {
+        until_blocked(db).await;
+        let free = lockable(db, &loan).await;
+        held.commit().await.unwrap();
+        free
+    };
+    let ((status, problem), free) = tokio::join!(removal, carry_on);
+    assert!(
+        free,
+        "the removal waits for the item while holding the Loan"
+    );
+    assert_eq!(status, 204, "{problem}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn removing_a_user_takes_every_loan_of_theirs_in_id_order(pool: PgPool) {
+    let u = users(pool).await;
+    let ann = name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    // Ann and Bob lent to each other: removing both meets on these two.
+    let anns = item(&u, &u.ann, "9780140328721", "owned").await;
+    let first = lend(&u, &anns, json!({ "borrower_id": bob })).await;
+    let bobs = item(&u, &u.bob, "9780306406157", "owned").await;
+    let (status, second) = start(&u, Some(&u.bob), &bobs, json!({ "borrower_id": ann })).await;
+    assert_eq!(status, 201, "{second}");
+    let second = second["id"].as_str().unwrap();
+
+    let db = &u.app.db;
+    let mut held = db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM loans WHERE id = $1::uuid FOR UPDATE")
+        .bind(&first)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let path = format!("/users/{ann}");
+    let removal = api(&u.app, "DELETE", &path, Some(&u.admin), None);
+    let carry_on = async {
+        until_blocked(db).await;
+        let free = lockable(db, second).await;
+        held.commit().await.unwrap();
+        free
+    };
+    let ((status, problem), free) = tokio::join!(removal, carry_on);
+    assert!(free, "the later Loan is taken before the earlier one");
+    assert_eq!(status, 204, "{problem}");
+}

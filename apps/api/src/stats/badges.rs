@@ -13,7 +13,7 @@ use uuid::Uuid;
 use super::{
     Subject,
     goals::{self, ReadingGoal},
-    lending,
+    loans_given,
     pages::{self, Gain},
     streak::{self, Streak},
 };
@@ -138,7 +138,7 @@ struct BadgeHistory {
     first_quote: Option<Date>,
     goals: Vec<ReadingGoal>,
     /// The day of each Loan given, oldest first.
-    loans: Vec<Date>,
+    loans_given: Vec<Date>,
 }
 
 /// The Badges `history` earns, oldest first.
@@ -170,7 +170,7 @@ fn earned(history: &BadgeHistory) -> Vec<Badge> {
     let reread = finishes.iter().find(|f| !read.insert(f.item));
     add(BadgeKey::FirstReread, reread.map(|f| f.on));
     add(BadgeKey::FirstQuote, history.first_quote);
-    let fifth = history.loans.get(LENDER_LOANS - 1);
+    let fifth = history.loans_given.get(LENDER_LOANS - 1);
     add(BadgeKey::LoansGiven5, fifth.copied());
     for (key, target) in PAGES {
         let daily = history.gains.iter().map(|g| (g.on, g.pages));
@@ -241,15 +241,15 @@ async fn badges_of(state: &AppState, subject: Subject) -> Result<Json<LibraryBad
     finishes.retain(|finish| finish.on <= today);
     let mut days = streak::activity_days(db, owner).await?;
     days.retain(|day| *day <= today);
-    let mut loans = lending::given(db, owner).await?;
-    loans.retain(|day| *day <= today);
+    let mut given = loans_given::days(db, owner).await?;
+    given.retain(|day| *day <= today);
     let history = BadgeHistory {
         finishes,
         gains,
         days,
         first_quote: first_quote(db, owner).await?.filter(|day| *day <= today),
         goals: goals::all(db, owner).await?,
-        loans,
+        loans_given: given,
     };
     Ok(Json(LibraryBadges {
         streak: streak::streak(&history.days, today),

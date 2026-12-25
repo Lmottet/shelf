@@ -4,6 +4,15 @@
 
 CREATE FUNCTION loans_keep_borrower_name() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    -- The cascades would lock these rows after the UPDATE below, against the
+    -- order every Loan write takes them in: items, then Loans, each in id
+    -- order. Another writer, or the removal of a User they lent to or borrowed
+    -- from, would then deadlock with this one.
+    PERFORM 1 FROM library_items WHERE user_id = OLD.id ORDER BY id FOR UPDATE;
+    PERFORM 1 FROM loans
+    WHERE borrower_id = OLD.id OR user_id = OLD.id
+    ORDER BY id FOR UPDATE;
+
     UPDATE loans
     SET counterparty_name = OLD.display_name::text,
         borrower_id = NULL,

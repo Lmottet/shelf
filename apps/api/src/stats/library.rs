@@ -11,7 +11,7 @@ use uuid::Uuid;
 use super::{
     Subject, check_year,
     goals::{self, GoalUnit},
-    lending,
+    loans_given,
     pages::{self, Gain},
     streak,
 };
@@ -339,8 +339,8 @@ async fn stats(
             })
             .collect()
     });
-    let mut loans = lending::given(db, subject.owner).await?;
-    loans.retain(|day| period.holds(*day));
+    let mut given = loans_given::days(db, subject.owner).await?;
+    given.retain(|day| period.holds(*day));
     let goal = match period.year {
         Some(year) => year_goal(db, subject, year, &counts.finishes, &gains).await?,
         None => None,
@@ -351,7 +351,7 @@ async fn stats(
         pages_read: gains.iter().map(|gain| gain.pages).sum(),
         abandoned: counts.abandoned,
         finished_without_page_count: counts.finished_without_page_count,
-        loans_given: loans.len().try_into().map_err(anyhow::Error::from)?,
+        loans_given: given.len().try_into().map_err(anyhow::Error::from)?,
         months,
         goal,
         formats: counts.formats.into(),
