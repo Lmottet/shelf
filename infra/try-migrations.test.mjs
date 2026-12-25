@@ -6,15 +6,24 @@
 // Needs sqlx-cli on PATH.
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, afterEach, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const SCRIPT = fileURLToPath(new URL('try-migrations.mjs', import.meta.url));
-const server = new URL(process.env.DATABASE_URL ?? 'postgres://shelf:shelf@localhost:5432/shelf');
+// As cargo does, the environment first, then the repo's .env.
+const fromDotEnv = () => {
+  try {
+    return parseEnv(readFileSync(new URL('../.env', import.meta.url), 'utf8')).DATABASE_URL;
+  } catch {
+    return undefined;
+  }
+};
+const server = new URL(process.env.DATABASE_URL ?? fromDotEnv() ?? 'postgres://shelf:shelf@localhost:5432/shelf');
 const database = (name) => {
   const url = new URL(server);
   url.pathname = `/${name}_${process.pid}`;

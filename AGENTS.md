@@ -23,7 +23,7 @@ This section defines "verified" in this repo. Where a skill says to run the full
 
 **Always, before a push:** regenerate generated files, run `cargo fmt` and `pnpm format:check`, and lint and type-check what you touched (`cargo clippy --workspace --all-targets --locked -- -D warnings`; `pnpm lint`, `pnpm typecheck`).
 
-**Tests** follow the paths in your diff against the pull request's base, leaving out Markdown and generated files. Rust tests need Postgres running and `DATABASE_URL` set ("Database and tests").
+**Tests** follow the paths in your diff against the pull request's base, leaving out Markdown and generated files. Rust tests need Postgres running and `DATABASE_URL` set. Build, lint and test with `SQLX_OFFLINE=true`, so the schema of that database does not matter ("Database and tests").
 
 The **full run** is for a diff touching any of:
 
@@ -108,6 +108,9 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 ## Database and tests
 
 - Local Postgres 18 (matches Neon), role/password/db `shelf`: `docker compose up -d db` (port 5432), or on a machine without Docker a portable Postgres 18 cluster (`initdb -U shelf`, `pg_ctl -o "-p 5433" start`). `.env` holds the `DATABASE_URL` that matches the machine; read it before assuming a port. Then `cargo sqlx migrate run` from `apps/api`. The pool is lazy; the app and `/healthz` work with Postgres down.
+- The database `.env` names is the dev database and holds `origin/main`'s migrations only: `node scripts/dev-db.mjs` brings it up to date. Never apply a branch's migration to it, since that migration may still be renumbered or edited.
+- To write SQL or run `cargo sqlx prepare` on a branch, create a throwaway database on the same server (`shelf_<branch>`), point `DATABASE_URL` at it with `SQLX_OFFLINE` unset, `cargo sqlx migrate run` from `apps/api`, and drop it when done (drop and recreate it after renumbering a migration).
+- `#[sqlx::test]` names each test database after the test alone, so two worktrees testing on one server destroy each other's: one test run at a time per server.
 - Use `query!`/`query_as!`. After changing any SQL or migration run `cargo sqlx prepare --workspace` and commit `.sqlx/`; CI runs `--check`. Builds without a DB use `SQLX_OFFLINE=true`.
 - Tests: `#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]` gives a fresh database per test; `TestApp::new(pool)` (in `tests/api/support`) gives the Router, pool, `Clock` (adjustable) and a wiremock `mock` server whose URL fills `config`'s external base URLs. `Clock` lives in `AppState`; never call `now()` on system time elsewhere.
 
