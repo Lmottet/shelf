@@ -61,7 +61,7 @@ export const fr = {
     meeting_started: 'Cette rencontre a commencé.',
     mobile_session_required: 'Cette action se fait depuis l’application mobile.',
     loan_open: 'Ce livre a un prêt en cours.',
-    loan_needs_ownership: 'Seul un livre possédé se prête, et seul un livre emprunté note un emprunt.',
+    loan_needs_ownership: 'Seul un livre possédé peut être prêté, et seul un livre emprunté peut noter un prêt reçu.',
     loan_returned: 'Ce prêt est déjà rendu.',
     rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
     upstream: 'Un service externe est indisponible. Réessayez plus tard.',
