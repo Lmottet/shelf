@@ -6,9 +6,13 @@ use std::collections::BTreeMap;
 
 use sqlx::PgPool;
 use time::Date;
-use uuid::Uuid;
 
-use crate::{editions::Length, ids::UserId, progress::ProgressUnit};
+use crate::{
+    editions::Length,
+    ids::UserId,
+    progress::ProgressUnit,
+    readings::history::{self, ReadingEntries},
+};
 
 /// The pages one Reading gained on one day, never zero.
 #[derive(Debug, PartialEq, Eq)]
@@ -17,68 +21,11 @@ pub(super) struct Gain {
     pub(super) pages: i64,
 }
 
-struct Entry {
-    unit: ProgressUnit,
-    position: i32,
-    on: Date,
-}
-
-/// What one Reading's pages are worked out from.
-struct ReadingEntries {
-    id: Uuid,
-    /// The Edition's, as it is now.
-    length: Length,
-    /// Set only when the outcome is finished.
-    finished_on: Option<Date>,
-    /// By day, then in the order they were logged.
-    entries: Vec<Entry>,
-}
-
 /// Everything `owner` ever gained, oldest day first: one Gain per Reading per
 /// day, future dates included. A period is cut out of the result, never out of
 /// the entries, since each gain depends on the ones before it.
 pub(super) async fn gains(db: &PgPool, owner: UserId) -> Result<Vec<Gain>, sqlx::Error> {
-    let rows = sqlx::query!(
-        r#"SELECT r.id,
-                  CASE WHEN r.outcome = 'finished' THEN r.finished_on END
-                      AS "finished_on: Date",
-                  e.page_count, e.chapter_count, e.duration_minutes,
-                  p.unit AS "unit?: ProgressUnit",
-                  p.position AS "position?",
-                  p.logged_on AS "logged_on?: Date"
-           FROM library_items i
-           JOIN readings r ON r.library_item_id = i.id
-           JOIN editions e ON e.id = i.edition_id
-           LEFT JOIN progress_entries p ON p.reading_id = r.id
-           WHERE i.user_id = $1
-           ORDER BY r.id, p.logged_on, p.created_at, p.id"#,
-        owner.get(),
-    )
-    .fetch_all(db)
-    .await?;
-
-    let mut readings: Vec<ReadingEntries> = Vec::new();
-    for row in rows {
-        if readings.last().is_none_or(|r| r.id != row.id) {
-            readings.push(ReadingEntries {
-                id: row.id,
-                length: Length {
-                    page_count: row.page_count,
-                    chapter_count: row.chapter_count,
-                    duration_minutes: row.duration_minutes,
-                },
-                finished_on: row.finished_on,
-                entries: Vec::new(),
-            });
-        }
-        // All three are null on a Reading without entries.
-        if let (Some(reading), Some(unit), Some(position), Some(on)) =
-            (readings.last_mut(), row.unit, row.position, row.logged_on)
-        {
-            reading.entries.push(Entry { unit, position, on });
-        }
-    }
-
+    let readings = history::logged(db, owner).await?;
     let mut gains: Vec<Gain> = readings.iter().flat_map(daily_gains).collect();
     gains.sort_by_key(|gain| gain.on);
     Ok(gains)
@@ -132,8 +79,10 @@ pub(super) fn day_reaching(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::readings::history::Entry;
     use ProgressUnit::{Chapter, Page, RemainingMinutes};
     use time::macros::date;
+    use uuid::Uuid;
 
     const LENGTH: Length = Length {
         page_count: Some(100),

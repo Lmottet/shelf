@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.finished_on AS \"on!: Date\",\n                  i.id AS item,\n                  e.format AS \"format: Format\",\n                  e.page_count\n           FROM library_items i\n           JOIN readings r ON r.library_item_id = i.id\n           JOIN editions e ON e.id = i.edition_id\n           WHERE i.user_id = $1 AND r.outcome = 'finished'\n           ORDER BY r.finished_on, r.created_at, r.id",
+  "query": "SELECT r.finished_on AS \"on!: Date\",\n                  r.outcome AS \"outcome!: Outcome\",\n                  i.id AS item,\n                  e.format AS \"format: Format\",\n                  e.page_count\n           FROM library_items i\n           JOIN readings r ON r.library_item_id = i.id\n           JOIN editions e ON e.id = i.edition_id\n           WHERE i.user_id = $1 AND r.finished_on IS NOT NULL\n           ORDER BY r.finished_on, r.created_at, r.id",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "outcome!: Outcome",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "item",
         "type_info": "Uuid",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "format: Format",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "page_count",
         "type_info": "Int4",
         "origin": {
@@ -55,10 +66,11 @@
     },
     "nullable": [
       true,
+      true,
       false,
       false,
       true
     ]
   },
-  "hash": "85ee5b2fc7408923667531ed164fbeedbbb0467e8786a7089e551fe100aa2d5f"
+  "hash": "8a5d87cef0e48bd5f3a1b2530e079b89fe973106d99d50bd073a3255cca675b7"
 }

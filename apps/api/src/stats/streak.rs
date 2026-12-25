@@ -2,11 +2,8 @@
 //! Europe/Paris calendar.
 
 use serde::Serialize;
-use sqlx::PgPool;
 use time::Date;
 use utoipa::ToSchema;
-
-use crate::ids::UserId;
 
 /// Runs of consecutive days with reading activity, as day counts.
 #[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -15,28 +12,6 @@ pub(crate) struct Streak {
     current: u32,
     /// The longest run ever.
     longest: u32,
-}
-
-/// `owner`'s activity days, ascending and each once: a Progress entry's date,
-/// and a Reading's start and finish dates, whatever its outcome. Future ones
-/// are included.
-pub(super) async fn activity_days(db: &PgPool, owner: UserId) -> Result<Vec<Date>, sqlx::Error> {
-    sqlx::query_scalar!(
-        r#"SELECT d.day AS "day!"
-           FROM library_items i
-           JOIN readings r ON r.library_item_id = i.id
-           CROSS JOIN LATERAL (
-               VALUES (r.started_on), (r.finished_on)
-               UNION ALL
-               SELECT p.logged_on FROM progress_entries p WHERE p.reading_id = r.id
-           ) AS d (day)
-           WHERE i.user_id = $1 AND d.day IS NOT NULL
-           GROUP BY d.day
-           ORDER BY d.day"#,
-        owner.get(),
-    )
-    .fetch_all(db)
-    .await
 }
 
 /// The runs of consecutive days in `days` (ascending, distinct).
