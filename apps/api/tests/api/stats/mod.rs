@@ -2,6 +2,7 @@
 
 mod badges;
 mod goals;
+mod lending;
 mod library;
 
 use crate::support::*;
