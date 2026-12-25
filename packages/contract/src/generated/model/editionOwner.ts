@@ -7,13 +7,13 @@
 import type { Owner } from './owner';
 
 /**
- * Another User who owns a copy, in a Library you may see.
+ * Another User who owns the Edition, in a Library you may see.
  */
 export interface EditionOwner {
   item_id: string;
-  /** Whether a lent Loan is open on their copy. */
+  /** Whether a lent Loan is open on their Library Item. */
   lent: boolean;
-  /** Their Library, to open it at this book. */
+  /** Their Library, to open it at this Library Item. */
   library_id: string;
   user: Owner;
 }

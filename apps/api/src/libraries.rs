@@ -116,10 +116,7 @@ pub(crate) async fn read(
         .into_iter()
         .map(|r| Library {
             id: r.id,
-            owner: Owner {
-                id: r.owner_id,
-                display_name: r.display_name,
-            },
+            owner: Owner::new(r.owner_id, r.display_name),
             visibility: r.visibility,
             is_own: r.owner_id == viewer.get(),
             created_at: r.created_at,

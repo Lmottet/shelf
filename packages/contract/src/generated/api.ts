@@ -2575,8 +2575,8 @@ export const getGetEditionHoldersUrl = (id: string,) => {
 }
 
 /**
- * Your own item for it, whatever its ownership, and the other Users who own a
- * copy in a visible Library, each with whether that copy is lent out.
+ * Your own item for it, whatever its ownership, and the other Users who own it
+ * in a visible Library, each with whether their item is lent out.
  * Borrowed items, Wishlists and private Libraries never appear among the
  * owners. The same tome lists the other Editions at exactly the same position
  * in a Series, each with your item and its owners under the same rules. Your

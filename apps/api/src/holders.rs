@@ -1,5 +1,5 @@
 //! "Who owns this?": the caller's own Library Item for an Edition and the
-//! Users who own a copy of it.
+//! Users who own it.
 //!
 //! It only composes what other modules let the caller see: `editions` decides
 //! which Editions are theirs to ask about or be shown, `series` which are the
@@ -34,14 +34,14 @@ pub(crate) struct HeldItem {
     lent: bool,
 }
 
-/// Another User who owns a copy, in a Library you may see.
+/// Another User who owns the Edition, in a Library you may see.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct EditionOwner {
     user: libraries::Owner,
-    /// Their Library, to open it at this book.
+    /// Their Library, to open it at this Library Item.
     library_id: Uuid,
     item_id: Uuid,
-    /// Whether a lent Loan is open on their copy.
+    /// Whether a lent Loan is open on their Library Item.
     lent: bool,
 }
 
@@ -90,8 +90,8 @@ fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOw
 
 /// Who owns this Edition?
 ///
-/// Your own item for it, whatever its ownership, and the other Users who own a
-/// copy in a visible Library, each with whether that copy is lent out.
+/// Your own item for it, whatever its ownership, and the other Users who own it
+/// in a visible Library, each with whether their item is lent out.
 /// Borrowed items, Wishlists and private Libraries never appear among the
 /// owners. The same tome lists the other Editions at exactly the same position
 /// in a Series, each with your item and its owners under the same rules. Your

@@ -668,16 +668,11 @@ pub(crate) async fn visible(
     viewer: UserId,
     id: EditionId,
 ) -> Result<Visible, ApiError> {
-    sqlx::query_as!(
-        Visible,
-        r#"SELECT created_by IS NOT NULL AS "is_manual!" FROM editions
-           WHERE id = $1 AND (created_by IS NULL OR created_by = $2)"#,
-        id.get(),
-        viewer.get()
-    )
-    .fetch_optional(db)
-    .await?
-    .ok_or(ApiError::NotFound)
+    seen_by(db, viewer, &[id.get()])
+        .await?
+        .pop()
+        .map(|(_, visible)| visible)
+        .ok_or(ApiError::NotFound)
 }
 
 /// [`visible`] for a caller that only needs the check.
@@ -696,16 +691,37 @@ pub(crate) async fn visible_in_order(
     viewer: UserId,
     ids: &[Uuid],
 ) -> Result<Vec<Uuid>, ApiError> {
-    let visible = sqlx::query_scalar!(
-        "SELECT id FROM editions
-         WHERE id = ANY($1) AND (created_by IS NULL OR created_by = $2)
-         ORDER BY publication_year NULLS LAST, match_key(title), title, id",
+    let seen = seen_by(db, viewer, ids).await?;
+    Ok(seen.into_iter().map(|(id, _)| id).collect())
+}
+
+/// The one rule behind [`visible`] and [`visible_in_order`], in the latter's
+/// order.
+async fn seen_by(
+    db: &sqlx::PgPool,
+    viewer: UserId,
+    ids: &[Uuid],
+) -> Result<Vec<(Uuid, Visible)>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT id, created_by IS NOT NULL AS "is_manual!" FROM editions
+           WHERE id = ANY($1) AND (created_by IS NULL OR created_by = $2)
+           ORDER BY publication_year NULLS LAST, match_key(title), title, id"#,
         ids,
         viewer.get()
     )
     .fetch_all(db)
     .await?;
-    Ok(visible)
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.id,
+                Visible {
+                    is_manual: r.is_manual,
+                },
+            )
+        })
+        .collect())
 }
 
 /// Get an Edition.

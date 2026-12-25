@@ -1,5 +1,5 @@
-//! "Who owns this?": the caller's own item for an Edition, and the Users who
-//! own a copy.
+//! "Who owns this?": the caller's own item for an Edition, and the other Users
+//! who own it.
 
 use crate::support::*;
 use serde_json::{Value, json};
@@ -112,8 +112,21 @@ async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(po
     let path = format!("/me/library/items/{item}");
     let private = json!({ "rating": 5, "notes": "for my eyes only" });
     say(&u, "PATCH", &path, &u.ann, private).await;
+    let body = json!({ "name": "Angst", "is_spoiler": true, "color": "#aa00ff" });
+    let tag = say(&u, "POST", "/tags", &u.admin, body).await;
+    let tagged = format!("{path}/tags/{}", tag["id"].as_str().unwrap());
+    say(&u, "PUT", &tagged, &u.ann, json!({})).await;
+    say(
+        &u,
+        "POST",
+        &format!("{path}/readings"),
+        &u.ann,
+        json!({ "started_on": "2026-01-05" }),
+    )
+    .await;
+    lend(&u, &u.ann, &item, json!({ "name": "Aunt Jo" })).await;
 
-    // Bob's own Library is private, and he still sees Ann's copy.
+    // Bob's own Library is private, and he still sees that Ann owns it.
     assert_eq!(
         answer(&u, &u.bob, edition).await,
         json!({
@@ -122,19 +135,19 @@ async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(po
                 "user": { "id": my_id(&u, &u.ann).await, "display_name": "Ann" },
                 "library_id": library_id(&u, &u.ann).await,
                 "item_id": item,
-                "lent": false,
+                "lent": true,
             }],
             "same_tome": [],
         })
     );
-    // Your own visible copy is `mine` only.
+    // Your own item in a visible Library is `mine` only.
     let own = answer(&u, &u.ann, edition).await;
     assert_eq!(own["mine"]["item_id"], item.as_str());
     assert_eq!(own["owners"], json!([]));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn private_libraries_borrowed_copies_and_wishlists_are_never_owners(pool: PgPool) {
+async fn private_libraries_borrowed_items_and_wishlists_are_never_owners(pool: PgPool) {
     let u = users(pool).await;
     let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
     add(&u, &u.ann, edition, "owned").await;
@@ -151,7 +164,7 @@ async fn private_libraries_borrowed_copies_and_wishlists_are_never_owners(pool: 
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_copy_is_lent_while_its_loan_is_open(pool: PgPool) {
+async fn an_item_is_lent_while_its_loan_is_open(pool: PgPool) {
     let u = users(pool).await;
     let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
     show(&u, &u.ann, "visible").await;
@@ -173,7 +186,7 @@ async fn a_copy_is_lent_while_its_loan_is_open(pool: PgPool) {
         );
     }
 
-    // A Loan received on a borrowed copy does not make it lent.
+    // A Loan received on a borrowed item does not make it lent.
     let other = shared_edition(&u.pool, "9780306406157", "Another").await;
     let borrowed = add(&u, &u.ann, other, "borrowed").await;
     lend(&u, &u.ann, &borrowed, json!({ "name": "Aunt Jo" })).await;
@@ -186,10 +199,18 @@ async fn owners_are_sorted_by_display_name_and_the_nameless_come_last(pool: PgPo
     let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
     let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
     let dan = bearer_for(&u.app, "sub-dan", "dan@example.com", "member").await;
-    // Added first, so neither age nor item order gives the expected answer.
+    let eve = bearer_for(&u.app, "sub-eve", "eve@example.com", "member").await;
+    // The nameless add theirs first, the higher user id before the lower, so
+    // neither age nor item order gives the expected answer.
+    let mut nameless = [
+        (my_id(&u, &u.admin).await, &u.admin),
+        (my_id(&u, &eve).await, &eve),
+    ];
+    nameless.sort_by(|a, b| b.0.cmp(&a.0));
     let mut items = Vec::new();
     for (who, display_name) in [
-        (&u.admin, None),
+        (nameless[0].1, None),
+        (nameless[1].1, None),
         (&u.bob, Some("Zoe")),
         (&u.ann, Some("bea")),
         (&cat, Some("Abe")),
@@ -204,9 +225,10 @@ async fn owners_are_sorted_by_display_name_and_the_nameless_come_last(pool: PgPo
     let seen = answer(&u, &dan, edition).await;
     assert_eq!(
         owner_items(&seen),
-        [&items[3], &items[2], &items[1], &items[0]]
+        [&items[4], &items[3], &items[2], &items[1], &items[0]]
     );
     assert_eq!(seen["owners"][3]["user"]["display_name"], Value::Null);
+    assert_eq!(seen["owners"][4]["user"]["display_name"], Value::Null);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -367,7 +389,7 @@ async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
     let held = tome(&u, &saga, "9780131103627", "Held", Some(2001), 1.0).await;
     let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
     let dan = bearer_for(&u.app, "sub-dan", "dan@example.com", "member").await;
-    for who in [&u.ann, &cat, &dan] {
+    for who in [&u.ann, &u.bob, &cat, &dan] {
         show(&u, who, "visible").await;
     }
     let anns = add(&u, &u.ann, lent, "owned").await;
@@ -377,7 +399,7 @@ async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
     add(&u, &dan, lent, "wishlist").await;
     // The Admin's Library is private.
     add(&u, &u.admin, held, "owned").await;
-    let bobs = add(&u, &u.bob, held, "wishlist").await;
+    let bobs = add(&u, &u.bob, held, "owned").await;
 
     let seen = answer(&u, &u.bob, asked).await;
     assert_eq!(same_tome(&seen), [lent, held]);
@@ -388,8 +410,9 @@ async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
     assert_eq!(first["owners"][0]["lent"], true);
     assert_eq!(
         second["mine"],
-        json!({ "item_id": bobs, "ownership": "wishlist", "lent": false })
+        json!({ "item_id": bobs, "ownership": "owned", "lent": false })
     );
+    // Bob owns it in a visible Library, and is still not among its owners.
     assert_eq!(owner_items(second), [cats.as_str()]);
 }
 
