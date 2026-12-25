@@ -40,10 +40,12 @@ impl GoalUnit {
     }
 }
 
-fn check_target(unit: GoalUnit, target: i32) -> Result<(), ApiError> {
+fn check_target(unit: GoalUnit, target: i64) -> Result<i32, ApiError> {
     let max = unit.max_target();
-    if (1..=max).contains(&target) {
-        return Ok(());
+    if let Ok(target) = i32::try_from(target)
+        && (1..=max).contains(&target)
+    {
+        return Ok(target);
     }
     let counted = match unit {
         GoalUnit::Books => "books",
@@ -125,7 +127,9 @@ impl ReadingGoal {
 pub(crate) struct SetReadingGoal {
     unit: GoalUnit,
     /// At least 1, and at most 10000 books or 10000000 pages.
-    target: i32,
+    // Read wider than `i32` so that a huge one is refused with the bounds too.
+    #[schema(value_type = i32)]
+    target: i64,
 }
 
 /// Set your Reading goal for a year.
@@ -150,7 +154,7 @@ pub(crate) async fn set(
     Json(SetReadingGoal { unit, target }): Json<SetReadingGoal>,
 ) -> Result<Json<ReadingGoal>, ApiError> {
     let year = check_year(year)?;
-    check_target(unit, target)?;
+    let target = check_target(unit, target)?;
     sqlx::query!(
         "INSERT INTO reading_goals (user_id, year, unit, target, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $5)

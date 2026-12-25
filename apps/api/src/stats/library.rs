@@ -77,7 +77,7 @@ pub(crate) struct FormatCount {
 #[derive(Serialize, ToSchema)]
 pub(crate) struct TagCount {
     tag: Tag,
-    /// The finished books carrying it.
+    /// The finished books carrying it, each counted once.
     books: i64,
 }
 

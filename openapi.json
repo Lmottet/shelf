@@ -14846,7 +14846,7 @@
           "books": {
             "type": "integer",
             "format": "int64",
-            "description": "The finished books carrying it."
+            "description": "The finished books carrying it, each counted once."
           },
           "tag": {
             "$ref": "#/components/schemas/Tag"

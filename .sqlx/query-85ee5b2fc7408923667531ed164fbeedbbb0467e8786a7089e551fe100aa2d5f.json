@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.finished_on AS \"on!: Date\",\n                  i.id AS item,\n                  e.format AS \"format: Format\",\n                  e.page_count\n           FROM library_items i\n           JOIN readings r ON r.library_item_id = i.id\n           JOIN editions e ON e.id = i.edition_id\n           WHERE i.user_id = $1 AND r.outcome = 'finished' AND r.finished_on <= $2\n           ORDER BY r.finished_on, r.created_at, r.id",
+  "query": "SELECT r.finished_on AS \"on!: Date\",\n                  i.id AS item,\n                  e.format AS \"format: Format\",\n                  e.page_count\n           FROM library_items i\n           JOIN readings r ON r.library_item_id = i.id\n           JOIN editions e ON e.id = i.edition_id\n           WHERE i.user_id = $1 AND r.outcome = 'finished'\n           ORDER BY r.finished_on, r.created_at, r.id",
   "describe": {
     "columns": [
       {
@@ -50,8 +50,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Date"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -61,5 +60,5 @@
       true
     ]
   },
-  "hash": "5bbb12f134b54dc6c378f6b1aa127f3d802caa9ecf362ce5b97f257418b5b6b6"
+  "hash": "85ee5b2fc7408923667531ed164fbeedbbb0467e8786a7089e551fe100aa2d5f"
 }
