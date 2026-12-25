@@ -64,7 +64,7 @@ export const en = {
     loan_open: 'This Library Item has an open Loan.',
     loan_needs_ownership: 'Only an owned Library Item can be lent, and only a borrowed one can record a received Loan.',
     loan_returned: 'This Loan is already returned.',
-    already_owned: 'You already own this book.',
+    already_owned: 'You already own this Edition.',
     manual_edition: 'A manual Edition stays in the Library of the User who created it.',
     rate_limited: 'Too many requests. Wait a moment, then try again.',
     upstream: 'An outside service is unavailable. Please try again later.',

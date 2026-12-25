@@ -39,11 +39,12 @@ SET text    = 'redacted',
 WHERE library_item_id NOT IN
     (SELECT i.id FROM library_items i JOIN keep k ON k.id = i.user_id);
 
--- Who a book went to or came from, typed by hand. The placeholder tells the
--- Loans apart.
+-- Who a book went to or came from, typed by hand or copied from a User who left
+-- the Loan or was removed. Kept Users' Loans too: these are other people's
+-- names. The placeholder tells the Loans apart.
 UPDATE loans
 SET counterparty_name = 'person-' || right(replace(id::text, '-', ''), 12)
-WHERE counterparty_name IS NOT NULL AND user_id NOT IN (SELECT id FROM keep);
+WHERE counterparty_name IS NOT NULL;
 
 -- name is NOT NULL and non-blank, so it gets a placeholder.
 UPDATE tag_suggestions
@@ -96,9 +97,8 @@ BEGIN
       AND i.user_id NOT IN (SELECT id FROM keep);
     IF n > 0 THEN RAISE EXCEPTION '% Quotes of non-kept Users keep their words', n; END IF;
 
-    SELECT count(*) INTO n FROM loans
-    WHERE counterparty_name NOT LIKE 'person-%' AND user_id NOT IN (SELECT id FROM keep);
-    IF n > 0 THEN RAISE EXCEPTION '% Loans of non-kept Users keep a typed name', n; END IF;
+    SELECT count(*) INTO n FROM loans WHERE counterparty_name NOT LIKE 'person-%';
+    IF n > 0 THEN RAISE EXCEPTION '% Loans keep a name', n; END IF;
 
     SELECT count(*) INTO n FROM tag_suggestions
     WHERE (name <> 'redacted' OR note IS NOT NULL) AND suggested_by NOT IN (SELECT id FROM keep);

@@ -6260,7 +6260,7 @@
             }
           },
           "422": {
-            "description": "Not exactly one of `borrower_id` and `name`; naming yourself, an unknown User or one without a display name, or any User on a borrowed item; a bad name or date, or an unknown field",
+            "description": "Not exactly one of `borrower_id` and `name`; naming yourself, an unknown User or one without a display name, or any User on a borrowed item; a bad name or date, a `started_on` after today, or an unknown field",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8721,7 +8721,7 @@
             }
           },
           "422": {
-            "description": "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, or a return date before the start or after today",
+            "description": "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, a `started_on` after today, or a return date before the start or after today",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15207,7 +15207,7 @@
               "null"
             ],
             "format": "date",
-            "description": "`YYYY-MM-DD`. Leave out when unknown."
+            "description": "`YYYY-MM-DD`, not after today in Paris. Leave out when unknown."
           }
         },
         "additionalProperties": false
@@ -16599,7 +16599,8 @@
               "string",
               "null"
             ],
-            "format": "date"
+            "format": "date",
+            "description": "Not after today in Paris."
           }
         },
         "additionalProperties": false

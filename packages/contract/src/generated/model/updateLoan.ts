@@ -24,6 +24,9 @@ export interface UpdateLoan {
      * @nullable
      */
   returned_on?: string | null;
-  /** @nullable */
+  /**
+     * Not after today in Paris.
+     * @nullable
+     */
   started_on?: string | null;
 }

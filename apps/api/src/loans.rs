@@ -239,10 +239,7 @@ impl Stored {
     /// Put the Loan in `with`'s name. The linked item stays only with the same
     /// borrower.
     fn name_counterparty(&mut self, with: Counterparty) {
-        let (borrower, name) = match with {
-            Counterparty::User(borrower) => (Some(borrower), None),
-            Counterparty::Name(name) => (None, Some(name)),
-        };
+        let (borrower, name) = with.into_parts();
         if borrower != self.borrower_id {
             self.borrower_item_id = None;
         }
@@ -279,6 +276,16 @@ async fn lock_loan(db: &mut PgConnection, user: UserId, loan: LoanId) -> Result<
 enum Counterparty {
     User(UserId),
     Name(String),
+}
+
+impl Counterparty {
+    /// As the Loan stores it: a User or a typed name, never both.
+    fn into_parts(self) -> (Option<UserId>, Option<String>) {
+        match self {
+            Self::User(borrower) => (Some(borrower), None),
+            Self::Name(name) => (None, Some(name)),
+        }
+    }
 }
 
 /// What `borrower_id` and `name` say, if either is there.
@@ -413,6 +420,16 @@ fn check_return(started: Option<Day>, returned: Day, today: Day) -> Result<(), A
     Ok(())
 }
 
+/// A Loan records something that has happened.
+fn check_start(started: Option<Day>, today: Day) -> Result<(), ApiError> {
+    if started.is_some_and(|started| started > today) {
+        return Err(ApiError::Validation(
+            "started_on cannot be after today".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// The refusal when a second Loan would be open on an item.
 fn one_open(e: sqlx::Error) -> ApiError {
     on_constraint("loans_one_open", ApiError::LoanOpen)(e)
@@ -428,7 +445,7 @@ pub(crate) struct NewLoan {
     /// Someone outside the app: 1 to 100 characters, without control
     /// characters.
     name: Option<String>,
-    /// `YYYY-MM-DD`. Leave out when unknown.
+    /// `YYYY-MM-DD`, not after today in Paris. Leave out when unknown.
     #[schema(value_type = Option<String>, format = Date)]
     started_on: Option<Day>,
 }
@@ -448,7 +465,7 @@ pub(crate) struct NewLoan {
         (status = 201, description = "The new, open Loan", body = OwnLoan),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The item is on the Wishlist (`loan_needs_ownership`) or already has an open Loan, or is linked to an open Loan made to you (`loan_open`)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Not exactly one of `borrower_id` and `name`; naming yourself, an unknown User or one without a display name, or any User on a borrowed item; a bad name or date, or an unknown field", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Not exactly one of `borrower_id` and `name`; naming yourself, an unknown User or one without a display name, or any User on a borrowed item; a bad name or date, a `started_on` after today, or an unknown field", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn start_loan(
@@ -459,15 +476,13 @@ pub(crate) async fn start_loan(
 ) -> Result<(StatusCode, Json<OwnLoan>), ApiError> {
     let with = counterparty(input.borrower_id, input.name.as_deref())?
         .ok_or_else(|| ApiError::Validation("borrower_id or name is required".into()))?;
+    check_start(input.started_on, Day(state.clock.today_in_paris()))?;
     let id = LoanId::new();
     let mut tx = state.db.begin().await?;
-    let (borrower, name) = match with {
-        Counterparty::User(borrower) => {
-            require_nameable(&mut tx, user.id, borrower).await?;
-            (Some(borrower), None)
-        }
-        Counterparty::Name(name) => (None, Some(name)),
-    };
+    let (borrower, name) = with.into_parts();
+    if let Some(borrower) = borrower {
+        require_nameable(&mut tx, user.id, borrower).await?;
+    }
     // Locked, so the ownership cannot change under the new Loan.
     let ownership = lock_own_item(&mut tx, user.id, item).await?;
     let direction = LoanDirection::of(ownership).ok_or(ApiError::LoanNeedsOwnership)?;
@@ -571,6 +586,7 @@ pub(crate) struct UpdateLoan {
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     name: Patch<String>,
+    /// Not after today in Paris.
     #[serde(default)]
     #[schema(value_type = Option<String>, format = Date)]
     started_on: Patch<Day>,
@@ -596,7 +612,7 @@ pub(crate) struct UpdateLoan {
         (status = 200, description = "The updated Loan", body = OwnLoan),
         (status = 404, description = "No such Loan of yours", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Reopening it while the item has another open Loan, or a received one while the item is linked to an open Loan made to you (`loan_open`), or when the item's ownership no longer matches it (`loan_needs_ownership`)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, or a return date before the start or after today", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, a `started_on` after today, or a return date before the start or after today", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update_loan(
@@ -653,11 +669,13 @@ pub(crate) async fn update_loan(
     }
     let current = lock_loan(&mut tx, user.id, id).await?;
 
+    let today = Day(state.clock.today_in_paris());
+    check_start(input.started_on.as_value().copied(), today)?;
     let given_return = input.returned_on.as_value().copied();
     let started = input.started_on.or(current.started_on);
     let returned = input.returned_on.or(current.returned_on);
     if let Some(given) = given_return {
-        check_return(started, given, Day(state.clock.today_in_paris()))?;
+        check_return(started, given, today)?;
     } else if let (Some(s), Some(r)) = (started, returned)
         && r < s
     {
