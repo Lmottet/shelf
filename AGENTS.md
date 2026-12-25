@@ -107,7 +107,7 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 
 ## Database and tests
 
-- Local Postgres 18 (matches Neon), role/password/db `shelf`: `docker compose up -d db` (port 5432), or on a machine without Docker a portable Postgres 18 cluster (`initdb -U shelf`, `pg_ctl -o "-p 5433" start`). `.env` holds the `DATABASE_URL` that matches the machine; read it before assuming a port. Then `cargo sqlx migrate run` from `apps/api`. The pool is lazy; the app and `/healthz` work with Postgres down.
+- Local Postgres 18 (matches Neon), role/password/db `shelf`: `docker compose up -d db` (port 5432), or on a machine without Docker a portable Postgres 18 cluster (`initdb -U shelf`, `pg_ctl -o "-p 5433" start`). `.env` holds the `DATABASE_URL` that matches the machine; read it before assuming a port. The pool is lazy; the app and `/healthz` work with Postgres down.
 - The database `.env` names is the dev database and holds `origin/main`'s migrations only: `node scripts/dev-db.mjs` brings it up to date. Never apply a branch's migration to it, since that migration may still be renumbered or edited.
 - To write SQL or run `cargo sqlx prepare` on a branch, create a throwaway database on the same server (`shelf_<branch>`), point `DATABASE_URL` at it with `SQLX_OFFLINE` unset, `cargo sqlx migrate run` from `apps/api`, and drop it when done (drop and recreate it after renumbering a migration).
 - `#[sqlx::test]` names each test database after the test alone, so two worktrees testing on one server destroy each other's: one test run at a time per server.

@@ -1,10 +1,9 @@
 // Brings the local dev database up to the migrations of origin/main, and only those: a branch's
 // migration may still be renumbered or edited, which the database would then refuse. Branch work
 // uses a throwaway database (AGENTS.md, "Database and tests").
-// First starts the server if it is stopped and SHELF_PG_HOME (a folder holding a portable
-// Postgres in pgsql/ and its cluster in data/) says where it is.
+// It does not start Postgres: with a stopped server it says so and does nothing.
 // Run by the SessionStart hook in .claude/settings.json, or by hand: node scripts/dev-db.mjs
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -50,23 +49,8 @@ const listening = () =>
   });
 
 if (!(await listening())) {
-  const home = env.SHELF_PG_HOME;
-  if (home) {
-    // Detached with no pipes: pg_ctl would otherwise hold its caller open on Windows.
-    const server = spawn(
-      join(home, 'pgsql', 'bin', 'pg_ctl'),
-      ['-D', join(home, 'data'), '-l', join(home, 'pg.log'), '-o', `-p ${port || 5432}`, 'start'],
-      { detached: true, stdio: 'ignore', windowsHide: true },
-    );
-    server.once('error', (error) => fail(`SHELF_PG_HOME: ${error.message}`));
-    server.unref();
-    for (let tries = 0; tries < 40 && !(await listening()); tries++) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
-  if (!(await listening())) {
-    fail(`nothing listens on ${hostname}:${port || 5432}; start Postgres (README, "Quick start")`);
-  }
+  console.log(`dev db: nothing listens on ${hostname}:${port || 5432}, nothing to do`);
+  process.exit(0);
 }
 
 let stale = '';
