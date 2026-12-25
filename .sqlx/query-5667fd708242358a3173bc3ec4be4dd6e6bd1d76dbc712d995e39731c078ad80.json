@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT borrower_item_id FROM loans WHERE id = $1 AND borrower_id = $2\n         FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "borrower_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "borrower_item_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "5667fd708242358a3173bc3ec4be4dd6e6bd1d76dbc712d995e39731c078ad80"
+}

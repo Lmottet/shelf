@@ -51,6 +51,8 @@ export const ProblemCode = {
   loan_open: 'loan_open',
   loan_needs_ownership: 'loan_needs_ownership',
   loan_returned: 'loan_returned',
+  already_owned: 'already_owned',
+  manual_edition: 'manual_edition',
   rate_limited: 'rate_limited',
   upstream: 'upstream',
   internal: 'internal',

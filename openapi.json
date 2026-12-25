@@ -5787,7 +5787,7 @@
           "items"
         ],
         "summary": "Update one of your Library Items.",
-        "description": "Change the ownership, set or clear the rating (1 to 5), set or clear the\nprivate notes. The ownership stays while the item has an open Loan.\nAnother User's item is a 404.",
+        "description": "Change the ownership, set or clear the rating (1 to 5), set or clear the\nprivate notes. The ownership stays while the item has an open Loan, or is\nlinked to an open Loan another User made to you. Another User's item is a 404.",
         "operationId": "update_library_item",
         "parameters": [
           {
@@ -5863,7 +5863,7 @@
             }
           },
           "409": {
-            "description": "A change of ownership while the item has an open Loan (`loan_open`)",
+            "description": "A change of ownership while the item has an open Loan, or is linked to an open Loan made to you (`loan_open`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6052,7 +6052,7 @@
           "loans"
         ],
         "summary": "Start a Loan on one of your Library Items.",
-        "description": "An owned item is lent, to a User or a name; a borrowed one records the name\nyou received it from. Another User's item is a 404.",
+        "description": "An owned item is lent, to a User or a name; a borrowed one records the name\nyou received it from, unless it is linked to an open Loan made to you.\nAnother User's item is a 404.",
         "operationId": "start_loan",
         "parameters": [
           {
@@ -6128,7 +6128,7 @@
             }
           },
           "409": {
-            "description": "The item is on the Wishlist (`loan_needs_ownership`) or already has an open Loan (`loan_open`)",
+            "description": "The item is on the Wishlist (`loan_needs_ownership`) or already has an open Loan, or is linked to an open Loan made to you (`loan_open`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8620,6 +8620,243 @@
           },
           "422": {
             "description": "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, or a return date before the start or after today",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/loans/{id}/borrowed-item": {
+      "post": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "Add the Edition lent to you to your Library, as borrowed.",
+        "description": "Links the item to the Loan, open or returned: a new item, your Wishlist one\nturned borrowed with all it holds, or the one you already borrow. Asking\nagain answers with the linked item. Only the borrower may: to anyone else,\nthe lender included, it is a 404.",
+        "operationId": "add_borrowed_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Loan id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your Library Item, now linked or already so",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnLibraryItem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The new borrowed Library Item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnLibraryItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Loan to you",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "You own the Edition (`already_owned`), it is a manual one (`manual_edition`), or your borrowed item has an open received Loan (`loan_open`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/loans/{id}/borrower": {
+      "delete": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "Take your name off a Loan made to you.",
+        "description": "The lender keeps it as a Loan to your display name. An item you linked to it\nstays in your Library, borrowed. Only the borrower may: to anyone else, the\nlender included, it is a 404.",
+        "operationId": "leave_loan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Loan id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Loan no longer names you"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Loan to you",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15273,6 +15510,8 @@
           "loan_open",
           "loan_needs_ownership",
           "loan_returned",
+          "already_owned",
+          "manual_edition",
           "rate_limited",
           "upstream",
           "internal"

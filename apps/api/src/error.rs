@@ -95,6 +95,10 @@ pub enum ProblemCode {
     LoanNeedsOwnership,
     /// The Loan is already returned.
     LoanReturned,
+    /// You already own the Edition lent to you.
+    AlreadyOwned,
+    /// A manual Edition belongs to whoever made it.
+    ManualEdition,
     RateLimited,
     Upstream,
     Internal,
@@ -144,6 +148,10 @@ pub enum ApiError {
     LoanNeedsOwnership,
     #[error("the Loan is already returned")]
     LoanReturned,
+    #[error("the Edition is already owned")]
+    AlreadyOwned,
+    #[error("the Edition is another User's manual one")]
+    ManualEdition,
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("the bot is still in the Guild")]
@@ -355,6 +363,13 @@ impl IntoResponse for ApiError {
             ApiError::LoanReturned => {
                 conflict(ProblemCode::LoanReturned, "This Loan is already returned.")
             }
+            ApiError::AlreadyOwned => {
+                conflict(ProblemCode::AlreadyOwned, "You already own this Edition.")
+            }
+            ApiError::ManualEdition => conflict(
+                ProblemCode::ManualEdition,
+                "Another User's manual Edition cannot join your Library.",
+            ),
             ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",

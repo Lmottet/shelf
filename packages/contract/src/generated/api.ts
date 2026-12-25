@@ -4107,8 +4107,8 @@ export const getUpdateLibraryItemUrl = (id: string,) => {
 
 /**
  * Change the ownership, set or clear the rating (1 to 5), set or clear the
- * private notes. The ownership stays while the item has an open Loan.
- * Another User's item is a 404.
+ * private notes. The ownership stays while the item has an open Loan, or is
+ * linked to an open Loan another User made to you. Another User's item is a 404.
  * @summary Update one of your Library Items.
  */
 export const updateLibraryItem = async (id: string,
@@ -4272,7 +4272,8 @@ export const getStartLoanUrl = (id: string,) => {
 
 /**
  * An owned item is lent, to a User or a name; a borrowed one records the name
- * you received it from. Another User's item is a 404.
+ * you received it from, unless it is linked to an open Loan made to you.
+ * Another User's item is a 404.
  * @summary Start a Loan on one of your Library Items.
  */
 export const startLoan = async (id: string,
@@ -5859,6 +5860,169 @@ export const updateLoan = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateLoanBody, options?.headers)
+  }
+);}
+
+
+
+export type addBorrowedItemResponse200 = {
+  data: OwnLibraryItem
+  status: 200
+}
+
+export type addBorrowedItemResponse201 = {
+  data: OwnLibraryItem
+  status: 201
+}
+
+export type addBorrowedItemResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type addBorrowedItemResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addBorrowedItemResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type addBorrowedItemResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addBorrowedItemResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type addBorrowedItemResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type addBorrowedItemResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type addBorrowedItemResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type addBorrowedItemResponseSuccess = (addBorrowedItemResponse200 | addBorrowedItemResponse201) & {
+  headers: Headers;
+};
+export type addBorrowedItemResponseError = (addBorrowedItemResponse400 | addBorrowedItemResponse401 | addBorrowedItemResponse403 | addBorrowedItemResponse404 | addBorrowedItemResponse409 | addBorrowedItemResponse429 | addBorrowedItemResponse500 | addBorrowedItemResponse503) & {
+  headers: Headers;
+};
+
+export type addBorrowedItemResponse = (addBorrowedItemResponseSuccess | addBorrowedItemResponseError)
+
+export const getAddBorrowedItemUrl = (id: string,) => {
+
+
+
+
+  return `/me/loans/${id}/borrowed-item`
+}
+
+/**
+ * Links the item to the Loan, open or returned: a new item, your Wishlist one
+ * turned borrowed with all it holds, or the one you already borrow. Asking
+ * again answers with the linked item. Only the borrower may: to anyone else,
+ * the lender included, it is a 404.
+ * @summary Add the Edition lent to you to your Library, as borrowed.
+ */
+export const addBorrowedItem = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<addBorrowedItemResponse> => {
+
+  return kyFetch<addBorrowedItemResponse>(getAddBorrowedItemUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type leaveLoanResponse204 = {
+  data: void
+  status: 204
+}
+
+export type leaveLoanResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type leaveLoanResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type leaveLoanResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type leaveLoanResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type leaveLoanResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type leaveLoanResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type leaveLoanResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type leaveLoanResponseSuccess = (leaveLoanResponse204) & {
+  headers: Headers;
+};
+export type leaveLoanResponseError = (leaveLoanResponse400 | leaveLoanResponse401 | leaveLoanResponse403 | leaveLoanResponse404 | leaveLoanResponse429 | leaveLoanResponse500 | leaveLoanResponse503) & {
+  headers: Headers;
+};
+
+export type leaveLoanResponse = (leaveLoanResponseSuccess | leaveLoanResponseError)
+
+export const getLeaveLoanUrl = (id: string,) => {
+
+
+
+
+  return `/me/loans/${id}/borrower`
+}
+
+/**
+ * The lender keeps it as a Loan to your display name. An item you linked to it
+ * stays in your Library, borrowed. Only the borrower may: to anyone else, the
+ * lender included, it is a 404.
+ * @summary Take your name off a Loan made to you.
+ */
+export const leaveLoan = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<leaveLoanResponse> => {
+
+  return kyFetch<leaveLoanResponse>(getLeaveLoanUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

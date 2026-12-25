@@ -264,6 +264,48 @@ pub(crate) async fn lock_own_item(
     .ok_or(ApiError::NotFound)
 }
 
+/// `user`'s item for `edition`, borrowed from now on, its row locked until the
+/// transaction ends: a new one (`true`), their Wishlist one turned borrowed
+/// with all it holds, or the one they already borrow. An owned one is refused.
+pub(crate) async fn borrow(
+    db: &mut sqlx::PgConnection,
+    user: UserId,
+    edition: EditionId,
+    now: OffsetDateTime,
+) -> Result<(LibraryItemId, bool), ApiError> {
+    let new = LibraryItemId::new();
+    // The update changes nothing: it locks and returns a row already there.
+    let row = sqlx::query!(
+        r#"INSERT INTO library_items
+               (id, library_id, user_id, edition_id, ownership, created_at, updated_at)
+           SELECT $1, l.id, l.user_id, $3, $4, $5, $5 FROM libraries l WHERE l.user_id = $2
+           ON CONFLICT (library_id, edition_id) DO UPDATE SET updated_at = library_items.updated_at
+           RETURNING id, ownership AS "ownership: Ownership""#,
+        new.get(),
+        user.get(),
+        edition.get(),
+        Ownership::Borrowed as Ownership,
+        now,
+    )
+    .fetch_one(&mut *db)
+    .await?;
+    match row.ownership {
+        Ownership::Owned => return Err(ApiError::AlreadyOwned),
+        Ownership::Wishlist => {
+            sqlx::query!(
+                "UPDATE library_items SET ownership = $2, updated_at = $3 WHERE id = $1",
+                row.id,
+                Ownership::Borrowed as Ownership,
+                now,
+            )
+            .execute(db)
+            .await?;
+        }
+        Ownership::Borrowed => {}
+    }
+    Ok((LibraryItemId::from(row.id), row.id == new.get()))
+}
+
 /// `user`'s own items (with notes), all of them or just `item`.
 async fn own_items(
     db: &sqlx::PgPool,
@@ -413,8 +455,8 @@ pub(crate) struct UpdateItem {
 /// Update one of your Library Items.
 ///
 /// Change the ownership, set or clear the rating (1 to 5), set or clear the
-/// private notes. The ownership stays while the item has an open Loan.
-/// Another User's item is a 404.
+/// private notes. The ownership stays while the item has an open Loan, or is
+/// linked to an open Loan another User made to you. Another User's item is a 404.
 #[utoipa::path(
     patch,
     operation_id = "update_library_item",
@@ -425,7 +467,7 @@ pub(crate) struct UpdateItem {
     responses(
         (status = 200, description = "The updated Library Item", body = OwnLibraryItem),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "A change of ownership while the item has an open Loan (`loan_open`)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "A change of ownership while the item has an open Loan, or is linked to an open Loan made to you (`loan_open`)", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Rating outside 1 to 5, notes too long, or ownership null", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -452,7 +494,8 @@ pub(crate) async fn update(
         // while this waited.
         let open = sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM loans
-                              WHERE library_item_id = $1 AND returned_on IS NULL) AS "open!""#,
+                              WHERE (library_item_id = $1 OR borrower_item_id = $1)
+                                AND returned_on IS NULL) AS "open!""#,
             id.get(),
         )
         .fetch_one(&mut *tx)
