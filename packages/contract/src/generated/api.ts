@@ -2155,7 +2155,14 @@ export const getLookupIsbnUrl = () => {
  * Checks the shared Editions, then your own manual Edition, then the 7-day
  * miss cache, then the providers, all within about 8 seconds. A hit from a
  * provider is saved as a shared Edition for everyone. Never changes your
- * Library: adding the Edition is a separate step. Rate limited per User.
+ * Library: adding the Edition is a separate step.
+ *
+ * Repeating a lookup of the same ISBN is safe, for instance when the answer
+ * was lost. One that found an Edition is answered with that same Edition,
+ * without asking the providers again.
+ *
+ * Rate limited per User, repeats included: on a 429, wait the seconds given
+ * in `Retry-After` before trying again.
  * @summary Look up an ISBN.
  */
 export const lookupIsbn = async (lookupRequest: LookupRequest, options?: Parameters<typeof kyFetch>[1]): Promise<lookupIsbnResponse> => {
@@ -3942,6 +3949,12 @@ export const getAddLibraryItemUrl = () => {
  * One Library Item per Edition: adding it again is a conflict. A collector's
  * and a standard Edition are different Editions, so both can be added.
  * Another User's manual Edition is a 404.
+ *
+ * Retrying an add whose answer was lost is safe: if the first one went
+ * through, the retry answers 409 (code `conflict`), adds nothing and leaves
+ * the item as it is. The Edition already being in your Library is the only
+ * 409 of this operation, so a client retrying an add may treat any 409 from
+ * it as done.
  * @summary Add an Edition to your Library.
  */
 export const addLibraryItem = async (addItem: AddItem, options?: Parameters<typeof kyFetch>[1]): Promise<addLibraryItemResponse> => {

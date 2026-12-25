@@ -2962,7 +2962,7 @@
           "editions"
         ],
         "summary": "Look up an ISBN.",
-        "description": "Checks the shared Editions, then your own manual Edition, then the 7-day\nmiss cache, then the providers, all within about 8 seconds. A hit from a\nprovider is saved as a shared Edition for everyone. Never changes your\nLibrary: adding the Edition is a separate step. Rate limited per User.",
+        "description": "Checks the shared Editions, then your own manual Edition, then the 7-day\nmiss cache, then the providers, all within about 8 seconds. A hit from a\nprovider is saved as a shared Edition for everyone. Never changes your\nLibrary: adding the Edition is a separate step.\n\nRepeating a lookup of the same ISBN is safe, for instance when the answer\nwas lost. One that found an Edition is answered with that same Edition,\nwithout asking the providers again.\n\nRate limited per User, repeats included: on a 429, wait the seconds given\nin `Retry-After` before trying again.",
         "operationId": "lookup_isbn",
         "requestBody": {
           "content": {
@@ -5534,7 +5534,7 @@
           "items"
         ],
         "summary": "Add an Edition to your Library.",
-        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nAnother User's manual Edition is a 404.",
+        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nAnother User's manual Edition is a 404.\n\nRetrying an add whose answer was lost is safe: if the first one went\nthrough, the retry answers 409 (code `conflict`), adds nothing and leaves\nthe item as it is. The Edition already being in your Library is the only\n409 of this operation, so a client retrying an add may treat any 409 from\nit as done.",
         "operationId": "add_library_item",
         "requestBody": {
           "content": {
