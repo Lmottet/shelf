@@ -235,6 +235,22 @@ struct Stored {
     returned_on: Option<Day>,
 }
 
+impl Stored {
+    /// Put the Loan in `with`'s name. The linked item stays only with the same
+    /// borrower.
+    fn name_counterparty(&mut self, with: Counterparty) {
+        let (borrower, name) = match with {
+            Counterparty::User(borrower) => (Some(borrower), None),
+            Counterparty::Name(name) => (None, Some(name)),
+        };
+        if borrower != self.borrower_id {
+            self.borrower_item_id = None;
+        }
+        self.borrower_id = borrower;
+        self.counterparty_name = name;
+    }
+}
+
 /// `user`'s Loan, locked until the transaction ends.
 async fn lock_loan(db: &mut PgConnection, user: UserId, loan: LoanId) -> Result<Stored, ApiError> {
     let row = sqlx::query!(
@@ -661,20 +677,8 @@ pub(crate) async fn update_loan(
         return Err(ApiError::LoanOpen);
     }
     let mut next = current;
-    match with {
-        Some(Counterparty::User(borrower)) => {
-            if next.borrower_id != Some(borrower) {
-                next.borrower_item_id = None;
-            }
-            next.borrower_id = Some(borrower);
-            next.counterparty_name = None;
-        }
-        Some(Counterparty::Name(name)) => {
-            next.borrower_id = None;
-            next.borrower_item_id = None;
-            next.counterparty_name = Some(name);
-        }
-        None => {}
+    if let Some(with) = with {
+        next.name_counterparty(with);
     }
     check_direction(next.direction, next.borrower_id.is_some())?;
     if reopens
