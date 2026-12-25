@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE loans\n         SET borrower_id = $2, counterparty_name = $3, borrower_item_id = $4,\n             started_on = $5, returned_on = $6, updated_at = $7\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Date",
+        "Date",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e3a34695262a11a17ec1c02dad89e6b8b7c37488a5404722e539006052cd1b89"
+}

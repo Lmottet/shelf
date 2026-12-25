@@ -157,6 +157,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(items::update, items::remove))
         .routes(routes!(loans::start_loan, loans::list_item_loans))
         .routes(routes!(loans::list_own_loans))
+        .routes(routes!(loans::list_borrowed_loans))
         .routes(routes!(loans::update_loan, loans::delete_loan))
         .routes(routes!(loans::return_loan))
         .routes(routes!(readings::create_reading, readings::list_readings))

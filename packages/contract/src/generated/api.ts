@@ -15,6 +15,7 @@ import type {
   BlogPostChanges,
   BlogPostPage,
   BlogReferenceInput,
+  BorrowedLoan,
   BotHealth,
   ConfirmRequest,
   ConfirmedBlogImage,
@@ -68,6 +69,7 @@ import type {
   RegisterPushToken,
   RenameAuthor,
   ReturnLoan,
+  ReturnedLoan,
   SearchAuthorsParams,
   SearchSeriesParams,
   Series,
@@ -4269,8 +4271,8 @@ export const getStartLoanUrl = (id: string,) => {
 }
 
 /**
- * An owned item is lent; a borrowed one records who you received it from.
- * Another User's item is a 404.
+ * An owned item is lent, to a User or a name; a borrowed one records the name
+ * you received it from. Another User's item is a 404.
  * @summary Start a Loan on one of your Library Items.
  */
 export const startLoan = async (id: string,
@@ -5632,6 +5634,66 @@ export const listOwnLoans = async ( options?: Parameters<typeof kyFetch>[1]): Pr
 
 
 
+export type listBorrowedLoansResponse200 = {
+  data: BorrowedLoan[]
+  status: 200
+}
+
+export type listBorrowedLoansResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listBorrowedLoansResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listBorrowedLoansResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listBorrowedLoansResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listBorrowedLoansResponseSuccess = (listBorrowedLoansResponse200) & {
+  headers: Headers;
+};
+export type listBorrowedLoansResponseError = (listBorrowedLoansResponse401 | listBorrowedLoansResponse429 | listBorrowedLoansResponse500 | listBorrowedLoansResponse503) & {
+  headers: Headers;
+};
+
+export type listBorrowedLoansResponse = (listBorrowedLoansResponseSuccess | listBorrowedLoansResponseError)
+
+export const getListBorrowedLoansUrl = () => {
+
+
+
+
+  return `/me/loans/borrowed`
+}
+
+/**
+ * Open ones first, then by return date, latest first. A manual Edition comes
+ * without its ISBN.
+ * @summary List the Loans other Users made to you.
+ */
+export const listBorrowedLoans = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listBorrowedLoansResponse> => {
+
+  return kyFetch<listBorrowedLoansResponse>(getListBorrowedLoansUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type deleteLoanResponse204 = {
   data: void
   status: 204
@@ -5784,7 +5846,10 @@ export const getUpdateLoanUrl = (id: string,) => {
 }
 
 /**
- * Its direction and item never change. Another User's Loan is a 404.
+ * Its direction and item never change. Naming another counterparty unlinks the
+ * borrower's item, and so does reopening a Loan whose linked item is no longer
+ * borrowed or records another receipt. Only the lender may edit: to anyone
+ * else, the borrower included, it is a 404.
  * @summary Edit one of your Loans.
  */
 export const updateLoan = async (id: string,
@@ -5800,7 +5865,7 @@ export const updateLoan = async (id: string,
 
 
 export type returnLoanResponse200 = {
-  data: OwnLoan
+  data: ReturnedLoan
   status: 200
 }
 
@@ -5877,8 +5942,9 @@ export const getReturnLoanUrl = (id: string,) => {
 }
 
 /**
- * Another User's Loan is a 404.
- * @summary Mark one of your Loans returned.
+ * Its lender or its borrower may; each gets their own shape back. To anyone
+ * else it is a 404.
+ * @summary Mark a Loan returned.
  */
 export const returnLoan = async (id: string,
     returnLoanBody: ReturnLoan, options?: Parameters<typeof kyFetch>[1]): Promise<returnLoanResponse> => {
@@ -8380,7 +8446,8 @@ export const getRemoveUserUrl = (id: string,) => {
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
  * Quotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions
  * are deleted and their Invitation is revoked; shared Editions and the
- * Meetings they announced stay. It cannot be undone. A User who wrote Blog
+ * Meetings they announced stay. A Loan another User made to them stays, naming
+ * them by their last display name. It cannot be undone. A User who wrote Blog
  * Posts (an Admin since demoted) is kept until those are deleted.
  * @summary Remove a User.
  */

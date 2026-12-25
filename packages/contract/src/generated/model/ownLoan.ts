@@ -19,8 +19,9 @@ export interface OwnLoan {
   id: string;
   library_item_id: string;
   /**
-     * The name you typed for someone outside the app. Only ever returned to
-     * you.
+     * The name of someone outside the app, as you typed it, or the last
+     * display name of a borrower who has since been removed. Only ever
+     * returned to you.
      * @nullable
      */
   name?: string | null;

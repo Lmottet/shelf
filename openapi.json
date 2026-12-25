@@ -6052,7 +6052,7 @@
           "loans"
         ],
         "summary": "Start a Loan on one of your Library Items.",
-        "description": "An owned item is lent; a borrowed one records who you received it from.\nAnother User's item is a 404.",
+        "description": "An owned item is lent, to a User or a name; a borrowed one records the name\nyou received it from. Another User's item is a 404.",
         "operationId": "start_loan",
         "parameters": [
           {
@@ -6158,7 +6158,7 @@
             }
           },
           "422": {
-            "description": "Bad name or date, or an unknown field",
+            "description": "Not exactly one of `borrower_id` and `name`; naming yourself, an unknown User or one without a display name, or any User on a borrowed item; a bad name or date, or an unknown field",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8331,6 +8331,79 @@
         ]
       }
     },
+    "/me/loans/borrowed": {
+      "get": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "List the Loans other Users made to you.",
+        "description": "Open ones first, then by return date, latest first. A manual Edition comes\nwithout its ISBN.",
+        "operationId": "list_borrowed_loans",
+        "responses": {
+          "200": {
+            "description": "The Loans naming you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BorrowedLoan"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me/loans/{id}": {
       "delete": {
         "tags": [
@@ -8440,7 +8513,7 @@
           "loans"
         ],
         "summary": "Edit one of your Loans.",
-        "description": "Its direction and item never change. Another User's Loan is a 404.",
+        "description": "Its direction and item never change. Naming another counterparty unlinks the\nborrower's item, and so does reopening a Loan whose linked item is no longer\nborrowed or records another receipt. Only the lender may edit: to anyone\nelse, the borrower included, it is a 404.",
         "operationId": "update_loan",
         "parameters": [
           {
@@ -8546,7 +8619,7 @@
             }
           },
           "422": {
-            "description": "Bad name or date, `name` null, or a return date before the start or after today",
+            "description": "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, or a return date before the start or after today",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8601,8 +8674,8 @@
         "tags": [
           "loans"
         ],
-        "summary": "Mark one of your Loans returned.",
-        "description": "Another User's Loan is a 404.",
+        "summary": "Mark a Loan returned.",
+        "description": "Its lender or its borrower may; each gets their own shape back. To anyone\nelse it is a 404.",
         "operationId": "return_loan",
         "parameters": [
           {
@@ -8628,11 +8701,11 @@
         },
         "responses": {
           "200": {
-            "description": "The returned Loan",
+            "description": "The returned Loan, as its lender or its borrower sees it",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OwnLoan"
+                  "$ref": "#/components/schemas/ReturnedLoan"
                 }
               }
             }
@@ -8668,7 +8741,7 @@
             }
           },
           "404": {
-            "description": "No such Loan of yours",
+            "description": "No such Loan of yours or to you",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12437,7 +12510,7 @@
           "users"
         ],
         "summary": "Remove a User.",
-        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions\nare deleted and their Invitation is revoked; shared Editions and the\nMeetings they announced stay. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
+        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions\nare deleted and their Invitation is revoked; shared Editions and the\nMeetings they announced stay. A Loan another User made to them stays, naming\nthem by their last display name. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
         "operationId": "remove_user",
         "parameters": [
           {
@@ -13237,6 +13310,51 @@
           }
         }
       },
+      "BorrowedLoan": {
+        "type": "object",
+        "description": "A Loan another User made to you. Nothing of their Library comes with it but\nthe Edition.",
+        "required": [
+          "id",
+          "edition",
+          "lender"
+        ],
+        "properties": {
+          "borrowed_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Your own Library Item linked to this Loan, or null."
+          },
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lender": {
+            "$ref": "#/components/schemas/Lender"
+          },
+          "returned_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; null means the Loan is open."
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`, or null when unknown."
+          }
+        }
+      },
       "BotHealth": {
         "type": "object",
         "required": [
@@ -13787,6 +13905,26 @@
           "fr",
           "en"
         ]
+      },
+      "Lender": {
+        "type": "object",
+        "description": "The User who lent a book, as its borrower sees them.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Read live; null when they have not picked one."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "LengthChange": {
         "type": "object",
@@ -14617,12 +14755,20 @@
       },
       "NewLoan": {
         "type": "object",
-        "required": [
-          "name"
-        ],
         "properties": {
+          "borrower_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The User borrowing, on an owned item only. Exactly one of `borrower_id`\nand `name`."
+          },
           "name": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "Someone outside the app: 1 to 100 characters, without control\ncharacters."
           },
           "started_on": {
@@ -14964,7 +15110,7 @@
               "string",
               "null"
             ],
-            "description": "The name you typed for someone outside the app. Only ever returned to\nyou."
+            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who has since been removed. Only ever\nreturned to you."
           },
           "returned_on": {
             "type": [
@@ -15514,6 +15660,17 @@
         },
         "additionalProperties": false
       },
+      "ReturnedLoan": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OwnLoan"
+          },
+          {
+            "$ref": "#/components/schemas/BorrowedLoan"
+          }
+        ],
+        "description": "A Loan in the shape of whoever asked: its lender's or its borrower's."
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -15953,12 +16110,20 @@
         "type": "object",
         "description": "A change to one of your Loans. Absent fields stay; `null` clears a date.",
         "properties": {
+          "borrower_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The User borrowing, on a lent Loan only. Not nullable; not with `name`."
+          },
           "name": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Someone outside the app. Not nullable."
+            "description": "Someone outside the app. Not nullable; not with `borrower_id`."
           },
           "returned_on": {
             "type": [

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.id, l.library_item_id, i.edition_id,\n                  l.direction AS \"direction: LoanDirection\", l.counterparty_name,\n                  l.started_on AS \"started_on: Day\", l.returned_on AS \"returned_on: Day\",\n                  l.created_at\n           FROM loans l JOIN library_items i ON i.id = l.library_item_id\n           WHERE l.user_id = $1\n             AND ($2::uuid IS NULL OR l.library_item_id = $2)\n             AND ($3::uuid IS NULL OR l.id = $3)\n           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC",
+  "query": "SELECT l.id, l.library_item_id, i.edition_id,\n                  l.direction AS \"direction: LoanDirection\", l.counterparty_name,\n                  l.started_on AS \"started_on: Day\", l.returned_on AS \"returned_on: Day\",\n                  l.created_at, u.id AS \"borrower_id?\",\n                  u.display_name::text AS borrower_name\n           FROM loans l\n           JOIN library_items i ON i.id = l.library_item_id\n           LEFT JOIN users u ON u.id = l.borrower_id\n           WHERE l.user_id = $1\n             AND ($2::uuid IS NULL OR l.library_item_id = $2)\n             AND ($3::uuid IS NULL OR l.id = $3)\n           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,23 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "borrower_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "borrower_name",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -107,8 +124,10 @@
       true,
       true,
       true,
-      false
+      false,
+      false,
+      null
     ]
   },
-  "hash": "16afb0bf2961ea071cb46705d73b38ae7d699d4d5eae2cc0efd08f2d7cdd04af"
+  "hash": "e20a2e851228e8a4c0a344ddbdb16520ee93f14d87b20751ed487484781417c3"
 }

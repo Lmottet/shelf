@@ -243,8 +243,8 @@ pub(crate) async fn list(
 /// A User as any other User may see them: enough to name them.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct UserName {
-    id: Uuid,
-    display_name: String,
+    pub(crate) id: Uuid,
+    pub(crate) display_name: String,
 }
 
 /// List the Users who can be named.
@@ -282,7 +282,8 @@ pub(crate) async fn list_names(
 /// Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
 /// Quotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions
 /// are deleted and their Invitation is revoked; shared Editions and the
-/// Meetings they announced stay. It cannot be undone. A User who wrote Blog
+/// Meetings they announced stay. A Loan another User made to them stays, naming
+/// them by their last display name. It cannot be undone. A User who wrote Blog
 /// Posts (an Admin since demoted) is kept until those are deleted.
 #[utoipa::path(
     delete,

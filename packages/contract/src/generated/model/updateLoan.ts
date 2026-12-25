@@ -10,7 +10,12 @@
  */
 export interface UpdateLoan {
   /**
-     * Someone outside the app. Not nullable.
+     * The User borrowing, on a lent Loan only. Not nullable; not with `name`.
+     * @nullable
+     */
+  borrower_id?: string | null;
+  /**
+     * Someone outside the app. Not nullable; not with `borrower_id`.
      * @nullable
      */
   name?: string | null;

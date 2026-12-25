@@ -7,10 +7,17 @@
 
 export interface NewLoan {
   /**
+     * The User borrowing, on an owned item only. Exactly one of `borrower_id`
+     * and `name`.
+     * @nullable
+     */
+  borrower_id?: string | null;
+  /**
      * Someone outside the app: 1 to 100 characters, without control
      * characters.
+     * @nullable
      */
-  name: string;
+  name?: string | null;
   /**
      * `YYYY-MM-DD`. Leave out when unknown.
      * @nullable

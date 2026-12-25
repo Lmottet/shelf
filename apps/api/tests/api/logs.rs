@@ -132,7 +132,32 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
     )
     .await;
     assert_eq!(status, 201, "{body}");
-    secrets.extend([token, bearer, notes.to_string(), name.to_string()]);
+
+    // A Loan to a User: the borrower reads it and returns it.
+    let (lender, borrower_name) = ("Philippa Quill", "Zebulon Quist");
+    let borrower = bearer_for(&app, "sub-bo", "bo@example.com", "member").await;
+    let body = json!({ "display_name": lender });
+    let (status, me) = api(&app, "PATCH", "/me", Some(&bearer), Some(body)).await;
+    assert_eq!(status, 200, "{me}");
+    let body = json!({ "display_name": borrower_name });
+    let (status, them) = api(&app, "PATCH", "/me", Some(&borrower), Some(body)).await;
+    assert_eq!(status, 200, "{them}");
+    let edition = shared_edition(&pool, "9780306406157", "Other").await;
+    let body = json!({ "edition_id": edition.to_string(), "ownership": "owned" });
+    let (status, lent) = api(&app, "POST", "/me/library/items", Some(&bearer), Some(body)).await;
+    assert_eq!(status, 201, "{lent}");
+    let path = format!("/me/library/items/{}/loans", lent["id"].as_str().unwrap());
+    let body = json!({ "borrower_id": them["id"] });
+    let (status, loan) = api(&app, "POST", &path, Some(&bearer), Some(body)).await;
+    assert_eq!(status, 201, "{loan}");
+    let (status, list) = api(&app, "GET", "/me/loans/borrowed", Some(&borrower), None).await;
+    assert_eq!(status, 200, "{list}");
+    let path = format!("/me/loans/{}/return", loan["id"].as_str().unwrap());
+    let (status, body) = api(&app, "POST", &path, Some(&borrower), Some(json!({}))).await;
+    assert_eq!(status, 200, "{body}");
+    let personal = [lender, borrower_name, "bo@example.com"].map(String::from);
+    secrets.extend(personal);
+    secrets.extend([token, bearer, borrower, notes.to_string(), name.to_string()]);
 
     let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
     // The capture works, so silence about a secret means something.
