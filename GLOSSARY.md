@@ -31,7 +31,7 @@ The one collection of Library Items that belongs to a User. It is either `privat
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
-A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition has no ISBN and belongs to the User who created it.
+A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition is made by one User, who alone can find, change and add it, and delete it while no Library Item uses it. It is outside the shared catalogue: an ISBN given to it stays with it and is shown to nobody else.
 _Avoid_: Book (too vague), title, ISBN record
 
 **Author**:

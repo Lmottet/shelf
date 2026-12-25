@@ -39,6 +39,7 @@ import type {
   ListBlogPostsParams,
   LookupRequest,
   LookupResult,
+  ManualEditionChanges,
   Me,
   Meeting,
   MeetingChanges,
@@ -3677,6 +3678,175 @@ export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<type
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateMeBody, options?.headers)
+  }
+);}
+
+
+
+export type deleteManualEditionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteManualEditionResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteManualEditionResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteManualEditionResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteManualEditionResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteManualEditionResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type deleteManualEditionResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteManualEditionResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteManualEditionResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteManualEditionResponseSuccess = (deleteManualEditionResponse204) & {
+  headers: Headers;
+};
+export type deleteManualEditionResponseError = (deleteManualEditionResponse400 | deleteManualEditionResponse401 | deleteManualEditionResponse403 | deleteManualEditionResponse404 | deleteManualEditionResponse409 | deleteManualEditionResponse429 | deleteManualEditionResponse500 | deleteManualEditionResponse503) & {
+  headers: Headers;
+};
+
+export type deleteManualEditionResponse = (deleteManualEditionResponseSuccess | deleteManualEditionResponseError)
+
+export const getDeleteManualEditionUrl = (id: string,) => {
+
+
+
+
+  return `/me/editions/${id}`
+}
+
+/**
+ * Only while no Library Item uses it, your Wishlist included: remove those
+ * first. Its Authors and Series memberships go with it.
+ * @summary Delete your manual Edition.
+ */
+export const deleteManualEdition = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteManualEditionResponse> => {
+
+  return kyFetch<deleteManualEditionResponse>(getDeleteManualEditionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateManualEditionResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type updateManualEditionResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateManualEditionResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateManualEditionResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateManualEditionResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateManualEditionResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateManualEditionResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateManualEditionResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateManualEditionResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateManualEditionResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateManualEditionResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateManualEditionResponseSuccess = (updateManualEditionResponse200) & {
+  headers: Headers;
+};
+export type updateManualEditionResponseError = (updateManualEditionResponse400 | updateManualEditionResponse401 | updateManualEditionResponse403 | updateManualEditionResponse404 | updateManualEditionResponse413 | updateManualEditionResponse415 | updateManualEditionResponse422 | updateManualEditionResponse429 | updateManualEditionResponse500 | updateManualEditionResponse503) & {
+  headers: Headers;
+};
+
+export type updateManualEditionResponse = (updateManualEditionResponseSuccess | updateManualEditionResponseError)
+
+export const getUpdateManualEditionUrl = (id: string,) => {
+
+
+
+
+  return `/me/editions/${id}`
+}
+
+/**
+ * Its Authors and Length have their own routes. Only for your own manual
+ * Editions.
+ * @summary Edit your manual Edition.
+ */
+export const updateManualEdition = async (id: string,
+    manualEditionChanges: ManualEditionChanges, options?: Parameters<typeof kyFetch>[1]): Promise<updateManualEditionResponse> => {
+
+  return kyFetch<updateManualEditionResponse>(getUpdateManualEditionUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', manualEditionChanges, options?.headers)
   }
 );}
 

@@ -46,6 +46,7 @@ export const en = {
     guild_joined: 'The bot is still in this Guild.',
     bot_disconnected: 'The Discord bot is disconnected.',
     user_has_blog_posts: 'This User wrote Blog Posts: delete them first.',
+    edition_in_use: 'An item in your Library or Wishlist uses this Edition: remove it first.',
     slug_frozen: 'The address of a published Blog Post no longer changes.',
     post_body_blank: 'A published Blog Post needs a text.',
     author_unnamed: 'The author must choose a display name before publishing.',

@@ -45,6 +45,7 @@ export const fr = {
     guild_joined: 'Le bot est encore dans cette Guilde.',
     bot_disconnected: 'Le bot Discord est déconnecté.',
     user_has_blog_posts: 'Cet utilisateur a écrit des billets de blog : supprimez-les d’abord.',
+    edition_in_use: 'Un exemplaire de votre bibliothèque ou de vos envies utilise cette édition : retirez-le d’abord.',
     slug_frozen: 'L’adresse d’un billet de blog déjà publié ne change plus.',
     post_body_blank: 'Un billet de blog publié doit avoir un texte.',
     author_unnamed: 'L’auteur doit choisir un nom d’affichage avant la publication.',

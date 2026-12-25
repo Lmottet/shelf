@@ -63,6 +63,7 @@ export * from './listBlogPostsParams';
 export * from './loanDirection';
 export * from './lookupRequest';
 export * from './lookupResult';
+export * from './manualEditionChanges';
 export * from './me';
 export * from './meeting';
 export * from './meetingAnswer';

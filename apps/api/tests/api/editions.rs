@@ -629,3 +629,99 @@ async fn an_admin_correction_lists_at_most_50_authors(pool: PgPool) {
     let (status, problem) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
     assert_eq!(status, 422, "{problem}");
 }
+
+// ---- Editing and deleting your manual Edition ----------------------------------
+
+async fn manual_edition(u: &Users, bearer: &str) -> String {
+    let body = json!({ "title": "Dnue", "format": "physical", "authors": [{ "name": "F. H." }] });
+    let (status, edition) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
+    assert_eq!(status, 201, "{edition}");
+    format!("/me/editions/{}", edition["id"].as_str().unwrap())
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_creator_repairs_every_field_of_a_manual_edition(pool: PgPool) {
+    let u = users(pool).await;
+    let path = manual_edition(&u, &u.ann).await;
+    let changes = json!({
+        "title": "Dune", "format": "ebook", "cover_url": "https://example.com/d.jpg",
+        "publication_year": 1965, "language": "eng", "isbn13": "0-441-17271-7",
+    });
+    let (status, edition) = api(&u.app, "PATCH", &path, Some(&u.ann), Some(changes)).await;
+    assert_eq!(status, 200, "{edition}");
+    assert_eq!(edition["title"], "Dune");
+    assert_eq!(edition["format"], "ebook");
+    assert_eq!(edition["publication_year"], 1965);
+    assert_eq!(edition["language"], "eng");
+    assert_eq!(edition["isbn13"], "9780441172719");
+    assert_eq!(edition["admin_locked"], false);
+
+    // What is absent stays, and `null` clears what can be.
+    let changes = json!({ "isbn13": null, "cover_url": null });
+    let (status, edition) = api(&u.app, "PATCH", &path, Some(&u.ann), Some(changes)).await;
+    assert_eq!(status, 200, "{edition}");
+    assert_eq!(edition["title"], "Dune");
+    assert_eq!(edition["isbn13"], Value::Null);
+    assert_eq!(edition["cover_url"], Value::Null);
+    for body in [json!({ "title": null }), json!({ "format": null })] {
+        let (status, problem) = api(&u.app, "PATCH", &path, Some(&u.ann), Some(body)).await;
+        assert_eq!(status, 422, "{problem}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_manual_edition_is_deleted_only_while_no_item_uses_it(pool: PgPool) {
+    let u = users(pool).await;
+    let path = manual_edition(&u, &u.ann).await;
+    let edition = path.rsplit('/').next().unwrap();
+    let body = json!({ "edition_id": edition, "ownership": "wishlist" });
+    let (status, item) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.ann),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{item}");
+
+    let (status, problem) = api(&u.app, "DELETE", &path, Some(&u.ann), None).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("edition_in_use")));
+
+    let item = format!("/me/library/items/{}", item["id"].as_str().unwrap());
+    assert_eq!(
+        api(&u.app, "DELETE", &item, Some(&u.ann), None).await.0,
+        204
+    );
+    assert_eq!(
+        api(&u.app, "DELETE", &path, Some(&u.ann), None).await.0,
+        204
+    );
+    let shared = format!("/editions/{edition}");
+    assert_eq!(api(&u.app, "GET", &shared, Some(&u.ann), None).await.0, 404);
+    assert_eq!(
+        api(&u.app, "DELETE", &path, Some(&u.ann), None).await.0,
+        404
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_manual_edition_is_nobody_elses_to_edit_or_delete(pool: PgPool) {
+    let u = users(pool).await;
+    let path = manual_edition(&u, &u.ann).await;
+    let shared = shared_edition(&u.pool, "9780140328721", "Matilda").await;
+    let shared = format!("/me/editions/{shared}");
+    let changes = json!({ "title": "Mine now" });
+    for (method, body) in [("PATCH", Some(changes)), ("DELETE", None)] {
+        for (path, bearer, want) in [
+            (&path, None, 401),
+            (&path, Some(&u.bob), 404),
+            (&path, Some(&u.admin), 404),
+            (&shared, Some(&u.ann), 404),
+        ] {
+            let bearer = bearer.map(String::as_str);
+            let (status, answer) = api(&u.app, method, path, bearer, body.clone()).await;
+            assert_eq!(status, want, "{method} {path}: {answer}");
+        }
+    }
+}

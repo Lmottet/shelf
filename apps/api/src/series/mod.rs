@@ -4,6 +4,8 @@
 pub(crate) mod memberships;
 pub(crate) mod seed;
 
+use std::collections::HashSet;
+
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -203,8 +205,11 @@ pub(crate) async fn get(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let placed = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
-    let ids: Vec<Uuid> = placed.iter().map(|p| p.edition).collect();
+    let mut placed = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
+    let all: Vec<Uuid> = placed.iter().map(|p| p.edition).collect();
+    let ids = editions::visible_in_order(&state.db, user.id, &all).await?;
+    let visible: HashSet<Uuid> = ids.iter().copied().collect();
+    placed.retain(|p| visible.contains(&p.edition));
     let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
 
     let rows = placed

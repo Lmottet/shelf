@@ -6,9 +6,11 @@
 //! them without their ISBN, and that ISBN lives in `manual_isbn13` so it
 //! never occupies the shared ISBN slot.
 
+pub(crate) mod manual;
+
 use std::{collections::HashMap, fmt};
 
-use axum::{extract::State, http::StatusCode};
+use axum::extract::State;
 use serde::{
     Deserialize, Deserializer, Serialize,
     de::{self, Unexpected, Visitor},
@@ -572,98 +574,6 @@ fn year(raw: Option<i32>) -> Result<Option<Year>, ApiError> {
     .transpose()
 }
 
-/// A manual Edition, private to you.
-#[derive(Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct CreateManualEdition {
-    /// At most 500 characters.
-    title: String,
-    /// In the order the book lists them; a repeated Author keeps their first
-    /// place. At most 50, and a typed name is at most 500 characters.
-    #[serde(default)]
-    #[schema(max_items = 50)]
-    authors: Vec<AuthorInput>,
-    cover_url: Option<String>,
-    publication_year: Option<i32>,
-    /// 3-letter language code, e.g. `eng`.
-    language: Option<String>,
-    format: Format,
-    /// The Length in pages, if you know it.
-    #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
-    page_count: Option<PageCount>,
-    /// The Length in chapters.
-    #[schema(value_type = Option<i32>, minimum = 1, maximum = 10_000)]
-    chapter_count: Option<ChapterCount>,
-    /// The Length in minutes of audio at 1x speed.
-    #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
-    duration_minutes: Option<DurationMinutes>,
-    /// Optional ISBN you know, as ISBN-13 or ISBN-10 (hyphens allowed); stored
-    /// as ISBN-13, kept apart from the shared catalogue.
-    isbn13: Option<String>,
-}
-
-/// Create a manual Edition.
-///
-/// For ebooks, audiobooks and books no provider knows. Only you can find and
-/// add it; other Users see it only inside your Library when that is visible,
-/// and never its ISBN. A given ISBN-13 is stored on the manual Edition only and never
-/// blocks anyone else's lookup of that ISBN.
-#[utoipa::path(
-    post,
-    operation_id = "create_edition",
-    path = "/editions",
-    tag = "editions",
-    request_body = CreateManualEdition,
-    responses(
-        (status = 201, description = "The new manual Edition", body = Edition),
-        (status = 422, description = "Invalid title, year, language, ISBN-13 or Length, more than 50 Authors, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn create_manual(
-    user: AuthUser,
-    State(state): State<AppState>,
-    Json(input): Json<CreateManualEdition>,
-) -> Result<(StatusCode, Json<Edition>), ApiError> {
-    let title = Title::parse(&input.title).ok_or_else(|| ApiError::Validation(title_rule()))?;
-    let cover_url = cover_url(input.cover_url.as_deref())?;
-    let publication_year = year(input.publication_year)?;
-    let language = language(input.language.as_deref())?;
-    let isbn13 = field(
-        input.isbn13.as_deref(),
-        Isbn13::parse,
-        &format!("isbn13 must be {}", Isbn13::EXPECTED),
-    )?;
-    let id = EditionId::new();
-    let now = state.clock.now();
-    let mut tx = state.db.begin().await?;
-    links::lock(&mut tx).await?;
-    sqlx::query!(
-        "INSERT INTO editions
-             (id, title, cover_url, publication_year, language, format,
-              manual_isbn13, source, created_by, created_at,
-              page_count, chapter_count, duration_minutes)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'manual', $8, $9, $10, $11, $12)",
-        id.get(),
-        title as Title,
-        cover_url as Option<CoverUrl>,
-        publication_year as Option<Year>,
-        language as Option<Language>,
-        input.format as Format,
-        isbn13 as Option<Isbn13>,
-        user.id.get(),
-        now,
-        input.page_count.map(|v| v.0),
-        input.chapter_count.map(|v| v.0),
-        input.duration_minutes.map(|v| v.0),
-    )
-    .execute(&mut *tx)
-    .await?;
-    links::set_as_given(&mut tx, id, &input.authors, now).await?;
-    let edition = stored(&mut tx, id).await?;
-    tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(edition)))
-}
-
 /// What [`visible`] says of an Edition the viewer may see.
 pub(crate) struct Visible {
     /// The viewer's own manual Edition, which nobody else can hold.
@@ -867,59 +777,6 @@ pub(crate) async fn correct(
     if let Some(authors) = &input.authors {
         links::set_as_given(&mut tx, id, authors, now).await?;
     }
-    let edition = stored(&mut tx, id).await?;
-    tx.commit().await?;
-    Ok(Json(edition))
-}
-
-/// The Authors of a manual Edition.
-#[derive(Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct EditionAuthors {
-    /// All of them, in the order the book lists them; a repeated Author keeps
-    /// their first place. At most 50.
-    #[schema(max_items = 50)]
-    authors: Vec<AuthorInput>,
-}
-
-/// Set the Authors of your manual Edition.
-///
-/// Replaces them all. Only for your own manual Editions: the Authors of a
-/// shared Edition change through the Admin correction.
-#[utoipa::path(
-    put,
-    operation_id = "set_edition_authors",
-    path = "/editions/{id}/authors",
-    tag = "editions",
-    params(("id" = Uuid, Path, description = "Edition id")),
-    request_body = EditionAuthors,
-    responses(
-        (status = 200, description = "The Edition with its new Authors", body = Edition),
-        (status = 404, description = "No such Edition, or not your own manual Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "More than 50 Authors, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn set_authors(
-    user: AuthUser,
-    State(state): State<AppState>,
-    Path(id): Path<EditionId>,
-    Json(input): Json<EditionAuthors>,
-) -> Result<Json<Edition>, ApiError> {
-    let now = state.clock.now();
-    let mut tx = state.db.begin().await?;
-    links::lock(&mut tx).await?;
-    let done = sqlx::query!(
-        "UPDATE editions SET updated_at = $3 WHERE id = $1 AND created_by = $2",
-        id.get(),
-        user.id.get(),
-        now,
-    )
-    .execute(&mut *tx)
-    .await?;
-    if done.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
-    links::set_as_given(&mut tx, id, &input.authors, now).await?;
     let edition = stored(&mut tx, id).await?;
     tx.commit().await?;
     Ok(Json(edition))

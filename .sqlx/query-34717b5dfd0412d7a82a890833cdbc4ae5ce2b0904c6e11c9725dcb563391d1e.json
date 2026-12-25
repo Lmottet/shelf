@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM editions WHERE id = $1 AND created_by = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "34717b5dfd0412d7a82a890833cdbc4ae5ce2b0904c6e11c9725dcb563391d1e"
+}
