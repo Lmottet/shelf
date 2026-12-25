@@ -304,8 +304,8 @@ async fn items_say_they_are_lent_and_a_viewer_learns_nothing_else(pool: PgPool) 
     assert_eq!(status, 200, "{view}");
     assert_eq!(lent(&view["items"]), [true, false]);
     let text = view.to_string();
-    for secret in ["Secret Person", "Other Person", "2020-05-05", loan.as_str()] {
-        assert!(!text.contains(secret), "{secret} reached a viewer: {text}");
+    for hidden in ["Secret Person", "Other Person", "2020-05-05", loan.as_str()] {
+        assert!(!text.contains(hidden), "{hidden} reached a viewer: {text}");
     }
 
     assert_eq!(give_back(&u, Some(&u.ann), &loan, json!({})).await.0, 200);
@@ -416,10 +416,10 @@ async fn a_user_named_on_a_loan_sees_it_and_nothing_else_of_the_lenders(pool: Pg
         }])
     );
     let text = list.to_string();
-    for secret in ["Secret note", "rating", owned.as_str()] {
+    for hidden in ["Secret note", "rating", owned.as_str()] {
         assert!(
-            !text.contains(secret),
-            "{secret} reached the borrower: {text}"
+            !text.contains(hidden),
+            "{hidden} reached the borrower: {text}"
         );
     }
     // Nothing appears in the borrower's Library, and the list is theirs alone.
