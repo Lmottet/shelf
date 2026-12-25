@@ -11583,6 +11583,79 @@
         ]
       }
     },
+    "/users/names": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "List the Users who can be named.",
+        "description": "Every User with a display name, you included, sorted by name, whatever\ntheir Library's visibility.",
+        "operationId": "list_user_names",
+        "responses": {
+          "200": {
+            "description": "Each User's id and display name, sorted by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserName"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/users/{id}": {
       "delete": {
         "tags": [
@@ -15116,6 +15189,23 @@
           }
         },
         "additionalProperties": false
+      },
+      "UserName": {
+        "type": "object",
+        "description": "A User as any other User may see them: enough to name them.",
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "UserSummary": {
         "type": "object",

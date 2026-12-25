@@ -240,6 +240,43 @@ pub(crate) async fn list(
     Ok(Json(users))
 }
 
+/// A User as any other User may see them: enough to name them.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct UserName {
+    id: Uuid,
+    display_name: String,
+}
+
+/// List the Users who can be named.
+///
+/// Every User with a display name, you included, sorted by name, whatever
+/// their Library's visibility.
+#[utoipa::path(
+    get,
+    operation_id = "list_user_names",
+    path = "/users/names",
+    tag = "users",
+    responses(
+        (status = 200, description = "Each User's id and display name, sorted by name", body = Vec<UserName>),
+    )
+)]
+pub(crate) async fn list_names(
+    _user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<UserName>>, ApiError> {
+    // citext: sorted without regard to case.
+    let users = sqlx::query_as!(
+        UserName,
+        r#"SELECT u.id, u.display_name::text AS "display_name!"
+           FROM users u
+           WHERE u.display_name IS NOT NULL
+           ORDER BY u.display_name, u.id"#
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(users))
+}
+
 /// Remove a User.
 ///
 /// Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,

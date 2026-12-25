@@ -83,6 +83,7 @@ import type {
   UpdateQuote,
   UpdateReading,
   UpdateTag,
+  UserName,
   UserSummary
 } from './model';
 
@@ -7750,6 +7751,66 @@ export const getListUsersUrl = () => {
 export const listUsers = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listUsersResponse> => {
 
   return kyFetch<listUsersResponse>(getListUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listUserNamesResponse200 = {
+  data: UserName[]
+  status: 200
+}
+
+export type listUserNamesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listUserNamesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listUserNamesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listUserNamesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listUserNamesResponseSuccess = (listUserNamesResponse200) & {
+  headers: Headers;
+};
+export type listUserNamesResponseError = (listUserNamesResponse401 | listUserNamesResponse429 | listUserNamesResponse500 | listUserNamesResponse503) & {
+  headers: Headers;
+};
+
+export type listUserNamesResponse = (listUserNamesResponseSuccess | listUserNamesResponseError)
+
+export const getListUserNamesUrl = () => {
+
+
+
+
+  return `/users/names`
+}
+
+/**
+ * Every User with a display name, you included, sorted by name, whatever
+ * their Library's visibility.
+ * @summary List the Users who can be named.
+ */
+export const listUserNames = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listUserNamesResponse> => {
+
+  return kyFetch<listUserNamesResponse>(getListUserNamesUrl(),
   {
     ...options,
     method: 'GET'
