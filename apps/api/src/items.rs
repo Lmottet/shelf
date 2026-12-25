@@ -27,6 +27,7 @@ use crate::{
     extract::{Json, Patch, Path},
     ids::{EditionId, LibraryId, LibraryItemId, TagId, UserId},
     libraries::{self, Library, Owner, ReadableLibrary},
+    loans,
     progress::{self, Progress},
     state::AppState,
     tags::{self, Tag},
@@ -552,20 +553,9 @@ pub(crate) async fn update(
     let mut tx = state.db.begin().await?;
     if let Some(wanted) = ownership
         && lock_own_item(&mut tx, user.id, id).await? != wanted
+        && loans::open::on_item(&mut tx, id).await?
     {
-        // A statement of its own, after the lock: it sees a Loan committed
-        // while this waited.
-        let open = sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM loans
-                              WHERE (library_item_id = $1 OR borrower_item_id = $1)
-                                AND returned_on IS NULL) AS "open!""#,
-            id.get(),
-        )
-        .fetch_one(&mut *tx)
-        .await?;
-        if open {
-            return Err(ApiError::LoanOpen);
-        }
+        return Err(ApiError::LoanOpen);
     }
     let done = sqlx::query!(
         "UPDATE library_items i SET

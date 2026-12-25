@@ -8853,7 +8853,7 @@
             }
           },
           "409": {
-            "description": "You own the Edition (`already_owned`), it is a manual one (`manual_edition`), or your borrowed item has an open received Loan (`loan_open`)",
+            "description": "You own the Edition (`already_owned`), it is a manual one (`manual_edition`), or the Loan is open and your borrowed item is already in another open one (`loan_open`)",
             "content": {
               "application/problem+json": {
                 "schema": {

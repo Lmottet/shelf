@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT EXISTS (SELECT 1 FROM loans\n                          WHERE library_item_id = $1 AND returned_on IS NULL\n                            AND direction = 'received') AS \"open!\"",
+  "query": "SELECT EXISTS (SELECT 1 FROM loans\n                          WHERE (library_item_id = $1 OR borrower_item_id = $1)\n                            AND returned_on IS NULL) AS \"open!\"",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "e569d07e05e56af131235ef078664bee00b2040a8d758130be722021cc8eff19"
+  "hash": "5915c10257963b482095f77e33543d0822734d9ade7422ef3c49b855be5f67a6"
 }
