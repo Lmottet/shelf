@@ -1,20 +1,31 @@
 // Runs infra/try-migrations.mjs as the release job does, against a real local Postgres (two
 // databases stand for production and the Neon branch of it) with the Neon API stubbed.
+// The server is the one DATABASE_URL names, in the environment or else in the repo's .env, since
+// its port differs from one machine to another; only the two databases above are touched.
 //
-//   DATABASE_URL=postgres://shelf:shelf@localhost:5432/shelf node --test infra/try-migrations.test.mjs
+//   node --test infra/try-migrations.test.mjs
 //
 // Needs sqlx-cli on PATH.
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, afterEach, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const SCRIPT = fileURLToPath(new URL('try-migrations.mjs', import.meta.url));
-const server = new URL(process.env.DATABASE_URL ?? 'postgres://shelf:shelf@localhost:5432/shelf');
+const dotEnv = () => {
+  try {
+    return parseEnv(readFileSync(new URL('../.env', import.meta.url), 'utf8'));
+  } catch {
+    return {};
+  }
+};
+// .env.example's, for a checkout without a .env.
+const server = new URL(process.env.DATABASE_URL ?? dotEnv().DATABASE_URL ?? 'postgres://shelf:shelf@localhost:5432/shelf');
 const database = (name) => {
   const url = new URL(server);
   url.pathname = `/${name}_${process.pid}`;
