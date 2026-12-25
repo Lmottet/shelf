@@ -132,7 +132,11 @@ pub(crate) async fn get(
     let mut of = |edition: Uuid| split(held.remove(&edition).unwrap_or_default(), user.id);
 
     let (mine, owners) = of(id.get());
-    let mut editions = editions::by_ids(&state.db, &same_tome).await?;
+    let mut editions = if same_tome.is_empty() {
+        HashMap::new()
+    } else {
+        editions::by_ids(&state.db, &same_tome).await?
+    };
     let same_tome = same_tome
         .into_iter()
         .filter_map(|other| {
