@@ -6,8 +6,7 @@
  */
 
 /**
- * Whether the Edition is owned, borrowed or on the Wishlist. `borrowed` is
- * accepted from the next release: until then, writing it answers 422.
+ * Whether the Edition is owned, borrowed or on the Wishlist.
  */
 export type Ownership = typeof Ownership[keyof typeof Ownership];
 

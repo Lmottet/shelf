@@ -89,6 +89,16 @@ pub enum ProblemCode {
     MeetingStarted,
     /// Only the mobile app's Sessions may do this.
     MobileSessionRequired,
+    /// The Library Item already has an open Loan.
+    LoanOpen,
+    /// The Library Item's ownership does not allow the Loan.
+    LoanNeedsOwnership,
+    /// The Loan is already returned.
+    LoanReturned,
+    /// You already own the Edition lent to you.
+    AlreadyOwned,
+    /// A manual Edition belongs to whoever made it.
+    ManualEdition,
     RateLimited,
     Upstream,
     Internal,
@@ -132,6 +142,16 @@ pub enum ApiError {
     MeetingCancelled,
     #[error("the Meeting has started")]
     MeetingStarted,
+    #[error("the Library Item has an open Loan")]
+    LoanOpen,
+    #[error("the ownership does not allow the Loan")]
+    LoanNeedsOwnership,
+    #[error("the Loan is already returned")]
+    LoanReturned,
+    #[error("the Edition is already owned")]
+    AlreadyOwned,
+    #[error("the Edition is another User's manual one")]
+    ManualEdition,
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("the bot is still in the Guild")]
@@ -290,6 +310,7 @@ fn retry_after(mut res: Response, secs: impl Into<HeaderValue>) -> Response {
 }
 
 impl IntoResponse for ApiError {
+    #[allow(clippy::too_many_lines, reason = "a flat match, one arm per error")]
     fn into_response(self) -> Response {
         match &self {
             ApiError::Validation(d) => problem_response(
@@ -332,6 +353,23 @@ impl IntoResponse for ApiError {
             ApiError::MeetingStarted => {
                 conflict(ProblemCode::MeetingStarted, "This Meeting has started.")
             }
+            ApiError::LoanOpen => {
+                conflict(ProblemCode::LoanOpen, "This Library Item has an open Loan.")
+            }
+            ApiError::LoanNeedsOwnership => conflict(
+                ProblemCode::LoanNeedsOwnership,
+                "This Library Item's ownership does not allow the Loan.",
+            ),
+            ApiError::LoanReturned => {
+                conflict(ProblemCode::LoanReturned, "This Loan is already returned.")
+            }
+            ApiError::AlreadyOwned => {
+                conflict(ProblemCode::AlreadyOwned, "You already own this Edition.")
+            }
+            ApiError::ManualEdition => conflict(
+                ProblemCode::ManualEdition,
+                "Another User's manual Edition cannot join your Library.",
+            ),
             ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",

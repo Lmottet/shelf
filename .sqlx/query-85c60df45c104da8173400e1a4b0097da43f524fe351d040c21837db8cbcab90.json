@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE library_items SET ownership = $2, updated_at = $3\n                 WHERE id = $1 AND user_id = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "85c60df45c104da8173400e1a4b0097da43f524fe351d040c21837db8cbcab90"
+}

@@ -1,0 +1,961 @@
+//! Loans: a book passing between two people, lent from an owned Library Item or
+//! received on a borrowed one. The other person is another User (an in-app
+//! Loan, on a lent item only) or a name, shown to no one but the item's owner.
+//! An item keeps its past Loans and has at most one open.
+//!
+//! An in-app Loan is one record, owned by the lender. Its borrower reads it,
+//! marks it returned, takes their name off it or adds its Edition to their own
+//! Library whatever either Library's visibility: the one exception to the
+//! visibility gate, so those queries name the borrower in their own WHERE
+//! clause and select nothing of the lender's item but its Edition. Every other
+//! query names the owner. Anyone else gets the same 404 as for a missing item or
+//! Loan.
+//!
+//! Lock order: the User a Loan names, then item rows in id order, then Loans.
+//! Removing a User keeps it: them, then (a trigger) their items and the Loans
+//! on those or naming them, each set in id order.
+
+use std::collections::HashMap;
+
+use axum::{extract::State, http::StatusCode};
+use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::{
+    auth::AuthUser,
+    day::Day,
+    editions::{self, Edition},
+    error::{ApiError, Problem, on_constraint},
+    extract::{Json, Patch, Path},
+    ids::{EditionId, LibraryItemId, LoanId, UserId},
+    items::{self, OwnLibraryItem, Ownership, lock_own_item, require_own_item},
+    state::AppState,
+    text,
+    users::UserName,
+};
+
+const MAX_NAME_CHARS: usize = 100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+// The doc comment is the contract's description.
+/// Which way the book went: out of the owner's hands, or into them.
+pub(crate) enum LoanDirection {
+    /// Lent from an owned item.
+    Lent,
+    /// Received on a borrowed item.
+    Received,
+}
+
+impl LoanDirection {
+    /// The only Loan an item of this ownership can have open.
+    fn of(ownership: Ownership) -> Option<Self> {
+        match ownership {
+            Ownership::Owned => Some(Self::Lent),
+            Ownership::Borrowed => Some(Self::Received),
+            Ownership::Wishlist => None,
+        }
+    }
+}
+
+/// A Loan on one of your own Library Items.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct OwnLoan {
+    id: Uuid,
+    library_item_id: Uuid,
+    edition: Edition,
+    direction: LoanDirection,
+    /// The User borrowing, or null when `name` says who.
+    borrower: Option<UserName>,
+    /// The name of someone outside the app, as you typed it, or the last
+    /// display name of a borrower who took their name off or has since been
+    /// removed. Only ever returned to you.
+    name: Option<String>,
+    /// `YYYY-MM-DD`, or null when unknown.
+    #[schema(value_type = Option<String>, format = Date)]
+    started_on: Option<Day>,
+    /// `YYYY-MM-DD`; null means the Loan is open.
+    #[schema(value_type = Option<String>, format = Date)]
+    returned_on: Option<Day>,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+}
+
+/// The User who lent a book, as its borrower sees them.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct Lender {
+    id: Uuid,
+    /// Read live; null when they have not picked one.
+    display_name: Option<String>,
+}
+
+/// A Loan another User made to you. Nothing of their Library comes with it but
+/// the Edition.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct BorrowedLoan {
+    id: Uuid,
+    edition: Edition,
+    lender: Lender,
+    /// `YYYY-MM-DD`, or null when unknown.
+    #[schema(value_type = Option<String>, format = Date)]
+    started_on: Option<Day>,
+    /// `YYYY-MM-DD`; null means the Loan is open.
+    #[schema(value_type = Option<String>, format = Date)]
+    returned_on: Option<Day>,
+    /// Your own Library Item linked to this Loan, or null.
+    borrowed_item_id: Option<Uuid>,
+}
+
+/// A Loan in the shape of whoever asked: its lender's or its borrower's.
+#[derive(Serialize, ToSchema)]
+#[serde(untagged)]
+pub(crate) enum ReturnedLoan {
+    Lender(OwnLoan),
+    Borrower(BorrowedLoan),
+}
+
+/// `user`'s Loans, of one item or one Loan if asked: the open ones first, then
+/// by return date, latest first.
+async fn own_loans(
+    db: &sqlx::PgPool,
+    user: UserId,
+    item: Option<LibraryItemId>,
+    loan: Option<LoanId>,
+) -> Result<Vec<OwnLoan>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT l.id, l.library_item_id, i.edition_id,
+                  l.direction AS "direction: LoanDirection", l.counterparty_name,
+                  l.started_on AS "started_on: Day", l.returned_on AS "returned_on: Day",
+                  l.created_at, u.id AS "borrower_id?",
+                  u.display_name::text AS borrower_name
+           FROM loans l
+           JOIN library_items i ON i.id = l.library_item_id
+           LEFT JOIN users u ON u.id = l.borrower_id
+           WHERE l.user_id = $1
+             AND ($2::uuid IS NULL OR l.library_item_id = $2)
+             AND ($3::uuid IS NULL OR l.id = $3)
+           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC"#,
+        user.get(),
+        item.map(LibraryItemId::get),
+        loan.map(LoanId::get),
+    )
+    .fetch_all(db)
+    .await?;
+    let edition_ids: Vec<_> = rows.iter().map(|r| r.edition_id).collect();
+    let editions = editions::by_ids(db, &edition_ids).await?;
+    rows.into_iter()
+        .map(|r| {
+            let edition = edition_of(&editions, r.edition_id)?;
+            Ok(OwnLoan {
+                id: r.id,
+                library_item_id: r.library_item_id,
+                edition,
+                direction: r.direction,
+                borrower: r
+                    .borrower_id
+                    .zip(r.borrower_name)
+                    .map(|(id, display_name)| UserName { id, display_name }),
+                name: r.counterparty_name,
+                started_on: r.started_on,
+                returned_on: r.returned_on,
+                created_at: r.created_at,
+            })
+        })
+        .collect()
+}
+
+async fn own_loan(db: &sqlx::PgPool, user: UserId, loan: LoanId) -> Result<OwnLoan, ApiError> {
+    own_loans(db, user, None, Some(loan))
+        .await?
+        .pop()
+        .ok_or(ApiError::NotFound)
+}
+
+/// The in-app Loans naming `borrower`, or one of them: the open ones first,
+/// then by return date, latest first. Reads nothing of the lender's item but
+/// which Edition it is.
+async fn borrowed_loans(
+    db: &sqlx::PgPool,
+    borrower: UserId,
+    loan: Option<LoanId>,
+) -> Result<Vec<BorrowedLoan>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT l.id, i.edition_id, u.id AS lender_id,
+                  u.display_name::text AS lender_name,
+                  l.started_on AS "started_on: Day", l.returned_on AS "returned_on: Day",
+                  l.borrower_item_id
+           FROM loans l
+           JOIN library_items i ON i.id = l.library_item_id
+           JOIN users u ON u.id = l.user_id
+           WHERE l.borrower_id = $1 AND ($2::uuid IS NULL OR l.id = $2)
+           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC"#,
+        borrower.get(),
+        loan.map(LoanId::get),
+    )
+    .fetch_all(db)
+    .await?;
+    let edition_ids: Vec<_> = rows.iter().map(|r| r.edition_id).collect();
+    let editions = editions::by_ids(db, &edition_ids).await?;
+    rows.into_iter()
+        .map(|r| {
+            Ok(BorrowedLoan {
+                id: r.id,
+                edition: edition_of(&editions, r.edition_id)?.for_viewer(),
+                lender: Lender {
+                    id: r.lender_id,
+                    display_name: r.lender_name,
+                },
+                started_on: r.started_on,
+                returned_on: r.returned_on,
+                borrowed_item_id: r.borrower_item_id,
+            })
+        })
+        .collect()
+}
+
+/// Two Loans can share an Edition, so it is copied out.
+fn edition_of(editions: &HashMap<Uuid, Edition>, id: Uuid) -> Result<Edition, ApiError> {
+    editions
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| anyhow::anyhow!("item refers to a missing Edition").into())
+}
+
+/// What a Loan holds that a change to it depends on.
+struct Stored {
+    direction: LoanDirection,
+    borrower_id: Option<UserId>,
+    borrower_item_id: Option<LibraryItemId>,
+    counterparty_name: Option<String>,
+    started_on: Option<Day>,
+    returned_on: Option<Day>,
+}
+
+impl Stored {
+    /// Put the Loan in `with`'s name. The linked item stays only with the same
+    /// borrower.
+    fn name_counterparty(&mut self, with: Counterparty) {
+        let (borrower, name) = match with {
+            Counterparty::User(borrower) => (Some(borrower), None),
+            Counterparty::Name(name) => (None, Some(name)),
+        };
+        if borrower != self.borrower_id {
+            self.borrower_item_id = None;
+        }
+        self.borrower_id = borrower;
+        self.counterparty_name = name;
+    }
+}
+
+/// `user`'s Loan, locked until the transaction ends.
+async fn lock_loan(db: &mut PgConnection, user: UserId, loan: LoanId) -> Result<Stored, ApiError> {
+    let row = sqlx::query!(
+        r#"SELECT direction AS "direction: LoanDirection", borrower_id, borrower_item_id,
+                  counterparty_name, started_on AS "started_on: Day",
+                  returned_on AS "returned_on: Day"
+           FROM loans WHERE id = $1 AND user_id = $2
+           FOR UPDATE"#,
+        loan.get(),
+        user.get(),
+    )
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    Ok(Stored {
+        direction: row.direction,
+        borrower_id: row.borrower_id.map(UserId::from),
+        borrower_item_id: row.borrower_item_id.map(LibraryItemId::from),
+        counterparty_name: row.counterparty_name,
+        started_on: row.started_on,
+        returned_on: row.returned_on,
+    })
+}
+
+/// Who a request says a Loan is with.
+enum Counterparty {
+    User(UserId),
+    Name(String),
+}
+
+/// What `borrower_id` and `name` say, if either is there.
+fn counterparty(
+    borrower: Option<UserId>,
+    name: Option<&str>,
+) -> Result<Option<Counterparty>, ApiError> {
+    match (borrower, name) {
+        (Some(_), Some(_)) => Err(ApiError::Validation(
+            "give borrower_id or name, not both".into(),
+        )),
+        (Some(user), None) => Ok(Some(Counterparty::User(user))),
+        (None, Some(name)) => Ok(Some(Counterparty::Name(typed_name(name)?))),
+        (None, None) => Ok(None),
+    }
+}
+
+/// Keep a User with a display name from being removed until the transaction
+/// ends. False if there is none.
+async fn hold_user(db: &mut PgConnection, user: UserId) -> Result<bool, ApiError> {
+    let held = sqlx::query_scalar!(
+        "SELECT id FROM users WHERE id = $1 AND display_name IS NOT NULL FOR KEY SHARE",
+        user.get(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(held.is_some())
+}
+
+/// The rule for naming a User on a Loan. Their Library's visibility plays no
+/// part.
+async fn require_nameable(
+    db: &mut PgConnection,
+    lender: UserId,
+    borrower: UserId,
+) -> Result<(), ApiError> {
+    if borrower == lender {
+        return Err(ApiError::Validation(
+            "borrower_id cannot be yourself".into(),
+        ));
+    }
+    if !hold_user(db, borrower).await? {
+        return Err(ApiError::Validation(
+            "borrower_id must be a User with a display name".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// A received Loan is from someone outside the app.
+fn check_direction(direction: LoanDirection, names_a_user: bool) -> Result<(), ApiError> {
+    if names_a_user && direction == LoanDirection::Received {
+        return Err(ApiError::Validation(
+            "borrower_id is only for a lent Loan".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Whether `borrower`'s item can stay linked to a reopened Loan: it is
+/// borrowed and records no open receipt from elsewhere.
+///
+/// The Loan is held by now, so this never waits for the item. The reopen has
+/// already locked the item it saw linked; one linked since is free unless its
+/// owner is changing it this instant, and then it does not stay.
+async fn can_stay_linked(
+    db: &mut PgConnection,
+    borrower: UserId,
+    item: LibraryItemId,
+) -> Result<bool, ApiError> {
+    let ownership = sqlx::query_scalar!(
+        r#"SELECT ownership AS "ownership: Ownership" FROM library_items
+           WHERE id = $1 AND user_id = $2
+           FOR NO KEY UPDATE SKIP LOCKED"#,
+        item.get(),
+        borrower.get(),
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+    // A statement of its own, after the lock.
+    Ok(ownership == Some(Ownership::Borrowed) && !has_open_received(db, item).await?)
+}
+
+/// Whether the item is the one linked to an open Loan another User made. Asked
+/// with the item locked.
+async fn linked_to_open(db: &mut PgConnection, item: LibraryItemId) -> Result<bool, ApiError> {
+    let linked = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM loans
+                          WHERE borrower_item_id = $1 AND returned_on IS NULL) AS "linked!""#,
+        item.get(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(linked)
+}
+
+/// Make a reopen and a change to the borrower's linked item take turns. An item
+/// removed meanwhile has already left the Loan.
+async fn lock_linked_item(
+    db: &mut PgConnection,
+    borrower: UserId,
+    item: LibraryItemId,
+) -> Result<(), ApiError> {
+    match lock_own_item(db, borrower, item).await {
+        Ok(_) | Err(ApiError::NotFound) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+fn typed_name(raw: &str) -> Result<String, ApiError> {
+    text::typed(raw, MAX_NAME_CHARS)
+        .filter(|name| !name.chars().any(char::is_control))
+        .ok_or_else(|| {
+            ApiError::Validation(format!(
+                "name must be 1 to {MAX_NAME_CHARS} characters, without control characters"
+            ))
+        })
+}
+
+/// A return date is neither before the start nor after today in Paris.
+fn check_return(started: Option<Day>, returned: Day, today: Day) -> Result<(), ApiError> {
+    if started.is_some_and(|started| returned < started) {
+        return Err(ApiError::Validation(
+            "returned_on cannot be before started_on".into(),
+        ));
+    }
+    if returned > today {
+        return Err(ApiError::Validation(
+            "returned_on cannot be after today".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// The refusal when a second Loan would be open on an item.
+fn one_open(e: sqlx::Error) -> ApiError {
+    on_constraint("loans_one_open", ApiError::LoanOpen)(e)
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NewLoan {
+    /// The User borrowing, on an owned item only. Exactly one of `borrower_id`
+    /// and `name`.
+    #[schema(value_type = Option<Uuid>)]
+    borrower_id: Option<UserId>,
+    /// Someone outside the app: 1 to 100 characters, without control
+    /// characters.
+    name: Option<String>,
+    /// `YYYY-MM-DD`. Leave out when unknown.
+    #[schema(value_type = Option<String>, format = Date)]
+    started_on: Option<Day>,
+}
+
+/// Start a Loan on one of your Library Items.
+///
+/// An owned item is lent, to a User or a name; a borrowed one records the name
+/// you received it from, unless it is linked to an open Loan made to you.
+/// Another User's item is a 404.
+#[utoipa::path(
+    post,
+    path = "/me/library/items/{id}/loans",
+    tag = "loans",
+    params(("id" = Uuid, Path, description = "Library Item id")),
+    request_body = NewLoan,
+    responses(
+        (status = 201, description = "The new, open Loan", body = OwnLoan),
+        (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The item is on the Wishlist (`loan_needs_ownership`) or already has an open Loan, or is linked to an open Loan made to you (`loan_open`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Not exactly one of `borrower_id` and `name`; naming yourself, an unknown User or one without a display name, or any User on a borrowed item; a bad name or date, or an unknown field", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn start_loan(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(item): Path<LibraryItemId>,
+    Json(input): Json<NewLoan>,
+) -> Result<(StatusCode, Json<OwnLoan>), ApiError> {
+    let with = counterparty(input.borrower_id, input.name.as_deref())?
+        .ok_or_else(|| ApiError::Validation("borrower_id or name is required".into()))?;
+    let id = LoanId::new();
+    let mut tx = state.db.begin().await?;
+    let (borrower, name) = match with {
+        Counterparty::User(borrower) => {
+            require_nameable(&mut tx, user.id, borrower).await?;
+            (Some(borrower), None)
+        }
+        Counterparty::Name(name) => (None, Some(name)),
+    };
+    // Locked, so the ownership cannot change under the new Loan.
+    let ownership = lock_own_item(&mut tx, user.id, item).await?;
+    let direction = LoanDirection::of(ownership).ok_or(ApiError::LoanNeedsOwnership)?;
+    check_direction(direction, borrower.is_some())?;
+    if direction == LoanDirection::Received && linked_to_open(&mut tx, item).await? {
+        return Err(ApiError::LoanOpen);
+    }
+    sqlx::query!(
+        "INSERT INTO loans
+             (id, library_item_id, user_id, direction, borrower_id, counterparty_name,
+              started_on, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)",
+        id.get(),
+        item.get(),
+        user.id.get(),
+        direction as LoanDirection,
+        borrower.map(UserId::get),
+        name,
+        input.started_on as Option<Day>,
+        state.clock.now(),
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(one_open)?;
+    tx.commit().await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(own_loan(&state.db, user.id, id).await?),
+    ))
+}
+
+/// List the Loans of one of your Library Items.
+///
+/// The open one first, then by return date, latest first. Another User's item
+/// is a 404.
+#[utoipa::path(
+    get,
+    path = "/me/library/items/{id}/loans",
+    tag = "loans",
+    params(("id" = Uuid, Path, description = "Library Item id")),
+    responses(
+        (status = 200, description = "The item's Loans", body = Vec<OwnLoan>),
+        (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn list_item_loans(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(item): Path<LibraryItemId>,
+) -> Result<Json<Vec<OwnLoan>>, ApiError> {
+    require_own_item(&state.db, user.id, item).await?;
+    Ok(Json(own_loans(&state.db, user.id, Some(item), None).await?))
+}
+
+/// List the Loans other Users made to you.
+///
+/// Open ones first, then by return date, latest first. A manual Edition comes
+/// without its ISBN.
+#[utoipa::path(
+    get,
+    path = "/me/loans/borrowed",
+    tag = "loans",
+    responses(
+        (status = 200, description = "The Loans naming you", body = Vec<BorrowedLoan>),
+    )
+)]
+pub(crate) async fn list_borrowed_loans(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<BorrowedLoan>>, ApiError> {
+    Ok(Json(borrowed_loans(&state.db, user.id, None).await?))
+}
+
+/// List every Loan on your Library Items.
+///
+/// The open ones first, then by return date, latest first.
+#[utoipa::path(
+    get,
+    path = "/me/loans",
+    tag = "loans",
+    responses(
+        (status = 200, description = "Your Loans", body = Vec<OwnLoan>),
+    )
+)]
+pub(crate) async fn list_own_loans(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<OwnLoan>>, ApiError> {
+    Ok(Json(own_loans(&state.db, user.id, None, None).await?))
+}
+
+/// A change to one of your Loans. Absent fields stay; `null` clears a date.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct UpdateLoan {
+    /// The User borrowing, on a lent Loan only. Not nullable; not with `name`.
+    #[serde(default)]
+    #[schema(value_type = Option<Uuid>)]
+    borrower_id: Patch<UserId>,
+    /// Someone outside the app. Not nullable; not with `borrower_id`.
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    name: Patch<String>,
+    #[serde(default)]
+    #[schema(value_type = Option<String>, format = Date)]
+    started_on: Patch<Day>,
+    /// Null reopens the Loan.
+    #[serde(default)]
+    #[schema(value_type = Option<String>, format = Date)]
+    returned_on: Patch<Day>,
+}
+
+/// Edit one of your Loans.
+///
+/// Its direction and item never change. Naming another counterparty unlinks the
+/// borrower's item, and so does reopening a Loan whose linked item is no longer
+/// borrowed or records another receipt. Only the lender may edit: to anyone
+/// else, the borrower included, it is a 404.
+#[utoipa::path(
+    patch,
+    path = "/me/loans/{id}",
+    tag = "loans",
+    params(("id" = Uuid, Path, description = "Loan id")),
+    request_body = UpdateLoan,
+    responses(
+        (status = 200, description = "The updated Loan", body = OwnLoan),
+        (status = 404, description = "No such Loan of yours", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Reopening it while the item has another open Loan, or a received one while the item is linked to an open Loan made to you (`loan_open`), or when the item's ownership no longer matches it (`loan_needs_ownership`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, or a return date before the start or after today", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn update_loan(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<LoanId>,
+    Json(input): Json<UpdateLoan>,
+) -> Result<Json<OwnLoan>, ApiError> {
+    let borrower = input.borrower_id.required("borrower_id")?;
+    let name = input.name.required("name")?;
+    let with = counterparty(borrower, name.as_deref())?;
+    let mut tx = state.db.begin().await?;
+    // The User and the items are locked before the Loan, so read which first.
+    let seen = sqlx::query!(
+        "SELECT library_item_id, borrower_id, borrower_item_id FROM loans
+         WHERE id = $1 AND user_id = $2",
+        id.get(),
+        user.id.get(),
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    let reopening = matches!(input.returned_on, Patch::Clear);
+    let seen_borrower = seen.borrower_id.map(UserId::from);
+    match &with {
+        Some(Counterparty::User(borrower)) => {
+            require_nameable(&mut tx, user.id, *borrower).await?;
+        }
+        Some(Counterparty::Name(_)) => {}
+        None => {
+            if let Some(borrower) = seen_borrower {
+                hold_user(&mut tx, borrower).await?;
+            }
+        }
+    }
+    // The borrower's linked item, if a reopen has to look at it: the Loan
+    // stays with them, whether or not the request names them again.
+    let linked = seen_borrower
+        .filter(|borrower| match &with {
+            Some(Counterparty::User(named)) => named == borrower,
+            Some(Counterparty::Name(_)) => false,
+            None => true,
+        })
+        .zip(seen.borrower_item_id.map(LibraryItemId::from))
+        .filter(|_| reopening);
+    let item = LibraryItemId::from(seen.library_item_id);
+    let theirs_first = linked.filter(|(_, theirs)| theirs.get() < item.get());
+    if let Some((borrower, theirs)) = theirs_first {
+        lock_linked_item(&mut tx, borrower, theirs).await?;
+    }
+    let ownership = lock_own_item(&mut tx, user.id, item).await?;
+    if let Some((borrower, theirs)) = linked.filter(|_| theirs_first.is_none()) {
+        lock_linked_item(&mut tx, borrower, theirs).await?;
+    }
+    let current = lock_loan(&mut tx, user.id, id).await?;
+
+    let given_return = input.returned_on.as_value().copied();
+    let started = input.started_on.or(current.started_on);
+    let returned = input.returned_on.or(current.returned_on);
+    if let Some(given) = given_return {
+        check_return(started, given, Day(state.clock.today_in_paris()))?;
+    } else if let (Some(s), Some(r)) = (started, returned)
+        && r < s
+    {
+        return Err(ApiError::Validation(
+            "started_on cannot be after returned_on".into(),
+        ));
+    }
+    let reopens = current.returned_on.is_some() && returned.is_none();
+    if reopens && LoanDirection::of(ownership) != Some(current.direction) {
+        return Err(ApiError::LoanNeedsOwnership);
+    }
+    // A received Loan is not the only way an item holds a book from someone.
+    if reopens
+        && current.direction == LoanDirection::Received
+        && linked_to_open(&mut tx, item).await?
+    {
+        return Err(ApiError::LoanOpen);
+    }
+    let mut next = current;
+    if let Some(with) = with {
+        next.name_counterparty(with);
+    }
+    check_direction(next.direction, next.borrower_id.is_some())?;
+    if reopens
+        && let (Some(borrower), Some(theirs)) = (next.borrower_id, next.borrower_item_id)
+        && !can_stay_linked(&mut tx, borrower, theirs).await?
+    {
+        // Never refused: the lender is not told what the borrower did.
+        next.borrower_item_id = None;
+    }
+    sqlx::query!(
+        "UPDATE loans
+         SET borrower_id = $2, counterparty_name = $3, borrower_item_id = $4,
+             started_on = $5, returned_on = $6, updated_at = $7
+         WHERE id = $1 AND user_id = $8",
+        id.get(),
+        next.borrower_id.map(UserId::get),
+        next.counterparty_name,
+        next.borrower_item_id.map(LibraryItemId::get),
+        started as Option<Day>,
+        returned as Option<Day>,
+        state.clock.now(),
+        user.id.get(),
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(one_open)?;
+    tx.commit().await?;
+    Ok(Json(own_loan(&state.db, user.id, id).await?))
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReturnLoan {
+    /// `YYYY-MM-DD`. Defaults to today in Europe/Paris.
+    #[schema(value_type = Option<String>, format = Date)]
+    returned_on: Option<Day>,
+}
+
+/// Mark a Loan returned.
+///
+/// Its lender or its borrower may; each gets their own shape back. To anyone
+/// else it is a 404.
+#[utoipa::path(
+    post,
+    path = "/me/loans/{id}/return",
+    tag = "loans",
+    params(("id" = Uuid, Path, description = "Loan id")),
+    request_body = ReturnLoan,
+    responses(
+        (status = 200, description = "The returned Loan, as its lender or its borrower sees it", body = ReturnedLoan),
+        (status = 404, description = "No such Loan of yours or to you", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Already returned (`loan_returned`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Bad date, or one before the start or after today", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn return_loan(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<LoanId>,
+    Json(input): Json<ReturnLoan>,
+) -> Result<Json<ReturnedLoan>, ApiError> {
+    let today = Day(state.clock.today_in_paris());
+    let returned = input.returned_on.unwrap_or(today);
+    let mut tx = state.db.begin().await?;
+    // Either party's: the lender by `user_id`, the borrower by `borrower_id`.
+    let current = sqlx::query!(
+        r#"SELECT user_id, started_on AS "started_on: Day", returned_on AS "returned_on: Day"
+           FROM loans WHERE id = $1 AND (user_id = $2 OR borrower_id = $2)
+           FOR UPDATE"#,
+        id.get(),
+        user.id.get(),
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if current.returned_on.is_some() {
+        return Err(ApiError::LoanReturned);
+    }
+    check_return(current.started_on, returned, today)?;
+    sqlx::query!(
+        "UPDATE loans SET returned_on = $2, updated_at = $3
+         WHERE id = $1 AND (user_id = $4 OR borrower_id = $4)",
+        id.get(),
+        returned as Day,
+        state.clock.now(),
+        user.id.get(),
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    let loan = if current.user_id == user.id.get() {
+        ReturnedLoan::Lender(own_loan(&state.db, user.id, id).await?)
+    } else {
+        let loan = borrowed_loans(&state.db, user.id, Some(id)).await?.pop();
+        ReturnedLoan::Borrower(loan.ok_or(ApiError::NotFound)?)
+    };
+    Ok(Json(loan))
+}
+
+/// Remove one of your Loans.
+///
+/// For one recorded by mistake. Another User's Loan is a 404.
+#[utoipa::path(
+    delete,
+    path = "/me/loans/{id}",
+    tag = "loans",
+    params(("id" = Uuid, Path, description = "Loan id")),
+    responses(
+        (status = 204, description = "The Loan is removed"),
+        (status = 404, description = "No such Loan of yours", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn delete_loan(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<LoanId>,
+) -> Result<StatusCode, ApiError> {
+    let done = sqlx::query!(
+        "DELETE FROM loans WHERE id = $1 AND user_id = $2",
+        id.get(),
+        user.id.get(),
+    )
+    .execute(&state.db)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Take your name off a Loan made to you.
+///
+/// The lender keeps it as a Loan to your display name. An item you linked to it
+/// stays in your Library, borrowed. Only the borrower may: to anyone else, the
+/// lender included, it is a 404.
+#[utoipa::path(
+    delete,
+    path = "/me/loans/{id}/borrower",
+    tag = "loans",
+    params(("id" = Uuid, Path, description = "Loan id")),
+    responses(
+        (status = 204, description = "The Loan no longer names you"),
+        (status = 404, description = "No such Loan to you", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn leave_loan(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<LoanId>,
+) -> Result<StatusCode, ApiError> {
+    let done = sqlx::query!(
+        "UPDATE loans l
+         SET borrower_id = NULL, borrower_item_id = NULL,
+             counterparty_name = u.display_name::text, updated_at = $3
+         FROM users u
+         WHERE l.id = $1 AND l.borrower_id = $2 AND u.id = l.borrower_id",
+        id.get(),
+        user.id.get(),
+        state.clock.now(),
+    )
+    .execute(&state.db)
+    .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Add the Edition lent to you to your Library, as borrowed.
+///
+/// Links the item to the Loan, open or returned: a new item, your Wishlist one
+/// turned borrowed with all it holds, or the one you already borrow. Asking
+/// again answers with the linked item. Only the borrower may: to anyone else,
+/// the lender included, it is a 404.
+#[utoipa::path(
+    post,
+    path = "/me/loans/{id}/borrowed-item",
+    tag = "loans",
+    params(("id" = Uuid, Path, description = "Loan id")),
+    responses(
+        (status = 201, description = "The new borrowed Library Item", body = OwnLibraryItem),
+        (status = 200, description = "Your Library Item, now linked or already so", body = OwnLibraryItem),
+        (status = 404, description = "No such Loan to you", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "You own the Edition (`already_owned`), it is a manual one (`manual_edition`), or your borrowed item has an open received Loan (`loan_open`)", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn add_borrowed_item(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<LoanId>,
+) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
+    // The item is locked before the Loan, so read which Edition first.
+    let seen = sqlx::query!(
+        "SELECT i.edition_id, l.borrower_item_id
+         FROM loans l JOIN library_items i ON i.id = l.library_item_id
+         WHERE l.id = $1 AND l.borrower_id = $2",
+        id.get(),
+        user.id.get(),
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    if let Some(linked) = seen.borrower_item_id {
+        return already_linked(&state, user.id, linked.into()).await;
+    }
+    let edition = EditionId::from(seen.edition_id);
+    // Not theirs to hold: the lender's own manual Edition.
+    editions::require_visible(&state.db, user.id, edition)
+        .await
+        .map_err(|e| match e {
+            ApiError::NotFound => ApiError::ManualEdition,
+            e => e,
+        })?;
+    let now = state.clock.now();
+    let mut tx = state.db.begin().await?;
+    // Held first, as the lock order asks: the Loan names them.
+    hold_user(&mut tx, user.id).await?;
+    let (item, created) = items::borrow(&mut tx, user.id, edition, now).await?;
+    let current = sqlx::query_scalar!(
+        "SELECT borrower_item_id FROM loans WHERE id = $1 AND borrower_id = $2
+         FOR UPDATE",
+        id.get(),
+        user.id.get(),
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    // Linked meanwhile: dropping the transaction undoes what was done here.
+    if let Some(linked) = current {
+        drop(tx);
+        return already_linked(&state, user.id, linked.into()).await;
+    }
+    if !created && has_open_received(&mut tx, item).await? {
+        return Err(ApiError::LoanOpen);
+    }
+    sqlx::query!(
+        "UPDATE loans SET borrower_item_id = $2, updated_at = $3
+         WHERE id = $1 AND borrower_id = $4",
+        id.get(),
+        item.get(),
+        now,
+        user.id.get(),
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    let status = if created {
+        StatusCode::CREATED
+    } else {
+        StatusCode::OK
+    };
+    Ok((
+        status,
+        Json(items::own_item(&state.db, user.id, item).await?),
+    ))
+}
+
+async fn already_linked(
+    state: &AppState,
+    user: UserId,
+    item: LibraryItemId,
+) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
+    Ok((
+        StatusCode::OK,
+        Json(items::own_item(&state.db, user, item).await?),
+    ))
+}
+
+/// Whether the item records a book received from someone, not given back yet.
+async fn has_open_received(db: &mut PgConnection, item: LibraryItemId) -> Result<bool, ApiError> {
+    let open = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM loans
+                          WHERE library_item_id = $1 AND returned_on IS NULL
+                            AND direction = 'received') AS "open!""#,
+        item.get(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(open)
+}

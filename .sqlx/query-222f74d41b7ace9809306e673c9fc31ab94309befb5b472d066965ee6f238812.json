@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO loans\n             (id, library_item_id, user_id, direction, borrower_id, counterparty_name,\n              started_on, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Date",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "222f74d41b7ace9809306e673c9fc31ab94309befb5b472d066965ee6f238812"
+}

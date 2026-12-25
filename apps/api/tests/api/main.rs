@@ -18,6 +18,7 @@ mod http;
 mod invitations;
 mod items;
 mod libraries;
+mod loans;
 mod logs;
 mod lookup;
 mod meetings;

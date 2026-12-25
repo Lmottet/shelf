@@ -1,4 +1,4 @@
-//! Library Items: adding, moving Wishlist to owned, rating, notes, removing.
+//! Library Items: adding, changing ownership, rating, notes, removing.
 
 use crate::support::*;
 use serde_json::{Value, json};
@@ -118,24 +118,14 @@ async fn an_unknown_ownership_is_rejected(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn borrowed_cannot_be_written_yet(pool: PgPool) {
+async fn a_user_adds_a_borrowed_item(pool: PgPool) {
     let u = users(pool.clone()).await;
     let a = shared_edition(&pool, "9780140328721", "Book").await;
-    let b = shared_edition(&pool, "9780306406157", "Other").await;
-    let item = add_ok(&u, &u.ann, a, "owned").await;
-    let added = add(&u, &u.ann, b, "borrowed").await;
-    let body = json!({ "ownership": "borrowed", "rating": 4 });
-    let updated = patch(&u, Some(&u.ann), &item, body).await;
-    for (status, problem) in [added, updated] {
-        assert_eq!(status, 422, "{problem}");
-        assert_eq!(problem["code"], "validation", "{problem}");
-        let detail = problem["detail"].as_str().unwrap();
-        assert!(detail.contains("ownership"), "{problem}");
-    }
+    let (status, item) = add(&u, &u.ann, a, "borrowed").await;
+    assert_eq!(status, 201, "{item}");
+    assert_eq!(item["ownership"], "borrowed");
     let (_, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
-    assert_eq!(list.as_array().unwrap().len(), 1);
-    assert_eq!(list[0]["ownership"], "owned");
-    assert_eq!(list[0]["rating"], json!(null));
+    assert_eq!(list[0]["ownership"], "borrowed");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -148,7 +138,11 @@ async fn the_item_endpoints_require_login(pool: PgPool) {
     for (method, path, body) in [
         ("POST", "/me/library/items", body()),
         ("GET", "/me/library/items", None),
-        ("PATCH", own.as_str(), Some(json!({ "rating": 5 }))),
+        (
+            "PATCH",
+            own.as_str(),
+            Some(json!({ "ownership": "borrowed" })),
+        ),
         ("DELETE", own.as_str(), None),
     ] {
         let (status, _) = api(&u.app, method, path, None, body).await;
@@ -156,29 +150,18 @@ async fn the_item_endpoints_require_login(pool: PgPool) {
     }
 }
 
-/// The next release stores `borrowed`; this one must already decode it (the
-/// CHECK still refuses it, so the test drops it).
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_borrowed_row_is_decoded_for_its_owner_and_a_viewer(pool: PgPool) {
+async fn a_viewer_sees_borrowed_only_in_a_visible_library(pool: PgPool) {
     let u = users(pool.clone()).await;
     let a = shared_edition(&pool, "9780140328721", "Book").await;
-    let item = add_ok(&u, &u.ann, a, "owned").await;
-    sqlx::query("ALTER TABLE library_items DROP CONSTRAINT library_items_ownership_check")
-        .execute(&pool)
-        .await
-        .unwrap();
-    sqlx::query("UPDATE library_items SET ownership = 'borrowed' WHERE id = $1")
-        .bind(item.parse::<uuid::Uuid>().unwrap())
-        .execute(&pool)
-        .await
-        .unwrap();
-    let (status, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
-    assert_eq!(status, 200, "{list}");
-    assert_eq!(list[0]["ownership"], "borrowed");
-    let visible = Some(json!({ "visibility": "visible" }));
-    let (status, library) = api(&u.app, "PATCH", "/me/library", Some(&u.ann), visible).await;
-    assert_eq!(status, 200, "{library}");
+    add_ok(&u, &u.ann, a, "borrowed").await;
+    let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
     let path = format!("/libraries/{}", library["id"].as_str().unwrap());
+    let (status, _) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+    assert_eq!(status, 404, "private");
+    let visible = Some(json!({ "visibility": "visible" }));
+    let (status, got) = api(&u.app, "PATCH", "/me/library", Some(&u.ann), visible).await;
+    assert_eq!(status, 200, "{got}");
     let (status, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
     assert_eq!(status, 200, "{view}");
     assert_eq!(view["items"][0]["ownership"], "borrowed");
@@ -229,6 +212,21 @@ async fn a_user_moves_wishlist_to_owned_rates_and_takes_notes(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn ownership_moves_freely_between_the_three_values(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let a = shared_edition(&pool, "9780140328721", "Book").await;
+    let item = add_ok(&u, &u.ann, a, "owned").await;
+    for ownership in [
+        "borrowed", "wishlist", "borrowed", "owned", "wishlist", "owned",
+    ] {
+        let body = json!({ "ownership": ownership });
+        let (status, got) = patch(&u, Some(&u.ann), &item, body).await;
+        assert_eq!(status, 200, "{got}");
+        assert_eq!(got["ownership"], ownership);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn invalid_item_updates_are_rejected(pool: PgPool) {
     let u = users(pool.clone()).await;
     let a = shared_edition(&pool, "9780140328721", "Book").await;
@@ -252,8 +250,14 @@ async fn another_users_item_cannot_be_changed_or_removed(pool: PgPool) {
     let a = shared_edition(&pool, "9780140328721", "Book").await;
     let item = add_ok(&u, &u.ann, a, "owned").await;
     let missing = uuid::Uuid::now_v7().to_string();
-    let (s1, p1) = patch(&u, Some(&u.bob), &item, json!({ "rating": 1 })).await;
-    let (s2, p2) = patch(&u, Some(&u.bob), &missing, json!({ "rating": 1 })).await;
+    let (s1, p1) = patch(&u, Some(&u.bob), &item, json!({ "ownership": "borrowed" })).await;
+    let (s2, p2) = patch(
+        &u,
+        Some(&u.bob),
+        &missing,
+        json!({ "ownership": "borrowed" }),
+    )
+    .await;
     assert_eq!((s1, s2), (404, 404));
     assert_eq!(p1["detail"], p2["detail"]);
     let (status, _) = api(
@@ -267,7 +271,7 @@ async fn another_users_item_cannot_be_changed_or_removed(pool: PgPool) {
     assert_eq!(status, 404);
     let (_, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
     assert_eq!(list.as_array().unwrap().len(), 1);
-    assert_eq!(list[0]["rating"], json!(null));
+    assert_eq!(list[0]["ownership"], "owned");
 }
 
 // ---- DELETE /me/library/items/{id} -------------------------------------------

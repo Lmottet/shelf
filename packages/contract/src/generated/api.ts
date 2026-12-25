@@ -15,6 +15,7 @@ import type {
   BlogPostChanges,
   BlogPostPage,
   BlogReferenceInput,
+  BorrowedLoan,
   BotHealth,
   ConfirmRequest,
   ConfirmedBlogImage,
@@ -48,6 +49,7 @@ import type {
   NewBlogImage,
   NewBlogPost,
   NewInvitation,
+  NewLoan,
   NewMeeting,
   NewProgressEntry,
   NewQuote,
@@ -55,6 +57,7 @@ import type {
   NewSuggestion,
   NewTag,
   OwnLibraryItem,
+  OwnLoan,
   Problem,
   ProgressEntry,
   PublicBlogPost,
@@ -65,6 +68,8 @@ import type {
   ReadingGoal,
   RegisterPushToken,
   RenameAuthor,
+  ReturnLoan,
+  ReturnedLoan,
   SearchAuthorsParams,
   SearchSeriesParams,
   Series,
@@ -78,11 +83,13 @@ import type {
   UpdateGuild,
   UpdateItem,
   UpdateLibrary,
+  UpdateLoan,
   UpdateMe,
   UpdateProgressEntry,
   UpdateQuote,
   UpdateReading,
   UpdateTag,
+  UserName,
   UserSummary
 } from './model';
 
@@ -3426,7 +3433,8 @@ export const getGetLibraryStatsUrl = (id: string,
 }
 
 /**
- * What its owner read in a year, or over all time when none is asked for.
+ * What its owner read and lent in a year, or over all time when none is
+ * asked for.
  * The Library must be visible or your own.
  * @summary Get a Library's stats.
  */
@@ -4046,6 +4054,11 @@ export type updateLibraryItemResponse404 = {
   status: 404
 }
 
+export type updateLibraryItemResponse409 = {
+  data: Problem
+  status: 409
+}
+
 export type updateLibraryItemResponse413 = {
   data: Problem
   status: 413
@@ -4079,7 +4092,7 @@ export type updateLibraryItemResponse503 = {
 export type updateLibraryItemResponseSuccess = (updateLibraryItemResponse200) & {
   headers: Headers;
 };
-export type updateLibraryItemResponseError = (updateLibraryItemResponse400 | updateLibraryItemResponse401 | updateLibraryItemResponse403 | updateLibraryItemResponse404 | updateLibraryItemResponse413 | updateLibraryItemResponse415 | updateLibraryItemResponse422 | updateLibraryItemResponse429 | updateLibraryItemResponse500 | updateLibraryItemResponse503) & {
+export type updateLibraryItemResponseError = (updateLibraryItemResponse400 | updateLibraryItemResponse401 | updateLibraryItemResponse403 | updateLibraryItemResponse404 | updateLibraryItemResponse409 | updateLibraryItemResponse413 | updateLibraryItemResponse415 | updateLibraryItemResponse422 | updateLibraryItemResponse429 | updateLibraryItemResponse500 | updateLibraryItemResponse503) & {
   headers: Headers;
 };
 
@@ -4094,8 +4107,9 @@ export const getUpdateLibraryItemUrl = (id: string,) => {
 }
 
 /**
- * Move Wishlist to owned, set or clear the rating (1 to 5), set or clear the
- * private notes. Another User's item is a 404.
+ * Change the ownership, set or clear the rating (1 to 5), set or clear the
+ * private notes. The ownership stays while the item has an open Loan, or is
+ * linked to an open Loan another User made to you. Another User's item is a 404.
  * @summary Update one of your Library Items.
  */
 export const updateLibraryItem = async (id: string,
@@ -4105,6 +4119,171 @@ export const updateLibraryItem = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateItem, options?.headers)
+  }
+);}
+
+
+
+export type listItemLoansResponse200 = {
+  data: OwnLoan[]
+  status: 200
+}
+
+export type listItemLoansResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listItemLoansResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listItemLoansResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listItemLoansResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listItemLoansResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listItemLoansResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listItemLoansResponseSuccess = (listItemLoansResponse200) & {
+  headers: Headers;
+};
+export type listItemLoansResponseError = (listItemLoansResponse400 | listItemLoansResponse401 | listItemLoansResponse404 | listItemLoansResponse429 | listItemLoansResponse500 | listItemLoansResponse503) & {
+  headers: Headers;
+};
+
+export type listItemLoansResponse = (listItemLoansResponseSuccess | listItemLoansResponseError)
+
+export const getListItemLoansUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/loans`
+}
+
+/**
+ * The open one first, then by return date, latest first. Another User's item
+ * is a 404.
+ * @summary List the Loans of one of your Library Items.
+ */
+export const listItemLoans = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<listItemLoansResponse> => {
+
+  return kyFetch<listItemLoansResponse>(getListItemLoansUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startLoanResponse201 = {
+  data: OwnLoan
+  status: 201
+}
+
+export type startLoanResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type startLoanResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type startLoanResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type startLoanResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type startLoanResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type startLoanResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type startLoanResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type startLoanResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type startLoanResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type startLoanResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type startLoanResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type startLoanResponseSuccess = (startLoanResponse201) & {
+  headers: Headers;
+};
+export type startLoanResponseError = (startLoanResponse400 | startLoanResponse401 | startLoanResponse403 | startLoanResponse404 | startLoanResponse409 | startLoanResponse413 | startLoanResponse415 | startLoanResponse422 | startLoanResponse429 | startLoanResponse500 | startLoanResponse503) & {
+  headers: Headers;
+};
+
+export type startLoanResponse = (startLoanResponseSuccess | startLoanResponseError)
+
+export const getStartLoanUrl = (id: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/loans`
+}
+
+/**
+ * An owned item is lent, to a User or a name; a borrowed one records the name
+ * you received it from, unless it is linked to an open Loan made to you.
+ * Another User's item is a 404.
+ * @summary Start a Loan on one of your Library Items.
+ */
+export const startLoan = async (id: string,
+    newLoan: NewLoan, options?: Parameters<typeof kyFetch>[1]): Promise<startLoanResponse> => {
+
+  return kyFetch<startLoanResponse>(getStartLoanUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newLoan, options?.headers)
   }
 );}
 
@@ -5382,7 +5561,7 @@ export const getGetOwnLibraryStatsUrl = (params?: GetOwnLibraryStatsParams,) => 
 }
 
 /**
- * What you read in a year, or over all time when none is asked for.
+ * What you read and lent in a year, or over all time when none is asked for.
  * @summary Get your Library's stats.
  */
 export const getOwnLibraryStats = async (params?: GetOwnLibraryStatsParams, options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryStatsResponse> => {
@@ -5393,6 +5572,552 @@ export const getOwnLibraryStats = async (params?: GetOwnLibraryStatsParams, opti
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listOwnLoansResponse200 = {
+  data: OwnLoan[]
+  status: 200
+}
+
+export type listOwnLoansResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listOwnLoansResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listOwnLoansResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listOwnLoansResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listOwnLoansResponseSuccess = (listOwnLoansResponse200) & {
+  headers: Headers;
+};
+export type listOwnLoansResponseError = (listOwnLoansResponse401 | listOwnLoansResponse429 | listOwnLoansResponse500 | listOwnLoansResponse503) & {
+  headers: Headers;
+};
+
+export type listOwnLoansResponse = (listOwnLoansResponseSuccess | listOwnLoansResponseError)
+
+export const getListOwnLoansUrl = () => {
+
+
+
+
+  return `/me/loans`
+}
+
+/**
+ * The open ones first, then by return date, latest first.
+ * @summary List every Loan on your Library Items.
+ */
+export const listOwnLoans = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnLoansResponse> => {
+
+  return kyFetch<listOwnLoansResponse>(getListOwnLoansUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listBorrowedLoansResponse200 = {
+  data: BorrowedLoan[]
+  status: 200
+}
+
+export type listBorrowedLoansResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listBorrowedLoansResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listBorrowedLoansResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listBorrowedLoansResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listBorrowedLoansResponseSuccess = (listBorrowedLoansResponse200) & {
+  headers: Headers;
+};
+export type listBorrowedLoansResponseError = (listBorrowedLoansResponse401 | listBorrowedLoansResponse429 | listBorrowedLoansResponse500 | listBorrowedLoansResponse503) & {
+  headers: Headers;
+};
+
+export type listBorrowedLoansResponse = (listBorrowedLoansResponseSuccess | listBorrowedLoansResponseError)
+
+export const getListBorrowedLoansUrl = () => {
+
+
+
+
+  return `/me/loans/borrowed`
+}
+
+/**
+ * Open ones first, then by return date, latest first. A manual Edition comes
+ * without its ISBN.
+ * @summary List the Loans other Users made to you.
+ */
+export const listBorrowedLoans = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listBorrowedLoansResponse> => {
+
+  return kyFetch<listBorrowedLoansResponse>(getListBorrowedLoansUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteLoanResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteLoanResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteLoanResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteLoanResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteLoanResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteLoanResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteLoanResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteLoanResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteLoanResponseSuccess = (deleteLoanResponse204) & {
+  headers: Headers;
+};
+export type deleteLoanResponseError = (deleteLoanResponse400 | deleteLoanResponse401 | deleteLoanResponse403 | deleteLoanResponse404 | deleteLoanResponse429 | deleteLoanResponse500 | deleteLoanResponse503) & {
+  headers: Headers;
+};
+
+export type deleteLoanResponse = (deleteLoanResponseSuccess | deleteLoanResponseError)
+
+export const getDeleteLoanUrl = (id: string,) => {
+
+
+
+
+  return `/me/loans/${id}`
+}
+
+/**
+ * For one recorded by mistake. Another User's Loan is a 404.
+ * @summary Remove one of your Loans.
+ */
+export const deleteLoan = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteLoanResponse> => {
+
+  return kyFetch<deleteLoanResponse>(getDeleteLoanUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateLoanResponse200 = {
+  data: OwnLoan
+  status: 200
+}
+
+export type updateLoanResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateLoanResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateLoanResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateLoanResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateLoanResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateLoanResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateLoanResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateLoanResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateLoanResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateLoanResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateLoanResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateLoanResponseSuccess = (updateLoanResponse200) & {
+  headers: Headers;
+};
+export type updateLoanResponseError = (updateLoanResponse400 | updateLoanResponse401 | updateLoanResponse403 | updateLoanResponse404 | updateLoanResponse409 | updateLoanResponse413 | updateLoanResponse415 | updateLoanResponse422 | updateLoanResponse429 | updateLoanResponse500 | updateLoanResponse503) & {
+  headers: Headers;
+};
+
+export type updateLoanResponse = (updateLoanResponseSuccess | updateLoanResponseError)
+
+export const getUpdateLoanUrl = (id: string,) => {
+
+
+
+
+  return `/me/loans/${id}`
+}
+
+/**
+ * Its direction and item never change. Naming another counterparty unlinks the
+ * borrower's item, and so does reopening a Loan whose linked item is no longer
+ * borrowed or records another receipt. Only the lender may edit: to anyone
+ * else, the borrower included, it is a 404.
+ * @summary Edit one of your Loans.
+ */
+export const updateLoan = async (id: string,
+    updateLoanBody: UpdateLoan, options?: Parameters<typeof kyFetch>[1]): Promise<updateLoanResponse> => {
+
+  return kyFetch<updateLoanResponse>(getUpdateLoanUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateLoanBody, options?.headers)
+  }
+);}
+
+
+
+export type addBorrowedItemResponse200 = {
+  data: OwnLibraryItem
+  status: 200
+}
+
+export type addBorrowedItemResponse201 = {
+  data: OwnLibraryItem
+  status: 201
+}
+
+export type addBorrowedItemResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type addBorrowedItemResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addBorrowedItemResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type addBorrowedItemResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addBorrowedItemResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type addBorrowedItemResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type addBorrowedItemResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type addBorrowedItemResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type addBorrowedItemResponseSuccess = (addBorrowedItemResponse200 | addBorrowedItemResponse201) & {
+  headers: Headers;
+};
+export type addBorrowedItemResponseError = (addBorrowedItemResponse400 | addBorrowedItemResponse401 | addBorrowedItemResponse403 | addBorrowedItemResponse404 | addBorrowedItemResponse409 | addBorrowedItemResponse429 | addBorrowedItemResponse500 | addBorrowedItemResponse503) & {
+  headers: Headers;
+};
+
+export type addBorrowedItemResponse = (addBorrowedItemResponseSuccess | addBorrowedItemResponseError)
+
+export const getAddBorrowedItemUrl = (id: string,) => {
+
+
+
+
+  return `/me/loans/${id}/borrowed-item`
+}
+
+/**
+ * Links the item to the Loan, open or returned: a new item, your Wishlist one
+ * turned borrowed with all it holds, or the one you already borrow. Asking
+ * again answers with the linked item. Only the borrower may: to anyone else,
+ * the lender included, it is a 404.
+ * @summary Add the Edition lent to you to your Library, as borrowed.
+ */
+export const addBorrowedItem = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<addBorrowedItemResponse> => {
+
+  return kyFetch<addBorrowedItemResponse>(getAddBorrowedItemUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type leaveLoanResponse204 = {
+  data: void
+  status: 204
+}
+
+export type leaveLoanResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type leaveLoanResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type leaveLoanResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type leaveLoanResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type leaveLoanResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type leaveLoanResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type leaveLoanResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type leaveLoanResponseSuccess = (leaveLoanResponse204) & {
+  headers: Headers;
+};
+export type leaveLoanResponseError = (leaveLoanResponse400 | leaveLoanResponse401 | leaveLoanResponse403 | leaveLoanResponse404 | leaveLoanResponse429 | leaveLoanResponse500 | leaveLoanResponse503) & {
+  headers: Headers;
+};
+
+export type leaveLoanResponse = (leaveLoanResponseSuccess | leaveLoanResponseError)
+
+export const getLeaveLoanUrl = (id: string,) => {
+
+
+
+
+  return `/me/loans/${id}/borrower`
+}
+
+/**
+ * The lender keeps it as a Loan to your display name. An item you linked to it
+ * stays in your Library, borrowed. Only the borrower may: to anyone else, the
+ * lender included, it is a 404.
+ * @summary Take your name off a Loan made to you.
+ */
+export const leaveLoan = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<leaveLoanResponse> => {
+
+  return kyFetch<leaveLoanResponse>(getLeaveLoanUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type returnLoanResponse200 = {
+  data: ReturnedLoan
+  status: 200
+}
+
+export type returnLoanResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type returnLoanResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type returnLoanResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type returnLoanResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type returnLoanResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type returnLoanResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type returnLoanResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type returnLoanResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type returnLoanResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type returnLoanResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type returnLoanResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type returnLoanResponseSuccess = (returnLoanResponse200) & {
+  headers: Headers;
+};
+export type returnLoanResponseError = (returnLoanResponse400 | returnLoanResponse401 | returnLoanResponse403 | returnLoanResponse404 | returnLoanResponse409 | returnLoanResponse413 | returnLoanResponse415 | returnLoanResponse422 | returnLoanResponse429 | returnLoanResponse500 | returnLoanResponse503) & {
+  headers: Headers;
+};
+
+export type returnLoanResponse = (returnLoanResponseSuccess | returnLoanResponseError)
+
+export const getReturnLoanUrl = (id: string,) => {
+
+
+
+
+  return `/me/loans/${id}/return`
+}
+
+/**
+ * Its lender or its borrower may; each gets their own shape back. To anyone
+ * else it is a 404.
+ * @summary Mark a Loan returned.
+ */
+export const returnLoan = async (id: string,
+    returnLoanBody: ReturnLoan, options?: Parameters<typeof kyFetch>[1]): Promise<returnLoanResponse> => {
+
+  return kyFetch<returnLoanResponse>(getReturnLoanUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', returnLoanBody, options?.headers)
   }
 );}
 
@@ -7760,6 +8485,66 @@ export const listUsers = async ( options?: Parameters<typeof kyFetch>[1]): Promi
 
 
 
+export type listUserNamesResponse200 = {
+  data: UserName[]
+  status: 200
+}
+
+export type listUserNamesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listUserNamesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listUserNamesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listUserNamesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listUserNamesResponseSuccess = (listUserNamesResponse200) & {
+  headers: Headers;
+};
+export type listUserNamesResponseError = (listUserNamesResponse401 | listUserNamesResponse429 | listUserNamesResponse500 | listUserNamesResponse503) & {
+  headers: Headers;
+};
+
+export type listUserNamesResponse = (listUserNamesResponseSuccess | listUserNamesResponseError)
+
+export const getListUserNamesUrl = () => {
+
+
+
+
+  return `/users/names`
+}
+
+/**
+ * Every User with a display name, you included, sorted by name, whatever
+ * their Library's visibility.
+ * @summary List the Users who can be named.
+ */
+export const listUserNames = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listUserNamesResponse> => {
+
+  return kyFetch<listUserNamesResponse>(getListUserNamesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type removeUserResponse204 = {
   data: void
   status: 204
@@ -7826,7 +8611,8 @@ export const getRemoveUserUrl = (id: string,) => {
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
  * Quotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions
  * are deleted and their Invitation is revoked; shared Editions and the
- * Meetings they announced stay. It cannot be undone. A User who wrote Blog
+ * Meetings they announced stay. A Loan another User made to them stays, naming
+ * them by their last display name. It cannot be undone. A User who wrote Blog
  * Posts (an Admin since demoted) is kept until those are deleted.
  * @summary Remove a User.
  */

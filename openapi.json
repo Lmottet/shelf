@@ -4865,7 +4865,7 @@
           "stats"
         ],
         "summary": "Get a Library's stats.",
-        "description": "What its owner read in a year, or over all time when none is asked for.\nThe Library must be visible or your own.",
+        "description": "What its owner read and lent in a year, or over all time when none is\nasked for.\nThe Library must be visible or your own.",
         "operationId": "get_library_stats",
         "parameters": [
           {
@@ -5628,7 +5628,7 @@
             }
           },
           "422": {
-            "description": "Unknown ownership, or `borrowed`",
+            "description": "Unknown ownership",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5787,7 +5787,7 @@
           "items"
         ],
         "summary": "Update one of your Library Items.",
-        "description": "Move Wishlist to owned, set or clear the rating (1 to 5), set or clear the\nprivate notes. Another User's item is a 404.",
+        "description": "Change the ownership, set or clear the rating (1 to 5), set or clear the\nprivate notes. The ownership stays while the item has an open Loan, or is\nlinked to an open Loan another User made to you. Another User's item is a 404.",
         "operationId": "update_library_item",
         "parameters": [
           {
@@ -5862,6 +5862,16 @@
               }
             }
           },
+          "409": {
+            "description": "A change of ownership while the item has an open Loan, or is linked to an open Loan made to you (`loan_open`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is too large",
             "content": {
@@ -5883,7 +5893,272 @@
             }
           },
           "422": {
-            "description": "Rating outside 1 to 5, notes too long, or ownership null or `borrowed`",
+            "description": "Rating outside 1 to 5, notes too long, or ownership null",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/items/{id}/loans": {
+      "get": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "List the Loans of one of your Library Items.",
+        "description": "The open one first, then by return date, latest first. Another User's item\nis a 404.",
+        "operationId": "list_item_loans",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item's Loans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnLoan"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "Start a Loan on one of your Library Items.",
+        "description": "An owned item is lent, to a User or a name; a borrowed one records the name\nyou received it from, unless it is linked to an open Loan made to you.\nAnother User's item is a 404.",
+        "operationId": "start_loan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLoan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new, open Loan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnLoan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The item is on the Wishlist (`loan_needs_ownership`) or already has an open Loan, or is linked to an open Loan made to you (`loan_open`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not exactly one of `borrower_id` and `name`; naming yourself, an unknown User or one without a display name, or any User on a borrowed item; a bad name or date, or an unknown field",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7887,7 +8162,7 @@
           "stats"
         ],
         "summary": "Get your Library's stats.",
-        "description": "What you read in a year, or over all time when none is asked for.",
+        "description": "What you read and lent in a year, or over all time when none is asked for.",
         "operationId": "get_own_library_stats",
         "parameters": [
           {
@@ -7934,6 +8209,816 @@
           },
           "422": {
             "description": "The year is not 1 to 9999",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/loans": {
+      "get": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "List every Loan on your Library Items.",
+        "description": "The open ones first, then by return date, latest first.",
+        "operationId": "list_own_loans",
+        "responses": {
+          "200": {
+            "description": "Your Loans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnLoan"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/loans/borrowed": {
+      "get": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "List the Loans other Users made to you.",
+        "description": "Open ones first, then by return date, latest first. A manual Edition comes\nwithout its ISBN.",
+        "operationId": "list_borrowed_loans",
+        "responses": {
+          "200": {
+            "description": "The Loans naming you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BorrowedLoan"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/loans/{id}": {
+      "delete": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "Remove one of your Loans.",
+        "description": "For one recorded by mistake. Another User's Loan is a 404.",
+        "operationId": "delete_loan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Loan id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Loan is removed"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Loan of yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "Edit one of your Loans.",
+        "description": "Its direction and item never change. Naming another counterparty unlinks the\nborrower's item, and so does reopening a Loan whose linked item is no longer\nborrowed or records another receipt. Only the lender may edit: to anyone\nelse, the borrower included, it is a 404.",
+        "operationId": "update_loan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Loan id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLoan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated Loan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnLoan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Loan of yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Reopening it while the item has another open Loan, or a received one while the item is linked to an open Loan made to you (`loan_open`), or when the item's ownership no longer matches it (`loan_needs_ownership`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, or a return date before the start or after today",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/loans/{id}/borrowed-item": {
+      "post": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "Add the Edition lent to you to your Library, as borrowed.",
+        "description": "Links the item to the Loan, open or returned: a new item, your Wishlist one\nturned borrowed with all it holds, or the one you already borrow. Asking\nagain answers with the linked item. Only the borrower may: to anyone else,\nthe lender included, it is a 404.",
+        "operationId": "add_borrowed_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Loan id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your Library Item, now linked or already so",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnLibraryItem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The new borrowed Library Item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnLibraryItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Loan to you",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "You own the Edition (`already_owned`), it is a manual one (`manual_edition`), or your borrowed item has an open received Loan (`loan_open`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/loans/{id}/borrower": {
+      "delete": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "Take your name off a Loan made to you.",
+        "description": "The lender keeps it as a Loan to your display name. An item you linked to it\nstays in your Library, borrowed. Only the borrower may: to anyone else, the\nlender included, it is a 404.",
+        "operationId": "leave_loan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Loan id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Loan no longer names you"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Loan to you",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/loans/{id}/return": {
+      "post": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "Mark a Loan returned.",
+        "description": "Its lender or its borrower may; each gets their own shape back. To anyone\nelse it is a 404.",
+        "operationId": "return_loan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Loan id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnLoan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The returned Loan, as its lender or its borrower sees it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnedLoan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Loan of yours or to you",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already returned (`loan_returned`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bad date, or one before the start or after today",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11583,13 +12668,86 @@
         ]
       }
     },
+    "/users/names": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "List the Users who can be named.",
+        "description": "Every User with a display name, you included, sorted by name, whatever\ntheir Library's visibility.",
+        "operationId": "list_user_names",
+        "responses": {
+          "200": {
+            "description": "Each User's id and display name, sorted by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserName"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/users/{id}": {
       "delete": {
         "tags": [
           "users"
         ],
         "summary": "Remove a User.",
-        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions\nare deleted and their Invitation is revoked; shared Editions and the\nMeetings they announced stay. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
+        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions\nare deleted and their Invitation is revoked; shared Editions and the\nMeetings they announced stay. A Loan another User made to them stays, naming\nthem by their last display name. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
         "operationId": "remove_user",
         "parameters": [
           {
@@ -12069,7 +13227,8 @@
           "first_reread",
           "first_quote",
           "pages_10000",
-          "pages_50000"
+          "pages_50000",
+          "loans_given_5"
         ]
       },
       "BlogImage": {
@@ -12386,6 +13545,51 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "BorrowedLoan": {
+        "type": "object",
+        "description": "A Loan another User made to you. Nothing of their Library comes with it but\nthe Edition.",
+        "required": [
+          "id",
+          "edition",
+          "lender"
+        ],
+        "properties": {
+          "borrowed_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Your own Library Item linked to this Loan, or null."
+          },
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lender": {
+            "$ref": "#/components/schemas/Lender"
+          },
+          "returned_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; null means the Loan is open."
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`, or null when unknown."
           }
         }
       },
@@ -12940,6 +14144,26 @@
           "en"
         ]
       },
+      "Lender": {
+        "type": "object",
+        "description": "The User who lent a book, as its borrower sees them.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Read live; null when they have not picked one."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "LengthChange": {
         "type": "object",
         "description": "A change to an Edition's Length.",
@@ -13036,6 +14260,7 @@
           "edition",
           "ownership",
           "reading_status",
+          "lent",
           "tags"
         ],
         "properties": {
@@ -13045,6 +14270,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "lent": {
+            "type": "boolean",
+            "description": "Whether a lent Loan is open on it."
           },
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
@@ -13082,12 +14311,13 @@
       },
       "LibraryStats": {
         "type": "object",
-        "description": "What a Library's owner read in one year, or over all time.",
+        "description": "What a Library's owner read and lent in one year, or over all time.",
         "required": [
           "books_finished",
           "pages_read",
           "abandoned",
           "finished_without_page_count",
+          "loans_given",
           "formats",
           "top_tags",
           "active_years"
@@ -13142,6 +14372,11 @@
               }
             ]
           },
+          "loans_given": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Loans to another User still named on them, returned or not, by the day\neach started, or was recorded when it has none."
+          },
           "months": {
             "type": [
               "array",
@@ -13192,6 +14427,14 @@
             "$ref": "#/components/schemas/Library"
           }
         }
+      },
+      "LoanDirection": {
+        "type": "string",
+        "description": "Which way the book went: out of the owner's hands, or into them.",
+        "enum": [
+          "lent",
+          "received"
+        ]
       },
       "LookupRequest": {
         "type": "object",
@@ -13754,6 +14997,35 @@
         },
         "additionalProperties": false
       },
+      "NewLoan": {
+        "type": "object",
+        "properties": {
+          "borrower_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The User borrowing, on an owned item only. Exactly one of `borrower_id`\nand `name`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Someone outside the app: 1 to 100 characters, without control\ncharacters."
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`. Leave out when unknown."
+          }
+        },
+        "additionalProperties": false
+      },
       "NewMeeting": {
         "type": "object",
         "required": [
@@ -13976,6 +15248,7 @@
           "edition",
           "ownership",
           "reading_status",
+          "lent",
           "tags",
           "created_at"
         ],
@@ -13990,6 +15263,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "lent": {
+            "type": "boolean",
+            "description": "Whether a lent Loan is open on it."
           },
           "notes": {
             "type": [
@@ -14032,6 +15309,71 @@
           }
         }
       },
+      "OwnLoan": {
+        "type": "object",
+        "description": "A Loan on one of your own Library Items.",
+        "required": [
+          "id",
+          "library_item_id",
+          "edition",
+          "direction",
+          "created_at"
+        ],
+        "properties": {
+          "borrower": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserName",
+                "description": "The User borrowing, or null when `name` says who."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/LoanDirection"
+          },
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who took their name off or has since been\nremoved. Only ever returned to you."
+          },
+          "returned_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; null means the Loan is open."
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`, or null when unknown."
+          }
+        }
+      },
       "Owner": {
         "type": "object",
         "required": [
@@ -14053,7 +15395,7 @@
       },
       "Ownership": {
         "type": "string",
-        "description": "Whether the Edition is owned, borrowed or on the Wishlist. `borrowed` is\naccepted from the next release: until then, writing it answers 422.",
+        "description": "Whether the Edition is owned, borrowed or on the Wishlist.",
         "enum": [
           "owned",
           "borrowed",
@@ -14172,6 +15514,11 @@
           "meeting_cancelled",
           "meeting_started",
           "mobile_session_required",
+          "loan_open",
+          "loan_needs_ownership",
+          "loan_returned",
+          "already_owned",
+          "manual_edition",
           "rate_limited",
           "upstream",
           "internal"
@@ -14544,6 +15891,31 @@
           }
         },
         "additionalProperties": false
+      },
+      "ReturnLoan": {
+        "type": "object",
+        "properties": {
+          "returned_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`. Defaults to today in Europe/Paris."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReturnedLoan": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OwnLoan"
+          },
+          {
+            "$ref": "#/components/schemas/BorrowedLoan"
+          }
+        ],
+        "description": "A Loan in the shape of whoever asked: its lender's or its borrower's."
       },
       "Role": {
         "type": "string",
@@ -14950,7 +16322,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Ownership",
-                "description": "Move between Wishlist and owned. Not nullable."
+                "description": "Owned, borrowed or Wishlist. Not nullable."
               },
               {
                 "type": "null"
@@ -14976,6 +16348,43 @@
         "properties": {
           "visibility": {
             "$ref": "#/components/schemas/Visibility"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateLoan": {
+        "type": "object",
+        "description": "A change to one of your Loans. Absent fields stay; `null` clears a date.",
+        "properties": {
+          "borrower_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The User borrowing, on a lent Loan only. Not nullable; not with `name`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Someone outside the app. Not nullable; not with `borrower_id`."
+          },
+          "returned_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Null reopens the Loan."
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           }
         },
         "additionalProperties": false
@@ -15118,6 +16527,23 @@
           }
         },
         "additionalProperties": false
+      },
+      "UserName": {
+        "type": "object",
+        "description": "A User as any other User may see them: enough to name them.",
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "UserSummary": {
         "type": "object",

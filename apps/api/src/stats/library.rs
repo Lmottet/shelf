@@ -11,6 +11,7 @@ use uuid::Uuid;
 use super::{
     Subject, check_year,
     goals::{self, GoalUnit},
+    loans_given,
     pages::{self, Gain},
     streak,
 };
@@ -28,7 +29,7 @@ use crate::{
 
 const TOP_TAGS: i64 = 10;
 
-/// What a Library's owner read in one year, or over all time.
+/// What a Library's owner read and lent in one year, or over all time.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct LibraryStats {
     /// The year asked for; null for all time.
@@ -43,6 +44,9 @@ pub(crate) struct LibraryStats {
     abandoned: i64,
     /// Finished Readings whose Edition has no page count.
     finished_without_page_count: i64,
+    /// Loans to another User still named on them, returned or not, by the day
+    /// each started, or was recorded when it has none.
+    loans_given: i64,
     /// The 12 months of the year; null for all time.
     months: Option<Vec<MonthStats>>,
     /// The year's Reading goal; null for all time or when the year has none.
@@ -335,6 +339,8 @@ async fn stats(
             })
             .collect()
     });
+    let mut given = loans_given::days(db, subject.owner).await?;
+    given.retain(|day| period.holds(*day));
     let goal = match period.year {
         Some(year) => year_goal(db, subject, year, &counts.finishes, &gains).await?,
         None => None,
@@ -345,6 +351,7 @@ async fn stats(
         pages_read: gains.iter().map(|gain| gain.pages).sum(),
         abandoned: counts.abandoned,
         finished_without_page_count: counts.finished_without_page_count,
+        loans_given: given.len().try_into().map_err(anyhow::Error::from)?,
         months,
         goal,
         formats: counts.formats.into(),
@@ -356,7 +363,7 @@ async fn stats(
 
 /// Get your Library's stats.
 ///
-/// What you read in a year, or over all time when none is asked for.
+/// What you read and lent in a year, or over all time when none is asked for.
 #[utoipa::path(
     get,
     operation_id = "get_own_library_stats",
@@ -379,7 +386,8 @@ pub(crate) async fn get_own(
 
 /// Get a Library's stats.
 ///
-/// What its owner read in a year, or over all time when none is asked for.
+/// What its owner read and lent in a year, or over all time when none is
+/// asked for.
 /// The Library must be visible or your own.
 #[utoipa::path(
     get,

@@ -1,0 +1,1097 @@
+//! Loans, to a name or to a User: lent from an owned item, received on a
+//! borrowed one.
+
+use crate::support::*;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use time::macros::datetime;
+
+/// An item of `bearer`'s own on a new shared Edition.
+async fn item(u: &Users, bearer: &str, isbn13: &str, ownership: &str) -> String {
+    let edition = shared_edition(&u.pool, isbn13, "A Book").await;
+    let (status, item) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(bearer),
+        Some(json!({ "edition_id": edition.to_string(), "ownership": ownership })),
+    )
+    .await;
+    assert_eq!(status, 201, "{item}");
+    item["id"].as_str().unwrap().to_string()
+}
+
+async fn start(u: &Users, bearer: Option<&str>, item: &str, body: Value) -> (u16, Value) {
+    let path = format!("/me/library/items/{item}/loans");
+    api(&u.app, "POST", &path, bearer, Some(body)).await
+}
+
+async fn lend(u: &Users, item: &str, body: Value) -> String {
+    let (status, loan) = start(u, Some(&u.ann), item, body).await;
+    assert_eq!(status, 201, "{loan}");
+    loan["id"].as_str().unwrap().to_string()
+}
+
+async fn give_back(u: &Users, bearer: Option<&str>, loan: &str, body: Value) -> (u16, Value) {
+    let path = format!("/me/loans/{loan}/return");
+    api(&u.app, "POST", &path, bearer, Some(body)).await
+}
+
+async fn edit(u: &Users, bearer: Option<&str>, loan: &str, body: Value) -> (u16, Value) {
+    api(
+        &u.app,
+        "PATCH",
+        &format!("/me/loans/{loan}"),
+        bearer,
+        Some(body),
+    )
+    .await
+}
+
+async fn delete(u: &Users, bearer: Option<&str>, loan: &str) -> (u16, Value) {
+    api(&u.app, "DELETE", &format!("/me/loans/{loan}"), bearer, None).await
+}
+
+async fn loans_of(u: &Users, item: &str) -> Value {
+    let path = format!("/me/library/items/{item}/loans");
+    let (status, list) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(status, 200, "{list}");
+    list
+}
+
+async fn own_loans(u: &Users, bearer: &str) -> Value {
+    let (status, list) = api(&u.app, "GET", "/me/loans", Some(bearer), None).await;
+    assert_eq!(status, 200, "{list}");
+    list
+}
+
+async fn change_ownership(u: &Users, item: &str, body: Value) -> (u16, Value) {
+    let path = format!("/me/library/items/{item}");
+    api(&u.app, "PATCH", &path, Some(&u.ann), Some(body)).await
+}
+
+fn names(loans: &Value) -> Vec<&str> {
+    let loans = loans.as_array().unwrap();
+    loans.iter().map(|l| l["name"].as_str().unwrap()).collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_owned_item_is_lent_and_a_borrowed_one_records_who_it_came_from(pool: PgPool) {
+    let u = users(pool).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let body = json!({ "name": "  Aunt Jo ", "started_on": "2026-01-05" });
+    let (status, loan) = start(&u, Some(&u.ann), &owned, body).await;
+    assert_eq!(status, 201, "{loan}");
+    assert_eq!(loan["direction"], "lent");
+    assert_eq!(loan["name"], "Aunt Jo");
+    assert_eq!(loan["borrower"], Value::Null);
+    assert_eq!(loan["library_item_id"], owned.as_str());
+    assert_eq!(loan["edition"]["title"], "A Book");
+    assert_eq!(loan["started_on"], "2026-01-05");
+    assert_eq!(loan["returned_on"], Value::Null);
+    assert_eq!(loans_of(&u, &owned).await, json!([loan]));
+    assert_eq!(own_loans(&u, &u.ann).await, json!([loan]));
+    assert_eq!(own_loans(&u, &u.bob).await, json!([]));
+
+    let borrowed = item(&u, &u.ann, "9780306406157", "borrowed").await;
+    let (status, loan) = start(&u, Some(&u.ann), &borrowed, json!({ "name": "Library" })).await;
+    assert_eq!(status, 201, "{loan}");
+    assert_eq!(loan["direction"], "received");
+    assert_eq!(loan["started_on"], Value::Null);
+
+    let wished = item(&u, &u.ann, "9780131103627", "wishlist").await;
+    let (status, problem) = start(&u, Some(&u.ann), &wished, json!({ "name": "Jo" })).await;
+    assert_eq!(
+        (status, &problem["code"]),
+        (409, &json!("loan_needs_ownership"))
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_bad_name_a_borrower_id_or_an_unknown_field_is_refused(pool: PgPool) {
+    let u = users(pool).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let long = "x".repeat(101);
+    for body in [
+        json!({}),
+        json!({ "name": "  " }),
+        json!({ "name": long }),
+        json!({ "name": "Jo\nDoe" }),
+        json!({ "name": "Jo", "borrower_id": uuid::Uuid::now_v7() }),
+        json!({ "borrower_id": uuid::Uuid::now_v7() }),
+        json!({ "name": "Jo", "returned_on": "2026-01-01" }),
+        json!({ "name": "Jo", "started_on": "01/02/2026" }),
+    ] {
+        let (status, problem) = start(&u, Some(&u.ann), &owned, body.clone()).await;
+        assert_eq!(status, 422, "{body} {problem}");
+    }
+    assert_eq!(loans_of(&u, &owned).await, json!([]));
+    lend(&u, &owned, json!({ "name": "é".repeat(100) })).await;
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn one_loan_is_open_at_a_time_and_the_history_keeps_both(pool: PgPool) {
+    let u = users(pool).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let first = lend(&u, &owned, json!({ "name": "First" })).await;
+    let (status, problem) = start(&u, Some(&u.ann), &owned, json!({ "name": "Second" })).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_open")));
+    let (status, _) = give_back(&u, Some(&u.ann), &first, json!({})).await;
+    assert_eq!(status, 200);
+    let second = lend(&u, &owned, json!({ "name": "Second" })).await;
+    assert_eq!(names(&loans_of(&u, &owned).await), ["Second", "First"]);
+
+    // Open first, then the latest return.
+    let other = item(&u, &u.ann, "9780306406157", "owned").await;
+    let third = lend(&u, &other, json!({ "name": "Third" })).await;
+    let back = json!({ "returned_on": "2020-01-01" });
+    assert_eq!(give_back(&u, Some(&u.ann), &third, back).await.0, 200);
+    assert_eq!(
+        names(&own_loans(&u, &u.ann).await),
+        ["Second", "First", "Third"]
+    );
+    assert_eq!(give_back(&u, Some(&u.ann), &second, json!({})).await.0, 200);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_return_is_dated_today_in_paris_unless_told_otherwise(pool: PgPool) {
+    let u = users(pool).await;
+    // Already the 11th in Paris.
+    u.app.clock.set(datetime!(2026-01-10 23:30 UTC));
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let body = json!({ "name": "Jo", "started_on": "2026-01-05" });
+    let loan = lend(&u, &owned, body).await;
+    for date in ["2026-01-04", "2026-01-12"] {
+        let (status, problem) =
+            give_back(&u, Some(&u.ann), &loan, json!({ "returned_on": date })).await;
+        assert_eq!(status, 422, "{date} {problem}");
+    }
+    let (status, returned) = give_back(&u, Some(&u.ann), &loan, json!({})).await;
+    assert_eq!(status, 200, "{returned}");
+    assert_eq!(returned["returned_on"], "2026-01-11");
+    assert_eq!(returned["name"], "Jo");
+    // Already returned, whatever the date given.
+    let (status, problem) = give_back(
+        &u,
+        Some(&u.ann),
+        &loan,
+        json!({ "returned_on": "2030-01-01" }),
+    )
+    .await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_returned")));
+
+    // A start still to come leaves no date to return it on today.
+    let ahead = lend(
+        &u,
+        &owned,
+        json!({ "name": "Jo", "started_on": "2026-02-01" }),
+    )
+    .await;
+    assert_eq!(give_back(&u, Some(&u.ann), &ahead, json!({})).await.0, 422);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_loan_is_edited_reopened_and_deleted(pool: PgPool) {
+    let u = users(pool).await;
+    u.app.clock.set(datetime!(2026-03-10 12:00 UTC));
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let first = lend(
+        &u,
+        &owned,
+        json!({ "name": "Jo", "started_on": "2026-01-05" }),
+    )
+    .await;
+    let body = json!({ "name": " Joe ", "started_on": "2026-01-02", "returned_on": "2026-02-01" });
+    let (status, loan) = edit(&u, Some(&u.ann), &first, body).await;
+    assert_eq!(status, 200, "{loan}");
+    assert_eq!(loan["name"], "Joe");
+    assert_eq!(loan["started_on"], "2026-01-02");
+    assert_eq!(loan["returned_on"], "2026-02-01");
+    // Absent fields stay; null clears a date.
+    let (status, loan) = edit(&u, Some(&u.ann), &first, json!({ "started_on": null })).await;
+    assert_eq!(status, 200, "{loan}");
+    assert_eq!(loan["started_on"], Value::Null);
+    assert_eq!(loan["returned_on"], "2026-02-01");
+    for body in [
+        json!({ "name": null }),
+        json!({ "name": "" }),
+        json!({ "borrower_id": uuid::Uuid::now_v7() }),
+        json!({ "returned_on": "2026-03-11" }),
+        json!({ "started_on": "2026-02-02" }),
+        json!({ "direction": "received" }),
+    ] {
+        let (status, problem) = edit(&u, Some(&u.ann), &first, body.clone()).await;
+        assert_eq!(status, 422, "{body} {problem}");
+    }
+
+    let second = lend(&u, &owned, json!({ "name": "Sam" })).await;
+    let reopen = json!({ "returned_on": null });
+    let (status, problem) = edit(&u, Some(&u.ann), &first, reopen.clone()).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_open")));
+    // Clearing the date of an open Loan changes nothing.
+    assert_eq!(edit(&u, Some(&u.ann), &second, reopen.clone()).await.0, 200);
+    assert_eq!(delete(&u, Some(&u.ann), &second).await.0, 204);
+    assert_eq!(delete(&u, Some(&u.ann), &second).await.0, 404);
+    let (status, loan) = edit(&u, Some(&u.ann), &first, reopen).await;
+    assert_eq!(status, 200, "{loan}");
+    assert_eq!(loan["returned_on"], Value::Null);
+    assert_eq!(names(&loans_of(&u, &owned).await), ["Joe"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_open_loan_holds_the_ownership_and_a_reopen_needs_it(pool: PgPool) {
+    let u = users(pool).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "name": "Jo" })).await;
+    for to in ["borrowed", "wishlist"] {
+        let body = json!({ "ownership": to, "rating": 4 });
+        let (status, problem) = change_ownership(&u, &owned, body).await;
+        assert_eq!((status, &problem["code"]), (409, &json!("loan_open")));
+    }
+    // The same value again is no change, and other fields still change.
+    let body = json!({ "ownership": "owned", "notes": "n" });
+    let (status, changed) = change_ownership(&u, &owned, body).await;
+    assert_eq!(status, 200, "{changed}");
+    assert_eq!(
+        changed["rating"],
+        Value::Null,
+        "the refused PATCHes wrote nothing"
+    );
+
+    assert_eq!(give_back(&u, Some(&u.ann), &loan, json!({})).await.0, 200);
+    let (status, _) = change_ownership(&u, &owned, json!({ "ownership": "borrowed" })).await;
+    assert_eq!(status, 200);
+    let reopen = json!({ "returned_on": null });
+    let (status, problem) = edit(&u, Some(&u.ann), &loan, reopen).await;
+    assert_eq!(
+        (status, &problem["code"]),
+        (409, &json!("loan_needs_ownership"))
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn items_say_they_are_lent_and_a_viewer_learns_nothing_else(pool: PgPool) {
+    let u = users(pool).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let borrowed = item(&u, &u.ann, "9780306406157", "borrowed").await;
+    let (status, library) = api(
+        &u.app,
+        "PATCH",
+        "/me/library",
+        Some(&u.ann),
+        Some(json!({ "visibility": "visible" })),
+    )
+    .await;
+    assert_eq!(status, 200, "{library}");
+    let path = format!("/libraries/{}", library["id"].as_str().unwrap());
+
+    let lent = |items: &Value| -> Vec<bool> {
+        let items = items.as_array().unwrap();
+        items.iter().map(|i| i["lent"].as_bool().unwrap()).collect()
+    };
+    let loan = lend(
+        &u,
+        &owned,
+        json!({ "name": "Secret Person", "started_on": "2020-05-05" }),
+    )
+    .await;
+    lend(&u, &borrowed, json!({ "name": "Other Person" })).await;
+
+    // A received Loan does not make an item lent.
+    let (_, mine) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
+    assert_eq!(lent(&mine), [true, false]);
+    let (status, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+    assert_eq!(status, 200, "{view}");
+    assert_eq!(lent(&view["items"]), [true, false]);
+    let text = view.to_string();
+    for hidden in ["Secret Person", "Other Person", "2020-05-05", loan.as_str()] {
+        assert!(!text.contains(hidden), "{hidden} reached a viewer: {text}");
+    }
+
+    assert_eq!(give_back(&u, Some(&u.ann), &loan, json!({})).await.0, 200);
+    let (_, mine) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
+    assert_eq!(lent(&mine), [false, false]);
+    let (_, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
+    assert_eq!(lent(&view["items"]), [false, false]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn removing_the_item_deletes_its_loans(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    lend(&u, &owned, json!({ "name": "Jo" })).await;
+    let path = format!("/me/library/items/{owned}");
+    assert_eq!(
+        api(&u.app, "DELETE", &path, Some(&u.ann), None).await.0,
+        204
+    );
+    assert_eq!(own_loans(&u, &u.ann).await, json!([]));
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM loans")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn another_users_item_or_loan_is_not_found_even_for_an_admin(pool: PgPool) {
+    let u = users(pool).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "name": "Jo" })).await;
+    for who in [&u.bob, &u.admin] {
+        let who = Some(who.as_str());
+        assert_eq!(start(&u, who, &owned, json!({ "name": "Me" })).await.0, 404);
+        let path = format!("/me/library/items/{owned}/loans");
+        assert_eq!(api(&u.app, "GET", &path, who, None).await.0, 404);
+        assert_eq!(edit(&u, who, &loan, json!({ "name": "Me" })).await.0, 404);
+        assert_eq!(give_back(&u, who, &loan, json!({})).await.0, 404);
+        assert_eq!(delete(&u, who, &loan).await.0, 404);
+    }
+    assert_eq!(own_loans(&u, &u.admin).await, json!([]));
+    assert_eq!(loans_of(&u, &owned).await[0]["returned_on"], Value::Null);
+    assert_eq!(names(&loans_of(&u, &owned).await), ["Jo"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn loans_need_a_login(pool: PgPool) {
+    let u = users(pool).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "name": "Jo" })).await;
+    let path = format!("/me/library/items/{owned}/loans");
+    assert_eq!(
+        start(&u, None, &owned, json!({ "name": "Jo" })).await.0,
+        401
+    );
+    assert_eq!(api(&u.app, "GET", &path, None, None).await.0, 401);
+    assert_eq!(api(&u.app, "GET", "/me/loans", None, None).await.0, 401);
+    assert_eq!(edit(&u, None, &loan, json!({})).await.0, 401);
+    assert_eq!(give_back(&u, None, &loan, json!({})).await.0, 401);
+    assert_eq!(delete(&u, None, &loan).await.0, 401);
+}
+
+/// Give a User a display name, and say their id.
+async fn name_user(u: &Users, bearer: &str, name: &str) -> String {
+    let body = json!({ "display_name": name });
+    let (status, me) = api(&u.app, "PATCH", "/me", Some(bearer), Some(body)).await;
+    assert_eq!(status, 200, "{me}");
+    me["id"].as_str().unwrap().to_string()
+}
+
+async fn borrowed(u: &Users, bearer: &str) -> Value {
+    let (status, list) = api(&u.app, "GET", "/me/loans/borrowed", Some(bearer), None).await;
+    assert_eq!(status, 200, "{list}");
+    list
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_named_on_a_loan_sees_it_and_nothing_else_of_the_lenders(pool: PgPool) {
+    let u = users(pool).await;
+    let ann = name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    // Private, as every Library starts.
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let body = json!({ "rating": 4, "notes": "Secret note" });
+    assert_eq!(change_ownership(&u, &owned, body).await.0, 200);
+
+    let body = json!({ "borrower_id": bob, "started_on": "2026-01-05" });
+    let (status, loan) = start(&u, Some(&u.ann), &owned, body).await;
+    assert_eq!(status, 201, "{loan}");
+    assert_eq!(
+        loan["borrower"],
+        json!({ "id": bob, "display_name": "Bob" })
+    );
+    assert_eq!(loan["name"], Value::Null);
+    assert_eq!(own_loans(&u, &u.ann).await, json!([loan]));
+
+    let list = borrowed(&u, &u.bob).await;
+    assert_eq!(
+        list,
+        json!([{
+            "id": loan["id"],
+            "edition": loan["edition"],
+            "lender": { "id": ann, "display_name": "Ann" },
+            "started_on": "2026-01-05",
+            "returned_on": null,
+            "borrowed_item_id": null,
+        }])
+    );
+    let text = list.to_string();
+    for hidden in ["Secret note", "rating", owned.as_str()] {
+        assert!(
+            !text.contains(hidden),
+            "{hidden} reached the borrower: {text}"
+        );
+    }
+    // Nothing appears in the borrower's Library, and the list is theirs alone.
+    let (_, mine) = api(&u.app, "GET", "/me/library/items", Some(&u.bob), None).await;
+    assert_eq!(mine, json!([]));
+    assert_eq!(own_loans(&u, &u.bob).await, json!([]));
+    assert_eq!(borrowed(&u, &u.ann).await, json!([]));
+    assert_eq!(borrowed(&u, &u.admin).await, json!([]));
+    let (status, _) = api(&u.app, "GET", "/me/loans/borrowed", None, None).await;
+    assert_eq!(status, 401);
+
+    name_user(&u, &u.ann, "Annie").await;
+    name_user(&u, &u.bob, "Bobby").await;
+    assert_eq!(
+        borrowed(&u, &u.bob).await[0]["lender"]["display_name"],
+        "Annie"
+    );
+    assert_eq!(
+        own_loans(&u, &u.ann).await[0]["borrower"]["display_name"],
+        "Bobby"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_lender_without_a_display_name_and_a_manual_edition(pool: PgPool) {
+    let u = users(pool).await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let edition = json!({ "title": "Home made", "format": "physical", "isbn13": "9780140328721" });
+    let (status, edition) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(edition)).await;
+    assert_eq!(status, 201, "{edition}");
+    let body = json!({ "edition_id": edition["id"], "ownership": "owned" });
+    let (status, owned) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.ann),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{owned}");
+    let owned = owned["id"].as_str().unwrap();
+    let (status, loan) = start(&u, Some(&u.ann), owned, json!({ "borrower_id": bob })).await;
+    assert_eq!(status, 201, "{loan}");
+    assert_eq!(loan["edition"]["isbn13"], "9780140328721");
+
+    let list = borrowed(&u, &u.bob).await;
+    assert_eq!(list[0]["edition"]["title"], "Home made");
+    assert_eq!(list[0]["edition"]["isbn13"], Value::Null);
+    assert_eq!(list[0]["lender"]["display_name"], Value::Null);
+}
+
+/// Ann and Bob with their names and ids, and a third User, Cat.
+async fn three_named(u: &Users) -> (String, String, String, String) {
+    let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
+    let ann = name_user(u, &u.ann, "Ann").await;
+    let bob = name_user(u, &u.bob, "Bob").await;
+    let cat_id = name_user(u, &cat, "Cat").await;
+    (ann, bob, cat_id, cat)
+}
+
+async fn add_borrowed(u: &Users, bearer: Option<&str>, loan: &str) -> (u16, Value) {
+    let path = format!("/me/loans/{loan}/borrowed-item");
+    api(&u.app, "POST", &path, bearer, None).await
+}
+
+/// Add the lent Edition to the borrower's Library, and say the item's id.
+async fn take(u: &Users, bearer: &str, loan: &str) -> String {
+    let (status, item) = add_borrowed(u, Some(bearer), loan).await;
+    assert!(status == 200 || status == 201, "{status} {item}");
+    item["id"].as_str().unwrap().to_string()
+}
+
+async fn leave(u: &Users, bearer: Option<&str>, loan: &str) -> (u16, Value) {
+    let path = format!("/me/loans/{loan}/borrower");
+    api(&u.app, "DELETE", &path, bearer, None).await
+}
+
+async fn own_item(u: &Users, bearer: &str, item: &str) -> Value {
+    let (status, items) = api(&u.app, "GET", "/me/library/items", Some(bearer), None).await;
+    assert_eq!(status, 200, "{items}");
+    let items = items.as_array().unwrap();
+    items
+        .iter()
+        .find(|i| i["id"] == item)
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+async fn reown(u: &Users, bearer: &str, item: &str, ownership: &str) -> (u16, Value) {
+    let path = format!("/me/library/items/{item}");
+    let body = json!({ "ownership": ownership });
+    api(&u.app, "PATCH", &path, Some(bearer), Some(body)).await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn naming_yourself_nobody_or_a_nameless_user_is_refused(pool: PgPool) {
+    let u = users(pool).await;
+    let ann = name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let (_, me) = api(&u.app, "GET", "/me", Some(&u.admin), None).await;
+    let nameless = me["id"].clone();
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let borrowed_item = item(&u, &u.ann, "9780306406157", "borrowed").await;
+    let loan = lend(&u, &owned, json!({ "name": "Jo" })).await;
+    let other = item(&u, &u.ann, "9780131103627", "owned").await;
+    for borrower in [json!(ann), json!(uuid::Uuid::now_v7()), nameless] {
+        let body = json!({ "borrower_id": borrower });
+        let (status, problem) = start(&u, Some(&u.ann), &other, body.clone()).await;
+        assert_eq!(status, 422, "{body} {problem}");
+        let (status, problem) = edit(&u, Some(&u.ann), &loan, body.clone()).await;
+        assert_eq!(status, 422, "{body} {problem}");
+    }
+    for body in [
+        json!({ "borrower_id": null }),
+        json!({ "borrower_id": bob, "name": "Jo" }),
+    ] {
+        let (status, problem) = edit(&u, Some(&u.ann), &loan, body.clone()).await;
+        assert_eq!(status, 422, "{body} {problem}");
+    }
+    let body = json!({ "borrower_id": bob });
+    let (status, problem) = start(&u, Some(&u.ann), &borrowed_item, body.clone()).await;
+    assert_eq!(status, 422, "{problem}");
+    let received = lend(&u, &borrowed_item, json!({ "name": "Jo" })).await;
+    let (status, problem) = edit(&u, Some(&u.ann), &received, body).await;
+    assert_eq!(status, 422, "{problem}");
+    assert_eq!(borrowed(&u, &u.bob).await, json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn changing_the_counterparty_moves_the_loan_and_unlinks(pool: PgPool) {
+    let u = users(pool).await;
+    let (_, bob, cat_id, cat) = three_named(&u).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "name": "Jo" })).await;
+
+    let (status, changed) = edit(&u, Some(&u.ann), &loan, json!({ "borrower_id": bob })).await;
+    assert_eq!(status, 200, "{changed}");
+    assert_eq!(changed["name"], Value::Null);
+    assert_eq!(changed["borrower"]["display_name"], "Bob");
+    let theirs = take(&u, &u.bob, &loan).await;
+    // The same User again, and other fields, keep the link.
+    let body = json!({ "borrower_id": bob, "started_on": "2020-01-01" });
+    assert_eq!(edit(&u, Some(&u.ann), &loan, body).await.0, 200);
+    assert_eq!(
+        borrowed(&u, &u.bob).await[0]["borrowed_item_id"],
+        theirs.as_str()
+    );
+
+    let (status, changed) = edit(&u, Some(&u.ann), &loan, json!({ "borrower_id": cat_id })).await;
+    assert_eq!(status, 200, "{changed}");
+    assert_eq!(borrowed(&u, &u.bob).await, json!([]));
+    assert_eq!(borrowed(&u, &cat).await[0]["borrowed_item_id"], Value::Null);
+
+    let (status, changed) = edit(&u, Some(&u.ann), &loan, json!({ "name": "Jo" })).await;
+    assert_eq!(status, 200, "{changed}");
+    assert_eq!(changed["borrower"], Value::Null);
+    assert_eq!(changed["name"], "Jo");
+    assert_eq!(borrowed(&u, &cat).await, json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_borrower_marks_it_returned_and_can_do_no_more(pool: PgPool) {
+    let u = users(pool).await;
+    u.app.clock.set(datetime!(2026-03-10 12:00 UTC));
+    let (_, bob, _, cat) = three_named(&u).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+
+    for who in [&cat, &u.admin] {
+        let who = Some(who.as_str());
+        assert_eq!(start(&u, who, &owned, json!({ "name": "Me" })).await.0, 404);
+        let path = format!("/me/library/items/{owned}/loans");
+        assert_eq!(api(&u.app, "GET", &path, who, None).await.0, 404);
+        assert_eq!(edit(&u, who, &loan, json!({ "name": "Me" })).await.0, 404);
+        assert_eq!(give_back(&u, who, &loan, json!({})).await.0, 404);
+        assert_eq!(delete(&u, who, &loan).await.0, 404);
+    }
+    let bearer = Some(u.bob.as_str());
+    assert_eq!(
+        edit(&u, bearer, &loan, json!({ "name": "Me" })).await.0,
+        404
+    );
+    assert_eq!(delete(&u, bearer, &loan).await.0, 404);
+    let path = format!("/me/library/items/{owned}/loans");
+    assert_eq!(api(&u.app, "GET", &path, bearer, None).await.0, 404);
+
+    let (status, returned) = give_back(&u, bearer, &loan, json!({})).await;
+    assert_eq!(status, 200, "{returned}");
+    assert_eq!(returned["returned_on"], "2026-03-10");
+    assert_eq!(returned["lender"]["display_name"], "Ann");
+    assert_eq!(borrowed(&u, &u.bob).await, json!([returned]));
+    assert_eq!(own_loans(&u, &u.ann).await[0]["returned_on"], "2026-03-10");
+    let (status, problem) = give_back(&u, bearer, &loan, json!({})).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_returned")));
+
+    // Open ones come first.
+    let other = item(&u, &u.ann, "9780306406157", "owned").await;
+    let open = lend(&u, &other, json!({ "borrower_id": bob })).await;
+    let list = borrowed(&u, &u.bob).await;
+    assert_eq!(
+        [&list[0]["id"], &list[1]["id"]],
+        [&json!(open), &json!(loan)]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reopen_unlinks_an_item_that_no_longer_qualifies(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    let theirs = take(&u, &u.bob, &loan).await;
+    let back = || give_back(&u, Some(&u.ann), &loan, json!({}));
+    let reopen = || edit(&u, Some(&u.ann), &loan, json!({ "returned_on": null }));
+    let linked = || async { borrowed(&u, &u.bob).await[0]["borrowed_item_id"].clone() };
+
+    assert_eq!(back().await.0, 200);
+    assert_eq!(reopen().await.0, 200);
+    assert_eq!(linked().await, theirs.as_str(), "still borrowed");
+    // A whole form sent back names the same borrower again.
+    let whole = || {
+        let body = json!({ "borrower_id": bob, "returned_on": null });
+        edit(&u, Some(&u.ann), &loan, body)
+    };
+    assert_eq!(back().await.0, 200);
+    assert_eq!(whole().await.0, 200);
+    assert_eq!(linked().await, theirs.as_str(), "still borrowed");
+
+    // Borrowed again from someone else meanwhile.
+    assert_eq!(back().await.0, 200);
+    let (status, _) = start(&u, Some(&u.bob), &theirs, json!({ "name": "Library" })).await;
+    assert_eq!(status, 201);
+    assert_eq!(whole().await.0, 200);
+    assert_eq!(linked().await, Value::Null);
+
+    // Bought meanwhile: the lender is not told.
+    assert_eq!(back().await.0, 200);
+    let (_, list) = api(&u.app, "GET", "/me/loans", Some(&u.bob), None).await;
+    let received = list[0]["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        give_back(&u, Some(&u.bob), &received, json!({})).await.0,
+        200
+    );
+    assert_eq!(take(&u, &u.bob, &loan).await, theirs);
+    assert_eq!(reown(&u, &u.bob, &theirs, "owned").await.0, 200);
+    assert_eq!(reopen().await.0, 200);
+    assert_eq!(linked().await, Value::Null);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_removed_borrower_stays_in_the_history_by_name(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
+    let cat_id = name_user(&u, &cat, "Cat").await;
+    let first = item(&u, &u.ann, "9780140328721", "owned").await;
+    let second = item(&u, &u.ann, "9780306406157", "owned").await;
+    let loan = lend(&u, &first, json!({ "borrower_id": bob })).await;
+    take(&u, &u.bob, &loan).await;
+    lend(&u, &second, json!({ "borrower_id": cat_id })).await;
+
+    // By operator SQL, and through the Admin's route.
+    sqlx::query("DELETE FROM users WHERE id = $1::uuid")
+        .bind(&bob)
+        .execute(&u.pool)
+        .await
+        .unwrap();
+    let path = format!("/users/{cat_id}");
+    assert_eq!(
+        api(&u.app, "DELETE", &path, Some(&u.admin), None).await.0,
+        204
+    );
+
+    for (item, name) in [(&first, "Bob"), (&second, "Cat")] {
+        let loans = loans_of(&u, item).await;
+        assert_eq!(loans[0]["name"], name, "{loans}");
+        assert_eq!(loans[0]["borrower"], Value::Null);
+        assert_eq!(loans[0]["returned_on"], Value::Null);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_borrower_adds_the_lent_edition_as_borrowed(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+
+    let (status, added) = add_borrowed(&u, Some(&u.bob), &loan).await;
+    assert_eq!(status, 201, "{added}");
+    assert_eq!(added["ownership"], "borrowed");
+    assert_eq!(added["edition"]["title"], "A Book");
+    let theirs = added["id"].as_str().unwrap();
+    assert_eq!(borrowed(&u, &u.bob).await[0]["borrowed_item_id"], theirs);
+    assert_eq!(own_item(&u, &u.bob, theirs).await, added);
+    // A retry answers with the same item, whatever it has become.
+    let (status, again) = add_borrowed(&u, Some(&u.bob), &loan).await;
+    assert_eq!((status, again), (200, added.clone()));
+
+    // A returned Loan can still be recorded: the item is already there.
+    assert_eq!(give_back(&u, Some(&u.ann), &loan, json!({})).await.0, 200);
+    let second = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    assert_eq!(give_back(&u, Some(&u.ann), &second, json!({})).await.0, 200);
+    let (status, linked) = add_borrowed(&u, Some(&u.bob), &second).await;
+    assert_eq!(status, 200, "{linked}");
+    assert_eq!(linked["id"], theirs);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_wishlist_item_turns_borrowed_and_keeps_what_was_written(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    let edition = borrowed(&u, &u.bob).await[0]["edition"]["id"].clone();
+    let body = json!({ "edition_id": edition, "ownership": "wishlist" });
+    let (status, wished) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.bob),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{wished}");
+    let wished = wished["id"].as_str().unwrap();
+    let path = format!("/me/library/items/{wished}");
+    let body = json!({ "rating": 5, "notes": "Wanted" });
+    assert_eq!(
+        api(&u.app, "PATCH", &path, Some(&u.bob), Some(body))
+            .await
+            .0,
+        200
+    );
+    let body = json!({ "name": "Cosy", "is_spoiler": false, "color": "#aa00ff" });
+    let (status, tag) = api(&u.app, "POST", "/tags", Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 201, "{tag}");
+    let tag_path = format!("{path}/tags/{}", tag["id"].as_str().unwrap());
+    assert_eq!(
+        api(&u.app, "PUT", &tag_path, Some(&u.bob), None).await.0,
+        200
+    );
+    let before = own_item(&u, &u.bob, wished).await;
+
+    let (status, turned) = add_borrowed(&u, Some(&u.bob), &loan).await;
+    assert_eq!(status, 200, "{turned}");
+    let mut expected = before;
+    expected["ownership"] = json!("borrowed");
+    assert_eq!(turned, expected);
+    assert_eq!(borrowed(&u, &u.bob).await[0]["borrowed_item_id"], wished);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_owned_copy_a_manual_edition_or_a_book_from_elsewhere_refuses_the_add(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    let edition = borrowed(&u, &u.bob).await[0]["edition"]["id"].clone();
+    let body = json!({ "edition_id": edition, "ownership": "owned" });
+    let (status, mine) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.bob),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{mine}");
+    let mine = mine["id"].as_str().unwrap();
+
+    let (status, problem) = add_borrowed(&u, Some(&u.bob), &loan).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("already_owned")));
+    assert_eq!(own_item(&u, &u.bob, mine).await["ownership"], "owned");
+
+    // Borrowed from elsewhere at the moment.
+    assert_eq!(reown(&u, &u.bob, mine, "borrowed").await.0, 200);
+    let (status, received) = start(&u, Some(&u.bob), mine, json!({ "name": "Library" })).await;
+    assert_eq!(status, 201, "{received}");
+    let (status, problem) = add_borrowed(&u, Some(&u.bob), &loan).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_open")));
+    assert_eq!(
+        borrowed(&u, &u.bob).await[0]["borrowed_item_id"],
+        Value::Null
+    );
+
+    let body = json!({ "title": "Home made", "format": "physical" });
+    let (status, manual) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 201, "{manual}");
+    let body = json!({ "edition_id": manual["id"], "ownership": "owned" });
+    let (status, homemade) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.ann),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{homemade}");
+    let homemade = homemade["id"].as_str().unwrap();
+    let loan = lend(&u, homemade, json!({ "borrower_id": bob })).await;
+    let (status, problem) = add_borrowed(&u, Some(&u.bob), &loan).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("manual_edition")));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_linked_item_stays_borrowed_while_the_loan_is_open(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    let theirs = take(&u, &u.bob, &loan).await;
+
+    for to in ["owned", "wishlist"] {
+        let (status, problem) = reown(&u, &u.bob, &theirs, to).await;
+        assert_eq!(
+            (status, &problem["code"]),
+            (409, &json!("loan_open")),
+            "{to}"
+        );
+    }
+    assert_eq!(reown(&u, &u.bob, &theirs, "borrowed").await.0, 200);
+    let (status, problem) = start(&u, Some(&u.bob), &theirs, json!({ "name": "Library" })).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_open")));
+
+    assert_eq!(give_back(&u, Some(&u.bob), &loan, json!({})).await.0, 200);
+    let (status, received) = start(&u, Some(&u.bob), &theirs, json!({ "name": "Library" })).await;
+    assert_eq!(status, 201, "{received}");
+    let received = received["id"].as_str().unwrap();
+    assert_eq!(
+        give_back(&u, Some(&u.bob), received, json!({})).await.0,
+        200
+    );
+    assert_eq!(reown(&u, &u.bob, &theirs, "owned").await.0, 200);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_lender_deleting_the_loan_or_their_item_keeps_the_borrowers(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let first = item(&u, &u.ann, "9780140328721", "owned").await;
+    let second = item(&u, &u.ann, "9780306406157", "owned").await;
+    let loan = lend(&u, &first, json!({ "borrower_id": bob })).await;
+    let theirs = take(&u, &u.bob, &loan).await;
+    let other = lend(&u, &second, json!({ "borrower_id": bob })).await;
+    let others = take(&u, &u.bob, &other).await;
+
+    assert_eq!(delete(&u, Some(&u.ann), &loan).await.0, 204);
+    let path = format!("/me/library/items/{second}");
+    assert_eq!(
+        api(&u.app, "DELETE", &path, Some(&u.ann), None).await.0,
+        204
+    );
+
+    assert_eq!(borrowed(&u, &u.bob).await, json!([]));
+    for kept in [theirs, others] {
+        assert_eq!(own_item(&u, &u.bob, &kept).await["ownership"], "borrowed");
+        assert_eq!(reown(&u, &u.bob, &kept, "owned").await.0, 200);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_borrower_takes_their_name_off_a_loan(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    let theirs = take(&u, &u.bob, &loan).await;
+
+    assert_eq!(leave(&u, Some(&u.bob), &loan).await.0, 204);
+    let loans = loans_of(&u, &owned).await;
+    assert_eq!(loans[0]["name"], "Bob");
+    assert_eq!(loans[0]["borrower"], Value::Null);
+    assert_eq!(loans[0]["returned_on"], Value::Null);
+    assert_eq!(borrowed(&u, &u.bob).await, json!([]));
+    assert_eq!(own_item(&u, &u.bob, &theirs).await["ownership"], "borrowed");
+    assert_eq!(reown(&u, &u.bob, &theirs, "owned").await.0, 200);
+    // Theirs no longer.
+    assert_eq!(leave(&u, Some(&u.bob), &loan).await.0, 404);
+    assert_eq!(add_borrowed(&u, Some(&u.bob), &loan).await.0, 404);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn only_the_borrower_uses_the_borrower_routes(pool: PgPool) {
+    let u = users(pool).await;
+    let (_, bob, _, cat) = three_named(&u).await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    let unknown = uuid::Uuid::now_v7().to_string();
+
+    for who in [&u.ann, &cat, &u.admin] {
+        let who = Some(who.as_str());
+        assert_eq!(leave(&u, who, &loan).await.0, 404);
+        assert_eq!(add_borrowed(&u, who, &loan).await.0, 404);
+    }
+    assert_eq!(leave(&u, Some(&u.bob), &unknown).await.0, 404);
+    assert_eq!(add_borrowed(&u, Some(&u.bob), &unknown).await.0, 404);
+    assert_eq!(leave(&u, None, &loan).await.0, 401);
+    assert_eq!(add_borrowed(&u, None, &loan).await.0, 401);
+    assert_eq!(loans_of(&u, &owned).await[0]["borrower"]["id"], bob);
+    assert_eq!(
+        borrowed(&u, &u.bob).await[0]["borrowed_item_id"],
+        Value::Null
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_received_loan_is_not_reopened_beside_a_linked_open_loan(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let theirs = item(&u, &u.bob, "9780140328721", "borrowed").await;
+    let (status, received) = start(&u, Some(&u.bob), &theirs, json!({ "name": "Library" })).await;
+    assert_eq!(status, 201, "{received}");
+    let received = received["id"].as_str().unwrap();
+    assert_eq!(
+        give_back(&u, Some(&u.bob), received, json!({})).await.0,
+        200
+    );
+
+    // The same Edition, now lent to Bob by Ann, onto the item he already has.
+    let edition = own_item(&u, &u.bob, &theirs).await["edition"]["id"].clone();
+    let body = json!({ "edition_id": edition, "ownership": "owned" });
+    let (status, owned) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.ann),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{owned}");
+    let loan = lend(
+        &u,
+        owned["id"].as_str().unwrap(),
+        json!({ "borrower_id": bob }),
+    )
+    .await;
+    assert_eq!(take(&u, &u.bob, &loan).await, theirs);
+
+    let reopen = json!({ "returned_on": null });
+    let (status, problem) = edit(&u, Some(&u.bob), received, reopen.clone()).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_open")));
+    assert_eq!(give_back(&u, Some(&u.ann), &loan, json!({})).await.0, 200);
+    assert_eq!(edit(&u, Some(&u.bob), received, reopen).await.0, 200);
+}
+
+/// Return once some statement waits for a lock.
+async fn until_blocked(db: &PgPool) {
+    let waiting = "SELECT count(*) FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
+    for tries in 0.. {
+        let blocked: i64 = sqlx::query_scalar(waiting).fetch_one(db).await.unwrap();
+        if blocked > 0 {
+            break;
+        }
+        assert!(tries < 500, "nothing ever waited");
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_link_made_while_the_lender_reopens_is_kept(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    assert_eq!(give_back(&u, Some(&u.ann), &loan, json!({})).await.0, 200);
+
+    // Hold Ann's item: her reopen has read the Loan, unlinked, and waits.
+    let db = &u.app.db;
+    let mut held = db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM library_items WHERE id = $1::uuid FOR UPDATE")
+        .bind(&owned)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let reopen = edit(&u, Some(&u.ann), &loan, json!({ "returned_on": null }));
+    let carry_on = async {
+        until_blocked(db).await;
+        let theirs = take(&u, &u.bob, &loan).await;
+        held.commit().await.unwrap();
+        theirs
+    };
+    let ((status, reopened), theirs) = tokio::join!(reopen, carry_on);
+    assert_eq!(status, 200, "{reopened}");
+    assert_eq!(borrowed(&u, &u.bob).await[0]["borrowed_item_id"], theirs);
+}
+
+/// Whether nobody holds the Loan.
+async fn lockable(db: &PgPool, loan: &str) -> bool {
+    sqlx::query("SELECT id FROM loans WHERE id = $1::uuid FOR UPDATE NOWAIT")
+        .bind(loan)
+        .fetch_optional(db)
+        .await
+        .is_ok()
+}
+
+// Removing a User meets the other writers in the lock order, items before
+// Loans, so that neither side can deadlock.
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn removing_a_borrower_takes_their_items_before_the_loans(pool: PgPool) {
+    let u = users(pool).await;
+    name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let loan = lend(&u, &owned, json!({ "borrower_id": bob })).await;
+    let theirs = take(&u, &u.bob, &loan).await;
+
+    // Bob deleting the linked item holds it, and wants the Loan next.
+    let db = &u.app.db;
+    let mut held = db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM library_items WHERE id = $1::uuid FOR UPDATE")
+        .bind(&theirs)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let path = format!("/users/{bob}");
+    let removal = api(&u.app, "DELETE", &path, Some(&u.admin), None);
+    let carry_on = async {
+        until_blocked(db).await;
+        let free = lockable(db, &loan).await;
+        held.commit().await.unwrap();
+        free
+    };
+    let ((status, problem), free) = tokio::join!(removal, carry_on);
+    assert!(
+        free,
+        "the removal waits for the item while holding the Loan"
+    );
+    assert_eq!(status, 204, "{problem}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn removing_a_user_takes_every_loan_of_theirs_in_id_order(pool: PgPool) {
+    let u = users(pool).await;
+    let ann = name_user(&u, &u.ann, "Ann").await;
+    let bob = name_user(&u, &u.bob, "Bob").await;
+    // Ann and Bob lent to each other: removing both meets on these two.
+    let anns = item(&u, &u.ann, "9780140328721", "owned").await;
+    let first = lend(&u, &anns, json!({ "borrower_id": bob })).await;
+    let bobs = item(&u, &u.bob, "9780306406157", "owned").await;
+    let (status, second) = start(&u, Some(&u.bob), &bobs, json!({ "borrower_id": ann })).await;
+    assert_eq!(status, 201, "{second}");
+    let second = second["id"].as_str().unwrap();
+
+    let db = &u.app.db;
+    let mut held = db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM loans WHERE id = $1::uuid FOR UPDATE")
+        .bind(&first)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let path = format!("/users/{ann}");
+    let removal = api(&u.app, "DELETE", &path, Some(&u.admin), None);
+    let carry_on = async {
+        until_blocked(db).await;
+        let free = lockable(db, second).await;
+        held.commit().await.unwrap();
+        free
+    };
+    let ((status, problem), free) = tokio::join!(removal, carry_on);
+    assert!(free, "the later Loan is taken before the earlier one");
+    assert_eq!(status, 204, "{problem}");
+}

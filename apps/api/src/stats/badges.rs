@@ -13,6 +13,7 @@ use uuid::Uuid;
 use super::{
     Subject,
     goals::{self, ReadingGoal},
+    loans_given,
     pages::{self, Gain},
     streak::{self, Streak},
 };
@@ -66,6 +67,8 @@ pub(crate) enum BadgeKey {
     Pages10000,
     #[serde(rename = "pages_50000")]
     Pages50000,
+    #[serde(rename = "loans_given_5")]
+    LoansGiven5,
 }
 
 const BOOKS: [(BadgeKey, usize); 7] = [
@@ -89,6 +92,8 @@ const PAGES: [(BadgeKey, i64); 2] = [
 ];
 /// The page count from which a book is long.
 const LONG_BOOK_PAGES: i32 = 800;
+/// The Loans given that earn the lender Badge.
+const LENDER_LOANS: usize = 5;
 
 /// A Badge the owner has earned.
 #[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -132,6 +137,8 @@ struct BadgeHistory {
     /// The day of the first Quote.
     first_quote: Option<Date>,
     goals: Vec<ReadingGoal>,
+    /// The day of each Loan given, oldest first.
+    loans_given: Vec<Date>,
 }
 
 /// The Badges `history` earns, oldest first.
@@ -163,6 +170,8 @@ fn earned(history: &BadgeHistory) -> Vec<Badge> {
     let reread = finishes.iter().find(|f| !read.insert(f.item));
     add(BadgeKey::FirstReread, reread.map(|f| f.on));
     add(BadgeKey::FirstQuote, history.first_quote);
+    let fifth = history.loans_given.get(LENDER_LOANS - 1);
+    add(BadgeKey::LoansGiven5, fifth.copied());
     for (key, target) in PAGES {
         let daily = history.gains.iter().map(|g| (g.on, g.pages));
         add(key, pages::day_reaching(daily, target));
@@ -232,12 +241,15 @@ async fn badges_of(state: &AppState, subject: Subject) -> Result<Json<LibraryBad
     finishes.retain(|finish| finish.on <= today);
     let mut days = streak::activity_days(db, owner).await?;
     days.retain(|day| *day <= today);
+    let mut given = loans_given::days(db, owner).await?;
+    given.retain(|day| *day <= today);
     let history = BadgeHistory {
         finishes,
         gains,
         days,
         first_quote: first_quote(db, owner).await?.filter(|day| *day <= today),
         goals: goals::all(db, owner).await?,
+        loans_given: given,
     };
     Ok(Json(LibraryBadges {
         streak: streak::streak(&history.days, today),

@@ -10,7 +10,7 @@ import type { TagCount } from './tagCount';
 import type { YearGoal } from './yearGoal';
 
 /**
- * What a Library's owner read in one year, or over all time.
+ * What a Library's owner read and lent in one year, or over all time.
  */
 export interface LibraryStats {
   /** Abandoned Readings, never counted as finished. */
@@ -33,6 +33,11 @@ export interface LibraryStats {
   /** The finished books by Format: always the three of them. */
   formats: FormatCount[];
   goal?: YearGoal | null;
+  /**
+     * Loans to another User still named on them, returned or not, by the day
+     * each started, or was recorded when it has none.
+     */
+  loans_given: number;
   /**
      * The 12 months of the year; null for all time.
      * @nullable

@@ -16,6 +16,7 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("users", "google_name"),
     ("users", "display_name"),
     ("library_items", "notes"),
+    ("loans", "counterparty_name"),
     ("quotes", "text"),
     ("quotes", "comment"),
     ("tag_suggestions", "name"),
@@ -62,6 +63,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("editions", "manual_isbn13", "ISBN"),
     ("editions", "source", "fixed values"),
     ("library_items", "ownership", "fixed values"),
+    ("loans", "direction", "fixed values"),
     ("quotes", "location_kind", "fixed values"),
     ("reading_goals", "unit", "one of two fixed values"),
     ("readings", "outcome", "fixed values"),
@@ -177,6 +179,11 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
                  '00000000-0000-7000-8000-000000000003',
                  '00000000-0000-7000-8000-000000000002',
                  '00000000-0000-7000-8000-000000000004', 'owned', 'REAL note', now(), now());
+         INSERT INTO loans
+           (id, library_item_id, user_id, direction, counterparty_name, created_at, updated_at)
+         VALUES ('00000000-0000-7000-8000-00000000000c',
+                 '00000000-0000-7000-8000-000000000005',
+                 '00000000-0000-7000-8000-000000000002', 'lent', 'REAL cousin', now(), now());
          INSERT INTO quotes (id, library_item_id, text, comment, created_at, updated_at)
          VALUES ('00000000-0000-7000-8000-00000000000a',
                  '00000000-0000-7000-8000-000000000005', 'REAL passage', 'REAL thought',

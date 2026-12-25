@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT direction AS \"direction: LoanDirection\", borrower_id, borrower_item_id,\n                  counterparty_name, started_on AS \"started_on: Day\",\n                  returned_on AS \"returned_on: Day\"\n           FROM loans WHERE id = $1 AND user_id = $2\n           FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "direction: LoanDirection",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "direction"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "borrower_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "borrower_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "borrower_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "borrower_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "counterparty_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "counterparty_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "started_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "started_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "returned_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "returned_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "1c77480f26311609785c232d4a5a7ba5ab3a7cd465e8578e44aff0a2cef98fde"
+}
