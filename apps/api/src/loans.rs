@@ -578,23 +578,28 @@ pub(crate) async fn update_loan(
     .await?
     .ok_or(ApiError::NotFound)?;
     let reopening = matches!(input.returned_on, Patch::Clear);
-    // The borrower's linked item, if a reopen has to look at it.
-    let mut linked = None;
+    let seen_borrower = seen.borrower_id.map(UserId::from);
     match &with {
         Some(Counterparty::User(borrower)) => {
             require_nameable(&mut tx, user.id, *borrower).await?;
         }
         Some(Counterparty::Name(_)) => {}
         None => {
-            if let Some(borrower) = seen.borrower_id.map(UserId::from) {
+            if let Some(borrower) = seen_borrower {
                 hold_user(&mut tx, borrower).await?;
-                linked = seen
-                    .borrower_item_id
-                    .filter(|_| reopening)
-                    .map(|item| (borrower, LibraryItemId::from(item)));
             }
         }
     }
+    // The borrower's linked item, if a reopen has to look at it: the Loan
+    // stays with them, whether or not the request names them again.
+    let linked = seen_borrower
+        .filter(|borrower| match &with {
+            Some(Counterparty::User(named)) => named == borrower,
+            Some(Counterparty::Name(_)) => false,
+            None => true,
+        })
+        .zip(seen.borrower_item_id.map(LibraryItemId::from))
+        .filter(|_| reopening);
     let item = LibraryItemId::from(seen.library_item_id);
     let theirs_first = linked.filter(|(_, theirs)| theirs.get() < item.get());
     if let Some((borrower, theirs)) = theirs_first {

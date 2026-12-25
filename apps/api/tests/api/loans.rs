@@ -618,12 +618,20 @@ async fn a_reopen_unlinks_an_item_that_no_longer_qualifies(pool: PgPool) {
     assert_eq!(back().await.0, 200);
     assert_eq!(reopen().await.0, 200);
     assert_eq!(linked().await, theirs.as_str(), "still borrowed");
+    // A whole form sent back names the same borrower again.
+    let whole = || {
+        let body = json!({ "borrower_id": bob, "returned_on": null });
+        edit(&u, Some(&u.ann), &loan, body)
+    };
+    assert_eq!(back().await.0, 200);
+    assert_eq!(whole().await.0, 200);
+    assert_eq!(linked().await, theirs.as_str(), "still borrowed");
 
     // Borrowed again from someone else meanwhile.
     assert_eq!(back().await.0, 200);
     let (status, _) = start(&u, Some(&u.bob), &theirs, json!({ "name": "Library" })).await;
     assert_eq!(status, 201);
-    assert_eq!(reopen().await.0, 200);
+    assert_eq!(whole().await.0, 200);
     assert_eq!(linked().await, Value::Null);
 
     // Bought meanwhile: the lender is not told.
