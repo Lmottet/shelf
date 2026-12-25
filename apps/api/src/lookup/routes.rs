@@ -60,7 +60,14 @@ pub(crate) enum LookupResult {
 /// Checks the shared Editions, then your own manual Edition, then the 7-day
 /// miss cache, then the providers, all within about 8 seconds. A hit from a
 /// provider is saved as a shared Edition for everyone. Never changes your
-/// Library: adding the Edition is a separate step. Rate limited per User.
+/// Library: adding the Edition is a separate step.
+///
+/// Repeating a lookup of the same ISBN is safe, for instance when the answer
+/// was lost. One that found an Edition is answered with that same Edition,
+/// without asking the providers again.
+///
+/// Rate limited per User, repeats included: on a 429, wait the seconds given
+/// in `Retry-After` before trying again.
 #[utoipa::path(
     post,
     operation_id = "lookup_isbn",

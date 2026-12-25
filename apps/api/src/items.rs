@@ -423,6 +423,12 @@ pub(crate) struct AddItem {
 /// One Library Item per Edition: adding it again is a conflict. A collector's
 /// and a standard Edition are different Editions, so both can be added.
 /// Another User's manual Edition is a 404.
+///
+/// Retrying an add whose answer was lost is safe: if the first one went
+/// through, the retry answers 409 (code `conflict`), adds nothing and leaves
+/// the item as it is. The Edition already being in your Library is the only
+/// 409 of this operation, so a client retrying an add may treat any 409 from
+/// it as done.
 #[utoipa::path(
     post,
     operation_id = "add_library_item",
@@ -458,6 +464,8 @@ pub(crate) async fn add(
     .execute(&state.db)
     .await?;
     if inserted.rows_affected() == 0 {
+        // Clients count any 409 here as a replayed add that is done: a second
+        // 409 first needs a code of its own for this one.
         return Err(ApiError::Conflict(
             "this Edition is already in your Library".into(),
         ));
