@@ -184,6 +184,20 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
          VALUES ('00000000-0000-7000-8000-00000000000c',
                  '00000000-0000-7000-8000-000000000005',
                  '00000000-0000-7000-8000-000000000002', 'lent', 'REAL cousin', now(), now());
+         INSERT INTO libraries (id, user_id, created_at)
+         VALUES ('00000000-0000-7000-8000-00000000000d',
+                 '00000000-0000-7000-8000-000000000001', now());
+         INSERT INTO library_items
+           (id, library_id, user_id, edition_id, ownership, created_at, updated_at)
+         VALUES ('00000000-0000-7000-8000-00000000000e',
+                 '00000000-0000-7000-8000-00000000000d',
+                 '00000000-0000-7000-8000-000000000001',
+                 '00000000-0000-7000-8000-000000000004', 'owned', now(), now());
+         INSERT INTO loans
+           (id, library_item_id, user_id, direction, counterparty_name, created_at, updated_at)
+         VALUES ('00000000-0000-7000-8000-00000000000f',
+                 '00000000-0000-7000-8000-00000000000e',
+                 '00000000-0000-7000-8000-000000000001', 'lent', 'REAL neighbour', now(), now());
          INSERT INTO quotes (id, library_item_id, text, comment, created_at, updated_at)
          VALUES ('00000000-0000-7000-8000-00000000000a',
                  '00000000-0000-7000-8000-000000000005', 'REAL passage', 'REAL thought',

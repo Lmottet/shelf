@@ -63,7 +63,7 @@ export const fr = {
     loan_open: 'Ce livre a un prêt en cours.',
     loan_needs_ownership: 'Seul un livre possédé peut être prêté, et seul un livre emprunté peut noter un prêt reçu.',
     loan_returned: 'Ce prêt est déjà rendu.',
-    already_owned: 'Vous possédez déjà ce livre.',
+    already_owned: 'Vous possédez déjà cette Édition.',
     manual_edition: 'Une Édition manuelle n’appartient qu’à la Bibliothèque de la personne qui l’a créée.',
     rate_limited: 'Trop de requêtes. Patientez un instant, puis réessayez.',
     upstream: 'Un service externe est indisponible. Réessayez plus tard.',

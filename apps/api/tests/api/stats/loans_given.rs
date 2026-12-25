@@ -163,7 +163,11 @@ async fn a_loan_dated_after_today_counts_but_earns_no_badge_yet(pool: PgPool) {
     for on in ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"] {
         to_bob(&u, &owned(&u).await, on).await;
     }
-    to_bob(&u, &owned(&u).await, "2026-03-11").await;
+    // No request can date a Loan ahead: an earlier release could.
+    let ahead = owned(&u).await;
+    u.app.clock.set(datetime!(2026-03-11 12:00 UTC));
+    to_bob(&u, &ahead, "2026-03-11").await;
+    u.app.clock.set(datetime!(2026-03-10 12:00 UTC));
     assert_eq!(loans_given(&u, "/me/library/stats?year=2026").await, 5);
     assert_eq!(badges(&u).await, json!([]));
 

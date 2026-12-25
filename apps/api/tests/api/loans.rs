@@ -179,15 +179,38 @@ async fn a_return_is_dated_today_in_paris_unless_told_otherwise(pool: PgPool) {
     )
     .await;
     assert_eq!((status, &problem["code"]), (409, &json!("loan_returned")));
+}
 
-    // A start still to come leaves no date to return it on today.
-    let ahead = lend(
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_loan_cannot_start_after_today_in_paris(pool: PgPool) {
+    let db = pool.clone();
+    let u = users(pool).await;
+    // Already the 11th in Paris.
+    u.app.clock.set(datetime!(2026-01-10 23:30 UTC));
+    let owned = item(&u, &u.ann, "9780140328721", "owned").await;
+    let path = format!("/me/library/items/{owned}/loans");
+    let body = json!({ "name": "Jo", "started_on": "2026-01-12" });
+    let (status, problem) = api(&u.app, "POST", &path, Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 422, "{problem}");
+
+    let loan = lend(
         &u,
         &owned,
-        json!({ "name": "Jo", "started_on": "2026-02-01" }),
+        json!({ "name": "Jo", "started_on": "2026-01-11" }),
     )
     .await;
-    assert_eq!(give_back(&u, Some(&u.ann), &ahead, json!({})).await.0, 422);
+    let body = json!({ "started_on": "2026-01-12" });
+    let (status, problem) = edit(&u, Some(&u.ann), &loan, body).await;
+    assert_eq!(status, 422, "{problem}");
+
+    // One already stored stays through other edits.
+    sqlx::query("UPDATE loans SET started_on = '2026-02-01'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let (status, edited) = edit(&u, Some(&u.ann), &loan, json!({ "name": "Joe" })).await;
+    assert_eq!(status, 200, "{edited}");
+    assert_eq!(edited["started_on"], "2026-02-01");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

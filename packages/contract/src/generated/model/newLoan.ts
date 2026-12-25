@@ -19,7 +19,7 @@ export interface NewLoan {
      */
   name?: string | null;
   /**
-     * `YYYY-MM-DD`. Leave out when unknown.
+     * `YYYY-MM-DD`, not after today in Paris. Leave out when unknown.
      * @nullable
      */
   started_on?: string | null;
