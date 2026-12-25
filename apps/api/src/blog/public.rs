@@ -236,7 +236,12 @@ pub(crate) async fn list(
         .encode()
     });
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
-    let mut posters = images::posters(&state.db, state.storage.as_deref(), &ids).await?;
+    let mut posters = images::posters(
+        &mut *state.db.acquire().await?,
+        state.storage.as_deref(),
+        &ids,
+    )
+    .await?;
     let page = BlogPostPage {
         posts: rows
             .into_iter()
@@ -285,13 +290,17 @@ pub(crate) async fn get(
         .body
         .take()
         .ok_or_else(|| anyhow::anyhow!("a Post read by slug without its body"))?;
-    let references = references::of_posts(&state.db, &[row.id])
+    let references = references::of_posts(&mut *state.db.acquire().await?, &[row.id])
         .await?
         .remove(&row.id)
         .unwrap_or_default();
-    let poster = images::posters(&state.db, state.storage.as_deref(), &[row.id])
-        .await?
-        .remove(&row.id);
+    let poster = images::posters(
+        &mut *state.db.acquire().await?,
+        state.storage.as_deref(),
+        &[row.id],
+    )
+    .await?
+    .remove(&row.id);
     let post = PublicBlogPost {
         body: images::with_urls(state.storage.as_deref(), row.id.into(), body),
         summary: row.summary(poster),

@@ -205,7 +205,7 @@ pub(crate) async fn get(
     .ok_or(ApiError::NotFound)?;
     let placed = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
     let ids: Vec<Uuid> = placed.iter().map(|p| p.edition).collect();
-    let mut editions = editions::by_ids(&state.db, &ids).await?;
+    let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
 
     let rows = placed
         .chunk_by(|a, b| a.position.is_some() && a.position == b.position)
@@ -295,8 +295,9 @@ pub(crate) async fn set_membership(
     if !memberships::set(&mut tx, edition, series, &place, user.id, now).await? {
         return Err(ApiError::NotFound);
     }
+    let stored = editions::stored(&mut tx, edition).await?;
     tx.commit().await?;
-    Ok(Json(editions::stored(&state.db, edition).await?))
+    Ok(Json(stored))
 }
 
 /// Take an Edition out of a Series.

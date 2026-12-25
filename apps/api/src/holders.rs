@@ -135,7 +135,7 @@ pub(crate) async fn get(
     let mut editions = if same_tome.is_empty() {
         HashMap::new()
     } else {
-        editions::by_ids(&state.db, &same_tome).await?
+        editions::by_ids(&mut *state.db.acquire().await?, &same_tome).await?
     };
     let same_tome = same_tome
         .into_iter()

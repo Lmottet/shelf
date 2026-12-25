@@ -100,7 +100,7 @@ pub(crate) async fn get(
     )
     .fetch_all(&state.db)
     .await?;
-    let mut found = editions::by_ids(&state.db, &ids).await?;
+    let mut found = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
     Ok(Json(AuthorPage {
         id: author.id,
         name: author.name,

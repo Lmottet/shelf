@@ -10,7 +10,7 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{Meeting, MeetingRow, MeetingSummary, Unreferenced, lock_open};
+use super::{Meeting, MeetingRow, MeetingSummary, add_references, lock_open};
 use crate::{
     auth::{AdminUser, AuthUser, Role},
     error::{ApiError, Problem},
@@ -110,7 +110,7 @@ pub(super) async fn detail(
     db: &mut PgConnection,
     row: MeetingRow,
     viewer: &AuthUser,
-) -> Result<Unreferenced, ApiError> {
+) -> Result<Meeting, ApiError> {
     let users = sqlx::query!(
         r#"SELECT u.id, u.display_name::text AS display_name,
                   a.going AS "going?", a.set_by_admin AS "set_by_admin?"
@@ -119,7 +119,7 @@ pub(super) async fn detail(
            ORDER BY u.display_name, u.id"#,
         row.id,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let (mut going, mut not_going, mut no_answer) = (Vec::new(), Vec::new(), Vec::new());
     let mut mine = None;
@@ -147,12 +147,14 @@ pub(super) async fn detail(
         not_going: count(&not_going),
         no_answer: count(&no_answer),
     };
-    Ok(Unreferenced(Meeting {
+    let mut meeting = Meeting {
         summary: row.summary(counts, mine),
         going,
         not_going,
         no_answer: matches!(viewer.role, Role::Admin).then_some(no_answer),
-    }))
+    };
+    add_references(db, std::slice::from_mut(&mut meeting.summary)).await?;
+    Ok(meeting)
 }
 
 /// The Meeting's row, once an Answer to it has been written.
@@ -253,7 +255,7 @@ pub(crate) async fn answer(
     let row = row(&mut tx, id).await?;
     let meeting = detail(&mut tx, row, &user).await?;
     tx.commit().await?;
-    meeting.with_references(&state.db).await
+    Ok(Json(meeting))
 }
 
 /// An Admin's write of someone else's Answer, at any time.
@@ -278,7 +280,7 @@ async fn record(
     let row = row(&mut tx, id).await?;
     let meeting = detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
-    meeting.with_references(&state.db).await
+    Ok(Json(meeting))
 }
 
 /// Set a User's Answer.

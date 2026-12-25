@@ -156,7 +156,7 @@ pub(super) async fn move_all(
 /// The memberships of each of these Editions, by Series name; an Edition in no
 /// Series has no entry.
 pub(crate) async fn of_editions(
-    db: &PgPool,
+    db: &mut sqlx::PgConnection,
     editions: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<SeriesMembership>>, ApiError> {
     let rows = sqlx::query!(
@@ -166,7 +166,7 @@ pub(crate) async fn of_editions(
          ORDER BY s.match_key, s.id",
         editions,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let mut by_edition: HashMap<Uuid, Vec<SeriesMembership>> = HashMap::new();
     for row in rows {

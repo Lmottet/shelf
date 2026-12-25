@@ -72,6 +72,7 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 ## Rules
 
 - Handlers take only `AuthUser`, `AdminUser` or the explicit `Public` marker.
+- A write answers from its own transaction: read what the response needs on that connection, then commit. A handler that commits and then asks the pool can fail after the write happened, and a retry creates it twice. That is why the loaders (`editions::by_ids` and what builds on it) take a `&mut PgConnection`; never call something that takes the pool while holding one (`tests/api/connections.rs` runs writes on a pool of one). The one exception is a Blog Post's edit, which commits before it asks image storage to sweep and reads the Post afterwards; sending it again is harmless.
 - Every error is `ApiError` -> `application/problem+json` with a stable `code` and `request_id`. `?` converts `sqlx::Error`; a unique constraint a User can break gets its message from `error::taken(..)` where the statement is written. A new `code` is a `ProblemCode` variant plus its `fr` and `en` message in `@shelf/shared`; a pool with no free connection answers 503 `unavailable`. Use `extract::{Json, Path}`, not axum's. Never leak internals in 5xx bodies.
 - No PII in logs (no emails, tokens, cookies, notes; user UUIDs only).
 - Config is env-only (`config.rs`); add every new variable to `.env.example`.

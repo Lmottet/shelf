@@ -273,7 +273,7 @@ async fn top_tags(
     .fetch_all(db)
     .await?;
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
-    let mut tags = tags::by_ids(db, &ids).await?;
+    let mut tags = tags::by_ids(&mut *db.acquire().await?, &ids).await?;
     // A Tag deleted between the two reads is simply gone.
     Ok(rows
         .iter()

@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -330,7 +330,7 @@ pub(super) async fn merge(
 
 /// The ordered Authors of each of these Editions; one with none has no entry.
 pub(crate) async fn of_editions(
-    db: &PgPool,
+    db: &mut sqlx::PgConnection,
     editions: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<AuthorRef>>, ApiError> {
     let rows = sqlx::query!(
@@ -340,7 +340,7 @@ pub(crate) async fn of_editions(
          ORDER BY l.edition_id, l.position",
         editions,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let mut by_edition: HashMap<Uuid, Vec<AuthorRef>> = HashMap::new();
     for row in rows {

@@ -19,7 +19,7 @@ use std::collections::HashMap;
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, Postgres, Transaction};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -121,7 +121,7 @@ pub(crate) enum ReturnedLoan {
 /// `user`'s Loans, of one item or one Loan if asked: the open ones first, then
 /// by return date, latest first.
 async fn own_loans(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     user: UserId,
     item: Option<LibraryItemId>,
     loan: Option<LoanId>,
@@ -143,7 +143,7 @@ async fn own_loans(
         item.map(LibraryItemId::get),
         loan.map(LoanId::get),
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let edition_ids: Vec<_> = rows.iter().map(|r| r.edition_id).collect();
     let editions = editions::by_ids(db, &edition_ids).await?;
@@ -168,18 +168,34 @@ async fn own_loans(
         .collect()
 }
 
-async fn own_loan(db: &sqlx::PgPool, user: UserId, loan: LoanId) -> Result<OwnLoan, ApiError> {
+async fn own_loan(
+    db: &mut sqlx::PgConnection,
+    user: UserId,
+    loan: LoanId,
+) -> Result<OwnLoan, ApiError> {
     own_loans(db, user, None, Some(loan))
         .await?
         .pop()
         .ok_or(ApiError::NotFound)
 }
 
+/// The Loan as its writer's transaction leaves it, then committed: a write
+/// answers or is undone, never committed and then unable to answer.
+async fn commit_loan(
+    mut tx: Transaction<'_, Postgres>,
+    user: UserId,
+    loan: LoanId,
+) -> Result<OwnLoan, ApiError> {
+    let answer = own_loan(&mut tx, user, loan).await?;
+    tx.commit().await?;
+    Ok(answer)
+}
+
 /// The in-app Loans naming `borrower`, or one of them: the open ones first,
 /// then by return date, latest first. Reads nothing of the lender's item but
 /// which Edition it is.
 async fn borrowed_loans(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     borrower: UserId,
     loan: Option<LoanId>,
 ) -> Result<Vec<BorrowedLoan>, ApiError> {
@@ -196,7 +212,7 @@ async fn borrowed_loans(
         borrower.get(),
         loan.map(LoanId::get),
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let edition_ids: Vec<_> = rows.iter().map(|r| r.edition_id).collect();
     let editions = editions::by_ids(db, &edition_ids).await?;
@@ -507,11 +523,9 @@ pub(crate) async fn start_loan(
     .execute(&mut *tx)
     .await
     .map_err(one_open)?;
+    let loan = own_loan(&mut tx, user.id, id).await?;
     tx.commit().await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(own_loan(&state.db, user.id, id).await?),
-    ))
+    Ok((StatusCode::CREATED, Json(loan)))
 }
 
 /// List the Loans of one of your Library Items.
@@ -534,7 +548,8 @@ pub(crate) async fn list_item_loans(
     Path(item): Path<LibraryItemId>,
 ) -> Result<Json<Vec<OwnLoan>>, ApiError> {
     require_own_item(&state.db, user.id, item).await?;
-    Ok(Json(own_loans(&state.db, user.id, Some(item), None).await?))
+    let mut db = state.db.acquire().await?;
+    Ok(Json(own_loans(&mut db, user.id, Some(item), None).await?))
 }
 
 /// List the Loans other Users made to you.
@@ -553,7 +568,8 @@ pub(crate) async fn list_borrowed_loans(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<BorrowedLoan>>, ApiError> {
-    Ok(Json(borrowed_loans(&state.db, user.id, None).await?))
+    let mut db = state.db.acquire().await?;
+    Ok(Json(borrowed_loans(&mut db, user.id, None).await?))
 }
 
 /// List every Loan on your Library Items.
@@ -571,7 +587,8 @@ pub(crate) async fn list_own_loans(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<OwnLoan>>, ApiError> {
-    Ok(Json(own_loans(&state.db, user.id, None, None).await?))
+    let mut db = state.db.acquire().await?;
+    Ok(Json(own_loans(&mut db, user.id, None, None).await?))
 }
 
 /// A change to one of your Loans. Absent fields stay; `null` clears a date.
@@ -723,8 +740,7 @@ pub(crate) async fn update_loan(
     .execute(&mut *tx)
     .await
     .map_err(one_open)?;
-    tx.commit().await?;
-    Ok(Json(own_loan(&state.db, user.id, id).await?))
+    commit_loan(tx, user.id, id).await.map(Json)
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -786,13 +802,13 @@ pub(crate) async fn return_loan(
     )
     .execute(&mut *tx)
     .await?;
-    tx.commit().await?;
     let loan = if current.user_id == user.id.get() {
-        ReturnedLoan::Lender(own_loan(&state.db, user.id, id).await?)
+        ReturnedLoan::Lender(own_loan(&mut tx, user.id, id).await?)
     } else {
-        let loan = borrowed_loans(&state.db, user.id, Some(id)).await?.pop();
+        let loan = borrowed_loans(&mut tx, user.id, Some(id)).await?.pop();
         ReturnedLoan::Borrower(loan.ok_or(ApiError::NotFound)?)
     };
+    tx.commit().await?;
     Ok(Json(loan))
 }
 
@@ -942,16 +958,14 @@ pub(crate) async fn add_borrowed_item(
     )
     .execute(&mut *tx)
     .await?;
-    tx.commit().await?;
     let status = if created {
         StatusCode::CREATED
     } else {
         StatusCode::OK
     };
-    Ok((
-        status,
-        Json(items::own_item(&state.db, user.id, item).await?),
-    ))
+    let item = items::own_item(&mut tx, user.id, item).await?;
+    tx.commit().await?;
+    Ok((status, Json(item)))
 }
 
 async fn already_linked(
@@ -961,7 +975,7 @@ async fn already_linked(
 ) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
     Ok((
         StatusCode::OK,
-        Json(items::own_item(&state.db, user, item).await?),
+        Json(items::own_item(&mut *state.db.acquire().await?, user, item).await?),
     ))
 }
 

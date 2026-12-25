@@ -410,7 +410,7 @@ pub(crate) async fn list_own_quotes(
     .map(|i| (i.id, i.edition_id))
     .collect();
     let edition_ids: Vec<Uuid> = edition_of.values().copied().collect();
-    let editions = editions::by_ids(&state.db, &edition_ids).await?;
+    let editions = editions::by_ids(&mut *state.db.acquire().await?, &edition_ids).await?;
     // An item removed since the first query has taken its Quotes with it.
     Ok(Json(
         rows.into_iter()

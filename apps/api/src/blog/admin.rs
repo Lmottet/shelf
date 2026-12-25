@@ -125,6 +125,7 @@ pub(crate) async fn create(
     let id = BlogPostId::new();
     let now = state.clock.now();
 
+    let mut tx = state.db.begin().await?;
     // A generated slug moves to the next number until one is free, also when
     // another request takes it first. A typed one has a single try.
     for n in 1.. {
@@ -146,7 +147,7 @@ pub(crate) async fn create(
             rating,
             now,
         )
-        .execute(&state.db)
+        .execute(&mut *tx)
         .await?;
         if inserted.rows_affected() == 1 {
             break;
@@ -155,7 +156,9 @@ pub(crate) async fn create(
             return Err(ApiError::Conflict(SLUG_TAKEN.into()));
         }
     }
-    Ok((StatusCode::CREATED, Json(view::one(&state, id).await?)))
+    let post = view::one(&mut tx, state.storage.as_deref(), id).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(post)))
 }
 
 /// Every Blog Post.
@@ -172,7 +175,9 @@ pub(crate) async fn list(
     _admin: AdminUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<AdminBlogPost>>, ApiError> {
-    Ok(Json(view::all(&state).await?))
+    Ok(Json(
+        view::all(&mut *state.db.acquire().await?, state.storage.as_deref()).await?,
+    ))
 }
 
 /// One Blog Post.
@@ -194,7 +199,14 @@ pub(crate) async fn get(
     State(state): State<AppState>,
     Path(id): Path<BlogPostId>,
 ) -> Result<Json<AdminBlogPost>, ApiError> {
-    Ok(Json(view::one(&state, id).await?))
+    Ok(Json(
+        view::one(
+            &mut *state.db.acquire().await?,
+            state.storage.as_deref(),
+            id,
+        )
+        .await?,
+    ))
 }
 
 /// An absent field stays as it is; `null` clears an optional one.
@@ -370,10 +382,19 @@ pub(crate) async fn update(
         .await
         .map_err(error::taken("blog_posts_slug_key", SLUG_TAKEN))?;
     }
-    // Before the view asks the pool for another connection.
+    // Committed before the sweep, which calls storage: no connection is held
+    // while it answers. A failure from here on loses only the answer of an
+    // edit that can be sent again.
     tx.commit().await?;
     images::sweep(&state, id).await;
-    Ok(Json(view::one(&state, id).await?))
+    Ok(Json(
+        view::one(
+            &mut *state.db.acquire().await?,
+            state.storage.as_deref(),
+            id,
+        )
+        .await?,
+    ))
 }
 
 /// Set a Blog Post's References.
@@ -399,8 +420,11 @@ pub(crate) async fn set_references(
     Path(id): Path<BlogPostId>,
     Json(input): Json<Vec<BlogReferenceInput>>,
 ) -> Result<Json<AdminBlogPost>, ApiError> {
-    references::replace(&state, id, input).await?;
-    Ok(Json(view::one(&state, id).await?))
+    let mut tx = state.db.begin().await?;
+    references::replace(&mut tx, id, input, state.clock.now()).await?;
+    let post = view::one(&mut tx, state.storage.as_deref(), id).await?;
+    tx.commit().await?;
+    Ok(Json(post))
 }
 
 /// Delete a Blog Post.

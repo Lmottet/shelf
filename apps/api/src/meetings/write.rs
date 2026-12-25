@@ -87,10 +87,7 @@ pub(crate) async fn create(
     let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
     state.timer_wake.notify_one();
-    Ok((
-        StatusCode::CREATED,
-        meeting.with_references(&state.db).await?,
-    ))
+    Ok((StatusCode::CREATED, Json(meeting)))
 }
 
 /// Change a Meeting.
@@ -171,7 +168,7 @@ pub(crate) async fn update(
     if changed.at != open.changed.at {
         state.timer_wake.notify_one();
     }
-    meeting.with_references(&state.db).await
+    Ok(Json(meeting))
 }
 
 /// Call a Meeting off.
@@ -207,7 +204,7 @@ pub(crate) async fn cancel(
     let meeting = answers::detail(&mut tx, row, &admin.0).await?;
     tx.commit().await?;
     state.timer_wake.notify_one();
-    meeting.with_references(&state.db).await
+    Ok(Json(meeting))
 }
 
 /// Delete a Meeting created by mistake.

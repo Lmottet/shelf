@@ -129,7 +129,7 @@ struct ItemIds {
 /// (alphabetical) and current position in one query each, then `build` each
 /// item. `ids` names what to fetch for a row.
 async fn assemble<R, T>(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     rows: Vec<R>,
     ids: impl Fn(&R) -> ItemIds,
     mut build: impl FnMut(R, Edition, Vec<Tag>, Option<Progress>) -> T,
@@ -137,11 +137,9 @@ async fn assemble<R, T>(
     let item_ids: Vec<_> = rows.iter().map(|r| ids(r).item).collect();
     let edition_ids: Vec<_> = rows.iter().map(|r| ids(r).edition).collect();
     let reading_ids: Vec<_> = rows.iter().filter_map(|r| ids(r).open_reading).collect();
-    let (mut editions, mut tags, mut progress) = tokio::try_join!(
-        editions::by_ids(db, &edition_ids),
-        tags::of_items(db, &item_ids),
-        progress::of_readings(db, &reading_ids)
-    )?;
+    let mut editions = editions::by_ids(&mut *db, &edition_ids).await?;
+    let mut tags = tags::of_items(&mut *db, &item_ids).await?;
+    let mut progress = progress::of_readings(&mut *db, &reading_ids).await?;
     rows.into_iter()
         .map(|r| {
             let ids = ids(&r);
@@ -236,11 +234,12 @@ async fn view_items(
     db: &sqlx::PgPool,
     library: ReadableLibrary,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
+    let mut db = db.acquire().await?;
     let rows = item_query!("", "i.library_id = $1", library.id().get(),)
-        .fetch_all(db)
+        .fetch_all(&mut *db)
         .await?;
     assemble(
-        db,
+        &mut db,
         rows,
         |r| ItemIds {
             item: r.id,
@@ -363,7 +362,7 @@ pub(crate) async fn borrow(
 
 /// `user`'s own items (with notes), all of them or just `item`.
 async fn own_items(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     user: UserId,
     item: Option<LibraryItemId>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
@@ -373,7 +372,7 @@ async fn own_items(
         user.get(),
         item.map(LibraryItemId::get),
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     assemble(
         db,
@@ -400,7 +399,7 @@ async fn own_items(
 }
 
 pub(crate) async fn own_item(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     user: UserId,
     item: LibraryItemId,
 ) -> Result<OwnLibraryItem, ApiError> {
@@ -449,6 +448,7 @@ pub(crate) async fn add(
     Json(input): Json<AddItem>,
 ) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
     editions::require_visible(&state.db, user.id, input.edition_id).await?;
+    let mut tx = state.db.begin().await?;
     let id = LibraryItemId::new();
     let now = state.clock.now();
     let inserted = sqlx::query!(
@@ -462,7 +462,7 @@ pub(crate) async fn add(
         input.ownership as Ownership,
         now,
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
     if inserted.rows_affected() == 0 {
         // Clients count any 409 here as a replayed add that is done: a second
@@ -471,10 +471,9 @@ pub(crate) async fn add(
             "this Edition is already in your Library".into(),
         ));
     }
-    Ok((
-        StatusCode::CREATED,
-        Json(own_item(&state.db, user.id, id).await?),
-    ))
+    let item = own_item(&mut tx, user.id, id).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(item)))
 }
 
 /// List your Library Items.
@@ -493,7 +492,8 @@ pub(crate) async fn list_own(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<OwnLibraryItem>>, ApiError> {
-    Ok(Json(own_items(&state.db, user.id, None).await?))
+    let mut db = state.db.acquire().await?;
+    Ok(Json(own_items(&mut db, user.id, None).await?))
 }
 
 /// A change to one of your items. Absent fields stay; `null` clears the
@@ -588,8 +588,9 @@ pub(crate) async fn update(
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    let item = own_item(&mut tx, user.id, id).await?;
     tx.commit().await?;
-    Ok(Json(own_item(&state.db, user.id, id).await?))
+    Ok(Json(item))
 }
 
 /// Remove one of your Library Items.
@@ -672,6 +673,7 @@ pub(crate) async fn apply_tag(
 ) -> Result<Json<OwnLibraryItem>, ApiError> {
     // Applying it twice still touches a row, so no row means no such item in
     // the caller's Library, or no such Tag.
+    let mut tx = state.db.begin().await?;
     let done = sqlx::query!(
         "INSERT INTO item_tags (library_item_id, tag_id)
          SELECT i.id, t.id
@@ -683,12 +685,14 @@ pub(crate) async fn apply_tag(
         tag.get(),
         user.id.get(),
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    Ok(Json(own_item(&state.db, user.id, item).await?))
+    let item = own_item(&mut tx, user.id, item).await?;
+    tx.commit().await?;
+    Ok(Json(item))
 }
 
 /// Remove a Tag from one of your Library Items.
