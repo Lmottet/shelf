@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/dev-db.mjs\"",
+            "timeout": 120,
+            "statusMessage": "Syncing the dev database"
+          }
+        ]
+      }
+    ]
+  }
+}

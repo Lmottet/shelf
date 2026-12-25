@@ -35,7 +35,7 @@ cargo install cargo-nextest --locked
 pnpm install
 cp .env.example .env              # then point DATABASE_URL at your Postgres
 docker compose up -d --wait db    # skip with your own Postgres
-(cd apps/api && cargo sqlx migrate run)
+node scripts/dev-db.mjs           # applies the migrations of origin/main
 cargo run -p shelf-api --bin server
 
 # in a second terminal
@@ -43,7 +43,7 @@ cp apps/web/.env.example apps/web/.env.local
 pnpm --filter @shelf/web dev      # http://localhost:5173
 ```
 
-The API starts with the placeholders in `.env`; Google sign-in and the Google Books fallback need real values (`infra/SETUP.md`, "Google Cloud"). The Android app has its own setup: `apps/mobile/README.md`.
+Claude Code runs `scripts/dev-db.mjs` when a session starts, so the dev database follows `origin/main`; on a branch with its own migrations, see `AGENTS.md`, "Database and tests". The API starts with the placeholders in `.env`; Google sign-in and the Google Books fallback need real values (`infra/SETUP.md`, "Google Cloud"). The Android app has its own setup: `apps/mobile/README.md`.
 
 ## Checks
 
