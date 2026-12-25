@@ -232,6 +232,44 @@ async fn readings_with_the_same_start_go_by_creation_order(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_open_reading_beats_any_finished_one(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let (_, january) = log(
+        &u,
+        Some(&u.ann),
+        &item,
+        json!({ "started_on": "2026-01-01" }),
+    )
+    .await;
+    // Read through again, later, while the first pass stays open.
+    let (_, june) = log(
+        &u,
+        Some(&u.ann),
+        &item,
+        json!({ "started_on": "2026-06-01", "finished_on": "2026-06-09" }),
+    )
+    .await;
+    expect_status(&u, &u.ann, &item, "reading").await;
+
+    let (_, list) = api(&u.app, "GET", &path(&item), Some(&u.ann), None).await;
+    assert_eq!(list[0]["id"], january["id"]);
+    assert_eq!(list[1]["id"], june["id"]);
+
+    // Among two open ones, the most recently started is current.
+    let (_, march) = log(
+        &u,
+        Some(&u.ann),
+        &item,
+        json!({ "started_on": "2026-03-01" }),
+    )
+    .await;
+    let (_, list) = api(&u.app, "GET", &path(&item), Some(&u.ann), None).await;
+    assert_eq!(list[0]["id"], march["id"]);
+    assert_eq!(list[1]["id"], january["id"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_wishlist_item_accepts_readings(pool: PgPool) {
     let u = users(pool).await;
     let item = add_item(&u, &u.ann, BOOK, "wishlist").await;

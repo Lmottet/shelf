@@ -6846,7 +6846,7 @@
           "readings"
         ],
         "summary": "List the Readings of one of your Library Items.",
-        "description": "Newest first, in the same order that decides the Reading status. Another\nUser's item is a 404.",
+        "description": "Open ones first, then newest first: the order that decides the Reading\nstatus, so the first is the current one. Another User's item is a 404.",
         "operationId": "list_readings",
         "parameters": [
           {
@@ -14468,7 +14468,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Progress",
-                "description": "Where the owner stands: the latest Progress entry of the latest Reading\nwhile `reading_status` is `reading`, or null."
+                "description": "Where the owner stands: the latest Progress entry of the current Reading\nwhile `reading_status` is `reading`, or null."
               },
               {
                 "type": "null"
@@ -14485,7 +14485,7 @@
           },
           "reading_status": {
             "$ref": "#/components/schemas/ReadingStatus",
-            "description": "Derived from the latest Reading."
+            "description": "Derived from the current Reading: an open one, else the newest."
           },
           "tags": {
             "type": "array",
@@ -15468,7 +15468,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Progress",
-                "description": "The latest Progress entry of the latest Reading while `reading_status`\nis `reading`, or null."
+                "description": "The latest Progress entry of the current Reading while `reading_status`\nis `reading`, or null."
               },
               {
                 "type": "null"
@@ -15485,7 +15485,7 @@
           },
           "reading_status": {
             "$ref": "#/components/schemas/ReadingStatus",
-            "description": "Derived from the latest Reading."
+            "description": "Derived from the current Reading: an open one, else the newest."
           },
           "tags": {
             "type": "array",

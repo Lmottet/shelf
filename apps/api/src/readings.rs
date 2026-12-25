@@ -1,7 +1,8 @@
 //! Readings: many passes through one Library Item, each with optional start
-//! and finish dates and an outcome. Reading status is derived from the latest
+//! and finish dates and an outcome. Reading status is derived from the current
 //! Reading: rank 1 in the `reading_rank` view, which both the status view and
-//! the Readings list read, so "latest" has one definition.
+//! the Readings list read, so "current" has one definition: an open Reading
+//! before any finished one, then the newest start or finish date.
 //!
 //! Outcome semantics: `finished` and `abandoned` (did not finish, DNF) both
 //! need `finished_on`. For an abandoned Reading it is the date the User
@@ -235,8 +236,8 @@ pub(crate) async fn create_reading(
 
 /// List the Readings of one of your Library Items.
 ///
-/// Newest first, in the same order that decides the Reading status. Another
-/// User's item is a 404.
+/// Open ones first, then newest first: the order that decides the Reading
+/// status, so the first is the current one. Another User's item is a 404.
 #[utoipa::path(
     get,
     path = "/me/library/items/{id}/readings",
