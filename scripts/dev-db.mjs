@@ -1,9 +1,12 @@
 // Brings the local dev database up to the migrations of origin/main, and only those: a branch's
 // migration may still be renumbered or edited, which the database would then refuse. Branch work
 // uses a throwaway database (AGENTS.md, "Database and tests").
-// Usage, from anywhere in the repo: node scripts/dev-db.mjs
-import { execFileSync } from 'node:child_process';
+// First starts the server if it is stopped and SHELF_PG_HOME (a folder holding a portable
+// Postgres in pgsql/ and its cluster in data/) says where it is.
+// Run by the SessionStart hook in .claude/settings.json, or by hand: node scripts/dev-db.mjs
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,19 +20,54 @@ const fail = (message) => {
   process.exit(1);
 };
 
-const fromDotEnv = () => {
+const dotEnv = () => {
   try {
-    return parseEnv(readFileSync(join(root, '.env'), 'utf8')).DATABASE_URL;
+    return parseEnv(readFileSync(join(root, '.env'), 'utf8'));
   } catch {
-    return undefined;
+    return {};
   }
 };
 
-const url = process.env.DATABASE_URL ?? fromDotEnv();
-if (!url) fail('no DATABASE_URL in the environment or .env');
+const env = { ...dotEnv(), ...process.env };
+const url = env.DATABASE_URL;
+// A worktree or a fresh clone has no .env: nothing to sync, and not an error.
+if (!url) {
+  console.log('dev db: no DATABASE_URL in the environment or .env, nothing to do');
+  process.exit(0);
+}
 // Never a shared database: this applies migrations without asking.
-const { hostname, pathname } = new URL(url);
+const { hostname, port, pathname } = new URL(url);
 if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname)) fail(`${hostname} is not local`);
+
+const listening = () =>
+  new Promise((resolve) => {
+    const socket = connect({ host: hostname.replace(/[[\]]/g, ''), port: Number(port || 5432) });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+  });
+
+if (!(await listening())) {
+  const home = env.SHELF_PG_HOME;
+  if (home) {
+    // Detached with no pipes: pg_ctl would otherwise hold its caller open on Windows.
+    const server = spawn(
+      join(home, 'pgsql', 'bin', 'pg_ctl'),
+      ['-D', join(home, 'data'), '-l', join(home, 'pg.log'), '-o', `-p ${port || 5432}`, 'start'],
+      { detached: true, stdio: 'ignore', windowsHide: true },
+    );
+    server.once('error', (error) => fail(`SHELF_PG_HOME: ${error.message}`));
+    server.unref();
+    for (let tries = 0; tries < 40 && !(await listening()); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  if (!(await listening())) {
+    fail(`nothing listens on ${hostname}:${port || 5432}; start Postgres (README, "Quick start")`);
+  }
+}
 
 let stale = '';
 try {
