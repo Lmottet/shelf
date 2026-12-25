@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT library_item_id FROM loans WHERE id = $1 AND user_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "library_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "library_item_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "527258321e4a79ce78dac34f27e565893ef98b62a4924767d528f5b9d3c4d4d0"
+}

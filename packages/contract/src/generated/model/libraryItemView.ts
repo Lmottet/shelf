@@ -17,6 +17,8 @@ import type { Tag } from './tag';
 export interface LibraryItemView {
   edition: Edition;
   id: string;
+  /** Whether a lent Loan is open on it. */
+  lent: boolean;
   ownership: Ownership;
   progress?: Progress | null;
   /**

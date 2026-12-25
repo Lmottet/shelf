@@ -120,7 +120,19 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
     )
     .await;
     assert_eq!(status, 200, "{body}");
-    secrets.extend([token, bearer, notes.to_string()]);
+
+    // A Loan to a typed name.
+    let name = "Cousin Philomena";
+    let (status, body) = api(
+        &app,
+        "POST",
+        &format!("/me/library/items/{}/loans", item["id"].as_str().unwrap()),
+        Some(&bearer),
+        Some(json!({ "name": name })),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    secrets.extend([token, bearer, notes.to_string(), name.to_string()]);
 
     let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
     // The capture works, so silence about a secret means something.

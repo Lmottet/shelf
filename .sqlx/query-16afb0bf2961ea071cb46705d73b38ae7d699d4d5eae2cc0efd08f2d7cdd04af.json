@@ -1,0 +1,114 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.library_item_id, i.edition_id,\n                  l.direction AS \"direction: LoanDirection\", l.counterparty_name,\n                  l.started_on AS \"started_on: Day\", l.returned_on AS \"returned_on: Day\",\n                  l.created_at\n           FROM loans l JOIN library_items i ON i.id = l.library_item_id\n           WHERE l.user_id = $1\n             AND ($2::uuid IS NULL OR l.library_item_id = $2)\n             AND ($3::uuid IS NULL OR l.id = $3)\n           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "library_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "library_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "edition_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "library_items",
+            "name": "edition_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "direction: LoanDirection",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "direction"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "counterparty_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "counterparty_name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "started_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "started_on"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "returned_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "returned_on"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "16afb0bf2961ea071cb46705d73b38ae7d699d4d5eae2cc0efd08f2d7cdd04af"
+}

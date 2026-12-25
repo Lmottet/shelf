@@ -17,6 +17,8 @@ export interface OwnLibraryItem {
   created_at: string;
   edition: Edition;
   id: string;
+  /** Whether a lent Loan is open on it. */
+  lent: boolean;
   /**
      * Only ever returned to you.
      * @nullable

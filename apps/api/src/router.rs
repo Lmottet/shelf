@@ -25,7 +25,7 @@ use crate::{
     authors, blog, discord, editions,
     error::ApiError,
     extract::Json,
-    invitations, items, libraries, lookup, meetings, middleware,
+    invitations, items, libraries, loans, lookup, meetings, middleware,
     openapi::ApiDoc,
     progress, push, quotes, readings, series,
     state::AppState,
@@ -155,6 +155,10 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(stats::library::get_of_library))
         .routes(routes!(items::add, items::list_own))
         .routes(routes!(items::update, items::remove))
+        .routes(routes!(loans::start_loan, loans::list_item_loans))
+        .routes(routes!(loans::list_own_loans))
+        .routes(routes!(loans::update_loan, loans::delete_loan))
+        .routes(routes!(loans::return_loan))
         .routes(routes!(readings::create_reading, readings::list_readings))
         .routes(routes!(readings::update_reading, readings::remove_reading))
         .routes(routes!(progress::list, progress::create))

@@ -76,6 +76,8 @@ pub(crate) struct LibraryItemView {
     reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
+    /// Whether a lent Loan is open on it.
+    lent: bool,
     tags: Vec<Tag>,
     /// Where the owner stands: the latest Progress entry of the latest Reading
     /// while `reading_status` is `reading`, or null.
@@ -94,6 +96,8 @@ pub(crate) struct OwnLibraryItem {
     rating: Option<i16>,
     /// Only ever returned to you.
     notes: Option<String>,
+    /// Whether a lent Loan is open on it.
+    lent: bool,
     tags: Vec<Tag>,
     /// The latest Progress entry of the latest Reading while `reading_status`
     /// is `reading`, or null.
@@ -158,7 +162,10 @@ macro_rules! item_query {
                       CASE WHEN s.status = 'reading' THEN
                           (SELECT k.id FROM reading_rank k
                            WHERE k.library_item_id = i.id AND k.rank = 1)
-                      END AS "open_reading?" "#
+                      END AS "open_reading?",
+                      EXISTS (SELECT 1 FROM loans o
+                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL
+                                AND o.direction = 'lent') AS "lent!" "#
                 + $columns
                 + " FROM library_items i
                     JOIN library_item_reading_status s ON s.library_item_id = i.id
@@ -193,6 +200,7 @@ async fn view_items(
             ownership: r.ownership,
             reading_status: r.reading_status,
             rating: r.rating,
+            lent: r.lent,
             tags,
             progress,
         },
@@ -236,6 +244,26 @@ pub(crate) async fn require_item_in(
     .ok_or(ApiError::NotFound)
 }
 
+/// What the item is now, its row locked until the transaction ends: a change
+/// of ownership and a new or reopened Loan take turns (see `loans`). Another
+/// User's item is the usual 404.
+pub(crate) async fn lock_own_item(
+    db: &mut sqlx::PgConnection,
+    user: UserId,
+    item: LibraryItemId,
+) -> Result<Ownership, ApiError> {
+    sqlx::query_scalar!(
+        r#"SELECT ownership AS "ownership: Ownership" FROM library_items
+           WHERE id = $1 AND user_id = $2
+           FOR NO KEY UPDATE"#,
+        item.get(),
+        user.get(),
+    )
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::NotFound)
+}
+
 /// `user`'s own items (with notes), all of them or just `item`.
 async fn own_items(
     db: &sqlx::PgPool,
@@ -265,6 +293,7 @@ async fn own_items(
             reading_status: r.reading_status,
             rating: r.rating,
             notes: r.notes,
+            lent: r.lent,
             tags,
             progress,
             created_at: r.created_at,
@@ -384,7 +413,8 @@ pub(crate) struct UpdateItem {
 /// Update one of your Library Items.
 ///
 /// Change the ownership, set or clear the rating (1 to 5), set or clear the
-/// private notes. Another User's item is a 404.
+/// private notes. The ownership stays while the item has an open Loan.
+/// Another User's item is a 404.
 #[utoipa::path(
     patch,
     operation_id = "update_library_item",
@@ -395,6 +425,7 @@ pub(crate) struct UpdateItem {
     responses(
         (status = 200, description = "The updated Library Item", body = OwnLibraryItem),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "A change of ownership while the item has an open Loan (`loan_open`)", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Rating outside 1 to 5, notes too long, or ownership null", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -413,6 +444,23 @@ pub(crate) async fn update(
         return Err(ApiError::Validation("rating must be 1 to 5".into()));
     }
     check_private_text("notes", input.notes.as_value().map(String::as_str))?;
+    let mut tx = state.db.begin().await?;
+    if let Some(wanted) = ownership
+        && lock_own_item(&mut tx, user.id, id).await? != wanted
+    {
+        // A statement of its own, after the lock: it sees a Loan committed
+        // while this waited.
+        let open = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM loans
+                              WHERE library_item_id = $1 AND returned_on IS NULL) AS "open!""#,
+            id.get(),
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        if open {
+            return Err(ApiError::LoanOpen);
+        }
+    }
     let done = sqlx::query!(
         "UPDATE library_items i SET
              ownership = COALESCE($3, ownership),
@@ -429,11 +477,12 @@ pub(crate) async fn update(
         input.notes.as_value(),
         state.clock.now(),
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    tx.commit().await?;
     Ok(Json(own_item(&state.db, user.id, id).await?))
 }
 

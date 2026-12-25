@@ -56,6 +56,8 @@ id! {
     pub(crate) LibraryId,
     /// A Library Item.
     pub(crate) LibraryItemId,
+    /// A Loan of a Library Item.
+    pub(crate) LoanId,
     /// A Meeting of the book club.
     pub(crate) MeetingId,
     /// A Quote.

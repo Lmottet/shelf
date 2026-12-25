@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT direction AS \"direction: LoanDirection\", counterparty_name,\n                  started_on AS \"started_on: Day\", returned_on AS \"returned_on: Day\"\n           FROM loans WHERE id = $1 AND user_id = $2\n           FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "direction: LoanDirection",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "direction"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "counterparty_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "counterparty_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "started_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "started_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "returned_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "returned_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "2e7e8cebc2d1597a5bc74c342e8bcfd48bdc1b23672679277a74d8a92ae36d4d"
+}
