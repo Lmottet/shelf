@@ -11,7 +11,8 @@
 //! position of the latest Reading while it is open, never its history.
 //!
 //! [`holdings`] is a third, narrower read, for "who owns this?": which items
-//! there are of some Editions, and nothing of what their owners made of them.
+//! there are of some Editions, and nothing of what their owners made of them. It
+//! shares their query, so that `lent` is selected in one place.
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -154,7 +155,7 @@ async fn assemble<R, T>(
         .collect()
 }
 
-/// `query!(..)` for item rows: what both shapes read, then `$columns`, for the
+/// `query!(..)` for item rows: what every reader takes, then `$columns`, for the
 /// items `$filter` picks, oldest first unless `order_by` says otherwise.
 /// `open_reading` is the latest Reading while it is in progress. The one place
 /// an item's `lent` is selected.
