@@ -236,3 +236,176 @@ async fn holders_need_a_login_and_hide_other_users_manual_editions(pool: PgPool)
         })
     );
 }
+
+async fn series(u: &Users, name: &str) -> String {
+    let series = say(u, "POST", "/series", &u.ann, json!({ "name": name })).await;
+    series["id"].as_str().unwrap().to_string()
+}
+
+async fn put(u: &Users, bearer: &str, edition: Uuid, series: &str, place: Value) {
+    let path = format!("/editions/{edition}/series/{series}");
+    say(u, "PUT", &path, bearer, place).await;
+}
+
+/// A shared Edition with a year, put at `position` in `series`.
+async fn tome(
+    u: &Users,
+    series: &str,
+    isbn13: &str,
+    title: &str,
+    year: Option<i32>,
+    position: f64,
+) -> Uuid {
+    let id = shared_edition(&u.pool, isbn13, title).await;
+    let path = format!("/editions/{id}");
+    say(
+        u,
+        "PATCH",
+        &path,
+        &u.admin,
+        json!({ "publication_year": year }),
+    )
+    .await;
+    put(u, &u.ann, id, series, json!({ "position": position })).await;
+    id
+}
+
+async fn manual_tome(u: &Users, bearer: &str, series: &str, position: f64) -> Uuid {
+    let body = json!({ "title": "My scan", "format": "ebook" });
+    let manual = say(u, "POST", "/editions", bearer, body).await;
+    let id: Uuid = manual["id"].as_str().unwrap().parse().unwrap();
+    put(u, bearer, id, series, json!({ "position": position })).await;
+    id
+}
+
+fn same_tome(answer: &Value) -> Vec<Uuid> {
+    let entries = answer["same_tome"].as_array().unwrap();
+    entries
+        .iter()
+        .map(|e| e["edition"]["id"].as_str().unwrap().parse().unwrap())
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn same_tome_is_the_same_series_at_exactly_the_same_position(pool: PgPool) {
+    let u = users(pool).await;
+    let saga = series(&u, "Saga").await;
+    let other = series(&u, "Another saga").await;
+    let french = tome(&u, &saga, "9780140328721", "Le tome", Some(2001), 4.0).await;
+    let english = tome(&u, &saga, "9780306406157", "The tome", Some(1990), 4.0).await;
+    let path = format!("/editions/{english}");
+    say(&u, "PATCH", &path, &u.admin, json!({ "language": "eng" })).await;
+    let split = tome(&u, &saga, "9780131103627", "Tome, part 1", None, 4.1).await;
+    tome(&u, &other, "9780201633610", "Elsewhere", None, 4.0).await;
+
+    let seen = answer(&u, &u.bob, french).await;
+    assert_eq!(same_tome(&seen), [english]);
+    let entry = &seen["same_tome"][0];
+    assert_eq!(entry["edition"]["language"], "eng");
+    assert_eq!(entry["edition"]["series"][0]["position"], 4.0);
+    assert_eq!(entry["mine"], Value::Null);
+    assert_eq!(entry["owners"], json!([]));
+    assert_eq!(same_tome(&answer(&u, &u.bob, split).await), [] as [Uuid; 0]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn labels_and_unpositioned_memberships_match_nothing(pool: PgPool) {
+    let u = users(pool).await;
+    let saga = series(&u, "Saga").await;
+    let labelled = shared_edition(&u.pool, "9780140328721", "One").await;
+    let twin = shared_edition(&u.pool, "9780306406157", "Two").await;
+    let bare = shared_edition(&u.pool, "9780131103627", "Three").await;
+    let alone = shared_edition(&u.pool, "9780201633610", "In no Series").await;
+    for edition in [labelled, twin] {
+        put(&u, &u.ann, edition, &saga, json!({ "label": "HS" })).await;
+    }
+    put(&u, &u.ann, bare, &saga, json!({})).await;
+
+    for edition in [labelled, bare, alone] {
+        assert_eq!(answer(&u, &u.bob, edition).await["same_tome"], json!([]));
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edition_matched_through_two_series_is_listed_once(pool: PgPool) {
+    let u = users(pool).await;
+    let saga = series(&u, "Saga").await;
+    let universe = series(&u, "Universe").await;
+    let asked = tome(&u, &saga, "9780140328721", "Asked", None, 2.0).await;
+    let both = tome(&u, &saga, "9780306406157", "Both", Some(2000), 2.0).await;
+    let one = tome(&u, &universe, "9780131103627", "One", Some(2001), 9.0).await;
+    for edition in [asked, both] {
+        put(&u, &u.ann, edition, &universe, json!({ "position": 9 })).await;
+    }
+
+    assert_eq!(same_tome(&answer(&u, &u.bob, asked).await), [both, one]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn same_tome_is_ordered_by_year_then_title_then_id(pool: PgPool) {
+    let u = users(pool).await;
+    let saga = series(&u, "Saga").await;
+    let asked = tome(&u, &saga, "9780140328721", "Asked", None, 1.0).await;
+    let unknown = tome(&u, &saga, "9780306406157", "Aaa", None, 1.0).await;
+    let late = tome(&u, &saga, "9780131103627", "Aaa", Some(2010), 1.0).await;
+    let zebra = tome(&u, &saga, "9780201633610", "Zebra", Some(2000), 1.0).await;
+    let first = tome(&u, &saga, "9780596007126", "apple", Some(2000), 1.0).await;
+    let second = tome(&u, &saga, "9781491950357", "apple", Some(2000), 1.0).await;
+
+    assert_eq!(
+        same_tome(&answer(&u, &u.bob, asked).await),
+        [first, second, zebra, late, unknown]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
+    let u = users(pool).await;
+    let saga = series(&u, "Saga").await;
+    let asked = tome(&u, &saga, "9780140328721", "Asked", None, 1.0).await;
+    let lent = tome(&u, &saga, "9780306406157", "Lent", Some(2000), 1.0).await;
+    let held = tome(&u, &saga, "9780131103627", "Held", Some(2001), 1.0).await;
+    let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
+    let dan = bearer_for(&u.app, "sub-dan", "dan@example.com", "member").await;
+    for who in [&u.ann, &cat, &dan] {
+        show(&u, who, "visible").await;
+    }
+    let anns = add(&u, &u.ann, lent, "owned").await;
+    lend(&u, &u.ann, &anns, json!({ "name": "Aunt Jo" })).await;
+    let cats = add(&u, &cat, held, "owned").await;
+    add(&u, &dan, held, "borrowed").await;
+    add(&u, &dan, lent, "wishlist").await;
+    // The Admin's Library is private.
+    add(&u, &u.admin, held, "owned").await;
+    let bobs = add(&u, &u.bob, held, "wishlist").await;
+
+    let seen = answer(&u, &u.bob, asked).await;
+    assert_eq!(same_tome(&seen), [lent, held]);
+    assert_eq!(seen["owners"], json!([]));
+    let [first, second] = [&seen["same_tome"][0], &seen["same_tome"][1]];
+    assert_eq!(first["mine"], Value::Null);
+    assert_eq!(owner_items(first), [anns.as_str()]);
+    assert_eq!(first["owners"][0]["lent"], true);
+    assert_eq!(
+        second["mine"],
+        json!({ "item_id": bobs, "ownership": "wishlist", "lent": false })
+    );
+    assert_eq!(owner_items(second), [cats.as_str()]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn same_tome_has_your_manual_editions_and_nobody_elses(pool: PgPool) {
+    let u = users(pool).await;
+    let saga = series(&u, "Saga").await;
+    let shared = tome(&u, &saga, "9780140328721", "Shared", None, 1.0).await;
+    show(&u, &u.ann, "visible").await;
+    let manual = manual_tome(&u, &u.ann, &saga, 1.0).await;
+    add(&u, &u.ann, manual, "owned").await;
+
+    assert_eq!(same_tome(&answer(&u, &u.ann, shared).await), [manual]);
+    for other in [&u.bob, &u.admin] {
+        assert_eq!(answer(&u, other, shared).await["same_tome"], json!([]));
+    }
+    // Asked about, a manual Edition has no same tome.
+    assert_eq!(answer(&u, &u.ann, manual).await["same_tome"], json!([]));
+}

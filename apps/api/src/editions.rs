@@ -689,6 +689,25 @@ pub(crate) async fn require_visible(
     visible(db, viewer, id).await.map(|_| ())
 }
 
+/// [`visible`] for many: those of `ids` the viewer may see, by publication year
+/// (unknown last), then title, then id.
+pub(crate) async fn visible_in_order(
+    db: &sqlx::PgPool,
+    viewer: UserId,
+    ids: &[Uuid],
+) -> Result<Vec<Uuid>, ApiError> {
+    let visible = sqlx::query_scalar!(
+        "SELECT id FROM editions
+         WHERE id = ANY($1) AND (created_by IS NULL OR created_by = $2)
+         ORDER BY publication_year NULLS LAST, match_key(title), title, id",
+        ids,
+        viewer.get()
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(visible)
+}
+
 /// Get an Edition.
 ///
 /// Shared Editions and your own manual Editions. Another User's manual

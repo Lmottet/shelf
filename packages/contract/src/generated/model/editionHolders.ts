@@ -12,6 +12,9 @@ export interface EditionHolders {
   mine?: HeldItem | null;
   /** By display name, those without one last. */
   owners: EditionOwner[];
-  /** Always empty for now. */
+  /**
+     * The other Editions at the same position in one of this Edition's Series,
+     * each once, held or not. By publication year (unknown last), then title.
+     */
   same_tome: SameTomeEdition[];
 }

@@ -2,8 +2,11 @@
 //! Users who own a copy of it.
 //!
 //! It only composes what other modules let the caller see: `editions` decides
-//! whether the Edition is theirs to ask about, `libraries` which Libraries are,
-//! and `items` reads inside those. Nothing depends on this module.
+//! which Editions are theirs to ask about or be shown, `series` which are the
+//! same tome, `libraries` which Libraries are theirs to read, and `items` reads
+//! inside those. Nothing depends on this module.
+
+use std::collections::HashMap;
 
 use axum::extract::State;
 use serde::Serialize;
@@ -18,6 +21,7 @@ use crate::{
     ids::{EditionId, UserId},
     items::{self, Holding, Ownership},
     libraries,
+    series::memberships,
     state::AppState,
 };
 
@@ -55,20 +59,17 @@ pub(crate) struct EditionHolders {
     mine: Option<HeldItem>,
     /// By display name, those without one last.
     owners: Vec<EditionOwner>,
-    /// Always empty for now.
+    /// The other Editions at the same position in one of this Edition's Series,
+    /// each once, held or not. By publication year (unknown last), then title.
     same_tome: Vec<SameTomeEdition>,
 }
 
-/// Split what is held of `edition` into the viewer's own item and the other
+/// Split what is held of one Edition into the viewer's own item and the other
 /// owners, keeping their order.
-fn of_edition(
-    held: Vec<Holding>,
-    edition: EditionId,
-    viewer: UserId,
-) -> (Option<HeldItem>, Vec<EditionOwner>) {
+fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOwner>) {
     let mut mine = None;
     let mut owners = Vec::new();
-    for h in held.into_iter().filter(|h| h.edition_id == edition.get()) {
+    for h in held {
         if h.owner.id() == viewer {
             mine = Some(HeldItem {
                 item_id: h.item_id,
@@ -92,7 +93,9 @@ fn of_edition(
 /// Your own item for it, whatever its ownership, and the other Users who own a
 /// copy in a visible Library, each with whether that copy is lent out.
 /// Borrowed items, Wishlists and private Libraries never appear among the
-/// owners. Your own manual Edition answers your item only.
+/// owners. The same tome lists the other Editions at exactly the same position
+/// in a Series, each with your item and its owners under the same rules. Your
+/// own manual Edition answers your item only.
 #[utoipa::path(
     get,
     operation_id = "get_edition_holders",
@@ -100,7 +103,7 @@ fn of_edition(
     tag = "editions",
     params(("id" = Uuid, Path, description = "Edition id")),
     responses(
-        (status = 200, description = "Your item and the other owners", body = EditionHolders),
+        (status = 200, description = "Your item and the other owners, for this Edition and the others of the same tome", body = EditionHolders),
         (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -110,16 +113,41 @@ pub(crate) async fn get(
     Path(id): Path<EditionId>,
 ) -> Result<Json<EditionHolders>, ApiError> {
     // Nobody else can hold a manual Edition: only your own item is read.
-    let libraries = if editions::visible(&state.db, user.id, id).await?.is_manual {
-        Vec::new()
+    let (libraries, same_tome) = if editions::visible(&state.db, user.id, id).await?.is_manual {
+        (Vec::new(), Vec::new())
     } else {
-        libraries::readable_directory(&state.db, user.id).await?
+        let others = memberships::sharing_a_place(&state.db, id).await?;
+        (
+            libraries::readable_directory(&state.db, user.id).await?,
+            editions::visible_in_order(&state.db, user.id, &others).await?,
+        )
     };
-    let held = items::holdings(&state.db, user.id, &libraries, &[id.get()]).await?;
-    let (mine, owners) = of_edition(held, id, user.id);
+    let ids: Vec<Uuid> = std::iter::once(id.get())
+        .chain(same_tome.iter().copied())
+        .collect();
+    let mut held: HashMap<Uuid, Vec<Holding>> = HashMap::new();
+    for h in items::holdings(&state.db, user.id, &libraries, &ids).await? {
+        held.entry(h.edition_id).or_default().push(h);
+    }
+    let mut of = |edition: Uuid| split(held.remove(&edition).unwrap_or_default(), user.id);
+
+    let (mine, owners) = of(id.get());
+    let mut editions = editions::by_ids(&state.db, &same_tome).await?;
+    let same_tome = same_tome
+        .into_iter()
+        .filter_map(|other| {
+            let edition = editions.remove(&other)?;
+            let (mine, owners) = of(other);
+            Some(SameTomeEdition {
+                edition,
+                mine,
+                owners,
+            })
+        })
+        .collect();
     Ok(Json(EditionHolders {
         mine,
         owners,
-        same_tome: Vec::new(),
+        same_tome,
     }))
 }
