@@ -183,6 +183,28 @@ pub(crate) async fn of_editions(
     Ok(by_edition)
 }
 
+/// The other Editions at the same position as this one in a Series both are in,
+/// each once and in no order; whether a viewer may see them is not asked here.
+/// A membership without a position matches nothing.
+pub(crate) async fn sharing_a_place(
+    db: &PgPool,
+    edition: EditionId,
+) -> Result<Vec<Uuid>, ApiError> {
+    let others = sqlx::query_scalar!(
+        "SELECT DISTINCT other.edition_id
+         FROM edition_series own
+         JOIN edition_series other
+           ON other.series_id = own.series_id
+          AND other.position_hundredths = own.position_hundredths
+         WHERE own.edition_id = $1 AND other.edition_id <> $1
+           AND other.position_hundredths IS NOT NULL",
+        edition.get(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(others)
+}
+
 /// An Edition in a Series, as one viewer of the Series sees it.
 pub(super) struct PlacedEdition {
     pub(super) edition: Uuid,

@@ -23,6 +23,7 @@ import type {
   CreateManualEdition,
   Edition,
   EditionAuthors,
+  EditionHolders,
   GetLibraryStatsParams,
   GetOwnLibraryStatsParams,
   GetSeriesParams,
@@ -2155,7 +2156,14 @@ export const getLookupIsbnUrl = () => {
  * Checks the shared Editions, then your own manual Edition, then the 7-day
  * miss cache, then the providers, all within about 8 seconds. A hit from a
  * provider is saved as a shared Edition for everyone. Never changes your
- * Library: adding the Edition is a separate step. Rate limited per User.
+ * Library: adding the Edition is a separate step.
+ *
+ * Repeating a lookup of the same ISBN is safe, for instance when the answer
+ * was lost. One that found an Edition is answered with that same Edition,
+ * without asking the providers again.
+ *
+ * Rate limited per User, repeats included: on a 429, wait the seconds given
+ * in `Retry-After` before trying again.
  * @summary Look up an ISBN.
  */
 export const lookupIsbn = async (lookupRequest: LookupRequest, options?: Parameters<typeof kyFetch>[1]): Promise<lookupIsbnResponse> => {
@@ -2509,6 +2517,80 @@ export const setEditionAuthors = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', editionAuthors, options?.headers)
+  }
+);}
+
+
+
+export type getEditionHoldersResponse200 = {
+  data: EditionHolders
+  status: 200
+}
+
+export type getEditionHoldersResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getEditionHoldersResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getEditionHoldersResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getEditionHoldersResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getEditionHoldersResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getEditionHoldersResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getEditionHoldersResponseSuccess = (getEditionHoldersResponse200) & {
+  headers: Headers;
+};
+export type getEditionHoldersResponseError = (getEditionHoldersResponse400 | getEditionHoldersResponse401 | getEditionHoldersResponse404 | getEditionHoldersResponse429 | getEditionHoldersResponse500 | getEditionHoldersResponse503) & {
+  headers: Headers;
+};
+
+export type getEditionHoldersResponse = (getEditionHoldersResponseSuccess | getEditionHoldersResponseError)
+
+export const getGetEditionHoldersUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}/holders`
+}
+
+/**
+ * Your own item for it, whatever its ownership, and the other Users who own it
+ * in a visible Library, each with whether their item is lent out.
+ * Borrowed items, Wishlists and private Libraries never appear among the
+ * owners. The same tome lists the other Editions at exactly the same position
+ * in a Series, each with your item and its owners under the same rules. Your
+ * own manual Edition answers your item only.
+ * @summary Who owns this Edition?
+ */
+export const getEditionHolders = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionHoldersResponse> => {
+
+  return kyFetch<getEditionHoldersResponse>(getGetEditionHoldersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -3942,6 +4024,12 @@ export const getAddLibraryItemUrl = () => {
  * One Library Item per Edition: adding it again is a conflict. A collector's
  * and a standard Edition are different Editions, so both can be added.
  * Another User's manual Edition is a 404.
+ *
+ * Retrying an add whose answer was lost is safe: if the first one went
+ * through, the retry answers 409 (code `conflict`), adds nothing and leaves
+ * the item as it is. The Edition already being in your Library is the only
+ * 409 of this operation, so a client retrying an add may treat any 409 from
+ * it as done.
  * @summary Add an Edition to your Library.
  */
 export const addLibraryItem = async (addItem: AddItem, options?: Parameters<typeof kyFetch>[1]): Promise<addLibraryItemResponse> => {

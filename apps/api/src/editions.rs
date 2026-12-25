@@ -655,22 +655,73 @@ pub(crate) async fn create_manual(
     Ok((StatusCode::CREATED, Json(stored(&state.db, id).await?)))
 }
 
+/// What [`visible`] says of an Edition the viewer may see.
+pub(crate) struct Visible {
+    /// The viewer's own manual Edition, which nobody else can hold.
+    pub(crate) is_manual: bool,
+}
+
 /// The usual 404 unless `viewer` may see this Edition: any shared one, or their
 /// own manual one.
+pub(crate) async fn visible(
+    db: &sqlx::PgPool,
+    viewer: UserId,
+    id: EditionId,
+) -> Result<Visible, ApiError> {
+    seen_by(db, viewer, &[id.get()])
+        .await?
+        .pop()
+        .map(|(_, visible)| visible)
+        .ok_or(ApiError::NotFound)
+}
+
+/// [`visible`] for a caller that only needs the check.
 pub(crate) async fn require_visible(
     db: &sqlx::PgPool,
     viewer: UserId,
     id: EditionId,
 ) -> Result<(), ApiError> {
-    sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
-        id.get(),
+    visible(db, viewer, id).await.map(|_| ())
+}
+
+/// [`visible`] for many: those of `ids` the viewer may see, by publication year
+/// (unknown last), then title, then id.
+pub(crate) async fn visible_in_order(
+    db: &sqlx::PgPool,
+    viewer: UserId,
+    ids: &[Uuid],
+) -> Result<Vec<Uuid>, ApiError> {
+    let seen = seen_by(db, viewer, ids).await?;
+    Ok(seen.into_iter().map(|(id, _)| id).collect())
+}
+
+/// The one rule behind [`visible`] and [`visible_in_order`], in the latter's
+/// order.
+async fn seen_by(
+    db: &sqlx::PgPool,
+    viewer: UserId,
+    ids: &[Uuid],
+) -> Result<Vec<(Uuid, Visible)>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT id, created_by IS NOT NULL AS "is_manual!" FROM editions
+           WHERE id = ANY($1) AND (created_by IS NULL OR created_by = $2)
+           ORDER BY publication_year NULLS LAST, match_key(title), title, id"#,
+        ids,
         viewer.get()
     )
-    .fetch_optional(db)
-    .await?
-    .map(|_| ())
-    .ok_or(ApiError::NotFound)
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.id,
+                Visible {
+                    is_manual: r.is_manual,
+                },
+            )
+        })
+        .collect())
 }
 
 /// Get an Edition.

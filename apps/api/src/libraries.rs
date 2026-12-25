@@ -38,6 +38,16 @@ pub(crate) struct Owner {
     display_name: Option<String>,
 }
 
+impl Owner {
+    pub(crate) fn new(id: Uuid, display_name: Option<String>) -> Self {
+        Self { id, display_name }
+    }
+
+    pub(crate) fn id(&self) -> UserId {
+        UserId::from(self.id)
+    }
+}
+
 /// A Library's header: who owns it and who can see it.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Library {
@@ -106,10 +116,7 @@ pub(crate) async fn read(
         .into_iter()
         .map(|r| Library {
             id: r.id,
-            owner: Owner {
-                id: r.owner_id,
-                display_name: r.display_name,
-            },
+            owner: Owner::new(r.owner_id, r.display_name),
             visibility: r.visibility,
             is_own: r.owner_id == viewer.get(),
             created_at: r.created_at,
@@ -136,8 +143,8 @@ pub(crate) async fn create_for(
     Ok(())
 }
 
-/// Proof that the viewer may read a Library's items: only [`read_one`] hands
-/// one out, after the visibility check. Anything that shows a Library's
+/// Proof that the viewer may read a Library's items: only [`read_one`] and
+/// [`readable_directory`] hand one out, after the visibility check. Anything that shows a Library's
 /// contents to a viewer takes one, so it cannot skip the check.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ReadableLibrary(LibraryId);
@@ -157,6 +164,18 @@ pub(crate) async fn read_one(
 ) -> Result<(Library, ReadableLibrary), ApiError> {
     let library = one(db, viewer, Scope::One(id)).await?;
     Ok((library, ReadableLibrary(id)))
+}
+
+/// The proof for every visible Library, `viewer`'s own included when it is.
+pub(crate) async fn readable_directory(
+    db: &PgPool,
+    viewer: UserId,
+) -> Result<Vec<ReadableLibrary>, ApiError> {
+    Ok(read(db, viewer, Scope::Directory)
+        .await?
+        .into_iter()
+        .map(|l| ReadableLibrary(LibraryId::from(l.id)))
+        .collect())
 }
 
 async fn one(db: &PgPool, viewer: UserId, scope: Scope) -> Result<Library, ApiError> {

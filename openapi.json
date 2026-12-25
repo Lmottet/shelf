@@ -2962,7 +2962,7 @@
           "editions"
         ],
         "summary": "Look up an ISBN.",
-        "description": "Checks the shared Editions, then your own manual Edition, then the 7-day\nmiss cache, then the providers, all within about 8 seconds. A hit from a\nprovider is saved as a shared Edition for everyone. Never changes your\nLibrary: adding the Edition is a separate step. Rate limited per User.",
+        "description": "Checks the shared Editions, then your own manual Edition, then the 7-day\nmiss cache, then the providers, all within about 8 seconds. A hit from a\nprovider is saved as a shared Edition for everyone. Never changes your\nLibrary: adding the Edition is a separate step.\n\nRepeating a lookup of the same ISBN is safe, for instance when the answer\nwas lost. One that found an Edition is answered with that same Edition,\nwithout asking the providers again.\n\nRate limited per User, repeats included: on a 429, wait the seconds given\nin `Retry-After` before trying again.",
         "operationId": "lookup_isbn",
         "requestBody": {
           "content": {
@@ -3591,6 +3591,108 @@
           },
           "422": {
             "description": "More than 50 Authors, a blank or over-long Author name or an unknown Author id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/editions/{id}/holders": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Who owns this Edition?",
+        "description": "Your own item for it, whatever its ownership, and the other Users who own it\nin a visible Library, each with whether their item is lent out.\nBorrowed items, Wishlists and private Libraries never appear among the\nowners. The same tome lists the other Editions at exactly the same position\nin a Series, each with your item and its owners under the same rules. Your\nown manual Edition answers your item only.",
+        "operationId": "get_edition_holders",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Edition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your item and the other owners, for this Edition and the others of the same tome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionHolders"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Edition, or it is another User's manual Edition",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5534,7 +5636,7 @@
           "items"
         ],
         "summary": "Add an Edition to your Library.",
-        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nAnother User's manual Edition is a 404.",
+        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nAnother User's manual Edition is a 404.\n\nRetrying an add whose answer was lost is safe: if the first one went\nthrough, the retry answers 409 (code `conflict`), adds nothing and leaves\nthe item as it is. The Edition already being in your Library is the only\n409 of this operation, so a client retrying an add may treat any 409 from\nit as done.",
         "operationId": "add_library_item",
         "requestBody": {
           "content": {
@@ -13977,6 +14079,68 @@
         },
         "additionalProperties": false
       },
+      "EditionHolders": {
+        "type": "object",
+        "required": [
+          "owners",
+          "same_tome"
+        ],
+        "properties": {
+          "mine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HeldItem",
+                "description": "Null when your Library has no item for this Edition."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditionOwner"
+            },
+            "description": "By display name, those without one last."
+          },
+          "same_tome": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SameTomeEdition"
+            },
+            "description": "The other Editions at the same position in one of this Edition's Series,\neach once, held or not. By publication year (unknown last), then title."
+          }
+        }
+      },
+      "EditionOwner": {
+        "type": "object",
+        "description": "Another User who owns the Edition, in a Library you may see.",
+        "required": [
+          "user",
+          "library_id",
+          "item_id",
+          "lent"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lent": {
+            "type": "boolean",
+            "description": "Whether a lent Loan is open on their Library Item."
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Their Library, to open it at this Library Item."
+          },
+          "user": {
+            "$ref": "#/components/schemas/Owner"
+          }
+        }
+      },
       "Format": {
         "type": "string",
         "enum": [
@@ -14092,6 +14256,28 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "HeldItem": {
+        "type": "object",
+        "description": "Your own Library Item for an Edition.",
+        "required": [
+          "item_id",
+          "ownership",
+          "lent"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lent": {
+            "type": "boolean",
+            "description": "Whether a lent Loan is open on it."
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
           }
         }
       },
@@ -15923,6 +16109,35 @@
           "admin",
           "member"
         ]
+      },
+      "SameTomeEdition": {
+        "type": "object",
+        "description": "Another Edition of the same tome, with who holds it.",
+        "required": [
+          "edition",
+          "owners"
+        ],
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "mine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HeldItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditionOwner"
+            }
+          }
+        }
       },
       "Series": {
         "type": "object",

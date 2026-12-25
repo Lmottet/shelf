@@ -14,6 +14,7 @@ mod blog;
 mod contract;
 mod discord;
 mod editions;
+mod holders;
 mod http;
 mod invitations;
 mod items;

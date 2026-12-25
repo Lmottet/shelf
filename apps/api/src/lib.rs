@@ -13,6 +13,7 @@ pub(crate) mod editions;
 pub(crate) mod email;
 pub(crate) mod error;
 pub(crate) mod extract;
+pub(crate) mod holders;
 pub(crate) mod ids;
 pub(crate) mod invitations;
 pub mod isbn;

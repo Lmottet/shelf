@@ -9,6 +9,9 @@
 //!
 //! Both shapes show where the owner stands in a book being read: the current
 //! position of the latest Reading while it is open, never its history.
+//!
+//! [`holdings`] is a third, narrower read, for "who owns this?": which items
+//! there are of some Editions, and nothing of what their owners made of them.
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -22,7 +25,7 @@ use crate::{
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
     ids::{EditionId, LibraryId, LibraryItemId, TagId, UserId},
-    libraries::{self, Library, ReadableLibrary},
+    libraries::{self, Library, Owner, ReadableLibrary},
     progress::{self, Progress},
     state::AppState,
     tags::{self, Tag},
@@ -152,10 +155,11 @@ async fn assemble<R, T>(
 }
 
 /// `query!(..)` for item rows: what both shapes read, then `$columns`, for the
-/// items `$filter` picks, oldest first. `open_reading` is the latest Reading
-/// while it is in progress.
+/// items `$filter` picks, oldest first unless `order_by` says otherwise.
+/// `open_reading` is the latest Reading while it is in progress. The one place
+/// an item's `lent` is selected.
 macro_rules! item_query {
-    ($columns:tt, $filter:tt $(, $arg:expr)* $(,)?) => {
+    ($columns:tt, $filter:tt, order_by $order:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query!(
             r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
                       s.status AS "reading_status!: ReadingStatus",
@@ -171,10 +175,58 @@ macro_rules! item_query {
                     JOIN library_item_reading_status s ON s.library_item_id = i.id
                     WHERE "
                 + $filter
-                + " ORDER BY i.created_at, i.id",
+                + " ORDER BY "
+                + $order,
             $($arg),*
         )
     };
+    ($columns:tt, $filter:tt $(, $arg:expr)* $(,)?) => {
+        item_query!($columns, $filter, order_by "i.created_at, i.id" $(, $arg)*)
+    };
+}
+
+/// One item of an Edition: who has it and how.
+pub(crate) struct Holding {
+    pub(crate) edition_id: Uuid,
+    pub(crate) item_id: Uuid,
+    pub(crate) library_id: Uuid,
+    pub(crate) owner: Owner,
+    pub(crate) ownership: Ownership,
+    pub(crate) lent: bool,
+}
+
+/// The items of these Editions, whatever their ownership: `viewer`'s own, and
+/// those in the Libraries the viewer may read. By owner's display name, those
+/// without one last, then by owner.
+pub(crate) async fn holdings(
+    db: &sqlx::PgPool,
+    viewer: UserId,
+    libraries: &[ReadableLibrary],
+    editions: &[Uuid],
+) -> Result<Vec<Holding>, ApiError> {
+    let libraries: Vec<Uuid> = libraries.iter().map(|l| l.id().get()).collect();
+    let rows = item_query!(
+        ", i.library_id, i.user_id,
+           (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS display_name",
+        "i.edition_id = ANY($1) AND (i.user_id = $2 OR i.library_id = ANY($3))",
+        order_by "(SELECT u.display_name FROM users u WHERE u.id = i.user_id), i.user_id",
+        editions,
+        viewer.get(),
+        &libraries,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| Holding {
+            edition_id: r.edition_id,
+            item_id: r.id,
+            library_id: r.library_id,
+            owner: Owner::new(r.user_id, r.display_name),
+            ownership: r.ownership,
+            lent: r.lent,
+        })
+        .collect())
 }
 
 /// The items of a Library the viewer may read, in the viewer's shape: no
@@ -371,6 +423,12 @@ pub(crate) struct AddItem {
 /// One Library Item per Edition: adding it again is a conflict. A collector's
 /// and a standard Edition are different Editions, so both can be added.
 /// Another User's manual Edition is a 404.
+///
+/// Retrying an add whose answer was lost is safe: if the first one went
+/// through, the retry answers 409 (code `conflict`), adds nothing and leaves
+/// the item as it is. The Edition already being in your Library is the only
+/// 409 of this operation, so a client retrying an add may treat any 409 from
+/// it as done.
 #[utoipa::path(
     post,
     operation_id = "add_library_item",
@@ -406,6 +464,8 @@ pub(crate) async fn add(
     .execute(&state.db)
     .await?;
     if inserted.rows_affected() == 0 {
+        // Clients count any 409 here as a replayed add that is done: a second
+        // 409 first needs a code of its own for this one.
         return Err(ApiError::Conflict(
             "this Edition is already in your Library".into(),
         ));
