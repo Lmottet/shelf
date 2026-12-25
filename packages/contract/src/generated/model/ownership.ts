@@ -5,10 +5,15 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Whether the Edition is owned, borrowed or on the Wishlist. `borrowed` is
+ * accepted from the next release: until then, writing it answers 422.
+ */
 export type Ownership = typeof Ownership[keyof typeof Ownership];
 
 
 export const Ownership = {
   owned: 'owned',
+  borrowed: 'borrowed',
   wishlist: 'wishlist',
 } as const;

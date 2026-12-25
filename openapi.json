@@ -5628,7 +5628,7 @@
             }
           },
           "422": {
-            "description": "Unknown ownership",
+            "description": "Unknown ownership, or `borrowed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5883,7 +5883,7 @@
             }
           },
           "422": {
-            "description": "Rating outside 1 to 5, notes too long, or ownership null",
+            "description": "Rating outside 1 to 5, notes too long, or ownership null or `borrowed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14053,8 +14053,10 @@
       },
       "Ownership": {
         "type": "string",
+        "description": "Whether the Edition is owned, borrowed or on the Wishlist. `borrowed` is\naccepted from the next release: until then, writing it answers 422.",
         "enum": [
           "owned",
+          "borrowed",
           "wishlist"
         ]
       },
