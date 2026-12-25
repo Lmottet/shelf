@@ -129,9 +129,9 @@ pub(crate) async fn get(
     for h in items::holdings(&state.db, user.id, &libraries, &ids).await? {
         held.entry(h.edition_id).or_default().push(h);
     }
-    let mut of = |edition: Uuid| split(held.remove(&edition).unwrap_or_default(), user.id);
+    let mut held_of = |edition: Uuid| split(held.remove(&edition).unwrap_or_default(), user.id);
 
-    let (mine, owners) = of(id.get());
+    let (mine, owners) = held_of(id.get());
     let mut editions = if same_tome.is_empty() {
         HashMap::new()
     } else {
@@ -141,7 +141,7 @@ pub(crate) async fn get(
         .into_iter()
         .filter_map(|other| {
             let edition = editions.remove(&other)?;
-            let (mine, owners) = of(other);
+            let (mine, owners) = held_of(other);
             Some(SameTomeEdition {
                 edition,
                 mine,
