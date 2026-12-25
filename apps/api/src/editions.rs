@@ -655,22 +655,38 @@ pub(crate) async fn create_manual(
     Ok((StatusCode::CREATED, Json(stored(&state.db, id).await?)))
 }
 
+/// What [`visible`] says of an Edition the viewer may see.
+pub(crate) struct Visible {
+    /// The viewer's own manual Edition, which nobody else can hold.
+    pub(crate) is_manual: bool,
+}
+
 /// The usual 404 unless `viewer` may see this Edition: any shared one, or their
 /// own manual one.
-pub(crate) async fn require_visible(
+pub(crate) async fn visible(
     db: &sqlx::PgPool,
     viewer: UserId,
     id: EditionId,
-) -> Result<(), ApiError> {
-    sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
+) -> Result<Visible, ApiError> {
+    sqlx::query_as!(
+        Visible,
+        r#"SELECT created_by IS NOT NULL AS "is_manual!" FROM editions
+           WHERE id = $1 AND (created_by IS NULL OR created_by = $2)"#,
         id.get(),
         viewer.get()
     )
     .fetch_optional(db)
     .await?
-    .map(|_| ())
     .ok_or(ApiError::NotFound)
+}
+
+/// [`visible`] for a caller that only needs the check.
+pub(crate) async fn require_visible(
+    db: &sqlx::PgPool,
+    viewer: UserId,
+    id: EditionId,
+) -> Result<(), ApiError> {
+    visible(db, viewer, id).await.map(|_| ())
 }
 
 /// Get an Edition.

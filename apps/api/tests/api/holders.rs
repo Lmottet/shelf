@@ -1,0 +1,238 @@
+//! "Who owns this?": the caller's own item for an Edition, and the Users who
+//! own a copy.
+
+use crate::support::*;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use uuid::Uuid;
+
+async fn holders(u: &Users, bearer: Option<&str>, edition: Uuid) -> (u16, Value) {
+    let path = format!("/editions/{edition}/holders");
+    api(&u.app, "GET", &path, bearer, None).await
+}
+
+async fn answer(u: &Users, bearer: &str, edition: Uuid) -> Value {
+    let (status, body) = holders(u, Some(bearer), edition).await;
+    assert_eq!(status, 200, "{body}");
+    body
+}
+
+async fn add(u: &Users, bearer: &str, edition: Uuid, ownership: &str) -> String {
+    let body = json!({ "edition_id": edition, "ownership": ownership });
+    let (status, item) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(bearer),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{item}");
+    item["id"].as_str().unwrap().to_string()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn mine_is_your_item_whatever_its_ownership(pool: PgPool) {
+    let u = users(pool).await;
+    for (isbn, ownership) in [
+        ("9780140328721", "owned"),
+        ("9780306406157", "borrowed"),
+        ("9780131103627", "wishlist"),
+    ] {
+        let edition = shared_edition(&u.pool, isbn, "A Book").await;
+        let item = add(&u, &u.ann, edition, ownership).await;
+        assert_eq!(
+            answer(&u, &u.ann, edition).await,
+            json!({
+                "mine": { "item_id": item, "ownership": ownership, "lent": false },
+                "owners": [],
+                "same_tome": [],
+            })
+        );
+        // Bob's Library holds nothing of it, and Ann's is private.
+        assert_eq!(
+            answer(&u, &u.bob, edition).await,
+            json!({ "mine": null, "owners": [], "same_tome": [] })
+        );
+    }
+}
+
+async fn say(u: &Users, method: &str, path: &str, bearer: &str, body: Value) -> Value {
+    let (status, answer) = api(&u.app, method, path, Some(bearer), Some(body)).await;
+    assert!(status < 300, "{path} {status} {answer}");
+    answer
+}
+
+async fn my_id(u: &Users, bearer: &str) -> String {
+    let (_, me) = api(&u.app, "GET", "/me", Some(bearer), None).await;
+    me["id"].as_str().unwrap().to_string()
+}
+
+async fn library_id(u: &Users, bearer: &str) -> String {
+    let (_, library) = api(&u.app, "GET", "/me/library", Some(bearer), None).await;
+    library["id"].as_str().unwrap().to_string()
+}
+
+async fn show(u: &Users, bearer: &str, visibility: &str) {
+    let body = json!({ "visibility": visibility });
+    say(u, "PATCH", "/me/library", bearer, body).await;
+}
+
+async fn name(u: &Users, bearer: &str, display_name: &str) {
+    let body = json!({ "display_name": display_name });
+    say(u, "PATCH", "/me", bearer, body).await;
+}
+
+async fn lend(u: &Users, bearer: &str, item: &str, to: Value) -> String {
+    let path = format!("/me/library/items/{item}/loans");
+    let loan = say(u, "POST", &path, bearer, to).await;
+    loan["id"].as_str().unwrap().to_string()
+}
+
+async fn give_back(u: &Users, bearer: &str, loan: &str) {
+    let path = format!("/me/loans/{loan}/return");
+    say(u, "POST", &path, bearer, json!({})).await;
+}
+
+fn owner_items(answer: &Value) -> Vec<&str> {
+    let owners = answer["owners"].as_array().unwrap();
+    owners
+        .iter()
+        .map(|o| o["item_id"].as_str().unwrap())
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(pool: PgPool) {
+    let u = users(pool).await;
+    let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
+    name(&u, &u.ann, "Ann").await;
+    show(&u, &u.ann, "visible").await;
+    let item = add(&u, &u.ann, edition, "owned").await;
+    let path = format!("/me/library/items/{item}");
+    let private = json!({ "rating": 5, "notes": "for my eyes only" });
+    say(&u, "PATCH", &path, &u.ann, private).await;
+
+    // Bob's own Library is private, and he still sees Ann's copy.
+    assert_eq!(
+        answer(&u, &u.bob, edition).await,
+        json!({
+            "mine": null,
+            "owners": [{
+                "user": { "id": my_id(&u, &u.ann).await, "display_name": "Ann" },
+                "library_id": library_id(&u, &u.ann).await,
+                "item_id": item,
+                "lent": false,
+            }],
+            "same_tome": [],
+        })
+    );
+    // Your own visible copy is `mine` only.
+    let own = answer(&u, &u.ann, edition).await;
+    assert_eq!(own["mine"]["item_id"], item.as_str());
+    assert_eq!(own["owners"], json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn private_libraries_borrowed_copies_and_wishlists_are_never_owners(pool: PgPool) {
+    let u = users(pool).await;
+    let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
+    add(&u, &u.ann, edition, "owned").await;
+    assert_eq!(answer(&u, &u.bob, edition).await["owners"], json!([]));
+    // An Admin sees no more than anyone.
+    assert_eq!(answer(&u, &u.admin, edition).await["owners"], json!([]));
+
+    let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
+    for (who, ownership) in [(&u.bob, "borrowed"), (&cat, "wishlist")] {
+        show(&u, who, "visible").await;
+        add(&u, who, edition, ownership).await;
+    }
+    assert_eq!(answer(&u, &u.admin, edition).await["owners"], json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_copy_is_lent_while_its_loan_is_open(pool: PgPool) {
+    let u = users(pool).await;
+    let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
+    show(&u, &u.ann, "visible").await;
+    name(&u, &u.bob, "Bob").await;
+    let item = add(&u, &u.ann, edition, "owned").await;
+    let bob = my_id(&u, &u.bob).await;
+
+    for to in [json!({ "name": "Aunt Jo" }), json!({ "borrower_id": bob })] {
+        let loan = lend(&u, &u.ann, &item, to).await;
+        assert_eq!(answer(&u, &u.ann, edition).await["mine"]["lent"], true);
+        let seen = answer(&u, &u.admin, edition).await;
+        assert_eq!(owner_items(&seen), [item.as_str()]);
+        assert_eq!(seen["owners"][0]["lent"], true);
+        give_back(&u, &u.ann, &loan).await;
+        assert_eq!(answer(&u, &u.ann, edition).await["mine"]["lent"], false);
+        assert_eq!(
+            answer(&u, &u.admin, edition).await["owners"][0]["lent"],
+            false
+        );
+    }
+
+    // A Loan received on a borrowed copy does not make it lent.
+    let other = shared_edition(&u.pool, "9780306406157", "Another").await;
+    let borrowed = add(&u, &u.ann, other, "borrowed").await;
+    lend(&u, &u.ann, &borrowed, json!({ "name": "Aunt Jo" })).await;
+    assert_eq!(answer(&u, &u.ann, other).await["mine"]["lent"], false);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn owners_are_sorted_by_display_name_and_the_nameless_come_last(pool: PgPool) {
+    let u = users(pool).await;
+    let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
+    let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
+    let dan = bearer_for(&u.app, "sub-dan", "dan@example.com", "member").await;
+    // Added first, so neither age nor item order gives the expected answer.
+    let mut items = Vec::new();
+    for (who, display_name) in [
+        (&u.admin, None),
+        (&u.bob, Some("Zoe")),
+        (&u.ann, Some("bea")),
+        (&cat, Some("Abe")),
+    ] {
+        if let Some(display_name) = display_name {
+            name(&u, who, display_name).await;
+        }
+        show(&u, who, "visible").await;
+        items.push(add(&u, who, edition, "owned").await);
+    }
+
+    let seen = answer(&u, &dan, edition).await;
+    assert_eq!(
+        owner_items(&seen),
+        [&items[3], &items[2], &items[1], &items[0]]
+    );
+    assert_eq!(seen["owners"][3]["user"]["display_name"], Value::Null);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn holders_need_a_login_and_hide_other_users_manual_editions(pool: PgPool) {
+    let u = users(pool).await;
+    let body = json!({ "title": "Mine alone", "format": "ebook" });
+    let manual = say(&u, "POST", "/editions", &u.ann, body).await;
+    let manual: Uuid = manual["id"].as_str().unwrap().parse().unwrap();
+
+    assert_eq!(holders(&u, None, manual).await.0, 401);
+    assert_eq!(holders(&u, Some(&u.bob), manual).await.0, 404);
+    assert_eq!(holders(&u, Some(&u.admin), manual).await.0, 404);
+    assert_eq!(holders(&u, Some(&u.ann), Uuid::now_v7()).await.0, 404);
+
+    show(&u, &u.ann, "visible").await;
+    assert_eq!(
+        answer(&u, &u.ann, manual).await,
+        json!({ "mine": null, "owners": [], "same_tome": [] })
+    );
+    let item = add(&u, &u.ann, manual, "owned").await;
+    assert_eq!(
+        answer(&u, &u.ann, manual).await,
+        json!({
+            "mine": { "item_id": item, "ownership": "owned", "lent": false },
+            "owners": [],
+            "same_tome": [],
+        })
+    );
+}

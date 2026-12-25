@@ -23,6 +23,7 @@ import type {
   CreateManualEdition,
   Edition,
   EditionAuthors,
+  EditionHolders,
   GetLibraryStatsParams,
   GetOwnLibraryStatsParams,
   GetSeriesParams,
@@ -2509,6 +2510,78 @@ export const setEditionAuthors = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', editionAuthors, options?.headers)
+  }
+);}
+
+
+
+export type getEditionHoldersResponse200 = {
+  data: EditionHolders
+  status: 200
+}
+
+export type getEditionHoldersResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getEditionHoldersResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getEditionHoldersResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getEditionHoldersResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getEditionHoldersResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getEditionHoldersResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getEditionHoldersResponseSuccess = (getEditionHoldersResponse200) & {
+  headers: Headers;
+};
+export type getEditionHoldersResponseError = (getEditionHoldersResponse400 | getEditionHoldersResponse401 | getEditionHoldersResponse404 | getEditionHoldersResponse429 | getEditionHoldersResponse500 | getEditionHoldersResponse503) & {
+  headers: Headers;
+};
+
+export type getEditionHoldersResponse = (getEditionHoldersResponseSuccess | getEditionHoldersResponseError)
+
+export const getGetEditionHoldersUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}/holders`
+}
+
+/**
+ * Your own item for it, whatever its ownership, and the other Users who own a
+ * copy in a visible Library, each with whether that copy is lent out.
+ * Borrowed items, Wishlists and private Libraries never appear among the
+ * owners. Your own manual Edition answers your item only.
+ * @summary Who owns this Edition?
+ */
+export const getEditionHolders = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionHoldersResponse> => {
+
+  return kyFetch<getEditionHoldersResponse>(getGetEditionHoldersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
