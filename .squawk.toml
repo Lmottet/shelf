@@ -1,7 +1,7 @@
 # Migration lint (squawk). CI runs it on the migrations a change adds; the
 # rules that matter here are the deploy-safety ones (a required column added,
 # a column renamed, dropped or retyped), which stay on.
-pg_version = "18.0"
+pg_version = "19.0"
 # sqlx runs each migration inside a transaction.
 assume_in_transaction = true
 excluded_rules = [
