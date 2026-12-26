@@ -81,7 +81,7 @@ A passage a User copies from a book into one of their Library Items, with an opt
 _Avoid_: Citation, excerpt, highlight
 
 **Reading status**:
-Where a Library Item stands now, derived from its Readings (not started, reading, finished, abandoned).
+Where a Library Item stands now, derived from its current Reading (not started, reading, finished, abandoned). The current Reading is an open one if there is one, else the one with the newest date.
 
 **Reading goal**:
 A target a User sets for one calendar year, in books finished or in pages read. Optional, and set again each year.

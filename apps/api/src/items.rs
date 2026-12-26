@@ -8,7 +8,7 @@
 //! owner's shape and every write name the owner in their own WHERE clause.
 //!
 //! Both shapes show where the owner stands in a book being read: the current
-//! position of the latest Reading while it is open, never its history.
+//! position of the current Reading while it is open, never its history.
 //!
 //! [`holdings`] is a third, narrower read, for "who owns this?": which items
 //! there are of some Editions, and nothing of what their owners made of them. It
@@ -44,7 +44,7 @@ pub(crate) fn check_private_text(field: &str, text: Option<&str>) -> Result<(), 
     Ok(())
 }
 
-// Where a Library Item stands, derived from its latest Reading (see `readings`).
+// Where a Library Item stands, derived from its current Reading (see `readings`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
@@ -52,7 +52,7 @@ pub(crate) enum ReadingStatus {
     NotStarted,
     Reading,
     Finished,
-    /// The latest Reading was abandoned (did not finish).
+    /// The current Reading was abandoned (did not finish).
     Abandoned,
 }
 
@@ -76,14 +76,14 @@ pub(crate) struct LibraryItemView {
     id: Uuid,
     edition: Edition,
     ownership: Ownership,
-    /// Derived from the latest Reading.
+    /// Derived from the current Reading: an open one, else the newest.
     reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
     /// Whether a lent Loan is open on it.
     lent: bool,
     tags: Vec<Tag>,
-    /// Where the owner stands: the latest Progress entry of the latest Reading
+    /// Where the owner stands: the latest Progress entry of the current Reading
     /// while `reading_status` is `reading`, or null.
     progress: Option<Progress>,
 }
@@ -94,7 +94,7 @@ pub(crate) struct OwnLibraryItem {
     id: Uuid,
     edition: Edition,
     ownership: Ownership,
-    /// Derived from the latest Reading.
+    /// Derived from the current Reading: an open one, else the newest.
     reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
@@ -103,7 +103,7 @@ pub(crate) struct OwnLibraryItem {
     /// Whether a lent Loan is open on it.
     lent: bool,
     tags: Vec<Tag>,
-    /// The latest Progress entry of the latest Reading while `reading_status`
+    /// The latest Progress entry of the current Reading while `reading_status`
     /// is `reading`, or null.
     progress: Option<Progress>,
     #[serde(with = "time::serde::rfc3339")]
@@ -121,7 +121,7 @@ pub(crate) struct LibraryView {
 struct ItemIds {
     item: Uuid,
     edition: Uuid,
-    /// The latest Reading, while it is open.
+    /// The current Reading, while it is open.
     open_reading: Option<Uuid>,
 }
 
@@ -157,7 +157,7 @@ async fn assemble<R, T>(
 
 /// `query!(..)` for item rows: what every reader takes, then `$columns`, for the
 /// items `$filter` picks, oldest first unless `order_by` says otherwise.
-/// `open_reading` is the latest Reading while it is in progress. The one place
+/// `open_reading` is the current Reading while it is in progress. The one place
 /// an item's `lent` is selected.
 macro_rules! item_query {
     ($columns:tt, $filter:tt, order_by $order:tt $(, $arg:expr)* $(,)?) => {

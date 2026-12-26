@@ -4754,8 +4754,8 @@ export const getListReadingsUrl = (id: string,) => {
 }
 
 /**
- * Newest first, in the same order that decides the Reading status. Another
- * User's item is a 404.
+ * Open ones first, then newest first: the order that decides the Reading
+ * status, so the first is the current one. Another User's item is a 404.
  * @summary List the Readings of one of your Library Items.
  */
 export const listReadings = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<listReadingsResponse> => {

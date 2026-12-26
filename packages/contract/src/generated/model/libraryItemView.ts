@@ -26,7 +26,7 @@ export interface LibraryItemView {
      * @nullable
      */
   rating?: number | null;
-  /** Derived from the latest Reading. */
+  /** Derived from the current Reading: an open one, else the newest. */
   reading_status: ReadingStatus;
   tags: Tag[];
 }

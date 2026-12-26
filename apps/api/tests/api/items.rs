@@ -505,7 +505,7 @@ async fn library_in_every_state(u: &Users) {
     let first = start_reading(u, &reread, "2026-01-05", Some(200)).await;
     close_reading(u, &reread, &first, "finished").await;
     start_reading(u, &reread, "2026-03-01", None).await;
-    // Only the latest Reading counts, even with an older one left open.
+    // An open Reading is the current one, even beside a newer finished one.
     let older = paged_item(u, "Older open").await;
     start_reading(u, &older, "2026-01-05", Some(30)).await;
     let latest = start_reading(u, &older, "2026-01-10", None).await;
@@ -521,7 +521,7 @@ fn expected_progress() -> std::collections::BTreeMap<String, Value> {
         ("Not started", Value::Null),
         ("No entry", Value::Null),
         ("Re-read", Value::Null),
-        ("Older open", Value::Null),
+        ("Older open", page(30, "2026-01-05", 15)),
     ]
     .map(|(title, progress)| (title.to_string(), progress))
     .into()

@@ -397,6 +397,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # sqlx applies what a database lacks, in version order: a new migration sorting before a
+      # merged one would run first on a fresh database and last on production.
+      - name: New migrations sort last
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node infra/check-migration-order.mjs "$BASE"
       # A merged migration is checksummed by sqlx: changing or removing one
       # breaks every database that already ran it. Add a new one instead.
       - name: Merged migrations are unchanged
@@ -480,7 +487,10 @@ jobs:
       - name: Base commit's API tests
         run: |
           touch apps/api/src/db.rs
-          cargo nextest run -p shelf-api --locked -E 'not test(/^prod_copy::/)' || {
+          # The two items tests expect the Reading rule this release replaces on purpose.
+          cargo nextest run -p shelf-api --locked -E 'not test(/^prod_copy::/)
+            and not test(=items::a_visible_library_shows_the_current_position_and_a_private_one_nothing)
+            and not test(=items::your_items_being_read_show_where_you_stand)' || {
             echo "::error::The release now running fails against these migrations. Expand first, contract in a later release (AGENTS.md)." >&2
             exit 1
           }
