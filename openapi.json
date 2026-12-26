@@ -5291,6 +5291,271 @@
         ]
       }
     },
+    "/me/editions/{id}": {
+      "delete": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Delete your manual Edition.",
+        "description": "Only while no Library Item uses it, your Wishlist included: remove those\nfirst. Its Authors and Series memberships go with it.",
+        "operationId": "delete_manual_edition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Edition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Edition, or not your own manual Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A Library Item uses it (`edition_in_use`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Edit your manual Edition.",
+        "description": "Its Authors and Length have their own routes. Only for your own manual\nEditions.",
+        "operationId": "update_manual_edition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Edition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualEditionChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Edition as it now is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Edition, or not your own manual Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid title, year, language or ISBN, or a null title or format",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/me/library": {
       "get": {
         "tags": [
@@ -14716,6 +14981,58 @@
         ],
         "description": "The outcome of a lookup. Always a 200; check `status`."
       },
+      "ManualEditionChanges": {
+        "type": "object",
+        "description": "Your changes to your manual Edition. Absent fields stay; `null` clears the\noptional ones.",
+        "properties": {
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Format",
+                "description": "Cannot be cleared: an explicit null is a 422."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isbn13": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISBN-13 or ISBN-10 (hyphens allowed); stored as ISBN-13."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "3-letter language code, e.g. `eng`."
+          },
+          "publication_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 500 characters. Cannot be cleared: an explicit null is a 422."
+          }
+        },
+        "additionalProperties": false
+      },
       "Me": {
         "type": "object",
         "required": [
@@ -15682,6 +15999,7 @@
           "guild_joined",
           "bot_disconnected",
           "user_has_blog_posts",
+          "edition_in_use",
           "reading_closed",
           "progress_out_of_bounds",
           "entry_date_out_of_range",

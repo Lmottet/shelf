@@ -23,7 +23,7 @@ use uuid::Uuid;
 use crate::{
     auth::AuthUser,
     editions::{self, Edition},
-    error::{ApiError, Problem},
+    error::{ApiError, Problem, on_constraint},
     extract::{Json, Patch, Path},
     ids::{EditionId, LibraryId, LibraryItemId, TagId, UserId},
     libraries::{self, Library, Owner, ReadableLibrary},
@@ -464,7 +464,12 @@ pub(crate) async fn add(
         now,
     )
     .execute(&mut *tx)
-    .await?;
+    .await
+    // A manual Edition deleted since it was checked.
+    .map_err(on_constraint(
+        "library_items_edition_id_fkey",
+        ApiError::NotFound,
+    ))?;
     if inserted.rows_affected() == 0 {
         // Clients count any 409 here as a replayed add that is done: a second
         // 409 first needs a code of its own for this one.

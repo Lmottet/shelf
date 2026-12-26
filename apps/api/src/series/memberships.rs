@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    error::ApiError,
+    error::{ApiError, on_constraint},
     ids::{EditionId, SeriesId, UserId},
     text,
 };
@@ -110,7 +110,12 @@ pub(crate) async fn set(
         now,
     )
     .execute(tx)
-    .await?;
+    .await
+    // A manual Edition deleted since it was checked.
+    .map_err(on_constraint(
+        "edition_series_edition_id_fkey",
+        ApiError::NotFound,
+    ))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -213,8 +218,8 @@ pub(super) struct PlacedEdition {
     pub(super) in_my_library: bool,
 }
 
-/// The Series' shared Editions and the viewer's own manual ones, in reading
-/// order: by position (none last), publication year (unknown last), then title.
+/// Every Edition in the Series, whether or not the viewer may see it, in
+/// reading order: by position (none last), publication year (unknown last), then title.
 pub(super) async fn of_series(
     db: &PgPool,
     series: SeriesId,
@@ -230,7 +235,6 @@ pub(super) async fn of_series(
                           WHERE i.edition_id = e.id AND i.user_id = $2) AS "in_my_library!"
            FROM edition_series m JOIN editions e ON e.id = m.edition_id
            WHERE m.series_id = $1
-             AND (e.created_by IS NULL OR e.created_by = $2)
              AND ($3::text IS NULL OR e.language = $3)
            ORDER BY m.position_hundredths NULLS LAST, e.publication_year NULLS LAST,
                     match_key(e.title), e.title, e.id"#,

@@ -91,15 +91,13 @@ pub(crate) async fn get(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let ids = sqlx::query_scalar!(
-        "SELECT e.id FROM edition_authors l JOIN editions e ON e.id = l.edition_id
-         WHERE l.author_id = $1 AND (e.created_by IS NULL OR e.created_by = $2)
-         ORDER BY e.publication_year NULLS LAST, match_key(e.title), e.title, e.id",
+    let linked = sqlx::query_scalar!(
+        "SELECT edition_id FROM edition_authors WHERE author_id = $1",
         author.id,
-        user.id.get()
     )
     .fetch_all(&state.db)
     .await?;
+    let ids = editions::visible_in_order(&state.db, user.id, &linked).await?;
     let mut found = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
     Ok(Json(AuthorPage {
         id: author.id,

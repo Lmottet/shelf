@@ -53,6 +53,8 @@ pub enum ProblemCode {
     BotDisconnected,
     /// The User wrote Blog Posts, which keep their byline.
     UserHasBlogPosts,
+    /// A Library Item uses the manual Edition, which keeps it.
+    EditionInUse,
     /// A finished or abandoned Reading takes no new Progress entry.
     ReadingClosed,
     /// A position outside what the Edition and its unit allow.
@@ -160,6 +162,8 @@ pub enum ApiError {
     BotDisconnected,
     #[error("the User wrote Blog Posts")]
     UserHasBlogPosts,
+    #[error("a Library Item uses this Edition")]
+    EditionInUse,
     /// A 422 that clients tell apart from a field that does not fit. The
     /// detail may name a field and its bound, never what was sent.
     #[error("refused: {detail}")]
@@ -386,6 +390,10 @@ impl IntoResponse for ApiError {
             ApiError::UserHasBlogPosts => {
                 conflict(ProblemCode::UserHasBlogPosts, "This User wrote Blog Posts.")
             }
+            ApiError::EditionInUse => conflict(
+                ProblemCode::EditionInUse,
+                "A Library Item uses this Edition.",
+            ),
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
             }

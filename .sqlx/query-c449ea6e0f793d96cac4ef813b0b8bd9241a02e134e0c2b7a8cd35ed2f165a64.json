@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE editions SET\n             title = COALESCE($3, title),\n             format = COALESCE($4, format),\n             cover_url = CASE WHEN $5 THEN $6 ELSE cover_url END,\n             publication_year = CASE WHEN $7 THEN $8 ELSE publication_year END,\n             language = CASE WHEN $9 THEN $10 ELSE language END,\n             manual_isbn13 = CASE WHEN $11 THEN $12 ELSE manual_isbn13 END,\n             updated_at = $13\n         WHERE id = $1 AND created_by = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "Text",
+        "Bool",
+        "Int4",
+        "Bool",
+        "Text",
+        "Bool",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c449ea6e0f793d96cac4ef813b0b8bd9241a02e134e0c2b7a8cd35ed2f165a64"
+}

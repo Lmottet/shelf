@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT e.id AS edition,\n                  m.position_hundredths AS \"position: Position\",\n                  m.label,\n                  EXISTS (SELECT 1 FROM library_items i\n                          WHERE i.edition_id = e.id AND i.user_id = $2) AS \"in_my_library!\"\n           FROM edition_series m JOIN editions e ON e.id = m.edition_id\n           WHERE m.series_id = $1\n             AND (e.created_by IS NULL OR e.created_by = $2)\n             AND ($3::text IS NULL OR e.language = $3)\n           ORDER BY m.position_hundredths NULLS LAST, e.publication_year NULLS LAST,\n                    match_key(e.title), e.title, e.id",
+  "query": "SELECT e.id AS edition,\n                  m.position_hundredths AS \"position: Position\",\n                  m.label,\n                  EXISTS (SELECT 1 FROM library_items i\n                          WHERE i.edition_id = e.id AND i.user_id = $2) AS \"in_my_library!\"\n           FROM edition_series m JOIN editions e ON e.id = m.edition_id\n           WHERE m.series_id = $1\n             AND ($3::text IS NULL OR e.language = $3)\n           ORDER BY m.position_hundredths NULLS LAST, e.publication_year NULLS LAST,\n                    match_key(e.title), e.title, e.id",
   "describe": {
     "columns": [
       {
@@ -57,5 +57,5 @@
       null
     ]
   },
-  "hash": "4b11d99233f925d6456aef2811afdf1eef5ba873ab2b2aed903acce5117068fa"
+  "hash": "580ae2c9e86c334b4c963fde32358373868da547c44b2ecdce332f9e78711559"
 }

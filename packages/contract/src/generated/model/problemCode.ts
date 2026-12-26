@@ -30,6 +30,7 @@ export const ProblemCode = {
   guild_joined: 'guild_joined',
   bot_disconnected: 'bot_disconnected',
   user_has_blog_posts: 'user_has_blog_posts',
+  edition_in_use: 'edition_in_use',
   reading_closed: 'reading_closed',
   progress_out_of_bounds: 'progress_out_of_bounds',
   entry_date_out_of_range: 'entry_date_out_of_range',
