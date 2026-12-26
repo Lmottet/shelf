@@ -76,7 +76,7 @@ export function createI18n(): i18n {
       // Resources are bundled, so init finishes before this function returns.
       initAsync: false,
     });
-  // For a domain term inside a sentence, where French writes it in lower case:
+  // For a domain term inside a sentence, where it is written in lower case:
   // `$t(domain:library, lowercase)`.
   instance.services.formatter?.add('lowercase', (value: unknown, language?: string) => String(value).toLocaleLowerCase(language));
   return instance;

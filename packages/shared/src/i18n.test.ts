@@ -59,6 +59,14 @@ describe('translations', () => {
   });
 });
 
+describe('French typography', () => {
+  // DESIGN.md: a narrow no-break space (U+202F) before `: ; ! ?` and inside guillemets.
+  it.each(keyPaths(resources.fr))('is right in %s', (path) => {
+    const [namespace = '', ...rest] = path.split('.');
+    expect(translate('fr', `${namespace}:${rest.join('.')}`)).not.toMatch(/[ \u{A0}][:;!?»]|«[ \u{A0}]/u);
+  });
+});
+
 describe('label keys', () => {
   it.each(Object.values(ReadingStatus))('gives Reading status %s a label in both languages', (status) => {
     for (const language of languages) expect(translate(language, readingStatusLabelKey(status))).toEqual(expect.any(String));
@@ -73,8 +81,9 @@ describe('label keys', () => {
     for (const language of languages) expect(translate(language, formatLabelKey(format))).toEqual(expect.any(String));
   });
 
-  it('says what the French labels say', () => {
-    expect(translate('fr', readingStatusLabelKey('abandoned'))).toBe('Abandonné');
+  it('says what the labels say', () => {
+    expect(translate('fr', readingStatusLabelKey('abandoned'))).toBe('Arrêté');
+    expect(translate('en', readingStatusLabelKey('abandoned'))).toBe('Stopped');
     expect(translate('en', formatLabelKey('ebook'))).toBe('Ebook');
   });
 });

@@ -256,7 +256,7 @@ The web specimen at `/specimen` (development builds only) shows every token and 
 - **Do** use `variant='highlight'` for at most one action per view.
 - **Do** show a `Cover` placeholder as the normal state, and seed it with the Edition's id or ISBN.
 - **Do** use lucide icons (web) at the button's 16px, stroke as drawn.
-- **Do** write French copy with its typography: a narrow no-break space before `: ; ! ?` and guillemets « ».
+- **Do** write French copy with its typography: a narrow no-break space before `: ; ! ?` and inside guillemets « ». In code, use `NNBSP` from `@shelf/shared` (`\u{202f}` in Rust), so it shows; tests check the copy.
 
 ### Don't:
 

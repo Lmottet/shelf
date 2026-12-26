@@ -1,4 +1,4 @@
-import type { TranslationsOf } from '@shelf/shared';
+import { NNBSP, type TranslationsOf } from '@shelf/shared';
 
 /** The Discord section of the Admin area (namespace `discord`). */
 export const fr = {
@@ -6,7 +6,7 @@ export const fr = {
   nav: 'Sections Discord',
   guilds: '$t(domain:guild)s',
   loading: 'Chargement…',
-  empty: 'Le bot n’est encore dans aucune $t(domain:guild).',
+  empty: 'Le bot n’est encore dans aucune $t(domain:guild, lowercase).',
   left: 'Quittée',
   commandsEnabled: 'Commandes slash amusantes',
   reactionsEnabled: 'Réactions',
@@ -17,11 +17,11 @@ export const fr = {
   savedChannel: 'Salon enregistré',
   unavailableChannel: 'Salon indisponible',
   unavailableChannelHint: 'Le salon enregistré n’existe plus, ou le bot ne peut pas y publier.',
-  channelsError: 'Impossible de lire les salons sur Discord.',
+  channelsError: 'On n’arrive pas à lire les salons sur Discord.',
   delete: 'Supprimer',
-  deleteTitle: 'Supprimer {{name}} ?',
-  deleteWarning: 'Ses réglages seront perdus pour de bon.',
-  deleteConfirm: 'Supprimer définitivement',
+  deleteTitle: `Supprimer {{name}}${NNBSP}?`,
+  deleteWarning: 'Tu perdras ses réglages pour de bon.',
+  deleteConfirm: 'Supprimer pour de bon',
   cancel: 'Annuler',
 } as const;
 
@@ -30,12 +30,12 @@ export const en = {
   nav: 'Discord sections',
   guilds: '$t(domain:guild)s',
   loading: 'Loading…',
-  empty: 'The bot is not in any $t(domain:guild) yet.',
+  empty: 'The bot is not in any $t(domain:guild, lowercase) yet.',
   left: 'Left',
   commandsEnabled: 'Fun slash commands',
   reactionsEnabled: 'Reactions',
   birthdaysEnabled: 'Birthdays',
-  songsEnabled: 'Random Songs',
+  songsEnabled: 'Random songs',
   channel: 'Channel for timed posts',
   noChannel: 'No channel',
   savedChannel: 'Saved channel',

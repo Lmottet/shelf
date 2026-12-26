@@ -6,4 +6,4 @@ export * from './i18n';
 export * from './isbn';
 export * from './me';
 export * from './queries';
-export type { TranslationsOf } from './locales/fr';
+export { NNBSP, type TranslationsOf } from './locales/fr';

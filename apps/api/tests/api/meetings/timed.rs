@@ -77,7 +77,7 @@ async fn those_yet_to_answer_are_asked_and_those_going_reminded(pool: PgPool) {
         sent[2],
         json!({
             "to": phone("bob"),
-            "title": "Are you going to the Meeting?",
+            "title": "Are you going to the meeting?",
             "body": "Thursday 14 March at 19:00",
             "channelId": "answer-requests",
             "priority": "normal",

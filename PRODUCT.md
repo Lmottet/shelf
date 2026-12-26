@@ -50,9 +50,9 @@ There are no real testimonials, user counts, press or blog content yet. Do not i
 
 ## UX Principles
 
-They apply to both apps and to push notifications. Page files (`docs/pages/`) cite them by number. The Discord bot keeps its own voice.
+They apply to both apps, to push notifications and to the Discord bot, which speaks in the same voice: its replies, command descriptions and Meeting posts follow principles 1 and 2 and "Words on screen". Only the texts Admins write for it (Songs, Triggers, Birthdays, replies) keep their own tone. Page files (`docs/pages/`) cite the principles by number.
 
-1. **Everyday words.** Copy says "book", not Library Item. `GLOSSARY.md` rules code and docs; "Words on screen" rules copy. French says "tu" once signed in, and stays neutral on sign-in and the public blog.
+1. **Everyday words.** Copy says "book", not Library Item. `GLOSSARY.md` rules code and docs; "Words on screen" rules copy. French is casual, the way you would say it aloud to a friend (« Ça n’a pas marché », not « L’opération a échoué »), without slang. It says "tu", except on sign-in and the public blog, which address nobody directly.
 2. **Warm in few places.** First visit, empty states, a finished book and a Badge get one warm line each. Everything else is plain: no jokes, mascot voice or exclamation marks.
 3. **Celebrate quietly.** Only a finished book, a Badge or a reached Reading goal, and only if it happened today or yesterday. One line in place, shown once, nothing to dismiss. Stopping a book is neutral.
 4. **Empty invites, missing is normal.** Your own empty section says what goes there and offers one action. On someone else's Library, empty sections are hidden. Missing covers and metadata are never flagged; ask only when the answer helps right then, such as the page count when a Reading starts.

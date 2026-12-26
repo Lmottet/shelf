@@ -1,4 +1,5 @@
-//! What a push says, in French and in English, with `GLOSSARY.md`'s terms.
+//! What a push says, in French and in English, following "Words on
+//! screen" in `PRODUCT.md`.
 //! Times are Europe/Paris, the club's, whatever the phone's zone.
 
 use std::borrow::Cow;
@@ -38,12 +39,12 @@ const FR: Words = Words {
     announced: "Nouvelle rencontre du club",
     changed: "Rencontre modifiée",
     cancelled: "Rencontre annulée",
-    answer_request: "Serez-vous à la rencontre ?",
+    answer_request: "Tu viens à la rencontre\u{202f}?",
     reminder: "Rappel de rencontre",
-    new_start: "Nouvelle date : ",
-    new_place: "Nouveau lieu : ",
+    new_start: "Nouvelle date\u{202f}: ",
+    new_place: "Nouveau lieu\u{202f}: ",
     place_removed: "Lieu retiré",
-    new_link: "Nouveau lien : ",
+    new_link: "Nouveau lien\u{202f}: ",
     link_removed: "Lien retiré",
     link_changed: "Lien modifié",
     weekdays: [
@@ -68,10 +69,10 @@ const FR: Words = Words {
 };
 
 const EN: Words = Words {
-    announced: "New book club Meeting",
+    announced: "New book club meeting",
     changed: "Meeting changed",
     cancelled: "Meeting cancelled",
-    answer_request: "Are you going to the Meeting?",
+    answer_request: "Are you going to the meeting?",
     reminder: "Meeting reminder",
     new_start: "New date: ",
     new_place: "New place: ",
@@ -286,6 +287,25 @@ mod tests {
             ];
             for text in texts.iter().chain(&words.weekdays).chain(&words.months) {
                 assert_ne!(text.trim(), "");
+            }
+        }
+    }
+
+    /// `DESIGN.md`: a narrow no-break space before `: ; ! ?`.
+    #[test]
+    fn french_puts_a_narrow_no_break_space_before_double_punctuation() {
+        for text in [
+            FR.announced,
+            FR.changed,
+            FR.cancelled,
+            FR.answer_request,
+            FR.reminder,
+            FR.new_start,
+            FR.new_place,
+            FR.new_link,
+        ] {
+            for mark in [" :", " ;", " !", " ?"] {
+                assert!(!text.contains(mark), "{text}");
             }
         }
     }

@@ -31,7 +31,7 @@ describe('the Admin area', () => {
     renderApp('/', { languages: ['en'] });
 
     const header = await screen.findByRole('banner');
-    await within(header).findByRole('button', { name: 'User menu: Ada' });
+    await within(header).findByRole('button', { name: 'Menu: Ada' });
     expect(within(header).queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
   });
 

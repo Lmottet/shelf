@@ -86,7 +86,7 @@ describe('the Discord section of the Admin area', () => {
     server.use(admin(), guildsHandler([]));
     renderApp('/admin/discord');
 
-    expect(await screen.findByText('Le bot n’est encore dans aucune Guilde.')).toBeInTheDocument();
+    expect(await screen.findByText('Le bot n’est encore dans aucune guilde.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Guildes' })).toBeInTheDocument();
   });
 
@@ -119,7 +119,7 @@ describe('the settings on a Guild card', () => {
       ['Fun slash commands', true],
       ['Reactions', false],
       ['Birthdays', false],
-      ['Random Songs', false],
+      ['Random songs', false],
     ] as const) {
       const toggle = guild.getByRole('switch', { name: label });
       expect(toggle).toHaveAttribute('aria-checked', String(was));
@@ -248,7 +248,7 @@ describe('deleting a Guild the bot has left', () => {
     await user.click(guild.getByRole('button', { name: 'Delete' }));
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete for good' }));
 
-    expect(await screen.findByText('The bot is not in any Guild yet.')).toBeInTheDocument();
+    expect(await screen.findByText('The bot is not in any guild yet.')).toBeInTheDocument();
     expect(deletions).toBe(1);
   });
 
@@ -266,7 +266,7 @@ describe('deleting a Guild the bot has left', () => {
     await user.click(guild.getByRole('button', { name: 'Delete' }));
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete for good' }));
 
-    expect(await guild.findByRole('alert')).toHaveTextContent('The bot is still in this Guild.');
+    expect(await guild.findByRole('alert')).toHaveTextContent('The bot is still in this guild.');
     expect(await guild.findByRole('switch', { name: 'Reactions' })).toBeInTheDocument();
   });
 });
