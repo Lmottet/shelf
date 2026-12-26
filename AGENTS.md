@@ -102,7 +102,7 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 - Commands: `pnpm --filter @shelf/mobile <script>` with `start`, `android`, `typecheck`, `lint`, `test`, `run doctor` (`run`: bare `doctor` is pnpm's own).
 - Call the API only through `@shelf/contract`'s generated functions wrapped in `unwrap` from `@/api`; errors are `@shelf/shared`'s `ApiError`. Shared logic (query keys, validation, error messages) comes from `@shelf/shared`; no app copies. A key only this app uses (e.g. `healthz`) may stay local until the web app needs it too.
 - No silent re-authentication: any 401 on an authenticated call ends the Session (token, query cache and cached Me cleared, sign-in with "session ended"), and nothing signs the User back in without the picker, so a revoked Session stays revoked. Only the sign-in exchange and logout use the connection's `unwrapQuiet`, because their 401 means something else.
-- Every string goes in both `fr` and `en` with identical keys: French is the reference (`en` `satisfies TranslationsOf<typeof fr>`, and a test checks); use `GLOSSARY.md` terms in copy. Shared `domain`/`errors` namespaces come from `@shelf/shared`. English is the fallback on mobile, French on the web, on purpose.
+- Every string goes in both `fr` and `en` with identical keys: French is the reference (`en` `satisfies TranslationsOf<typeof fr>`, and a test checks); copy follows `PRODUCT.md` ("UX Principles", "Words on screen"), not `GLOSSARY.md`. Shared `domain`/`errors` namespaces come from `@shelf/shared`. English is the fallback on mobile, French on the web, on purpose.
 - TypeScript is pinned to 6.0.x, the version Expo supports; do not align it with the contract's TS 7. Expo SDK packages are pinned to the versions `expo install --check` expects.
 - `android/` and `ios/` are generated (`expo prebuild`) and gitignored; native config lives in `app.config.ts`.
 
@@ -140,6 +140,6 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 - `tokens.css` holds plain CSS variables only. The Tailwind `@theme inline` mapping lives in `apps/web/src/index.css`. Dark mode is the `.dark` class, following `prefers-color-scheme`.
 - Every string is translated in `fr` and `en`, in the feature's own `strings.ts` (identical keys; `en` `satisfies TranslationsOf<typeof fr>`). Domain terms and API error messages come from the shared `domain`/`errors` namespaces. French is the fallback.
 - shadcn components are added with `pnpm dlx shadcn@latest add <name>` from `apps/web` (never `init`: it would overwrite the tokens) and then owned and edited in place.
-- Copy uses GLOSSARY terms (User, Library, Library Item, Reading status...).
+- Copy follows `PRODUCT.md` ("UX Principles", "Words on screen"); GLOSSARY terms are for code and docs.
 - Tests drive the app's HTTP boundary: `renderApp(path, { languages })` (`src/test/render-app.tsx`) renders the real router, query client and i18n; MSW plays the API with contract-typed builders (`src/test/api.ts`: `apiUrl`, `aMe`, `aProblem`, `meHandler`). Unhandled requests fail. Assert what a User sees and `router.state.location`; no snapshots, no mocking of app modules.
 - Filenames: `.tsx` components PascalCase, other `.ts` kebab-case; `routes/` follows TanStack, `components/ui/` keeps shadcn's names.
