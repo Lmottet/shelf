@@ -391,6 +391,7 @@ pub(crate) async fn merge(
     memberships::move_all(&mut tx, id, into, now).await?;
     blog::references::repoint(&mut tx, id.get(), into.get()).await?;
     meetings::references::repoint(&mut tx, id.get(), into.get()).await?;
+    seed::remember_keys(&mut tx, id, into).await?;
     // Deleted before its key is copied: a key belongs to one Series at a time.
     let key = sqlx::query_scalar!(
         "DELETE FROM series WHERE id = $1 RETURNING ol_series_key",

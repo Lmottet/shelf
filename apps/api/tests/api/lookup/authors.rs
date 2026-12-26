@@ -322,3 +322,153 @@ async fn a_confirmed_google_candidate_joins_its_authors_by_name(pool: PgPool) {
         [owned(known, "ROALD DÁHL", Some("OL34184A"), None)]
     );
 }
+
+// ---- After a merge -----------------------------------------------------------
+
+/// Merges `from` into `into`, as the Admin.
+async fn merge(u: &Users, from: Uuid, into: Uuid) {
+    let path = format!("/authors/{from}/merge");
+    let body = json!({ "into": into });
+    let (status, body) = api(&u.app, "POST", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{body}");
+}
+
+/// Like [`scan_maas`], with an Open Library record that names no Wikidata id.
+async fn scan_maas_without_wikidata(u: &Users) -> Value {
+    Mock::given(method("GET"))
+        .and(path(format!("/openlibrary/authors/{MAAS_OL}.json")))
+        .respond_with(json_response(
+            &json!({ "name": "Sarah J. Maas" }).to_string(),
+        ))
+        .with_priority(1)
+        .mount(&u.app.mock)
+        .await;
+    scan_maas(u).await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_open_library_id_dropped_by_a_merge_finds_the_survivor(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = author(&pool, "Sarah J. Maas", Some("OL1A"), None, 2).await;
+    let gone = author(&pool, "Sarah J. Maas", Some(MAAS_OL), None, 1).await;
+    merge(&u, gone, kept).await;
+
+    let authors = scan_maas_without_wikidata(&u).await;
+
+    assert_eq!(authors, json!([{ "id": kept, "name": "Sarah J. Maas" }]));
+    assert_eq!(
+        rows(&pool).await,
+        [owned(kept, "Sarah J. Maas", Some("OL1A"), None)]
+    );
+}
+
+/// The Open Library record is a third one, which no Author had.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_wikidata_id_dropped_by_a_merge_finds_the_survivor(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = author(&pool, "Sarah J. Maas", Some("OL1A"), Some("Q1"), 2).await;
+    let gone = author(&pool, "S. Maas", Some("OL2A"), Some(MAAS_WIKIDATA), 1).await;
+    merge(&u, gone, kept).await;
+
+    let authors = scan_maas(&u).await;
+
+    assert_eq!(authors, json!([{ "id": kept, "name": "Sarah J. Maas" }]));
+    assert_eq!(
+        rows(&pool).await,
+        [owned(kept, "Sarah J. Maas", Some("OL1A"), Some("Q1"))]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_dropped_open_library_id_wins_over_anothers_wikidata_id(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = author(&pool, "Kept", Some("OL1A"), None, 3).await;
+    let gone = author(&pool, "Gone", Some(MAAS_OL), None, 2).await;
+    author(&pool, "S. Maas", None, Some(MAAS_WIKIDATA), 1).await;
+    merge(&u, gone, kept).await;
+
+    let authors = scan_maas(&u).await;
+
+    assert_eq!(authors, json!([{ "id": kept, "name": "Kept" }]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_dropped_id_follows_the_survivors_own_merge(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let first = author(&pool, "First", Some(MAAS_OL), None, 3).await;
+    let second = author(&pool, "Second", Some("OL2A"), None, 2).await;
+    let last = author(&pool, "Last", Some("OL3A"), None, 1).await;
+    merge(&u, first, second).await;
+    merge(&u, second, last).await;
+
+    let authors = scan_maas_without_wikidata(&u).await;
+
+    assert_eq!(authors, json!([{ "id": last, "name": "Last" }]));
+}
+
+/// The release before this one knows no dropped ids: while a deploy overlaps,
+/// it can give one to a new Author.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_author_who_has_the_id_wins_over_the_one_it_was_dropped_for(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = author(&pool, "Kept", Some("OL1A"), Some("Q1"), 3).await;
+    let gone = author(&pool, "Gone", Some(MAAS_OL), Some(MAAS_WIKIDATA), 2).await;
+    merge(&u, gone, kept).await;
+    let back = author(&pool, "Back", Some(MAAS_OL), Some(MAAS_WIKIDATA), 1).await;
+
+    let authors = scan_maas(&u).await;
+
+    assert_eq!(authors, json!([{ "id": back, "name": "Back" }]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_duplicate_that_came_back_merges_again(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = author(&pool, "Kept", Some("OL1A"), Some("Q1"), 4).await;
+    let gone = author(&pool, "Gone", Some(MAAS_OL), Some(MAAS_WIKIDATA), 3).await;
+    merge(&u, gone, kept).await;
+    let back = author(&pool, "Back", Some(MAAS_OL), Some(MAAS_WIKIDATA), 2).await;
+    merge(&u, back, kept).await;
+
+    let authors = scan_maas(&u).await;
+
+    assert_eq!(authors, json!([{ "id": kept, "name": "Kept" }]));
+}
+
+/// Merged elsewhere, the id goes with the Author who had it, and leaves the
+/// one it was dropped for.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_duplicate_that_came_back_takes_its_id_where_it_is_merged(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = author(&pool, "Kept", Some("OL1A"), None, 4).await;
+    let gone = author(&pool, "Gone", Some(MAAS_OL), None, 3).await;
+    merge(&u, gone, kept).await;
+    let back = author(&pool, "Back", Some(MAAS_OL), None, 2).await;
+    let other = author(&pool, "Other", Some("OL2A"), None, 1).await;
+    merge(&u, back, other).await;
+
+    let authors = scan_maas_without_wikidata(&u).await;
+
+    assert_eq!(authors, json!([{ "id": other, "name": "Other" }]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_deleted_survivors_dropped_ids_are_forgotten(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = author(&pool, "Kept", Some("OL1A"), Some("Q1"), 2).await;
+    let gone = author(&pool, "Gone", Some(MAAS_OL), Some(MAAS_WIKIDATA), 1).await;
+    merge(&u, gone, kept).await;
+    let path = format!("/authors/{kept}");
+    let (status, _) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 204);
+
+    let authors = scan_maas(&u).await;
+
+    assert_eq!(
+        author_names(&json!({ "authors": authors })),
+        json!(["Sarah J. Maas"])
+    );
+    let id = authors[0]["id"].as_str().unwrap().parse().unwrap();
+    let new = owned(id, "Sarah J. Maas", Some(MAAS_OL), Some(MAAS_WIKIDATA));
+    assert_eq!(rows(&pool).await, [new]);
+}

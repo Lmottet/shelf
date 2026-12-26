@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO author_former_ids (external_id, author_id)\n         SELECT ids.gone, survivor.id\n         FROM authors merged CROSS JOIN authors survivor\n         CROSS JOIN LATERAL (VALUES (merged.ol_author_id, survivor.ol_author_id),\n                                    (merged.wikidata_id, survivor.wikidata_id)) AS ids (gone, kept)\n         WHERE merged.id = $1 AND survivor.id = $2\n           AND ids.gone IS NOT NULL AND ids.kept IS NOT NULL\n         ON CONFLICT (external_id) DO UPDATE SET author_id = EXCLUDED.author_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e04093f3f071bd8bdff4d6681f4b1842332b0c0486ca23d4c6b4767ae8b934b4"
+}

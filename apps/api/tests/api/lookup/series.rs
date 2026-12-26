@@ -482,3 +482,149 @@ async fn timing_a_seed_follows_its_key_to_the_series_merged_into(pool: PgPool) {
         "{edition}"
     );
 }
+
+// ---- After a merge -----------------------------------------------------------
+
+/// Merges `from` into `into`, as the Admin.
+async fn merge(u: &Users, from: Uuid, into: Uuid) {
+    let path = format!("/series/{from}/merge");
+    let body = json!({ "into": into });
+    let (status, body) = api(&u.app, "POST", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{body}");
+}
+
+/// Scans the French ACOSF and returns the names of the Series it is in.
+async fn series_of_flames(u: &Users) -> Vec<Value> {
+    mount_flames(&u.app).await;
+    let edition = scan(u, &u.ann, FLAMES).await;
+    let memberships = edition["series"].as_array().unwrap();
+    memberships.iter().map(|m| m["name"].clone()).collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_key_dropped_by_a_merge_finds_the_survivor_without_asking_for_a_name(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = known_series(&pool, "Kept", "OL1L").await;
+    let gone = known_series(&pool, "Gone", "OL327003L").await;
+    merge(&u, gone, kept).await;
+    mount_acotar_series(&u.app, json_response(ACOTAR_SERIES)).await;
+
+    assert_eq!(series_of_flames(&u).await, ["Kept"]);
+
+    assert_eq!(requests_to(&u.app, "/openlibrary/series").await, 0);
+    assert_eq!(
+        series_rows(&pool).await,
+        [("Kept".to_string(), Some("OL1L".to_string()))]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_dropped_key_follows_the_survivors_own_merge(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let first = known_series(&pool, "First", "OL327003L").await;
+    let second = known_series(&pool, "Second", "OL2L").await;
+    let last = known_series(&pool, "Last", "OL3L").await;
+    merge(&u, first, second).await;
+    merge(&u, second, last).await;
+
+    assert_eq!(series_of_flames(&u).await, ["Last"]);
+}
+
+/// The release before this one knows no dropped keys: while a deploy overlaps,
+/// it can give one to a new Series.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_series_that_has_the_key_wins_over_the_one_it_was_dropped_for(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = known_series(&pool, "Kept", "OL1L").await;
+    let gone = known_series(&pool, "Gone", "OL327003L").await;
+    merge(&u, gone, kept).await;
+    known_series(&pool, "Back", "OL327003L").await;
+
+    assert_eq!(series_of_flames(&u).await, ["Back"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_duplicate_series_that_came_back_merges_again(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = known_series(&pool, "Kept", "OL1L").await;
+    let gone = known_series(&pool, "Gone", "OL327003L").await;
+    merge(&u, gone, kept).await;
+    let back = known_series(&pool, "Back", "OL327003L").await;
+    merge(&u, back, kept).await;
+
+    assert_eq!(series_of_flames(&u).await, ["Kept"]);
+}
+
+/// Merged elsewhere, the key goes with the Series that had it, and leaves the
+/// one it was dropped for.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_duplicate_series_that_came_back_takes_its_key_where_it_is_merged(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = known_series(&pool, "Kept", "OL1L").await;
+    let gone = known_series(&pool, "Gone", "OL327003L").await;
+    merge(&u, gone, kept).await;
+    let back = known_series(&pool, "Back", "OL327003L").await;
+    let other = known_series(&pool, "Other", "OL2L").await;
+    merge(&u, back, other).await;
+
+    assert_eq!(series_of_flames(&u).await, ["Other"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_deleted_survivors_dropped_keys_are_forgotten(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = known_series(&pool, "Kept", "OL1L").await;
+    let gone = known_series(&pool, "Gone", "OL327003L").await;
+    merge(&u, gone, kept).await;
+    let path = format!("/series/{kept}");
+    let (status, _) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 204);
+    mount_acotar_series(&u.app, json_response(ACOTAR_SERIES)).await;
+
+    assert_eq!(series_of_flames(&u).await, ["A Court of Thorns and Roses"]);
+}
+
+/// As in a merge, the place in the survivor wins, in whatever order the Work
+/// lists the two.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_work_in_both_merged_series_takes_its_place_in_the_survivor(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = known_series(&pool, "Kept", "OL1L").await;
+    let gone = known_series(&pool, "Gone", "OL2L").await;
+    merge(&u, gone, kept).await;
+    mount_work_in(&u.app, &[("OL1L", "1"), ("OL2L", "2")]).await;
+    mount_flames(&u.app).await;
+
+    let edition = scan(&u, &u.ann, FLAMES).await;
+
+    assert_eq!(
+        edition["series"],
+        json!([{ "series_id": kept, "name": "Kept", "position": 1.0, "label": null }])
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn timing_a_seed_follows_a_key_the_merge_it_waited_for_drops(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let kept = known_series(&pool, "Kept", "OL1L").await;
+    let gone = known_series(&pool, "Gone", "OL327003L").await;
+    mount_flames(&u.app).await;
+
+    let mut merge = pool.begin().await.unwrap();
+    for_update(&mut merge, kept).await;
+    for_update(&mut merge, gone).await;
+    let merging = async {
+        until_blocked(&pool, "the scan").await;
+        for sql in [
+            "DELETE FROM series WHERE ol_series_key = 'OL327003L'",
+            "INSERT INTO series_former_keys (ol_series_key, series_id)
+             SELECT 'OL327003L', id FROM series",
+        ] {
+            sqlx::query(sql).execute(&mut *merge).await.unwrap();
+        }
+        merge.commit().await.unwrap();
+    };
+    let (edition, ()) = tokio::join!(scan(&u, &u.ann, FLAMES), merging);
+
+    assert_eq!(edition["series"][0]["series_id"], json!(kept), "{edition}");
+}

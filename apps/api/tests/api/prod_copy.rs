@@ -44,9 +44,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("authors", "match_key", "the name, folded"),
     ("authors", "ol_author_id", "public catalogue id"),
     ("authors", "wikidata_id", "public catalogue id"),
+    ("author_former_ids", "external_id", "public catalogue id"),
     ("series", "name", "catalogue data, shown to everyone"),
     ("series", "match_key", "the name, folded"),
     ("series", "ol_series_key", "public catalogue id"),
+    ("series_former_keys", "ol_series_key", "public catalogue id"),
     (
         "edition_series",
         "label",

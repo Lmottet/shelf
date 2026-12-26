@@ -1,8 +1,9 @@
 //! The memberships Open Library suggests for an Edition a scan creates, matched
-//! to Series by `ol_series_key`. Like [`super::memberships`], it knows nothing
-//! of [`crate::editions`], which builds on it.
+//! to Series by `ol_series_key`, or by one a merge dropped. Like
+//! [`super::memberships`], it knows nothing of [`crate::editions`], which
+//! builds on it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use sqlx::{Connection, PgConnection, PgPool};
 use time::OffsetDateTime;
@@ -55,11 +56,12 @@ fn plain_number(text: &str) -> Option<Position> {
     Position::new(text.parse().ok()?)
 }
 
-/// Those of these Open Library series ids that no Series has.
+/// Those of these Open Library series ids that lead to no Series.
 pub(crate) async fn unknown_keys(db: &PgPool, keys: &[String]) -> Result<Vec<String>, ApiError> {
     let unknown = sqlx::query_scalar!(
         r#"SELECT key AS "key!" FROM unnest($1::text[]) AS asked (key)
-         WHERE NOT EXISTS (SELECT 1 FROM series WHERE ol_series_key = key)"#,
+         WHERE NOT EXISTS (SELECT 1 FROM series WHERE ol_series_key = key)
+           AND NOT EXISTS (SELECT 1 FROM series_former_keys WHERE ol_series_key = key)"#,
         keys,
     )
     .fetch_all(db)
@@ -84,9 +86,14 @@ pub(crate) async fn apply(
     }
     let keys: Vec<String> = seeds.iter().map(|s| s.ol_key.clone()).collect();
     let known = lock_by_key(tx, &keys).await?;
+    // Two keys lead to one Series after a merge: as in the merge, the place
+    // under the key it has wins.
+    let mut seeds: Vec<&SeriesSeed> = seeds.iter().collect();
+    seeds.sort_by_key(|s| known.get(&s.ol_key).is_some_and(|k| k.by_former_key));
+    let mut placed = HashSet::new();
     for seed in seeds {
-        let series = if let Some(id) = known.get(&seed.ol_key) {
-            *id
+        let series = if let Some(found) = known.get(&seed.ol_key) {
+            found.id
         } else if let Some(name) = &seed.name {
             let id = SeriesId::new();
             sqlx::query!(
@@ -103,40 +110,107 @@ pub(crate) async fn apply(
         } else {
             continue;
         };
-        memberships::set(tx, edition, series, &seed.place, added_by, now).await?;
+        if placed.insert(series) {
+            memberships::set(tx, edition, series, &seed.place, added_by, now).await?;
+        }
     }
     Ok(())
 }
 
-/// The Series under these keys, locked until commit so none can be merged or
-/// deleted before its membership is in. All at once, in id order as
-/// [`super::merge`] does: the two cannot deadlock.
+/// Keep the key that `into` will not have once `from` is merged into it, and
+/// those `from` was itself still found by. Call it with both Series locked,
+/// before `from` is deleted, which would forget the latter.
+pub(super) async fn remember_keys(
+    tx: &mut PgConnection,
+    from: SeriesId,
+    into: SeriesId,
+) -> Result<(), ApiError> {
+    let (from, into) = (from.get(), into.get());
+    sqlx::query!(
+        "UPDATE series_former_keys SET series_id = $2 WHERE series_id = $1",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    // Already kept for some Series, if the previous release gave it to `from`
+    // during a deploy: it goes where `from` goes.
+    sqlx::query!(
+        "INSERT INTO series_former_keys (ol_series_key, series_id)
+         SELECT merged.ol_series_key, survivor.id
+         FROM series merged CROSS JOIN series survivor
+         WHERE merged.id = $1 AND survivor.id = $2
+           AND merged.ol_series_key IS NOT NULL AND survivor.ol_series_key IS NOT NULL
+         ON CONFLICT (ol_series_key) DO UPDATE SET series_id = EXCLUDED.series_id",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    // A key the survivor has, or is about to get, is no former one.
+    sqlx::query!(
+        "DELETE FROM series_former_keys f
+         USING series merged, series survivor
+         WHERE merged.id = $1 AND survivor.id = $2
+           AND f.ol_series_key = COALESCE(survivor.ol_series_key, merged.ol_series_key)",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
+}
+
+/// The Series an Open Library key leads to.
+struct Found {
+    id: SeriesId,
+    /// The key was another Series', merged into this one.
+    by_former_key: bool,
+}
+
+/// The Series these keys lead to (the one that has the key, else the one a
+/// merge dropped it for), locked until commit so none can be merged or deleted
+/// before its membership is in. All at once, in id order as [`super::merge`]
+/// does: the two cannot deadlock.
 async fn lock_by_key(
     tx: &mut PgConnection,
     keys: &[String],
-) -> Result<HashMap<String, SeriesId>, ApiError> {
+) -> Result<HashMap<String, Found>, ApiError> {
     loop {
         // A savepoint, so that trying again first lets go of these locks:
         // taking one more while holding them would break the id order.
         let mut attempt = tx.begin().await?;
         let held = sqlx::query!(
-            r#"SELECT id, ol_series_key AS "key!" FROM series
-             WHERE ol_series_key = ANY($1) ORDER BY id FOR KEY SHARE"#,
+            r#"SELECT s.id, asked.key AS "key!",
+                    s.ol_series_key IS DISTINCT FROM asked.key AS "by_former_key!"
+             FROM unnest($1::text[]) AS asked (key)
+             JOIN series s ON s.id = COALESCE(
+                 (SELECT id FROM series WHERE ol_series_key = asked.key),
+                 (SELECT series_id FROM series_former_keys WHERE ol_series_key = asked.key))
+             ORDER BY s.id FOR KEY SHARE OF s"#,
             keys,
         )
         .fetch_all(&mut *attempt)
         .await?;
         // A new statement sees a merge the lock waited for, which drops the
-        // merged Series above and may have given its key to the survivor.
+        // merged Series above and made its key lead to the survivor.
         let there = sqlx::query_scalar!(
-            r#"SELECT count(*) AS "n!" FROM series WHERE ol_series_key = ANY($1)"#,
+            r#"SELECT count(*) AS "n!" FROM unnest($1::text[]) AS asked (key)
+             WHERE EXISTS (SELECT 1 FROM series WHERE ol_series_key = asked.key)
+                OR EXISTS (SELECT 1 FROM series_former_keys WHERE ol_series_key = asked.key)"#,
             keys,
         )
         .fetch_one(&mut *attempt)
         .await?;
         if usize::try_from(there).is_ok_and(|there| there == held.len()) {
             attempt.commit().await?;
-            let by_key = held.into_iter().map(|s| (s.key, SeriesId::from(s.id)));
+            let by_key = held.into_iter().map(|s| {
+                let found = Found {
+                    id: s.id.into(),
+                    by_former_key: s.by_former_key,
+                };
+                (s.key, found)
+            });
             return Ok(by_key.collect());
         }
         attempt.rollback().await?;
