@@ -48,7 +48,7 @@
     "tailwindcss": "catalog:",
     "uniwind": "1.14.1",
     "zod": "catalog:",
-    "zustand": "5.1.0"
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@react-native/metro-config": "0.88.2",
