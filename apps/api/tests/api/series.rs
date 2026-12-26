@@ -5,39 +5,18 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn series(u: &Users, token: &str, name: &str) -> String {
-    let body = json!({ "name": name });
-    let (status, s) = api(&u.app, "POST", "/series", Some(token), Some(body)).await;
-    assert_eq!(status, 201, "{s}");
-    s["id"].as_str().unwrap().to_string()
-}
-
 fn membership_path(edition: impl std::fmt::Display, series: &str) -> String {
     format!("/editions/{edition}/series/{series}")
-}
-
-/// Put the Edition in the Series, and answer the Edition.
-async fn put(
-    u: &Users,
-    token: &str,
-    edition: impl std::fmt::Display,
-    series: &str,
-    body: Value,
-) -> Value {
-    let path = membership_path(edition, series);
-    let (status, ed) = api(&u.app, "PUT", &path, Some(token), Some(body)).await;
-    assert_eq!(status, 200, "{ed}");
-    ed
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_puts_a_shared_edition_in_a_series(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let sid = series(&u, &u.ann, "  La Passe-miroir ").await;
+    let sid = create_series(&u, &u.ann, "  La Passe-miroir ").await;
 
     let body = json!({ "position": 4.1, "label": " T4 – partie 1 " });
-    let ed = put(&u, &u.ann, edition, &sid, body).await;
+    let ed = put_in_series(&u, &u.ann, edition, &sid, body).await;
     let expected = json!([{
         "series_id": sid, "name": "La Passe-miroir", "position": 4.1, "label": "T4 – partie 1",
     }]);
@@ -56,8 +35,7 @@ async fn memberships_of(u: &Users, token: &str, edition: impl std::fmt::Display)
 
 async fn manual_edition(u: &Users, token: &str) -> String {
     let body = json!({ "title": "Mine", "format": "ebook" });
-    let (status, ed) = api(&u.app, "POST", "/editions", Some(token), Some(body)).await;
-    assert_eq!(status, 201, "{ed}");
+    let ed = create_manual_edition(u, token, body).await;
     assert_eq!(ed["series"], json!([]));
     ed["id"].as_str().unwrap().to_string()
 }
@@ -65,8 +43,8 @@ async fn manual_edition(u: &Users, token: &str) -> String {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn creating_a_series_is_never_blocked_by_its_name(pool: PgPool) {
     let u = users(pool).await;
-    let first = series(&u, &u.ann, "Cycle").await;
-    let second = series(&u, &u.bob, "Cycle").await;
+    let first = create_series(&u, &u.ann, "Cycle").await;
+    let second = create_series(&u, &u.bob, "Cycle").await;
     assert_ne!(first, second);
 
     let blank = json!({ "name": " \u{a0} " });
@@ -79,12 +57,12 @@ async fn an_edition_is_in_several_series_and_editions_share_a_position(pool: PgP
     let u = users(pool.clone()).await;
     let standard = shared_edition(&pool, "9780140328721", "Standard").await;
     let collector = shared_edition(&pool, "9782075081894", "Collector").await;
-    let universe = series(&u, &u.ann, "Universe").await;
-    let sid = series(&u, &u.ann, "Étoiles").await;
+    let universe = create_series(&u, &u.ann, "Universe").await;
+    let sid = create_series(&u, &u.ann, "Étoiles").await;
 
-    put(&u, &u.ann, standard, &universe, json!({ "position": 2 })).await;
-    put(&u, &u.ann, standard, &sid, json!({ "position": 2 })).await;
-    let other = put(&u, &u.bob, collector, &sid, json!({ "position": 2 })).await;
+    put_in_series(&u, &u.ann, standard, &universe, json!({ "position": 2 })).await;
+    put_in_series(&u, &u.ann, standard, &sid, json!({ "position": 2 })).await;
+    let other = put_in_series(&u, &u.bob, collector, &sid, json!({ "position": 2 })).await;
 
     // By name, accents ignored: "Étoiles" before "Universe".
     assert_eq!(
@@ -101,14 +79,14 @@ async fn an_edition_is_in_several_series_and_editions_share_a_position(pool: PgP
 async fn positions_and_labels_are_kept_exactly_or_refused(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let sid = series(&u, &u.ann, "Cycle").await;
+    let sid = create_series(&u, &u.ann, "Cycle").await;
 
     for position in [0.0, 0.5, 0.07, 1.15, 4.1, 9999.99] {
-        let ed = put(&u, &u.ann, edition, &sid, json!({ "position": position })).await;
+        let ed = put_in_series(&u, &u.ann, edition, &sid, json!({ "position": position })).await;
         assert_eq!(ed["series"][0]["position"], json!(position));
     }
     let label = "é".repeat(50);
-    let ed = put(&u, &u.ann, edition, &sid, json!({ "label": label })).await;
+    let ed = put_in_series(&u, &u.ann, edition, &sid, json!({ "label": label })).await;
     assert_eq!(ed["series"][0]["label"], json!(label));
 
     let path = membership_path(edition, &sid);
@@ -135,7 +113,7 @@ async fn positions_and_labels_are_kept_exactly_or_refused(pool: PgPool) {
 async fn a_put_replaces_the_place_and_keeps_who_added_it(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let sid = series(&u, &u.ann, "Cycle").await;
+    let sid = create_series(&u, &u.ann, "Cycle").await;
     let added_by = async || -> Option<String> {
         sqlx::query_scalar(
             "SELECT u.google_sub FROM edition_series m LEFT JOIN users u ON u.id = m.added_by",
@@ -146,11 +124,11 @@ async fn a_put_replaces_the_place_and_keeps_who_added_it(pool: PgPool) {
     };
 
     let body = json!({ "position": 1, "label": "T1" });
-    put(&u, &u.ann, edition, &sid, body).await;
-    let ed = put(&u, &u.bob, edition, &sid, json!({ "label": "One" })).await;
+    put_in_series(&u, &u.ann, edition, &sid, body).await;
+    let ed = put_in_series(&u, &u.bob, edition, &sid, json!({ "label": "One" })).await;
     assert_eq!(ed["series"][0]["position"], Value::Null);
     assert_eq!(ed["series"][0]["label"], "One");
-    let ed = put(&u, &u.bob, edition, &sid, json!({})).await;
+    let ed = put_in_series(&u, &u.bob, edition, &sid, json!({})).await;
     assert_eq!(ed["series"][0]["label"], Value::Null);
     assert_eq!(added_by().await.as_deref(), Some("sub-ann"));
 
@@ -168,8 +146,8 @@ async fn a_put_replaces_the_place_and_keeps_who_added_it(pool: PgPool) {
 async fn any_user_takes_a_shared_edition_out_of_a_series(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let sid = series(&u, &u.ann, "Cycle").await;
-    put(&u, &u.ann, edition, &sid, json!({})).await;
+    let sid = create_series(&u, &u.ann, "Cycle").await;
+    put_in_series(&u, &u.ann, edition, &sid, json!({})).await;
 
     let path = membership_path(edition, &sid);
     let (status, _) = api(&u.app, "DELETE", &path, Some(&u.bob), None).await;
@@ -183,7 +161,7 @@ async fn any_user_takes_a_shared_edition_out_of_a_series(pool: PgPool) {
 async fn an_unknown_series_or_edition_is_not_found(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let sid = series(&u, &u.ann, "Cycle").await;
+    let sid = create_series(&u, &u.ann, "Cycle").await;
     let unknown = Uuid::now_v7().to_string();
     for path in [
         membership_path(edition, &unknown),
@@ -200,8 +178,8 @@ async fn an_unknown_series_or_edition_is_not_found(pool: PgPool) {
 async fn a_manual_editions_series_are_its_creators_to_set_and_show_where_it_shows(pool: PgPool) {
     let u = users(pool).await;
     let edition = manual_edition(&u, &u.ann).await;
-    let sid = series(&u, &u.bob, "Cycle").await;
-    let ed = put(&u, &u.ann, &edition, &sid, json!({ "position": 3 })).await;
+    let sid = create_series(&u, &u.bob, "Cycle").await;
+    let ed = put_in_series(&u, &u.ann, &edition, &sid, json!({ "position": 3 })).await;
     let expected = &ed["series"];
 
     let path = membership_path(&edition, &sid);
@@ -235,7 +213,7 @@ async fn a_manual_editions_series_are_its_creators_to_set_and_show_where_it_show
 async fn series_need_a_session(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let sid = series(&u, &u.ann, "Cycle").await;
+    let sid = create_series(&u, &u.ann, "Cycle").await;
     let path = membership_path(edition, &sid);
     for (method, path, body) in [
         ("POST", "/series", Some(json!({ "name": "S" }))),
@@ -249,27 +227,17 @@ async fn series_need_a_session(pool: PgPool) {
 
 // ---- GET /series -------------------------------------------------------------
 
-/// The names suggested for `q`, percent-encoded as a client sends it.
-async fn suggested(u: &Users, q: &str) -> Value {
-    let q: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
-    let path = format!("/series?q={q}");
-    let (status, found) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
-    assert_eq!(status, 200, "{found}");
-    let found = found.as_array().unwrap();
-    found.iter().map(|s| s["name"].clone()).collect()
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn typing_a_name_suggests_series_prefix_matches_first(pool: PgPool) {
     let u = users(pool).await;
-    let zola = series(&u, &u.ann, "Émile Zola").await;
+    let zola = create_series(&u, &u.ann, "Émile Zola").await;
     for name in ["Anne Zoe", "Zoé Martin", "Dune"] {
-        series(&u, &u.ann, name).await;
+        create_series(&u, &u.ann, name).await;
     }
 
     let zo = json!(["Zoé Martin", "Anne Zoe", "Émile Zola"]);
-    assert_eq!(suggested(&u, "  ZÓ ").await, zo);
-    assert_eq!(suggested(&u, "%").await, json!([]));
+    assert_eq!(suggested_names(&u, "series", "  ZÓ ").await, zo);
+    assert_eq!(suggested_names(&u, "series", "%").await, json!([]));
     let (_, found) = api(&u.app, "GET", "/series?q=zola", Some(&u.bob), None).await;
     assert_eq!(found, json!([{ "id": zola, "name": "Émile Zola" }]));
 }
@@ -279,9 +247,12 @@ async fn at_most_twenty_series_are_suggested(pool: PgPool) {
     let u = users(pool).await;
     let names: Vec<String> = (0..21).map(|n| format!("Cycle {n:02}")).collect();
     for name in &names {
-        series(&u, &u.ann, name).await;
+        create_series(&u, &u.ann, name).await;
     }
-    assert_eq!(suggested(&u, "cycle").await, json!(names[..20]));
+    assert_eq!(
+        suggested_names(&u, "series", "cycle").await,
+        json!(names[..20])
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -302,7 +273,7 @@ async fn a_blank_series_query_is_refused_and_signing_in_is_required(pool: PgPool
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn any_user_renames_a_series(pool: PgPool) {
     let u = users(pool).await;
-    let sid = series(&u, &u.ann, "Passe Miroir").await;
+    let sid = create_series(&u, &u.ann, "Passe Miroir").await;
     let path = format!("/series/{sid}");
 
     let body = json!({ "name": "  La Passe-miroir " });
@@ -310,7 +281,10 @@ async fn any_user_renames_a_series(pool: PgPool) {
     assert_eq!(status, 200, "{renamed}");
     let expected = json!({ "id": sid, "name": "La Passe-miroir" });
     assert_eq!(renamed, expected);
-    assert_eq!(suggested(&u, "passe-mir").await, json!(["La Passe-miroir"]));
+    assert_eq!(
+        suggested_names(&u, "series", "passe-mir").await,
+        json!(["La Passe-miroir"])
+    );
 
     let blank = json!({ "name": " \u{a0} " });
     let (status, _) = api(&u.app, "PATCH", &path, Some(&u.ann), Some(blank)).await;
@@ -358,17 +332,15 @@ async fn tome(
 ) -> Uuid {
     let id = shared_edition(&u.pool, isbn13, title).await;
     let body = json!({ "language": language, "publication_year": year });
-    let path = format!("/editions/{id}");
-    let (status, ed) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
-    assert_eq!(status, 200, "{ed}");
-    put(u, &u.ann, id, series, json!({ "position": position })).await;
+    correct_edition(u, id, body).await;
+    put_in_series(u, &u.ann, id, series, json!({ "position": position })).await;
     id
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_series_page_lists_one_row_per_position_in_reading_order(pool: PgPool) {
     let u = users(pool).await;
-    let s = series(&u, &u.ann, "Cycle").await;
+    let s = create_series(&u, &u.ann, "Cycle").await;
     let (fr, en) = (Some("fre"), Some("eng"));
     tome(&u, &s, "9780000000019", "Loose B", fr, Some(2000), None).await;
     tome(
@@ -446,9 +418,9 @@ async fn a_series_page_lists_one_row_per_position_in_reading_order(pool: PgPool)
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_series_page_flags_your_editions_and_hides_others_manual_ones(pool: PgPool) {
     let u = users(pool).await;
-    let s = series(&u, &u.ann, "Cycle").await;
+    let s = create_series(&u, &u.ann, "Cycle").await;
     let shared = tome(&u, &s, "9780000000019", "Shared", None, None, Some(1.0)).await;
-    put(
+    put_in_series(
         &u,
         &u.ann,
         shared,
@@ -457,7 +429,7 @@ async fn a_series_page_flags_your_editions_and_hides_others_manual_ones(pool: Pg
     )
     .await;
     let mine = manual_edition(&u, &u.ann).await;
-    put(&u, &u.ann, &mine, &s, json!({ "position": 2 })).await;
+    put_in_series(&u, &u.ann, &mine, &s, json!({ "position": 2 })).await;
 
     // A wishlisted Edition is in your Library too.
     let item = json!({ "edition_id": shared, "ownership": "wishlist" });
@@ -497,7 +469,7 @@ async fn a_series_page_flags_your_editions_and_hides_others_manual_ones(pool: Pg
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_unknown_series_has_no_page_and_signing_in_is_required(pool: PgPool) {
     let u = users(pool).await;
-    let empty = series(&u, &u.ann, "Empty").await;
+    let empty = create_series(&u, &u.ann, "Empty").await;
     assert_eq!(page(&u, &u.bob, &empty, "").await["rows"], json!([]));
     let unknown = format!("/series/{}", Uuid::now_v7());
     let (status, _) = api(&u.app, "GET", &unknown, Some(&u.ann), None).await;
@@ -521,18 +493,18 @@ async fn an_admin_merges_a_series_into_another(pool: PgPool) {
     let both = shared_edition(&pool, "9782075081894", "In both").await;
     let bare = shared_edition(&pool, "9780000000019", "Bare in into").await;
     let mine = manual_edition(&u, &u.bob).await;
-    let from = series(&u, &u.ann, "Passe Miroir").await;
-    let into = series(&u, &u.ann, "La Passe-miroir").await;
+    let from = create_series(&u, &u.ann, "Passe Miroir").await;
+    let into = create_series(&u, &u.ann, "La Passe-miroir").await;
 
     let place = json!({ "position": 4.1, "label": "T4 – partie 1" });
-    put(&u, &u.ann, edition, &from, place).await;
+    put_in_series(&u, &u.ann, edition, &from, place).await;
     let dropped = json!({ "position": 9, "label": "dropped" });
-    put(&u, &u.ann, both, &from, dropped.clone()).await;
+    put_in_series(&u, &u.ann, both, &from, dropped.clone()).await;
     let won = json!({ "position": 2, "label": "kept" });
-    put(&u, &u.ann, both, &into, won).await;
-    put(&u, &u.ann, bare, &from, dropped).await;
-    put(&u, &u.ann, bare, &into, json!({})).await;
-    put(&u, &u.bob, &mine, &from, json!({ "position": 5 })).await;
+    put_in_series(&u, &u.ann, both, &into, won).await;
+    put_in_series(&u, &u.ann, bare, &from, dropped).await;
+    put_in_series(&u, &u.ann, bare, &into, json!({})).await;
+    put_in_series(&u, &u.bob, &mine, &from, json!({ "position": 5 })).await;
 
     let (status, survivor) = merge(&u, Some(&u.admin), &from, &into).await;
     assert_eq!(status, 200, "{survivor}");
@@ -563,9 +535,9 @@ async fn an_admin_merges_a_series_into_another(pool: PgPool) {
 async fn a_moved_membership_keeps_who_added_it(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let from = series(&u, &u.ann, "From").await;
-    let into = series(&u, &u.ann, "Into").await;
-    put(&u, &u.bob, edition, &from, json!({})).await;
+    let from = create_series(&u, &u.ann, "From").await;
+    let into = create_series(&u, &u.ann, "Into").await;
+    put_in_series(&u, &u.bob, edition, &from, json!({})).await;
 
     let (status, _) = merge(&u, Some(&u.admin), &from, &into).await;
     assert_eq!(status, 200);
@@ -583,7 +555,7 @@ async fn a_merge_keeps_the_open_library_key_only_when_the_survivor_has_none(pool
     let u = users(pool.clone()).await;
     // Only lookup writes the key, and no response carries it.
     let keyed = async |name: &str, key: Option<&str>| -> String {
-        let id = series(&u, &u.ann, name).await;
+        let id = create_series(&u, &u.ann, name).await;
         sqlx::query("UPDATE series SET ol_series_key = $2 WHERE id = $1::uuid")
             .bind(&id)
             .bind(key)
@@ -617,9 +589,9 @@ async fn a_merge_keeps_the_open_library_key_only_when_the_survivor_has_none(pool
 async fn a_refused_merge_changes_nothing(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let from = series(&u, &u.ann, "From").await;
-    let into = series(&u, &u.ann, "Into").await;
-    put(&u, &u.ann, edition, &from, json!({})).await;
+    let from = create_series(&u, &u.ann, "From").await;
+    let into = create_series(&u, &u.ann, "Into").await;
+    put_in_series(&u, &u.ann, edition, &from, json!({})).await;
     let before = memberships_of(&u, &u.ann, edition).await;
     let unknown = Uuid::now_v7().to_string();
 
@@ -642,11 +614,11 @@ async fn an_admin_deletes_a_series_and_its_editions_stay(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
     let mine = manual_edition(&u, &u.bob).await;
-    let junk = series(&u, &u.ann, "Junk").await;
-    let sid = series(&u, &u.ann, "Cycle").await;
-    put(&u, &u.ann, edition, &junk, json!({ "position": 1 })).await;
-    put(&u, &u.ann, edition, &sid, json!({})).await;
-    put(&u, &u.bob, &mine, &junk, json!({})).await;
+    let junk = create_series(&u, &u.ann, "Junk").await;
+    let sid = create_series(&u, &u.ann, "Cycle").await;
+    put_in_series(&u, &u.ann, edition, &junk, json!({ "position": 1 })).await;
+    put_in_series(&u, &u.ann, edition, &sid, json!({})).await;
+    put_in_series(&u, &u.bob, &mine, &junk, json!({})).await;
 
     let path = format!("/series/{junk}");
     let (status, _) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
@@ -664,8 +636,8 @@ async fn an_admin_deletes_a_series_and_its_editions_stay(pool: PgPool) {
 async fn only_an_admin_deletes_a_series(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "T").await;
-    let sid = series(&u, &u.ann, "Cycle").await;
-    put(&u, &u.ann, edition, &sid, json!({})).await;
+    let sid = create_series(&u, &u.ann, "Cycle").await;
+    put_in_series(&u, &u.ann, edition, &sid, json!({})).await;
 
     let path = format!("/series/{sid}");
     for (token, expected) in [(None, 401), (Some(u.ann.as_str()), 403)] {
@@ -681,7 +653,7 @@ async fn a_series_name_is_at_most_500_characters(pool: PgPool) {
     let u = users(pool.clone()).await;
     let fits = "é".repeat(500);
     let long = "é".repeat(501);
-    let id = series(&u, &u.ann, &format!(" {fits}  ")).await;
+    let id = create_series(&u, &u.ann, &format!(" {fits}  ")).await;
     for (method, path) in [
         ("POST", "/series".to_string()),
         ("PATCH", format!("/series/{id}")),

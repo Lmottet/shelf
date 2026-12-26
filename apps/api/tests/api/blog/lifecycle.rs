@@ -10,7 +10,7 @@ async fn step(b: &Blog, path: &str, step: &str, token: &str) -> (u16, Value) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn republishing_keeps_the_first_publish_date_and_the_slug(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let draft = b.draft("Mon titre").await;
     let path = path_of(&draft);
 
@@ -44,7 +44,7 @@ async fn republishing_keeps_the_first_publish_date_and_the_slug(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn the_update_date_shows_only_edits_after_the_first_publish(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let path = path_of(&b.draft("T").await);
     b.u.app.clock.advance(time::Duration::hours(1));
     let body = json!({ "body": "Relu." });
@@ -81,7 +81,7 @@ async fn the_update_date_shows_only_edits_after_the_first_publish(pool: PgPool) 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_blank_body_cannot_be_published(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let post = b
         .create(json!({ "title": "T", "language": "fr", "body": " \n\t " }))
         .await;
@@ -98,7 +98,7 @@ async fn a_blank_body_cannot_be_published(pool: PgPool) {
 async fn an_author_without_a_display_name_cannot_be_published(pool: PgPool) {
     let b = blog(pool).await;
     // The publisher has one; the author does not.
-    b.name(&b.other, "Sam").await;
+    set_display_name(&b.u, &b.other, "Sam").await;
     let path = path_of(&b.draft("T").await);
     let (status, problem) = step(&b, &path, "publish", &b.other).await;
     assert_eq!(status, 422, "{problem}");
@@ -108,7 +108,7 @@ async fn an_author_without_a_display_name_cannot_be_published(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_published_post_cannot_be_left_without_a_body(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let path = path_of(&b.draft("T").await);
     let (status, published) = step(&b, &path, "publish", &b.u.admin).await;
     assert_eq!(status, 200, "{published}");

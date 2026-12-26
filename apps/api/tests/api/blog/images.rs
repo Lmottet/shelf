@@ -230,7 +230,7 @@ async fn a_missing_object_or_a_failing_storage_keeps_the_upload(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn the_poster_is_set_shown_to_readers_and_cleared(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let post = b.draft("T").await;
     let image = b.confirmed(&post).await;
     let publish = format!("{}/publish", path_of(&post));
@@ -337,7 +337,7 @@ async fn only_admins_upload(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn without_storage_uploads_are_unavailable_and_posts_still_work(pool: PgPool) {
     let b = blog(pool.clone()).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let post = b.draft("T").await;
     let image = b.confirmed(&post).await;
     b.set_poster(&post, json!({ "image_id": image, "alt": "x" }))

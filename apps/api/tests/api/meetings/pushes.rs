@@ -21,7 +21,7 @@ use wiremock::{
     matchers::{method, path as at},
 };
 
-use super::{create, path};
+use super::{create, edit, path};
 use crate::support::*;
 
 pub(super) const SEND: &str = "/expo/--/api/v2/push/send";
@@ -125,13 +125,6 @@ async fn announced(u: &Users) -> Value {
     .await
 }
 
-pub(super) async fn claims(u: &Users) -> i64 {
-    sqlx::query_scalar("SELECT count(*) FROM meeting_push_claims")
-        .fetch_one(&u.pool)
-        .await
-        .unwrap()
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn everyone_but_the_creator_is_told_once_in_their_language(pool: PgPool) {
     let u = club(pool).await;
@@ -199,7 +192,7 @@ async fn a_meeting_recorded_after_the_fact_is_not_announced(pool: PgPool) {
 
     assert_eq!(timer::run_due(&u.app.state).await, None);
     assert_eq!(requests(&u.app.mock).await.len(), 0);
-    assert_eq!(claims(&u).await, 0);
+    assert_eq!(push_claims(&u).await, 0);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -236,11 +229,11 @@ async fn an_expo_outage_releases_the_claim_for_a_later_run(pool: PgPool) {
 
     // The planned time is past: returning it would make the loop spin.
     assert_eq!(timer::run_due(&u.app.state).await, None);
-    assert_eq!(claims(&u).await, 0);
+    assert_eq!(push_claims(&u).await, 0);
     assert_eq!(requests(&u.app.mock).await.len(), 3);
 
     timer::run_due(&u.app.state).await;
-    assert_eq!(claims(&u).await, 1);
+    assert_eq!(push_claims(&u).await, 1);
     assert_eq!(requests(&u.app.mock).await.len(), 4);
 }
 
@@ -252,7 +245,7 @@ async fn a_refused_request_is_not_retried_within_the_run(pool: PgPool) {
 
     timer::run_due(&u.app.state).await;
     assert_eq!(requests(&u.app.mock).await.len(), 1);
-    assert_eq!(claims(&u).await, 0);
+    assert_eq!(push_claims(&u).await, 0);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -270,7 +263,7 @@ async fn the_claim_is_kept_once_any_message_was_accepted(pool: PgPool) {
     announced(&u).await;
 
     timer::run_due(&u.app.state).await;
-    assert_eq!(claims(&u).await, 1);
+    assert_eq!(push_claims(&u).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -282,7 +275,7 @@ async fn tickets_that_all_refuse_release_the_claim(pool: PgPool) {
     announced(&u).await;
 
     timer::run_due(&u.app.state).await;
-    assert_eq!(claims(&u).await, 0);
+    assert_eq!(push_claims(&u).await, 0);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -293,7 +286,7 @@ async fn a_success_without_one_ticket_per_message_keeps_the_claim(pool: PgPool) 
     announced(&u).await;
 
     timer::run_due(&u.app.state).await;
-    assert_eq!(claims(&u).await, 1);
+    assert_eq!(push_claims(&u).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -303,7 +296,7 @@ async fn an_unreadable_success_keeps_the_claim(pool: PgPool) {
     announced(&u).await;
 
     timer::run_due(&u.app.state).await;
-    assert_eq!(claims(&u).await, 1);
+    assert_eq!(push_claims(&u).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -365,13 +358,13 @@ async fn an_announcement_with_no_phone_to_reach_waits_for_one(pool: PgPool) {
 
     // Nothing to wake for: the next wake or hourly tick tries again.
     assert_eq!(timer::run_due(&u.app.state).await, None);
-    assert_eq!(claims(&u).await, 0);
+    assert_eq!(push_claims(&u).await, 0);
     assert_eq!(requests(&u.app.mock).await.len(), 0);
 
     register(&u.app, &u.ann, "ann").await;
     timer::run_due(&u.app.state).await;
     assert_eq!(messages(&u.app.mock).await.len(), 1);
-    assert_eq!(claims(&u).await, 1);
+    assert_eq!(push_claims(&u).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -486,11 +479,6 @@ async fn the_running_timer_sends_when_a_write_wakes_it(pool: PgPool) {
         .await
         .expect("sent on the wake");
     task.abort();
-}
-
-pub(super) async fn edit(u: &Users, meeting: &Value, body: Value) {
-    let (status, _) = api(&u.app, "PATCH", &path(meeting), Some(&u.admin), Some(body)).await;
-    assert_eq!(status, 200);
 }
 
 pub(super) async fn cancel(u: &Users, meeting: &Value) {
@@ -709,17 +697,15 @@ async fn a_change_or_a_cancellation_after_the_start_is_dropped(pool: PgPool) {
     cancel(&u, &changed).await;
 
     assert_eq!(run_at(&u, after).await, Vec::<Value>::new());
-    assert_eq!(claims(&u).await, 1, "only the announcement's");
+    assert_eq!(push_claims(&u).await, 1, "only the announcement's");
 }
 
 /// Create a shared Series and a Meeting that discusses it, then `more`.
 async fn discussing(u: &Users, name: &str, more: Value) -> Value {
-    let body = json!({ "name": name });
-    let (status, series) = api(&u.app, "POST", "/series", Some(&u.ann), Some(body)).await;
-    assert_eq!(status, 201, "{series}");
+    let series = create_series(u, &u.ann, name).await;
     let mut body = json!({
         "starts_at": "2030-03-14T18:00:00Z",
-        "references": [{ "kind": "series", "id": series["id"] }],
+        "references": [{ "kind": "series", "id": series }],
     });
     body.as_object_mut()
         .unwrap()
@@ -822,7 +808,7 @@ async fn a_request_that_expo_may_have_taken_is_not_sent_again(pool: PgPool) {
     timer::run_due(&other.state).await;
 
     assert_eq!(read.load(Ordering::SeqCst), 1);
-    assert_eq!(claims(&u).await, 1);
+    assert_eq!(push_claims(&u).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -841,7 +827,7 @@ async fn an_expo_that_cannot_be_reached_releases_the_claim(pool: PgPool) {
     let next = timer::run_due(&other.state).await;
 
     assert_eq!(next, None, "it was due");
-    assert_eq!(claims(&u).await, 0);
+    assert_eq!(push_claims(&u).await, 0);
 }
 
 /// [`Accepting`], late enough for a test to write while a send is under way.

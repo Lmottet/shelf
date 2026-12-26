@@ -82,7 +82,7 @@ async fn timing_mobile_failures_are_byte_identical_slow_and_create_nothing(pool:
             started.elapsed() >= Duration::from_millis(250),
             "no failure floor for {body}"
         );
-        let (status, headers, bytes) = describe(res).await;
+        let (status, headers, bytes) = describe_failure(res).await;
         // The Problem body carries a per-request id; everything else must match.
         let mut problem: Value = serde_json::from_slice(&bytes).unwrap();
         problem.as_object_mut().unwrap().remove("request_id");

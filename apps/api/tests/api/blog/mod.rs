@@ -68,12 +68,6 @@ impl Blog {
         self.create(json!({ "title": title, "language": "fr", "body": "Un texte." }))
             .await
     }
-
-    pub(crate) async fn name(&self, token: &str, name: &str) {
-        let body = json!({ "display_name": name });
-        let (status, me) = self.call("PATCH", "/me", Some(token), Some(body)).await;
-        assert_eq!(status, 200, "{me}");
-    }
 }
 
 pub(crate) fn path_of(post: &Value) -> String {

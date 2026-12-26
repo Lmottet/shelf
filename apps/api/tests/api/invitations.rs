@@ -216,24 +216,6 @@ async fn later_logins_use_the_sub_even_after_a_google_email_change(pool: PgPool)
     assert_eq!(user_count(&app).await, 2);
 }
 
-fn assert_refused(res: &Response) {
-    assert_eq!(res.status(), 303);
-    assert_eq!(location(res), "http://localhost:5173/login?error=1");
-    assert!(cookie_pair(res, "shelf_session").is_none());
-}
-
-async fn describe(res: Response) -> (u16, Vec<(String, String)>, Vec<u8>) {
-    let status = res.status().as_u16();
-    let mut headers: Vec<(String, String)> = res
-        .headers()
-        .iter()
-        .filter(|(k, _)| !matches!(k.as_str(), "date" | "x-request-id"))
-        .map(|(k, v)| (k.to_string(), v.to_str().unwrap().to_string()))
-        .collect();
-    headers.sort();
-    (status, headers, body_bytes(res).await)
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn not_invited_revoked_and_unverified_fail_identically(pool: PgPool) {
     let (app, google, admin) = setup(pool).await;
@@ -255,8 +237,8 @@ async fn not_invited_revoked_and_unverified_fail_identically(pool: PgPool) {
         IdToken::new("s3", "unverified@example.com").unverified(),
     ] {
         let res = web_login(&app, &google, token).await;
-        assert_refused(&res);
-        seen.push(describe(res).await);
+        assert_sign_in_refused(&res);
+        seen.push(describe_failure(res).await);
     }
     assert_eq!(seen[0], seen[1]);
     assert_eq!(seen[0], seen[2]);
@@ -279,7 +261,7 @@ async fn an_accepted_invitation_cannot_be_redeemed_by_another_identity(pool: PgP
         IdToken::new("sub-other", "guest@example.com"),
     )
     .await;
-    assert_refused(&res);
+    assert_sign_in_refused(&res);
     assert_eq!(user_count(&app).await, 2);
 }
 

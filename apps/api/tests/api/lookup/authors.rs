@@ -60,9 +60,7 @@ fn owned(id: Uuid, name: &str, ol: Option<&str>, wikidata: Option<&str>) -> Row 
 async fn scan_maas(u: &Users) -> Value {
     mount_palais_edition(&u.app).await;
     mount_acotar_work(&u.app, json_response(ACOTAR_WORK_FIXTURE)).await;
-    let (status, body) = lookup(&u.app, Some(&u.ann), PALAIS).await;
-    assert_eq!((status, &body["status"]), (200, &json!("found")), "{body}");
-    body["edition"]["authors"].clone()
+    scan(u, &u.ann, PALAIS).await["authors"].clone()
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

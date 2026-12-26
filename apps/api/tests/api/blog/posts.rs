@@ -5,7 +5,7 @@ use super::*;
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_admin_creates_a_draft_and_reads_it_back(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let post = b
         .create(json!({
             "title": "  Élévation  ",

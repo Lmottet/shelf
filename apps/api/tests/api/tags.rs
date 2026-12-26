@@ -14,19 +14,6 @@ async fn call(
     api(&u.app, method, path, bearer, body).await
 }
 
-async fn make_tag(u: &Users, name: &str, spoiler: bool) -> String {
-    let (status, tag) = call(
-        u,
-        "POST",
-        "/tags",
-        Some(&u.admin),
-        Some(json!({ "name": name, "is_spoiler": spoiler, "color": "#aa00ff" })),
-    )
-    .await;
-    assert_eq!(status, 201, "{tag}");
-    tag["id"].as_str().unwrap().to_string()
-}
-
 // ---- POST /tags ----------------------------------------------------------------
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -77,7 +64,7 @@ async fn a_member_cannot_create_a_tag(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn tag_names_are_unique_ignoring_case_and_validated(pool: PgPool) {
     let u = users(pool).await;
-    make_tag(&u, "Cozy", false).await;
+    create_tag(&u, "Cozy", false, false).await;
     let (status, problem) = call(
         &u,
         "POST",
@@ -105,7 +92,7 @@ async fn an_admin_marks_a_new_tag_as_a_mood(pool: PgPool) {
     assert_eq!(status, 201, "{tag}");
     assert_eq!(tag["is_mood"], true);
     assert_eq!(tag["is_spoiler"], false);
-    make_tag(&u, "Twist", true).await;
+    create_tag(&u, "Twist", true, false).await;
     let (_, list) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
     assert_eq!(list[0]["is_mood"], true);
     assert_eq!(list[1]["is_mood"], false);
@@ -117,8 +104,8 @@ async fn an_admin_marks_a_new_tag_as_a_mood(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn any_user_lists_tags_by_name(pool: PgPool) {
     let u = users(pool).await;
-    make_tag(&u, "Zen", false).await;
-    make_tag(&u, "Angst", true).await;
+    create_tag(&u, "Zen", false, false).await;
+    create_tag(&u, "Angst", true, false).await;
     let (status, list) = call(&u, "GET", "/tags", Some(&u.ann), None).await;
     assert_eq!(status, 200);
     let names: Vec<_> = list
@@ -143,8 +130,8 @@ async fn listing_tags_needs_a_login(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_admin_edits_a_tag(pool: PgPool) {
     let u = users(pool).await;
-    let id = make_tag(&u, "Cozy", false).await;
-    make_tag(&u, "Other", false).await;
+    let id = create_tag(&u, "Cozy", false, false).await;
+    create_tag(&u, "Other", false, false).await;
     let (status, tag) = call(
         &u,
         "PATCH",
@@ -180,7 +167,7 @@ async fn an_admin_edits_a_tag(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn editing_a_tag_needs_a_login_and_the_admin_role(pool: PgPool) {
     let u = users(pool).await;
-    let id = make_tag(&u, "Cozy", false).await;
+    let id = create_tag(&u, "Cozy", false, false).await;
     let path = format!("/tags/{id}");
     let body = || Some(json!({ "name": "Hacked", "is_mood": true }));
     assert_eq!(call(&u, "PATCH", &path, None, body()).await.0, 401);
@@ -218,9 +205,9 @@ async fn turning_a_mood_on_and_off_keeps_the_tag_on_the_item(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_admin_deletes_a_tag_and_it_leaves_every_item(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let id = make_tag(&u, "Cozy", false).await;
+    let id = create_tag(&u, "Cozy", false, false).await;
     let edition = shared_edition(&pool, "9780140328721", "Book").await;
-    let item = add_item(&u, &u.ann, edition).await;
+    let item = add_to_library(&u, &u.ann, edition, "owned").await;
     let (status, _) = call(
         &u,
         "PUT",
@@ -241,7 +228,7 @@ async fn an_admin_deletes_a_tag_and_it_leaves_every_item(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn deleting_a_tag_needs_a_login_and_the_admin_role(pool: PgPool) {
     let u = users(pool).await;
-    let id = make_tag(&u, "Cozy", false).await;
+    let id = create_tag(&u, "Cozy", false, false).await;
     let path = format!("/tags/{id}");
     assert_eq!(call(&u, "DELETE", &path, None, None).await.0, 401);
     assert_eq!(call(&u, "DELETE", &path, Some(&u.ann), None).await.0, 403);
@@ -249,25 +236,12 @@ async fn deleting_a_tag_needs_a_login_and_the_admin_role(pool: PgPool) {
     assert_eq!(list.as_array().unwrap().len(), 1);
 }
 
-async fn add_item(u: &Users, bearer: &str, edition: uuid::Uuid) -> String {
-    let (status, item) = call(
-        u,
-        "POST",
-        "/me/library/items",
-        Some(bearer),
-        Some(json!({ "edition_id": edition.to_string(), "ownership": "owned" })),
-    )
-    .await;
-    assert_eq!(status, 201, "{item}");
-    item["id"].as_str().unwrap().to_string()
-}
-
 // ---- PUT / DELETE /me/library/items/{id}/tags/{tag_id} ---------------------------
 
 async fn item_with_tag_setup(u: &Users) -> (String, String) {
     let edition = shared_edition(&u.pool, "9780140328721", "Book").await;
-    let item = add_item(u, &u.ann, edition).await;
-    let tag = make_tag(u, "Angst", true).await;
+    let item = add_to_library(u, &u.ann, edition, "owned").await;
+    let tag = create_tag(u, "Angst", true, false).await;
     (item, tag)
 }
 
@@ -503,7 +477,7 @@ async fn the_pending_list_needs_a_login_and_the_admin_role(pool: PgPool) {
 async fn accepting_creates_the_tag_without_applying_it(pool: PgPool) {
     let u = users(pool.clone()).await;
     let edition = shared_edition(&pool, "9780140328721", "Book").await;
-    add_item(&u, &u.ann, edition).await;
+    add_to_library(&u, &u.ann, edition, "owned").await;
     let id = suggest(&u, &u.ann, "found family", None).await;
     let (status, tag) = call(
         &u,
@@ -565,7 +539,7 @@ async fn an_admin_accepts_a_suggestion_as_a_mood(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn accepting_a_name_that_exists_is_a_conflict_and_stays_pending(pool: PgPool) {
     let u = users(pool).await;
-    make_tag(&u, "Cozy", false).await;
+    create_tag(&u, "Cozy", false, false).await;
     let id = suggest(&u, &u.ann, "cozy", None).await;
     let path = format!("/tag-suggestions/{id}/accept");
     let (status, problem) = call(&u, "POST", &path, Some(&u.admin), None).await;

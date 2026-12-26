@@ -102,7 +102,7 @@ async fn a_manual_isbn_never_occupies_the_shared_slot(pool: PgPool) {
 
 async fn manual_for(u: &Users, bearer: &str) -> String {
     let body = json!({ "title": "Private Audio", "format": "audio" });
-    let (_, ed) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
+    let ed = create_manual_edition(u, bearer, body).await;
     ed["id"].as_str().unwrap().to_string()
 }
 
@@ -634,8 +634,7 @@ async fn an_admin_correction_lists_at_most_50_authors(pool: PgPool) {
 
 async fn manual_edition(u: &Users, bearer: &str) -> String {
     let body = json!({ "title": "Dnue", "format": "physical", "authors": [{ "name": "F. H." }] });
-    let (status, edition) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{edition}");
+    let edition = create_manual_edition(u, bearer, body).await;
     format!("/me/editions/{}", edition["id"].as_str().unwrap())
 }
 
