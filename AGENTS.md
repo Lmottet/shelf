@@ -55,7 +55,7 @@ node --test infra/try-migrations.test.mjs
 pnpm test
 ```
 
-**CI finishes the job.** It runs only on pull requests and `main`, so a pushed branch with no pull request is unchecked: until `ci-ok` is green, report "targeted tests pass, full suite pending in CI". Ask before opening the pull request; that approval covers the fix pushes below.
+**CI finishes the job.** It runs only on pull requests and `main`, so a pushed branch with no pull request is unchecked: until `ci-ok` is green, report "targeted tests pass, full suite pending in CI". Push the branch and open the pull request without asking, and push the fixes below to it the same way. Merging stays the user's call.
 
 **A red CI** puts the branch on the full run for the rest of its life:
 
