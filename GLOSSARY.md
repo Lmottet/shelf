@@ -12,6 +12,10 @@ _Avoid_: Account, member, customer
 A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people, manages Tags and organises Meetings. Cannot be removed through the app.
 _Avoid_: Owner, superuser
 
+**Admin mode**:
+The part of the web app where an Admin does Admin work, with its own navigation. Outside it, an Admin sees what any User sees.
+_Avoid_: Admin session, Admin view, back office
+
 **Session**:
 A login of a User on one device or browser, which can be revoked. Ends after a period of inactivity or a maximum lifetime.
 _Avoid_: Token, cookie
