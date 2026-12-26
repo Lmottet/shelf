@@ -20,14 +20,14 @@ Shelf is a closed, invite-only space for one reading group, not a public social 
 
 ## Operating Context
 
-- Mobile: a native app for iOS and Android. Members use it with books in hand, at home or in a shop, to scan ISBNs (sometimes a queue of them), add books, log Readings and browse.
+- Mobile: a native app for Android; there is no iOS app. Members use it with books in hand, at home or in a shop, to scan ISBNs (sometimes a queue of them), add books, log Readings and browse.
 - Web: a full client with every member feature, plus the Admin pages (Invitations, Tags, Tag Suggestions, Users, Edition corrections) and the public blog.
 - Sign-in is Google only, after an Admin has sent an Invitation. There are no passwords.
 - Discord: one Shelf bot lives in the group's Guilds. It has fun features (slash commands, Reactions, Timed posts) switched on per Guild, Meeting posts for the book club, and Library commands for a User with a Discord link.
 
 ## Capabilities and Constraints
 
-- Vocabulary follows `GLOSSARY.md`: User, Admin, Library, Edition, Library Item, Wishlist, Format, Reading, Reading status, Tag, Tag Suggestion, Blog Post, Reference, Poster. UI copy uses these terms, not their "avoid" synonyms.
+- Vocabulary in code and docs follows `GLOSSARY.md`: User, Admin, Library, Edition, Library Item, Wishlist, Format, Reading, Reading status, Tag, Tag Suggestion, Blog Post, Reference, Poster. UI copy follows "Words on screen" below.
 - ISBN lookup takes up to about 8 s and answers `found`, `not_found` or `unavailable`. The UI must handle all three. A book that can't be found can be added as a manual Edition, and "try again" bypasses the 7-day miss cache. Looking up a book never adds it: adding to the Library is a separate, explicit step.
 - Reading status (not started, reading, finished, abandoned) is derived from the Readings, never set by hand.
 - Spoiler Tags are blurred for viewers. Another User's private Library looks like it doesn't exist (404). Admins cannot read private Libraries.
@@ -47,6 +47,39 @@ There are no real testimonials, user counts, press or blog content yet. Do not i
 3. Record what is actually on the shelf: exact Edition, Format, ownership and every Reading, including abandoned ones.
 4. The product exists for the group, and reading should feel rewarding. Stats, goals and light gamification are welcome when they work for the member: they celebrate reading, they don't pressure it.
 5. Be calm and trustworthy: no dark patterns, no engagement bait, no lock-in, and honest states when a lookup or the server is slow.
+
+## UX Principles
+
+They apply to both apps and to push notifications. Page files (`docs/pages/`) cite them by number. The Discord bot keeps its own voice.
+
+1. **Everyday words.** Copy says "book", not Library Item. `GLOSSARY.md` rules code and docs; "Words on screen" rules copy. French says "tu" once signed in, and stays neutral on sign-in and the public blog.
+2. **Warm in few places.** First visit, empty states, a finished book and a Badge get one warm line each. Everything else is plain: no jokes, mascot voice or exclamation marks.
+3. **Celebrate quietly.** Only a finished book, a Badge or a reached Reading goal, and only if it happened today or yesterday. One line in place, shown once, nothing to dismiss. Stopping a book is neutral.
+4. **Empty invites, missing is normal.** Your own empty section says what goes there and offers one action. On someone else's Library, empty sections are hidden. Missing covers and metadata are never flagged; ask only when the answer helps right then, such as the page count when a Reading starts.
+5. **A number earns its place.** It feels good, shows a habit, gives an insight or helps you remember. The landing page shows at most two: Reading goal progress if a goal is set, and the Streak if it is alive. It never suggests setting a goal, and a broken Streak goes unmentioned.
+6. **The group as it is now, not as events.** What people are reading, who owns this book, the next Meeting and who is going. No activity feed and no endless scroll. "Reading now" is grouped by person, most recently active first, without dates.
+7. **Ask to share once.** Right after the display name, with both choices given equal weight. The Library stays private until answered, then always shows its state with a switch. The app never asks again.
+8. **Frequent actions stay short (web).**
+   - Add a book: once the ISBN is in, one press adds it as owned. Wishlist and borrowed sit at the same step, nothing else is required, and the field is ready for the next book.
+   - Log progress: type the number on the landing page and confirm.
+   - Start or finish a Reading: one press. Rating is offered after finishing.
+   - Progress, starts and finishes are dated today by default.
+
+Later, not now: comparing people, unread counts and gamified Streaks, if designed to encourage and never to shame.
+
+### Words on screen
+
+Every other term keeps its glossary word, in lowercase mid-sentence.
+
+| Glossary              | English                                        | French                                    |
+| --------------------- | ---------------------------------------------- | ----------------------------------------- |
+| Edition, Library Item | book ("edition" only when two versions differ) | livre (« édition » only then)             |
+| User                  | the person's name, "the group"                 | le nom de la personne, « le groupe »      |
+| Reading               | started, finished, read twice                  | commencé, terminé, lu deux fois           |
+| Abandoned             | stopped                                        | arrêté                                    |
+| Loan                  | lent to Marc, borrowed from Marc               | prêté à Marc, emprunté à Marc             |
+| Streak                | 7 days in a row                                | 7 jours d’affilée (« série » is a Series) |
+| manual Edition        | a book you added by hand                       | un livre ajouté à la main                 |
 
 ## Accessibility & Inclusion
 

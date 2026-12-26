@@ -45,3 +45,10 @@ mis = "mis"
 pris = "pris"
 sur = "sur"
 valide = "valide"
+
+# The French column of its "Words on screen".
+[type.product]
+extend-glob = ["PRODUCT.md"]
+
+[type.product.extend-words]
+groupe = "groupe"
