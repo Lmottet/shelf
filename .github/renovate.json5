@@ -21,6 +21,10 @@
   // A week for a bad release to be noticed and pulled.
   minimumReleaseAge: '7 days',
 
+  // Otherwise an update can leave a transitive copy behind: two versions of the typescript-eslint
+  // plugin, for one, crash mobile's lint.
+  postUpdateOptions: ['pnpmDedupe'],
+
   // The backup workflow's template lives outside .github/.
   'github-actions': {
     managerFilePatterns: ['/^infra/backup/backup\\.yml$/'],
