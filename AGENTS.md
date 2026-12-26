@@ -55,7 +55,7 @@ node --test infra/try-migrations.test.mjs
 pnpm test
 ```
 
-**CI finishes the job.** It runs only on pull requests and `main`, so a pushed branch with no pull request is unchecked: until `ci-ok` is green, report "targeted tests pass, full suite pending in CI". Ask before opening the pull request; that approval covers the fix pushes below.
+**CI finishes the job.** It runs only on pull requests and `main`, so a pushed branch with no pull request is unchecked: until `ci-ok` is green, report "targeted tests pass, full suite pending in CI". Push the branch and open the pull request without asking, and push the fixes below to it the same way. Merging stays the user's call.
 
 **A red CI** puts the branch on the full run for the rest of its life:
 
@@ -121,7 +121,7 @@ Flat shared modules in `apps/api/src`: `config`, `error`, `state`, `router`, `mi
 - Cookie `shelf_session` (web) or `Authorization: Bearer` (mobile) carry the same opaque Session token; only its SHA-256 lives in `sessions`. A bearer header wins over the cookie. Session expiry uses `Clock`, never system time. `auth/sessions.rs` holds all Session SQL and handlers; last use is written at most once an hour, so most reads write nothing.
 - `POST /auth/google/mobile` (in the contract) takes `{id_token, nonce?}` and returns `{token, expires_at}` for a `mobile` Session. It uses the same `google::verify_id_token` as the web callback (jsonwebtoken + cached JWKS, not `openidconnect`; see `infra/SETUP.md`) with audience `[GOOGLE_MOBILE_AUD]`. All refusals are one 401 after the ~300 ms floor. Google being unreachable is not a refusal: 502 on mobile, `/login?error=unavailable` on the web, decided before any User or Invitation is looked up. It is the only unsafe route exempt from the Origin check besides bearer calls.
 - Register every route in `router::routes`, under a `Policy` (`access.rs`): it says who may call, and which limits and Origin check apply. The policy is enforced before the handler runs and writes 400/401/403/429/500/503 into the contract, so `#[utoipa::path]` lists only what is specific to the endpoint. A route without a policy, or a handler taking `AuthUser` on an open route, answers 500.
-- Unsafe methods need the web `Origin` unless bearer-authenticated. `/auth/*` has a per-IP limiter and every route except `/healthz` and `/healthz/bot` (`Policy::PROBE`, also left out of the request log) a global per-IP one (burst 50, 10 req/s); the client IP is the rightmost `X-Forwarded-For`. `TestApp::new` loosens both; ISBN lookup has a per-User limiter.
+- Unsafe methods need the web `Origin` unless bearer-authenticated. `/auth/*` has a per-IP limiter and every route except `/healthz` and `/healthz/bot` (`Policy::PROBE`, also left out of the request log) a global per-IP one (burst 50, 10 req/s); the client IP is `CF-Connecting-IP` (set by Cloudflare, in front of Render), else the rightmost `X-Forwarded-For`. `TestApp::new` loosens both; ISBN lookup has a per-User limiter.
 - Tests: `TestApp::new` uses a generous auth limiter, `TestApp::strict` the real one. `FakeGoogle` (tests/api/support/google.rs) signs ID tokens with a throwaway RSA key kept in `tests/api/support/` (not a secret) and plays JWKS and the token endpoint, PKCE check included. `users(pool)` gives a `TestApp` with an Admin and two Users signed in; `bearer_for` adds more.
 - The `users` trigger blocks deleting or demoting an Admin; a manual SQL demote must disable it first.
 
