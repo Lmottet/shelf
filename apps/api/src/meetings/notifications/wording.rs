@@ -39,12 +39,12 @@ const FR: Words = Words {
     announced: "Nouvelle rencontre du club",
     changed: "Rencontre modifiée",
     cancelled: "Rencontre annulée",
-    answer_request: "Tu viens à la rencontre ?",
+    answer_request: "Tu viens à la rencontre\u{202f}?",
     reminder: "Rappel de rencontre",
-    new_start: "Nouvelle date : ",
-    new_place: "Nouveau lieu : ",
+    new_start: "Nouvelle date\u{202f}: ",
+    new_place: "Nouveau lieu\u{202f}: ",
     place_removed: "Lieu retiré",
-    new_link: "Nouveau lien : ",
+    new_link: "Nouveau lien\u{202f}: ",
     link_removed: "Lien retiré",
     link_changed: "Lien modifié",
     weekdays: [
@@ -287,6 +287,25 @@ mod tests {
             ];
             for text in texts.iter().chain(&words.weekdays).chain(&words.months) {
                 assert_ne!(text.trim(), "");
+            }
+        }
+    }
+
+    /// `DESIGN.md`: a narrow no-break space before `: ; ! ?`.
+    #[test]
+    fn french_puts_a_narrow_no_break_space_before_double_punctuation() {
+        for text in [
+            FR.announced,
+            FR.changed,
+            FR.cancelled,
+            FR.answer_request,
+            FR.reminder,
+            FR.new_start,
+            FR.new_place,
+            FR.new_link,
+        ] {
+            for mark in [" :", " ;", " !", " ?"] {
+                assert!(!text.contains(mark), "{text}");
             }
         }
     }

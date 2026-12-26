@@ -1,3 +1,6 @@
+/** French typesetting puts a narrow no-break space before `: ; ! ?` and inside « », so neither is split from its text. */
+export const NNBSP = '\u{202F}';
+
 // French is the reference language: en.ts must have exactly these keys. It says "tu", except in the
 // messages a signed-out person can get too (no answer, Session over, limits, server failures).
 export const fr = {
@@ -36,14 +39,14 @@ export const fr = {
     unavailable: 'Le service est débordé. Mieux vaut réessayer dans un instant.',
     conflict: 'Ça existe déjà.',
     already_decided: 'C’est déjà décidé.',
-    reading_closed: 'Tu as terminé ou arrêté ce livre : tu ne peux plus y ajouter de progression.',
+    reading_closed: `Tu as terminé ou arrêté ce livre${NNBSP}: tu ne peux plus y ajouter de progression.`,
     progress_out_of_bounds: 'Cette position est hors des limites du livre.',
     entry_date_out_of_range: 'Cette date tombe avant le début de ta lecture, après sa fin, ou dans le futur.',
     author_listed: 'Un livre mentionne encore cet auteur.',
     guild_joined: 'Le bot est encore dans cette guilde.',
     bot_disconnected: 'Le bot Discord est déconnecté.',
-    user_has_blog_posts: 'Cette personne a écrit des billets de blog : supprime-les d’abord.',
-    edition_in_use: 'Ce livre est encore dans ta bibliothèque ou ta liste d’envies : retire-le d’abord.',
+    user_has_blog_posts: `Cette personne a écrit des billets de blog${NNBSP}: supprime-les d’abord.`,
+    edition_in_use: `Ce livre est encore dans ta bibliothèque ou ta liste d’envies${NNBSP}: retire-le d’abord.`,
     slug_frozen: 'L’adresse d’un billet de blog déjà publié ne change plus.',
     post_body_blank: 'Un billet de blog publié doit avoir un texte.',
     author_unnamed: 'L’auteur doit choisir un nom d’affichage avant de publier.',
@@ -69,7 +72,7 @@ export const fr = {
     internal: 'Le serveur a eu un problème. Mieux vaut réessayer plus tard.',
     displayName: {
       empty: 'Entre un nom d’affichage.',
-      too_long: 'Ce nom est trop long : 40 caractères maximum.',
+      too_long: `Ce nom est trop long${NNBSP}: 40 caractères maximum.`,
       control_characters: 'Ce nom contient des caractères interdits.',
       taken: 'Ce nom est déjà pris.',
     },

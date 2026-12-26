@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { getGetMeUrl, getUpdateMeUrl, type Me, type Problem, type UpdateMe } from '@shelf/contract';
+import { NNBSP } from '@shelf/shared';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
@@ -59,7 +60,7 @@ describe('a User without a display name', () => {
     apiWithUser(newcomer());
     const { user } = renderApp('/', { languages: ['fr-FR', 'fr'] });
 
-    await user.click(await screen.findByRole('button', { name: 'FR (Langue : Français)' }));
+    await user.click(await screen.findByRole('button', { name: `FR (Langue${NNBSP}: Français)` }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
 
     expect(await screen.findByRole('heading', { name: 'Choose your display name' })).toBeInTheDocument();

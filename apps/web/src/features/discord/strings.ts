@@ -1,4 +1,4 @@
-import type { TranslationsOf } from '@shelf/shared';
+import { NNBSP, type TranslationsOf } from '@shelf/shared';
 
 /** The Discord section of the Admin area (namespace `discord`). */
 export const fr = {
@@ -19,7 +19,7 @@ export const fr = {
   unavailableChannelHint: 'Le salon enregistré n’existe plus, ou le bot ne peut pas y publier.',
   channelsError: 'On n’arrive pas à lire les salons sur Discord.',
   delete: 'Supprimer',
-  deleteTitle: 'Supprimer {{name}} ?',
+  deleteTitle: `Supprimer {{name}}${NNBSP}?`,
   deleteWarning: 'Tu perdras ses réglages pour de bon.',
   deleteConfirm: 'Supprimer pour de bon',
   cancel: 'Annuler',

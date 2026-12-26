@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { getGetMeUrl, getLogoutUrl, type Me } from '@shelf/contract';
-import { meKeys } from '@shelf/shared';
+import { meKeys, NNBSP } from '@shelf/shared';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
@@ -43,11 +43,11 @@ describe('the signed-in frame', () => {
     apiWithSession();
     const { user } = renderApp('/');
 
-    await screen.findByRole('button', { name: 'Menu : Ada' });
+    await screen.findByRole('button', { name: `Menu${NNBSP}: Ada` });
     await user.tab(); // the app name
     await user.tab(); // the language switcher
     await user.tab(); // the user menu
-    expect(screen.getByRole('button', { name: 'Menu : Ada' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: `Menu${NNBSP}: Ada` })).toHaveFocus();
     await user.keyboard('{Enter}');
 
     expect(await screen.findByRole('menuitem', { name: 'Se déconnecter' })).toBeInTheDocument();

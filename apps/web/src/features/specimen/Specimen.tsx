@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 
 import { BookPlus, Moon, ScanBarcode, Sun, Trash2 } from 'lucide-react';
 
+import { NNBSP } from '@shelf/shared';
+
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { Badge } from '@/components/ui/badge';
@@ -26,9 +28,6 @@ const SWATCHES = [
   ['destructive', 'bg-destructive', ''],
   ['shelf', 'bg-shelf', ''],
 ] as const;
-
-/** French typesetting puts a narrow no-break space before `:`, so the colon never starts a line. */
-const NNBSP = '\u{202F}';
 
 // Real books, with the long French titles the layouts must survive.
 const BOOKS = [
@@ -96,7 +95,7 @@ export function Specimen() {
             <p className='tabular text-sm'>
               Tabular figures line up: <span className='font-medium'>9782070754922 · 1 284 livres · 42 lus</span>
             </p>
-            <p className='font-serif text-lg italic'>« Longtemps, je me suis couché de bonne heure. »</p>
+            <p className='font-serif text-lg italic'>{`«${NNBSP}Longtemps, je me suis couché de bonne heure.${NNBSP}»`}</p>
           </div>
         </Section>
 
