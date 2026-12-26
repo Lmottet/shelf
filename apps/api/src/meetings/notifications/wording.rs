@@ -1,4 +1,5 @@
-//! What a push says, in French and in English, with `GLOSSARY.md`'s terms.
+//! What a push says, in French and in English, following "Words on
+//! screen" in `PRODUCT.md`.
 //! Times are Europe/Paris, the club's, whatever the phone's zone.
 
 use std::borrow::Cow;
@@ -38,7 +39,7 @@ const FR: Words = Words {
     announced: "Nouvelle rencontre du club",
     changed: "Rencontre modifiée",
     cancelled: "Rencontre annulée",
-    answer_request: "Serez-vous à la rencontre ?",
+    answer_request: "Seras-tu à la rencontre ?",
     reminder: "Rappel de rencontre",
     new_start: "Nouvelle date : ",
     new_place: "Nouveau lieu : ",
@@ -68,10 +69,10 @@ const FR: Words = Words {
 };
 
 const EN: Words = Words {
-    announced: "New book club Meeting",
+    announced: "New book club meeting",
     changed: "Meeting changed",
     cancelled: "Meeting cancelled",
-    answer_request: "Are you going to the Meeting?",
+    answer_request: "Are you going to the meeting?",
     reminder: "Meeting reminder",
     new_start: "New date: ",
     new_place: "New place: ",

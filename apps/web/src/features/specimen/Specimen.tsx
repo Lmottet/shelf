@@ -94,7 +94,7 @@ export function Specimen() {
             </p>
             <p className='text-sm text-muted-foreground'>Secondary text: muted ink, still 4.5:1 on paper, card and linen.</p>
             <p className='tabular text-sm'>
-              Tabular figures line up: <span className='font-medium'>9782070754922 · 1 284 livres · 42 Readings</span>
+              Tabular figures line up: <span className='font-medium'>9782070754922 · 1 284 livres · 42 lus</span>
             </p>
             <p className='font-serif text-lg italic'>« Longtemps, je me suis couché de bonne heure. »</p>
           </div>
@@ -114,7 +114,7 @@ export function Specimen() {
         <Section title='Buttons'>
           <div className='flex flex-wrap items-center gap-3'>
             <Button>
-              <BookPlus aria-hidden /> Add to Library
+              <BookPlus aria-hidden /> Add to library
             </Button>
             <Button variant='highlight'>
               <ScanBarcode aria-hidden /> Scan an ISBN
@@ -162,7 +162,7 @@ export function Specimen() {
             </div>
           </div>
           <div className='max-w-xl'>
-            <ErrorAlert>The book lookup is unavailable right now. Try again in a minute, or add the Edition by hand.</ErrorAlert>
+            <ErrorAlert>The book lookup is unavailable right now. Try again in a minute, or add the book by hand.</ErrorAlert>
           </div>
         </Section>
 
@@ -176,7 +176,7 @@ export function Specimen() {
             <Badge variant='outline'>Ebook</Badge>
             <Badge variant='outline'>Audio</Badge>
             <Badge variant='solid'>Admin</Badge>
-            <Badge variant='destructive'>Abandoned</Badge>
+            <Badge variant='destructive'>Stopped</Badge>
           </div>
         </Section>
 
@@ -222,7 +222,7 @@ export function Specimen() {
             <Card>
               <CardHeader>
                 <CardTitle>Lookup found nothing</CardTitle>
-                <CardDescription>No match for 9791090636071. Add the Edition by hand, or try the lookup again.</CardDescription>
+                <CardDescription>No match for 9791090636071. Add the book by hand, or try the lookup again.</CardDescription>
                 <CardAction>
                   <Badge variant='highlight'>Not found</Badge>
                 </CardAction>

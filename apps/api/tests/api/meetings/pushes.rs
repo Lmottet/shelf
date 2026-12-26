@@ -154,7 +154,7 @@ async fn everyone_but_the_creator_is_told_once_in_their_language(pool: PgPool) {
             }),
             json!({
                 "to": phone("bob"),
-                "title": "New book club Meeting",
+                "title": "New book club meeting",
                 "body": "Thursday 14 March at 19:00 · Chez Léa",
                 "channelId": "meetings",
                 "priority": "normal",

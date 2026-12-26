@@ -12,13 +12,13 @@ describe('the language switcher', () => {
     server.use(signedOut());
     const { user } = renderApp('/login', { languages: ['fr-FR', 'fr'] });
     // Domain terms come from the shared `domain` namespace, lower-cased inside a French sentence.
-    expect(await screen.findByText('Connectez-vous pour retrouver votre bibliothèque.')).toBeInTheDocument();
+    expect(await screen.findByText('Se connecter pour retrouver sa bibliothèque.')).toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: 'FR (Langue : Français)' }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
-    expect(screen.getByText('Sign in to get to your Library.')).toBeInTheDocument();
+    expect(screen.getByText('Sign in to get to your library.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'EN (Language: English)' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('lang', 'en');
   });
@@ -35,7 +35,7 @@ describe('the language switcher', () => {
     await user.keyboard('{ArrowDown}{Enter}');
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: 'User menu: Ada' })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'Menu: Ada' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'EN (Language: English)' })).toBeInTheDocument();
     // No screen shows them yet; they live in the same i18n instance, under @shelf/shared's namespaces.
     expect(i18n.t('domain:library')).toBe('Library');

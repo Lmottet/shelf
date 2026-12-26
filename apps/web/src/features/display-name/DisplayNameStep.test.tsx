@@ -101,7 +101,7 @@ describe('a name the shared rules refuse', () => {
     await user.clear(await screen.findByRole('textbox', { name: 'Nom d’affichage' }));
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
 
-    expect(await screen.findByText('Saisissez un nom d’affichage.')).toBeInTheDocument();
+    expect(await screen.findByText('Saisis un nom d’affichage.')).toBeInTheDocument();
   });
 });
 
@@ -156,7 +156,7 @@ describe('saving the name', () => {
     await user.click(saveButton());
 
     // The frame shows the name `GET /me` now returns.
-    expect(await screen.findByRole('button', { name: 'User menu: Countess' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Menu: Countess' }, { timeout: 3000 })).toBeInTheDocument();
     expect(api.patches).toEqual([{ display_name: 'Countess' }]);
     expect(router.state.location.href).toBe('/');
   });

@@ -6,9 +6,9 @@ export const fr = {
   loading: 'Chargement…',
   frame: {
     navigation: 'Navigation',
-    userMenu: 'Menu utilisateur : {{name}}',
+    userMenu: 'Menu : {{name}}',
     signOut: 'Se déconnecter',
-    signOutFailed: 'La déconnexion a échoué. Réessayez.',
+    signOutFailed: 'La déconnexion a échoué. Réessaie.',
   },
   language: {
     // Starts with the code the button shows, so its name holds the visible text (WCAG 2.5.3).
@@ -28,7 +28,7 @@ export const en = {
   loading: 'Loading…',
   frame: {
     navigation: 'Navigation',
-    userMenu: 'User menu: {{name}}',
+    userMenu: 'Menu: {{name}}',
     signOut: 'Sign out',
     signOutFailed: 'Signing out failed. Try again.',
   },

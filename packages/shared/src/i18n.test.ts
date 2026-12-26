@@ -73,8 +73,9 @@ describe('label keys', () => {
     for (const language of languages) expect(translate(language, formatLabelKey(format))).toEqual(expect.any(String));
   });
 
-  it('says what the French labels say', () => {
-    expect(translate('fr', readingStatusLabelKey('abandoned'))).toBe('Abandonné');
+  it('says what the labels say', () => {
+    expect(translate('fr', readingStatusLabelKey('abandoned'))).toBe('Arrêté');
+    expect(translate('en', readingStatusLabelKey('abandoned'))).toBe('Stopped');
     expect(translate('en', formatLabelKey('ebook'))).toBe('Ebook');
   });
 });
