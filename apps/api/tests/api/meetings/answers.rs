@@ -1,4 +1,4 @@
-use super::{path, starting};
+use super::{path, read, starting};
 use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -13,12 +13,6 @@ async fn answer(u: &Users, meeting: &Value, bearer: &str, going: bool) -> (u16, 
     let to = format!("{}/answer", path(meeting));
     let body = json!({ "going": going });
     api(&u.app, "PUT", &to, Some(bearer), Some(body)).await
-}
-
-async fn read(u: &Users, meeting: &Value, bearer: &str) -> Value {
-    let (status, got) = api(&u.app, "GET", &path(meeting), Some(bearer), None).await;
-    assert_eq!(status, 200, "{got}");
-    got
 }
 
 async fn listed(u: &Users, bearer: &str) -> Value {

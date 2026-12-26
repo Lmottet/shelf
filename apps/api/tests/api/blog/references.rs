@@ -292,11 +292,7 @@ impl Blog {
     }
 
     async fn cards_of(&self, post: &Value) -> Vec<(String, String)> {
-        let (status, got) = self
-            .call("GET", &path_of(post), Some(&self.u.admin), None)
-            .await;
-        assert_eq!(status, 200, "{got}");
-        reference_cards(&got)
+        reference_cards(&self.admin_view(post).await)
     }
 
     /// The stored places, which the API shows only as an order.

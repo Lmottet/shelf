@@ -433,7 +433,7 @@ async fn paged_item(u: &Users, title: &str) -> String {
 }
 
 /// Start a Reading on Ann's item, with `position` logged on it when given.
-async fn read_from(u: &Users, item: &str, started_on: &str, position: Option<i32>) -> String {
+async fn start_reading(u: &Users, item: &str, started_on: &str, position: Option<i32>) -> String {
     let body = json!({ "started_on": started_on });
     let reading = create_reading(u, &u.ann, item, body).await;
     if let Some(position) = position {
@@ -468,26 +468,26 @@ fn page(position: i32, on: &str, percent: i32) -> Value {
 /// reading" have a current position.
 async fn library_in_every_state(u: &Users) {
     let reading = paged_item(u, "Reading").await;
-    read_from(u, &reading, "2026-01-05", Some(50)).await;
+    start_reading(u, &reading, "2026-01-05", Some(50)).await;
     let also = paged_item(u, "Also reading").await;
-    read_from(u, &also, "2026-01-06", Some(120)).await;
+    start_reading(u, &also, "2026-01-06", Some(120)).await;
     for (title, outcome) in [("Finished", "finished"), ("Abandoned", "abandoned")] {
         let item = paged_item(u, title).await;
-        let closed = read_from(u, &item, "2026-01-05", Some(80)).await;
+        let closed = start_reading(u, &item, "2026-01-05", Some(80)).await;
         close_reading(u, &item, &closed, outcome).await;
     }
     paged_item(u, "Not started").await;
     let unlogged = paged_item(u, "No entry").await;
-    read_from(u, &unlogged, "2026-01-05", None).await;
+    start_reading(u, &unlogged, "2026-01-05", None).await;
     // A re-read starts from nothing, not from the first pass's position.
     let reread = paged_item(u, "Re-read").await;
-    let first = read_from(u, &reread, "2026-01-05", Some(200)).await;
+    let first = start_reading(u, &reread, "2026-01-05", Some(200)).await;
     close_reading(u, &reread, &first, "finished").await;
-    read_from(u, &reread, "2026-03-01", None).await;
+    start_reading(u, &reread, "2026-03-01", None).await;
     // An open Reading is the current one, even beside a newer finished one.
     let older = paged_item(u, "Older open").await;
-    read_from(u, &older, "2026-01-05", Some(30)).await;
-    let latest = read_from(u, &older, "2026-01-10", None).await;
+    start_reading(u, &older, "2026-01-05", Some(30)).await;
+    let latest = start_reading(u, &older, "2026-01-10", None).await;
     close_reading(u, &older, &latest, "finished").await;
 }
 

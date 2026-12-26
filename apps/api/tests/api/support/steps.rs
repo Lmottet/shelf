@@ -1,7 +1,6 @@
-//! Setup steps that several modules take through the API. Each one asserts
-//! that it worked, showing the answer when it did not, so a test fails where
-//! its setup broke. A module whose tests expect a refusal calls the endpoint
-//! itself.
+//! Steps that several modules take. Those that call the API assert that it
+//! worked, showing the answer when it did not, so a test fails where its setup
+//! broke. A module whose tests expect a refusal calls the endpoint itself.
 
 use std::fmt::Display;
 
@@ -107,9 +106,15 @@ pub(crate) async fn suggested_names(u: &Users, kind: &str, q: &str) -> Value {
     found.iter().map(|entry| entry["name"].clone()).collect()
 }
 
-/// A new Tag; returns its id.
+// ---- Tags --------------------------------------------------------------------
+
+/// A new Tag, made by the Admin; returns its id. `is_mood` is sent only when
+/// true, so that the other Tags take the API's default.
 pub(crate) async fn create_tag(u: &Users, name: &str, spoiler: bool, mood: bool) -> String {
-    let body = json!({ "name": name, "is_spoiler": spoiler, "is_mood": mood, "color": "#aa00ff" });
+    let mut body = json!({ "name": name, "is_spoiler": spoiler, "color": "#aa00ff" });
+    if mood {
+        body["is_mood"] = json!(true);
+    }
     id_in(&expect(201, u, "POST", "/tags", &u.admin, Some(body)).await)
 }
 
@@ -193,7 +198,7 @@ pub(crate) async fn return_loan(u: &Users, bearer: &str, loan: &str) {
 
 // ---- Meetings ------------------------------------------------------------------
 
-/// A new Meeting with this body.
+/// A new Meeting with this body, announced by the Admin.
 pub(crate) async fn create_meeting(u: &Users, body: Value) -> Value {
     expect(201, u, "POST", "/meetings", &u.admin, Some(body)).await
 }

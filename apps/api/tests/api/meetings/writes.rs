@@ -1,4 +1,4 @@
-use super::{create, path, starting};
+use super::{create, edit, path, starting};
 use crate::{logs, support::*};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -32,12 +32,6 @@ async fn notified(u: &Users, meeting: &Value) -> Notified {
     .fetch_one(&u.pool)
     .await
     .unwrap()
-}
-
-async fn patch(u: &Users, meeting: &Value, body: Value) -> Value {
-    let (status, updated) = api(&u.app, "PATCH", &path(meeting), Some(&u.admin), Some(body)).await;
-    assert_eq!(status, 200, "{updated}");
-    updated
 }
 
 /// `at` is within a few seconds of `expected`: the test clock keeps ticking.
@@ -127,14 +121,14 @@ async fn fields_that_do_not_fit_are_refused_by_name(pool: PgPool) {
 async fn an_update_keeps_what_is_absent_and_clears_what_is_null(pool: PgPool) {
     let u = users(pool).await;
     let made = create(&u, full()).await;
-    assert_eq!(patch(&u, &made, json!({})).await, made);
+    assert_eq!(edit(&u, &made, json!({})).await, made);
 
-    let renamed = patch(&u, &made, json!({ "place": "Park" })).await;
+    let renamed = edit(&u, &made, json!({ "place": "Park" })).await;
     let mut expected = made.clone();
     expected["place"] = json!("Park");
     assert_eq!(renamed, expected);
 
-    let cleared = patch(
+    let cleared = edit(
         &u,
         &made,
         json!({ "ends_at": null, "place": null, "link": null, "description": null }),
@@ -176,7 +170,7 @@ async fn a_meeting_can_be_edited_after_it_started(pool: PgPool) {
     let u = users(pool).await;
     let made = create(&u, full()).await;
     u.app.clock.set(datetime!(2026-04-01 12:00 UTC));
-    let updated = patch(&u, &made, json!({ "place": "Where we really met" })).await;
+    let updated = edit(&u, &made, json!({ "place": "Where we really met" })).await;
     assert_eq!(updated["place"], "Where we really met");
 }
 
@@ -188,7 +182,7 @@ async fn notifiable_edits_are_recorded_and_accumulate_within_five_minutes(pool: 
     let created = notified(&u, &made).await;
 
     u.app.clock.set(NOW + Duration::hours(1));
-    patch(&u, &made, json!({ "place": "Park" })).await;
+    edit(&u, &made, json!({ "place": "Park" })).await;
     let placed = notified(&u, &made).await;
     assert_eq!(placed.flags(), (false, true, false));
     assert!(near(placed.changed_at.unwrap(), NOW + Duration::hours(1)));
@@ -196,7 +190,7 @@ async fn notifiable_edits_are_recorded_and_accumulate_within_five_minutes(pool: 
 
     // Neither the description nor the end is notifiable.
     u.app.clock.advance(Duration::minutes(1));
-    patch(
+    edit(
         &u,
         &made,
         json!({ "description": "Chapter two.", "ends_at": "2026-03-05T21:00:00Z" }),
@@ -205,14 +199,14 @@ async fn notifiable_edits_are_recorded_and_accumulate_within_five_minutes(pool: 
     assert_eq!(notified(&u, &made).await, placed);
 
     u.app.clock.advance(Duration::minutes(1));
-    patch(&u, &made, json!({ "starts_at": "2026-03-05T19:00:00Z" })).await;
+    edit(&u, &made, json!({ "starts_at": "2026-03-05T19:00:00Z" })).await;
     let moved = notified(&u, &made).await;
     assert_eq!(moved.flags(), (true, true, false));
     assert!(moved.changed_at > placed.changed_at);
     assert_eq!(Some(moved.schedule_set_at), moved.changed_at);
 
     u.app.clock.advance(Duration::minutes(6));
-    patch(&u, &made, json!({ "link": null })).await;
+    edit(&u, &made, json!({ "link": null })).await;
     let unlinked = notified(&u, &made).await;
     assert_eq!(unlinked.flags(), (false, false, true));
     assert_eq!(unlinked.schedule_set_at, moved.schedule_set_at);
@@ -229,9 +223,9 @@ async fn sending_the_same_values_again_changes_nothing(pool: PgPool) {
 
     u.app.clock.advance(Duration::hours(1));
     body["place"] = json!(" Library ");
-    patch(&u, &made, body).await;
+    edit(&u, &made, body).await;
     // The same instant, written from Paris.
-    patch(
+    edit(
         &u,
         &made,
         json!({ "starts_at": "2026-03-05T19:00:00.123456+01:00" }),
@@ -312,7 +306,7 @@ async fn no_log_line_carries_a_description(pool: PgPool) {
     let mut body = full();
     body["description"] = json!("whispered-words");
     let made = create(&u, body).await;
-    patch(&u, &made, json!({ "description": "whispered-again" })).await;
+    edit(&u, &made, json!({ "description": "whispered-again" })).await;
     let written = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
     assert!(written.contains("/meetings"), "nothing was captured");
     assert!(!written.contains("whispered"), "{written}");

@@ -21,7 +21,7 @@ use wiremock::{
     matchers::{method, path as at},
 };
 
-use super::{create, path};
+use super::{create, edit, path};
 use crate::support::*;
 
 pub(super) const SEND: &str = "/expo/--/api/v2/push/send";
@@ -479,11 +479,6 @@ async fn the_running_timer_sends_when_a_write_wakes_it(pool: PgPool) {
         .await
         .expect("sent on the wake");
     task.abort();
-}
-
-pub(super) async fn edit(u: &Users, meeting: &Value, body: Value) {
-    let (status, _) = api(&u.app, "PATCH", &path(meeting), Some(&u.admin), Some(body)).await;
-    assert_eq!(status, 200);
 }
 
 pub(super) async fn cancel(u: &Users, meeting: &Value) {

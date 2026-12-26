@@ -1,6 +1,6 @@
 //! The books a Meeting discusses: cards built from the live catalogue.
 
-use super::{create, path, starting};
+use super::{create, path, read, starting};
 use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -18,13 +18,6 @@ async fn referring(u: &Users, references: &[Value]) -> Value {
 
 async fn patch(u: &Users, meeting: &Value, body: Value) -> (u16, Value) {
     api(&u.app, "PATCH", &path(meeting), Some(&u.admin), Some(body)).await
-}
-
-/// Read back as the Admin, whose answers carry the same as a write of theirs.
-async fn read(u: &Users, meeting: &Value) -> Value {
-    let (status, got) = api(&u.app, "GET", &path(meeting), Some(&u.admin), None).await;
-    assert_eq!(status, 200, "{got}");
-    got
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -48,7 +41,7 @@ async fn references_are_kept_in_order_and_a_repeat_keeps_its_first_place(pool: P
         meeting["references"][0],
         json!({ "kind": "series", "series": { "id": cycle, "name": "Les Rougon-Macquart" } })
     );
-    assert_eq!(read(&u, &meeting).await, meeting);
+    assert_eq!(read(&u, &meeting, &u.admin).await, meeting);
 
     let bare = starting(&u, "2031-04-05T18:00:00Z").await;
     assert_eq!(bare["references"], json!([]));
@@ -150,7 +143,7 @@ async fn an_update_replaces_keeps_or_clears_the_references(pool: PgPool) {
     assert_eq!(status, 200, "{replaced}");
     let both = expected_cards(&[("series", &cycle), ("edition", &book)]);
     assert_eq!(reference_cards(&replaced), both);
-    assert_eq!(read(&u, &meeting).await, replaced);
+    assert_eq!(read(&u, &meeting, &u.admin).await, replaced);
 
     for cleared in [json!([]), Value::Null] {
         patch(&u, &meeting, json!({ "references": listed })).await;
@@ -198,7 +191,7 @@ async fn a_meeting_takes_ten_references_and_no_more(pool: PgPool) {
     assert_eq!((status, &problem["code"]), (422, &json!("validation")));
     let (status, problem) = patch(&u, &meeting, json!({ "references": listed })).await;
     assert_eq!((status, &problem["code"]), (422, &json!("validation")));
-    assert_eq!(read(&u, &meeting).await, meeting);
+    assert_eq!(read(&u, &meeting, &u.admin).await, meeting);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -244,7 +237,7 @@ async fn a_manual_edition_is_refused_like_an_unknown_target(pool: PgPool) {
     // Nothing was made or changed by any of it.
     let (_, list) = api(&u.app, "GET", "/meetings", Some(&u.ann), None).await;
     assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
-    assert_eq!(read(&u, &meeting).await, meeting);
+    assert_eq!(read(&u, &meeting, &u.admin).await, meeting);
 
     // A Meeting that is not there, or no longer takes writes, is told first.
     let refused = json!({ "references": [reference("series", &unknown)] });
@@ -285,7 +278,11 @@ async fn a_merge_moves_the_reference_to_the_survivor(pool: PgPool) {
     let cancel = format!("{}/cancel", path(&called_off));
     let (status, _) = api(&u.app, "POST", &cancel, Some(&u.admin), None).await;
     assert_eq!(status, 200);
-    let before: Vec<_> = [read(&u, &upcoming).await, read(&u, &called_off).await].into();
+    let before: Vec<_> = [
+        read(&u, &upcoming, &u.admin).await,
+        read(&u, &called_off, &u.admin).await,
+    ]
+    .into();
     let columns = "SELECT array_agg((m.*)::text ORDER BY id) FROM meetings m";
     let rows: Vec<String> = sqlx::query_scalar(columns)
         .fetch_one(&u.pool)
@@ -296,7 +293,7 @@ async fn a_merge_moves_the_reference_to_the_survivor(pool: PgPool) {
 
     for mut meeting in before {
         meeting["references"][0]["series"] = json!({ "id": into, "name": "Les Rougon-Macquart" });
-        assert_eq!(read(&u, &meeting).await, meeting);
+        assert_eq!(read(&u, &meeting, &u.admin).await, meeting);
     }
     // What the catalogue does is not a change of the Meeting.
     let after: Vec<String> = sqlx::query_scalar(columns)
@@ -349,11 +346,11 @@ async fn a_meeting_referencing_both_series_keeps_the_earlier_place(pool: PgPool)
     merge_into(&u, "series", &from, &into).await;
 
     assert_eq!(
-        reference_cards(&read(&u, &survivor_first).await),
+        reference_cards(&read(&u, &survivor_first, &u.admin).await),
         expected_cards(&[("edition", &one), ("series", &into), ("edition", &two)])
     );
     assert_eq!(
-        reference_cards(&read(&u, &merged_first).await),
+        reference_cards(&read(&u, &merged_first, &u.admin).await),
         expected_cards(&[("series", &into), ("edition", &one), ("edition", &two)])
     );
     for meeting in [&survivor_first, &merged_first] {
@@ -374,7 +371,7 @@ async fn a_deleted_series_takes_its_reference_and_the_meeting_stays(pool: PgPool
     assert_eq!(status, 204);
 
     meeting["references"].as_array_mut().unwrap().remove(0);
-    assert_eq!(read(&u, &meeting).await, meeting);
+    assert_eq!(read(&u, &meeting, &u.admin).await, meeting);
 }
 
 /// Delete a Series two Meetings reference, while a transaction stands in for a
@@ -455,7 +452,7 @@ async fn merges_and_a_save_of_the_same_meeting_all_succeed(pool: PgPool) {
         );
         // The save wins, or comes after a merge and names what is gone.
         assert!(status == 200 || status == 422, "{saved}");
-        let kept = reference_cards(&read(&u, &meeting).await);
+        let kept = reference_cards(&read(&u, &meeting, &u.admin).await);
         assert!(kept.contains(&expected_cards(&[("edition", &last)])[0]));
         let dense: Vec<i32> = (1..).take(kept.len()).collect();
         assert_eq!(places(&u, &meeting).await, dense, "round {round}");
