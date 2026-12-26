@@ -4,7 +4,7 @@ Neon's own history is short on the free plan, so a nightly encrypted dump is the
 
 ## How it works
 
-- A **private** repo `<owner>/shelf-ops` holds one workflow, a copy of `infra/backup/backup.yml`. It runs nightly (03:17 UTC), dumps Neon with `pg_dump --format=custom` (client 18, matching Neon), fails if the dump exceeds 50 MB, encrypts it with `age` to a public key, and keeps the `.age` file as a 30-day artifact.
+- A **private** repo `<owner>/shelf-ops` holds one workflow, a copy of `infra/backup/backup.yml`. It runs nightly (03:17 UTC), dumps Neon with `pg_dump --format=custom` (client 19, matching Neon), fails if the dump exceeds 50 MB, encrypts it with `age` to a public key, and keeps the `.age` file as a 30-day artifact.
 - The **private age key** lives only in your password manager (plus one offline copy). GitHub holds the public key (`AGE_PUBLIC_KEY`) and the Neon direct URL (`NEON_DIRECT_URL`), so a leaked ops repo yields ciphertext, never data.
 - GitHub pauses scheduled workflows in a repo with no activity for 60 days. Re-enable it from the Actions tab if you get that notice; failure emails go to the repo owner.
 
@@ -15,7 +15,7 @@ Neon's own history is short on the free plan, so a nightly encrypted dump is the
 3. In `shelf-ops` > Settings > Secrets and variables > Actions, add `NEON_DIRECT_URL` and `AGE_PUBLIC_KEY`.
 4. Run the workflow once by hand (Actions > Backup > Run workflow) and check that the artifact appears.
 
-## Restore (into a local Postgres 18)
+## Restore (into a local Postgres 19)
 
 ```bash
 # 1. Download the artifact from shelf-ops (Actions > a run > shelf-backup), unzip it.
@@ -82,6 +82,6 @@ NEON_DIRECT_URL='postgres://…' KEEP_EMAILS='you@example.com' infra/pull-prod.s
 
 Tested end to end against a local stand-in for Neon (2026-12-20): sessions and invitations stayed behind, every other User was anonymised, notes were blanked. The first pull from the real Neon needs at least one User there (your Admin row), because the scrub refuses to run when `KEEP_EMAILS` matches nobody.
 
-Needs PostgreSQL 18 (client tools and a local server). Sign in locally with a separate dev OAuth client; your kept row keeps your real `google_sub`.
+Needs PostgreSQL 19 (client tools and a local server). Sign in locally with a separate dev OAuth client; your kept row keeps your real `google_sub`.
 
 Whenever a migration adds a column holding personal data (emails, free text, names), extend `scrub.sql` in the same change. `apps/api/tests/api/prod_copy.rs` fails until every text column is scrubbed, excluded from the dump or allowlisted with a reason.

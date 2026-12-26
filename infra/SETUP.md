@@ -19,7 +19,7 @@ Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](
 ### Neon
 
 - Project `shelf`, region AWS Europe Central 1 (Frankfurt), Free plan, branch `production`.
-- Postgres major version: **18** (default at creation, 2026-12-20). Re-check if Neon changes the default.
+- Postgres major version: **19**, picked at creation: Neon still defaults to 18. Chosen on 2026-12-26 over staying on 18, which nobody had picked: Neon has no in-place major upgrade, so moving means a new project and a dump and restore, cheap before people join and harder after. 19's headline features are for bigger databases; the risk taken is a young `.0` release.
 - One URL from the project's Connect dialog: the **direct** one, used both for migrations and by the API at runtime (ADR 0009): the API keeps its own small pool, so not the pooled one.
 
 ### GitHub (`<owner>/shelf`)
@@ -231,7 +231,7 @@ So, in order:
 ## Checks to record after the first real deploy
 
 - [x] Render sets `X-Forwarded-For` as expected (one test request; used by rate limiting).
-- [x] Neon's Postgres major (18) matches CI and docker-compose (bumped from 17 on 2026-12-20). Keep the backup client on 18 too.
+- [x] Neon's Postgres major (19) matches CI and docker-compose. Keep the backup client on 19 too.
 - [x] Image size fits the free instance. Memory use could not be measured (see the table).
 - [x] A failing migration leaves the old version serving (by test and step order, not run against production).
 - [x] Rollback to an older SHA works without a rebuild.

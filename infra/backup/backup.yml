@@ -25,14 +25,14 @@ jobs:
     env:
       MAX_BYTES: 52428800 # 50 MB guard on the plaintext dump
     steps:
-      # pg_dump must be at least Neon's major (18); the runner's default is older.
-      - name: Install PostgreSQL 18 client
+      # pg_dump must be at least Neon's major (19); the runner's default is older.
+      - name: Install PostgreSQL 19 client
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-client-18
+          sudo apt-get install -y --no-install-recommends postgresql-client-19
 
       # Ubuntu packages an old age that cannot read post-quantum (age1pq1...) recipients,
       # so fetch a pinned release and check its hash.
@@ -54,7 +54,7 @@ jobs:
           NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
         run: |
           set -euo pipefail
-          /usr/lib/postgresql/18/bin/pg_dump --format=custom --no-owner --no-acl \
+          /usr/lib/postgresql/19/bin/pg_dump --format=custom --no-owner --no-acl \
             --file=shelf.dump "$NEON_DIRECT_URL"
           size=$(stat -c %s shelf.dump)
           echo "dump size: $size bytes (guard: $MAX_BYTES)"
