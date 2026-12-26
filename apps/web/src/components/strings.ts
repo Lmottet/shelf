@@ -1,4 +1,4 @@
-import type { TranslationsOf } from '@shelf/shared';
+import { NNBSP, type TranslationsOf } from '@shelf/shared';
 
 /** The app frame's strings (namespace `app`): header, loading, language switcher, not found. */
 export const fr = {
@@ -6,19 +6,19 @@ export const fr = {
   loading: 'Chargement…',
   frame: {
     navigation: 'Navigation',
-    userMenu: 'Menu utilisateur : {{name}}',
+    userMenu: `Menu${NNBSP}: {{name}}`,
     signOut: 'Se déconnecter',
-    signOutFailed: 'La déconnexion a échoué. Réessayez.',
+    signOutFailed: 'La déconnexion n’a pas marché. Réessaie.',
   },
   language: {
     // Starts with the code the button shows, so its name holds the visible text (WCAG 2.5.3).
-    switcher: '{{code}} (Langue : {{language}})',
+    switcher: `{{code}} (Langue${NNBSP}: {{language}})`,
     // Each language by its own name, whatever the language in use.
     names: { fr: 'Français', en: 'English' },
   },
   notFound: {
     title: 'Page introuvable',
-    description: 'Cette adresse ne correspond à aucune page.',
+    description: 'Cette adresse ne mène à aucune page.',
     backHome: 'Retour à l’accueil',
   },
 } as const;
@@ -28,7 +28,7 @@ export const en = {
   loading: 'Loading…',
   frame: {
     navigation: 'Navigation',
-    userMenu: 'User menu: {{name}}',
+    userMenu: 'Menu: {{name}}',
     signOut: 'Sign out',
     signOutFailed: 'Signing out failed. Try again.',
   },

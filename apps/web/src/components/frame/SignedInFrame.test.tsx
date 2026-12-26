@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { getGetMeUrl, getLogoutUrl, type Me } from '@shelf/contract';
-import { meKeys } from '@shelf/shared';
+import { meKeys, NNBSP } from '@shelf/shared';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
@@ -36,18 +36,18 @@ describe('the signed-in frame', () => {
     const header = await screen.findByRole('banner');
     expect(within(header).getByRole('link', { name: 'Shelf' })).toHaveAttribute('href', '/');
     expect(within(header).getByRole('navigation', { name: 'Navigation' })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: 'User menu: Ada' })).toHaveTextContent('Ada');
+    expect(within(header).getByRole('button', { name: 'Menu: Ada' })).toHaveTextContent('Ada');
   });
 
   it('opens the user menu from the keyboard', async () => {
     apiWithSession();
     const { user } = renderApp('/');
 
-    await screen.findByRole('button', { name: 'Menu utilisateur : Ada' });
+    await screen.findByRole('button', { name: `Menu${NNBSP}: Ada` });
     await user.tab(); // the app name
     await user.tab(); // the language switcher
     await user.tab(); // the user menu
-    expect(screen.getByRole('button', { name: 'Menu utilisateur : Ada' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: `Menu${NNBSP}: Ada` })).toHaveFocus();
     await user.keyboard('{Enter}');
 
     expect(await screen.findByRole('menuitem', { name: 'Se déconnecter' })).toBeInTheDocument();
@@ -56,13 +56,13 @@ describe('the signed-in frame', () => {
   it('shows the new name once the User is refreshed (after PATCH /me, say)', async () => {
     apiWithSession(aMe({ display_name: 'Ada' }));
     const { router, queryClient } = renderApp('/', { languages: ['en'] });
-    await screen.findByRole('button', { name: 'User menu: Ada' });
+    await screen.findByRole('button', { name: 'Menu: Ada' });
 
     server.use(meHandler(aMe({ display_name: 'Countess' })));
     await queryClient.invalidateQueries({ queryKey: meKeys.all });
     await router.navigate({ to: '/', search: { x: 1 } });
 
-    expect(await screen.findByRole('button', { name: 'User menu: Countess' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Menu: Countess' })).toBeInTheDocument();
   });
 });
 
@@ -71,7 +71,7 @@ describe('signing out', () => {
     const api = apiWithSession();
     const { router, queryClient, user } = renderApp('/', { languages: ['en'] });
 
-    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
+    await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe('signing out', () => {
     apiWithSession(aMe(), () => problemResponse(aProblem(401, 'unauthenticated')));
     const { router, user } = renderApp('/', { languages: ['en'] });
 
-    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
+    await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('signing out', () => {
     apiWithSession(aMe(), () => problemResponse(aProblem(500, 'internal')));
     const { router, user } = renderApp('/', { languages: ['en'] });
 
-    await user.click(await screen.findByRole('button', { name: 'User menu: Ada' }));
+    await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Signing out failed. Try again.');

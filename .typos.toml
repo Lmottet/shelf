@@ -29,21 +29,25 @@ an_item_cannot_name_an_owner_other_than_its_librarys = "an_item_cannot_name_an_o
 # ISO 639-2 code for French.
 fre = "fre"
 
-# The files with French copy, and the test that types French.
+# The files with French copy, and the tests that read or type French.
 [type.french]
-extend-glob = ["fr.ts", "strings.ts", "DisplayNameStep.test.tsx"]
+extend-glob = ["fr.ts", "strings.ts", "DisplayNameStep.test.tsx", "LanguageSwitcher.test.tsx"]
 
 [type.french.extend-words]
 # "d’abord".
 abord = "abord"
 adresse = "adresse"
 commandes = "commandes"
+connecte = "connecte"
 contient = "contient"
 cours = "cours"
-informations = "informations"
-mis = "mis"
+demandes = "demandes"
+futur = "futur"
+groupe = "groupe"
 pris = "pris"
+reste = "reste"
 sur = "sur"
+toi = "toi"
 valide = "valide"
 
 # The French column of its "Words on screen".

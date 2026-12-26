@@ -22,4 +22,11 @@ describe("the app's strings", () => {
       }
     }
   });
+
+  it('put a narrow no-break space (U+202F) before French double punctuation (DESIGN.md)', () => {
+    for (const path of keyPaths(appStrings.fr)) {
+      const value = path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], appStrings.fr);
+      expect(value, path).not.toMatch(/[ \u{A0}][:;!?»]|«[ \u{A0}]/u);
+    }
+  });
 });

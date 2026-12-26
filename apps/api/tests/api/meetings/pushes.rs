@@ -147,7 +147,7 @@ async fn everyone_but_the_creator_is_told_once_in_their_language(pool: PgPool) {
             }),
             json!({
                 "to": phone("bob"),
-                "title": "New book club Meeting",
+                "title": "New book club meeting",
                 "body": "Thursday 14 March at 19:00 · Chez Léa",
                 "channelId": "meetings",
                 "priority": "normal",
@@ -548,7 +548,7 @@ async fn a_new_start_is_told_once_to_everyone(pool: PgPool) {
             "changed",
             (
                 "Rencontre modifiée",
-                "Nouvelle date : Vendredi 15 mars à 19:30 · Chez Léa"
+                "Nouvelle date\u{202f}: Vendredi 15 mars à 19:30 · Chez Léa"
             ),
             (
                 "Meeting changed",
@@ -578,7 +578,7 @@ async fn edits_two_minutes_apart_push_twice_the_second_naming_both(pool: PgPool)
             "changed",
             (
                 "Rencontre modifiée",
-                "Jeudi 14 mars à 19:00 · Nouveau lieu : Au café"
+                "Jeudi 14 mars à 19:00 · Nouveau lieu\u{202f}: Au café"
             ),
             (
                 "Meeting changed",
@@ -593,7 +593,7 @@ async fn edits_two_minutes_apart_push_twice_the_second_naming_both(pool: PgPool)
             "changed",
             (
                 "Rencontre modifiée",
-                "Jeudi 14 mars à 19:00 · Nouveau lieu : Au café · Nouveau lien : https://meet.example/x"
+                "Jeudi 14 mars à 19:00 · Nouveau lieu\u{202f}: Au café · Nouveau lien\u{202f}: https://meet.example/x"
             ),
             (
                 "Meeting changed",
@@ -732,7 +732,7 @@ async fn a_push_names_the_first_book_discussed(pool: PgPool) {
     edit(&u, &meeting, body).await;
     assert_eq!(
         run_at(&u, minutes(10)).await[1]["body"],
-        "Jeudi 14 mars à 19:00 · Germinal · Nouveau lieu : Au café"
+        "Jeudi 14 mars à 19:00 · Germinal · Nouveau lieu\u{202f}: Au café"
     );
 
     u.app.clock.set(minutes(20));

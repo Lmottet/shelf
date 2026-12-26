@@ -309,18 +309,19 @@ enum Refusal {
 }
 
 impl Refusal {
+    /// In the apps' voice (`PRODUCT.md`, "UX Principles").
     fn text(self, locale: Option<&str>) -> &'static str {
         let french = locale == Some("fr");
         match self {
-            Self::NoAccess if french => "Vous n’avez pas accès à cette commande.",
-            Self::NoAccess => "You do not have access to this command.",
-            Self::SwitchedOff if french => "Cette commande est désactivée dans cette Guilde.",
-            Self::SwitchedOff => "This command is switched off in this Guild.",
+            Self::NoAccess if french => "Tu n’as pas accès à cette commande.",
+            Self::NoAccess => "You don’t have access to this command.",
+            Self::SwitchedOff if french => "Cette commande est désactivée dans cette guilde.",
+            Self::SwitchedOff => "This command is switched off in this guild.",
             Self::Unreadable if french => {
-                "Impossible de lire les réglages pour le moment. Réessayez."
+                "On n’arrive pas à lire les réglages pour le moment. Réessaie."
             }
-            Self::Unreadable => "The settings cannot be read right now. Try again.",
-            Self::Failed if french => "La commande a échoué. Réessayez.",
+            Self::Unreadable => "The settings can’t be read right now. Try again.",
+            Self::Failed if french => "La commande n’a pas marché. Réessaie.",
             Self::Failed => "The command failed. Try again.",
         }
     }

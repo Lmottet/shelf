@@ -368,8 +368,8 @@ async fn a_command_for_a_linked_user_or_an_admin_is_refused(pool: PgPool) {
     let mut u = users_with_env(pool, &[TOKEN]).await;
     for audience in [Audience::LinkedUser, Audience::Admin] {
         for (locale, refusal) in [
-            ("fr", "Vous n’avez pas accès à cette commande."),
-            ("de", "You do not have access to this command."),
+            ("fr", "Tu n’as pas accès à cette commande."),
+            ("de", "You don’t have access to this command."),
         ] {
             let commands = vec![command::<Ping>(audience, Menu::Global, must_not_run)];
             u.app = u.app.with_commands(commands);
@@ -400,8 +400,8 @@ async fn a_switched_off_fun_command_does_not_run(pool: PgPool) {
 
     // Discord may still list the command.
     for (locale, refusal) in [
-        ("fr", "Cette commande est désactivée dans cette Guilde."),
-        ("en-US", "This command is switched off in this Guild."),
+        ("fr", "Cette commande est désactivée dans cette guilde."),
+        ("en-US", "This command is switched off in this guild."),
     ] {
         u.app.mock.reset().await;
         discord_hears_back(&u, accepted()).await;
@@ -429,7 +429,7 @@ async fn a_fun_command_asks_to_try_again_when_the_switch_cannot_be_read(pool: Pg
     assert_eq!(said[0].2["data"]["flags"], 64);
     assert_eq!(
         said[1].2["content"],
-        "The settings cannot be read right now. Try again."
+        "The settings can’t be read right now. Try again."
     );
 }
 
@@ -453,7 +453,7 @@ async fn a_command_that_panics_is_answered_with_a_failure(pool: PgPool) {
 
     assert_eq!(
         said(&u).await[1].2["content"],
-        "La commande a échoué. Réessayez."
+        "La commande n’a pas marché. Réessaie."
     );
 }
 
