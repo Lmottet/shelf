@@ -13,7 +13,6 @@ use super::{
     goals::{self, GoalUnit},
     loans_given,
     pages::{self, Gain},
-    streak,
 };
 use crate::{
     auth::AuthUser,
@@ -22,7 +21,10 @@ use crate::{
     error::{ApiError, Problem},
     extract::{Json, Path, Query},
     ids::LibraryId,
-    readings::Outcome,
+    readings::{
+        Outcome,
+        history::{self, Ended},
+    },
     state::AppState,
     tags::{self, Tag},
 };
@@ -140,34 +142,13 @@ struct Counts {
     books_finished: i64,
     abandoned: i64,
     finished_without_page_count: i64,
-    /// Books finished on each day that has any, oldest first.
+    /// The day of each book finished, oldest first.
     finishes: Vec<(Date, i64)>,
     months: [i64; 12],
     formats: [FormatCount; Format::ALL.len()],
 }
 
-async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT r.finished_on AS "finished_on!",
-                  e.page_count IS NULL AS "without_page_count!",
-                  e.format AS "format: Format",
-                  r.outcome AS "outcome!: Outcome",
-                  count(*) AS "readings!"
-           FROM readings r
-           JOIN library_items i ON i.id = r.library_item_id
-           JOIN editions e ON e.id = i.edition_id
-           WHERE i.user_id = $1
-             AND r.finished_on IS NOT NULL
-             AND ($2::date IS NULL OR r.finished_on >= $2)
-             AND ($3::date IS NULL OR r.finished_on <= $3)
-           GROUP BY 1, 2, 3, 4
-           ORDER BY 1"#,
-        subject.owner.get(),
-        period.from,
-        period.to,
-    )
-    .fetch_all(db)
-    .await?;
+fn counts(ended: &[Ended]) -> Counts {
     let mut counts = Counts {
         books_finished: 0,
         abandoned: 0,
@@ -179,26 +160,26 @@ async fn counts(db: &PgPool, subject: Subject, period: Period) -> Result<Counts,
             books_finished: 0,
         }),
     };
-    for row in rows {
-        if row.outcome == Outcome::Abandoned {
-            counts.abandoned += row.readings;
+    for reading in ended {
+        if reading.outcome == Outcome::Abandoned {
+            counts.abandoned += 1;
             continue;
         }
-        counts.books_finished += row.readings;
-        if row.without_page_count {
-            counts.finished_without_page_count += row.readings;
+        counts.books_finished += 1;
+        if reading.page_count.is_none() {
+            counts.finished_without_page_count += 1;
         }
-        counts.finishes.push((row.finished_on, row.readings));
-        if let Some(month) = counts.months.get_mut(month_index(row.finished_on)) {
-            *month += row.readings;
+        counts.finishes.push((reading.on, 1));
+        if let Some(month) = counts.months.get_mut(month_index(reading.on)) {
+            *month += 1;
         }
         for format in &mut counts.formats {
-            if format.format == row.format {
-                format.books_finished += row.readings;
+            if format.format == reading.format {
+                format.books_finished += 1;
             }
         }
     }
-    Ok(counts)
+    counts
 }
 
 /// Where `day` falls among the 12 monthly rows.
@@ -227,46 +208,25 @@ async fn year_goal(
     }))
 }
 
-/// `$kind!` of a query over the Library Items `i` finished in the period
-/// `$2` to `$3` (null: unbounded), with that condition between `$before` and
-/// `$after`.
-macro_rules! finished_items_query {
-    ($kind:ident, $before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
-        sqlx::$kind!(
-            $before
-                + r#" EXISTS (
-                    SELECT 1 FROM readings r
-                    WHERE r.library_item_id = i.id AND r.outcome = 'finished'
-                      AND ($2::date IS NULL OR r.finished_on >= $2)
-                      AND ($3::date IS NULL OR r.finished_on <= $3)) "#
-                + $after,
-            $($arg),*
-        )
-    };
-}
-
 /// Each Tag counts a Library Item once, however often it was read. Spoiler
 /// Tags are left out before the cut unless the owner is asking.
 async fn top_tags(
     db: &PgPool,
     subject: Subject,
-    period: Period,
+    finished: &[Uuid],
 ) -> Result<Vec<TagCount>, ApiError> {
-    let rows = finished_items_query!(
-        query,
+    let rows = sqlx::query!(
         r#"SELECT t.id, count(*) AS "books!"
            FROM library_items i
            JOIN item_tags it ON it.library_item_id = i.id
            JOIN tags t ON t.id = it.tag_id
-           WHERE i.user_id = $1
-             AND ($4 OR NOT t.is_spoiler)
-             AND"#,
-        "GROUP BY t.id
-         ORDER BY count(*) DESC, t.name, t.id
-         LIMIT $5",
+           WHERE i.user_id = $1 AND i.id = ANY($2)
+             AND ($3 OR NOT t.is_spoiler)
+           GROUP BY t.id
+           ORDER BY count(*) DESC, t.name, t.id
+           LIMIT $4"#,
         subject.owner.get(),
-        period.from,
-        period.to,
+        finished,
         subject.viewer_is_owner,
         TOP_TAGS,
     )
@@ -290,17 +250,14 @@ async fn top_tags(
 async fn average_rating(
     db: &PgPool,
     subject: Subject,
-    period: Period,
+    finished: &[Uuid],
 ) -> Result<Option<f64>, ApiError> {
-    Ok(finished_items_query!(
-        query_scalar,
+    Ok(sqlx::query_scalar!(
         r#"SELECT round(avg(i.rating), 1)::float8 AS average
            FROM library_items i
-           WHERE i.user_id = $1 AND"#,
-        "",
+           WHERE i.user_id = $1 AND i.id = ANY($2)"#,
         subject.owner.get(),
-        period.from,
-        period.to,
+        finished,
     )
     .fetch_one(db)
     .await?)
@@ -308,7 +265,7 @@ async fn average_rating(
 
 /// The years holding an activity day, future ones included.
 async fn active_years(db: &PgPool, subject: Subject) -> Result<Vec<i32>, sqlx::Error> {
-    let days = streak::activity_days(db, subject.owner).await?;
+    let days = history::activity_days(db, subject.owner).await?;
     let mut years: Vec<i32> = days.into_iter().map(Date::year).collect();
     years.dedup();
     Ok(years)
@@ -319,7 +276,14 @@ async fn stats(
     subject: Subject,
     period: Period,
 ) -> Result<Json<LibraryStats>, ApiError> {
-    let counts = counts(db, subject, period).await?;
+    let mut ended = history::ended(db, subject.owner).await?;
+    ended.retain(|reading| period.holds(reading.on));
+    let counts = counts(&ended);
+    let finished: Vec<Uuid> = ended
+        .iter()
+        .filter(|reading| reading.outcome == Outcome::Finished)
+        .map(|reading| reading.item)
+        .collect();
     let mut gains = pages::gains(db, subject.owner).await?;
     gains.retain(|gain| period.holds(gain.on));
     let mut monthly_pages = [0; 12];
@@ -355,8 +319,8 @@ async fn stats(
         months,
         goal,
         formats: counts.formats.into(),
-        top_tags: top_tags(db, subject, period).await?,
-        average_rating: average_rating(db, subject, period).await?,
+        top_tags: top_tags(db, subject, &finished).await?,
+        average_rating: average_rating(db, subject, &finished).await?,
         active_years: active_years(db, subject).await?,
     }))
 }

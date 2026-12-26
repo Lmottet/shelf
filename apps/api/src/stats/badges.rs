@@ -25,6 +25,7 @@ use crate::{
     error::{ApiError, Problem},
     extract::{Json, Path},
     ids::{LibraryId, UserId},
+    readings::{Outcome, history},
     state::AppState,
 };
 
@@ -192,21 +193,16 @@ fn earned(history: &BadgeHistory) -> Vec<Badge> {
 
 /// `owner`'s finished Readings.
 async fn finishes(db: &PgPool, owner: UserId) -> Result<Vec<Finish>, sqlx::Error> {
-    sqlx::query_as!(
-        Finish,
-        r#"SELECT r.finished_on AS "on!: Date",
-                  i.id AS item,
-                  e.format AS "format: Format",
-                  e.page_count
-           FROM library_items i
-           JOIN readings r ON r.library_item_id = i.id
-           JOIN editions e ON e.id = i.edition_id
-           WHERE i.user_id = $1 AND r.outcome = 'finished'
-           ORDER BY r.finished_on, r.created_at, r.id"#,
-        owner.get(),
-    )
-    .fetch_all(db)
-    .await
+    let ended = history::ended(db, owner).await?;
+    let finished = ended.into_iter().filter(|r| r.outcome == Outcome::Finished);
+    Ok(finished
+        .map(|r| Finish {
+            on: r.on,
+            item: r.item,
+            format: r.format,
+            page_count: r.page_count,
+        })
+        .collect())
 }
 
 /// The day, in Paris, `owner` captured their first Quote.
@@ -239,7 +235,7 @@ async fn badges_of(state: &AppState, subject: Subject) -> Result<Json<LibraryBad
     gains.retain(|gain| gain.on <= today);
     let mut finishes = finishes(db, owner).await?;
     finishes.retain(|finish| finish.on <= today);
-    let mut days = streak::activity_days(db, owner).await?;
+    let mut days = history::activity_days(db, owner).await?;
     days.retain(|day| *day <= today);
     let mut given = loans_given::days(db, owner).await?;
     given.retain(|day| *day <= today);

@@ -11,6 +11,8 @@
 //! Dates are `YYYY-MM-DD` strings on the wire. Every query names the
 //! owner, so another User's item gives the same 404 as a missing one.
 
+pub(crate) mod history;
+
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
