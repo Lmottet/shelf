@@ -7,20 +7,27 @@ mod loans_given;
 
 use crate::support::*;
 use serde_json::{Value, json};
+use sqlx::PgPool;
+use time::macros::datetime;
+
+const OWN_BADGES: &str = "/me/library/badges";
 
 const PAPER_300: [Option<i32>; 3] = [Some(300), None, None];
+
+/// The cast, on a day when "today" in Paris is 2026-03-10.
+async fn cast(pool: PgPool) -> Users {
+    let u = users(pool).await;
+    u.app.clock.set(datetime!(2026-03-10 12:00 UTC));
+    u
+}
 
 /// A new manual Edition with this body, added to the Library of `bearer`;
 /// returns the Library Item's id and the Edition's.
 async fn add_new(u: &Users, bearer: &str, edition: Value, ownership: &str) -> (String, String) {
-    let (status, edition) = api(&u.app, "POST", "/editions", Some(bearer), Some(edition)).await;
-    assert_eq!(status, 201, "{edition}");
-    let body = json!({ "edition_id": edition["id"], "ownership": ownership });
-    let path = "/me/library/items";
-    let (status, item) = api(&u.app, "POST", path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{item}");
-    let text = |v: &Value| v.as_str().unwrap().to_string();
-    (text(&item["id"]), text(&edition["id"]))
+    let edition = create_manual_edition(u, bearer, edition).await;
+    let edition = edition["id"].as_str().unwrap().to_string();
+    let item = add_to_library(u, bearer, &edition, ownership).await;
+    (item, edition)
 }
 
 /// A book of this Format and Length (pages, chapters, minutes), owned by
@@ -39,23 +46,9 @@ async fn item(u: &Users, bearer: &str, format: &str, ownership: &str) -> String 
     add_new(u, bearer, body, ownership).await.0
 }
 
-async fn reading(u: &Users, bearer: &str, item: &str, body: Value) -> String {
-    let path = format!("/me/library/items/{item}/readings");
-    let (status, reading) = api(&u.app, "POST", &path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{reading}");
-    reading["id"].as_str().unwrap().to_string()
-}
-
 /// A new Reading, finished on `on`.
 async fn finished(u: &Users, bearer: &str, item: &str, on: &str) -> String {
-    reading(u, bearer, item, json!({ "finished_on": on })).await
-}
-
-async fn log(u: &Users, bearer: &str, item: &str, reading: &str, position: i32, on: &str) {
-    let path = format!("/me/library/items/{item}/readings/{reading}/progress");
-    let body = json!({ "position": position, "on": on });
-    let (status, entry) = api(&u.app, "POST", &path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{entry}");
+    create_reading(u, bearer, item, json!({ "finished_on": on })).await
 }
 
 async fn set_goal(u: &Users, bearer: &str, year: i32, unit: &str, target: i32) {
@@ -67,13 +60,11 @@ async fn set_goal(u: &Users, bearer: &str, year: i32, unit: &str, target: i32) {
 
 /// The path of `what` under the Library of `bearer`, as others ask for it.
 async fn library_path(u: &Users, bearer: &str, what: &str) -> String {
-    let (status, library) = api(&u.app, "GET", "/me/library", Some(bearer), None).await;
-    assert_eq!(status, 200, "{library}");
-    format!("/libraries/{}/{what}", library["id"].as_str().unwrap())
+    format!("/libraries/{}/{what}", library_id(u, bearer).await)
 }
 
-async fn set_visible(u: &Users, bearer: &str) {
-    let body = json!({ "visibility": "visible" });
-    let (status, library) = api(&u.app, "PATCH", "/me/library", Some(bearer), Some(body)).await;
-    assert_eq!(status, 200, "{library}");
+async fn badges(u: &Users, bearer: &str) -> Value {
+    let (status, body) = api(&u.app, "GET", OWN_BADGES, Some(bearer), None).await;
+    assert_eq!(status, 200, "{body}");
+    body["badges"].clone()
 }

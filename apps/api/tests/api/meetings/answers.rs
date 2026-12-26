@@ -1,4 +1,4 @@
-use super::{path, starting};
+use super::{path, read, starting};
 use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -15,29 +15,10 @@ async fn answer(u: &Users, meeting: &Value, bearer: &str, going: bool) -> (u16, 
     api(&u.app, "PUT", &to, Some(bearer), Some(body)).await
 }
 
-async fn read(u: &Users, meeting: &Value, bearer: &str) -> Value {
-    let (status, got) = api(&u.app, "GET", &path(meeting), Some(bearer), None).await;
-    assert_eq!(status, 200, "{got}");
-    got
-}
-
 async fn listed(u: &Users, bearer: &str) -> Value {
     let (status, list) = api(&u.app, "GET", "/meetings", Some(bearer), None).await;
     assert_eq!(status, 200, "{list}");
     list
-}
-
-async fn id_of(u: &Users, bearer: &str) -> String {
-    let (status, me) = api(&u.app, "GET", "/me", Some(bearer), None).await;
-    assert_eq!(status, 200, "{me}");
-    me["id"].as_str().unwrap().to_owned()
-}
-
-async fn named(u: &Users, bearer: &str, name: &str) -> String {
-    let body = json!({ "display_name": name });
-    let (status, me) = api(&u.app, "PATCH", "/me", Some(bearer), Some(body)).await;
-    assert_eq!(status, 200, "{me}");
-    me["id"].as_str().unwrap().to_owned()
 }
 
 fn entry(id: &str, name: Option<&str>, set_by_admin: bool) -> Value {
@@ -68,7 +49,7 @@ async fn admin_set(
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_answers_and_changes_it_until_the_start(pool: PgPool) {
     let u = users(pool).await;
-    let ann = named(&u, &u.ann, "Ann").await;
+    let ann = set_display_name(&u, &u.ann, "Ann").await;
     let meeting = starting(&u, AHEAD).await;
     assert_eq!(meeting["my_answer"], Value::Null);
     assert_eq!(meeting["counts"], counts(0, 0, 3));
@@ -107,7 +88,7 @@ async fn an_answer_is_frozen_from_the_start(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_cancelled_meeting_takes_no_answer(pool: PgPool) {
     let u = users(pool).await;
-    let ann = id_of(&u, &u.ann).await;
+    let ann = user_id(&u, &u.ann).await;
     for start in [AHEAD, BEHIND] {
         let meeting = starting(&u, start).await;
         let cancel = format!("{}/cancel", path(&meeting));
@@ -130,7 +111,7 @@ async fn a_cancelled_meeting_takes_no_answer(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_admin_sets_and_clears_an_answer_after_the_start(pool: PgPool) {
     let u = users(pool).await;
-    let ann = named(&u, &u.ann, "Ann").await;
+    let ann = set_display_name(&u, &u.ann, "Ann").await;
     let meeting = starting(&u, BEHIND).await;
 
     let (status, got) = admin_set(&u, &meeting, &ann, &u.admin, Some(true)).await;
@@ -155,7 +136,7 @@ async fn an_admin_sets_and_clears_an_answer_after_the_start(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_users_own_answer_replaces_one_an_admin_set(pool: PgPool) {
     let u = users(pool).await;
-    let ann = named(&u, &u.ann, "Ann").await;
+    let ann = set_display_name(&u, &u.ann, "Ann").await;
     let meeting = starting(&u, AHEAD).await;
     assert_eq!(
         admin_set(&u, &meeting, &ann, &u.admin, Some(false)).await.0,
@@ -170,9 +151,9 @@ async fn a_users_own_answer_replaces_one_an_admin_set(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn only_an_admin_sees_who_has_not_answered(pool: PgPool) {
     let u = users(pool).await;
-    let ann = named(&u, &u.ann, "Ann").await;
-    let bob = named(&u, &u.bob, "bob").await;
-    let admin = named(&u, &u.admin, "Zed").await;
+    let ann = set_display_name(&u, &u.ann, "Ann").await;
+    let bob = set_display_name(&u, &u.bob, "bob").await;
+    let admin = set_display_name(&u, &u.admin, "Zed").await;
     let meeting = starting(&u, AHEAD).await;
     assert_eq!(answer(&u, &meeting, &u.ann, true).await.0, 200);
 
@@ -226,7 +207,7 @@ async fn each_caller_sees_their_own_answer(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn removing_a_user_drops_their_answers(pool: PgPool) {
     let u = users(pool).await;
-    let ann = id_of(&u, &u.ann).await;
+    let ann = user_id(&u, &u.ann).await;
     let meeting = starting(&u, AHEAD).await;
     assert_eq!(answer(&u, &meeting, &u.ann, true).await.0, 200);
 
@@ -285,7 +266,7 @@ async fn an_answered_meeting_can_be_deleted(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn answering_needs_a_known_meeting_user_and_caller(pool: PgPool) {
     let u = users(pool).await;
-    let ann = id_of(&u, &u.ann).await;
+    let ann = user_id(&u, &u.ann).await;
     let meeting = starting(&u, AHEAD).await;
     let unknown = json!({ "id": Uuid::now_v7() });
     let nobody = Uuid::now_v7().to_string();

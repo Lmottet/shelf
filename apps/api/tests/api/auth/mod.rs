@@ -39,28 +39,6 @@ fn assert_signed_in(res: &axum::response::Response) {
     );
 }
 
-fn assert_refused(res: &axum::response::Response) {
-    assert_eq!(res.status(), 303);
-    assert_eq!(location(res), "http://localhost:5173/login?error=1");
-    assert!(
-        cookie_pair(res, "shelf_session").is_none(),
-        "session issued"
-    );
-}
-
-/// Everything a client can observe about a failure, minus per-request noise.
-async fn describe(res: axum::response::Response) -> (u16, Vec<(String, String)>, Vec<u8>) {
-    let status = res.status().as_u16();
-    let mut headers: Vec<(String, String)> = res
-        .headers()
-        .iter()
-        .filter(|(k, _)| !matches!(k.as_str(), "date" | "x-request-id"))
-        .map(|(k, v)| (k.to_string(), v.to_str().unwrap().to_string()))
-        .collect();
-    headers.sort();
-    (status, headers, body_bytes(res).await)
-}
-
 async fn mobile(app: &TestApp, body: Value) -> axum::response::Response {
     // No Origin header: a native app has none.
     send(

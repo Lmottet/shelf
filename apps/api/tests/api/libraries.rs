@@ -62,12 +62,6 @@ async fn reading_your_library_requires_login(pool: PgPool) {
 
 // ---- Helpers for several Users --------------------------------------------
 
-async fn own_id(app: &TestApp, bearer: &str) -> String {
-    let (status, lib) = get_json(app, "/me/library", bearer).await;
-    assert_eq!(status, 200);
-    lib["id"].as_str().unwrap().to_string()
-}
-
 async fn set_visibility(app: &TestApp, bearer: &str, visibility: &str) -> Response {
     call(
         app,
@@ -117,7 +111,7 @@ async fn toggling_requires_login(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn toggling_only_ever_changes_your_own_library(pool: PgPool) {
     let u = users(pool).await;
-    set_visibility(&u.app, &u.bob, "visible").await;
+    set_library_visibility(&u, &u.bob, "visible").await;
     // Bob has no way to name Ann's Library; Ann's stays private.
     assert_eq!(
         get_json(&u.app, "/me/library", &u.ann).await.1["visibility"],
@@ -145,8 +139,8 @@ async fn an_unknown_visibility_is_rejected(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn the_directory_lists_only_visible_libraries(pool: PgPool) {
     let u = users(pool).await;
-    let ann_lib = own_id(&u.app, &u.ann).await;
-    set_visibility(&u.app, &u.ann, "visible").await;
+    let ann_lib = library_id(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     // Bob and the Admin stay private.
     let (status, list) = get_json(&u.app, "/libraries", &u.bob).await;
     assert_eq!(status, 200);
@@ -160,7 +154,7 @@ async fn the_directory_lists_only_visible_libraries(pool: PgPool) {
     assert_eq!(list[0]["is_own"], false);
     assert!(!mentions_notes(&list));
     // Hiding it again removes it.
-    set_visibility(&u.app, &u.ann, "private").await;
+    set_library_visibility(&u, &u.ann, "private").await;
     let (_, list) = get_json(&u.app, "/libraries", &u.bob).await;
     assert_eq!(list, json!([]));
 }
@@ -168,7 +162,7 @@ async fn the_directory_lists_only_visible_libraries(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn the_directory_marks_your_own_visible_library(pool: PgPool) {
     let u = users(pool).await;
-    set_visibility(&u.app, &u.ann, "visible").await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let (_, list) = get_json(&u.app, "/libraries", &u.ann).await;
     assert_eq!(list.as_array().unwrap().len(), 1);
     assert_eq!(list[0]["is_own"], true);
@@ -192,8 +186,8 @@ async fn the_directory_requires_login_and_hides_private_libraries_from_admins(po
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_views_another_users_visible_library(pool: PgPool) {
     let u = users(pool).await;
-    let ann_lib = own_id(&u.app, &u.ann).await;
-    set_visibility(&u.app, &u.ann, "visible").await;
+    let ann_lib = library_id(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let (status, view) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
     assert_eq!(status, 200);
     assert_eq!(view["library"]["id"], ann_lib.as_str());
@@ -208,8 +202,8 @@ async fn a_user_views_another_users_visible_library(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn viewing_a_library_requires_login(pool: PgPool) {
     let u = users(pool).await;
-    let ann_lib = own_id(&u.app, &u.ann).await;
-    set_visibility(&u.app, &u.ann, "visible").await;
+    let ann_lib = library_id(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let res = call(&u.app, "GET", &format!("/libraries/{ann_lib}"), None, None).await;
     assert_eq!(res.status(), 401);
 }
@@ -217,7 +211,7 @@ async fn viewing_a_library_requires_login(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn another_users_private_library_is_a_404_even_for_admins(pool: PgPool) {
     let u = users(pool).await;
-    let ann_lib = own_id(&u.app, &u.ann).await;
+    let ann_lib = library_id(&u, &u.ann).await;
     let missing = uuid::Uuid::now_v7();
 
     let mut seen = Vec::new();
@@ -243,14 +237,14 @@ async fn another_users_private_library_is_a_404_even_for_admins(pool: PgPool) {
     assert_eq!(view["library"]["is_own"], true);
 
     // Hiding a visible Library makes it a 404 again.
-    set_visibility(&u.app, &u.ann, "visible").await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     assert_eq!(
         get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob)
             .await
             .0,
         200
     );
-    set_visibility(&u.app, &u.ann, "private").await;
+    set_library_visibility(&u, &u.ann, "private").await;
     assert_eq!(
         get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob)
             .await
@@ -267,8 +261,8 @@ async fn another_users_private_library_is_a_404_even_for_admins(pool: PgPool) {
 async fn viewer_responses_never_include_notes(pool: PgPool) {
     let u = users(pool.clone()).await;
     add_items_with_notes(&u, &pool).await;
-    let ann_lib = own_id(&u.app, &u.ann).await;
-    set_visibility(&u.app, &u.ann, "visible").await;
+    let ann_lib = library_id(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     for path in [format!("/libraries/{ann_lib}"), "/libraries".to_string()] {
         for viewer in [&u.bob, &u.admin] {
             let (status, body) = get_json(&u.app, &path, viewer).await;
@@ -328,33 +322,17 @@ const MANUAL_ISBN: &str = "9781861972712";
 async fn add_items_with_notes(u: &Users, pool: &PgPool) {
     let shared = shared_edition(pool, "9780140328721", "Shared Book").await;
     let authors = json!({ "authors": [{ "name": "Some Author" }] });
-    let path = format!("/editions/{shared}");
-    let (status, _) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(authors)).await;
-    assert_eq!(status, 200);
+    correct_edition(u, shared, authors).await;
     let wanted = shared_edition(pool, "9780306406157", "Wanted Book").await;
-    let (_, manual) = api(
-        &u.app,
-        "POST",
-        "/editions",
-        Some(&u.ann),
-        Some(json!({ "title": "Manual Audio", "format": "audio", "isbn13": MANUAL_ISBN })),
-    )
-    .await;
+    let body = json!({ "title": "Manual Audio", "format": "audio", "isbn13": MANUAL_ISBN });
+    let manual = create_manual_edition(u, &u.ann, body).await;
     for (edition, ownership) in [
         (shared.to_string(), "owned"),
         (wanted.to_string(), "wishlist"),
         (manual["id"].as_str().unwrap().to_string(), "owned"),
     ] {
-        let (status, item) = api(
-            &u.app,
-            "POST",
-            "/me/library/items",
-            Some(&u.ann),
-            Some(json!({ "edition_id": edition, "ownership": ownership })),
-        )
-        .await;
-        assert_eq!(status, 201, "{item}");
-        let path = format!("/me/library/items/{}", item["id"].as_str().unwrap());
+        let item = add_to_library(u, &u.ann, edition, ownership).await;
+        let path = format!("/me/library/items/{item}");
         let (status, _) = api(
             &u.app,
             "PATCH",
@@ -371,8 +349,8 @@ async fn add_items_with_notes(u: &Users, pool: &PgPool) {
 async fn a_viewer_sees_edition_metadata_ownership_and_rating(pool: PgPool) {
     let u = users(pool.clone()).await;
     add_items_with_notes(&u, &pool).await;
-    let ann_lib = own_id(&u.app, &u.ann).await;
-    set_visibility(&u.app, &u.ann, "visible").await;
+    let ann_lib = library_id(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let (status, view) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
     assert_eq!(status, 200);
     let items = view["items"].as_array().unwrap();
@@ -390,8 +368,8 @@ async fn a_viewer_sees_edition_metadata_ownership_and_rating(pool: PgPool) {
 async fn a_viewer_sees_a_manual_edition_but_never_its_isbn(pool: PgPool) {
     let u = users(pool.clone()).await;
     add_items_with_notes(&u, &pool).await;
-    let ann_lib = own_id(&u.app, &u.ann).await;
-    set_visibility(&u.app, &u.ann, "visible").await;
+    let ann_lib = library_id(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let (_, view) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
     let manual = &view["items"][2]["edition"];
     assert_eq!(manual["title"], "Manual Audio");
@@ -413,7 +391,7 @@ async fn a_viewer_sees_a_manual_edition_but_never_its_isbn(pool: PgPool) {
 async fn items_of_a_private_library_stay_hidden(pool: PgPool) {
     let u = users(pool.clone()).await;
     add_items_with_notes(&u, &pool).await;
-    let ann_lib = own_id(&u.app, &u.ann).await;
+    let ann_lib = library_id(&u, &u.ann).await;
     let (status, body) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
     assert_eq!(status, 404);
     assert!(!body.to_string().contains("Shared Book"));

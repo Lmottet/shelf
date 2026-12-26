@@ -39,13 +39,6 @@ async fn mount_acotar_series(app: &TestApp, response: ResponseTemplate) {
     mount_json(app, "series/OL327003L", response).await;
 }
 
-/// Scan and answer the Edition that was found.
-async fn scan(app: &TestApp, bearer: &str, isbn: &str) -> Value {
-    let (status, body) = lookup(app, Some(bearer), isbn).await;
-    assert_eq!((status, &body["status"]), (200, &json!("found")), "{body}");
-    body["edition"].clone()
-}
-
 /// The ids and keys that are not on the wire.
 async fn series_rows(pool: &PgPool) -> Vec<(String, Option<String>)> {
     sqlx::query_as("SELECT name, ol_series_key FROM series ORDER BY name")
@@ -60,7 +53,7 @@ async fn a_scan_creates_the_series_the_work_names(pool: PgPool) {
     mount_flames(&u.app).await;
     mount_acotar_series(&u.app, json_response(ACOTAR_SERIES)).await;
 
-    let edition = scan(&u.app, &u.ann, FLAMES).await;
+    let edition = scan(&u, &u.ann, FLAMES).await;
 
     let id = &edition["series"][0]["series_id"];
     assert_eq!(
@@ -115,7 +108,7 @@ async fn a_known_series_key_is_reused_without_asking_for_its_name(pool: PgPool) 
     let acotar = known_series(&pool, "ACOTAR", "OL327003L").await;
     mount_flames(&u.app).await;
 
-    let edition = scan(&u.app, &u.ann, FLAMES).await;
+    let edition = scan(&u, &u.ann, FLAMES).await;
 
     assert_eq!(
         edition["series"],
@@ -137,7 +130,7 @@ async fn membership_of(pool: PgPool, book: [&str; 5]) -> (Value, Value, Value) {
     let key = key.as_str().unwrap().trim_start_matches('/').to_string();
     mount_json(app, &key, json_response(series)).await;
 
-    let edition = scan(app, &u.ann, isbn).await;
+    let edition = scan(&u, &u.ann, isbn).await;
     assert_eq!(edition["series"].as_array().unwrap().len(), 1, "{edition}");
     let m = &edition["series"][0];
     (m["name"].clone(), m["position"].clone(), m["label"].clone())
@@ -179,7 +172,7 @@ async fn a_failed_series_fetch_still_saves_the_edition(pool: PgPool) {
     mount_flames(&u.app).await;
     mount_acotar_series(&u.app, ResponseTemplate::new(500)).await;
 
-    let edition = scan(&u.app, &u.ann, FLAMES).await;
+    let edition = scan(&u, &u.ann, FLAMES).await;
 
     assert_eq!(edition["series"], json!([]));
     assert_eq!(author_names(&edition), json!(["Sarah J. Maas"]));
@@ -212,7 +205,7 @@ async fn timing_a_late_series_fetch_still_saves_the_edition_within_the_deadline(
     mount_acotar_series(&u.app, slow).await;
 
     let started = Instant::now();
-    let edition = scan(&u.app, &u.ann, FLAMES).await;
+    let edition = scan(&u, &u.ann, FLAMES).await;
 
     assert!(
         started.elapsed() < Duration::from_secs(6),
@@ -244,7 +237,7 @@ async fn timing_a_retry_still_knows_the_works_series(pool: PgPool) {
 
     let (_, body) = lookup(&u.app, Some(&u.ann), FLAMES).await;
     assert_eq!(body["status"], "unavailable");
-    let edition = scan(&u.app, &u.ann, FLAMES).await;
+    let edition = scan(&u, &u.ann, FLAMES).await;
 
     assert_eq!(edition["series"][0]["position"], 5.0);
     assert_eq!(requests_to(&u.app, "/openlibrary/works").await, 1);
@@ -255,19 +248,19 @@ async fn a_later_scan_never_touches_the_curated_memberships(pool: PgPool) {
     let u = users(pool.clone()).await;
     mount_flames(&u.app).await;
     mount_acotar_series(&u.app, json_response(ACOTAR_SERIES)).await;
-    let edition = scan(&u.app, &u.ann, FLAMES).await;
+    let edition = scan(&u, &u.ann, FLAMES).await;
     let id = edition["series"][0]["series_id"].as_str().unwrap();
     let membership = format!("/editions/{}/series/{id}", edition["id"].as_str().unwrap());
 
     let body = json!({ "position": 4, "label": "T4" });
     let (status, curated) = api(&u.app, "PUT", &membership, Some(&u.bob), Some(body)).await;
     assert_eq!(status, 200, "{curated}");
-    let again = scan(&u.app, &u.ann, FLAMES).await;
+    let again = scan(&u, &u.ann, FLAMES).await;
     assert_eq!(again["series"], curated["series"]);
 
     let (status, _) = api(&u.app, "DELETE", &membership, Some(&u.bob), None).await;
     assert_eq!(status, 204);
-    let again = scan(&u.app, &u.ann, FLAMES).await;
+    let again = scan(&u, &u.ann, FLAMES).await;
     assert_eq!(again["series"], json!([]));
     assert_eq!(membership_count(&pool).await, 0);
 }
@@ -291,7 +284,7 @@ async fn timing_a_scan_that_loses_the_insert_race_seeds_nothing(pool: PgPool) {
         let body = json!({ "position": 1 });
         api(&u.app, "PUT", &path, Some(&u.bob), Some(body)).await.1
     };
-    let (found, curated) = tokio::join!(scan(&u.app, &u.ann, FLAMES), winner);
+    let (found, curated) = tokio::join!(scan(&u, &u.ann, FLAMES), winner);
 
     assert_eq!(found["id"], curated["id"]);
     assert_eq!(found["series"], curated["series"]);
@@ -348,7 +341,7 @@ async fn a_long_position_is_cut_to_a_label(pool: PgPool) {
     mount_work_in(&u.app, &[("OL1L", &printed)]).await;
     mount_flames(&u.app).await;
 
-    let edition = scan(&u.app, &u.ann, FLAMES).await;
+    let edition = scan(&u, &u.ann, FLAMES).await;
 
     assert_eq!(edition["series"][0]["label"], json!("é".repeat(49)));
     assert_eq!(edition["series"][0]["position"], json!(null));
@@ -382,7 +375,7 @@ async fn odd_provider_text_never_fails_a_scan(pool: PgPool) {
         mount_json(&u.app, &format!("series/{key}"), json_response(&body)).await;
     }
 
-    let edition = scan(&u.app, &u.ann, FLAMES).await;
+    let edition = scan(&u, &u.ann, FLAMES).await;
 
     assert_eq!(edition["title"], "Flames");
     assert_eq!(author_names(&edition), json!(["é".repeat(500)]));
@@ -420,24 +413,6 @@ async fn odd_google_text_never_fails_a_confirm(pool: PgPool) {
     assert_eq!(author_names(&edition), json!(["é".repeat(500)]));
 }
 
-/// Waits until some statement on this test's database is waiting for a lock.
-async fn until_blocked(pool: &PgPool) {
-    for _ in 0..200 {
-        let blocked: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-             WHERE datname = current_database() AND wait_event_type = 'Lock')",
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap();
-        if blocked {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    panic!("the scan never waited for a lock");
-}
-
 async fn for_update(tx: &mut sqlx::PgConnection, series: Uuid) {
     sqlx::query("SELECT id FROM series WHERE id = $1 FOR UPDATE")
         .bind(series)
@@ -459,11 +434,11 @@ async fn timing_a_scan_and_a_merge_of_its_series_never_deadlock(pool: PgPool) {
     let mut merge = pool.begin().await.unwrap();
     for_update(&mut merge, low).await;
     let merging = async {
-        until_blocked(&pool).await;
+        until_blocked(&pool, "the scan").await;
         for_update(&mut merge, high).await;
         merge.commit().await.unwrap();
     };
-    let (edition, ()) = tokio::join!(scan(&u.app, &u.ann, FLAMES), merging);
+    let (edition, ()) = tokio::join!(scan(&u, &u.ann, FLAMES), merging);
 
     assert_eq!(edition["series"].as_array().unwrap().len(), 2, "{edition}");
 }
@@ -486,7 +461,7 @@ async fn timing_a_seed_follows_its_key_to_the_series_merged_into(pool: PgPool) {
     for_update(&mut merge, survivor).await;
     for_update(&mut merge, gone).await;
     let merging = async {
-        until_blocked(&pool).await;
+        until_blocked(&pool, "the scan").await;
         sqlx::query("DELETE FROM series WHERE id = $1")
             .bind(gone)
             .execute(&mut *merge)
@@ -499,7 +474,7 @@ async fn timing_a_seed_follows_its_key_to_the_series_merged_into(pool: PgPool) {
             .unwrap();
         merge.commit().await.unwrap();
     };
-    let (edition, ()) = tokio::join!(scan(&u.app, &u.ann, FLAMES), merging);
+    let (edition, ()) = tokio::join!(scan(&u, &u.ann, FLAMES), merging);
 
     assert_eq!(
         edition["series"][0]["series_id"],

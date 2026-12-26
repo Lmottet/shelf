@@ -9,7 +9,7 @@ const OWN: &str = "/me/library/stats";
 
 async fn abandoned(u: &Users, bearer: &str, item: &str, on: &str) {
     let body = json!({ "finished_on": on, "outcome": "abandoned" });
-    reading(u, bearer, item, body).await;
+    create_reading(u, bearer, item, body).await;
 }
 
 async fn stats(u: &Users, bearer: &str, path: &str) -> Value {
@@ -44,7 +44,7 @@ async fn books_count_in_the_year_and_month_they_were_finished(pool: PgPool) {
     let paper = item(&u, &u.ann, "physical", "owned").await;
     let wanted = item(&u, &u.ann, "ebook", "wishlist").await;
     // Started in December, finished in January: January's.
-    reading(
+    create_reading(
         &u,
         &u.ann,
         &paper,
@@ -56,7 +56,7 @@ async fn books_count_in_the_year_and_month_they_were_finished(pool: PgPool) {
     finished(&u, &u.ann, &wanted, "2025-12-31").await;
     abandoned(&u, &u.ann, &paper, "2026-05-05").await;
     abandoned(&u, &u.ann, &paper, "2024-05-05").await;
-    reading(&u, &u.ann, &paper, json!({ "started_on": "2026-06-01" })).await;
+    create_reading(&u, &u.ann, &paper, json!({ "started_on": "2026-06-01" })).await;
     // Someone else's Readings are not Ann's.
     let bobs = item(&u, &u.bob, "audio", "owned").await;
     finished(&u, &u.bob, &bobs, "2026-01-01").await;
@@ -85,7 +85,7 @@ async fn a_year_with_nothing_is_all_zeros(pool: PgPool) {
     let u = users(pool).await;
     let paper = item(&u, &u.ann, "physical", "owned").await;
     finished(&u, &u.ann, &paper, "2025-03-01").await;
-    let cozy = tag(&u, "Cozy", false, false).await;
+    let cozy = create_tag(&u, "Cozy", false, false).await;
     apply(&u, &u.ann, &paper, &cozy).await;
 
     let empty = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
@@ -96,13 +96,6 @@ async fn a_year_with_nothing_is_all_zeros(pool: PgPool) {
     assert_eq!(empty["top_tags"], json!([]));
     assert_eq!(empty["average_rating"], json!(null));
     assert_eq!(empty["active_years"], json!([2025]));
-}
-
-async fn tag(u: &Users, name: &str, spoiler: bool, mood: bool) -> String {
-    let body = json!({ "name": name, "is_spoiler": spoiler, "is_mood": mood, "color": "#aa00ff" });
-    let (status, tag) = api(&u.app, "POST", "/tags", Some(&u.admin), Some(body)).await;
-    assert_eq!(status, 201, "{tag}");
-    tag["id"].as_str().unwrap().to_string()
 }
 
 async fn apply(u: &Users, bearer: &str, item: &str, tag: &str) {
@@ -134,17 +127,17 @@ async fn the_top_ten_tags_count_each_finished_book_once(pool: PgPool) {
     abandoned(&u, &u.ann, &unfinished, "2026-04-01").await;
 
     // Eleven Tags: "Zest" is on two books, ten others on one.
-    let zest = tag(&u, "Zest", false, false).await;
-    let cozy = tag(&u, "Cozy", false, true).await;
+    let zest = create_tag(&u, "Zest", false, false).await;
+    let cozy = create_tag(&u, "Cozy", false, true).await;
     for book in [&first, &second] {
         apply(&u, &u.ann, book, &zest).await;
     }
     apply(&u, &u.ann, &first, &cozy).await;
     for name in ["b", "c", "d", "e", "f", "g", "h", "i", "j"] {
-        let id = tag(&u, name, false, false).await;
+        let id = create_tag(&u, name, false, false).await;
         apply(&u, &u.ann, &first, &id).await;
     }
-    let dropped = tag(&u, "Dropped", false, false).await;
+    let dropped = create_tag(&u, "Dropped", false, false).await;
     apply(&u, &u.ann, &unfinished, &dropped).await;
 
     let all = stats(&u, &u.ann, OWN).await;
@@ -174,12 +167,12 @@ async fn spoiler_tags_are_only_for_the_owner(pool: PgPool) {
     finished(&u, &u.ann, &book, "2026-01-01").await;
     // Ten spoilers sorting first: a viewer's cut is taken after they are gone.
     for n in 0..10 {
-        let id = tag(&u, &format!("a{n}"), true, false).await;
+        let id = create_tag(&u, &format!("a{n}"), true, false).await;
         apply(&u, &u.ann, &book, &id).await;
     }
-    let cozy = tag(&u, "cozy", false, false).await;
+    let cozy = create_tag(&u, "cozy", false, false).await;
     apply(&u, &u.ann, &book, &cozy).await;
-    set_visible(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let viewed = library_path(&u, &u.ann, "stats").await;
 
     for path in [OWN, viewed.as_str()] {
@@ -227,7 +220,7 @@ async fn active_years_hold_a_start_a_finish_or_a_progress_entry(pool: PgPool) {
     let book = item(&u, &u.ann, "physical", "owned").await;
     finished(&u, &u.ann, &book, "2030-01-01").await;
     abandoned(&u, &u.ann, &book, "2019-01-01").await;
-    let open = reading(&u, &u.ann, &book, json!({ "started_on": "2022-05-01" })).await;
+    let open = create_reading(&u, &u.ann, &book, json!({ "started_on": "2022-05-01" })).await;
     let path = format!("/me/library/items/{book}/readings/{open}/progress");
     let body = json!({ "position": 3, "on": "2024-07-01" });
     let (status, entry) = api(&u.app, "POST", &path, Some(&u.ann), Some(body)).await;
@@ -254,7 +247,7 @@ async fn others_cannot_tell_a_private_library_from_none(pool: PgPool) {
             assert_eq!((status, &problem["code"]), (404, &json!("not_found")));
         }
     }
-    set_visible(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     assert_eq!(stats(&u, &u.bob, &viewed).await["books_finished"], 1);
 }
 
@@ -291,12 +284,6 @@ async fn a_year_outside_1_to_9999_is_refused(pool: PgPool) {
     }
 }
 
-async fn finish(u: &Users, bearer: &str, item: &str, reading: &str, body: Value) {
-    let path = format!("/me/library/items/{item}/readings/{reading}");
-    let (status, body) = api(&u.app, "PATCH", &path, Some(bearer), Some(body)).await;
-    assert_eq!(status, 200, "{body}");
-}
-
 /// `pages_read` of each of the 12 monthly rows.
 fn monthly_pages(stats: &Value) -> Vec<i64> {
     let rows = stats["months"].as_array().expect("monthly rows");
@@ -309,12 +296,12 @@ fn monthly_pages(stats: &Value) -> Vec<i64> {
 async fn pages_gained_past_the_furthest_point_count_on_the_day_logged(pool: PgPool) {
     let u = users(pool).await;
     let (item, _) = book(&u, &u.ann, "physical", PAPER_300).await;
-    let open = reading(&u, &u.ann, &item, json!({ "started_on": "2025-11-01" })).await;
+    let open = create_reading(&u, &u.ann, &item, json!({ "started_on": "2025-11-01" })).await;
     // 50 new pages, then 70, none going back, then 30 past the furthest point.
-    log(&u, &u.ann, &item, &open, 50, "2025-11-10").await;
-    log(&u, &u.ann, &item, &open, 120, "2025-12-10").await;
-    log(&u, &u.ann, &item, &open, 80, "2026-01-10").await;
-    log(&u, &u.ann, &item, &open, 150, "2026-02-10").await;
+    log_progress(&u, &u.ann, &item, &open, 50, "2025-11-10").await;
+    log_progress(&u, &u.ann, &item, &open, 120, "2025-12-10").await;
+    log_progress(&u, &u.ann, &item, &open, 80, "2026-01-10").await;
+    log_progress(&u, &u.ann, &item, &open, 150, "2026-02-10").await;
 
     let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
     assert_eq!(year["pages_read"], 30);
@@ -325,7 +312,7 @@ async fn pages_gained_past_the_furthest_point_count_on_the_day_logged(pool: PgPo
 
     // Finishing adds the other 150 pages, in the month of the finish.
     let done = json!({ "finished_on": "2026-03-05", "outcome": "finished" });
-    finish(&u, &u.ann, &item, &open, done).await;
+    change_reading(&u, &u.ann, &item, &open, done).await;
     let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
     assert_eq!(year["pages_read"], 180);
     assert_eq!(
@@ -341,12 +328,12 @@ async fn chapters_and_remaining_minutes_convert_into_pages(pool: PgPool) {
     let u = users(pool).await;
     let (ebook, _) = book(&u, &u.ann, "ebook", [Some(300), Some(10), None]).await;
     let (audio, _) = book(&u, &u.ann, "audio", [Some(200), None, Some(600)]).await;
-    let chapters = reading(&u, &u.ann, &ebook, json!({})).await;
+    let chapters = create_reading(&u, &u.ann, &ebook, json!({})).await;
     // Three chapters of ten are behind: 90 pages.
-    log(&u, &u.ann, &ebook, &chapters, 4, "2026-01-10").await;
-    let minutes = reading(&u, &u.ann, &audio, json!({})).await;
+    log_progress(&u, &u.ann, &ebook, &chapters, 4, "2026-01-10").await;
+    let minutes = create_reading(&u, &u.ann, &audio, json!({})).await;
     // 450 of 600 minutes left: a quarter of 200 pages.
-    log(&u, &u.ann, &audio, &minutes, 450, "2026-02-10").await;
+    log_progress(&u, &u.ann, &audio, &minutes, 450, "2026-02-10").await;
 
     let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
     assert_eq!(monthly_pages(&year)[..3], [90, 50, 0]);
@@ -360,15 +347,15 @@ async fn each_reading_counts_from_zero_and_only_a_finish_completes_it(pool: PgPo
     // Finished with no entries: the whole book.
     finished(&u, &u.ann, &item, "2026-01-01").await;
     // A re-read, logged then finished.
-    let again = reading(&u, &u.ann, &item, json!({})).await;
-    log(&u, &u.ann, &item, &again, 100, "2026-02-01").await;
+    let again = create_reading(&u, &u.ann, &item, json!({})).await;
+    log_progress(&u, &u.ann, &item, &again, 100, "2026-02-01").await;
     let done = json!({ "finished_on": "2026-03-01", "outcome": "finished" });
-    finish(&u, &u.ann, &item, &again, done).await;
+    change_reading(&u, &u.ann, &item, &again, done).await;
     // Abandoned: only what was logged.
-    let dropped = reading(&u, &u.ann, &item, json!({})).await;
-    log(&u, &u.ann, &item, &dropped, 40, "2026-04-01").await;
+    let dropped = create_reading(&u, &u.ann, &item, json!({})).await;
+    log_progress(&u, &u.ann, &item, &dropped, 40, "2026-04-01").await;
     let stopped = json!({ "finished_on": "2026-05-01", "outcome": "abandoned" });
-    finish(&u, &u.ann, &item, &dropped, stopped).await;
+    change_reading(&u, &u.ann, &item, &dropped, stopped).await;
     // Someone else's pages are not Ann's.
     let (bobs, _) = book(&u, &u.bob, "physical", PAPER_300).await;
     finished(&u, &u.bob, &bobs, "2026-01-01").await;
@@ -383,10 +370,10 @@ async fn each_reading_counts_from_zero_and_only_a_finish_completes_it(pool: PgPo
 async fn a_page_count_filled_later_changes_past_pages(pool: PgPool) {
     let u = users(pool).await;
     let (item, edition) = book(&u, &u.ann, "physical", [None, None, None]).await;
-    let open = reading(&u, &u.ann, &item, json!({})).await;
-    log(&u, &u.ann, &item, &open, 120, "2026-01-10").await;
+    let open = create_reading(&u, &u.ann, &item, json!({})).await;
+    log_progress(&u, &u.ann, &item, &open, 120, "2026-01-10").await;
     let done = json!({ "finished_on": "2026-02-10", "outcome": "finished" });
-    finish(&u, &u.ann, &item, &open, done).await;
+    change_reading(&u, &u.ann, &item, &open, done).await;
 
     let before = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
     assert_eq!(before["pages_read"], 0);
@@ -419,15 +406,15 @@ async fn old_entries_convert_in_their_own_unit_after_a_format_correction(pool: P
     let (status, item) = api(&u.app, "POST", path, Some(&u.ann), Some(body)).await;
     assert_eq!(status, 201, "{item}");
     let item = item["id"].as_str().unwrap();
-    let open = reading(&u, &u.ann, item, json!({})).await;
-    log(&u, &u.ann, item, &open, 60, "2026-01-10").await;
+    let open = create_reading(&u, &u.ann, item, json!({})).await;
+    log_progress(&u, &u.ann, item, &open, 60, "2026-01-10").await;
 
     let path = format!("/editions/{edition}");
     let body = json!({ "format": "ebook" });
     let (status, body) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
     assert_eq!(status, 200, "{body}");
     // The 11th chapter of 30: 100 pages, 40 past the page entry.
-    log(&u, &u.ann, item, &open, 11, "2026-02-10").await;
+    log_progress(&u, &u.ann, item, &open, 11, "2026-02-10").await;
 
     let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
     assert_eq!(monthly_pages(&year)[..2], [60, 40]);
@@ -465,13 +452,13 @@ async fn a_pages_goal_is_reached_the_first_day_the_total_gets_there(pool: PgPool
     let u = users(pool).await;
     let (first, _) = book(&u, &u.ann, "physical", PAPER_300).await;
     let (second, _) = book(&u, &u.ann, "physical", PAPER_300).await;
-    let one = reading(&u, &u.ann, &first, json!({})).await;
-    let two = reading(&u, &u.ann, &second, json!({})).await;
+    let one = create_reading(&u, &u.ann, &first, json!({})).await;
+    let two = create_reading(&u, &u.ann, &second, json!({})).await;
     // The two Readings take turns: 100, then 150, 250, 300 in all.
-    log(&u, &u.ann, &first, &one, 100, "2026-01-01").await;
-    log(&u, &u.ann, &second, &two, 50, "2026-02-01").await;
-    log(&u, &u.ann, &first, &one, 200, "2026-03-01").await;
-    log(&u, &u.ann, &second, &two, 100, "2026-04-01").await;
+    log_progress(&u, &u.ann, &first, &one, 100, "2026-01-01").await;
+    log_progress(&u, &u.ann, &second, &two, 50, "2026-02-01").await;
+    log_progress(&u, &u.ann, &first, &one, 200, "2026-03-01").await;
+    log_progress(&u, &u.ann, &second, &two, 100, "2026-04-01").await;
 
     let year = "/me/library/stats?year=2026";
     set_goal(&u, &u.ann, 2026, "pages", 250).await;
@@ -492,7 +479,7 @@ async fn a_goal_shows_to_those_who_may_see_the_library(pool: PgPool) {
 
     let (status, _) = api(&u.app, "GET", &viewed, Some(&u.bob), None).await;
     assert_eq!(status, 404);
-    set_visible(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let seen = stats(&u, &u.bob, &viewed).await;
     assert_eq!(seen["goal"], goal("pages", 300, 300, Some("2026-01-01")));
     assert_eq!(seen["pages_read"], 300);

@@ -17,43 +17,20 @@ struct Book {
 
 async fn book(pool: PgPool, format: &str, length: [Option<i32>; 3]) -> Book {
     let u = users(pool).await;
-    let (status, edition) = api(
-        &u.app,
-        "POST",
-        "/editions",
-        Some(&u.ann),
-        Some(json!({
-            "title": "Book", "format": format, "page_count": length[0],
-            "chapter_count": length[1], "duration_minutes": length[2],
-        })),
-    )
-    .await;
-    assert_eq!(status, 201, "{edition}");
+    let body = json!({
+        "title": "Book", "format": format, "page_count": length[0],
+        "chapter_count": length[1], "duration_minutes": length[2],
+    });
+    let edition = create_manual_edition(&u, &u.ann, body).await;
     let edition = edition["id"].as_str().unwrap().to_string();
-    let (status, item) = api(
-        &u.app,
-        "POST",
-        "/me/library/items",
-        Some(&u.ann),
-        Some(json!({ "edition_id": edition, "ownership": "owned" })),
-    )
-    .await;
-    assert_eq!(status, 201, "{item}");
-    let item = item["id"].as_str().unwrap().to_string();
-    let reading = new_reading(&u, &item, json!({ "started_on": "2026-01-05" })).await;
+    let item = add_to_library(&u, &u.ann, &edition, "owned").await;
+    let reading = create_reading(&u, &u.ann, &item, json!({ "started_on": "2026-01-05" })).await;
     Book {
         u,
         edition,
         item,
         reading,
     }
-}
-
-async fn new_reading(u: &Users, item: &str, body: Value) -> String {
-    let path = format!("/me/library/items/{item}/readings");
-    let (status, reading) = api(&u.app, "POST", &path, Some(&u.ann), Some(body)).await;
-    assert_eq!(status, 201, "{reading}");
-    reading["id"].as_str().unwrap().to_string()
 }
 
 fn entries(item: &str, reading: &str) -> String {
@@ -103,18 +80,12 @@ impl Book {
     }
 
     async fn finish(&self, on: &str) -> Value {
-        let path = format!("/me/library/items/{}/readings/{}", self.item, self.reading);
-        let (status, reading) = self
-            .call("PATCH", &path, Some(json!({ "finished_on": on })))
-            .await;
-        assert_eq!(status, 200, "{reading}");
-        reading
+        let change = json!({ "finished_on": on });
+        change_reading(&self.u, &self.u.ann, &self.item, &self.reading, change).await
     }
 
     async fn reading_status(&self) -> Value {
-        let (status, list) = self.call("GET", "/me/library/items", None).await;
-        assert_eq!(status, 200, "{list}");
-        list[0]["reading_status"].clone()
+        own_item(&self.u, &self.u.ann, &self.item).await["reading_status"].clone()
     }
 }
 
@@ -317,7 +288,7 @@ async fn a_date_defaults_to_today_in_paris_and_stays_inside_the_reading(pool: Pg
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_reading_without_a_start_date_has_no_lower_bound(pool: PgPool) {
     let mut book = book(pool, "physical", PAGES).await;
-    book.reading = new_reading(&book.u, &book.item, json!({})).await;
+    book.reading = create_reading(&book.u, &book.u.ann, &book.item, json!({})).await;
     book.added(json!({ "position": 1, "on": "1999-01-01" }))
         .await;
 }
@@ -490,17 +461,8 @@ async fn shared_book(pool: PgPool) -> Book {
         .await
         .unwrap();
     let u = users(pool).await;
-    let (status, item) = api(
-        &u.app,
-        "POST",
-        "/me/library/items",
-        Some(&u.ann),
-        Some(json!({ "edition_id": edition.to_string(), "ownership": "owned" })),
-    )
-    .await;
-    assert_eq!(status, 201, "{item}");
-    let item = item["id"].as_str().unwrap().to_string();
-    let reading = new_reading(&u, &item, json!({})).await;
+    let item = add_to_library(&u, &u.ann, &edition, "owned").await;
+    let reading = create_reading(&u, &u.ann, &item, json!({})).await;
     Book {
         u,
         edition: edition.to_string(),
@@ -509,19 +471,12 @@ async fn shared_book(pool: PgPool) -> Book {
     }
 }
 
-async fn correct(book: &Book, change: Value) {
-    let path = format!("/editions/{}", book.edition);
-    let admin = Some(book.u.admin.as_str());
-    let (status, body) = api(&book.u.app, "PATCH", &path, admin, Some(change)).await;
-    assert_eq!(status, 200, "{body}");
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn old_entries_keep_their_unit_after_a_format_correction(pool: PgPool) {
     let book = shared_book(pool).await;
     let page = book.added(json!({ "position": 150 })).await;
 
-    correct(&book, json!({ "format": "ebook" })).await;
+    correct_edition(&book.u, &book.edition, json!({ "format": "ebook" })).await;
 
     assert_eq!(book.list().await, json!([page]));
     let path = book.entry_path(&page);
@@ -546,7 +501,7 @@ async fn a_length_corrected_below_an_entry_caps_the_percentage(pool: PgPool) {
     let book = shared_book(pool).await;
     book.added(json!({ "position": 200 })).await;
 
-    correct(&book, json!({ "page_count": 100 })).await;
+    correct_edition(&book.u, &book.edition, json!({ "page_count": 100 })).await;
 
     let list = book.list().await;
     assert_eq!(
@@ -560,7 +515,7 @@ async fn an_edit_of_the_date_keeps_a_position_past_a_corrected_length(pool: PgPo
     let book = shared_book(pool).await;
     let entry = book.added(json!({ "position": 200 })).await;
 
-    correct(&book, json!({ "page_count": 100 })).await;
+    correct_edition(&book.u, &book.edition, json!({ "page_count": 100 })).await;
 
     let path = book.entry_path(&entry);
     let (status, edited) = book
@@ -641,7 +596,7 @@ async fn a_reading_or_entry_reached_through_the_wrong_parent_is_a_404(pool: PgPo
         .await;
     assert_eq!(status, 201, "{other}");
     let other_item = other["id"].as_str().unwrap();
-    let other_reading = new_reading(&book.u, &book.item, json!({})).await;
+    let other_reading = create_reading(&book.u, &book.u.ann, &book.item, json!({})).await;
 
     // Ann's Reading, under another of her items.
     for (method, path, body) in calls(&entries(other_item, &book.reading), id) {

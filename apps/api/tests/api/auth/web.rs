@@ -38,7 +38,7 @@ async fn session_cookie_is_httponly_lax_and_scoped(pool: PgPool) {
 async fn a_stranger_is_refused_and_nothing_is_created(pool: PgPool) {
     let (app, google) = setup(pool).await;
     let res = web_login(&app, &google, IdToken::new("sub-x", "stranger@example.com")).await;
-    assert_refused(&res);
+    assert_sign_in_refused(&res);
     assert_eq!(count(&app, "users").await, 0);
     assert_eq!(count(&app, "sessions").await, 0);
 }
@@ -83,7 +83,7 @@ async fn bad_id_tokens_are_refused(pool: PgPool) {
         };
         let code = google.authorize(&attempt.challenge, signed);
         let res = callback(&app, Some(&attempt.cookie), &code, &attempt.state).await;
-        assert_refused(&res);
+        assert_sign_in_refused(&res);
         assert_eq!(count(&app, "users").await, 0, "{name} created a user");
     }
     // Sanity: the same flow with a good token works, so the above failed for the stated reason.
@@ -100,10 +100,10 @@ async fn state_mismatch_missing_cookie_and_replay_are_refused(pool: PgPool) {
         &a.challenge,
         IdToken::new("s", ADMIN_EMAIL).nonce(&a.nonce).sign(),
     );
-    assert_refused(&callback(&app, Some(&a.cookie), &code, "forged-state").await);
+    assert_sign_in_refused(&callback(&app, Some(&a.cookie), &code, "forged-state").await);
 
     // the attempt was consumed by that failure: even the right state is dead now
-    assert_refused(&callback(&app, Some(&a.cookie), &code, &a.state).await);
+    assert_sign_in_refused(&callback(&app, Some(&a.cookie), &code, &a.state).await);
 
     // no attempt cookie at all
     let b = start(&app, None).await;
@@ -111,7 +111,7 @@ async fn state_mismatch_missing_cookie_and_replay_are_refused(pool: PgPool) {
         &b.challenge,
         IdToken::new("s", ADMIN_EMAIL).nonce(&b.nonce).sign(),
     );
-    assert_refused(&callback(&app, None, &code, &b.state).await);
+    assert_sign_in_refused(&callback(&app, None, &code, &b.state).await);
 
     // single use: a successful callback cannot be replayed
     let c = start(&app, None).await;
@@ -121,7 +121,7 @@ async fn state_mismatch_missing_cookie_and_replay_are_refused(pool: PgPool) {
         &c.challenge,
         IdToken::new("s", ADMIN_EMAIL).nonce(&c.nonce).sign(),
     );
-    assert_refused(&callback(&app, Some(&c.cookie), &code, &c.state).await);
+    assert_sign_in_refused(&callback(&app, Some(&c.cookie), &code, &c.state).await);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -135,7 +135,7 @@ async fn pkce_mismatch_is_refused(pool: PgPool) {
         &first.challenge,
         IdToken::new("s", ADMIN_EMAIL).nonce(&second.nonce).sign(),
     );
-    assert_refused(&callback(&app, Some(&second.cookie), &code, &second.state).await);
+    assert_sign_in_refused(&callback(&app, Some(&second.cookie), &code, &second.state).await);
     assert_eq!(count(&app, "users").await, 0);
 }
 
@@ -152,7 +152,7 @@ async fn login_attempts_expire_after_ten_minutes(pool: PgPool) {
     app.clock
         .advance(time::Duration::minutes(10) + time::Duration::seconds(10));
     let res = complete(&app, &google, &outside, IdToken::new("s", ADMIN_EMAIL)).await;
-    assert_refused(&res);
+    assert_sign_in_refused(&res);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -212,7 +212,7 @@ async fn later_sign_ins_match_the_google_sub_not_the_email(pool: PgPool) {
 async fn an_admin_email_already_bound_to_another_identity_is_refused(pool: PgPool) {
     let (app, google) = setup(pool).await;
     assert_signed_in(&web_login(&app, &google, IdToken::new("sub-1", ADMIN_EMAIL)).await);
-    assert_refused(&web_login(&app, &google, IdToken::new("sub-2", ADMIN_EMAIL)).await);
+    assert_sign_in_refused(&web_login(&app, &google, IdToken::new("sub-2", ADMIN_EMAIL)).await);
     assert_eq!(count(&app, "users").await, 1);
 }
 
@@ -233,12 +233,12 @@ async fn timing_callback_failures_are_byte_identical_and_slow(pool: PgPool) {
             started.elapsed() >= Duration::from_millis(250),
             "no failure floor"
         );
-        seen.push(describe(res).await);
+        seen.push(describe_failure(res).await);
     }
     // forged state too
     let attempt = start(&app, None).await;
     let res = callback(&app, Some(&attempt.cookie), "x", "forged").await;
-    seen.push(describe(res).await);
+    seen.push(describe_failure(res).await);
     for other in &seen[1..] {
         assert_eq!(&seen[0], other);
     }

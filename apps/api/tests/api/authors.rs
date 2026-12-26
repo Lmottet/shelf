@@ -27,9 +27,7 @@ async fn manual(u: &Users, names: &[&str]) -> Value {
 /// Ann's manual Edition listing these Authors.
 async fn manual_by(u: &Users, authors: Value) -> Value {
     let body = json!({ "title": "T", "format": "ebook", "authors": authors });
-    let (status, ed) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
-    assert_eq!(status, 201, "{ed}");
-    ed
+    create_manual_edition(u, &u.ann, body).await
 }
 
 fn id_of(value: &Value) -> Uuid {
@@ -45,7 +43,7 @@ async fn author_count(pool: &PgPool) -> i64 {
 
 /// Scans a book Open Library has, by the Author it records under `key`, and
 /// returns the shared Edition.
-async fn scan(u: &Users, isbn: &str, key: &str, name: &str) -> Value {
+async fn scan_by(u: &Users, isbn: &str, key: &str, name: &str) -> Value {
     let book = json!({ "title": "Book", "authors": [{ "key": format!("/authors/{key}") }] });
     for (document, body) in [
         (format!("isbn/{isbn}"), book),
@@ -57,14 +55,7 @@ async fn scan(u: &Users, isbn: &str, key: &str, name: &str) -> Value {
             .mount(&u.app.mock)
             .await;
     }
-    let body = json!({ "isbn": isbn });
-    let (status, found) = api(&u.app, "POST", "/editions/lookup", Some(&u.ann), Some(body)).await;
-    assert_eq!(
-        (status, &found["status"]),
-        (200, &json!("found")),
-        "{found}"
-    );
-    found["edition"].clone()
+    scan(u, &u.ann, isbn).await
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -145,7 +136,7 @@ async fn a_name_finds_its_author_whatever_the_case_accents_or_spaces(pool: PgPoo
     let u = users(pool.clone()).await;
     let first = manual(&u, &["Christelle Dabos"]).await;
     let name = "\u{a0}CHRISTÉLLE \u{2003} dabos\n";
-    let found = scan(&u, "9780140328721", "OL1A", name).await;
+    let found = scan_by(&u, "9780140328721", "OL1A", name).await;
     assert_eq!(found["authors"], first["authors"]);
     assert_eq!(author_count(&pool).await, 1);
 }
@@ -159,7 +150,7 @@ async fn books_of_a_new_author_scanned_at_once_make_one_author(pool: PgPool) {
         "9780306406157",
         "9781861972712",
     ];
-    let scans = books.map(|isbn| scan(&u, isbn, "OL1A", "New Writer"));
+    let scans = books.map(|isbn| scan_by(&u, isbn, "OL1A", "New Writer"));
     futures_util::future::join_all(scans).await;
     assert_eq!(author_count(&pool).await, 1);
 }
@@ -478,39 +469,22 @@ async fn the_catch_up_links_the_editions_that_have_strings_and_no_authors(pool: 
 
 // ---- GET /authors ------------------------------------------------------------
 
-/// The names suggested for `q`, percent-encoded as a client sends it.
-async fn suggested(u: &Users, q: &str) -> Value {
-    let q: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
-    let (status, found) = api(
-        &u.app,
-        "GET",
-        &format!("/authors?q={q}"),
-        Some(&u.bob),
-        None,
-    )
-    .await;
-    assert_eq!(status, 200, "{found}");
-    found
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|a| a["name"].clone())
-        .collect()
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn typing_a_name_suggests_authors_prefix_matches_first(pool: PgPool) {
     let u = users(pool).await;
     let ed = manual(&u, &["Zoé Martin", "Anne Zoe", "Émile Zola", "Victor Hugo"]).await;
 
     let zo = json!(["Zoé Martin", "Anne Zoe", "Émile Zola"]);
-    assert_eq!(suggested(&u, "zo").await, zo);
-    assert_eq!(suggested(&u, "  ZÓ ").await, zo);
-    assert_eq!(suggested(&u, "emile  zo").await, json!(["Émile Zola"]));
-    assert_eq!(suggested(&u, "nobody").await, json!([]));
+    assert_eq!(suggested_names(&u, "authors", "zo").await, zo);
+    assert_eq!(suggested_names(&u, "authors", "  ZÓ ").await, zo);
+    assert_eq!(
+        suggested_names(&u, "authors", "emile  zo").await,
+        json!(["Émile Zola"])
+    );
+    assert_eq!(suggested_names(&u, "authors", "nobody").await, json!([]));
     // Not patterns: they match themselves only.
-    assert_eq!(suggested(&u, "%").await, json!([]));
-    assert_eq!(suggested(&u, "_").await, json!([]));
+    assert_eq!(suggested_names(&u, "authors", "%").await, json!([]));
+    assert_eq!(suggested_names(&u, "authors", "_").await, json!([]));
 
     // Another User's manual Edition shows nothing but the name they share.
     let (_, found) = api(&u.app, "GET", "/authors?q=hugo", Some(&u.bob), None).await;
@@ -523,7 +497,10 @@ async fn at_most_twenty_authors_are_suggested(pool: PgPool) {
     let names: Vec<String> = (0..21).map(|n| format!("Writer {n:02}")).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     manual(&u, &names).await;
-    assert_eq!(suggested(&u, "writer").await, json!(names[..20]));
+    assert_eq!(
+        suggested_names(&u, "authors", "writer").await,
+        json!(names[..20])
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -550,19 +527,14 @@ async fn a_blank_query_is_refused_and_signing_in_is_required(pool: PgPool) {
 async fn by(u: &Users, bearer: &str, author: &Value, title: &str, year: Option<i32>) -> Value {
     let body = json!({ "title": title, "format": "ebook", "publication_year": year,
         "authors": [picked(author)], "isbn13": "9780306406157" });
-    let (status, ed) = api(&u.app, "POST", "/editions", Some(bearer), Some(body)).await;
-    assert_eq!(status, 201, "{ed}");
-    ed
+    create_manual_edition(u, bearer, body).await
 }
 
 /// A shared Edition by this Author.
 async fn shared_by(u: &Users, author: &Value, isbn13: &str, title: &str, year: i32) -> Value {
     let id = shared_edition(&u.pool, isbn13, title).await;
     let body = json!({ "authors": [picked(author)], "publication_year": year });
-    let path = format!("/editions/{id}");
-    let (status, ed) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
-    assert_eq!(status, 200, "{ed}");
-    ed
+    correct_edition(u, id, body).await
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

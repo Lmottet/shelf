@@ -23,7 +23,7 @@ impl Blog {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn anyone_reads_a_published_post(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let post = b
         .published(json!({
             "title": "Élévation", "language": "fr", "body": "Un **grand** livre.", "rating": 4,
@@ -81,7 +81,7 @@ impl Blog {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn only_published_posts_show_and_only_their_answers_are_cached(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     b.draft("Brouillon").await;
     let gone = b
         .published(json!({ "title": "Retiré", "language": "fr", "body": "x" }))
@@ -123,7 +123,7 @@ async fn only_published_posts_show_and_only_their_answers_are_cached(pool: PgPoo
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_edit_after_publication_shows_as_the_update_date(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let post = b
         .published(json!({ "title": "T", "language": "fr", "body": "x", "excerpt": "Résumé." }))
         .await;
@@ -143,7 +143,7 @@ async fn an_edit_after_publication_shows_as_the_update_date(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn the_list_is_paged_newest_first_and_filtered_by_language(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     for n in 1..=45 {
         let language = if n % 9 == 0 { "en" } else { "fr" };
         b.published(json!({ "title": format!("{n:02}"), "language": language, "body": "x" }))

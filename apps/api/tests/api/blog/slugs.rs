@@ -62,7 +62,7 @@ async fn a_typed_slug_that_is_taken_is_a_conflict(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_published_slug_is_frozen_even_after_unpublishing(pool: PgPool) {
     let b = blog(pool).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let path = path_of(&b.draft("Mon titre").await);
     for step in ["publish", "unpublish"] {
         let (status, post) = b
