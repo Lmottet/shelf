@@ -1118,3 +1118,44 @@ async fn removing_a_user_takes_every_loan_of_theirs_in_id_order(pool: PgPool) {
     assert!(free, "the later Loan is taken before the earlier one");
     assert_eq!(status, 204, "{problem}");
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_borrowed_item_is_in_one_open_loan_at_most_and_keeps_its_history(pool: PgPool) {
+    let u = users(pool).await;
+    let (_, bob, _, cat) = three_named(&u).await;
+    let anns = item(&u, &u.ann, "9780140328721", "owned").await;
+    let edition = own_item(&u, &u.ann, &anns).await["edition"]["id"].clone();
+    let body = json!({ "edition_id": edition, "ownership": "owned" });
+    let (status, cats) = api(&u.app, "POST", "/me/library/items", Some(&cat), Some(body)).await;
+    assert_eq!(status, 201, "{cats}");
+    let cats = cats["id"].as_str().unwrap();
+    let first = lend(&u, &anns, json!({ "borrower_id": bob })).await;
+    let body = json!({ "borrower_id": bob });
+    let (status, second) = start(&u, Some(&cat), cats, body).await;
+    assert_eq!(status, 201, "{second}");
+    let second = second["id"].as_str().unwrap();
+    let theirs = take(&u, &u.bob, &first).await;
+
+    let (status, problem) = add_borrowed(&u, Some(&u.bob), second).await;
+    assert_eq!((status, &problem["code"]), (409, &json!("loan_open")));
+
+    // Ann's Loan is history once returned, so Cat's can have the item.
+    assert_eq!(give_back(&u, Some(&u.ann), &first, json!({})).await.0, 200);
+    assert_eq!(take(&u, &u.bob, second).await, theirs);
+
+    // Reopening Ann's is never refused: it is the link that does not stay.
+    let reopen = json!({ "returned_on": null });
+    assert_eq!(edit(&u, Some(&u.ann), &first, reopen).await.0, 200);
+    let links: std::collections::HashMap<String, Value> = borrowed(&u, &u.bob)
+        .await
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| {
+            let id = l["id"].as_str().unwrap().to_string();
+            (id, l["borrowed_item_id"].clone())
+        })
+        .collect();
+    assert_eq!(links[&first], Value::Null);
+    assert_eq!(links[second], json!(theirs));
+}

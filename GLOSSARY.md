@@ -58,7 +58,7 @@ _Avoid_: Wanted list, to-buy
 Said of a Library Item the User has or had in hand without owning it, from another person or a public library. It stays in the Library after it goes back.
 
 **Loan**:
-A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User or just a name. It ends when the book is returned; a Library Item keeps its past Loans and has at most one open.
+A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User or just a name. It ends when the book is returned; a Library Item keeps its past Loans and is in at most one open one, whether its owner recorded it or another User lent it and the item is linked as borrowed.
 _Avoid_: Lending, borrowing (as nouns)
 
 **Format**:
