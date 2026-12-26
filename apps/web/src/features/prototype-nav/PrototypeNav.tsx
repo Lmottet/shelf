@@ -11,9 +11,10 @@ import { AdminFrame } from './chrome';
 import { VariantA } from './VariantA';
 import { VariantB } from './VariantB';
 import { VariantC } from './VariantC';
+import { VariantD } from './VariantD';
 
-const variants = { A: ['Sidebar', VariantA], B: ['Top bar and tabs', VariantB], C: ['List and detail', VariantC] } as const;
-const keys = ['A', 'B', 'C'] as const;
+const variants = { A: ['Sidebar', VariantA], B: ['Top bar and tabs', VariantB], C: ['List and detail', VariantC], D: ['B + C mix', VariantD] } as const;
+const keys = ['A', 'B', 'C', 'D'] as const;
 
 export function PrototypeNav() {
   const { path, parts, search } = useProto();
