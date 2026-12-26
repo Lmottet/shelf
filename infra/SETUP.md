@@ -231,6 +231,9 @@ So, in order:
 ## Checks to record after the first real deploy
 
 - [x] Render sets `X-Forwarded-For` as expected (one test request; used by rate limiting).
+- [ ] Rate limiting tells visitors apart by `CF-Connecting-IP`. After the deploy:
+  1. On one network, call `GET <PUBLIC_API_URL>/auth/google/start` in a loop, about twice a second, until it answers `429`, and keep it running. Meanwhile, call it 5 times from a device on another network (a phone on mobile data): none of the 5 may get `429`.
+  2. From one network, call it 30 times with a different forged `CF-Connecting-IP` each time, on `<PUBLIC_API_URL>` and again on the `onrender.com` address: each time it must still be limited, or refused before reaching the API.
 - [x] Neon's Postgres major (18) matches CI and docker-compose (bumped from 17 on 2026-12-20). Keep the backup client on 18 too.
 - [x] Image size fits the free instance. Memory use could not be measured (see the table).
 - [x] A failing migration leaves the old version serving (by test and step order, not run against production).
