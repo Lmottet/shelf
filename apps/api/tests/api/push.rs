@@ -515,7 +515,7 @@ async fn other_errors_are_logged_by_user_without_the_token(pool: PgPool) {
         assert!(
             logs.lines()
                 .any(|line| line.contains(&user) && line.contains(code)),
-            "{code} of {user}: {logs}"
+            "{code}: {logs}"
         );
     }
     assert!(!logs.contains("PushToken["), "{logs}");
