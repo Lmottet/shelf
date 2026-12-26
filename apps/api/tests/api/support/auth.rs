@@ -4,7 +4,7 @@
 use axum::{body::Body, http::Request, response::Response};
 
 use super::{
-    TestApp,
+    TestApp, body_bytes,
     google::{FakeGoogle, IdToken},
     send,
 };
@@ -164,4 +164,27 @@ pub(crate) async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str
         .await
         .unwrap()
         .token
+}
+
+/// The web sign-in was refused: back to the sign-in page, without a Session.
+pub(crate) fn assert_sign_in_refused(res: &Response) {
+    assert_eq!(res.status(), 303);
+    assert_eq!(location(res), "http://localhost:5173/login?error=1");
+    assert!(
+        cookie_pair(res, "shelf_session").is_none(),
+        "session issued"
+    );
+}
+
+/// Everything a client can observe about a failure, minus per-request noise.
+pub(crate) async fn describe_failure(res: Response) -> (u16, Vec<(String, String)>, Vec<u8>) {
+    let status = res.status().as_u16();
+    let mut headers: Vec<(String, String)> = res
+        .headers()
+        .iter()
+        .filter(|(k, _)| !matches!(k.as_str(), "date" | "x-request-id"))
+        .map(|(k, v)| (k.to_string(), v.to_str().unwrap().to_string()))
+        .collect();
+    headers.sort();
+    (status, headers, body_bytes(res).await)
 }

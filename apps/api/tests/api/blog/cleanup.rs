@@ -104,7 +104,7 @@ impl Blog {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn inline_images_follow_the_image_domain(pool: PgPool) {
     let b = blog(pool.clone()).await;
-    b.name(&b.u.admin, "Lio").await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
     let post = b.draft("T").await;
     let elsewhere = b.draft("Autre").await;
     let theirs = url_of(&elsewhere, &b.confirmed(&elsewhere).await);

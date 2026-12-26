@@ -8,7 +8,7 @@ use time::{Duration, OffsetDateTime, macros::datetime};
 
 use super::{
     create, path,
-    pushes::{Accepting, NOW, cancel, claims, club, edit, expo, phone, run_at},
+    pushes::{Accepting, NOW, cancel, club, edit, expo, phone, run_at},
 };
 use crate::support::*;
 
@@ -142,7 +142,7 @@ async fn a_meeting_two_days_ahead_is_not_asked_about_for_days_gone_by(pool: PgPo
     assert_eq!(timed_at(&u, J1 - Duration::minutes(10)).await, got(&[]));
     assert_eq!(timed_at(&u, J1).await, requests_to_all());
     // The announcement, the eve's request and the Reminder, to no one yet.
-    assert_eq!(claims(&u).await, 3, "nothing skipped is claimed");
+    assert_eq!(push_claims(&u).await, 3, "nothing skipped is claimed");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -189,10 +189,10 @@ async fn a_reschedule_plans_them_again_on_the_new_date(pool: PgPool) {
 async fn after_an_outage_only_the_latest_answer_request_is_sent(pool: PgPool) {
     let u = club(pool).await;
     march(&u).await;
-    let claimed = claims(&u).await;
+    let claimed = push_claims(&u).await;
 
     assert_eq!(timed_at(&u, J3).await, requests_to_all());
-    assert_eq!(claims(&u).await, claimed + 2, "J-7 is claimed too");
+    assert_eq!(push_claims(&u).await, claimed + 2, "J-7 is claimed too");
     assert_eq!(timed_at(&u, J3 + Duration::hours(1)).await, got(&[]));
 }
 
@@ -223,7 +223,7 @@ async fn a_push_that_comes_due_after_the_start_is_dropped(pool: PgPool) {
 async fn a_timed_push_with_no_phone_to_reach_is_not_sent_later(pool: PgPool) {
     let u = club(pool).await;
     march(&u).await;
-    let claimed = claims(&u).await;
+    let claimed = push_claims(&u).await;
     sqlx::query("DELETE FROM push_tokens")
         .execute(&u.pool)
         .await
@@ -231,7 +231,7 @@ async fn a_timed_push_with_no_phone_to_reach_is_not_sent_later(pool: PgPool) {
 
     assert_eq!(timed_at(&u, J7).await, got(&[]));
 
-    assert_eq!(claims(&u).await, claimed + 1);
+    assert_eq!(push_claims(&u).await, claimed + 1);
 }
 
 /// The planner reads every Meeting before it sends the first push. The trigger

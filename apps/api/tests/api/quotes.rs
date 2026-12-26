@@ -4,21 +4,6 @@ use crate::support::*;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-/// Ann's (or Bob's) Library Item for a fresh shared Edition.
-async fn add_item(u: &Users, bearer: &str, isbn: &str, ownership: &str) -> String {
-    let edition = shared_edition(&u.pool, isbn, "Book").await;
-    let (status, item) = api(
-        &u.app,
-        "POST",
-        "/me/library/items",
-        Some(bearer),
-        Some(json!({ "edition_id": edition.to_string(), "ownership": ownership })),
-    )
-    .await;
-    assert_eq!(status, 201, "{item}");
-    item["id"].as_str().unwrap().to_string()
-}
-
 const BOOK: &str = "9780140328721";
 const OTHER_BOOK: &str = "9780306406157";
 
@@ -73,7 +58,7 @@ async fn stored(pool: &PgPool) -> i64 {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_adds_quotes_and_lists_them_newest_first(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
 
     let first = added(&u, &item, json!({ "text": "  So it goes.  " })).await;
     let id_: uuid::Uuid = id(&first).parse().unwrap();
@@ -114,7 +99,7 @@ async fn a_user_adds_quotes_and_lists_them_newest_first(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_quote_is_1_000_characters_at_most_and_never_blank(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
 
     // Characters, not bytes, counted after trimming.
     let longest = "é".repeat(1_000);
@@ -133,7 +118,7 @@ async fn a_quote_is_1_000_characters_at_most_and_never_blank(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_location_is_a_kind_and_a_number_in_range(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
     let quote = added(&u, &item, json!({ "text": "So it goes." })).await;
 
     for (kind, number) in [("page", 1), ("chapter", 100_000)] {
@@ -166,7 +151,7 @@ async fn a_location_is_a_kind_and_a_number_in_range(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_comment_is_as_long_as_item_notes_at_most(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
     let longest = "é".repeat(20_000);
     let quote = added(&u, &item, json!({ "text": "x", "comment": longest })).await;
 
@@ -182,7 +167,7 @@ async fn a_comment_is_as_long_as_item_notes_at_most(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_edits_clears_and_removes_a_quote(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
     let quote = added(
         &u,
         &item,
@@ -245,7 +230,7 @@ async fn a_user_edits_clears_and_removes_a_quote(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn quotes_stay_from_wishlist_to_owned_and_go_with_the_item(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "wishlist").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "wishlist").await;
     let quote = added(&u, &item, json!({ "text": "So it goes." })).await;
 
     let body = json!({ "ownership": "owned" });
@@ -262,7 +247,7 @@ async fn quotes_stay_from_wishlist_to_owned_and_go_with_the_item(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_borrowed_items_quote_is_kept_when_its_ownership_changes(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "borrowed").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "borrowed").await;
     let quote = added(&u, &item, json!({ "text": "So it goes." })).await;
 
     let item_path = format!("/me/library/items/{item}");
@@ -277,7 +262,7 @@ async fn a_borrowed_items_quote_is_kept_when_its_ownership_changes(pool: PgPool)
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn every_quote_route_needs_a_login(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
     let quote = added(&u, &item, json!({ "text": "So it goes." })).await;
 
     assert_eq!(list(&u, None, &item).await.0, 401);
@@ -290,9 +275,9 @@ async fn every_quote_route_needs_a_login(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn another_users_item_or_quote_is_not_found(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
     let quote = added(&u, &item, json!({ "text": "So it goes." })).await;
-    let bobs = add_item(&u, &u.bob, OTHER_BOOK, "owned").await;
+    let bobs = add_new_to_library(&u, &u.bob, OTHER_BOOK, "owned").await;
 
     assert_eq!(list(&u, Some(&u.bob), &item).await.0, 404);
     let body = json!({ "text": "x" });
@@ -311,8 +296,8 @@ async fn another_users_item_or_quote_is_not_found(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_quote_is_not_reached_through_another_of_your_items(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
-    let other = add_item(&u, &u.ann, OTHER_BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
+    let other = add_new_to_library(&u, &u.ann, OTHER_BOOK, "owned").await;
     let quote = added(&u, &item, json!({ "text": "So it goes." })).await;
 
     let body = json!({ "text": "x" });
@@ -333,26 +318,13 @@ async fn viewed(u: &Users, bearer: Option<&str>, library: &str, item: &str) -> (
     api(&u.app, "GET", &path, bearer, None).await
 }
 
-/// The id of a User's Library.
-async fn library_id(u: &Users, bearer: &str) -> String {
-    let (status, library) = api(&u.app, "GET", "/me/library", Some(bearer), None).await;
-    assert_eq!(status, 200, "{library}");
-    library["id"].as_str().unwrap().to_string()
-}
-
-async fn set_visibility(u: &Users, bearer: &str, visibility: &str) {
-    let body = json!({ "visibility": visibility });
-    let (status, e) = api(&u.app, "PATCH", "/me/library", Some(bearer), Some(body)).await;
-    assert_eq!(status, 200, "{e}");
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_user_reads_all_their_quotes_each_with_its_edition(pool: PgPool) {
     let u = users(pool).await;
     assert_eq!(own(&u, Some(&u.ann)).await, (200, json!([])));
 
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
-    let other = add_item(&u, &u.ann, OTHER_BOOK, "wishlist").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
+    let other = add_new_to_library(&u, &u.ann, OTHER_BOOK, "wishlist").await;
     let first = added(&u, &item, json!({ "text": "First.", "comment": "why" })).await;
     u.app.clock.advance(time::Duration::minutes(1));
     let second = added(&u, &other, json!({ "text": "Second." })).await;
@@ -411,8 +383,8 @@ async fn edition_of(u: &Users, item: &str) -> String {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_member_reads_the_item_quotes_of_a_visible_library_without_comments(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
-    let bare = add_item(&u, &u.ann, OTHER_BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
+    let bare = add_new_to_library(&u, &u.ann, OTHER_BOOK, "owned").await;
     let first = added(
         &u,
         &item,
@@ -426,7 +398,7 @@ async fn a_member_reads_the_item_quotes_of_a_visible_library_without_comments(po
     .await;
     u.app.clock.advance(time::Duration::minutes(1));
     let second = added(&u, &item, json!({ "text": "Poo-tee-weet?" })).await;
-    set_visibility(&u, &u.ann, "visible").await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let library = library_id(&u, &u.ann).await;
 
     let mut want = json!([second, first]);
@@ -448,11 +420,11 @@ async fn a_member_reads_the_item_quotes_of_a_visible_library_without_comments(po
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_private_or_unknown_library_and_a_foreign_item_are_not_found(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
     added(&u, &item, json!({ "text": "So it goes." })).await;
     let anns = library_id(&u, &u.ann).await;
     let bobs = library_id(&u, &u.bob).await;
-    set_visibility(&u, &u.bob, "visible").await;
+    set_library_visibility(&u, &u.bob, "visible").await;
     let unknown = uuid::Uuid::now_v7().to_string();
 
     let mut refusals = vec![];
@@ -479,8 +451,8 @@ async fn a_private_or_unknown_library_and_a_foreign_item_are_not_found(pool: PgP
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn reading_quotes_needs_a_login(pool: PgPool) {
     let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
-    set_visibility(&u, &u.ann, "visible").await;
+    let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     let library = library_id(&u, &u.ann).await;
 
     assert_eq!(own(&u, None).await.0, 401);

@@ -3,8 +3,6 @@
 //! is driven as in production, a Meeting announced and the timer run, with Expo
 //! answering as `fixtures/expo` (see its README).
 
-use std::time::Duration;
-
 use serde_json::{Value, json};
 use shelf_api::auth::sessions::{self, Kind};
 use shelf_api::timer;
@@ -31,12 +29,6 @@ async fn register(app: &TestApp, bearer: &str, token: &str) -> (u16, Value) {
     (status, json_body(res).await)
 }
 
-async fn user_id(app: &TestApp, bearer: &str) -> Uuid {
-    let (status, me) = api(app, "GET", "/me", Some(bearer), None).await;
-    assert_eq!(status, 200);
-    me["id"].as_str().unwrap().parse().unwrap()
-}
-
 /// What the push slices would send to, for these Users.
 async fn read_tokens(app: &TestApp, users: &[Uuid]) -> Vec<String> {
     let ids: Vec<_> = users.iter().map(|&id| id.into()).collect();
@@ -51,18 +43,18 @@ async fn read_tokens(app: &TestApp, users: &[Uuid]) -> Vec<String> {
 }
 
 /// The same, for the Users behind these bearer tokens.
-async fn tokens_of(app: &TestApp, bearers: &[&str]) -> Vec<String> {
+async fn tokens_of(u: &Users, bearers: &[&str]) -> Vec<String> {
     let mut ids = Vec::new();
     for bearer in bearers {
-        ids.push(user_id(app, bearer).await);
+        ids.push(user_id(u, bearer).await.parse().unwrap());
     }
-    read_tokens(app, &ids).await
+    read_tokens(&u.app, &ids).await
 }
 
 /// Another Session of the User behind `bearer`.
-async fn another_session(app: &TestApp, bearer: &str, kind: Kind) -> String {
-    let id = user_id(app, bearer).await;
-    sessions::create(&app.state, id.into(), kind)
+async fn another_session(u: &Users, bearer: &str, kind: Kind) -> String {
+    let id: Uuid = user_id(u, bearer).await.parse().unwrap();
+    sessions::create(&u.app.state, id.into(), kind)
         .await
         .unwrap()
         .token
@@ -72,11 +64,11 @@ async fn another_session(app: &TestApp, bearer: &str, kind: Kind) -> String {
 async fn a_mobile_session_registers_its_token_and_replaces_it(pool: PgPool) {
     let u = users(pool).await;
     assert_eq!(register(&u.app, &u.ann, PHONE).await.0, 204);
-    assert_eq!(tokens_of(&u.app, &[&u.ann]).await, [PHONE]);
+    assert_eq!(tokens_of(&u, &[&u.ann]).await, [PHONE]);
     // Every app start registers again.
     assert_eq!(register(&u.app, &u.ann, PHONE).await.0, 204);
     assert_eq!(register(&u.app, &u.ann, OTHER_PHONE).await.0, 204);
-    assert_eq!(tokens_of(&u.app, &[&u.ann]).await, [OTHER_PHONE]);
+    assert_eq!(tokens_of(&u, &[&u.ann]).await, [OTHER_PHONE]);
     assert_eq!(count(&u.app, "push_tokens").await, 1);
 }
 
@@ -92,11 +84,11 @@ async fn registering_requires_login(pool: PgPool) {
 async fn a_web_session_cannot_register_nor_take_a_token(pool: PgPool) {
     let u = users(pool).await;
     assert_eq!(register(&u.app, &u.ann, PHONE).await.0, 204);
-    let web = another_session(&u.app, &u.bob, Kind::Web).await;
+    let web = another_session(&u, &u.bob, Kind::Web).await;
     let (status, problem) = register(&u.app, &web, PHONE).await;
     assert_eq!(status, 403, "{problem}");
     assert_eq!(problem["code"], "mobile_session_required");
-    assert_eq!(tokens_of(&u.app, &[&u.ann, &u.bob]).await, [PHONE]);
+    assert_eq!(tokens_of(&u, &[&u.ann, &u.bob]).await, [PHONE]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -121,29 +113,29 @@ async fn only_an_expo_push_token_is_taken(pool: PgPool) {
         let detail = problem["detail"].as_str().unwrap();
         assert!(detail.contains("token"), "{bad:?}: {detail}");
     }
-    assert_eq!(tokens_of(&u.app, &[&u.ann]).await, [longest]);
+    assert_eq!(tokens_of(&u, &[&u.ann]).await, [longest]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_token_moves_to_the_session_that_registers_it(pool: PgPool) {
     let u = users(pool).await;
     // The same User signs in again on the same phone.
-    let again = another_session(&u.app, &u.ann, Kind::Mobile).await;
+    let again = another_session(&u, &u.ann, Kind::Mobile).await;
     assert_eq!(register(&u.app, &u.ann, PHONE).await.0, 204);
     assert_eq!(register(&u.app, &again, PHONE).await.0, 204);
-    assert_eq!(tokens_of(&u.app, &[&u.ann]).await, [PHONE]);
+    assert_eq!(tokens_of(&u, &[&u.ann]).await, [PHONE]);
     assert_eq!(count(&u.app, "push_tokens").await, 1);
     // Then someone else does.
     assert_eq!(register(&u.app, &u.bob, PHONE).await.0, 204);
-    assert_eq!(tokens_of(&u.app, &[&u.ann]).await, [""; 0]);
-    assert_eq!(tokens_of(&u.app, &[&u.bob]).await, [PHONE]);
+    assert_eq!(tokens_of(&u, &[&u.ann]).await, [""; 0]);
+    assert_eq!(tokens_of(&u, &[&u.bob]).await, [PHONE]);
     assert_eq!(count(&u.app, "push_tokens").await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_token_taken_while_registering_answers_409(pool: PgPool) {
     let u = users(pool).await;
-    let bob = user_id(&u.app, &u.bob).await;
+    let bob: Uuid = user_id(&u, &u.bob).await.parse().unwrap();
     let db = &u.app.db;
     // Bob's registration, not committed yet.
     let mut other = db.begin().await.unwrap();
@@ -157,22 +149,13 @@ async fn a_token_taken_while_registering_answers_409(pool: PgPool) {
     .await
     .unwrap();
     let carry_on = async {
-        let waiting = "SELECT count(*) FROM pg_stat_activity
-                       WHERE datname = current_database() AND wait_event_type = 'Lock'";
-        for tries in 0.. {
-            let blocked: i64 = sqlx::query_scalar(waiting).fetch_one(db).await.unwrap();
-            if blocked > 0 {
-                break;
-            }
-            assert!(tries < 500, "the registration never waited");
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
+        until_blocked(db, "the registration").await;
         other.commit().await.unwrap();
     };
     let ((status, problem), ()) = tokio::join!(register(&u.app, &u.ann, PHONE), carry_on);
     assert_eq!(status, 409, "{problem}");
-    assert_eq!(tokens_of(&u.app, &[&u.ann]).await, [""; 0]);
-    assert_eq!(tokens_of(&u.app, &[&u.bob]).await, [PHONE]);
+    assert_eq!(tokens_of(&u, &[&u.ann]).await, [""; 0]);
+    assert_eq!(tokens_of(&u, &[&u.bob]).await, [PHONE]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -181,14 +164,14 @@ async fn ending_a_session_removes_its_token(pool: PgPool) {
     assert_eq!(register(&u.app, &u.bob, "ExpoPushToken[bob]").await.0, 204);
 
     // Logout.
-    let phone = another_session(&u.app, &u.ann, Kind::Mobile).await;
+    let phone = another_session(&u, &u.ann, Kind::Mobile).await;
     assert_eq!(register(&u.app, &phone, PHONE).await.0, 204);
     let res = api_raw(&u.app, "POST", "/auth/logout", Some(&phone), None).await;
     assert_eq!(res.status(), 204);
     assert_eq!(count(&u.app, "push_tokens").await, 1);
 
     // Revoked from another Session.
-    let phone = another_session(&u.app, &u.ann, Kind::Mobile).await;
+    let phone = another_session(&u, &u.ann, Kind::Mobile).await;
     assert_eq!(register(&u.app, &phone, PHONE).await.0, 204);
     let (_, list) = api(&u.app, "GET", "/me/sessions", Some(&phone), None).await;
     let own = list.as_array().unwrap();
@@ -205,20 +188,20 @@ async fn ending_a_session_removes_its_token(pool: PgPool) {
     let res = api_raw(&u.app, "POST", "/auth/logout-all", Some(&u.ann), None).await;
     assert_eq!(res.status(), 204);
     assert_eq!(count(&u.app, "push_tokens").await, 1);
-    assert_eq!(tokens_of(&u.app, &[&u.bob]).await, ["ExpoPushToken[bob]"]);
+    assert_eq!(tokens_of(&u, &[&u.bob]).await, ["ExpoPushToken[bob]"]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_expired_sessions_token_is_no_recipient(pool: PgPool) {
     let u = users(pool).await;
-    let ann = user_id(&u.app, &u.ann).await;
-    let bob = user_id(&u.app, &u.bob).await;
+    let ann: Uuid = user_id(&u, &u.ann).await.parse().unwrap();
+    let bob: Uuid = user_id(&u, &u.bob).await.parse().unwrap();
     assert_eq!(register(&u.app, &u.ann, PHONE).await.0, 204);
     assert_eq!(register(&u.app, &u.bob, OTHER_PHONE).await.0, 204);
 
     // Ann's phone stays unused; Bob's is used every 25 days.
     u.app.clock.advance(time::Duration::days(25));
-    user_id(&u.app, &u.bob).await;
+    user_id(&u, &u.bob).await;
     assert_eq!(read_tokens(&u.app, &[ann, bob]).await, [OTHER_PHONE, PHONE]);
     u.app.clock.advance(time::Duration::days(10));
     assert_eq!(read_tokens(&u.app, &[ann, bob]).await, [OTHER_PHONE]);
@@ -227,7 +210,7 @@ async fn an_expired_sessions_token_is_no_recipient(pool: PgPool) {
 
     // However used, a Session ends 180 days after sign-in.
     for _ in 0..7 {
-        user_id(&u.app, &u.bob).await;
+        user_id(&u, &u.bob).await;
         u.app.clock.advance(time::Duration::days(24));
     }
     assert_eq!(read_tokens(&u.app, &[bob]).await, [""; 0]);
@@ -347,8 +330,7 @@ async fn announce(u: &Users) {
         .format(&time::format_description::well_known::Rfc3339)
         .unwrap();
     let body = json!({ "starts_at": start });
-    let (status, _) = api(&u.app, "POST", "/meetings", Some(&u.admin), Some(body)).await;
-    assert_eq!(status, 201);
+    create_meeting(u, body).await;
     timer::run_due(&u.app.state).await;
 }
 
@@ -359,10 +341,6 @@ async fn later(u: &Users, by: time::Duration) {
 
 const MINUTE: time::Duration = time::Duration::MINUTE;
 
-async fn claims(u: &Users) -> i64 {
-    count(&u.app, "meeting_push_claims").await
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_gone_ticket_forgets_that_phone(pool: PgPool) {
     let u = phones(pool).await;
@@ -370,7 +348,7 @@ async fn a_gone_ticket_forgets_that_phone(pool: PgPool) {
     answer(&u.app.mock, SEND, tickets).await;
 
     announce(&u).await;
-    assert_eq!(tokens_of(&u.app, &[&u.ann, &u.bob]).await, [OTHER_PHONE]);
+    assert_eq!(tokens_of(&u, &[&u.ann, &u.bob]).await, [OTHER_PHONE]);
     assert_eq!(count(&u.app, "push_tokens").await, 1);
 
     announce(&u).await;
@@ -387,7 +365,7 @@ async fn a_push_only_gone_phones_refused_is_not_retried(pool: PgPool) {
 
     announce(&u).await;
     assert_eq!(count(&u.app, "push_tokens").await, 0);
-    assert_eq!(claims(&u).await, 1);
+    assert_eq!(push_claims(&u).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -403,7 +381,7 @@ async fn a_retry_after_refusals_leaves_the_gone_phone_out(pool: PgPool) {
     answer(&u.app.mock, SEND, tickets).await;
 
     announce(&u).await;
-    assert_eq!(claims(&u).await, 0);
+    assert_eq!(push_claims(&u).await, 0);
     timer::run_due(&u.app.state).await;
     assert_eq!(
         sends(&u.app.mock).await,
@@ -427,7 +405,7 @@ async fn a_phone_that_cannot_be_forgotten_does_not_send_the_push_again(pool: PgP
     answer(&u.app.mock, SEND, tickets).await;
 
     announce(&u).await;
-    assert_eq!(claims(&u).await, 1);
+    assert_eq!(push_claims(&u).await, 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -444,7 +422,7 @@ async fn a_gone_receipt_fetched_after_15_minutes_forgets_that_phone(pool: PgPool
 
     later(&u, MINUTE).await;
     assert_eq!(asked(&u.app.mock).await, [[OTHER_PHONE, PHONE]]);
-    assert_eq!(tokens_of(&u.app, &[&u.ann, &u.bob]).await, [OTHER_PHONE]);
+    assert_eq!(tokens_of(&u, &[&u.ann, &u.bob]).await, [OTHER_PHONE]);
     let sent = u.app.mock.received_requests().await.unwrap();
     let fetch = sent.iter().find(|r| r.url.path() == RECEIPTS).unwrap();
     assert_eq!(fetch.headers["authorization"], "Bearer test-expo-token");
@@ -533,7 +511,7 @@ async fn other_errors_are_logged_by_user_without_the_token(pool: PgPool) {
 
     let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
     for (bearer, code) in [(&u.ann, "MessageTooBig"), (&u.bob, "InvalidCredentials")] {
-        let user = user_id(&u.app, bearer).await.to_string();
+        let user = user_id(&u, bearer).await;
         assert!(
             logs.lines()
                 .any(|line| line.contains(&user) && line.contains(code)),

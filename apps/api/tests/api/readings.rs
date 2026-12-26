@@ -8,16 +8,7 @@ use time::macros::datetime;
 
 async fn add_item(u: &Users, bearer: &str, isbn: &str, ownership: &str) -> String {
     let edition = shared_edition_once(&u.pool, isbn).await;
-    let (status, item) = api(
-        &u.app,
-        "POST",
-        "/me/library/items",
-        Some(bearer),
-        Some(json!({ "edition_id": edition.to_string(), "ownership": ownership })),
-    )
-    .await;
-    assert_eq!(status, 201, "{item}");
-    item["id"].as_str().unwrap().to_string()
+    add_to_library(u, bearer, edition, ownership).await
 }
 
 /// The shared Edition for `isbn`, created on first use.
@@ -65,16 +56,8 @@ async fn edit(
 }
 
 async fn status_of(u: &Users, bearer: &str, item: &str) -> String {
-    let (status, list) = api(&u.app, "GET", "/me/library/items", Some(bearer), None).await;
-    assert_eq!(status, 200);
-    list.as_array()
-        .unwrap()
-        .iter()
-        .find(|i| i["id"] == item)
-        .unwrap()["reading_status"]
-        .as_str()
-        .unwrap()
-        .to_string()
+    let item = own_item(u, bearer, item).await;
+    item["reading_status"].as_str().unwrap().to_string()
 }
 
 // ---- POST / GET readings -----------------------------------------------------
@@ -583,14 +566,7 @@ async fn simultaneous_edits_to_different_fields_both_survive(pool: PgPool) {
 
 /// The page count of the Edition behind `item`, as Ann's item shows it.
 async fn page_count_of(u: &Users, item: &str) -> Value {
-    let (status, list) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
-    assert_eq!(status, 200, "{list}");
-    list.as_array()
-        .unwrap()
-        .iter()
-        .find(|i| i["id"] == item)
-        .unwrap()["edition"]["page_count"]
-        .clone()
+    own_item(u, &u.ann, item).await["edition"]["page_count"].clone()
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

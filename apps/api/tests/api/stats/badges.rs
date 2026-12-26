@@ -6,15 +6,6 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::macros::datetime;
 
-const OWN: &str = "/me/library/badges";
-
-/// The cast, on a day when "today" in Paris is 2026-03-10.
-async fn cast(pool: PgPool) -> Users {
-    let u = users(pool).await;
-    u.app.clock.set(datetime!(2026-03-10 12:00 UTC));
-    u
-}
-
 /// A Library Item of a new Edition in the Library of `bearer`.
 async fn paper_book(u: &Users, bearer: &str) -> String {
     book(u, bearer, "physical", PAPER_300).await.0
@@ -38,45 +29,45 @@ fn counts(current: u32, longest: u32) -> Value {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn entry_start_and_finish_days_all_count(pool: PgPool) {
     let u = cast(pool).await;
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(0, 0));
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(0, 0));
     let book = paper_book(&u, &u.ann).await;
 
-    let first = reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-07" })).await;
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(0, 1));
+    let first = create_reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-07" })).await;
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(0, 1));
 
-    log(&u, &u.ann, &book, &first, 10, "2026-03-08").await;
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(0, 2));
+    log_progress(&u, &u.ann, &book, &first, 10, "2026-03-08").await;
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(0, 2));
 
     let finished = json!({ "finished_on": "2026-03-09" });
-    reading(&u, &u.ann, &book, finished).await;
+    create_reading(&u, &u.ann, &book, finished).await;
     // Alive through yesterday.
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(3, 3));
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(3, 3));
 
     let abandoned = json!({ "finished_on": "2026-03-10", "outcome": "abandoned" });
-    reading(&u, &u.ann, &book, abandoned).await;
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(4, 4));
+    create_reading(&u, &u.ann, &book, abandoned).await;
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(4, 4));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_backdated_entry_repairs_the_streak(pool: PgPool) {
     let u = cast(pool).await;
     let book = paper_book(&u, &u.ann).await;
-    let id = reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-07" })).await;
-    log(&u, &u.ann, &book, &id, 10, "2026-03-09").await;
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
+    let id = create_reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-07" })).await;
+    log_progress(&u, &u.ann, &book, &id, 10, "2026-03-09").await;
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(1, 1));
 
-    log(&u, &u.ann, &book, &id, 10, "2026-03-08").await;
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(3, 3));
+    log_progress(&u, &u.ann, &book, &id, 10, "2026-03-08").await;
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(3, 3));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn days_after_today_are_ignored(pool: PgPool) {
     let u = cast(pool).await;
     let book = paper_book(&u, &u.ann).await;
-    reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-10" })).await;
+    create_reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-10" })).await;
     let ahead = json!({ "started_on": "2026-03-11", "finished_on": "2026-03-12" });
-    reading(&u, &u.ann, &book, ahead).await;
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
+    create_reading(&u, &u.ann, &book, ahead).await;
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(1, 1));
     // Nor does the finish dated ahead earn anything.
     assert_eq!(badges(&u, &u.ann).await, json!([]));
 }
@@ -87,24 +78,24 @@ async fn today_is_the_paris_date(pool: PgPool) {
     u.app.clock.set(datetime!(2026-03-10 23:30 UTC));
     let book = paper_book(&u, &u.ann).await;
     // Already today in Paris, though still tomorrow in UTC.
-    reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-11" })).await;
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
+    create_reading(&u, &u.ann, &book, json!({ "started_on": "2026-03-11" })).await;
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(1, 1));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn others_see_the_streak_of_a_visible_library(pool: PgPool) {
     let u = cast(pool).await;
     let book = paper_book(&u, &u.ann).await;
-    reading(&u, &u.ann, &book, json!({ "finished_on": "2026-03-10" })).await;
+    create_reading(&u, &u.ann, &book, json!({ "finished_on": "2026-03-10" })).await;
     let viewed = library_path(&u, &u.ann, "badges").await;
 
     // The owner reads their own private Library on both routes.
-    assert_eq!(streak(&u, &u.ann, OWN).await, counts(1, 1));
+    assert_eq!(streak(&u, &u.ann, OWN_BADGES).await, counts(1, 1));
     assert_eq!(streak(&u, &u.ann, &viewed).await, counts(1, 1));
     let owners = badges(&u, &u.ann).await;
     assert_eq!(owners, json!([badge("books_finished_1", "2026-03-10")]));
     // Someone else's own Streak owes nothing to Ann's history.
-    assert_eq!(streak(&u, &u.bob, OWN).await, counts(0, 0));
+    assert_eq!(streak(&u, &u.bob, OWN_BADGES).await, counts(0, 0));
 
     let unknown = format!("/libraries/{}/badges", uuid::Uuid::now_v7());
     for bearer in [&u.bob, &u.admin] {
@@ -117,22 +108,16 @@ async fn others_see_the_streak_of_a_visible_library(pool: PgPool) {
         assert_eq!(private, missing);
     }
 
-    set_visible(&u, &u.ann).await;
+    set_library_visibility(&u, &u.ann, "visible").await;
     assert_eq!(streak(&u, &u.bob, &viewed).await, counts(1, 1));
     let (status, seen) = api(&u.app, "GET", &viewed, Some(&u.bob), None).await;
     assert_eq!(status, 200, "{seen}");
     assert_eq!(seen["badges"], owners);
 
-    for path in [OWN, viewed.as_str()] {
+    for path in [OWN_BADGES, viewed.as_str()] {
         let (status, _) = api(&u.app, "GET", path, None, None).await;
         assert_eq!(status, 401, "{path}");
     }
-}
-
-async fn badges(u: &Users, bearer: &str) -> Value {
-    let (status, body) = api(&u.app, "GET", OWN, Some(bearer), None).await;
-    assert_eq!(status, 200, "{body}");
-    body["badges"].clone()
 }
 
 fn badge(key: &str, earned_on: &str) -> Value {
@@ -149,7 +134,7 @@ async fn finished_books_and_a_week_of_reading_earn_their_badges(pool: PgPool) {
     assert_eq!(badges(&u, &u.ann).await, json!([]));
     let dropped = paper_book(&u, &u.ann).await;
     let abandoned = json!({ "finished_on": "2025-06-01", "outcome": "abandoned" });
-    reading(&u, &u.ann, &dropped, abandoned).await;
+    create_reading(&u, &u.ann, &dropped, abandoned).await;
     assert_eq!(badges(&u, &u.ann).await, json!([]));
 
     for day in 1..=10 {
