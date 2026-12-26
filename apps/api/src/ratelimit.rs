@@ -100,16 +100,23 @@ impl RateLimiter {
     }
 }
 
-/// The client IP behind Render's proxy: the rightmost `X-Forwarded-For` entry
-/// (the one our own proxy appended), else the socket peer, else "unknown".
+/// The client IP behind Render's edge: `CF-Connecting-IP`, which Cloudflare
+/// sets on the requests it passes on (ADR 0009). Without it, the rightmost
+/// `X-Forwarded-For` entry, else the socket peer, else "unknown".
 pub(crate) fn client_ip<B>(req: &Request<B>) -> String {
-    forwarded_ip(req.headers())
+    cloudflare_ip(req.headers())
+        .or_else(|| forwarded_ip(req.headers()))
         .or_else(|| {
             req.extensions()
                 .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
                 .map(|c| c.0.ip().to_string())
         })
         .unwrap_or_else(|| "unknown".into())
+}
+
+fn cloudflare_ip(headers: &HeaderMap) -> Option<String> {
+    let ip = headers.get("cf-connecting-ip")?.to_str().ok()?.trim();
+    (!ip.is_empty()).then(|| ip.to_string())
 }
 
 fn forwarded_ip(headers: &HeaderMap) -> Option<String> {
@@ -169,7 +176,20 @@ mod tests {
     }
 
     #[test]
-    fn the_client_is_the_forwarded_ip_else_the_peer_else_unknown() {
+    fn the_client_is_the_one_cloudflare_names() {
+        let peer = Some("9.9.9.9:443");
+        let named = |value: &str| {
+            let mut req = request(&["1.1.1.1, 2.2.2.2"], peer);
+            req.headers_mut()
+                .insert("cf-connecting-ip", value.parse().unwrap());
+            client_ip(&req)
+        };
+        assert_eq!(named("3.3.3.3"), "3.3.3.3");
+        assert_eq!(named(" "), "2.2.2.2", "an empty value names nobody");
+    }
+
+    #[test]
+    fn without_cloudflare_the_client_is_the_forwarded_ip_else_the_peer_else_unknown() {
         let peer = Some("9.9.9.9:443");
         assert_eq!(client_ip(&request(&["1.1.1.1"], peer)), "1.1.1.1");
         assert_eq!(client_ip(&request(&[], peer)), "9.9.9.9");

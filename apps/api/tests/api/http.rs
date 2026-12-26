@@ -342,6 +342,24 @@ async fn a_global_per_ip_limit_answers_429_but_spares_healthz() {
     assert_eq!(res.status(), 404);
 }
 
+#[tokio::test]
+async fn visitors_behind_one_proxy_hop_are_limited_apart() {
+    let mut state = unreachable_state();
+    state.ip_limiter = std::sync::Arc::new(RateLimiter::new(1, Duration::from_secs(60)));
+    let router = shelf_api::router::build_router(state);
+    let from = |ip: &str| {
+        Request::get("/nope")
+            .header("cf-connecting-ip", ip)
+            .header("x-forwarded-for", format!("{ip}, 9.9.9.9"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    for (ip, status) in [("1.1.1.1", 404), ("2.2.2.2", 404), ("1.1.1.1", 429)] {
+        let res = send_unchecked(router.clone(), from(ip)).await;
+        assert_eq!(res.status(), status, "{ip}");
+    }
+}
+
 /// Their values are pinned beside the limiter; this pins which one goes where.
 #[tokio::test]
 async fn the_app_is_built_with_the_production_rate_limiters() {
