@@ -38,8 +38,12 @@ stay cheap.
 - Sign-in and sign-out routes, per IP as well: burst 10, then one every 6 s.
 - ISBN lookup and its confirm step, per User: burst 30, then one every 2 s.
 
-The client IP is the rightmost `X-Forwarded-For` entry (the one Render's proxy appends), else the
-socket peer. A leftmost entry is whatever the client typed.
+The client IP is `CF-Connecting-IP`, else the rightmost `X-Forwarded-For` entry, else the socket
+peer. Render passes all web service traffic through Cloudflare, which sets that header from the
+connection it received. Behind two proxies, the rightmost `X-Forwarded-For` entry may name a hop
+many visitors share, and one of them could then use up everyone's limit. A leftmost entry is
+whatever the client typed. A host without Cloudflare in front would let a client type
+`CF-Connecting-IP` too: when leaving Render, drop it.
 
 **Considered**:
 
@@ -71,7 +75,7 @@ Fly.io; the data to Supabase or paid Neon with `pg_restore`.
   month (about 182) does not fit, hence a `/healthz` without a database. Render: 750 instance hours
   against about 730 in a month, hence one service. (Figures from December 2026.)
 - Check the exit path: restore a dump into a local Postgres, and run the image with plain Docker.
-- Forwarded IP: send requests with a forged leftmost `X-Forwarded-For` and see that the limit still
-  applies. `infra/SETUP.md` records that run: the bucket followed Render's entry, though the raw
-  header was never observed. Never trust a forwarded header without knowing which hop adds it. The
-  limiters are tested with small bursts in `apps/api/tests/api`.
+- Client IP: from one address, send requests with a different forged `CF-Connecting-IP` and
+  `X-Forwarded-For` each time and see that the limit still applies, then see that a second address
+  is not refused while the first still is. `infra/SETUP.md` records the runs. Never trust a forwarded header without knowing
+  which hop sets it. The limiters are tested with small bursts in `apps/api/tests/api`.
