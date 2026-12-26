@@ -77,5 +77,5 @@ Fly.io; the data to Supabase or paid Neon with `pg_restore`.
 - Check the exit path: restore a dump into a local Postgres, and run the image with plain Docker.
 - Client IP: from one address, send requests with a different forged `CF-Connecting-IP` and
   `X-Forwarded-For` each time and see that the limit still applies, then see that a second address
-  is not refused. `infra/SETUP.md` records the runs. Never trust a forwarded header without knowing
+  is not refused while the first still is. `infra/SETUP.md` records the runs. Never trust a forwarded header without knowing
   which hop sets it. The limiters are tested with small bursts in `apps/api/tests/api`.
