@@ -9,6 +9,7 @@ import {
   getUpdateGuildUrl,
   type Guild,
   type GuildChannel,
+  type Language,
   type UpdateGuild,
 } from '@shelf/contract';
 
@@ -35,7 +36,7 @@ function guildsHandler(guilds: Guild[]) {
   return http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json(guilds));
 }
 
-const admin = () => meHandler(aMe({ role: 'admin' }));
+const admin = (language: Language = 'en') => meHandler(aMe({ role: 'admin', language }));
 
 const channels: GuildChannel[] = [
   { discord_id: '11', name: 'general' },
@@ -83,7 +84,7 @@ describe('the Discord section of the Admin area', () => {
   });
 
   it('says so in French when the bot is in no Guild', async () => {
-    server.use(admin(), guildsHandler([]));
+    server.use(admin('fr'), guildsHandler([]));
     renderApp('/admin/discord');
 
     expect(await screen.findByText('Le bot n’est encore dans aucune guilde.')).toBeInTheDocument();
@@ -100,7 +101,7 @@ describe('the Discord section of the Admin area', () => {
   });
 
   it('sends other Users home', async () => {
-    server.use(meHandler(aMe({ role: 'member' })));
+    server.use(meHandler(aMe({ language: 'en', role: 'member' })));
     const { router } = renderApp('/admin/discord', { languages: ['en'] });
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();

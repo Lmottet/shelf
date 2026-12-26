@@ -7,7 +7,7 @@ import { server } from '@/test/server';
 
 describe('the Admin area', () => {
   it('shows Admins a link to it in the frame, which opens the Admin page', async () => {
-    server.use(meHandler(aMe({ role: 'admin' })));
+    server.use(meHandler(aMe({ language: 'en', role: 'admin' })));
     const { router, user } = renderApp('/', { languages: ['en'] });
 
     const header = await screen.findByRole('banner');
@@ -27,7 +27,7 @@ describe('the Admin area', () => {
   });
 
   it('shows other Users no link to it', async () => {
-    server.use(meHandler(aMe({ role: 'member' })));
+    server.use(meHandler(aMe({ language: 'en', role: 'member' })));
     renderApp('/', { languages: ['en'] });
 
     const header = await screen.findByRole('banner');
@@ -36,7 +36,7 @@ describe('the Admin area', () => {
   });
 
   it('sends other Users home when they type its address', async () => {
-    server.use(meHandler(aMe({ role: 'member' })));
+    server.use(meHandler(aMe({ language: 'en', role: 'member' })));
     const { router } = renderApp('/admin', { languages: ['en'] });
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();

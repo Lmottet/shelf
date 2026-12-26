@@ -23,7 +23,7 @@ export function renderApp(path: string, { languages = ['fr-FR', 'fr'] }: RenderA
 
   const queryClient = createQueryClient();
   const i18n = createI18n();
-  const router = createAppRouter({ queryClient, history: createMemoryHistory({ initialEntries: [path] }) });
+  const router = createAppRouter({ queryClient, i18n, history: createMemoryHistory({ initialEntries: [path] }) });
   const user = userEvent.setup();
 
   const result = render(<App router={router} queryClient={queryClient} i18n={i18n} />);

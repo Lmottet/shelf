@@ -6,6 +6,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { getMe, googleMobile, logout, updateMe, type Me } from '@shelf/contract';
 import {
   ApiError,
+  createLanguageSwitch,
   displayNameRefusal,
   isDisplayNameMissing,
   isUnauthorized,
@@ -13,6 +14,7 @@ import {
   validateDisplayName,
   type ApiConnection,
   type DisplayNameRefusal,
+  type Language,
 } from '@shelf/shared';
 
 import type { GoogleSignInPort, SecureStore } from './types';
@@ -53,10 +55,16 @@ export interface SessionState {
   /** Google picker, then the Session exchange, then `/me`. */
   signIn: () => Promise<void>;
   /**
-   * Checks the name with the shared rules, then saves it (`PATCH /me`) and shows home. Resolves to
-   * why it was not saved, or nothing when it was (or the Session ended meanwhile).
+   * Checks the name with the shared rules, then saves it (`PATCH /me`) with the language on screen
+   * (Me's is only a default until then) and shows home. Resolves to why it was not saved, or
+   * nothing when it was (or the Session ended meanwhile).
    */
-  chooseDisplayName: (input: string) => Promise<DisplayNameRefusal | undefined>;
+  chooseDisplayName: (input: string, language: Language) => Promise<DisplayNameRefusal | undefined>;
+  /**
+   * Changes Me's language at once, then saves it (`PATCH /me`). Resolves to false when it could not
+   * be saved: Me then has the last saved language again.
+   */
+  switchLanguage: (language: Language) => Promise<boolean>;
   /** Revokes the Session on the server (best effort) and always ends signed out locally. */
   signOut: () => Promise<void>;
   /** Re-reads `/me`; this is how a revoked Session is found out. Keeps what is shown when the API is unreachable. */
@@ -94,6 +102,8 @@ const LOGOUT_TIMEOUT_MS = 5000;
 export function createSession({ api, google, store, queryClient }: SessionDeps): Session {
   let token: string | undefined;
   let epoch = 0;
+  /** The running Session's; replaced when it ends, so a slow save never holds up the next one. */
+  let languageSwitch = newLanguageSwitch();
   /** Calls whose 401 is not "the Session ended": the sign-in refusal, and logout with a revoked token. */
   const unwrapQuiet = api.unwrapQuiet;
 
@@ -156,13 +166,13 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
       }
     },
 
-    async chooseDisplayName(input) {
+    async chooseDisplayName(input, language) {
       const checked = validateDisplayName(input);
       if (!checked.ok) return { reason: checked.reason };
       const started = epoch;
       let me: Me;
       try {
-        me = await api.unwrap(updateMe({ display_name: checked.value }));
+        me = await api.unwrap(updateMe({ display_name: checked.value, language }));
       } catch (error) {
         if (started !== epoch || isUnauthorized(error)) return undefined;
         return displayNameRefusal(error);
@@ -171,6 +181,26 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
       if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return undefined;
       show(me);
       return undefined;
+    },
+
+    async switchLanguage(language) {
+      const started = epoch;
+      let saved = true;
+      try {
+        await languageSwitch.switchTo(language);
+      } catch (error) {
+        // An ended Session has nothing to say about it.
+        if (started !== epoch || isUnauthorized(error)) return true;
+        saved = false;
+      }
+      const { me } = get();
+      if (started !== epoch || !me) return true;
+      try {
+        await persist(started, ME_KEY, JSON.stringify(me));
+      } catch {
+        // Only what the next launch shows until `/me` answers.
+      }
+      return saved;
     },
 
     signOut: () => endSession(),
@@ -218,11 +248,16 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
    * has ended the Session by the time it lands here; anything else that fails is 'unreachable'.
    */
   async function loadMe(started: number): Promise<'ok' | 'ended' | 'unreachable'> {
+    const mayBeOutdated = languageSwitch.watch();
     try {
-      const me = await api.unwrap(getMe());
+      const answer = await api.unwrap(getMe());
       if (started !== epoch) return 'ended';
+      const shown = session.getState().me;
+      const me = shown && mayBeOutdated() ? { ...answer, language: shown.language } : answer;
       if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return 'ended';
-      show(me);
+      // Storing it took a moment: a language switched meanwhile stays.
+      const now = session.getState().me;
+      show(now && mayBeOutdated() ? { ...me, language: now.language } : me);
       return 'ok';
     } catch (error) {
       if (started !== epoch || isUnauthorized(error)) return 'ended';
@@ -241,6 +276,18 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
     return false;
   }
 
+  function newLanguageSwitch() {
+    const started = epoch;
+    return createLanguageSwitch({
+      current: () => session.getState().me?.language ?? 'fr',
+      show: (language) => {
+        const { me } = session.getState();
+        if (started === epoch && me) session.setState({ me: { ...me, language } });
+      },
+      save: (language) => api.unwrap(updateMe({ language })),
+    });
+  }
+
   function show(me: Me) {
     session.setState({ status: isDisplayNameMissing(me) ? 'needsDisplayName' : 'signedIn', me });
   }
@@ -248,6 +295,7 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
   /** Clears everything about the Session at once, then tells the server and Google (best effort). */
   async function endSession(notice?: 'sessionEnded') {
     epoch += 1;
+    languageSwitch = newLanguageSwitch();
     const ending = token;
     token = undefined;
     queryClient.clear();

@@ -15,6 +15,7 @@ export const fr = {
     switcher: `{{code}} (Langue${NNBSP}: {{language}})`,
     // Each language by its own name, whatever the language in use.
     names: { fr: 'Français', en: 'English' },
+    notSaved: 'La langue n’a pas été enregistrée. Réessaie.',
   },
   notFound: {
     title: 'Page introuvable',
@@ -35,6 +36,7 @@ export const en = {
   language: {
     switcher: '{{code}} (Language: {{language}})',
     names: { fr: 'Français', en: 'English' },
+    notSaved: 'The language wasn’t saved. Try again.',
   },
   notFound: {
     title: 'Page not found',

@@ -5,12 +5,17 @@ import { isLanguage, languages, type Language } from '@shelf/shared';
 
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { chooseLanguage } from '@/lib/i18n';
+import { chooseLanguage, shownLanguage } from '@/lib/i18n';
 
-/** Lets the User pick French or English (in the header and on /login). The choice is kept on this browser. */
-export function LanguageSwitcher() {
+interface LanguageSwitcherProps {
+  /** What a pick does; by default it only changes the language on this browser. */
+  onChoose?: (language: Language) => void;
+}
+
+/** Lets the User pick French or English: in the header, where it is saved to the User, and on pages outside the frame. */
+export function LanguageSwitcher({ onChoose }: Readonly<LanguageSwitcherProps>) {
   const { t, i18n } = useTranslation();
-  const current: Language = isLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'fr';
+  const current = shownLanguage(i18n);
   const name = t(`language.names.${current}`);
   // In the DOM as shown (not uppercased by CSS), so the accessible name starts with the visible text.
   const code = current.toUpperCase();
@@ -27,7 +32,9 @@ export function LanguageSwitcher() {
         <DropdownMenuRadioGroup
           value={current}
           onValueChange={(value) => {
-            if (isLanguage(value)) chooseLanguage(i18n, value);
+            if (value === current || !isLanguage(value)) return;
+            if (onChoose) onChoose(value);
+            else chooseLanguage(i18n, value);
           }}
         >
           {languages.map((language) => (

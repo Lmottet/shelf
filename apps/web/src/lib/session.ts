@@ -1,10 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { redirect, type AnyRouter, type ParsedLocation } from '@tanstack/react-router';
 
+import type { i18n } from 'i18next';
+
 import { getMe, logout, type Me } from '@shelf/contract';
 import { isDisplayNameMissing, isUnauthorized, meKeys, meQueryOptions } from '@shelf/shared';
 
 import { connection, unwrap } from './api';
+import { chooseLanguage } from './i18n';
 import { rememberReturnPath, takeReturnPath } from './return-path';
 
 // The Session: who is signed in, what a signed-in page needs first, and how the Session ends.
@@ -41,6 +44,7 @@ export function endSessionOnUnauthorized(router: AnyRouter, queryClient: QueryCl
 /** What a route's `beforeLoad` knows. */
 interface GuardContext {
   queryClient: QueryClient;
+  i18n: i18n;
   location: ParsedLocation;
   preload: boolean;
 }
@@ -49,17 +53,22 @@ interface GuardContext {
  * The signed-in User for a page under `/_authenticated`, or a redirect: to /login without a
  * Session, to the display-name step until the User has a display name, then once to the page
  * they were going to before signing in.
+ *
+ * Also puts Me's language on screen, over the browser's. Not before the User has a display name:
+ * until then it is only the API's default, and the step saves the one on screen.
  */
-export async function requireSignedIn({ queryClient, location, preload }: GuardContext): Promise<Me> {
+export async function requireSignedIn({ queryClient, i18n, location, preload }: GuardContext): Promise<Me> {
   let signedIn: Me;
   try {
-    // From the cache once loaded, so navigating costs no request; invalidating `meKeys.all`
-    // (after `PATCH /me`) makes the next navigation fetch it again.
+    // From the cache once loaded, so navigating costs no request; what `PATCH /me` answers goes
+    // into the cache.
     signedIn = await queryClient.query({ ...meQuery, staleTime: Infinity });
   } catch {
     // No Session, or no API: the User signs in again, then comes back here.
     throw redirect({ to: '/login', search: { redirect: location.href }, replace: true });
   }
+
+  if (!preload && !isDisplayNameMissing(signedIn)) chooseLanguage(i18n, signedIn.language);
 
   // A User picks a display name before anything else. The step sits under this route, so on it
   // neither send them there again nor use the return path: saving the name continues to it.

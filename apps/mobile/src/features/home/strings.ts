@@ -5,6 +5,12 @@ export const fr = {
   title: 'Shelf',
   signedInAs: 'Connecté en tant que {{name}}',
   signOut: 'Se déconnecter',
+  language: {
+    label: 'Langue',
+    // Each language by its own name, whatever the language in use.
+    names: { fr: 'Français', en: 'English' },
+    notSaved: 'La langue n’a pas été enregistrée. Réessaie.',
+  },
   api: {
     title: 'API',
     checking: "Vérification de l'API…",
@@ -19,6 +25,11 @@ export const en = {
   title: 'Shelf',
   signedInAs: 'Signed in as {{name}}',
   signOut: 'Sign out',
+  language: {
+    label: 'Language',
+    names: { fr: 'Français', en: 'English' },
+    notSaved: 'The language wasn’t saved. Try again.',
+  },
   api: {
     title: 'API',
     checking: 'Checking the API…',

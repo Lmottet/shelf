@@ -2,7 +2,7 @@ import i18next, { type i18n } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 
-import { languages, resources as sharedResources, type Language } from '@shelf/shared';
+import { isLanguage, languages, resources as sharedResources, type Language } from '@shelf/shared';
 
 import * as app from '@/components/strings';
 import * as admin from '@/features/admin/strings';
@@ -14,9 +14,15 @@ import * as home from '@/features/home/strings';
 /** Where the User's choice of language is kept on this browser (read by the detector). */
 const choiceKey = 'i18nextLng';
 
+/** The language on screen. */
+export function shownLanguage(instance: i18n): Language {
+  return isLanguage(instance.resolvedLanguage) ? instance.resolvedLanguage : 'fr';
+}
+
 /**
- * The User picked a language (the language switcher): every string follows at once, and the
- * choice is kept on this browser, over its language, for later visits. Nothing goes to the server.
+ * Puts a language on screen, picked by the User or adopted from Me: every string follows at once,
+ * and it is kept on this browser, over its language, for later visits and after sign-out. Nothing
+ * goes to the server: once signed in, `useSwitchLanguage` saves it to the User too.
  */
 export function chooseLanguage(instance: i18n, language: Language): void {
   try {
@@ -24,7 +30,7 @@ export function chooseLanguage(instance: i18n, language: Language): void {
   } catch {
     // Storage refused (private mode, quota): the choice lasts until the page is closed.
   }
-  void instance.changeLanguage(language);
+  if (shownLanguage(instance) !== language) void instance.changeLanguage(language);
 }
 
 /**
@@ -69,7 +75,7 @@ export function createI18n(): i18n {
       detection: {
         order: ['localStorage', 'navigator'],
         lookupLocalStorage: choiceKey,
-        // Only an explicit choice is stored (`chooseLanguage`), not the detected language, so a
+        // Only a choice or Me's language is stored (`chooseLanguage`), not the detected language, so a
         // browser whose language changes later is followed.
         caches: [],
       },

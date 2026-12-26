@@ -1,5 +1,7 @@
 import { useStore } from 'zustand';
 
+import type { Language } from '@shelf/shared';
+
 import { connection } from '@/api';
 import { env } from '@/config';
 import { queryClient } from '@/lib/query-client';
@@ -24,5 +26,7 @@ export const bootstrap = () => session.getState().bootstrap();
 export const signIn = () => session.getState().signIn();
 /** Revokes the Session (best effort) and always ends signed out on this phone. */
 export const signOut = () => session.getState().signOut();
-/** Checks and saves the display name; resolves to why it was not saved, if it was not. */
-export const chooseDisplayName = (input: string) => session.getState().chooseDisplayName(input);
+/** Checks and saves the display name, and the language on screen with it; resolves to why it was not saved, if it was not. */
+export const chooseDisplayName = (input: string, language: Language) => session.getState().chooseDisplayName(input, language);
+/** Changes the User's language, on screen at once; resolves to false when it could not be saved and changed back. */
+export const switchLanguage = (language: Language) => session.getState().switchLanguage(language);

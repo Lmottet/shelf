@@ -8,9 +8,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ApiStatus } from '@/features/home/ApiStatus';
+import { LanguageSwitcher } from '@/features/home/LanguageSwitcher';
 import { signOut, useSession } from '@/session';
 
-/** Placeholder home: who is signed in, whether the API answers, and sign-out. */
+/** Placeholder home: who is signed in, the language, whether the API answers, and sign-out. */
 export function HomeScreen() {
   const { t } = useTranslation(['home', 'domain']);
   const me = useSession((s) => s.me);
@@ -28,6 +29,7 @@ export function HomeScreen() {
           )}
         </View>
       )}
+      {me && <LanguageSwitcher current={me.language} />}
       <ApiStatus />
       <Button variant='outline' onPress={() => void signOut()}>
         <Text>{t('signOut')}</Text>

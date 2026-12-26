@@ -30,7 +30,7 @@ function apiWithSession(user: Me = aMe(), logout: () => Response = () => new Htt
 
 describe('the signed-in frame', () => {
   it('shows the app name and the User’s display name', async () => {
-    apiWithSession(aMe({ display_name: 'Ada' }));
+    apiWithSession(aMe({ language: 'en', display_name: 'Ada' }));
     renderApp('/', { languages: ['en'] });
 
     const header = await screen.findByRole('banner');
@@ -54,11 +54,11 @@ describe('the signed-in frame', () => {
   });
 
   it('shows the new name once the User is refreshed (after PATCH /me, say)', async () => {
-    apiWithSession(aMe({ display_name: 'Ada' }));
+    apiWithSession(aMe({ language: 'en', display_name: 'Ada' }));
     const { router, queryClient } = renderApp('/', { languages: ['en'] });
     await screen.findByRole('button', { name: 'Menu: Ada' });
 
-    server.use(meHandler(aMe({ display_name: 'Countess' })));
+    server.use(meHandler(aMe({ language: 'en', display_name: 'Countess' })));
     await queryClient.invalidateQueries({ queryKey: meKeys.all });
     await router.navigate({ to: '/', search: { x: 1 } });
 
@@ -68,7 +68,7 @@ describe('the signed-in frame', () => {
 
 describe('signing out', () => {
   it('revokes the Session, forgets cached data and lands on /login', async () => {
-    const api = apiWithSession();
+    const api = apiWithSession(aMe({ language: 'en' }));
     const { router, queryClient, user } = renderApp('/', { languages: ['en'] });
 
     await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
@@ -82,7 +82,7 @@ describe('signing out', () => {
   });
 
   it('lands on /login when the Session had already ended', async () => {
-    apiWithSession(aMe(), () => problemResponse(aProblem(401, 'unauthenticated')));
+    apiWithSession(aMe({ language: 'en' }), () => problemResponse(aProblem(401, 'unauthenticated')));
     const { router, user } = renderApp('/', { languages: ['en'] });
 
     await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
@@ -95,7 +95,7 @@ describe('signing out', () => {
   });
 
   it('says so and stays signed in when the API could not sign the User out', async () => {
-    apiWithSession(aMe(), () => problemResponse(aProblem(500, 'internal')));
+    apiWithSession(aMe({ language: 'en' }), () => problemResponse(aProblem(500, 'internal')));
     const { router, user } = renderApp('/', { languages: ['en'] });
 
     await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
