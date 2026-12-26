@@ -82,16 +82,11 @@ jobs:
           ref: ${{ inputs.sha }}
           persist-credentials: false
 
-      # Built from source, not downloaded: it gets the database URL (docs/adr/0007).
-      # The cache keeps the compiled binary in ~/.cargo/bin between runs.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: inputs.migrate
-        with:
-          shared-key: sqlx-cli
-          cache-targets: false
+      # Built from source on every migrating release, neither downloaded nor cached: it gets
+      # the database URL (docs/adr/0007).
       - name: Install sqlx-cli
         if: inputs.migrate
-        run: command -v sqlx || cargo install sqlx-cli --version "$SQLX_CLI_VERSION" --locked --no-default-features --features rustls,postgres
+        run: cargo install sqlx-cli --version "$SQLX_CLI_VERSION" --locked --no-default-features --features rustls,postgres
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: inputs.migrate
