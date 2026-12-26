@@ -1,5 +1,5 @@
 /** B, top bar: five places across the top, sub-places as tabs in the page. Phone: bottom bar, Add in the header. */
-import { Go, primary, useProto } from './bits';
+import { Go, primary, useProto, isUnder } from './bits';
 import { BottomBar, useLibraryTabs, usePlaces, UserMenu } from './chrome';
 import { Page } from './pages';
 
@@ -7,7 +7,7 @@ export function VariantB() {
   const { t, path } = useProto();
   const places = usePlaces();
   const tabs = useLibraryTabs();
-  const current = places.find((p) => (p.to === '/' ? path === '/' : path.startsWith(p.to)));
+  const current = places.find((p) => isUnder(path, p.to));
   const inLibrary = tabs.some((tab) => tab.to === path);
   return (
     <>

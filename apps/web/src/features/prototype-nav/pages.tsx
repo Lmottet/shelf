@@ -5,7 +5,6 @@ import { BookRow, Box, button, Cover, field, Go, Grid, primary, useProto } from 
 import { bookById, books, meetings, memberById, members } from './data';
 
 export function Home() {
-  const [page, setPage] = useState('');
   const [saved, setSaved] = useState<Record<string, string>>({});
   const next = meetings[0];
   return (
@@ -14,8 +13,8 @@ export function Home() {
         {books.filter((b) => b.status === 'reading').map((book) => (
           <div key={book.id} className='flex flex-wrap items-center gap-3 py-2'>
             <div className='min-w-48 flex-1'><BookRow book={book} note={saved[book.id] ? `page ${saved[book.id]}, today` : 'page 112 of 320'} /></div>
-            <form className='flex gap-2' onSubmit={(e) => { e.preventDefault(); setSaved({ ...saved, [book.id]: page }); setPage(''); }}>
-              <input className={`${field} w-20`} placeholder='page' inputMode='numeric' onChange={(e) => setPage(e.target.value)} />
+            <form className='flex gap-2' onSubmit={(e) => { e.preventDefault(); const page = String(new FormData(e.currentTarget).get('page') ?? ''); if (page) setSaved({ ...saved, [book.id]: page }); e.currentTarget.reset(); }}>
+              <input className={`${field} w-20`} placeholder='page' name='page' inputMode='numeric' />
               <button type='submit' className={button}>Save</button>
               <button type='button' className={button}>Finished</button>
             </form>

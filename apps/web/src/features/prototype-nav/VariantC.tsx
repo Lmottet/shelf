@@ -1,4 +1,6 @@
 /** C, list and detail: opening a book, member or meeting keeps the list beside it. Phone: a full page with only Back. */
+import { useRouter } from '@tanstack/react-router';
+
 import { Go, primary, useProto } from './bits';
 import { BottomBar, useLibraryTabs, usePlaces, UserMenu } from './chrome';
 import { Group, Loans, Meetings, Page, Quotes, Shelf, Wishlist } from './pages';
@@ -14,9 +16,13 @@ export function VariantC() {
   const isList = tabs.some((tab) => tab.to === path) || path === '/group' || path === '/meetings';
   // The list you came from stays put while you open things from it.
   const [list, setList] = useState<ListKey>(parts[0] === 'meetings' ? '/meetings' : parts[0] === 'libraries' ? '/group' : '/library');
-  if (isList && path !== list) setList(path as ListKey);
+  const target = (isList ? path
+    : parts[0] === 'meetings' ? '/meetings'
+    : parts[0] === 'libraries' ? '/group'
+    : isDetail ? list : '/library') as ListKey;
+  if (target !== list) setList(target);
+  const router = useRouter();
   const split = isList || isDetail;
-  const back = places.concat(tabs).findLast((p) => p.to === list)?.label;
   const pane = {
     '/library': <Shelf rows />, '/library/wishlist': <Wishlist rows />, '/library/loans': <Loans />,
     '/library/quotes': <Quotes />, '/group': <Group />, '/meetings': <Meetings />,
@@ -32,7 +38,7 @@ export function VariantC() {
         <Go to='/library/add' className={`${primary} ml-auto`}>+ {t.add}</Go>
         <UserMenu />
       </header>
-      {isDetail && <Go to={list} className='block border-b border-neutral-300 p-3 @3xl:hidden'>‹ {back}</Go>}
+      {isDetail && <button type='button' onClick={() => router.history.back()} className='border-b border-neutral-300 p-3 text-left @3xl:hidden'>‹ Back</button>}
       {split ? (
         <div className='flex min-h-0 flex-1'>
           <div className={`w-full flex-col overflow-auto p-3 @3xl:flex @3xl:w-96 @3xl:border-r @3xl:border-neutral-300 ${isDetail ? 'hidden' : 'flex'}`}>

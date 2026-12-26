@@ -13,14 +13,17 @@ export const useProto = () => {
   return { path, parts: path.split('/').filter(Boolean), search, t: words };
 };
 
+export const isUnder = (path: string, to: string): boolean =>
+  to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`) || (to === '/group' && path.startsWith('/libraries/'));
+
 const en = {
   home: 'Home', library: 'My library', group: 'The group', club: 'Book club', stats: 'Stats', add: 'Add',
   books: 'Books', wishlist: 'Wishlist', loans: 'Loans', quotes: 'Quotes', profile: 'Profile', blog: 'Blog',
   signOut: 'Sign out', meetings: 'Meetings', catalogue: 'Catalogue', members: 'Members', discord: 'Discord', leave: 'Leave',
 };
 const fr: typeof en = {
-  home: 'Accueil', library: 'Mes livres', group: 'Le groupe', club: 'Club de lecture', stats: 'Stats', add: 'Ajouter',
-  books: 'Livres', wishlist: 'Envies', loans: 'Prêts', quotes: 'Citations', profile: 'Profil', blog: 'Blog',
+  home: 'Accueil', library: 'Ma bibliothèque', group: 'Le groupe', club: 'Club de lecture', stats: 'Stats', add: 'Ajouter',
+  books: 'Livres', wishlist: 'Liste d’envies', loans: 'Prêts', quotes: 'Citations', profile: 'Profil', blog: 'Blog',
   signOut: 'Se déconnecter', meetings: 'Rencontres', catalogue: 'Catalogue', members: 'Membres', discord: 'Discord', leave: 'Quitter',
 };
 
@@ -28,7 +31,7 @@ export function Go({ to, withWho, className, activeClassName, children }: {
   to: string; withWho?: string; className?: string; activeClassName?: string; children: ReactNode;
 }) {
   const { path, search } = useProto();
-  const active = to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`);
+  const active = isUnder(path, to);
   return (
     <Link
       to='/prototype/$'

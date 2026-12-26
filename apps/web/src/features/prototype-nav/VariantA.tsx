@@ -1,5 +1,5 @@
 /** A, sidebar: every sub-place is visible at once. Phone: bottom bar, floating Add, rows in the library. */
-import { Go, useProto } from './bits';
+import { Go, useProto, isUnder } from './bits';
 import { BottomBar, useLibraryTabs, usePlaces, UserMenu } from './chrome';
 import { Page } from './pages';
 
@@ -7,7 +7,7 @@ export function VariantA() {
   const { t, path } = useProto();
   const places = usePlaces();
   const tabs = useLibraryTabs();
-  const current = places.find((p) => (p.to === '/' ? path === '/' : path.startsWith(p.to)));
+  const current = places.find((p) => isUnder(path, p.to));
   return (
     <div className='flex min-h-0 flex-1 flex-col @3xl:flex-row'>
       <aside className='hidden w-56 shrink-0 flex-col gap-1 border-r border-neutral-300 p-3 @3xl:flex'>
