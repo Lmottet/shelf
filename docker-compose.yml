@@ -9,7 +9,8 @@ services:
       POSTGRES_PASSWORD: shelf
       POSTGRES_DB: shelf
     ports:
-      - "5432:5432"
+      # Loopback only: the password is public, and a restored copy of production can live here.
+      - "127.0.0.1:5432:5432"
     volumes:
       - shelf-pgdata:/var/lib/postgresql # postgres 18+ image layout
     healthcheck:
