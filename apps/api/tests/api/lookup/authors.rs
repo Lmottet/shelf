@@ -380,7 +380,7 @@ async fn a_wikidata_id_dropped_by_a_merge_finds_the_survivor(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_dropped_open_library_id_wins_over_anothers_wikidata_id(pool: PgPool) {
+async fn a_dropped_open_library_id_wins_over_the_wikidata_id_of_another(pool: PgPool) {
     let u = users(pool.clone()).await;
     let kept = author(&pool, "Kept", Some("OL1A"), None, 3).await;
     let gone = author(&pool, "Gone", Some(MAAS_OL), None, 2).await;
