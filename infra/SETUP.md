@@ -84,11 +84,14 @@ Until this is done, put any non-empty placeholder in the four Google variables: 
 5. **APIs & Services** > Library > enable the **Books API**. Then Credentials > Create credentials > API key, restricted to the Books API (API restrictions). Leave application restrictions off: Render's outbound IPs are not fixed. Store it as `GOOGLE_BOOKS_API_KEY`.
 6. Save on Render and deploy, then sign in once: the first login with an address listed in `ADMIN_EMAILS` becomes an Admin.
 
-7. **Clients** > Create client > **Android**, one per mobile app variant. A client is one package name plus one signing-key SHA-1; a build whose pair matches no client gets `DEVELOPER_ERROR` from the picker. The app still requests its ID token with the **web** client ID (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`), so the token's `aud` is `GOOGLE_MOBILE_AUD` and the Android client IDs are copied nowhere.
-   - **Development** (local builds of `apps/mobile`): package `dev.lmottet.shelf.dev`, with the SHA-1 of the debug keystore that `expo prebuild` writes to `apps/mobile/android/app/debug.keystore` (React Native's public template key, not `~/.android/debug.keystore`). Read it after a prebuild, in PowerShell:
-     `& "$env:JAVA_HOME\bin\keytool" -list -v -keystore apps\mobile\android\app\debug.keystore -alias androiddebugkey -storepass android -keypass android`
-     (or `./gradlew signingReport` in `apps/mobile/android`). Expected today: `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`. That key is public, which is acceptable for a client that only ever signs in the development build.
-   - **Production** (`dev.lmottet.shelf`, EAS release key): see "Google Cloud: production Android client" below.
+7. Android clients, one per mobile app variant, each in its own project (**Development** below says why). A client is one package name plus one signing-key SHA-1; a build whose pair matches no client gets `DEVELOPER_ERROR` from the picker. The app still requests its ID token with the **web** client ID (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`), so the token's `aud` is `GOOGLE_MOBILE_AUD` and the Android client IDs are copied nowhere.
+   - **Development** (local builds of `apps/mobile`): in a **second project** (e.g. `shelf-dev`), never the production one. The development build is signed with a public key, so anyone can sign an app with it; a client for that key in the production project could let such an app get ID tokens the production API accepts. In `shelf-dev`:
+     - Do steps 2 and 3, but leave the app in **Testing** with yourself as a test user.
+     - Create a **Web application** client with the redirect URI `http://localhost:8080/auth/google/callback`. Put its ID in `GOOGLE_CLIENT_ID` and `GOOGLE_MOBILE_AUD` and its secret in `GOOGLE_CLIENT_SECRET` in your local `.env`, and its ID in `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `apps/mobile/.env`. A development build therefore cannot sign in against the production API.
+     - Create an **Android** client: package `dev.lmottet.shelf.dev`, with the SHA-1 of the debug keystore that `expo prebuild` writes to `apps/mobile/android/app/debug.keystore` (React Native's public template key, not `~/.android/debug.keystore`). Read it after a prebuild, in PowerShell:
+       `& "$env:JAVA_HOME\bin\keytool" -list -v -keystore apps\mobile\android\app\debug.keystore -alias androiddebugkey -storepass android -keypass android`
+       (or `./gradlew signingReport` in `apps/mobile/android`). Expected today: `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`.
+   - **Production** (`dev.lmottet.shelf`, EAS release key, in the production project): see "Google Cloud: production Android client" below.
 
 No iOS client: the app is Android only for now.
 
