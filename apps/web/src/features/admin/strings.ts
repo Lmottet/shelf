@@ -4,11 +4,11 @@ import type { TranslationsOf } from '@shelf/shared';
 export const fr = {
   link: 'Administration',
   title: 'Administration',
-  placeholder: 'Les invitations, les tags, les suggestions de tags, les utilisateurs et les corrections d’éditions arriveront ici.',
+  placeholder: 'Les invitations, les tags, les suggestions de tags, les membres et les corrections d’éditions arriveront ici.',
 } as const;
 
 export const en = {
   link: 'Admin',
   title: 'Admin',
-  placeholder: 'Invitations, tags, tag suggestions, users and edition corrections will be here.',
+  placeholder: 'Invitations, tags, tag suggestions, members and edition corrections will be here.',
 } as const satisfies TranslationsOf<typeof fr>;

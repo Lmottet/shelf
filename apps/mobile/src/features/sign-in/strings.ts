@@ -7,7 +7,7 @@ export const fr = {
   signIn: 'Se connecter avec Google',
   signingIn: 'Connexion…',
   error: {
-    refused: 'Ce compte Google n’a pas d’invitation à Shelf. Un administrateur peut l’inviter, ou un autre compte peut convenir.',
+    refused: 'Ce compte Google n’a pas d’invitation à Shelf. Il faut demander une invitation à un administrateur, ou choisir un autre compte.',
     unavailable: 'Google ou Shelf est injoignable pour le moment. Merci de réessayer plus tard.',
     failed: 'La connexion n’a pas abouti. Merci de réessayer.',
   },

@@ -11,7 +11,7 @@ describe('the language switcher', () => {
   it('on /login, switches every visible string to the chosen language', async () => {
     server.use(signedOut());
     const { user } = renderApp('/login', { languages: ['fr-FR', 'fr'] });
-    // Domain terms come from the shared `domain` namespace, lower-cased inside a French sentence.
+    // Domain terms come from the shared `domain` namespace, lower-cased inside a sentence.
     expect(await screen.findByText('Se connecter pour retrouver sa bibliothèque.')).toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: 'FR (Langue : Français)' }));
