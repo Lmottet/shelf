@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SpecimenRouteImport } from './routes/specimen'
 import { Route as AuthenticatedFrameRouteImport } from './routes/_authenticated/_frame'
 import { Route as AuthenticatedDisplayNameRouteImport } from './routes/_authenticated/display-name'
+import { Route as PrototypeSplatRouteImport } from './routes/prototype.$'
 import { Route as AuthenticatedFrameIndexRouteImport } from './routes/_authenticated/_frame/index'
 import { Route as AuthenticatedFrameAdminRouteImport } from './routes/_authenticated/_frame/admin'
 import { Route as AuthenticatedFrameAdminIndexRouteImport } from './routes/_authenticated/_frame/admin/index'
@@ -44,6 +45,11 @@ const AuthenticatedDisplayNameRoute =
     path: '/display-name',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const PrototypeSplatRoute = PrototypeSplatRouteImport.update({
+  id: '/prototype/$',
+  path: '/prototype/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedFrameIndexRoute = AuthenticatedFrameIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
+  '/prototype/$': typeof PrototypeSplatRoute
   '/admin': typeof AuthenticatedFrameAdminRouteWithChildren
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/admin/': typeof AuthenticatedFrameAdminIndexRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
+  '/prototype/$': typeof PrototypeSplatRoute
   '/admin': typeof AuthenticatedFrameAdminIndexRoute
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordIndexRoute
 }
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/specimen': typeof SpecimenRoute
   '/_authenticated/_frame': typeof AuthenticatedFrameRouteWithChildren
   '/_authenticated/display-name': typeof AuthenticatedDisplayNameRoute
+  '/prototype/$': typeof PrototypeSplatRoute
   '/_authenticated/_frame/admin': typeof AuthenticatedFrameAdminRouteWithChildren
   '/_authenticated/_frame/': typeof AuthenticatedFrameIndexRoute
   '/_authenticated/_frame/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
@@ -111,13 +120,20 @@ export interface FileRouteTypes {
     | '/login'
     | '/specimen'
     | '/display-name'
+    | '/prototype/$'
     | '/admin'
     | '/admin/discord'
     | '/admin/'
     | '/admin/discord/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/login' | '/specimen' | '/display-name' | '/admin' | '/admin/discord'
+    | '/'
+    | '/login'
+    | '/specimen'
+    | '/display-name'
+    | '/prototype/$'
+    | '/admin'
+    | '/admin/discord'
   id:
     | '__root__'
     | '/_authenticated'
@@ -125,6 +141,7 @@ export interface FileRouteTypes {
     | '/specimen'
     | '/_authenticated/_frame'
     | '/_authenticated/display-name'
+    | '/prototype/$'
     | '/_authenticated/_frame/admin'
     | '/_authenticated/_frame/'
     | '/_authenticated/_frame/admin/discord'
@@ -136,6 +153,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
   SpecimenRoute: typeof SpecimenRoute
+  PrototypeSplatRoute: typeof PrototypeSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -174,6 +192,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/display-name'
       preLoaderRoute: typeof AuthenticatedDisplayNameRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/prototype/$': {
+      id: '/prototype/$'
+      path: '/prototype/$'
+      fullPath: '/prototype/$'
+      preLoaderRoute: typeof PrototypeSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/_frame/': {
       id: '/_authenticated/_frame/'
@@ -276,6 +301,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
   SpecimenRoute: SpecimenRoute,
+  PrototypeSplatRoute: PrototypeSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
