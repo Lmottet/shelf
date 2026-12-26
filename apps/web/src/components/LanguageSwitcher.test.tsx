@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { getGetMeUrl, getLogoutUrl, getUpdateMeUrl, type Me, type UpdateMe } from '@shelf/contract';
 import { NNBSP } from '@shelf/shared';
@@ -170,12 +170,22 @@ describe('the User’s language', () => {
   });
 
   it('ends on the last of several quick switches, on screen and on the server', async () => {
-    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
-    const api = apiWithUser(aMe(), () => held);
+    let isReleased = false;
+    const released = () =>
+      vi.waitFor(
+        () => {
+          expect(isReleased).toBe(true);
+        },
+        { timeout: 4000 },
+      );
+    const api = apiWithUser(aMe(), async () => {
+      await released();
+      return undefined;
+    });
     const { user } = renderApp('/', { languages: ['fr'] });
     await pick(user, inFrench, 'English');
     await pick(user, inEnglish, 'Français');
-    release(undefined);
+    isReleased = true;
 
     await waitFor(() => {
       expect(api.patches).toEqual([{ language: 'en' }, { language: 'fr' }]);

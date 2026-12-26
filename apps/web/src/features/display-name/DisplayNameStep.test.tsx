@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { getGetMeUrl, getUpdateMeUrl, type Me, type Problem, type UpdateMe } from '@shelf/contract';
 import { NNBSP } from '@shelf/shared';
@@ -174,12 +174,19 @@ describe('saving the name', () => {
   });
 
   it('saves the language again when it was switched meanwhile', async () => {
-    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    let isReleased = false;
+    const released = () =>
+      vi.waitFor(
+        () => {
+          expect(isReleased).toBe(true);
+        },
+        { timeout: 4000 },
+      );
     const api = apiWithUser(newcomer());
     const slowly = async ({ request }: { request: Request }) => {
       const body = (await request.json()) as UpdateMe;
       api.patches.push(body);
-      await held;
+      await released();
       api.user = { ...api.user, ...body };
       return HttpResponse.json(api.user);
     };
@@ -190,7 +197,7 @@ describe('saving the name', () => {
     await user.click(saveButton());
     await user.click(screen.getByRole('button', { name: 'EN (Language: English)' }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
-    release(undefined);
+    isReleased = true;
 
     expect(await screen.findByRole('heading', { name: 'Accueil' }, { timeout: 3000 })).toBeInTheDocument();
     expect(api.patches).toEqual([{ display_name: 'Ada Lovelace', language: 'en' }, { language: 'fr' }]);
