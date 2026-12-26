@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM unnest($1::text[]) AS asked (key)\n             WHERE EXISTS (SELECT 1 FROM series WHERE ol_series_key = asked.key)\n                OR EXISTS (SELECT 1 FROM series_former_keys WHERE ol_series_key = asked.key)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "218cfbc17d6a6374671bf231db45379153e97d7cde4b966158388fbb0c7b3095"
+}

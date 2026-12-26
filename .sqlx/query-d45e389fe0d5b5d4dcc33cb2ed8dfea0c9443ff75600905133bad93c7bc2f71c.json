@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO series_former_keys (ol_series_key, series_id)\n         SELECT merged.ol_series_key, survivor.id\n         FROM series merged CROSS JOIN series survivor\n         WHERE merged.id = $1 AND survivor.id = $2\n           AND merged.ol_series_key IS NOT NULL AND survivor.ol_series_key IS NOT NULL\n         ON CONFLICT (ol_series_key) DO UPDATE SET series_id = EXCLUDED.series_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d45e389fe0d5b5d4dcc33cb2ed8dfea0c9443ff75600905133bad93c7bc2f71c"
+}

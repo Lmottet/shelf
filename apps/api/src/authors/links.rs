@@ -89,9 +89,10 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 }
 
 /// The Author this identity names: by Open Library id, then Wikidata id, then
-/// name (the database's `match_key`), else a new one. A namesake with another
-/// Open Library or Wikidata id is someone else. A match by Wikidata id or
-/// name learns the ids the Author lacks. Nobody else can hold one of those,
+/// name (the database's `match_key`), else a new one. An id a merge dropped
+/// still names the survivor, unless another Author has it. A namesake with
+/// another Open Library or Wikidata id is someone else. A match by Wikidata id
+/// or name learns the ids the Author lacks. Nobody else can hold one of those,
 /// since its holder would have matched first. An Open Library match is left as
 /// it is: the Wikidata id it might lack can already be another Author's.
 async fn match_or_create(
@@ -100,12 +101,18 @@ async fn match_or_create(
     now: OffsetDateTime,
 ) -> Result<AuthorId, ApiError> {
     let found = sqlx::query!(
-        r#"SELECT id, (ol_author_id = $1) IS TRUE AS "by_ol_id!" FROM authors
-         WHERE ol_author_id = $1 OR wikidata_id = $2
+        r#"WITH former AS (
+             SELECT (SELECT author_id FROM author_former_ids WHERE external_id = $1) AS by_ol,
+                    (SELECT author_id FROM author_former_ids WHERE external_id = $2) AS by_wikidata
+         )
+         SELECT id, (ol_author_id = $1 OR id = by_ol) IS TRUE AS "by_ol_id!"
+         FROM authors CROSS JOIN former
+         WHERE ol_author_id = $1 OR id = by_ol OR wikidata_id = $2 OR id = by_wikidata
             OR (match_key = match_key($3)
                 AND ($1::text IS NULL OR ol_author_id IS NULL OR ol_author_id = $1)
                 AND ($2::text IS NULL OR wikidata_id IS NULL OR wikidata_id = $2))
-         ORDER BY (ol_author_id = $1) IS TRUE DESC, (wikidata_id = $2) IS TRUE DESC,
+         ORDER BY (ol_author_id = $1) IS TRUE DESC, (id = by_ol) IS TRUE DESC,
+                  (wikidata_id = $2) IS TRUE DESC, (id = by_wikidata) IS TRUE DESC,
                   created_at, id
          LIMIT 1"#,
         who.ol_author_id,
@@ -268,7 +275,8 @@ async fn set(
 
 /// Make `into` the Author of everything `from` is, and delete `from`. An
 /// Edition listing both keeps one, in the earlier place. `into` gets the ids it
-/// lacks. Call it after [`lock`]. 404 unless both exist.
+/// lacks, and is still found by the others. Call it after [`lock`]. 404 unless
+/// both exist.
 pub(super) async fn merge(
     tx: &mut PgConnection,
     from: AuthorId,
@@ -315,6 +323,7 @@ pub(super) async fn merge(
     )
     .execute(&mut *tx)
     .await?;
+    remember_ids(tx, from, into).await?;
     // Deleted before its ids are copied: each belongs to one Author at a time.
     let merged = sqlx::query!(
         "DELETE FROM authors WHERE id = $1 RETURNING ol_author_id, wikidata_id",
@@ -326,6 +335,48 @@ pub(super) async fn merge(
     let (ol, wikidata) = (merged.ol_author_id, merged.wikidata_id);
     fill_ids(tx, into.into(), ol.as_deref(), wikidata.as_deref(), now).await?;
     Ok(survivor)
+}
+
+/// Keep the ids that `into` will not have once `from` is merged into it, those
+/// `from` was itself still found by included. Before `from` is deleted, which
+/// would forget the latter.
+async fn remember_ids(tx: &mut PgConnection, from: Uuid, into: Uuid) -> Result<(), ApiError> {
+    sqlx::query!(
+        "UPDATE author_former_ids SET author_id = $2 WHERE author_id = $1",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    // Already kept for someone, if the previous release gave it to `from`
+    // during a deploy: it goes where `from` goes.
+    sqlx::query!(
+        "INSERT INTO author_former_ids (external_id, author_id)
+         SELECT ids.gone, survivor.id
+         FROM authors merged CROSS JOIN authors survivor
+         CROSS JOIN LATERAL (VALUES (merged.ol_author_id, survivor.ol_author_id),
+                                    (merged.wikidata_id, survivor.wikidata_id)) AS ids (gone, kept)
+         WHERE merged.id = $1 AND survivor.id = $2
+           AND ids.gone IS NOT NULL AND ids.kept IS NOT NULL
+         ON CONFLICT (external_id) DO UPDATE SET author_id = EXCLUDED.author_id",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    // An id the survivor has, or is about to get, is no former one.
+    sqlx::query!(
+        "DELETE FROM author_former_ids f
+         USING authors merged, authors survivor
+         WHERE merged.id = $1 AND survivor.id = $2
+           AND f.external_id IN (COALESCE(survivor.ol_author_id, merged.ol_author_id),
+                                 COALESCE(survivor.wikidata_id, merged.wikidata_id))",
+        from,
+        into,
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
 }
 
 /// The ordered Authors of each of these Editions; one with none has no entry.
