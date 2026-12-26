@@ -3,16 +3,16 @@ import type { TranslationsOf } from '@shelf/shared';
 /** The sign-in screen (namespace `signIn`). Nobody is signed in yet, so its French says neither "tu" nor "vous". French is the reference: `en` has exactly its keys. */
 export const fr = {
   title: 'Shelf',
-  tagline: 'Toute sa bibliothèque, sur son téléphone.',
+  tagline: 'Toute sa bibliothèque dans la poche.',
   signIn: 'Se connecter avec Google',
   signingIn: 'Connexion…',
   error: {
-    refused: 'Ce compte Google n’a pas d’invitation à Shelf. Il faut demander une invitation à un administrateur, ou choisir un autre compte.',
-    unavailable: 'Google ou Shelf est injoignable pour le moment. Merci de réessayer plus tard.',
-    failed: 'La connexion n’a pas abouti. Merci de réessayer.',
+    refused: 'Ce compte Google n’est pas invité sur Shelf. Il faut demander une invitation à un administrateur, ou prendre un autre compte.',
+    unavailable: 'Google ou Shelf ne répond pas pour le moment. Mieux vaut réessayer plus tard.',
+    failed: 'La connexion n’a pas marché. Il faut réessayer.',
   },
   notice: {
-    sessionEnded: 'La session a pris fin. Il faut se reconnecter pour continuer.',
+    sessionEnded: 'La session est terminée. Il faut se reconnecter pour continuer.',
   },
 } as const;
 

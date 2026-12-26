@@ -39,7 +39,7 @@ const FR: Words = Words {
     announced: "Nouvelle rencontre du club",
     changed: "Rencontre modifiée",
     cancelled: "Rencontre annulée",
-    answer_request: "Seras-tu à la rencontre ?",
+    answer_request: "Tu viens à la rencontre ?",
     reminder: "Rappel de rencontre",
     new_start: "Nouvelle date : ",
     new_place: "Nouveau lieu : ",

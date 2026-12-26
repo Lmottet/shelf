@@ -141,7 +141,7 @@ describe('/login', () => {
     server.use(signedOut());
     renderApp('/login?error=unavailable');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Google est indisponible pour le moment. Merci de réessayer dans quelques instants.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Google ne répond pas pour le moment. Mieux vaut réessayer dans un instant.');
   });
 
   it('shows no message otherwise', async () => {

@@ -101,7 +101,7 @@ describe('a name the shared rules refuse', () => {
     await user.clear(await screen.findByRole('textbox', { name: 'Nom d’affichage' }));
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
 
-    expect(await screen.findByText('Saisis un nom d’affichage.')).toBeInTheDocument();
+    expect(await screen.findByText('Entre un nom d’affichage.')).toBeInTheDocument();
   });
 });
 
@@ -128,7 +128,7 @@ describe('a name another User has', () => {
     await screen.findByRole('textbox', { name: 'Nom d’affichage' });
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
 
-    expect(await screen.findByText('Ce nom d’affichage est déjà pris.')).toBeInTheDocument();
+    expect(await screen.findByText('Ce nom est déjà pris.')).toBeInTheDocument();
   });
 });
 

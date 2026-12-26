@@ -17,11 +17,11 @@ export const fr = {
   savedChannel: 'Salon enregistré',
   unavailableChannel: 'Salon indisponible',
   unavailableChannelHint: 'Le salon enregistré n’existe plus, ou le bot ne peut pas y publier.',
-  channelsError: 'Impossible de lire les salons sur Discord.',
+  channelsError: 'On n’arrive pas à lire les salons sur Discord.',
   delete: 'Supprimer',
   deleteTitle: 'Supprimer {{name}} ?',
-  deleteWarning: 'Ses réglages seront perdus pour de bon.',
-  deleteConfirm: 'Supprimer définitivement',
+  deleteWarning: 'Tu perdras ses réglages pour de bon.',
+  deleteConfirm: 'Supprimer pour de bon',
   cancel: 'Annuler',
 } as const;
 

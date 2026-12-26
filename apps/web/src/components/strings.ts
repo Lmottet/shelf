@@ -8,7 +8,7 @@ export const fr = {
     navigation: 'Navigation',
     userMenu: 'Menu : {{name}}',
     signOut: 'Se déconnecter',
-    signOutFailed: 'La déconnexion a échoué. Réessaie.',
+    signOutFailed: 'La déconnexion n’a pas marché. Réessaie.',
   },
   language: {
     // Starts with the code the button shows, so its name holds the visible text (WCAG 2.5.3).
@@ -18,7 +18,7 @@ export const fr = {
   },
   notFound: {
     title: 'Page introuvable',
-    description: 'Cette adresse ne correspond à aucune page.',
+    description: 'Cette adresse ne mène à aucune page.',
     backHome: 'Retour à l’accueil',
   },
 } as const;

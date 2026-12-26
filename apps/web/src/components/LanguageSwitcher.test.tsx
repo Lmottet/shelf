@@ -12,7 +12,7 @@ describe('the language switcher', () => {
     server.use(signedOut());
     const { user } = renderApp('/login', { languages: ['fr-FR', 'fr'] });
     // Domain terms come from the shared `domain` namespace, lower-cased inside a sentence.
-    expect(await screen.findByText('Se connecter pour retrouver sa bibliothèque.')).toBeInTheDocument();
+    expect(await screen.findByText('On se connecte, et on retrouve sa bibliothèque.')).toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: 'FR (Langue : Français)' }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
