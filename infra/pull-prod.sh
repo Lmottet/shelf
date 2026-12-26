@@ -3,8 +3,8 @@
 #
 #   NEON_DIRECT_URL='postgres://…' KEEP_EMAILS='you@example.com' infra/pull-prod.sh
 #
-# Needs PostgreSQL 18 client tools (pg_dump, pg_restore, psql) on PATH and a local
-# Postgres 18 server you can create databases and the `citext` and `unaccent` extensions on. Local
+# Needs PostgreSQL 19 client tools (pg_dump, pg_restore, psql) on PATH and a local
+# Postgres 19 server you can create databases and the `citext` and `unaccent` extensions on. Local
 # access uses the standard libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD);
 # they default to localhost:5432 and the current OS user. Production is only read.
 # If the script stops before the scrub has committed, it drops the copy.
@@ -18,10 +18,10 @@ cd "$(dirname "$0")/.."
 
 # pg_dump must be at least Neon's major; a restore into an older server can fail.
 for tool in pg_dump pg_restore psql; do
-  command -v "$tool" >/dev/null || { echo "$tool not found on PATH (install PostgreSQL 18)" >&2; exit 1; }
+  command -v "$tool" >/dev/null || { echo "$tool not found on PATH (install PostgreSQL 19)" >&2; exit 1; }
 done
 server_major=$(psql -d postgres -Atc "SHOW server_version_num")
-[ "${server_major:0:2}" -ge 18 ] || { echo "local server is older than Postgres 18" >&2; exit 1; }
+[ "${server_major:0:2}" -ge 19 ] || { echo "local server is older than Postgres 19" >&2; exit 1; }
 
 drop_copy="DROP DATABASE IF EXISTS $COPY_DB WITH (FORCE)"
 psql -d postgres -v ON_ERROR_STOP=1 -c "$drop_copy"
