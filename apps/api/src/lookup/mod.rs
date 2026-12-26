@@ -147,7 +147,7 @@ impl IsbnLookup {
     /// if it is no longer held. An existing shared Edition wins.
     pub async fn confirm(&self, user: UserId, raw: &str) -> Result<Edition, ApiError> {
         let isbn = self.admit(user, raw)?;
-        if let Some(edition) = shared_by_isbn(&self.db, &isbn).await? {
+        if let Some(edition) = shared_by_isbn(&mut *self.db.acquire().await?, &isbn).await? {
             self.to_confirm.remove(&isbn);
             return Ok(edition);
         }
@@ -185,10 +185,10 @@ impl IsbnLookup {
         isbn: &Isbn13,
         retry_miss: bool,
     ) -> Result<Option<Resolved>, ApiError> {
-        if let Some(edition) = shared_by_isbn(&self.db, isbn).await? {
+        if let Some(edition) = shared_by_isbn(&mut *self.db.acquire().await?, isbn).await? {
             return Ok(Some(Resolved::Found(edition)));
         }
-        if let Some(edition) = manual_by_isbn(&self.db, user, isbn).await? {
+        if let Some(edition) = manual_by_isbn(&mut *self.db.acquire().await?, user, isbn).await? {
             return Ok(Some(Resolved::Found(edition)));
         }
         if !retry_miss && self.recently_missed(isbn).await? {

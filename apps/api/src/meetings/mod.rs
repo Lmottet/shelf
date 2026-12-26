@@ -9,7 +9,7 @@ pub(crate) mod write;
 
 use axum::extract::State;
 use serde::Serialize;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -139,27 +139,17 @@ async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiErro
     })
 }
 
-/// Fill in the cards of these Meetings. They are read from the pool, so a
-/// writer commits first.
-async fn add_references(db: &PgPool, meetings: &mut [MeetingSummary]) -> Result<(), ApiError> {
+/// Fill in the cards of these Meetings.
+async fn add_references(
+    db: &mut sqlx::PgConnection,
+    meetings: &mut [MeetingSummary],
+) -> Result<(), ApiError> {
     let ids: Vec<Uuid> = meetings.iter().map(|m| m.id).collect();
     let mut references = references::of_meetings(db, &ids).await?;
     for meeting in meetings {
         meeting.references = references.remove(&meeting.id).unwrap_or_default();
     }
     Ok(())
-}
-
-/// A Meeting whose cards are still to be read: the only way to answer with it
-/// is to read them.
-struct Unreferenced(Meeting);
-
-impl Unreferenced {
-    async fn with_references(self, db: &PgPool) -> Result<Json<Meeting>, ApiError> {
-        let mut meeting = self.0;
-        add_references(db, std::slice::from_mut(&mut meeting.summary)).await?;
-        Ok(Json(meeting))
-    }
 }
 
 /// `query_as!(MeetingRow, ..)` with the columns filled in between `$before`
@@ -205,9 +195,7 @@ pub(crate) async fn list(
     .await?;
     let mut db = state.db.acquire().await?;
     let mut meetings = answers::summaries(&mut db, meetings, user.id).await?;
-    // Before the cards ask the pool for another connection.
-    drop(db);
-    add_references(&state.db, &mut meetings).await?;
+    add_references(&mut db, &mut meetings).await?;
     Ok(Json(meetings))
 }
 
@@ -235,8 +223,5 @@ pub(crate) async fn get(
         .await?
         .ok_or(ApiError::NotFound)?;
     let mut db = state.db.acquire().await?;
-    let meeting = answers::detail(&mut db, row, &user).await?;
-    // Before the cards ask the pool for another connection.
-    drop(db);
-    meeting.with_references(&state.db).await
+    Ok(Json(answers::detail(&mut db, row, &user).await?))
 }

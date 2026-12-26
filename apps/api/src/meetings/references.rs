@@ -194,7 +194,7 @@ pub(crate) async fn repoint(tx: &mut PgConnection, from: Uuid, into: Uuid) -> Re
 
 /// The ordered cards of each of these Meetings; one with none has no entry.
 pub(super) async fn of_meetings(
-    db: &PgPool,
+    db: &mut sqlx::PgConnection,
     meetings: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<MeetingReference>>, ApiError> {
     let rows = sqlx::query!(
@@ -205,7 +205,7 @@ pub(super) async fn of_meetings(
            ORDER BY r.meeting_id, r.position"#,
         meetings,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let ids: Vec<Uuid> = rows.iter().filter_map(|r| r.edition_id).collect();
     let editions = editions::by_ids(db, &ids).await?;

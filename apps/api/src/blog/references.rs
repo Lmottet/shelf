@@ -5,7 +5,8 @@
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -13,7 +14,6 @@ use crate::{
     editions::{self, Edition},
     error::{ApiError, ProblemCode},
     ids::BlogPostId,
-    state::AppState,
 };
 
 const MAX_REFERENCES: usize = 30;
@@ -52,7 +52,7 @@ pub(crate) enum BlogReference {
 
 /// The ordered cards of each of these Posts; one with none has no entry.
 pub(super) async fn of_posts(
-    db: &PgPool,
+    db: &mut sqlx::PgConnection,
     posts: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<BlogReference>>, ApiError> {
     let rows = sqlx::query!(
@@ -66,7 +66,7 @@ pub(super) async fn of_posts(
            ORDER BY r.post_id, r.position"#,
         posts,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let ids: Vec<Uuid> = rows.iter().filter_map(|r| r.edition_id).collect();
     let editions = editions::by_ids(db, &ids).await?;
@@ -221,9 +221,10 @@ async fn hold_targets(tx: &mut PgConnection, targets: &[ReferenceTarget]) -> Res
 /// Replace the References of a Post with this ordered list, a target listed
 /// twice keeping its first place.
 pub(super) async fn replace(
-    state: &AppState,
+    tx: &mut PgConnection,
     id: BlogPostId,
     input: Vec<BlogReferenceInput>,
+    now: OffsetDateTime,
 ) -> Result<(), ApiError> {
     let mut seen = HashSet::new();
     let targets: Vec<ReferenceTarget> = input
@@ -237,9 +238,8 @@ pub(super) async fn replace(
         )));
     }
 
-    let mut tx = state.db.begin().await?;
     // Held before the Post, but an unknown Post is still told first.
-    let held = hold_targets(&mut tx, &targets).await;
+    let held = hold_targets(&mut *tx, &targets).await;
     sqlx::query!(
         "SELECT id FROM blog_posts WHERE id = $1 FOR UPDATE",
         id.get(),
@@ -284,11 +284,10 @@ pub(super) async fn replace(
         sqlx::query!(
             "UPDATE blog_posts SET edited_at = $2 WHERE id = $1",
             id.get(),
-            state.clock.now(),
+            now,
         )
         .execute(&mut *tx)
         .await?;
     }
-    tx.commit().await?;
     Ok(())
 }

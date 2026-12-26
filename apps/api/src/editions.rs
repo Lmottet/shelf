@@ -191,10 +191,11 @@ pub(crate) async fn insert_shared(
         links::set_by_identity(&mut tx, id, &c.authors, now).await?;
         seed::apply(&mut tx, id, &c.series, added_by, now).await?;
     }
-    tx.commit().await?;
-    shared_by_isbn(db, isbn)
+    let edition = shared_by_isbn(&mut tx, isbn)
         .await?
-        .ok_or_else(|| anyhow::anyhow!("shared edition missing after upsert").into())
+        .ok_or_else(|| anyhow::anyhow!("shared edition missing after upsert"))?;
+    tx.commit().await?;
+    Ok(edition)
 }
 
 /// Every one of these Editions, by id: the one place an [`Edition`] is built,
@@ -203,14 +204,14 @@ pub(crate) async fn insert_shared(
 /// the caller's call; for another User's eyes, pass each through
 /// [`Edition::for_viewer`].
 pub(crate) async fn by_ids(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Edition>, ApiError> {
     let rows = edition_query!("WHERE id = ANY($1)", ids)
-        .fetch_all(db)
+        .fetch_all(&mut *db)
         .await?;
-    let mut authors = links::of_editions(db, ids).await?;
-    let mut series = memberships::of_editions(db, ids).await?;
+    let mut authors = links::of_editions(&mut *db, ids).await?;
+    let mut series = memberships::of_editions(&mut *db, ids).await?;
     Ok(rows
         .into_iter()
         .map(|row| {
@@ -238,19 +239,25 @@ pub(crate) async fn by_ids(
 }
 
 /// [`by_ids`] for one Edition.
-async fn by_id(db: &sqlx::PgPool, id: Uuid) -> Result<Option<Edition>, ApiError> {
+async fn by_id(db: &mut sqlx::PgConnection, id: Uuid) -> Result<Option<Edition>, ApiError> {
     Ok(by_ids(db, &[id]).await?.remove(&id))
 }
 
 /// The Edition a write has just stored.
-pub(crate) async fn stored(db: &sqlx::PgPool, id: EditionId) -> Result<Edition, ApiError> {
+pub(crate) async fn stored(
+    db: &mut sqlx::PgConnection,
+    id: EditionId,
+) -> Result<Edition, ApiError> {
     by_id(db, id.get())
         .await?
         .ok_or_else(|| anyhow::anyhow!("edition missing after write").into())
 }
 
 /// [`by_id`] for the id a search came to, if it came to one.
-async fn by_found_id(db: &sqlx::PgPool, id: Option<Uuid>) -> Result<Option<Edition>, ApiError> {
+async fn by_found_id(
+    db: &mut sqlx::PgConnection,
+    id: Option<Uuid>,
+) -> Result<Option<Edition>, ApiError> {
     let Some(id) = id else {
         return Ok(None);
     };
@@ -259,21 +266,21 @@ async fn by_found_id(db: &sqlx::PgPool, id: Option<Uuid>) -> Result<Option<Editi
 
 /// The shared Edition for an ISBN-13.
 pub(crate) async fn shared_by_isbn(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
     let id = sqlx::query_scalar!(
         "SELECT id FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
         isbn as &Isbn13
     )
-    .fetch_optional(db)
+    .fetch_optional(&mut *db)
     .await?;
     by_found_id(db, id).await
 }
 
 /// This User's newest manual Edition for an ISBN-13.
 pub(crate) async fn manual_by_isbn(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     user: UserId,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
@@ -283,7 +290,7 @@ pub(crate) async fn manual_by_isbn(
         isbn as &Isbn13,
         user.get()
     )
-    .fetch_optional(db)
+    .fetch_optional(&mut *db)
     .await?;
     by_found_id(db, id).await
 }
@@ -522,8 +529,9 @@ pub(crate) async fn fill(
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     fill_length(&mut tx, user.id, id, &input, now).await?;
+    let edition = stored(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(Json(stored(&state.db, id).await?))
+    Ok(Json(edition))
 }
 
 /// Parse an optional field, or answer 422 with `message`.
@@ -651,8 +659,9 @@ pub(crate) async fn create_manual(
     .execute(&mut *tx)
     .await?;
     links::set_as_given(&mut tx, id, &input.authors, now).await?;
+    let edition = stored(&mut tx, id).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(stored(&state.db, id).await?)))
+    Ok((StatusCode::CREATED, Json(edition)))
 }
 
 /// What [`visible`] says of an Edition the viewer may see.
@@ -745,7 +754,7 @@ pub(crate) async fn get(
     Path(id): Path<EditionId>,
 ) -> Result<Json<Edition>, ApiError> {
     require_visible(&state.db, user.id, id).await?;
-    by_id(&state.db, id.get())
+    by_id(&mut *state.db.acquire().await?, id.get())
         .await?
         .map(Json)
         .ok_or(ApiError::NotFound)
@@ -858,8 +867,9 @@ pub(crate) async fn correct(
     if let Some(authors) = &input.authors {
         links::set_as_given(&mut tx, id, authors, now).await?;
     }
+    let edition = stored(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(Json(stored(&state.db, id).await?))
+    Ok(Json(edition))
 }
 
 /// The Authors of a manual Edition.
@@ -910,6 +920,7 @@ pub(crate) async fn set_authors(
         return Err(ApiError::NotFound);
     }
     links::set_as_given(&mut tx, id, &input.authors, now).await?;
+    let edition = stored(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(Json(stored(&state.db, id).await?))
+    Ok(Json(edition))
 }

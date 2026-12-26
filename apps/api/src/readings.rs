@@ -70,7 +70,10 @@ struct ReadingRow {
 }
 
 /// These Readings with their current positions, read for all at once.
-async fn answer(db: &sqlx::PgPool, rows: Vec<ReadingRow>) -> Result<Vec<Reading>, ApiError> {
+async fn answer(
+    db: &mut sqlx::PgConnection,
+    rows: Vec<ReadingRow>,
+) -> Result<Vec<Reading>, ApiError> {
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
     let mut progress = progress::of_readings(db, &ids).await?;
     Ok(rows
@@ -88,7 +91,7 @@ async fn answer(db: &sqlx::PgPool, rows: Vec<ReadingRow>) -> Result<Vec<Reading>
 }
 
 /// [`answer`] for one Reading.
-async fn answer_one(db: &sqlx::PgPool, row: ReadingRow) -> Result<Reading, ApiError> {
+async fn answer_one(db: &mut sqlx::PgConnection, row: ReadingRow) -> Result<Reading, ApiError> {
     answer(db, vec![row])
         .await?
         .pop()
@@ -227,11 +230,9 @@ pub(crate) async fn create_reading(
     if let Some(position) = input.position {
         progress::add(&mut tx, &state.clock, user.id, item, id, position, None).await?;
     }
+    let reading = answer_one(&mut tx, reading).await?;
     tx.commit().await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(answer_one(&state.db, reading).await?),
-    ))
+    Ok((StatusCode::CREATED, Json(reading)))
 }
 
 /// List the Readings of one of your Library Items.
@@ -263,7 +264,8 @@ pub(crate) async fn list_readings(
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(answer(&state.db, readings).await?))
+    let mut db = state.db.acquire().await?;
+    Ok(Json(answer(&mut db, readings).await?))
 }
 
 /// A change to one of your Readings. Absent fields stay; `null` clears a
@@ -344,8 +346,9 @@ pub(crate) async fn update_reading(
     )
     .fetch_one(&mut *tx)
     .await?;
+    let reading = answer_one(&mut tx, updated).await?;
     tx.commit().await?;
-    Ok(Json(answer_one(&state.db, updated).await?))
+    Ok(Json(reading))
 }
 
 /// Remove one of your Readings.

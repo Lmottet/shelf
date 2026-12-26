@@ -1,6 +1,7 @@
 //! The Admin's view of a Post.
 
 use serde::Serialize;
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -11,7 +12,7 @@ use super::{
     references::{self, BlogReference},
     updated_at,
 };
-use crate::{error::ApiError, ids::BlogPostId, language::Language, state::AppState};
+use crate::{error::ApiError, ids::BlogPostId, language::Language, storage::Storage};
 
 /// A Blog Post as Admins see it, drafts included.
 #[derive(Serialize, ToSchema)]
@@ -52,8 +53,11 @@ pub(crate) struct AdminBlogPost {
 }
 
 /// Every Post, or the one with this id, most recently edited first.
-async fn load(state: &AppState, id: Option<BlogPostId>) -> Result<Vec<AdminBlogPost>, ApiError> {
-    let storage = state.storage.as_deref();
+async fn load(
+    db: &mut PgConnection,
+    storage: Option<&Storage>,
+    id: Option<BlogPostId>,
+) -> Result<Vec<AdminBlogPost>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT p.id, p.status AS "status: BlogPostStatus", p.slug, p.title, p.excerpt,
                   p.list_excerpt, p.body, p.language AS "language: Language", p.rating,
@@ -64,12 +68,12 @@ async fn load(state: &AppState, id: Option<BlogPostId>) -> Result<Vec<AdminBlogP
            ORDER BY p.edited_at DESC, p.id DESC"#,
         id.map(BlogPostId::get),
     )
-    .fetch_all(&state.db)
+    .fetch_all(&mut *db)
     .await?;
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
-    let mut posters = images::posters(&state.db, storage, &ids).await?;
-    let mut images = images::of_posts(&state.db, storage, &ids).await?;
-    let mut references = references::of_posts(&state.db, &ids).await?;
+    let mut posters = images::posters(&mut *db, storage, &ids).await?;
+    let mut images = images::of_posts(&mut *db, storage, &ids).await?;
+    let mut references = references::of_posts(db, &ids).await?;
     Ok(rows
         .into_iter()
         .map(|r| AdminBlogPost {
@@ -94,10 +98,20 @@ async fn load(state: &AppState, id: Option<BlogPostId>) -> Result<Vec<AdminBlogP
         .collect())
 }
 
-pub(super) async fn all(state: &AppState) -> Result<Vec<AdminBlogPost>, ApiError> {
-    load(state, None).await
+pub(super) async fn all(
+    db: &mut PgConnection,
+    storage: Option<&Storage>,
+) -> Result<Vec<AdminBlogPost>, ApiError> {
+    load(db, storage, None).await
 }
 
-pub(super) async fn one(state: &AppState, id: BlogPostId) -> Result<AdminBlogPost, ApiError> {
-    load(state, Some(id)).await?.pop().ok_or(ApiError::NotFound)
+pub(super) async fn one(
+    db: &mut PgConnection,
+    storage: Option<&Storage>,
+    id: BlogPostId,
+) -> Result<AdminBlogPost, ApiError> {
+    load(db, storage, Some(id))
+        .await?
+        .pop()
+        .ok_or(ApiError::NotFound)
 }

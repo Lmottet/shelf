@@ -77,9 +77,9 @@ pub(crate) async fn publish(
         .execute(&mut *tx)
         .await?;
     }
-    // Before the view asks the pool for another connection.
+    let post = view::one(&mut tx, state.storage.as_deref(), id).await?;
     tx.commit().await?;
-    Ok(Json(view::one(&state, id).await?))
+    Ok(Json(post))
 }
 
 /// Unpublish a Blog Post.
@@ -101,13 +101,16 @@ pub(crate) async fn unpublish(
     State(state): State<AppState>,
     Path(id): Path<BlogPostId>,
 ) -> Result<Json<AdminBlogPost>, ApiError> {
+    let mut tx = state.db.begin().await?;
     sqlx::query!(
         "UPDATE blog_posts SET status = $2 WHERE id = $1",
         id.get(),
         BlogPostStatus::Draft as BlogPostStatus,
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
     // No row: the view answers 404.
-    Ok(Json(view::one(&state, id).await?))
+    let post = view::one(&mut tx, state.storage.as_deref(), id).await?;
+    tx.commit().await?;
+    Ok(Json(post))
 }

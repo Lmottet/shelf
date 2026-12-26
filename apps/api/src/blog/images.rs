@@ -11,7 +11,7 @@ use std::{
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -88,7 +88,7 @@ pub(crate) struct BlogImage {
 /// The Poster of each of these Posts; one without has no entry, and there is
 /// none without storage to serve it from.
 pub(super) async fn posters(
-    db: &PgPool,
+    db: &mut sqlx::PgConnection,
     storage: Option<&Storage>,
     posts: &[Uuid],
 ) -> Result<HashMap<Uuid, Poster>, ApiError> {
@@ -102,7 +102,7 @@ pub(super) async fn posters(
            WHERE p.id = ANY($1)"#,
         posts,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     Ok(rows
         .into_iter()
@@ -115,7 +115,7 @@ pub(super) async fn posters(
 
 /// The images of each of these Posts, oldest first.
 pub(super) async fn of_posts(
-    db: &PgPool,
+    db: &mut sqlx::PgConnection,
     storage: Option<&Storage>,
     posts: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<BlogImage>>, ApiError> {
@@ -124,7 +124,7 @@ pub(super) async fn of_posts(
            FROM blog_images WHERE post_id = ANY($1) ORDER BY id"#,
         posts,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let mut images: HashMap<Uuid, Vec<BlogImage>> = HashMap::new();
     for row in rows {

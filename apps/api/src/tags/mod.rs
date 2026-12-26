@@ -61,7 +61,7 @@ struct AppliedTag {
 
 /// The Tags (alphabetical) of some Library Items, by item.
 pub(crate) async fn of_items(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     items: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<Tag>>, ApiError> {
     let rows = tag_query!(
@@ -72,7 +72,7 @@ pub(crate) async fn of_items(
          ORDER BY t.name, t.id",
         items,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?;
     let mut by_item: HashMap<Uuid, Vec<Tag>> = HashMap::new();
     for r in rows {
@@ -89,11 +89,11 @@ pub(crate) async fn of_items(
 
 /// The Tags with these ids, by id.
 pub(crate) async fn by_ids(
-    db: &sqlx::PgPool,
+    db: &mut sqlx::PgConnection,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Tag>, ApiError> {
     let tags = tag_query!(Tag, "SELECT", "FROM tags t WHERE t.id = ANY($1)", ids)
-        .fetch_all(db)
+        .fetch_all(&mut *db)
         .await?;
     Ok(tags.into_iter().map(|tag| (tag.id, tag)).collect())
 }
