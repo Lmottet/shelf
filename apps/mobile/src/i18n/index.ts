@@ -1,11 +1,14 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 import { getLocales, useLocales } from 'expo-localization';
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import { sharedNamespaces, resources as sharedResources, type Language } from '@shelf/shared';
+import { sharedNamespaces, resources as sharedResources } from '@shelf/shared';
 
+import { useSession } from '@/session';
+
+import { deviceLanguage, languageToShow } from './language';
 import { appNamespaces, appStrings } from './strings';
 
 /** Each language holds the shared `domain` and `errors` namespaces plus the app's own. */
@@ -13,11 +16,6 @@ export const resources = {
   fr: { ...sharedResources.fr, ...appStrings.fr },
   en: { ...sharedResources.en, ...appStrings.en },
 } as const;
-
-/** The device's language when the app has it, else English (the web app falls back to French, on purpose). */
-function deviceLanguage(languageCode: string | null | undefined): Language {
-  return languageCode === 'fr' ? 'fr' : 'en';
-}
 
 const i18n = createInstance();
 
@@ -30,13 +28,14 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
-/** Follows a change of the device or per-app language while the app is running. */
-export function useDeviceLanguage(): void {
+/** Keeps the app in the language `languageToShow` gives, as Me, the phone's or its per-app language changes. */
+export function useAppLanguage(): void {
   const languageCode = useLocales()[0].languageCode;
-  useEffect(() => {
-    const next = deviceLanguage(languageCode);
-    if (i18n.language !== next) void i18n.changeLanguage(next);
-  }, [languageCode]);
+  const language = useSession((s) => languageToShow(s.me, languageCode));
+  // Before the screen is drawn, so a launch never flashes the phone's language.
+  useLayoutEffect(() => {
+    if (i18n.language !== language) void i18n.changeLanguage(language);
+  }, [language]);
 }
 
 export default i18n;

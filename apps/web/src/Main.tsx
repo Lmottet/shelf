@@ -15,7 +15,7 @@ followColorScheme();
 
 const queryClient = createQueryClient();
 const i18n = createI18n();
-const router = createAppRouter({ queryClient });
+const router = createAppRouter({ queryClient, i18n });
 
 const root = document.querySelector('#app');
 if (!root) throw new Error('index.html has no #app element');

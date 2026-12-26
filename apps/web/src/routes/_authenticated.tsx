@@ -7,6 +7,6 @@ import { requireSignedIn } from '@/lib/session';
  * renders, so children read `context.me`; the router's pending component covers a cold API.
  */
 export const Route = createFileRoute('/_authenticated')({
-  beforeLoad: async ({ context, location, preload }) => ({ me: await requireSignedIn({ queryClient: context.queryClient, location, preload }) }),
+  beforeLoad: async ({ context, location, preload }) => ({ me: await requireSignedIn({ ...context, location, preload }) }),
   component: Outlet,
 });

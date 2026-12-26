@@ -442,18 +442,18 @@ describe('choosing a display name', () => {
   ])('refuses a name that is %s without calling the API', async (reason, input) => {
     const h = await needingAName();
 
-    expect(await h.state().chooseDisplayName(input)).toEqual({ reason });
+    expect(await h.state().chooseDisplayName(input, 'en')).toEqual({ reason });
     expect(h.calls).toEqual([]);
     expect(h.state().status).toBe('needsDisplayName');
   });
 
-  it('saves the trimmed name, keeps the new User and shows home', async () => {
+  it('saves the trimmed name with the language on screen, keeps the new User and shows home', async () => {
     const h = await needingAName();
     h.answers['PATCH /me'] = () => Response.json({ ...NEWCOMER, display_name: 'Ada L.' });
 
-    expect(await h.state().chooseDisplayName('  Ada L. ')).toBeUndefined();
+    expect(await h.state().chooseDisplayName('  Ada L. ', 'en')).toBeUndefined();
 
-    expect(h.calls).toEqual([{ route: 'PATCH /me', authorization: `Bearer ${TOKEN}`, body: { display_name: 'Ada L.' } }]);
+    expect(h.calls).toEqual([{ route: 'PATCH /me', authorization: `Bearer ${TOKEN}`, body: { display_name: 'Ada L.', language: 'en' } }]);
     expect(h.state()).toMatchObject({ status: 'signedIn', me: { display_name: 'Ada L.' } });
     expect(JSON.parse(h.store.data.get('session.me') ?? '')).toMatchObject({ display_name: 'Ada L.' });
   });
@@ -462,7 +462,7 @@ describe('choosing a display name', () => {
     const h = await needingAName();
     h.answers['PATCH /me'] = () => problem(409, 'conflict');
 
-    expect(await h.state().chooseDisplayName('Ada')).toEqual({ reason: 'taken' });
+    expect(await h.state().chooseDisplayName('Ada', 'en')).toEqual({ reason: 'taken' });
     expect(h.state()).toMatchObject({ status: 'needsDisplayName', me: NEWCOMER });
   });
 
@@ -473,7 +473,7 @@ describe('choosing a display name', () => {
     const h = await needingAName();
     h.answers['PATCH /me'] = answer;
 
-    const refusal = await h.state().chooseDisplayName('Ada');
+    const refusal = await h.state().chooseDisplayName('Ada', 'en');
     expect(refusal).toEqual({ error: expect.any(ApiError) as unknown });
     expect((refusal as { error: ApiError }).error.code).toBe(code);
     expect(h.state().status).toBe('needsDisplayName');
@@ -483,7 +483,7 @@ describe('choosing a display name', () => {
     const h = await needingAName();
     h.answers['PATCH /me'] = () => problem(401, 'unauthenticated');
 
-    expect(await h.state().chooseDisplayName('Ada')).toBeUndefined();
+    expect(await h.state().chooseDisplayName('Ada', 'en')).toBeUndefined();
     expect(h.state()).toMatchObject({ status: 'signedOut', notice: 'sessionEnded' });
     expect(h.store.data.size).toBe(0);
   });
@@ -492,7 +492,7 @@ describe('choosing a display name', () => {
     const h = await needingAName();
     const held = deferred<Response>();
     h.answers['PATCH /me'] = () => held.promise;
-    const choosing = h.state().chooseDisplayName('Ada');
+    const choosing = h.state().chooseDisplayName('Ada', 'en');
     await vi.waitFor(() => {
       expect(h.routes()).toContain('PATCH /me');
     });
@@ -509,7 +509,7 @@ describe('choosing a display name', () => {
     const h = await needingAName();
     const held = deferred<Response>();
     h.answers['PATCH /me'] = () => held.promise;
-    const choosing = h.state().chooseDisplayName('Ada');
+    const choosing = h.state().chooseDisplayName('Ada', 'en');
     await vi.waitFor(() => {
       expect(h.routes()).toContain('PATCH /me');
     });
@@ -522,6 +522,111 @@ describe('choosing a display name', () => {
 
     expect(h.state()).toMatchObject({ status: 'signedIn', notice: undefined });
     expect(h.store.data.get('session.token')).toBe(NEXT_TOKEN);
+  });
+});
+
+describe('switching language', () => {
+  async function signedIn() {
+    const h = harness();
+    await h.state().signIn();
+    h.calls.length = 0;
+    return h;
+  }
+
+  const inEnglish = () => Response.json({ ...ADA, language: 'en' });
+  const storedLanguage = (h: ReturnType<typeof harness>) => (JSON.parse(h.store.data.get('session.me') ?? '{}') as Partial<Me>).language;
+
+  it('changes Me at once, sends only the language and keeps it for the next launch', async () => {
+    const h = await signedIn();
+    h.answers['PATCH /me'] = inEnglish;
+    const switching = h.state().switchLanguage('en');
+    expect(h.state().me?.language).toBe('en');
+
+    expect(await switching).toBe(true);
+    expect(h.calls).toEqual([{ route: 'PATCH /me', authorization: `Bearer ${TOKEN}`, body: { language: 'en' } }]);
+    expect(h.state().me).toEqual({ ...ADA, language: 'en' });
+    expect(storedLanguage(h)).toBe('en');
+  });
+
+  it('goes back and says so when it cannot be saved', async () => {
+    const h = await signedIn();
+    h.answers['PATCH /me'] = unreachable;
+
+    expect(await h.state().switchLanguage('en')).toBe(false);
+    expect(h.state()).toMatchObject({ status: 'signedIn', me: { language: 'fr' } });
+    expect(storedLanguage(h)).toBe('fr');
+  });
+
+  it('ends the Session on a 401, without reporting a failed switch', async () => {
+    const h = await signedIn();
+    h.answers['PATCH /me'] = () => problem(401, 'unauthenticated');
+
+    expect(await h.state().switchLanguage('en')).toBe(true);
+    expect(h.state()).toMatchObject({ status: 'signedOut', notice: 'sessionEnded', me: undefined });
+    await vi.waitFor(() => {
+      expect(h.store.data.size).toBe(0);
+    });
+  });
+
+  it('is not undone by a /me asked for before it', async () => {
+    const h = await signedIn();
+    const held = deferred<Response>();
+    h.answers['GET /me'] = () => held.promise;
+    h.answers['PATCH /me'] = inEnglish;
+    const revalidating = h.state().revalidate();
+    await h.state().switchLanguage('en');
+    held.resolve(Response.json({ ...ADA, display_name: 'Countess' }));
+    await revalidating;
+
+    expect(h.state().me).toEqual({ ...ADA, display_name: 'Countess', language: 'en' });
+    expect(storedLanguage(h)).toBe('en');
+  });
+
+  it('is not undone by a /me being stored when it is made', async () => {
+    const h = await signedIn();
+    h.answers['PATCH /me'] = inEnglish;
+    const write = deferred<undefined>();
+    const set = h.store.set;
+    h.store.set = async (key, value) => {
+      await write.promise;
+      await set(key, value);
+    };
+    const revalidating = h.state().revalidate();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const switching = h.state().switchLanguage('en');
+    write.resolve(undefined);
+    await Promise.all([revalidating, switching]);
+
+    expect(h.state().me?.language).toBe('en');
+    expect(storedLanguage(h)).toBe('en');
+  });
+
+  it('made on another device is picked up at the next /me', async () => {
+    const h = await signedIn();
+    h.answers['GET /me'] = inEnglish;
+    await h.state().revalidate();
+
+    expect(h.state().me?.language).toBe('en');
+    expect(storedLanguage(h)).toBe('en');
+  });
+
+  it('answering after sign-out changes nothing, and does not hold up the next Session', async () => {
+    const h = await signedIn();
+    const held = deferred<Response>();
+    h.answers['PATCH /me'] = () => held.promise;
+    const switching = h.state().switchLanguage('en');
+    await vi.waitFor(() => {
+      expect(h.routes()).toContain('PATCH /me');
+    });
+    await h.state().signOut();
+    expect(h.store.data.size).toBe(0);
+    await h.state().signIn();
+    h.answers['PATCH /me'] = inEnglish;
+    expect(await h.state().switchLanguage('en')).toBe(true);
+    held.resolve(problem(500, 'internal'));
+
+    expect(await switching).toBe(true);
+    expect(h.state().me?.language).toBe('en');
   });
 });
 

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { unwrap } from '@/lib/api';
+import { shownLanguage } from '@/lib/i18n';
 import { takeReturnPath } from '@/lib/return-path';
 
 const route = getRouteApi('/_authenticated/display-name');
@@ -30,19 +31,28 @@ function checkDisplayName(value: string): true | MessageKey {
   return check.ok || displayNameRefusalMessageKey({ reason: check.reason });
 }
 
-/** The step a User goes through once, before anything else: choosing the name other Users see. */
+/**
+ * The step a User goes through once, before anything else: choosing the name other Users see. The
+ * language on screen is saved with it, since Me's is only a default until then.
+ */
 export function DisplayNameStep() {
-  const { t } = useTranslation(['displayName', 'errors']);
+  const { t, i18n } = useTranslation(['displayName', 'errors']);
   const { me } = route.useRouteContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const form = useForm<Values>({ defaultValues: { displayName: me.google_name ?? '' } });
 
   const save = useMutation({
-    mutationFn: (displayName: string) => unwrap(updateMe({ display_name: displayName })),
-    onSuccess: async () => {
+    mutationFn: async (displayName: string) => {
+      const language = shownLanguage(i18n);
+      const saved = await unwrap(updateMe({ display_name: displayName, language }));
+      // Switched while the name was being saved.
+      const now = shownLanguage(i18n);
+      return now === language ? saved : unwrap(updateMe({ language: now }));
+    },
+    onSuccess: async (saved) => {
       // The guard reads the User again on the way out, and now lets them through.
-      await queryClient.invalidateQueries({ queryKey: meKeys.all });
+      queryClient.setQueryData(meKeys.detail(), saved);
       await navigate({ href: takeReturnPath() ?? '/', replace: true });
     },
     onError: (error) => {

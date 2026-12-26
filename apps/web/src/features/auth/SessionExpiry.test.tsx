@@ -10,7 +10,7 @@ import { server } from '@/test/server';
 
 describe('a Session that expires while the User is signed in', () => {
   it('sends the User to /login on the next request, forgetting cached data and keeping the path', async () => {
-    server.use(meHandler(aMe()));
+    server.use(meHandler(aMe({ language: 'en' })));
     const { router, queryClient } = renderApp('/?shelf=2', { languages: ['en'] });
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
 
@@ -28,7 +28,7 @@ describe('a Session that expires while the User is signed in', () => {
   });
 
   it('also when the 401 comes while a signed-in page loads', async () => {
-    server.use(meHandler(aMe()));
+    server.use(meHandler(aMe({ language: 'en' })));
     const { router, queryClient } = renderApp('/', { languages: ['en'] });
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
 

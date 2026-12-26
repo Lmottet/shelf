@@ -17,7 +17,8 @@ export function LoginPage() {
   const { t } = useTranslation(['login', 'app']);
   const { redirect, error } = route.useSearch();
   // Shown at once; a User who is already signed in moves on as soon as the API answers.
-  const signedIn = useQuery({ ...meQuery, retry: false, retryOnMount: false, refetchOnWindowFocus: false });
+  // Never asked again once known: a late answer could undo a language switched meanwhile.
+  const signedIn = useQuery({ ...meQuery, staleTime: Infinity, retry: false, retryOnMount: false, refetchOnWindowFocus: false });
 
   if (signedIn.data) return <Navigate to='/' replace />;
 

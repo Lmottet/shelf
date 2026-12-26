@@ -18,7 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 import { connectApi } from '@/api';
 // First: a missing or invalid configuration fails here, at startup, naming the variable.
 import { env } from '@/config';
-import { useDeviceLanguage } from '@/i18n';
+import { useAppLanguage } from '@/i18n';
 import { queryClient } from '@/lib/query-client';
 import { bootstrap, useSession } from '@/session';
 
@@ -35,7 +35,7 @@ const FONTS = {
 };
 
 export default function RootLayout() {
-  useDeviceLanguage();
+  useAppLanguage();
   const status = useSession((s) => s.status);
   // A font that fails to load is not fatal: the system face stands in.
   const [fontsLoaded, fontError] = useFonts(FONTS);

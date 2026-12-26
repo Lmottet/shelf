@@ -47,7 +47,7 @@ describe('an unknown path', () => {
   });
 
   it('is the page’s one main landmark inside the signed-in frame', async () => {
-    server.use(meHandler(aMe({ role: 'admin' })));
+    server.use(meHandler(aMe({ language: 'en', role: 'admin' })));
     renderApp('/admin/no-such-page', { languages: ['en'] });
 
     await screen.findByRole('heading', { name: 'Page not found' });

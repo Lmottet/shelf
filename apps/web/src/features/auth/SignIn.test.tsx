@@ -29,7 +29,7 @@ describe('without a Session', () => {
     first.unmount();
 
     // Google signs the User in and the API sends them to `/` in the same tab.
-    server.use(meHandler(aMe()));
+    server.use(meHandler(aMe({ language: 'en' })));
     const { router } = renderApp('/', { languages: ['en'] });
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
@@ -153,7 +153,7 @@ describe('/login', () => {
   });
 
   it('sends a signed-in User home', async () => {
-    server.use(meHandler(aMe()));
+    server.use(meHandler(aMe({ language: 'en' })));
     const { router } = renderApp('/login', { languages: ['en'] });
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();

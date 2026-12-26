@@ -12,7 +12,7 @@ import { server } from '@/test/server';
 const newcomer = () => aMe({ display_name: null, google_name: 'Ada Lovelace' });
 
 /**
- * The API for a signed-in User: `PATCH /me` stores the name (or answers `refuse` if given), and
+ * The API for a signed-in User: `PATCH /me` stores what it is sent (or answers `refuse` if given), and
  * `GET /me` returns the User as stored.
  */
 function apiWithUser(user: Me, refuse?: () => Problem) {
@@ -21,7 +21,7 @@ function apiWithUser(user: Me, refuse?: () => Problem) {
     const body = (await request.json()) as UpdateMe;
     state.patches.push(body);
     if (refuse) return problemResponse(refuse());
-    state.user = { ...state.user, display_name: body.display_name ?? null };
+    state.user = { ...state.user, ...body };
     return HttpResponse.json(state.user);
   };
   const meUrl = apiUrl(getGetMeUrl());
@@ -68,7 +68,7 @@ describe('a User without a display name', () => {
   });
 
   it('finds the field empty when Google gave no name', async () => {
-    apiWithUser(aMe({ display_name: null, google_name: null }));
+    apiWithUser(aMe({ language: 'en', display_name: null, google_name: null }));
     renderApp('/', { languages: ['en'] });
 
     expect(await nameField()).toHaveValue('');
@@ -118,7 +118,7 @@ describe('a name another User has', () => {
 
     expect(await screen.findByText('This display name is already taken.')).toBeInTheDocument();
     expect(field).toHaveValue('Ada');
-    expect(api.patches).toEqual([{ display_name: 'Ada' }]);
+    expect(api.patches).toEqual([{ display_name: 'Ada', language: 'en' }]);
     expect(router.state.location.pathname).toBe('/display-name');
   });
 
@@ -147,7 +147,7 @@ describe('any other failure to save', () => {
 });
 
 describe('saving the name', () => {
-  it('sends the trimmed name, refreshes the User and goes home', async () => {
+  it('sends the trimmed name with the language on screen, refreshes the User and goes home', async () => {
     const api = apiWithUser(newcomer());
     const { router, user } = renderApp('/', { languages: ['en'] });
 
@@ -158,8 +158,42 @@ describe('saving the name', () => {
 
     // The frame shows the name `GET /me` now returns.
     expect(await screen.findByRole('button', { name: 'Menu: Countess' }, { timeout: 3000 })).toBeInTheDocument();
-    expect(api.patches).toEqual([{ display_name: 'Countess' }]);
+    expect(api.patches).toEqual([{ display_name: 'Countess', language: 'en' }]);
     expect(router.state.location.href).toBe('/');
+  });
+
+  it('keeps the language on screen, although Me says French until then', async () => {
+    const api = apiWithUser(aMe({ display_name: null, language: 'fr' }));
+    const { user } = renderApp('/', { languages: ['en'] });
+
+    expect(await nameField()).toBeInTheDocument();
+    await user.click(saveButton());
+
+    expect(await screen.findByRole('heading', { name: 'Home' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(api.patches).toEqual([{ display_name: 'Ada Lovelace', language: 'en' }]);
+  });
+
+  it('saves the language again when it was switched meanwhile', async () => {
+    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    const api = apiWithUser(newcomer());
+    const slowly = async ({ request }: { request: Request }) => {
+      const body = (await request.json()) as UpdateMe;
+      api.patches.push(body);
+      await held;
+      api.user = { ...api.user, ...body };
+      return HttpResponse.json(api.user);
+    };
+    const updateMeUrl = apiUrl(getUpdateMeUrl());
+    server.use(http.patch(updateMeUrl, slowly, { once: true }));
+    const { user } = renderApp('/', { languages: ['en'] });
+    await nameField();
+    await user.click(saveButton());
+    await user.click(screen.getByRole('button', { name: 'EN (Language: English)' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
+    release(undefined);
+
+    expect(await screen.findByRole('heading', { name: 'Accueil' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(api.patches).toEqual([{ display_name: 'Ada Lovelace', language: 'en' }, { language: 'fr' }]);
   });
 
   it('continues to the page the User opened', async () => {
@@ -196,7 +230,7 @@ describe('saving the name', () => {
 
 describe('a User who has a display name', () => {
   it('is sent home from the step', async () => {
-    apiWithUser(aMe({ display_name: 'Ada' }));
+    apiWithUser(aMe({ language: 'en', display_name: 'Ada' }));
     const { router } = renderApp('/display-name', { languages: ['en'] });
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
@@ -204,7 +238,7 @@ describe('a User who has a display name', () => {
   });
 
   it('never sees the step', async () => {
-    apiWithUser(aMe({ display_name: 'Ada' }));
+    apiWithUser(aMe({ language: 'en', display_name: 'Ada' }));
     const { router } = renderApp('/?shelf=2', { languages: ['en'] });
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();

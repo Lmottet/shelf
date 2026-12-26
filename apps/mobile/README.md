@@ -41,6 +41,12 @@ plugin only sets up Firebase or the iOS URL scheme, neither used here.
 harness, after `connectApi`. The Session is Me's one owner on this app: screens read `me` from
 `useSession`, never from the query cache.
 
+## Language
+
+The app speaks Me's language once the User has a display name, whatever the phone's or Android's
+per-app language (`src/i18n/language.ts`). Signed out, and on the display-name step, it follows the
+phone. Switching on Home goes through the Session (`switchLanguage`), which saves it to the User.
+
 ## Android toolchain (Windows)
 
 Uses Android Studio's SDK and its bundled Java (JBR), not a system JDK. Set once, at user level

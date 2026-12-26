@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { displayNameRefusalMessageKey, type DisplayNameRefusal } from '@shelf/shared';
+import { displayNameRefusalMessageKey, isLanguage, type DisplayNameRefusal } from '@shelf/shared';
 
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import { chooseDisplayName, signOut, useSession } from '@/session';
  * Google name; the Session checks it with the shared rules before sending it.
  */
 export function DisplayNameScreen() {
-  const { t } = useTranslation(['displayName', 'errors']);
+  const { t, i18n } = useTranslation(['displayName', 'errors']);
   const googleName = useSession((s) => s.me?.google_name);
   const [name, setName] = useState(googleName ?? '');
   const [saving, setSaving] = useState(false);
@@ -28,7 +28,7 @@ export function DisplayNameScreen() {
     setRefusal(undefined);
     try {
       // On success the root layout moves to home and this screen goes away.
-      setRefusal(await chooseDisplayName(name));
+      setRefusal(await chooseDisplayName(name, isLanguage(i18n.language) ? i18n.language : 'en'));
     } finally {
       setSaving(false);
     }
