@@ -19,19 +19,42 @@ pub(super) fn french(locale: Option<&str>) -> bool {
     locale == Some("fr")
 }
 
-/// `text` as it is written: nothing in it is read as Discord's formatting.
+/// `text` as it is written, on one line: nothing in it is read as Discord's
+/// formatting, starts a list or makes a link.
 pub(super) fn plain(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for character in text.chars() {
-        if matches!(
-            character,
-            '\\' | '*' | '_' | '~' | '`' | '|' | '>' | '<' | '[' | ']' | '#'
-        ) {
+    let breaks = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
+    let parts = text.split(breaks).map(str::trim);
+    let line: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
+    let line = line.join(" ");
+    let marker = list_marker(&line);
+    let mut escaped = String::with_capacity(line.len());
+    for (at, character) in line.char_indices() {
+        // Discord links an address with or without its scheme, and no escape
+        // stops it: a zero-width space before each slash does.
+        if character == '/' {
+            escaped.push('\u{200b}');
+        }
+        if marker == Some(at)
+            || matches!(
+                character,
+                '\\' | '*' | '_' | '~' | '`' | '|' | '>' | '<' | '[' | ']' | '#'
+            )
+        {
             escaped.push('\\');
         }
         escaped.push(character);
     }
     escaped
+}
+
+/// Where `line` would be read as starting a list: its bullet, or the dot after
+/// its number.
+fn list_marker(line: &str) -> Option<usize> {
+    if line.starts_with(['-', '+']) {
+        return Some(0);
+    }
+    let digits = line.len() - line.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    (digits > 0 && line[digits..].starts_with('.')).then_some(digits)
 }
 
 /// `heading`, then the first lines, then how many more there are. The heading

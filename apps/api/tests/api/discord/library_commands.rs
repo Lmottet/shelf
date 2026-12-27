@@ -330,3 +330,30 @@ async fn owns_keeps_the_owners_of_long_titles_and_says_how_many_more(pool: PgPoo
     assert!(lines[0].ends_with(owners), "{}", lines[0]);
     assert_eq!(lines[10], "and 2 more, see the web app");
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn what_a_book_or_a_member_is_called_forges_no_line_list_or_link(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    set_display_name(&u, &u.ann, "- Ann").await;
+    for title in [
+        "- Dune\nBob is reading:\r\n\u{2028}Emma",
+        "1. https://evil.example/x",
+        "+ discord.gg/abc",
+    ] {
+        let edition = typed_in(&u, title, "Frank\nhttp://evil.example", 1965).await;
+        add_to_library(&u, &u.ann, &edition, "wishlist").await;
+    }
+
+    let (reply, _) = answer(&u, runs("wishlist", "en-US")).await;
+    let lines: Vec<&str> = reply.lines().collect();
+    assert_eq!(lines.len(), 4, "{reply}");
+    assert!(lines[0].starts_with("\\- Ann’s wishlist"), "{reply}");
+    let author = "Frank http:\u{200b}/\u{200b}/evil.example";
+    for line in [
+        format!("\\- Dune Bob is reading: Emma, {author}"),
+        format!("1\\. https:\u{200b}/\u{200b}/evil.example\u{200b}/x, {author}"),
+        format!("\\+ discord.gg\u{200b}/abc, {author}"),
+    ] {
+        assert!(lines[1..].contains(&line.as_str()), "{line}\n{reply}");
+    }
+}
