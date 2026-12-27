@@ -74,4 +74,6 @@ id! {
     pub(crate) TagId,
     /// A Guild.
     pub(crate) GuildId,
+    /// A Song the bot can sing.
+    pub(crate) SongId,
 }

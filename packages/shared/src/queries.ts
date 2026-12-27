@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Guild, GuildChannel, Me } from '@shelf/contract/model';
+import type { Guild, GuildChannel, Me, Song } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -57,3 +57,30 @@ export function guildsQueryOptions(fetchGuilds: (signal: AbortSignal) => Promise
     queryFn: ({ signal }: QueryFunctionContext<GuildListKey>) => fetchGuilds(signal),
   } satisfies QueryObserverOptions<Guild[], ApiError, Guild[], Guild[], GuildListKey>;
 }
+
+/** Cache keys for what Admins write for the Discord bot, one list per kind. */
+export const discordContentKeys = {
+  /** Prefix of every list: invalidate it when a Guild is deleted, which changes where entries show. */
+  all: ['discord-content'] as const,
+};
+
+/**
+ * The list of one kind of content: its key and its query options. `fetchList` is the app's
+ * configured call, as for {@link meQueryOptions}.
+ */
+function contentList<Entry>(kind: string) {
+  type Key = DataTag<readonly ['discord-content', string], Entry[], ApiError>;
+  const key = () => [...discordContentKeys.all, kind] as const as Key;
+  return {
+    key,
+    options(fetchList: (signal: AbortSignal) => Promise<Entry[]>) {
+      return {
+        queryKey: key(),
+        queryFn: ({ signal }: QueryFunctionContext<Key>) => fetchList(signal),
+      } satisfies QueryObserverOptions<Entry[], ApiError, Entry[], Entry[], Key>;
+    },
+  };
+}
+
+/** Every Song (`GET /discord/songs`). */
+export const songList = contentList<Song>('songs');

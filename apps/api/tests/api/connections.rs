@@ -187,4 +187,11 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
         200,
     )
     .await;
+
+    let song = json!({ "name": "Waltz", "body": "La", "all_guilds": true, "guild_ids": [] });
+    let songs = "/discord/songs".to_string();
+    let song_id = id(&call("POST", songs.clone(), &u.admin, song.clone(), 201).await);
+    let songs = format!("{songs}/{song_id}");
+    call("PUT", songs.clone(), &u.admin, song, 200).await;
+    call("DELETE", songs, &u.admin, Value::Null, 204).await;
 }

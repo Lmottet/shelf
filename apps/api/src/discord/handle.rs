@@ -18,12 +18,13 @@ use twilight_model::{
     },
 };
 
-use super::settings;
+use super::{content, settings};
 use crate::{clock::Clock, config::Config};
 
 pub struct Discord {
     http: Option<Client>,
     pub(super) settings: settings::Cache,
+    pub(super) content: content::Cache,
     clock: Clock,
     /// Told by Discord when the bot first connects.
     application_id: OnceLock<Id<ApplicationMarker>>,
@@ -63,6 +64,7 @@ impl Discord {
         Self {
             http,
             settings: settings::Cache::default(),
+            content: content::Cache::default(),
             application_id: OnceLock::new(),
             registering: tokio::sync::Mutex::default(),
             unregistered: Mutex::default(),

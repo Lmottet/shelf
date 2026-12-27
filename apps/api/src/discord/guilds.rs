@@ -8,7 +8,7 @@ use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::commands;
+use super::{commands, content};
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -258,6 +258,8 @@ pub(crate) async fn delete(
             None => ApiError::NotFound,
         });
     }
+    // A Guild that comes back must not find the content it was listed in.
+    content::changed(&state).await;
     apply(&state, None).await;
     Ok(StatusCode::NO_CONTENT)
 }

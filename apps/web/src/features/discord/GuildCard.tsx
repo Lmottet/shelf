@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { deleteGuild, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
-import { errorMessageKey, guildKeys } from '@shelf/shared';
+import { discordContentKeys, errorMessageKey, guildKeys } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
 import {
@@ -61,6 +61,8 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
       // As above: a late list must not bring the card back.
       await queryClient.cancelQueries({ queryKey: guildKeys.list() });
       queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.filter((other) => other.id !== guild.id));
+      // Entries shown in it have lost it.
+      void queryClient.invalidateQueries({ queryKey: discordContentKeys.all });
     },
     // Refused: the bot may be back in the Guild.
     onError: () => queryClient.invalidateQueries({ queryKey: guildKeys.list() }),

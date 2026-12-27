@@ -12,6 +12,9 @@ export function DiscordLayout() {
         <Link to='/admin/discord' activeOptions={{ exact: true }} className='text-muted-foreground [&.active]:text-foreground font-medium'>
           {t('guilds')}
         </Link>
+        <Link to='/admin/discord/songs' className='text-muted-foreground [&.active]:text-foreground font-medium'>
+          {t('songs.title')}
+        </Link>
       </nav>
       <Outlet />
     </div>

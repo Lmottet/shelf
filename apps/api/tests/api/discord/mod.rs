@@ -6,6 +6,7 @@
 //! what cannot be made to happen, an outage, is written by hand.
 
 mod commands;
+mod songs;
 
 use time::Duration;
 use twilight_gateway::{Intents, Shard, ShardId};

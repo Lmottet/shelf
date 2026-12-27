@@ -127,6 +127,8 @@ export * from './seriesRow';
 export * from './sessionInfo';
 export * from './sessionKind';
 export * from './setReadingGoal';
+export * from './song';
+export * from './songInput';
 export * from './source';
 export * from './streak';
 export * from './suggestionStatus';

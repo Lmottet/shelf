@@ -1,0 +1,11 @@
+/**
+ * The rule of a typed text, as the API applies it: trimmed, not blank, at most `max` characters
+ * (code points, so an emoji is one). Answers true, or the key of what is wrong.
+ */
+export function textRule<Required extends string, TooLong extends string>(max: number, keys: { required: Required; tooLong: TooLong }) {
+  return (value: string): true | Required | TooLong => {
+    const length = Array.from(value.trim()).length;
+    if (length === 0) return keys.required;
+    return length <= max || keys.tooLong;
+  };
+}

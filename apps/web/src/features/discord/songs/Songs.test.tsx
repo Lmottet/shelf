@@ -1,0 +1,230 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import {
+  getCreateSongUrl,
+  getDeleteSongUrl,
+  getListGuildsUrl,
+  getListSongsUrl,
+  getReplaceSongUrl,
+  type Guild,
+  type Language,
+  type Song,
+  type SongInput,
+} from '@shelf/contract';
+import { NNBSP } from '@shelf/shared';
+
+import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { renderApp } from '@/test/render-app';
+import { server } from '@/test/server';
+
+function aGuild(id: string, name: string, left_at: string | null = null): Guild {
+  return {
+    id,
+    discord_id: '100000000000000001',
+    name,
+    commands_enabled: true,
+    reactions_enabled: false,
+    birthdays_enabled: false,
+    songs_enabled: false,
+    post_channel_id: null,
+    left_at,
+  };
+}
+
+const book = aGuild('guild-book', 'Book Club');
+const atlas = aGuild('guild-atlas', 'Atlas', '2026-12-01T10:00:00Z');
+
+function aSong(overrides: Partial<Song> = {}): Song {
+  return { id: 'song-apple', name: 'Apple waltz', body: 'Round the core', all_guilds: true, guild_ids: [], ...overrides };
+}
+
+const pear = aSong({ id: 'song-pear', name: 'Pear polka', body: 'Été indien', all_guilds: false, guild_ids: [book.id, atlas.id] });
+const fig = aSong({ id: 'song-fig', name: 'Fig fugue', body: 'Seeds', all_guilds: false });
+
+/** The API holding these Songs, recording what is written to it. */
+function api(songs: Song[], language: Language = 'en') {
+  const state = { songs, sent: [] as SongInput[], deleted: [] as string[] };
+  server.use(
+    meHandler(aMe({ role: 'admin', language })),
+    http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json([book, atlas])),
+    http.get(apiUrl(getListSongsUrl()), () => HttpResponse.json(state.songs)),
+    http.post(apiUrl(getCreateSongUrl()), async ({ request }) => {
+      const input = (await request.json()) as SongInput;
+      state.sent.push(input);
+      const song = { id: 'song-new', ...input };
+      state.songs = [...state.songs, song];
+      return HttpResponse.json(song, { status: 201 });
+    }),
+    ...songs.flatMap((song) => [
+      http.put(apiUrl(getReplaceSongUrl(song.id)), async ({ request }) => {
+        const input = (await request.json()) as SongInput;
+        state.sent.push(input);
+        const saved = { id: song.id, ...input };
+        state.songs = state.songs.map((other) => (other.id === song.id ? saved : other));
+        return HttpResponse.json(saved);
+      }),
+      http.delete(apiUrl(getDeleteSongUrl(song.id)), () => {
+        state.deleted.push(song.id);
+        state.songs = state.songs.filter((other) => other.id !== song.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ]),
+  );
+  return state;
+}
+
+const line = async (name: string) => within((await screen.findByRole('link', { name })).closest('li') as HTMLElement);
+
+describe('the list of Songs', () => {
+  it('is reached from the Discord section and says where each Song shows', async () => {
+    api([aSong(), fig, pear]);
+    const { router, user } = renderApp('/admin/discord', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('link', { name: 'Songs' }));
+
+    expect((await line('Apple waltz')).getByText('All guilds')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/discord/songs');
+    expect((await line('Pear polka')).getByText('Book Club and Atlas (left)')).toBeInTheDocument();
+    expect((await line('Fig fugue')).getByText('Shows nowhere')).toBeInTheDocument();
+  });
+
+  it('is filtered by name or text as you type, the filter kept in the address', async () => {
+    api([aSong(), pear]);
+    const { router, user } = renderApp('/admin/discord/songs', { languages: ['en'] });
+
+    await user.type(await screen.findByRole('searchbox', { name: 'Filter' }), 'ete');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Apple waltz' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: 'Pear polka' })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ q: 'ete' });
+
+    await user.type(screen.getByRole('searchbox'), 'zzz');
+    expect(await screen.findByText('Nothing matches.')).toBeInTheDocument();
+  });
+
+  it('starts filtered from the address, and says in French that there is nothing', async () => {
+    api([], 'fr');
+    renderApp('/admin/discord/songs');
+
+    expect(await screen.findByText('Aucune chanson pour le moment.')).toBeInTheDocument();
+  });
+});
+
+describe('writing a Song', () => {
+  it('creates one shown in chosen Guilds, then goes back to the list', async () => {
+    const state = api([]);
+    const { router, user } = renderApp('/admin/discord/songs', { languages: ['en'] });
+    await user.click(await screen.findByRole('link', { name: 'New song' }));
+
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Plum tango');
+    await user.type(screen.getByRole('textbox', { name: 'Text' }), 'Stone fruit');
+    await user.click(screen.getByRole('radio', { name: 'Only these' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Choose at least one guild.')).toBeInTheDocument();
+    expect(state.sent).toEqual([]);
+
+    await user.click(screen.getByRole('checkbox', { name: /Book Club/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('link', { name: 'Plum tango' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/discord/songs');
+    expect(state.sent).toEqual([{ name: 'Plum tango', body: 'Stone fruit', all_guilds: false, guild_ids: [book.id] }]);
+  });
+
+  it('never widens a Song that shows nowhere', async () => {
+    const state = api([fig]);
+    const { user } = renderApp(`/admin/discord/songs/${fig.id}`, { languages: ['en'] });
+
+    expect(await screen.findByRole('radio', { name: 'Only these' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Choose at least one guild.')).toBeInTheDocument();
+    expect(state.sent).toEqual([]);
+  });
+
+  it('counts an emoji as one character', async () => {
+    const state = api([]);
+    const { user } = renderApp('/admin/discord/songs/new', { languages: ['en'] });
+
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), '🎵'.repeat(50));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Enter a text.')).toBeInTheDocument();
+    expect(screen.queryByText(/50 characters/)).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'a');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('The name must be 50 characters or fewer.')).toBeInTheDocument();
+    expect(state.sent).toEqual([]);
+  });
+
+  it('says under the name that it is taken, keeping what was typed', async () => {
+    api([]);
+    server.use(http.post(apiUrl(getCreateSongUrl()), () => problemResponse(aProblem(409, 'conflict'))));
+    const { user } = renderApp('/admin/discord/songs/new', { languages: ['en'] });
+
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Apple waltz');
+    await user.type(screen.getByRole('textbox', { name: 'Text' }), 'Core');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('A song already has this name.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('Core');
+  });
+
+  it('asks before leaving with unsaved changes', async () => {
+    api([aSong()]);
+    const { router, user } = renderApp('/admin/discord/songs/song-apple', { languages: ['en'] });
+    await user.type(await screen.findByRole('textbox', { name: 'Text' }), '!');
+
+    await user.click(screen.getByRole('link', { name: 'Songs' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Leave without saving?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Stay' }));
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('Round the core!');
+
+    await user.click(screen.getByRole('link', { name: 'Songs' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/admin/discord/songs');
+    });
+  });
+
+  it('saves a change without asking', async () => {
+    const state = api([aSong()]);
+    const { router, user } = renderApp('/admin/discord/songs/song-apple', { languages: ['en'] });
+
+    await user.type(await screen.findByRole('textbox', { name: 'Text' }), '!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/admin/discord/songs');
+    });
+    expect(state.sent).toEqual([{ name: 'Apple waltz', body: 'Round the core!', all_guilds: true, guild_ids: [] }]);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('confirms a deletion, naming the Song', async () => {
+    const state = api([aSong(), pear]);
+    const { user } = renderApp('/admin/discord/songs/song-apple', { languages: ['fr-FR'] });
+    server.use(meHandler(aMe({ role: 'admin', language: 'fr' })));
+
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
+    const dialog = await screen.findByRole('alertdialog', { name: `Supprimer Apple waltz${NNBSP}?` });
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer pour de bon' }));
+
+    expect(await screen.findByRole('link', { name: 'Pear polka' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Apple waltz' })).not.toBeInTheDocument();
+    });
+    expect(state.deleted).toEqual(['song-apple']);
+  });
+
+  it('shows the not-found page for a Song that is gone', async () => {
+    api([aSong()]);
+    renderApp('/admin/discord/songs/song-gone', { languages: ['en'] });
+
+    expect(await screen.findByRole('link', { name: 'Back to home' })).toBeInTheDocument();
+  });
+});

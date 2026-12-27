@@ -80,6 +80,8 @@ import type {
   SeriesPlace,
   SessionInfo,
   SetReadingGoal,
+  Song,
+  SongInput,
   Tag,
   TagSuggestion,
   UpdateGuild,
@@ -1994,6 +1996,324 @@ export const listGuildChannels = async (id: string, options?: Parameters<typeof 
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listSongsResponse200 = {
+  data: Song[]
+  status: 200
+}
+
+export type listSongsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listSongsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listSongsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listSongsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listSongsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listSongsResponseSuccess = (listSongsResponse200) & {
+  headers: Headers;
+};
+export type listSongsResponseError = (listSongsResponse401 | listSongsResponse403 | listSongsResponse429 | listSongsResponse500 | listSongsResponse503) & {
+  headers: Headers;
+};
+
+export type listSongsResponse = (listSongsResponseSuccess | listSongsResponseError)
+
+export const getListSongsUrl = () => {
+
+
+
+
+  return `/discord/songs`
+}
+
+/**
+ * Admin only. By name.
+ * @summary List every Song.
+ */
+export const listSongs = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listSongsResponse> => {
+
+  return kyFetch<listSongsResponse>(getListSongsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createSongResponse201 = {
+  data: Song
+  status: 201
+}
+
+export type createSongResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createSongResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createSongResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createSongResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createSongResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createSongResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createSongResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createSongResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createSongResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createSongResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createSongResponseSuccess = (createSongResponse201) & {
+  headers: Headers;
+};
+export type createSongResponseError = (createSongResponse400 | createSongResponse401 | createSongResponse403 | createSongResponse409 | createSongResponse413 | createSongResponse415 | createSongResponse422 | createSongResponse429 | createSongResponse500 | createSongResponse503) & {
+  headers: Headers;
+};
+
+export type createSongResponse = (createSongResponseSuccess | createSongResponseError)
+
+export const getCreateSongUrl = () => {
+
+
+
+
+  return `/discord/songs`
+}
+
+/**
+ * Admin only. The bot has it at once.
+ * @summary Create a Song.
+ */
+export const createSong = async (songInput: SongInput, options?: Parameters<typeof kyFetch>[1]): Promise<createSongResponse> => {
+
+  return kyFetch<createSongResponse>(getCreateSongUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', songInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceSongResponse200 = {
+  data: Song
+  status: 200
+}
+
+export type replaceSongResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceSongResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceSongResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceSongResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceSongResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type replaceSongResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceSongResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceSongResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceSongResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceSongResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceSongResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceSongResponseSuccess = (replaceSongResponse200) & {
+  headers: Headers;
+};
+export type replaceSongResponseError = (replaceSongResponse400 | replaceSongResponse401 | replaceSongResponse403 | replaceSongResponse404 | replaceSongResponse409 | replaceSongResponse413 | replaceSongResponse415 | replaceSongResponse422 | replaceSongResponse429 | replaceSongResponse500 | replaceSongResponse503) & {
+  headers: Headers;
+};
+
+export type replaceSongResponse = (replaceSongResponseSuccess | replaceSongResponseError)
+
+export const getReplaceSongUrl = (id: string,) => {
+
+
+
+
+  return `/discord/songs/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. The bot has it at once.
+ * @summary Replace a Song.
+ */
+export const replaceSong = async (id: string,
+    songInput: SongInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceSongResponse> => {
+
+  return kyFetch<replaceSongResponse>(getReplaceSongUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', songInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteSongResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteSongResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteSongResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteSongResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteSongResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteSongResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteSongResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteSongResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteSongResponseSuccess = (deleteSongResponse204) & {
+  headers: Headers;
+};
+export type deleteSongResponseError = (deleteSongResponse400 | deleteSongResponse401 | deleteSongResponse403 | deleteSongResponse404 | deleteSongResponse429 | deleteSongResponse500 | deleteSongResponse503) & {
+  headers: Headers;
+};
+
+export type deleteSongResponse = (deleteSongResponseSuccess | deleteSongResponseError)
+
+export const getDeleteSongUrl = (id: string,) => {
+
+
+
+
+  return `/discord/songs/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Song for good.
+ */
+export const deleteSong = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteSongResponse> => {
+
+  return kyFetch<deleteSongResponse>(getDeleteSongUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }
