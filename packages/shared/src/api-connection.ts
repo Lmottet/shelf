@@ -59,6 +59,11 @@ export function createApiConnection(): ApiConnection {
   };
 }
 
+/** There is no such thing, or not for this User. */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
 /** Whether an error means the Session is missing or ended. */
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;

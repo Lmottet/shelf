@@ -7,9 +7,11 @@ import { isLanguage, languages, resources as sharedResources, type Language } fr
 import * as app from '@/components/strings';
 import * as admin from '@/features/admin/strings';
 import * as login from '@/features/auth/strings';
+import * as discordLink from '@/features/discord-link/strings';
 import * as discord from '@/features/discord/strings';
 import * as displayName from '@/features/display-name/strings';
 import * as home from '@/features/home/strings';
+import * as profile from '@/features/profile/strings';
 
 /** Where the User's choice of language is kept on this browser (read by the detector). */
 const choiceKey = 'i18nextLng';
@@ -38,8 +40,28 @@ export function chooseLanguage(instance: i18n, language: Language): void {
  * from the `strings.ts` next to it (French is the reference, `en` satisfies its shape).
  */
 export const resources = {
-  fr: { ...sharedResources.fr, app: app.fr, login: login.fr, displayName: displayName.fr, home: home.fr, admin: admin.fr, discord: discord.fr },
-  en: { ...sharedResources.en, app: app.en, login: login.en, displayName: displayName.en, home: home.en, admin: admin.en, discord: discord.en },
+  fr: {
+    ...sharedResources.fr,
+    app: app.fr,
+    login: login.fr,
+    displayName: displayName.fr,
+    home: home.fr,
+    admin: admin.fr,
+    discord: discord.fr,
+    discordLink: discordLink.fr,
+    profile: profile.fr,
+  },
+  en: {
+    ...sharedResources.en,
+    app: app.en,
+    login: login.en,
+    displayName: displayName.en,
+    home: home.en,
+    admin: admin.en,
+    discord: discord.en,
+    discordLink: discordLink.en,
+    profile: profile.en,
+  },
 } as const;
 
 declare module 'i18next' {

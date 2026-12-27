@@ -61,6 +61,25 @@ async fn an_empty_list_replaces_the_global_list_and_each_guilds(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_link_and_library_commands_are_the_global_list(pool: PgPool) {
+    let u = users_with_env(pool, &[TOKEN]).await;
+    discord_takes_registrations(&u).await;
+    connect(&u).await;
+
+    assert_eq!(
+        names(&u, GLOBAL).await,
+        [["link", "unlink", "owns", "reading", "wishlist"]]
+    );
+    let book = registered(&u, GLOBAL).await[0][2]["options"][0].clone();
+    assert_eq!(book["required"], true);
+    assert_eq!(book["description"], "Title, author or ISBN");
+    assert_eq!(
+        book["description_localizations"]["fr"],
+        "Titre, auteur ou ISBN"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn timing_the_global_list_is_registered_while_the_database_fails(pool: PgPool) {
     let u = users_with_env(pool.clone(), &[TOKEN]).await;
     discord_takes_registrations(&u).await;
@@ -94,7 +113,7 @@ fn must_not_run(_: Invocation) -> BoxFuture<'static, String> {
     panic!("a refused command ran")
 }
 
-fn command<T: CreateCommand>(audience: Audience, menu: Menu, run: Run) -> SlashCommand {
+pub(super) fn command<T: CreateCommand>(audience: Audience, menu: Menu, run: Run) -> SlashCommand {
     let descriptions = Descriptions {
         fr: "En français",
         en: "In English",
@@ -363,28 +382,6 @@ async fn an_unknown_command_is_ignored(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_command_for_a_linked_user_or_an_admin_is_refused(pool: PgPool) {
-    let mut u = users_with_env(pool, &[TOKEN]).await;
-    for audience in [Audience::LinkedUser, Audience::Admin] {
-        for (locale, refusal) in [
-            ("fr", "Tu n’as pas accès à cette commande."),
-            ("de", "You don’t have access to this command."),
-        ] {
-            let commands = vec![command::<Ping>(audience, Menu::Global, must_not_run)];
-            u.app = u.app.with_commands(commands);
-            u.app.mock.reset().await;
-            discord_hears_back(&u, accepted()).await;
-            hear(&u, runs("ping", locale)).await;
-
-            let said = said(&u).await;
-            // Only the caller sees it.
-            assert_eq!(said[0].2["data"]["flags"], 64, "{audience:?}");
-            assert_eq!(said[1].2["content"], refusal, "{audience:?}");
-        }
-    }
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_switched_off_fun_command_does_not_run(pool: PgPool) {
     let commands = vec![command::<Roll>(
         Audience::Anyone,
@@ -489,7 +486,7 @@ async fn a_private_command_is_answered_to_its_caller_alone(pool: PgPool) {
 }
 
 /// Someone types an option of a slash command.
-fn types(name: &str) -> String {
+pub(super) fn types(name: &str) -> String {
     let mut event = captured(&runs(name, "fr"));
     event["d"]["type"] = 4.into();
     event["d"]["data"]["options"] =

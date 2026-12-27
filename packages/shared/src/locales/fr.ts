@@ -44,6 +44,7 @@ export const fr = {
     entry_date_out_of_range: 'Cette date tombe avant le début de ta lecture, après sa fin, ou dans le futur.',
     author_listed: 'Un livre mentionne encore cet auteur.',
     guild_joined: 'Le bot est encore dans cette guilde.',
+    discord_already_linked: 'Tu as déjà lié un compte Discord, ou celui-ci est déjà lié à quelqu’un.',
     bot_disconnected: 'Le bot Discord est déconnecté.',
     user_has_blog_posts: `Cette personne a écrit des billets de blog${NNBSP}: supprime-les d’abord.`,
     slug_frozen: 'L’adresse d’un billet de blog déjà publié ne change plus.',

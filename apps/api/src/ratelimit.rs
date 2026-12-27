@@ -6,12 +6,13 @@
 //! so a flood of new keys is limited together instead of growing the map.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
 use axum::http::{HeaderMap, Request};
+use time::OffsetDateTime;
 
 use crate::error::ApiError;
 
@@ -96,6 +97,54 @@ impl RateLimiter {
                 // Round up: a client that waits exactly this long must get a token.
                 retry_after_secs: wait.ceil().max(1.0) as u64,
             })
+        }
+    }
+}
+
+/// At most `most` in any `window` per key, which a bucket that refills cannot
+/// promise. Its times are the caller's. Keys are never more than the Users.
+#[derive(Debug)]
+pub(crate) struct WindowLimiter {
+    most: usize,
+    window: time::Duration,
+    spent: Mutex<HashMap<String, VecDeque<OffsetDateTime>>>,
+}
+
+impl WindowLimiter {
+    /// 10 Library commands in any minute per User.
+    pub(crate) fn library_commands_default() -> Self {
+        Self {
+            most: 10,
+            window: time::Duration::MINUTE,
+            spent: Mutex::default(),
+        }
+    }
+
+    /// Count one at `now`, or refuse, count nothing and say after how many
+    /// seconds one is let through.
+    pub(crate) fn check(&self, key: &str, now: OffsetDateTime) -> Result<(), u64> {
+        // Each change is one push or removal.
+        let mut spent = self.spent.lock().unwrap_or_else(PoisonError::into_inner);
+        let past = now - self.window;
+        spent.retain(|_, times| {
+            times.retain(|at| *at > past);
+            !times.is_empty()
+        });
+        let times = spent.entry(key.to_owned()).or_default();
+        match times.front() {
+            Some(&oldest) if times.len() >= self.most => {
+                let wait = (oldest - past).as_seconds_f64().ceil().max(1.0);
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "at least 1, and `as` saturates"
+                )]
+                Err(wait as u64)
+            }
+            _ => {
+                times.push_back(now);
+                Ok(())
+            }
         }
     }
 }

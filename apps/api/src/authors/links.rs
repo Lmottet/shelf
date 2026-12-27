@@ -27,6 +27,12 @@ pub(crate) struct AuthorRef {
     pub(super) name: String,
 }
 
+impl AuthorRef {
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 /// An Author as a User or an Admin gives them: one picked, or a new one typed.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]

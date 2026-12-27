@@ -31,7 +31,16 @@ fre = "fre"
 
 # The files with French copy, and the tests that read or type French.
 [type.french]
-extend-glob = ["fr.ts", "strings.ts", "DisplayNameStep.test.tsx", "LanguageSwitcher.test.tsx"]
+extend-glob = [
+    "fr.ts",
+    "strings.ts",
+    "DisplayNameStep.test.tsx",
+    "LanguageSwitcher.test.tsx",
+    # The Discord Library commands and their tests.
+    "library_commands.rs",
+    "reply.rs",
+    "commands.rs",
+]
 
 [type.french.extend-words]
 # "d’abord".
@@ -39,6 +48,7 @@ abord = "abord"
 adresse = "adresse"
 celles = "celles"
 commandes = "commandes"
+confirme = "confirme"
 connecte = "connecte"
 contient = "contient"
 cours = "cours"
@@ -47,6 +57,7 @@ futur = "futur"
 groupe = "groupe"
 pris = "pris"
 reste = "reste"
+seconde = "seconde"
 sur = "sur"
 toi = "toi"
 valide = "valide"

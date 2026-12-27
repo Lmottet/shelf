@@ -18,12 +18,16 @@ use twilight_model::{
     },
 };
 
-use super::{content, settings};
-use crate::{clock::Clock, config::Config};
+use super::{content, library_commands, settings};
+use crate::{clock::Clock, config::Config, ratelimit::WindowLimiter};
 
 pub struct Discord {
     http: Option<Client>,
     pub(super) settings: settings::Cache,
+    /// One per User over all the Library commands.
+    pub(super) library_limiter: WindowLimiter,
+    /// Who the Library commands suggest.
+    pub(super) members: library_commands::Members,
     pub(super) content: content::Cache,
     clock: Clock,
     /// Told by Discord when the bot first connects.
@@ -64,6 +68,8 @@ impl Discord {
         Self {
             http,
             settings: settings::Cache::default(),
+            library_limiter: WindowLimiter::library_commands_default(),
+            members: library_commands::Members::default(),
             content: content::Cache::default(),
             application_id: OnceLock::new(),
             registering: tokio::sync::Mutex::default(),
