@@ -8,7 +8,7 @@ use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::commands;
+use super::{commands, content, timed_posts};
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -50,7 +50,8 @@ macro_rules! guild_query {
             $head
                 + r#" id, discord_id AS "discord_id: DiscordId", name, commands_enabled,
                       reactions_enabled, birthdays_enabled, songs_enabled,
-                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at "#
+                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at,
+                      silenced_until, next_song_at "#
                 + $tail,
             $($arg),*
         )
@@ -81,6 +82,23 @@ pub(crate) struct Guild {
     /// When the bot was removed; null while it is in the Guild.
     #[serde(with = "time::serde::rfc3339::option")]
     left_at: Option<OffsetDateTime>,
+    /// Until when `/shh` silences the bot's Reactions and random Songs; null when
+    /// it does not.
+    #[serde(with = "time::serde::rfc3339::option")]
+    silenced_until: Option<OffsetDateTime>,
+    /// When the next random Song is due; null when they are off, and until a
+    /// time is picked.
+    #[serde(with = "time::serde::rfc3339::option")]
+    next_song_at: Option<OffsetDateTime>,
+}
+
+impl Guild {
+    /// As it is at `now`: a silence that has ended is none.
+    fn at(mut self, now: OffsetDateTime) -> Self {
+        self.silenced_until = self.silenced_until.filter(|&until| now < until);
+        self.next_song_at = self.next_song_at.filter(|_| self.songs_enabled);
+        self
+    }
 }
 
 /// List every Guild, those the bot has left at the bottom.
@@ -105,7 +123,10 @@ pub(crate) async fn list(
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(guilds))
+    let now = state.clock.now();
+    Ok(Json(
+        guilds.into_iter().map(|guild| guild.at(now)).collect(),
+    ))
 }
 
 /// A change to a Guild's settings. Absent fields stay.
@@ -193,7 +214,11 @@ pub(crate) async fn update(
                book_club_enabled = COALESCE($9, book_club_enabled),
                -- Reads the old switch: saving "on" again keeps the instant.
                book_club_enabled_at = CASE WHEN $9 AND NOT book_club_enabled THEN $8
-                                           ELSE book_club_enabled_at END
+                                           ELSE book_club_enabled_at END,
+               -- Turning Songs on picks a time, saying so again keeps it.
+               next_song_at = CASE WHEN $5 AND NOT songs_enabled THEN $10
+                                   WHEN NOT $5 THEN NULL
+                                   ELSE next_song_at END
            WHERE id = $1
            RETURNING"#,
         "",
@@ -206,6 +231,7 @@ pub(crate) async fn update(
         channel,
         state.clock.now(),
         book_club,
+        timed_posts::song_time(state.clock.now()),
     )
     .fetch_optional(&state.db)
     .await?
@@ -214,23 +240,59 @@ pub(crate) async fn update(
         .iter()
         .any(Option::is_some);
     let register = (switched && guild.left_at.is_none()).then_some(guild.discord_id);
-    apply(&state, register, book_club == Some(true)).await;
-    Ok(Json(guild))
+    apply(&state, register).await;
+    Ok(Json(guild.at(state.clock.now())))
+}
+
+/// Pick another time for a Guild's next random Song.
+///
+/// Admin only. 8 to 12 days from now, between 12:00 and 20:00 in Paris. A Guild
+/// with random Songs off is left without one.
+#[utoipa::path(
+    post,
+    operation_id = "reset_next_song",
+    path = "/discord/guilds/{id}/next-song",
+    tag = "discord",
+    params(("id" = Uuid, Path, description = "Guild id")),
+    responses(
+        (status = 200, description = "The Guild with its new time", body = Guild),
+        (status = 404, description = "No Guild with this id", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn reset_next_song(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<GuildId>,
+) -> Result<Json<Guild>, ApiError> {
+    let now = state.clock.now();
+    let guild = guild_query!(
+        "UPDATE guilds
+         SET next_song_at = CASE WHEN songs_enabled THEN $2::timestamptz END, updated_at = $3
+         WHERE id = $1
+         RETURNING",
+        "",
+        id.get(),
+        timed_posts::song_time(now),
+        now,
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    apply(&state, None).await;
+    Ok(Json(guild.at(state.clock.now())))
 }
 
 /// Bring the bot in line with a change that is saved already, the slash
-/// commands of `register` with its switches, and the timer if `wake`. In a task of its own, so that a
+/// commands of `register` with its switches, and the timer. In a task of its own, so that a
 /// request that is dropped cannot leave the bot on the old settings. A Discord
 /// that refuses is only logged, and a slow one is left to finish on its own.
-async fn apply(state: &AppState, register: Option<DiscordId>, wake: bool) {
+pub(super) async fn apply(state: &AppState, register: Option<DiscordId>) {
     let wait = state.config.provider_timeout;
     let state = state.clone();
     let applying = tokio::spawn(async move {
         state.discord.settings.changed().await;
-        // After the settings, so that what the timer runs reads the new ones.
-        if wake {
-            state.timer_wake.notify_one();
-        }
+        // A switch or a channel changes which timed posts are due.
+        state.timer_wake.notify_one();
         if let Some(guild) = register.and_then(DiscordId::id) {
             commands::register_guild(state, guild).await;
         }
@@ -274,7 +336,9 @@ pub(crate) async fn delete(
             None => ApiError::NotFound,
         });
     }
-    apply(&state, None, false).await;
+    // A Guild that comes back must not find the content it was listed in.
+    // Together, so that a request dropped during one does not skip the other.
+    tokio::join!(content::changed(&state), apply(&state, None));
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -300,6 +364,8 @@ pub(super) async fn joined(
     .await?;
     // A new Guild has settings at once. A rename changes none.
     state.discord.settings.changed().await;
+    // One that comes back may have a timed post due.
+    state.timer_wake.notify_one();
     Ok(())
 }
 

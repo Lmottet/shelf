@@ -736,3 +736,62 @@ async fn viewed_readings_need_a_login_and_an_item_of_that_library(pool: PgPool) 
         assert_eq!(status, 404, "{problem}");
     }
 }
+
+// ---- The current Reading on your own items -----------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn your_items_answer_their_current_reading(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let added = own_item(&u, &u.ann, &item).await;
+    assert_eq!(added["reading_status"], "not_started");
+    assert_eq!(added["current_reading"], json!(null));
+
+    let open = create_reading(&u, &u.ann, &item, json!({ "started_on": "2026-01-01" })).await;
+    // A finished Reading with newer dates does not replace the open one.
+    create_reading(
+        &u,
+        &u.ann,
+        &item,
+        json!({ "started_on": "2026-06-01", "finished_on": "2026-06-09" }),
+    )
+    .await;
+    assert_eq!(
+        own_item(&u, &u.ann, &item).await["current_reading"],
+        json!({ "id": open, "started_on": "2026-01-01", "finished_on": null, "outcome": null })
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn with_only_ended_readings_the_current_one_is_the_first_listed(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let finished = create_reading(&u, &u.ann, &item, json!({ "finished_on": "2026-02-01" })).await;
+    let current = own_item(&u, &u.ann, &item).await;
+    assert_eq!(current["reading_status"], "finished");
+    assert_eq!(
+        current["current_reading"],
+        json!({ "id": finished, "started_on": null, "finished_on": "2026-02-01",
+                "outcome": "finished" })
+    );
+
+    let abandoned = create_reading(
+        &u,
+        &u.ann,
+        &item,
+        json!({ "started_on": "2026-03-01", "finished_on": "2026-03-04", "outcome": "abandoned" }),
+    )
+    .await;
+    // Every answer of the item carries it, a write's too.
+    let url = format!("/me/library/items/{item}");
+    let rating = Some(json!({ "rating": 4 }));
+    let (status, patched) = api(&u.app, "PATCH", &url, Some(&u.ann), rating).await;
+    assert_eq!(status, 200, "{patched}");
+    let want = json!({ "id": abandoned, "started_on": "2026-03-01", "finished_on": "2026-03-04",
+                       "outcome": "abandoned" });
+    assert_eq!(patched["current_reading"], want);
+    assert_eq!(patched["reading_status"], "abandoned");
+    assert_eq!(patched["progress"], json!(null));
+    let (_, list) = api(&u.app, "GET", &path(&item), Some(&u.ann), None).await;
+    assert_eq!(list[0]["id"], want["id"]);
+}

@@ -29,6 +29,23 @@ pub struct GuildSettings {
     pub songs_enabled: bool,
     pub book_club_enabled: bool,
     pub post_channel_id: Option<Id<ChannelMarker>>,
+    /// Until when `/shh` silences Reactions and random Songs; it may be past.
+    pub silenced_until: Option<OffsetDateTime>,
+    /// When the next random Song is due; `None` until one is picked.
+    pub next_song_at: Option<OffsetDateTime>,
+}
+
+impl GuildSettings {
+    pub(super) fn any_fun_enabled(&self) -> bool {
+        self.commands_enabled
+            || self.reactions_enabled
+            || self.birthdays_enabled
+            || self.songs_enabled
+    }
+
+    pub(super) fn is_silenced(&self, now: OffsetDateTime) -> bool {
+        self.silenced_until.is_some_and(|until| now < until)
+    }
 }
 
 #[derive(Debug)]
@@ -37,6 +54,17 @@ struct Loaded {
     guilds: HashMap<u64, GuildSettings>,
     /// The Guilds the bot has left.
     left: HashSet<u64>,
+}
+
+impl Loaded {
+    /// The Guilds the bot is in with random Songs on, and when each is due.
+    fn song_times(&self) -> HashMap<u64, Option<OffsetDateTime>> {
+        self.guilds
+            .iter()
+            .filter(|(id, settings)| settings.songs_enabled && !self.left.contains(id))
+            .map(|(&id, settings)| (id, settings.next_song_at))
+            .collect()
+    }
 }
 
 /// Locked while loading, so that a load started before a change cannot store
@@ -63,7 +91,14 @@ async fn read<T>(state: &AppState, from: impl FnOnce(&Loaded) -> T) -> Result<T,
     let now = state.clock.now();
     let loaded = match &mut *cache {
         Some(loaded) if now - loaded.at < RELOAD_AFTER => loaded,
-        slot => slot.insert(load(state, now).await?),
+        slot => {
+            let fresh = load(state, now).await?;
+            // Another process, or a script, changed when a Song is due.
+            if (slot.as_ref()).is_some_and(|held| held.song_times() != fresh.song_times()) {
+                state.timer_wake.notify_one();
+            }
+            slot.insert(fresh)
+        }
     };
     Ok(from(loaded))
 }
@@ -83,6 +118,18 @@ pub(super) async fn post_channel(
     .await
 }
 
+/// The Guilds the bot is in with random Songs on, and when each is due.
+pub(super) async fn song_times(
+    state: &AppState,
+) -> Result<Vec<(Id<GuildMarker>, Option<OffsetDateTime>)>, sqlx::Error> {
+    read(state, |loaded| {
+        (loaded.song_times().into_iter())
+            .filter_map(|(guild, at)| Some((Id::new_checked(guild)?, at)))
+            .collect()
+    })
+    .await
+}
+
 /// The settings of a Guild; `None` when the bot has never been in it.
 pub async fn guild_settings(
     state: &AppState,
@@ -94,7 +141,8 @@ pub async fn guild_settings(
 async fn load(state: &AppState, now: OffsetDateTime) -> Result<Loaded, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT discord_id AS "discord_id: DiscordId", commands_enabled, reactions_enabled,
-                  birthdays_enabled, songs_enabled, book_club_enabled,
+                  birthdays_enabled, songs_enabled, book_club_enabled, silenced_until,
+                  next_song_at,
                   post_channel_id AS "post_channel_id: DiscordId", left_at IS NOT NULL AS "left!"
            FROM guilds"#
     )
@@ -119,6 +167,8 @@ async fn load(state: &AppState, now: OffsetDateTime) -> Result<Loaded, sqlx::Err
             songs_enabled: row.songs_enabled,
             book_club_enabled: row.book_club_enabled,
             post_channel_id: row.post_channel_id.and_then(DiscordId::id),
+            silenced_until: row.silenced_until,
+            next_song_at: row.next_song_at,
         };
         loaded.guilds.insert(guild.get(), settings);
     }

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 
-use crate::{meetings, push, state::AppState};
+use crate::{discord, meetings, push, state::AppState};
 
 /// The longest sleep: what recovers a lost wake or a failed send.
 const SAFETY_TICK: Duration = Duration::from_hours(1);
@@ -27,7 +27,10 @@ pub async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     push::read_receipts(state).await;
     [
         meetings::notifications::run_due(state).await,
+        // Before the timed posts: it may empty the settings cache, and they
+        // must be worked out from what is read after that.
         meetings::posts::run_due(state).await,
+        discord::timed_posts::run_due(state).await,
     ]
     .into_iter()
     .flatten()

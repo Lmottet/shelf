@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO random_replies (id, reply, all_guilds, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "908926c9fe7b3f14f2cb193949b6e6488f7fc7eefcd0be732e3211bb1162c244"
+}

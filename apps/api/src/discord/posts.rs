@@ -1,13 +1,19 @@
-//! What the bot posts on its own, in a Guild's channel for timed posts. It
-//! knows nothing of what is posted: the feature decides what and when, takes
-//! its claim, and only then calls [`to_post_channel`].
+//! Messages the bot posts on its own. It knows nothing of what is posted: the
+//! feature decides what and when. A timed post takes its claim and only then
+//! calls [`to_post_channel`]; a Reaction answers where it was, with [`to_channel`].
 
 use serde_json::json;
-use twilight_http::error::ErrorType;
-use twilight_model::id::{Id, marker::GuildMarker};
+use twilight_http::{error::ErrorType, request::channel::reaction::RequestReactionType};
+use twilight_model::id::{
+    Id,
+    marker::{ChannelMarker, GuildMarker, MessageMarker},
+};
 
 use super::settings;
 use crate::state::AppState;
+
+/// What one Discord message holds, in characters.
+pub(crate) const MESSAGE_CHARS: usize = 2000;
 
 /// Why nothing was posted. Never carries the text, nor what Discord answered,
 /// which may quote it.
@@ -35,10 +41,21 @@ pub(crate) async fn to_post_channel(
     text: &str,
     nonce: u64,
 ) -> Result<(), NotPosted> {
-    let http = state.discord.http().ok_or(NotPosted::NoBot)?;
     let channel = settings::post_channel(state, guild)
         .await?
         .ok_or(NotPosted::NoChannel)?;
+    to_channel(state, channel, text, nonce).await
+}
+
+/// Post `text` once in this channel, notifying nobody: the one place a message
+/// is written.
+pub(super) async fn to_channel(
+    state: &AppState,
+    channel: Id<ChannelMarker>,
+    text: &str,
+    nonce: u64,
+) -> Result<(), NotPosted> {
+    let http = state.discord.http().ok_or(NotPosted::NoBot)?;
     // Written whole: twilight cannot ask for the nonce to be enforced, and
     // adds no default to a body it is given.
     let body = json!({
@@ -49,7 +66,27 @@ pub(crate) async fn to_post_channel(
     })
     .to_string();
     let sending = http.create_message(channel).payload_json(body.as_bytes());
-    match tokio::time::timeout(state.config.provider_timeout, sending).await {
+    taken(state, sending).await
+}
+
+/// Add this emoji to a message, as the bot. Adding it again changes nothing.
+pub(super) async fn react(
+    state: &AppState,
+    channel: Id<ChannelMarker>,
+    message: Id<MessageMarker>,
+    emoji: &str,
+) -> Result<(), NotPosted> {
+    let http = state.discord.http().ok_or(NotPosted::NoBot)?;
+    let emoji = RequestReactionType::Unicode { name: emoji };
+    taken(state, http.create_reaction(channel, message, &emoji)).await
+}
+
+/// Whether Discord takes this request in time.
+async fn taken<T>(
+    state: &AppState,
+    request: impl IntoFuture<Output = Result<T, twilight_http::Error>>,
+) -> Result<(), NotPosted> {
+    match tokio::time::timeout(state.config.provider_timeout, request).await {
         Ok(Ok(_)) => Ok(()),
         Ok(Err(error)) => Err(match error.kind() {
             ErrorType::Response { status, .. } => NotPosted::Refused(status.get()),

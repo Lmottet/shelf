@@ -62,7 +62,7 @@ _Avoid_: Wanted list, to-buy
 Said of a Library Item the User has or had in hand without owning it, from another person or a public library. It stays in the Library after it goes back.
 
 **Loan**:
-A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User or just a name. It ends when the book is returned; a Library Item keeps its past Loans and is in at most one open one, whether its owner recorded it or another User lent it and the item is linked as borrowed. Visible with the Library, the other person's name included.
+A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User or just a name. Between two Users, only the borrower records it, and it shows on the lender's side at once. It ends when the book is returned; a Library Item keeps its past Loans and is in at most one open one, whether its owner recorded it or another User lent it and the item is linked as borrowed. Visible with the Library, the other person's name included.
 _Avoid_: Lending, borrowing (as nouns)
 
 **Format**:
@@ -152,6 +152,10 @@ _Avoid_: Server, Discord server
 **Reaction**:
 Anything the bot does on its own after a message, as opposed to answering a slash command.
 _Avoid_: Auto-reply, auto-response
+
+**Silence**:
+Eight hours, started with `/shh` by anyone in a Guild, during which the bot makes no Reaction and posts no random Song there. Birthdays are still posted and slash commands still answer. An Admin can end it early.
+_Avoid_: Mute, snooze, pause
 
 **Song**:
 A named text that the bot can post on request or at a random time.

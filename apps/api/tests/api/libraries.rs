@@ -102,10 +102,10 @@ async fn viewing_a_library_requires_login(pool: PgPool) {
 
 // ---- Migration backfill ------------------------------------------------------
 
-/// Users who joined before Libraries existed get a private one when the
+/// Users who joined before Libraries existed get one when the
 /// migration runs: seeded on the schema the previous release left behind.
 #[sqlx::test(migrations = false)]
-async fn the_migration_backfills_a_private_library_for_existing_users(pool: PgPool) {
+async fn the_migration_backfills_a_library_for_existing_users(pool: PgPool) {
     migrations::before(&pool, "libraries").await;
     for (email, sub) in [("a@example.com", "sub-a"), ("b@example.com", "sub-b")] {
         sqlx::query(
@@ -120,15 +120,13 @@ async fn the_migration_backfills_a_private_library_for_existing_users(pool: PgPo
         .unwrap();
     }
     migrations::rest(&pool).await;
-    let rows: Vec<(uuid::Uuid, String)> = sqlx::query_as(
-        "SELECT l.id, l.visibility FROM users u JOIN libraries l ON l.user_id = u.id",
-    )
-    .fetch_all(&pool)
-    .await
-    .unwrap();
+    let rows: Vec<uuid::Uuid> =
+        sqlx::query_scalar("SELECT l.id FROM users u JOIN libraries l ON l.user_id = u.id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
     assert_eq!(rows.len(), 2, "every existing User got a Library");
-    for (id, visibility) in rows {
-        assert_eq!(visibility, "private");
+    for id in rows {
         assert_eq!(id.get_version_num(), 7, "{id} is not a UUID v7");
     }
 }

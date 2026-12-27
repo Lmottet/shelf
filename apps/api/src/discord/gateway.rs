@@ -17,6 +17,13 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
 /// How long what was taken is given to be stored and answered, when stopping.
 const FINISH_TIMEOUT: Duration = Duration::from_secs(3);
 
+/// What Discord is asked to tell. Message content is privileged: without its
+/// toggle in the developer portal, Discord refuses the whole connection
+/// (`infra/SETUP.md`).
+const INTENTS: Intents = Intents::GUILDS
+    .union(Intents::GUILD_MESSAGES)
+    .union(Intents::MESSAGE_CONTENT);
+
 /// The running bot.
 #[derive(Debug)]
 pub struct Bot {
@@ -53,7 +60,7 @@ pub fn start(state: AppState) -> Option<Bot> {
 
 async fn run(state: AppState, token: String, mut stopped: oneshot::Receiver<()>) {
     // Panics if TLS cannot be set up, so it is built inside the task.
-    let mut shard = Shard::new(ShardId::ONE, token, Intents::GUILDS);
+    let mut shard = Shard::new(ShardId::ONE, token, INTENTS);
     // Never waited on inside the loop: heartbeats and the stop signal are only
     // seen while the shard is polled.
     let mut intake = Intake::new(state.clone());

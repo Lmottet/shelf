@@ -24,10 +24,22 @@ export interface Guild {
   left_at?: string | null;
   name: string;
   /**
+     * When the next random Song is due; null when they are off, and until a
+     * time is picked.
+     * @nullable
+     */
+  next_song_at?: string | null;
+  /**
      * Discord's id of the channel for timed posts, if one is chosen.
      * @nullable
      */
   post_channel_id?: string | null;
   reactions_enabled: boolean;
+  /**
+     * Until when `/shh` silences the bot's Reactions and random Songs; null when
+     * it does not.
+     * @nullable
+     */
+  silenced_until?: string | null;
   songs_enabled: boolean;
 }

@@ -572,12 +572,9 @@ async fn an_admin_correction_lists_at_most_50_authors(pool: PgPool) {
 
 // ---- Editing and deleting your manual Edition ----------------------------------
 
-/// Title, ISBN, the ISBN set aside, creator.
-type Migrated = (String, Option<String>, Option<String>, Option<uuid::Uuid>);
-
-/// Manual Editions written before they were like any other take their ISBN and
-/// lose their creator. Of two with one ISBN the older takes it, and none takes
-/// one a provider's Edition holds.
+/// Manual Editions written before they were like any other take their ISBN. Of
+/// two with one ISBN the older takes it, and none takes one a provider's Edition
+/// holds.
 #[sqlx::test(migrations = false)]
 async fn the_migration_shares_manual_editions(pool: PgPool) {
     migrations::before(&pool, "manual_editions_shared").await;
@@ -616,28 +613,81 @@ async fn the_migration_shares_manual_editions(pool: PgPool) {
 
     migrations::rest(&pool).await;
 
-    let rows: Vec<Migrated> = sqlx::query_as(
-        "SELECT title, isbn13, manual_isbn13, created_by FROM editions ORDER BY title",
+    assert_eq!(
+        isbns_by_title(&pool).await,
+        [
+            row("Beside it", None),
+            row("Newer", None),
+            row("No ISBN", None),
+            row("Older", Some("9780140328721")),
+            row("Provider's", Some("9780306406157")),
+        ]
+    );
+}
+
+fn row(title: &str, isbn: Option<&str>) -> (String, Option<String>) {
+    (title.to_string(), isbn.map(String::from))
+}
+
+async fn isbns_by_title(pool: &PgPool) -> Vec<(String, Option<String>)> {
+    sqlx::query_as("SELECT title, isbn13 FROM editions ORDER BY title")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+/// What the release before that wrote while the one sharing manual Editions was
+/// deploying is taken over the same way, and no longer goes with its creator.
+#[sqlx::test(migrations = false)]
+async fn the_catch_up_migration_takes_over_late_manual_editions(pool: PgPool) {
+    migrations::before(&pool, "manual_editions_catch_up").await;
+    let ann = uuid::Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO users (id, email, google_sub, role, created_at)
+         VALUES ($1, 'ann@example.com', 'sub-ann', 'member', now())",
     )
-    .fetch_all(&pool)
+    .bind(ann)
+    .execute(&pool)
     .await
     .unwrap();
-    let row = |title: &str, isbn: Option<&str>, aside: Option<&str>| {
-        (
-            title.to_string(),
-            isbn.map(String::from),
-            aside.map(String::from),
-            None,
+    // Title, the shared ISBN, the ISBN as the old release wrote it, age in days.
+    for (title, shared, manual, days) in [
+        ("Shared since", Some("9780306406157"), None, 3),
+        ("Late, same ISBN", None, Some("9780306406157"), 1),
+        ("Late, older", None, Some("9780140328721"), 2),
+        ("Late, newer", None, Some("9780140328721"), 1),
+    ] {
+        sqlx::query(
+            "INSERT INTO editions
+                 (id, title, format, isbn13, manual_isbn13, source, created_by, created_at)
+             VALUES (gen_random_uuid(), $1, 'physical', $2, $3, 'manual', $4,
+                     now() - make_interval(days => $5))",
         )
-    };
+        .bind(title)
+        .bind(shared)
+        .bind(manual)
+        // The new release writes no creator, and only it writes the shared ISBN.
+        .bind(manual.map(|_| ann))
+        .bind(days)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    migrations::rest(&pool).await;
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(ann)
+        .execute(&pool)
+        .await
+        .unwrap();
+
     assert_eq!(
-        rows,
+        isbns_by_title(&pool).await,
         [
-            row("Beside it", None, Some("9780306406157")),
-            row("Newer", None, Some("9780140328721")),
-            row("No ISBN", None, None),
-            row("Older", Some("9780140328721"), None),
-            row("Provider's", Some("9780306406157"), None),
+            row("Late, newer", None),
+            row("Late, older", Some("9780140328721")),
+            row("Late, same ISBN", None),
+            row("Shared since", Some("9780306406157")),
         ]
     );
 }

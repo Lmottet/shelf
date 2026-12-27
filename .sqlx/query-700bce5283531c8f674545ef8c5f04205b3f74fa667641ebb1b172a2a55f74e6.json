@@ -1,0 +1,153 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at,\n                      silenced_until, next_song_at FROM guilds ORDER BY left_at IS NOT NULL, lower(name), id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "discord_id: DiscordId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "discord_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "commands_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "commands_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "reactions_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "reactions_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "birthdays_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "birthdays_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "songs_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "songs_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "book_club_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "book_club_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "post_channel_id",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "left_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "left_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "silenced_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "silenced_until"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "next_song_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "next_song_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "700bce5283531c8f674545ef8c5f04205b3f74fa667641ebb1b172a2a55f74e6"
+}

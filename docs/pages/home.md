@@ -69,13 +69,7 @@ Nothing.
 ## Endpoints
 
 - `GET /me/library/items`.
-- `GET /me/library/items/{id}/readings`, for each book being read: its current Reading.
 - `POST /me/library/items/{id}/readings/{reading_id}/progress`,
   `PATCH /me/library/items/{id}/readings/{reading_id}`, `PATCH /me/library/items/{id}` (rating).
 - `GET /meetings`, `GET /meetings/{id}` (names), `PUT /meetings/{id}/answer`.
 - `GET /me/library/stats?year=` (the goal), `GET /me/library/badges` (the Streak and Badges).
-
-## API gaps
-
-[The current Reading on your own Library Items](https://github.com/Lmottet/shelf/issues/382). Until
-it ships, a book finished elsewhere gets no finished line on Home.
