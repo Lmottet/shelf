@@ -55,6 +55,18 @@ export const fr = {
     bodyTooLong: 'Le texte fait 2 000 caractères au maximum.',
     deleteTitle: `Supprimer {{name}}${NNBSP}?`,
   },
+  commandReplies: {
+    title: 'Réponses aux commandes',
+    empty: 'Aucune réponse pour le moment.',
+    create: 'Nouvelle réponse',
+    edit: 'Modifier la réponse',
+    command: 'Commande',
+    reply: 'Texte',
+    commandRequired: 'Choisis une commande.',
+    replyRequired: 'Entre un texte.',
+    replyTooLong: 'Le texte fait 2 000 caractères au maximum.',
+    deleteTitle: `Supprimer cette réponse à /{{command}}${NNBSP}?`,
+  },
 } as const;
 
 export const en = {
@@ -110,5 +122,17 @@ export const en = {
     bodyRequired: 'Enter a text.',
     bodyTooLong: 'The text must be 2,000 characters or fewer.',
     deleteTitle: 'Delete {{name}}?',
+  },
+  commandReplies: {
+    title: 'Command replies',
+    empty: 'No replies yet.',
+    create: 'New reply',
+    edit: 'Edit reply',
+    command: 'Command',
+    reply: 'Text',
+    commandRequired: 'Choose a command.',
+    replyRequired: 'Enter a text.',
+    replyTooLong: 'The text must be 2,000 characters or fewer.',
+    deleteTitle: 'Delete this /{{command}} reply?',
   },
 } as const satisfies TranslationsOf<typeof fr>;

@@ -8,12 +8,15 @@ export function DiscordLayout() {
   return (
     <div className='flex flex-col gap-4'>
       <h1 className='text-2xl font-semibold'>{t('title')}</h1>
-      <nav aria-label={t('nav')} className='flex gap-4 border-b pb-2'>
+      <nav aria-label={t('nav')} className='flex flex-wrap gap-4 border-b pb-2'>
         <Link to='/admin/discord' activeOptions={{ exact: true }} className='text-muted-foreground [&.active]:text-foreground font-medium'>
           {t('guilds')}
         </Link>
         <Link to='/admin/discord/songs' className='text-muted-foreground [&.active]:text-foreground font-medium'>
           {t('songs.title')}
+        </Link>
+        <Link to='/admin/discord/command-replies' className='text-muted-foreground [&.active]:text-foreground font-medium'>
+          {t('commandReplies.title')}
         </Link>
       </nav>
       <Outlet />

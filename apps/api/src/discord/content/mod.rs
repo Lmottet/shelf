@@ -5,6 +5,8 @@
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 mod cache;
+pub(crate) mod command_replies;
+pub(super) mod reply_commands;
 pub(crate) mod scope;
 pub(super) mod song_commands;
 pub(crate) mod songs;

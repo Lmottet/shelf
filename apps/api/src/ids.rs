@@ -76,4 +76,6 @@ id! {
     pub(crate) GuildId,
     /// A Song the bot can sing.
     pub(crate) SongId,
+    /// A reply of a bot command.
+    pub(crate) CommandReplyId,
 }

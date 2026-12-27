@@ -30,6 +30,8 @@ interface EntryEditorProps<Values extends FieldValues, Entry extends { id: strin
   children: ReactNode;
   /** The list this kind of entry belongs to: its cache and its page. */
   listKey: QueryKey;
+  /** Applies a change to the entries in what the cache holds, when that is more than the entries. */
+  changeHeld?: (held: unknown, change: (entries: Entry[]) => Entry[]) => unknown;
   listTo: NonNullable<LinkProps['to']>;
   save: (values: Values) => Promise<Entry>;
   /**
@@ -55,6 +57,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   form,
   children,
   listKey,
+  changeHeld = (held, change) => change(held as Entry[]),
   listTo,
   save,
   refused,
@@ -76,7 +79,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
     leavingRef.current = true;
     await queryClient.cancelQueries({ queryKey: listKey });
     await navigate({ to: listTo });
-    queryClient.setQueryData<Entry[]>(listKey, (entries) => entries && change(entries));
+    queryClient.setQueryData(listKey, (held: unknown) => (held === undefined ? undefined : changeHeld(held, change)));
     // The API orders the list.
     void queryClient.invalidateQueries({ queryKey: listKey });
   };

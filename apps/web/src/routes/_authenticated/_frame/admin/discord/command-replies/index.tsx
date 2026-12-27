@@ -1,0 +1,15 @@
+import { createFileRoute } from '@tanstack/react-router';
+
+import { z } from 'zod';
+
+import { CommandReplies } from '@/features/discord/command-replies/CommandReplies';
+
+const repliesSearch = z.object({
+  /** What the list is filtered by. The router reads `?q=1` as a number. */
+  q: z.coerce.string().optional().catch(undefined),
+});
+
+export const Route = createFileRoute('/_authenticated/_frame/admin/discord/command-replies/')({
+  validateSearch: repliesSearch,
+  component: CommandReplies,
+});

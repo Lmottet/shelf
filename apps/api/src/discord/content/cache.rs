@@ -9,7 +9,7 @@ use std::sync::Arc;
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Mutex;
 
-use super::songs;
+use super::{command_replies, songs};
 use crate::state::AppState;
 
 const RELOAD_AFTER: Duration = Duration::minutes(5);
@@ -17,6 +17,7 @@ const RELOAD_AFTER: Duration = Duration::minutes(5);
 #[derive(Debug, Default)]
 pub(crate) struct Content {
     pub songs: Vec<songs::Cached>,
+    pub command_replies: Vec<command_replies::Cached>,
 }
 
 #[derive(Debug, Default)]
@@ -86,5 +87,6 @@ pub(crate) async fn changed(state: &AppState) {
 async fn load(state: &AppState) -> Result<Content, sqlx::Error> {
     Ok(Content {
         songs: songs::cached(&state.db).await?,
+        command_replies: command_replies::cached(&state.db).await?,
     })
 }

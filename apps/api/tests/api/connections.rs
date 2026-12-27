@@ -194,4 +194,12 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     let songs = format!("{songs}/{song_id}");
     call("PUT", songs.clone(), &u.admin, song, 200).await;
     call("DELETE", songs, &u.admin, Value::Null, 204).await;
+
+    let reply = json!({ "command": "cry", "reply": "La", "all_guilds": true, "guild_ids": [] });
+    let replies = "/discord/command-replies".to_string();
+    let reply_id = id(&call("POST", replies.clone(), &u.admin, reply.clone(), 201).await);
+    call("GET", replies.clone(), &u.admin, Value::Null, 200).await;
+    let replies = format!("{replies}/{reply_id}");
+    call("PUT", replies.clone(), &u.admin, reply, 200).await;
+    call("DELETE", replies, &u.admin, Value::Null, 204).await;
 }

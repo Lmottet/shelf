@@ -66,21 +66,25 @@ export const discordContentKeys = {
 
 /**
  * The list of one kind of content: its key and its query options. `fetchList` is the app's
- * configured call, as for {@link meQueryOptions}.
+ * configured call, as for {@link meQueryOptions}. `List` is what the API answers, when it is more
+ * than the entries.
  */
-function contentList<Entry>(kind: string) {
-  type Key = DataTag<readonly ['discord-content', string], Entry[], ApiError>;
+function contentList<Entry, List = Entry[]>(kind: string) {
+  type Key = DataTag<readonly ['discord-content', string], List, ApiError>;
   const key = () => [...discordContentKeys.all, kind] as const as Key;
   return {
     key,
-    options(fetchList: (signal: AbortSignal) => Promise<Entry[]>) {
+    options(fetchList: (signal: AbortSignal) => Promise<List>) {
       return {
         queryKey: key(),
         queryFn: ({ signal }: QueryFunctionContext<Key>) => fetchList(signal),
-      } satisfies QueryObserverOptions<Entry[], ApiError, Entry[], Entry[], Key>;
+      } satisfies QueryObserverOptions<List, ApiError, List, List, Key>;
     },
   };
 }
 
 /** Every Song (`GET /discord/songs`). */
 export const songList = contentList<Song>('songs');
+
+/** Every Command reply and the commands that can have them (`GET /discord/command-replies`). */
+export const commandReplyList = contentList<CommandReply, CommandReplyList>('command-replies');
