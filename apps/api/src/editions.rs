@@ -116,7 +116,7 @@ macro_rules! edition_query {
             r#"SELECT id, title, cover_url, publication_year, language,
                       format AS "format: Format",
                       page_count, chapter_count, duration_minutes,
-                      COALESCE(isbn13, manual_isbn13) AS isbn13,
+                      isbn13,
                       source AS "source: Source",
                       source = 'manual' AS "is_manual!",
                       admin_locked, fetched_at
@@ -255,19 +255,14 @@ async fn by_found_id(
 const ISBN_KEY: &str = "editions_isbn13_key";
 const ISBN_TAKEN: &str = "another Edition already has this ISBN";
 
-/// The Edition of an ISBN-13. `manual_isbn13` holds what the previous release
-/// wrote, and what lost a collision (#350).
+/// The Edition of an ISBN-13.
 pub(crate) async fn by_isbn(
     db: &mut sqlx::PgConnection,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
-    let id = sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE isbn13 = $1 OR manual_isbn13 = $1
-         ORDER BY isbn13 IS NULL, created_at, id LIMIT 1",
-        isbn as &Isbn13
-    )
-    .fetch_optional(&mut *db)
-    .await?;
+    let id = sqlx::query_scalar!("SELECT id FROM editions WHERE isbn13 = $1", isbn as &Isbn13)
+        .fetch_optional(&mut *db)
+        .await?;
     by_found_id(db, id).await
 }
 
@@ -689,8 +684,7 @@ pub(crate) async fn correct(
                page_count = CASE WHEN $11 THEN $12 ELSE page_count END,
                chapter_count = CASE WHEN $13 THEN $14 ELSE chapter_count END,
                duration_minutes = CASE WHEN $15 THEN $16 ELSE duration_minutes END,
-               isbn13 = CASE WHEN $17 THEN $18 ELSE isbn13 END,
-               manual_isbn13 = CASE WHEN $17 THEN NULL ELSE manual_isbn13 END
+               isbn13 = CASE WHEN $17 THEN $18 ELSE isbn13 END
            WHERE id = $1"#,
         id.get(),
         new_title as Option<Title>,
