@@ -3,13 +3,16 @@
 //! depends on this module.
 
 pub(crate) mod badges;
+pub(crate) mod finished;
 pub(crate) mod goals;
 pub(crate) mod library;
 mod loans_given;
 mod pages;
 mod streak;
 
+use serde::Deserialize;
 use sqlx::PgPool;
+use time::{Date, Month};
 
 use crate::{
     error::ApiError,
@@ -24,6 +27,44 @@ fn check_year(year: i64) -> Result<i32, ApiError> {
         .ok()
         .filter(|year| (1..=9999).contains(year))
         .ok_or_else(|| ApiError::Validation("year must be between 1 and 9999".into()))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct StatsQuery {
+    year: Option<i64>,
+}
+
+/// The dates stats are asked for: one calendar year, or all of them.
+#[derive(Clone, Copy)]
+struct Period {
+    year: Option<i32>,
+    from: Option<Date>,
+    to: Option<Date>,
+}
+
+impl Period {
+    fn holds(&self, day: Date) -> bool {
+        self.from.is_none_or(|from| from <= day) && self.to.is_none_or(|to| day <= to)
+    }
+
+    fn of(asked: Option<i64>) -> Result<Self, ApiError> {
+        let Some(asked) = asked else {
+            return Ok(Self {
+                year: None,
+                from: None,
+                to: None,
+            });
+        };
+        let year = check_year(asked)?;
+        let day = |month, day| {
+            Date::from_calendar_date(year, month, day).map_err(|e| ApiError::Internal(e.into()))
+        };
+        Ok(Self {
+            year: Some(year),
+            from: Some(day(Month::January, 1)?),
+            to: Some(day(Month::December, 31)?),
+        })
+    }
 }
 
 /// Whose history is asked for.

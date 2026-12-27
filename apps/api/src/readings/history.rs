@@ -21,8 +21,14 @@ use crate::{
 pub(crate) struct Ended {
     pub(crate) on: Date,
     pub(crate) outcome: Outcome,
+    /// The Reading's id.
+    pub(crate) reading: Uuid,
     /// The Library Item read.
     pub(crate) item: Uuid,
+    /// The item's, as it is now.
+    pub(crate) rating: Option<i16>,
+    /// The item's Edition.
+    pub(crate) edition: Uuid,
     /// The Edition's, as it is now, and so is `page_count`.
     pub(crate) format: Format,
     pub(crate) page_count: Option<i32>,
@@ -35,7 +41,10 @@ pub(crate) async fn ended(db: &PgPool, owner: UserId) -> Result<Vec<Ended>, sqlx
         Ended,
         r#"SELECT r.finished_on AS "on!: Date",
                   r.outcome AS "outcome!: Outcome",
+                  r.id AS reading,
                   i.id AS item,
+                  i.rating,
+                  e.id AS edition,
                   e.format AS "format: Format",
                   e.page_count
            FROM library_items i
