@@ -94,11 +94,12 @@ describe('/link-discord', () => {
   });
 
   it('offers Confirm again after unlinking on the profile and coming back', async () => {
-    const linkUrl = apiUrl(getGetOwnDiscordLinkUrl());
+    const readUrl = apiUrl(getGetOwnDiscordLinkUrl());
+    const unlinkUrl = apiUrl(getDeleteOwnDiscordLinkUrl());
     server.use(
       signedIn(),
-      http.get(linkUrl, () => HttpResponse.json({ discord_name: 'Old' })),
-      http.delete(apiUrl(getDeleteOwnDiscordLinkUrl()), () => new HttpResponse(null, { status: 204 })),
+      http.get(readUrl, () => HttpResponse.json({ discord_name: 'Old' })),
+      http.delete(unlinkUrl, () => new HttpResponse(null, { status: 204 })),
     );
     previews({ user_linked: true });
     const { router, user } = renderApp('/link-discord#secret-token', en);
