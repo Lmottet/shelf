@@ -53,7 +53,7 @@ pub(crate) struct ListedTag {
 }
 
 /// A query whose rows are `$target`, with the Tag columns of `tags t` between
-/// `$before` and `$after`: the one place that maps the table to [`Tag`].
+/// `$before` and `$after`: the one place that maps the `tags` columns.
 macro_rules! tag_query {
     ($target:ident, $before:tt, $after:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query_as!(
