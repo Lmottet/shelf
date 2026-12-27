@@ -5,6 +5,9 @@
 //! The unit follows the Edition's Format when the entry is written and stays
 //! with it, so a later Format correction rewrites no history: bounds and
 //! percentage follow the entry's unit, each against its own Length.
+//!
+//! Every User reads the entries of every Library (ADR 0014) through
+//! [`list_library_item_entries`].
 
 use std::collections::HashMap;
 
@@ -22,7 +25,7 @@ use crate::{
     editions::{ChapterCount, DurationMinutes, Format, Length, PageCount},
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Patch, Path},
-    ids::{LibraryItemId, ProgressEntryId, ReadingId, UserId},
+    ids::{LibraryId, LibraryItemId, ProgressEntryId, ReadingId, UserId},
     state::AppState,
 };
 
@@ -323,8 +326,8 @@ pub(crate) async fn add(
 /// List the Progress entries of one of your Readings.
 ///
 /// Newest day first, then the last created: the first is the Reading's current
-/// position. Only you see them. Another User's item, or a Reading that is not
-/// on that item, is a 404.
+/// position. Another User's item, or a Reading that is not on that item, is a
+/// 404.
 #[utoipa::path(
     get,
     operation_id = "list_progress_entries",
@@ -363,6 +366,60 @@ pub(crate) async fn list(
     Ok(Json(
         rows.into_iter().map(|r| r.answer(target.length)).collect(),
     ))
+}
+
+/// List the Progress entries of a Reading in any Library.
+///
+/// Newest day first, then the last created: the first is the Reading's current
+/// position.
+#[utoipa::path(
+    get,
+    operation_id = "list_library_item_progress_entries",
+    path = "/libraries/{id}/items/{item_id}/readings/{reading_id}/progress",
+    tag = "progress",
+    params(
+        ("id" = Uuid, Path, description = "Library id"),
+        ("item_id" = Uuid, Path, description = "Library Item id"),
+        ("reading_id" = Uuid, Path, description = "Reading id"),
+    ),
+    responses(
+        (status = 200, description = "The Reading's entries", body = Vec<ProgressEntry>),
+        (status = 404, description = "No such Reading on that item in that Library", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn list_library_item_entries(
+    _: AuthUser,
+    State(state): State<AppState>,
+    Path((library, item, reading)): Path<(LibraryId, LibraryItemId, ReadingId)>,
+) -> Result<Json<Vec<ProgressEntry>>, ApiError> {
+    let length = sqlx::query!(
+        "SELECT e.page_count, e.chapter_count, e.duration_minutes
+         FROM readings r
+         JOIN library_items i ON i.id = r.library_item_id
+         JOIN editions e ON e.id = i.edition_id
+         WHERE r.id = $1 AND i.id = $2 AND i.library_id = $3",
+        reading.get(),
+        item.get(),
+        library.get(),
+    )
+    .map(|row| Length {
+        page_count: row.page_count,
+        chapter_count: row.chapter_count,
+        duration_minutes: row.duration_minutes,
+    })
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    let rows = entry_query!(
+        "SELECT",
+        "FROM progress_entries p
+         WHERE p.reading_id = $1
+         ORDER BY p.logged_on DESC, p.created_at DESC, p.id DESC",
+        reading.get()
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(rows.into_iter().map(|r| r.answer(length)).collect()))
 }
 
 #[derive(Deserialize, ToSchema)]

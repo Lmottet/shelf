@@ -8,7 +8,7 @@ import type { QuoteLocation } from './quoteLocation';
 
 export interface NewQuote {
   /**
-     * Private text up to 20000 characters.
+     * Up to 20000 characters.
      * @nullable
      */
   comment?: string | null;
