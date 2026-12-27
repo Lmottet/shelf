@@ -9,7 +9,7 @@ Find your way in your own books, owned and borrowed, and start or finish one.
 ## How people reach it
 
 The navigation, and the link on Home when no book is being read. The other tabs of My library are
-[Wishlist](wishlist.md), Loans and Quotes.
+[Wishlist](wishlist.md), [Loans](loans.md) and [Quotes](quotes.md).
 
 ## Data, ranked
 
