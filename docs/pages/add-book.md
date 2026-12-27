@@ -38,20 +38,22 @@ Adding the book never happens by itself: looking up only shows it.
   this book" leads to adding by hand.
 - **A book you already have** says so before you press anything:
   - owned: "You already have it", with a link to the book;
-  - Wishlist: "Got it", as on the Wishlist;
+  - Wishlist: "Got it", as on the Wishlist, and a link to the book, where borrowing it starts;
   - borrowed: "You borrowed it", with "I own it now" and a link to the book.
-- **Borrowed, from whom?** After the press, and optional: the name of who lent it. With
+- **Borrowed, from whom?** After the press, and optional: the name of who lent it, and the date,
+  today unless you change or clear it. With
   [borrower-started Loans](https://github.com/Lmottet/shelf/issues/388), it also offers the members
   who own the book and have not lent it out, and picking one shows the Loan on their side.
 - **A member already recorded that they lent it to you:** the borrowed press links to that Loan and
   asks nothing.
-- **Added list:** each entry links to its book, where a mistake is corrected. The list is gone once
-  you leave the page.
+- **Added list:** each entry links to its book, where a mistake is corrected. A trip to adding by
+  hand keeps the list; leaving for anywhere else clears it.
 
 ## Adding by hand
 
 One form, saved by the same three choices as above: one press creates the book, adds it and returns
-to the ISBN field of `/library/add`.
+to the ISBN field of `/library/add`, where the book joins the added list, with "from whom" offered
+if it was borrowed.
 
 1. Title (required).
 2. Authors, suggested as you type so that the same one isn't created twice. A new name can be added.
@@ -90,7 +92,7 @@ was opened with, and nothing else typed.
   own it now": a book on your Wishlist also answers 409 to an add, so the page checks first.
 - `GET /me/loans/borrowed`, then `POST /me/loans/{id}/borrowed-item` when a member already recorded
   the Loan.
-- `POST /me/library/items/{id}/loans` for "from whom", dated today.
+- `POST /me/library/items/{id}/loans` for "from whom", with `started_on` unless the date was cleared.
 - `GET /editions/{id}/holders` for the members who own it, once they can be picked.
 - `GET /authors` for suggestions, `POST /editions` to create the book.
 
