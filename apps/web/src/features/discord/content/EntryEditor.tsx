@@ -124,7 +124,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>{removal.title}</AlertDialogTitle>
+                    <AlertDialogTitle className='wrap-break-word'>{removal.title}</AlertDialogTitle>
                     <AlertDialogDescription>{t('content.deleteWarning')}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

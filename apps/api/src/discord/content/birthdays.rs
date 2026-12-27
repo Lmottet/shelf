@@ -13,6 +13,7 @@ use super::{
     changed,
     scope::{Scope, replace_links},
 };
+use crate::discord::posts::MESSAGE_CHARS;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -23,8 +24,6 @@ use crate::{
 };
 
 const MAX_NAME_CHARS: usize = 50;
-/// A Discord message holds no more.
-const MAX_BODY_CHARS: usize = 2000;
 
 /// A Birthday as the bot holds it.
 #[derive(PartialEq, Eq)]
@@ -147,8 +146,8 @@ impl BirthdayInput {
                     "name must be 1 to {MAX_NAME_CHARS} characters on one line"
                 ))
             })?;
-        let body = text::typed(&self.body, MAX_BODY_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("body must be 1 to {MAX_BODY_CHARS} characters"))
+        let body = text::typed(&self.body, MESSAGE_CHARS).ok_or_else(|| {
+            ApiError::Validation(format!("body must be 1 to {MESSAGE_CHARS} characters"))
         })?;
         if !is_a_date(self.month, self.day) {
             return Err(ApiError::Validation("month and day are not a date".into()));

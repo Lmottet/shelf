@@ -133,7 +133,7 @@ async fn shh_stops_reactions_for_eight_hours_and_not_the_commands(pool: PgPool) 
     assert!(!reacts(&u).await);
     assert!(!watches(&u).await);
     hear(&u, runs("songs", "en-US")).await;
-    assert_eq!(answer(&u).await, super::songs::CONFUSED);
+    assert_eq!(answer(&u).await, super::CONFUSED);
 
     u.app
         .clock

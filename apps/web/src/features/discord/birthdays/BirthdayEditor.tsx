@@ -14,10 +14,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { unwrap } from '@/lib/api';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { LoadFailure } from '../content/LoadFailure';
+import { Loaded } from '../content/Loaded';
 import { sentScope, sortedIds, useGuilds, type Scope } from '../content/scope';
-import { ScopeField } from '../content/ScopeField';
-import { textRule } from '../content/text-rule';
+import { ScopeFormField } from '../content/ScopeFormField';
+import { MESSAGE_CHARS, textRule } from '../content/text-rule';
 import { useBirthdays } from './Birthdays';
 import { daysIn, monthName } from './date';
 
@@ -32,7 +32,7 @@ interface Values {
 }
 
 const nameRule = textRule(50, { required: 'birthdays.nameRequired', tooLong: 'birthdays.nameTooLong' });
-const bodyRule = textRule(2000, { required: 'birthdays.bodyRequired', tooLong: 'birthdays.bodyTooLong' });
+const bodyRule = textRule(MESSAGE_CHARS, { required: 'birthdays.bodyRequired', tooLong: 'birthdays.bodyTooLong' });
 
 /** The month refuses nothing by itself: a day it lacks is said under the day. */
 function dayRule(day: string, { month }: { month: string }): true | 'birthdays.dayRequired' | 'birthdays.notADate' {
@@ -53,13 +53,15 @@ const route = getRouteApi('/_authenticated/_frame/admin/discord/birthdays/$birth
 
 /** The page of one Birthday, found in the list: the API has no single read. */
 export function EditBirthday() {
-  const { t } = useTranslation('discord');
   const { birthdayId } = route.useParams();
-  const birthdays = useBirthdays();
-  if (birthdays.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (birthdays.isLoadingError) return <LoadFailure error={birthdays.error} onRetry={() => void birthdays.refetch()} />;
-  const birthday = birthdays.data.find((other) => other.id === birthdayId);
-  return birthday ? <BirthdayForm key={birthday.id} birthday={birthday} /> : <NotFound />;
+  return (
+    <Loaded query={useBirthdays()}>
+      {(birthdays) => {
+        const birthday = birthdays.find((other) => other.id === birthdayId);
+        return birthday ? <BirthdayForm key={birthday.id} birthday={birthday} /> : <NotFound />;
+      }}
+    </Loaded>
+  );
 }
 
 function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
@@ -76,10 +78,7 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
     },
   });
   // A field error holds the message's key, translated when shown.
-  type MessageKey =
-    | Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule> | ReturnType<typeof dayRule>, true>
-    | 'birthdays.monthRequired'
-    | 'content.scopeRequired';
+  type MessageKey = Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule> | ReturnType<typeof dayRule>, true> | 'birthdays.monthRequired';
   const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
@@ -174,14 +173,7 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
           </FormItem>
         )}
       />
-      <FormField
-        control={form.control}
-        name='scope'
-        rules={{ validate: (scope) => sentScope(scope, guilds.data).guild_ids.length > 0 || 'content.scopeRequired' }}
-        render={({ field, fieldState }) => (
-          <ScopeField allowAll={false} value={field.value} onChange={field.onChange} error={message(fieldState.error?.message)} />
-        )}
-      />
+      <ScopeFormField allowAll={false} />
     </EntryEditor>
   );
 }

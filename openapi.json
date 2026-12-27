@@ -17060,7 +17060,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "Until when `/shh` silences the bot's Reactions; null when it does not."
+            "description": "Until when `/shh` silences the bot's Reactions and random Songs; null when\nit does not."
           },
           "songs_enabled": {
             "type": "boolean"

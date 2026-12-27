@@ -8,10 +8,9 @@ use twilight_model::application::{
 };
 
 use super::{CONFUSED_GIF, any_of, content, fold, songs::Cached};
+use crate::discord::posts::MESSAGE_CHARS;
 use crate::discord::{Audience, Descriptions, Invocation, Menu, SlashCommand};
 
-/// A Discord message holds no more.
-const MAX_CHARS: usize = 2000;
 /// Room for the line saying how many names did not fit.
 const LAST_LINE_CHARS: usize = 40;
 
@@ -139,10 +138,10 @@ fn list(used: Invocation) -> BoxFuture<'static, String> {
 /// left out.
 fn one_message(names: &[&str], french: bool) -> String {
     let whole = names.join("\n");
-    if whole.chars().count() <= MAX_CHARS {
+    if whole.chars().count() <= MESSAGE_CHARS {
         return whole;
     }
-    let mut room = MAX_CHARS - LAST_LINE_CHARS;
+    let mut room = MESSAGE_CHARS - LAST_LINE_CHARS;
     let kept = names
         .iter()
         .take_while(|name| {

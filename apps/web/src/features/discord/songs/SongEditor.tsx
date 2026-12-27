@@ -13,10 +13,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { unwrap } from '@/lib/api';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { LoadFailure } from '../content/LoadFailure';
-import { sentScope, sortedIds, useGuilds, type Scope } from '../content/scope';
-import { ScopeField } from '../content/ScopeField';
-import { textRule } from '../content/text-rule';
+import { Loaded } from '../content/Loaded';
+import { scopeOf, sentScope, useGuilds, type Scope } from '../content/scope';
+import { ScopeFormField } from '../content/ScopeFormField';
+import { MESSAGE_CHARS, textRule } from '../content/text-rule';
 import { useSongs } from './Songs';
 
 interface Values {
@@ -26,7 +26,7 @@ interface Values {
 }
 
 const nameRule = textRule(50, { required: 'songs.nameRequired', tooLong: 'songs.nameTooLong' });
-const bodyRule = textRule(2000, { required: 'songs.bodyRequired', tooLong: 'songs.bodyTooLong' });
+const bodyRule = textRule(MESSAGE_CHARS, { required: 'songs.bodyRequired', tooLong: 'songs.bodyTooLong' });
 
 /** The page of a new Song. */
 export function NewSong() {
@@ -37,13 +37,15 @@ const route = getRouteApi('/_authenticated/_frame/admin/discord/songs/$songId');
 
 /** The page of one Song, found in the list: the API has no single read. */
 export function EditSong() {
-  const { t } = useTranslation('discord');
   const { songId } = route.useParams();
-  const songs = useSongs();
-  if (songs.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (songs.isLoadingError) return <LoadFailure error={songs.error} onRetry={() => void songs.refetch()} />;
-  const song = songs.data.find((other) => other.id === songId);
-  return song ? <SongForm key={song.id} song={song} /> : <NotFound />;
+  return (
+    <Loaded query={useSongs()}>
+      {(songs) => {
+        const song = songs.find((other) => other.id === songId);
+        return song ? <SongForm key={song.id} song={song} /> : <NotFound />;
+      }}
+    </Loaded>
+  );
 }
 
 function SongForm({ song }: Readonly<{ song?: Song }>) {
@@ -54,11 +56,11 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
     defaultValues: {
       name: song?.name ?? '',
       body: song?.body ?? '',
-      scope: { all_guilds: song?.all_guilds ?? true, guild_ids: sortedIds(song?.guild_ids ?? []) },
+      scope: scopeOf(song),
     },
   });
   // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule>, true> | 'songs.nameTaken' | 'content.scopeRequired';
+  type MessageKey = Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule>, true> | 'songs.nameTaken';
   const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
@@ -102,17 +104,7 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
           </FormItem>
         )}
       />
-      <FormField
-        control={form.control}
-        name='scope'
-        rules={{
-          validate: (scope) => {
-            const sent = sentScope(scope, guilds.data);
-            return sent.all_guilds || sent.guild_ids.length > 0 || 'content.scopeRequired';
-          },
-        }}
-        render={({ field, fieldState }) => <ScopeField value={field.value} onChange={field.onChange} error={message(fieldState.error?.message)} />}
-      />
+      <ScopeFormField />
     </EntryEditor>
   );
 }

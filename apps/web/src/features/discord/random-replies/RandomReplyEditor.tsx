@@ -12,10 +12,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { unwrap } from '@/lib/api';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { LoadFailure } from '../content/LoadFailure';
-import { sentScope, sortedIds, useGuilds, type Scope } from '../content/scope';
-import { ScopeField } from '../content/ScopeField';
-import { textRule } from '../content/text-rule';
+import { excerpt } from '../content/excerpt';
+import { Loaded } from '../content/Loaded';
+import { scopeOf, sentScope, useGuilds, type Scope } from '../content/scope';
+import { ScopeFormField } from '../content/ScopeFormField';
+import { MESSAGE_CHARS, textRule } from '../content/text-rule';
 import { useRandomReplies } from './RandomReplies';
 
 interface Values {
@@ -23,7 +24,7 @@ interface Values {
   scope: Scope;
 }
 
-const replyRule = textRule(2000, { required: 'randomReplies.replyRequired', tooLong: 'randomReplies.replyTooLong' });
+const replyRule = textRule(MESSAGE_CHARS, { required: 'randomReplies.replyRequired', tooLong: 'randomReplies.replyTooLong' });
 
 /** The page of a new Random reply. */
 export function NewRandomReply() {
@@ -34,13 +35,15 @@ const route = getRouteApi('/_authenticated/_frame/admin/discord/random-replies/$
 
 /** The page of one Random reply, found in the list: the API has no single read. */
 export function EditRandomReply() {
-  const { t } = useTranslation('discord');
   const { replyId } = route.useParams();
-  const replies = useRandomReplies();
-  if (replies.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (replies.isLoadingError) return <LoadFailure error={replies.error} onRetry={() => void replies.refetch()} />;
-  const held = replies.data.find((other) => other.id === replyId);
-  return held ? <ReplyForm key={held.id} reply={held} /> : <NotFound />;
+  return (
+    <Loaded query={useRandomReplies()}>
+      {(replies) => {
+        const held = replies.find((other) => other.id === replyId);
+        return held ? <ReplyForm key={held.id} reply={held} /> : <NotFound />;
+      }}
+    </Loaded>
+  );
 }
 
 function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
@@ -50,11 +53,11 @@ function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
   const form = useForm<Values>({
     defaultValues: {
       reply: held?.reply ?? '',
-      scope: { all_guilds: held?.all_guilds ?? true, guild_ids: sortedIds(held?.guild_ids ?? []) },
+      scope: scopeOf(held),
     },
   });
   // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof replyRule>, true> | 'content.scopeRequired';
+  type MessageKey = Exclude<ReturnType<typeof replyRule>, true>;
   const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
@@ -71,7 +74,7 @@ function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
         ? {
             removal: {
               id: held.id,
-              title: t('randomReplies.deleteTitle'),
+              title: t('randomReplies.deleteTitle', { reply: excerpt(held.reply) }),
               remove: () => unwrap(deleteRandomReply(held.id)),
             },
           }
@@ -91,17 +94,7 @@ function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
           </FormItem>
         )}
       />
-      <FormField
-        control={form.control}
-        name='scope'
-        rules={{
-          validate: (scope) => {
-            const sent = sentScope(scope, guilds.data);
-            return sent.all_guilds || sent.guild_ids.length > 0 || 'content.scopeRequired';
-          },
-        }}
-        render={({ field, fieldState }) => <ScopeField value={field.value} onChange={field.onChange} error={message(fieldState.error?.message)} />}
-      />
+      <ScopeFormField />
     </EntryEditor>
   );
 }

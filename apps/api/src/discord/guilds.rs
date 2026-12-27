@@ -80,7 +80,8 @@ pub(crate) struct Guild {
     /// When the bot was removed; null while it is in the Guild.
     #[serde(with = "time::serde::rfc3339::option")]
     left_at: Option<OffsetDateTime>,
-    /// Until when `/shh` silences the bot's Reactions; null when it does not.
+    /// Until when `/shh` silences the bot's Reactions and random Songs; null when
+    /// it does not.
     #[serde(with = "time::serde::rfc3339::option")]
     silenced_until: Option<OffsetDateTime>,
     /// When the next random Song is due; null when they are off, and until a

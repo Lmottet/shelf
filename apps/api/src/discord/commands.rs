@@ -431,6 +431,11 @@ async fn run(run: Run, invocation: Invocation) -> (String, Option<Box<dyn Any + 
     }
 }
 
+/// What the caller of a command that failed is told.
+pub(super) fn failure_reply(locale: Option<&str>) -> &'static str {
+    Refusal::Failed.text(locale)
+}
+
 /// Why a command gets no reply of its own.
 #[derive(Clone, Copy)]
 enum Refusal {

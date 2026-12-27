@@ -82,7 +82,7 @@ export const fr = {
     reply: 'Texte',
     replyRequired: 'Entre un texte.',
     replyTooLong: 'Le texte fait 2 000 caractères au maximum.',
-    deleteTitle: `Supprimer cette réponse au hasard${NNBSP}?`,
+    deleteTitle: `Supprimer la réponse au hasard «${NNBSP}{{reply}}${NNBSP}»${NNBSP}?`,
   },
   commandReplies: {
     title: 'Réponses aux commandes',
@@ -94,7 +94,7 @@ export const fr = {
     commandRequired: 'Choisis une commande.',
     replyRequired: 'Entre un texte.',
     replyTooLong: 'Le texte fait 2 000 caractères au maximum.',
-    deleteTitle: `Supprimer cette réponse à /{{command}}${NNBSP}?`,
+    deleteTitle: `Supprimer la réponse à /{{command}} «${NNBSP}{{reply}}${NNBSP}»${NNBSP}?`,
   },
   birthdays: {
     title: 'Anniversaires',
@@ -198,7 +198,7 @@ export const en = {
     reply: 'Text',
     replyRequired: 'Enter a text.',
     replyTooLong: 'The text must be 2,000 characters or fewer.',
-    deleteTitle: 'Delete this random reply?',
+    deleteTitle: 'Delete the random reply “{{reply}}”?',
   },
   commandReplies: {
     title: 'Command replies',
@@ -210,7 +210,7 @@ export const en = {
     commandRequired: 'Choose a command.',
     replyRequired: 'Enter a text.',
     replyTooLong: 'The text must be 2,000 characters or fewer.',
-    deleteTitle: 'Delete this /{{command}} reply?',
+    deleteTitle: 'Delete the /{{command}} reply “{{reply}}”?',
   },
   birthdays: {
     title: 'Birthdays',

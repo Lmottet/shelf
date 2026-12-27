@@ -158,7 +158,7 @@ describe('writing a Command reply', () => {
     const { user } = renderApp('/admin/discord/command-replies/reply-sniff', { languages: ['en'] });
 
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete this /cry reply?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete the /cry reply “Sniff”?' });
     await user.click(within(dialog).getByRole('button', { name: 'Delete for good' }));
 
     expect(await screen.findByRole('link', { name: 'Purr' })).toBeInTheDocument();

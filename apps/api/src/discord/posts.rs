@@ -12,6 +12,9 @@ use twilight_model::id::{
 use super::settings;
 use crate::state::AppState;
 
+/// What one Discord message holds, in characters.
+pub(crate) const MESSAGE_CHARS: usize = 2000;
+
 /// Why nothing was posted. Never carries the text, nor what Discord answered,
 /// which may quote it.
 #[derive(Debug, thiserror::Error)]

@@ -28,7 +28,7 @@ pub struct GuildSettings {
     pub birthdays_enabled: bool,
     pub songs_enabled: bool,
     pub post_channel_id: Option<Id<ChannelMarker>>,
-    /// Until when `/shh` silences what the bot does on its own; it may be past.
+    /// Until when `/shh` silences Reactions and random Songs; it may be past.
     pub silenced_until: Option<OffsetDateTime>,
     /// When the next random Song is due; `None` until one is picked.
     pub next_song_at: Option<OffsetDateTime>,

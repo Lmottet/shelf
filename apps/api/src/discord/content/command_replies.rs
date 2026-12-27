@@ -11,6 +11,7 @@ use super::{
     changed, reply_commands,
     scope::{Scope, Shown, replace_links},
 };
+use crate::discord::posts::MESSAGE_CHARS;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -19,9 +20,6 @@ use crate::{
     state::AppState,
     text,
 };
-
-/// A Discord message holds no more.
-const MAX_REPLY_CHARS: usize = 2000;
 
 /// A Command reply as the bot holds it.
 pub(crate) struct Cached {
@@ -138,8 +136,8 @@ impl CommandReplyInput {
             .into_iter()
             .find(|(name, _)| *name == self.command)
             .ok_or_else(|| ApiError::Validation("command names no such command".into()))?;
-        let reply = text::typed(&self.reply, MAX_REPLY_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("reply must be 1 to {MAX_REPLY_CHARS} characters"))
+        let reply = text::typed(&self.reply, MESSAGE_CHARS).ok_or_else(|| {
+            ApiError::Validation(format!("reply must be 1 to {MESSAGE_CHARS} characters"))
         })?;
         Ok(Written {
             command,

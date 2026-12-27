@@ -115,7 +115,7 @@ describe('the Random replies', () => {
     const { user } = renderApp('/admin/discord/random-replies/reply-tea');
 
     await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
-    const dialog = await screen.findByRole('alertdialog', { name: `Supprimer cette réponse au hasard${NNBSP}?` });
+    const dialog = await screen.findByRole('alertdialog', { name: `Supprimer la réponse au hasard «${NNBSP}Milk first${NNBSP}»${NNBSP}?` });
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer pour de bon' }));
 
     expect(await screen.findByText('Aucune réponse au hasard pour le moment.')).toBeInTheDocument();

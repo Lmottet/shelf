@@ -4,6 +4,7 @@
 use unicode_normalization::UnicodeNormalization;
 
 use super::{Action, Heard};
+use crate::discord::posts::MESSAGE_CHARS;
 
 /// After these words the whole phrase is said.
 const SAY_THE_PHRASE: [&str; 4] = ["dis", "dit", "dites", "dire"];
@@ -12,8 +13,6 @@ const SAY_THE_PHRASE: [&str; 4] = ["dis", "dit", "dites", "dire"];
 const SILENT_ENDINGS: [&str; 2] = ["dits", "dix"];
 /// A longer phrase is cut to its first word.
 const PHRASE_WORDS: usize = 12;
-/// What Discord takes in one message.
-const POST_CHARS: usize = 2000;
 
 pub(super) fn repeater(heard: &Heard) -> Option<Action> {
     say(&heard.text).map(Action::Reply)
@@ -66,7 +65,7 @@ fn reply(words: &str) -> Option<String> {
     // Two letters at least.
     words.chars().filter(|c| c.is_alphabetic()).nth(1)?;
     let reply = format!("{} !", words.to_uppercase());
-    (reply.chars().count() <= POST_CHARS).then_some(reply)
+    (reply.chars().count() <= MESSAGE_CHARS).then_some(reply)
 }
 
 /// Whether the letters at `at` are read "di": `di`, `dî` or `dy`, unless the

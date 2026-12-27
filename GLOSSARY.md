@@ -153,6 +153,10 @@ _Avoid_: Server, Discord server
 Anything the bot does on its own after a message, as opposed to answering a slash command.
 _Avoid_: Auto-reply, auto-response
 
+**Silence**:
+Eight hours, started with `/shh` by anyone in a Guild, during which the bot makes no Reaction and posts no random Song there. Birthdays are still posted and slash commands still answer. An Admin can end it early.
+_Avoid_: Mute, snooze, pause
+
 **Song**:
 A named text that the bot can post on request or at a random time.
 _Avoid_: Lyrics, tune

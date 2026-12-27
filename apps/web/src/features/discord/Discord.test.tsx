@@ -266,6 +266,22 @@ describe('a silence on a Guild card', () => {
     expect(guild.getByText('Silence jusqu’à dimanche 22:00')).toBeInTheDocument();
   });
 
+  it('forgets an earlier refusal once another change is made', async () => {
+    const refused = http.patch(apiUrl(getUpdateGuildUrl(silent.id)), () => problemResponse(aProblem(500, 'internal')));
+    const end = http.delete(apiUrl(getEndSilenceUrl(silent.id)), () => new HttpResponse(null, { status: 204 }));
+    server.use(admin(), guildsHandler([silent]), channelsHandler(silent), refused, end);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+
+    await user.click(guild.getByRole('switch', { name: 'Reactions' }));
+    expect(await guild.findByRole('alert')).toBeInTheDocument();
+    await user.click(guild.getByRole('button', { name: 'End the silence' }));
+
+    await waitFor(() => {
+      expect(guild.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
   it('is not mentioned on a Guild that is not silent', async () => {
     server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()));
     renderApp('/admin/discord', { languages: ['en'] });

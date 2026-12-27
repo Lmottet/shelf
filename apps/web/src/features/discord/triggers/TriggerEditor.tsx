@@ -12,10 +12,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { unwrap } from '@/lib/api';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { LoadFailure } from '../content/LoadFailure';
-import { sentScope, sortedIds, useGuilds, type Scope } from '../content/scope';
-import { ScopeField } from '../content/ScopeField';
-import { textRule } from '../content/text-rule';
+import { Loaded } from '../content/Loaded';
+import { scopeOf, sentScope, useGuilds, type Scope } from '../content/scope';
+import { ScopeFormField } from '../content/ScopeFormField';
+import { MESSAGE_CHARS, textRule } from '../content/text-rule';
 import { useTriggers } from './Triggers';
 
 interface Values {
@@ -45,7 +45,7 @@ function keywordsRefusal(keywords: string[]) {
 /** Answers true, or the key of what is wrong. */
 const keywordsRule = (text: string) => keywordsRefusal(typedKeywords(text)) ?? true;
 
-const replyRule = textRule(2000, { required: 'triggers.replyRequired', tooLong: 'triggers.replyTooLong' });
+const replyRule = textRule(MESSAGE_CHARS, { required: 'triggers.replyRequired', tooLong: 'triggers.replyTooLong' });
 
 /** The page of a new Trigger. */
 export function NewTrigger() {
@@ -56,13 +56,15 @@ const route = getRouteApi('/_authenticated/_frame/admin/discord/triggers/$trigge
 
 /** The page of one Trigger, found in the list: the API has no single read. */
 export function EditTrigger() {
-  const { t } = useTranslation('discord');
   const { triggerId } = route.useParams();
-  const triggers = useTriggers();
-  if (triggers.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (triggers.isLoadingError) return <LoadFailure error={triggers.error} onRetry={() => void triggers.refetch()} />;
-  const trigger = triggers.data.find((other) => other.id === triggerId);
-  return trigger ? <TriggerForm key={trigger.id} trigger={trigger} /> : <NotFound />;
+  return (
+    <Loaded query={useTriggers()}>
+      {(triggers) => {
+        const trigger = triggers.find((other) => other.id === triggerId);
+        return trigger ? <TriggerForm key={trigger.id} trigger={trigger} /> : <NotFound />;
+      }}
+    </Loaded>
+  );
 }
 
 function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
@@ -73,11 +75,11 @@ function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
     defaultValues: {
       keywords: trigger?.keywords.join('\n') ?? '',
       reply: trigger?.reply ?? '',
-      scope: { all_guilds: trigger?.all_guilds ?? true, guild_ids: sortedIds(trigger?.guild_ids ?? []) },
+      scope: scopeOf(trigger),
     },
   });
   // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof keywordsRule> | ReturnType<typeof replyRule>, true> | 'content.scopeRequired';
+  type MessageKey = Exclude<ReturnType<typeof keywordsRule> | ReturnType<typeof replyRule>, true>;
   const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
@@ -129,17 +131,7 @@ function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
           </FormItem>
         )}
       />
-      <FormField
-        control={form.control}
-        name='scope'
-        rules={{
-          validate: (scope) => {
-            const sent = sentScope(scope, guilds.data);
-            return sent.all_guilds || sent.guild_ids.length > 0 || 'content.scopeRequired';
-          },
-        }}
-        render={({ field, fieldState }) => <ScopeField value={field.value} onChange={field.onChange} error={message(fieldState.error?.message)} />}
-      />
+      <ScopeFormField />
     </EntryEditor>
   );
 }

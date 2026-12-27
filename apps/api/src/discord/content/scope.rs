@@ -43,10 +43,29 @@ pub(crate) fn unknown_guild() -> ApiError {
 }
 
 /// Replace an entry's links with `guild_ids`, on the write's transaction.
-/// `$table` and `$entry` are the link table and its column for the entry.
+/// `$table` and `$entry` are the link table and its column for the entry, whose
+/// row the write holds already.
+///
+/// The Guilds it is or will be linked to are held first, in id order: a Guild's
+/// deletion takes the Guild, then its links, so taking them the other way round
+/// would deadlock with it.
 macro_rules! replace_links {
     ($conn:expr, $table:literal, $entry:literal, $id:expr, $guild_ids:expr) => {{
         async {
+            sqlx::query!(
+                "SELECT id FROM guilds
+                 WHERE id = ANY($1) OR id IN (SELECT guild_id FROM "
+                    + $table
+                    + " WHERE "
+                    + $entry
+                    + " = $2)
+                 ORDER BY id
+                 FOR KEY SHARE",
+                $guild_ids as &[uuid::Uuid],
+                $id
+            )
+            .fetch_all(&mut *$conn)
+            .await?;
             sqlx::query!("DELETE FROM " + $table + " WHERE " + $entry + " = $1", $id)
                 .execute(&mut *$conn)
                 .await?;

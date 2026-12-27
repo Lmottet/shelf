@@ -17,6 +17,7 @@ use super::{
     commands::{accepted, connect, discord_hears_back, discord_takes_registrations, runs},
     guilds, hear,
 };
+use super::{posted_to, run_at};
 use crate::support::{TestApp, Users, api, users_with_env};
 
 const CHANNEL: &str = "42";
@@ -76,17 +77,7 @@ async fn singing(pool: PgPool) -> (Users, OffsetDateTime) {
 
 /// What an app posted in the channel.
 async fn posted(app: &TestApp) -> Vec<Value> {
-    let requests = app.mock.received_requests().await.unwrap();
-    requests
-        .iter()
-        .filter(|request| request.url.path() == MESSAGES)
-        .map(|request| request.body_json().unwrap())
-        .collect()
-}
-
-async fn run_at(u: &Users, at: OffsetDateTime) -> Option<OffsetDateTime> {
-    u.app.clock.set(at);
-    timer::run_due(&u.app.state).await
+    posted_to(app, MESSAGES).await
 }
 
 /// 8 to 12 days after `from`, between 12:00 and 20:00 in Paris.
@@ -201,6 +192,24 @@ async fn a_process_behind_leaves_the_next_time_alone(pool: PgPool) {
         due = picked;
     }
     assert_eq!(posted(&u.app).await.len(), 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_second_song_the_same_day_is_a_message_of_its_own(pool: PgPool) {
+    let (u, due) = singing(pool.clone()).await;
+    run_at(&u, due).await;
+    // Past what is held, so that the time written here is read.
+    let again = due + Duration::minutes(10);
+    sqlx::query("UPDATE guilds SET next_song_at = $1")
+        .bind(again)
+        .execute(&pool)
+        .await
+        .unwrap();
+    run_at(&u, again).await;
+
+    let posted = posted(&u.app).await;
+    assert_eq!(posted.len(), 2, "{posted:?}");
+    assert_ne!(posted[0]["nonce"], posted[1]["nonce"]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

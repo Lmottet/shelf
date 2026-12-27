@@ -10,6 +10,7 @@ use super::{
     changed,
     scope::{Scope, Shown, replace_links},
 };
+use crate::discord::posts::MESSAGE_CHARS;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -22,8 +23,6 @@ use crate::{
 const MIN_KEYWORD_CHARS: usize = 2;
 const MAX_KEYWORD_CHARS: usize = 100;
 const MAX_KEYWORDS: usize = 20;
-/// A Discord message holds no more.
-const MAX_REPLY_CHARS: usize = 2000;
 
 /// A Trigger as the bot holds it.
 pub(crate) struct Cached {
@@ -132,8 +131,8 @@ impl TriggerInput {
         if keywords.is_empty() || keywords.len() > MAX_KEYWORDS {
             return Err(refused());
         }
-        let reply = text::typed(&self.reply, MAX_REPLY_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("reply must be 1 to {MAX_REPLY_CHARS} characters"))
+        let reply = text::typed(&self.reply, MESSAGE_CHARS).ok_or_else(|| {
+            ApiError::Validation(format!("reply must be 1 to {MESSAGE_CHARS} characters"))
         })?;
         Ok(Written {
             keywords,

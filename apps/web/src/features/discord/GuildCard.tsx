@@ -108,7 +108,11 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
   });
   // These answer with the whole Guild: one at a time, the silence's end included.
   const isSaving = update.isPending || silenceEnd.isPending || songReset.isPending;
-  const error = update.error ?? removal.error ?? silenceEnd.error ?? songReset.error;
+  // Only the last action tried has something to say: an older refusal is past.
+  const { error } = [removal, silenceEnd, songReset].reduce<{ submittedAt: number; error: Error | null }>(
+    (last, next) => (next.submittedAt > last.submittedAt ? next : last),
+    update,
+  );
 
   return (
     <Card>

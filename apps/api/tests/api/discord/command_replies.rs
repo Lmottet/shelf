@@ -4,13 +4,11 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{
-    BOOK_GUILD, TOKEN, captured,
-    commands::{
-        GLOBAL, accepted, connect, discord_hears_back, discord_takes_registrations, guild_menu,
-        registered, runs, said,
-    },
+    BOOK_GUILD, TOKEN,
+    commands::{GLOBAL, connect, discord_takes_registrations, guild_menu, registered, runs},
     guild_create, guilds, hear,
 };
+use super::{CONFUSED, a_guild_with_the_bot, commands::answer_to, create};
 use crate::support::{Users, api, users, users_with_env};
 
 const REPLIES: &str = "/discord/command-replies";
@@ -18,12 +16,6 @@ const REPLIES: &str = "/discord/command-replies";
 /// A reply shown everywhere, as an Admin sends it.
 fn everywhere(command: &str, reply: &str) -> Value {
     json!({ "command": command, "reply": reply, "all_guilds": true, "guild_ids": [] })
-}
-
-async fn create(u: &Users, reply: Value) -> Value {
-    let (status, body) = api(&u.app, "POST", REPLIES, Some(&u.admin), Some(reply)).await;
-    assert_eq!(status, 201, "{body}");
-    body
 }
 
 async fn read(u: &Users) -> Value {
@@ -35,9 +27,9 @@ async fn read(u: &Users) -> Value {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn replies_are_listed_with_the_commands_that_can_have_them(pool: PgPool) {
     let u = users(pool).await;
-    let meow = create(&u, everywhere("meow", " Purr ")).await;
-    let first = create(&u, everywhere("cry", "Sniff")).await;
-    let second = create(&u, everywhere("cry", "Sniff")).await;
+    let meow = create(&u, REPLIES, everywhere("meow", " Purr ")).await;
+    let first = create(&u, REPLIES, everywhere("cry", "Sniff")).await;
+    let second = create(&u, REPLIES, everywhere("cry", "Sniff")).await;
 
     assert_eq!(meow["command"], "meow");
     assert_eq!(meow["reply"], "Purr");
@@ -56,7 +48,7 @@ async fn replies_are_listed_with_the_commands_that_can_have_them(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_reply_is_replaced_whole_and_deleted(pool: PgPool) {
     let u = users(pool).await;
-    let reply = create(&u, everywhere("cry", "Sniff")).await;
+    let reply = create(&u, REPLIES, everywhere("cry", "Sniff")).await;
     let one = format!("{REPLIES}/{}", reply["id"].as_str().unwrap());
 
     let next = everywhere("fart", "Prrt");
@@ -81,7 +73,7 @@ async fn a_reply_is_replaced_whole_and_deleted(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn only_an_admin_reads_or_writes_replies(pool: PgPool) {
     let u = users(pool).await;
-    let reply = create(&u, everywhere("cry", "Sniff")).await;
+    let reply = create(&u, REPLIES, everywhere("cry", "Sniff")).await;
     let one = format!("{REPLIES}/{}", reply["id"].as_str().unwrap());
     let next = everywhere("meow", "Purr");
     let calls = [
@@ -102,7 +94,7 @@ async fn only_an_admin_reads_or_writes_replies(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_reply_names_a_command_that_takes_replies_and_has_a_text_that_fits(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let kept = create(&u, everywhere("cry", &"🎵".repeat(2000))).await;
+    let kept = create(&u, REPLIES, everywhere("cry", &"🎵".repeat(2000))).await;
     let one = format!("{REPLIES}/{}", kept["id"].as_str().unwrap());
 
     for reply in [
@@ -154,26 +146,7 @@ async fn insert(pool: &PgPool, command: &str, reply: &str) -> Result<(), sqlx::E
 
 // ---- /cry, /meow and /fart ----------------------------------------------------
 
-const CONFUSED: &str = "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUyZDRwN2V5aTgxYTB1bnNtMXAycXM1MjI2MDRreW8zeGNlZGZiOWwwbCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/xT0xeuOy2Fcl9vDGiA/giphy.gif";
-
 const OTHER_GUILD: &str = "100000000000000002";
-
-/// An Admin and a bot that has joined the Book Club.
-async fn a_guild_with_the_bot(pool: PgPool) -> Users {
-    let u = users_with_env(pool, &[TOKEN]).await;
-    hear(&u, guild_create(BOOK_GUILD, "Book Club")).await;
-    u
-}
-
-/// What the bot posts when someone in the Book Club runs `name`.
-async fn posted(u: &Users, name: &str) -> String {
-    u.app.mock.reset().await;
-    discord_hears_back(u, accepted()).await;
-    hear(u, captured(&runs(name, "fr")).to_string()).await;
-    let said = said(u).await;
-    assert_eq!(said[1].2["allowed_mentions"], json!({ "parse": [] }));
-    said[1].2["content"].as_str().unwrap().to_owned()
-}
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn each_command_posts_its_own_reply(pool: PgPool) {
@@ -183,20 +156,20 @@ async fn each_command_posts_its_own_reply(pool: PgPool) {
         ("meow", "Purr"),
         ("fart", "Prrt"),
     ] {
-        create(&u, everywhere(command, reply)).await;
-        assert_eq!(posted(&u, command).await, reply);
+        create(&u, REPLIES, everywhere(command, reply)).await;
+        assert_eq!(answer_to(&u, runs(command, "fr")).await, reply);
     }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_command_with_several_replies_posts_one_of_them(pool: PgPool) {
     let u = a_guild_with_the_bot(pool).await;
-    create(&u, everywhere("cry", "Sniff")).await;
-    create(&u, everywhere("cry", "Waah")).await;
-    create(&u, everywhere("meow", "Purr")).await;
+    create(&u, REPLIES, everywhere("cry", "Sniff")).await;
+    create(&u, REPLIES, everywhere("cry", "Waah")).await;
+    create(&u, REPLIES, everywhere("meow", "Purr")).await;
 
     for _ in 0..5 {
-        let said = posted(&u, "cry").await;
+        let said = answer_to(&u, runs("cry", "fr")).await;
         assert!(["Sniff", "Waah"].contains(&said.as_str()), "{said}");
     }
 }
@@ -204,23 +177,23 @@ async fn a_command_with_several_replies_posts_one_of_them(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_command_with_nothing_to_say_here_posts_the_confused_gif(pool: PgPool) {
     let u = a_guild_with_the_bot(pool).await;
-    assert_eq!(posted(&u, "cry").await, CONFUSED);
+    assert_eq!(answer_to(&u, runs("cry", "fr")).await, CONFUSED);
 
     // Another command's, and one of another Guild.
     hear(&u, guild_create(OTHER_GUILD, "Chess Club")).await;
     let chess = guilds(&u).await[1]["id"].clone();
-    create(&u, everywhere("meow", "Purr")).await;
+    create(&u, REPLIES, everywhere("meow", "Purr")).await;
     let elsewhere =
         json!({ "command": "cry", "reply": "Sniff", "all_guilds": false, "guild_ids": [chess] });
-    create(&u, elsewhere).await;
-    assert_eq!(posted(&u, "cry").await, CONFUSED);
+    create(&u, REPLIES, elsewhere).await;
+    assert_eq!(answer_to(&u, runs("cry", "fr")).await, CONFUSED);
 
     // An edit is posted at once.
     let book = guilds(&u).await[0]["id"].clone();
     let here =
         json!({ "command": "cry", "reply": "Here", "all_guilds": false, "guild_ids": [book] });
-    create(&u, here).await;
-    assert_eq!(posted(&u, "cry").await, "Here");
+    create(&u, REPLIES, here).await;
+    assert_eq!(answer_to(&u, runs("cry", "fr")).await, "Here");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

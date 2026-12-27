@@ -1,12 +1,14 @@
-//! `/shh`: the bot stops doing things on its own in a Guild for 8 hours, until
-//! an Admin ends it. Commands still answer.
+//! `/shh`: no Reaction and no random Song in a Guild for 8 hours, until an Admin
+//! ends it. Birthdays are still posted and commands still answer.
 
 use axum::{extract::State, http::StatusCode};
 use futures_util::future::BoxFuture;
 use time::Duration;
 use twilight_interactions::command::CreateCommand;
 
-use super::{Audience, Descriptions, Invocation, Menu, SlashCommand, guilds, guilds::DiscordId};
+use super::{
+    Audience, Descriptions, Invocation, Menu, SlashCommand, commands, guilds, guilds::DiscordId,
+};
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -23,8 +25,8 @@ struct Shh;
 
 pub(super) fn all() -> Vec<SlashCommand> {
     let does = Descriptions {
-        fr: "Fait taire les réactions pendant 8 heures",
-        en: "Silences reactions for 8 hours",
+        fr: "Coupe les réactions et les chansons au hasard pendant 8 heures",
+        en: "Silences reactions and random songs for 8 hours",
     };
     vec![SlashCommand::new::<Shh>(
         Audience::Anyone,
@@ -66,11 +68,7 @@ fn shh(used: Invocation) -> BoxFuture<'static, String> {
                 if let Err(error) = failed {
                     tracing::warn!(%error, "Discord silence not saved");
                 }
-                if french {
-                    "La commande n’a pas marché. Réessaie."
-                } else {
-                    "The command didn’t work. Try again."
-                }
+                commands::failure_reply(used.locale.as_deref())
             }
         };
         reply.to_owned()

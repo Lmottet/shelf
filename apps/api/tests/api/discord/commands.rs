@@ -536,3 +536,13 @@ async fn nothing_is_suggested_to_someone_who_may_not_run_the_command(pool: PgPoo
 
     assert_eq!(said(&u).await[0].2["data"]["choices"], json!([]));
 }
+
+/// What the bot posts in reply to a command, notifying nobody.
+pub(super) async fn answer_to(u: &Users, event: String) -> String {
+    u.app.mock.reset().await;
+    discord_hears_back(u, accepted()).await;
+    hear(u, event).await;
+    let said = said(u).await;
+    assert_eq!(said[1].2["allowed_mentions"], json!({ "parse": [] }));
+    said[1].2["content"].as_str().unwrap().to_owned()
+}

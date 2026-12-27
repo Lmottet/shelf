@@ -14,6 +14,7 @@ use wiremock::{
 };
 
 use super::{BOOK_GUILD, TOKEN, guild_create, guild_delete, guilds, hear};
+use super::{create, list, run_at};
 use crate::support::{TestApp, Users, api, users, users_with_env};
 
 const BIRTHDAYS: &str = "/discord/birthdays";
@@ -30,18 +31,6 @@ fn birthday(name: &str, month: u8, day: u8, guild_ids: &[&Value]) -> Value {
         "name": name, "month": month, "day": day,
         "body": format!("Happy birthday {name}!"), "guild_ids": guild_ids,
     })
-}
-
-async fn create(u: &Users, birthday: Value) -> Value {
-    let (status, body) = api(&u.app, "POST", BIRTHDAYS, Some(&u.admin), Some(birthday)).await;
-    assert_eq!(status, 201, "{body}");
-    body
-}
-
-async fn list(u: &Users) -> Vec<Value> {
-    let (status, body) = api(&u.app, "GET", BIRTHDAYS, Some(&u.admin), None).await;
-    assert_eq!(status, 200, "{body}");
-    body.as_array().unwrap().clone()
 }
 
 fn one(birthday: &Value) -> String {
@@ -111,12 +100,6 @@ async fn texts(app: &TestApp) -> Vec<String> {
         .collect()
 }
 
-/// Run what is due at `at`.
-async fn run_at(u: &Users, at: OffsetDateTime) -> Option<OffsetDateTime> {
-    u.app.clock.set(at);
-    timer::run_due(&u.app.state).await
-}
-
 /// The wire keeps whole seconds here; the zone rules answer no finer.
 fn second(at: Option<OffsetDateTime>) -> Option<i64> {
     at.map(OffsetDateTime::unix_timestamp)
@@ -125,7 +108,7 @@ fn second(at: Option<OffsetDateTime>) -> Option<i64> {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_birthday_is_posted_once_at_eight_in_paris(pool: PgPool) {
     let (u, book) = a_club(pool).await;
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
 
     let before = EIGHT - time::Duration::seconds(30);
     assert_eq!(second(run_at(&u, before).await), second(Some(EIGHT)));
@@ -161,7 +144,7 @@ async fn one_written_after_eight_on_its_day_is_posted_at_once(pool: PgPool) {
     u.app.clock.set(EIGHT + time::Duration::hours(3));
     assert_eq!(timer::run_due(&u.app.state).await, None);
 
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
     timer::run_due(&u.app.state).await;
 
     assert_eq!(texts(&u.app).await, ["Happy birthday Plum!"]);
@@ -170,8 +153,8 @@ async fn one_written_after_eight_on_its_day_is_posted_at_once(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_late_birthday_is_posted_until_midnight_in_paris_then_skipped(pool: PgPool) {
     let (u, book) = a_club(pool).await;
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
-    create(&u, birthday("Fig", 7, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Fig", 7, 10, &[&book])).await;
 
     // 23:59 on 10 March.
     run_at(&u, datetime!(2025-03-10 22:59 UTC)).await;
@@ -186,7 +169,7 @@ async fn a_late_birthday_is_posted_until_midnight_in_paris_then_skipped(pool: Pg
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn summer_time_moves_eight_in_paris(pool: PgPool) {
     let (u, book) = a_club(pool).await;
-    create(&u, birthday("Fig", 7, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Fig", 7, 10, &[&book])).await;
 
     let eight = datetime!(2025-07-10 06:00 UTC);
     let next = run_at(&u, eight - time::Duration::minutes(1)).await;
@@ -198,7 +181,7 @@ async fn summer_time_moves_eight_in_paris(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn the_29th_of_february_is_posted_on_the_28th_in_other_years(pool: PgPool) {
     let (u, book) = a_club(pool).await;
-    create(&u, birthday("Leap", 2, 29, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Leap", 2, 29, &[&book])).await;
 
     // 2024 has the day: nothing on the 28th, then the post on the 29th.
     let next = run_at(&u, datetime!(2024-02-28 12:00 UTC)).await;
@@ -219,8 +202,8 @@ async fn each_birthday_in_each_guild_is_a_message_of_its_own(pool: PgPool) {
     let (u, book) = a_club(pool.clone()).await;
     let chess = a_guild(&u, CHESS_GUILD, CHESS_CHANNEL).await;
     discord_takes(&u.app, CHESS_CHANNEL, 200).await;
-    create(&u, birthday("Plum", 3, 10, &[&book, &chess])).await;
-    create(&u, birthday("Fig", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book, &chess])).await;
+    create(&u, BIRTHDAYS, birthday("Fig", 3, 10, &[&book])).await;
     // `/shh` never skips Birthdays.
     sqlx::query("UPDATE guilds SET silenced_until = '2100-01-01'")
         .execute(&pool)
@@ -254,7 +237,7 @@ async fn each_birthday_in_each_guild_is_a_message_of_its_own(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_guild_with_birthdays_off_gets_none(pool: PgPool) {
     let (u, book) = a_club(pool).await;
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
     set(&u, &book, json!({ "birthdays_enabled": false })).await;
 
     run_at(&u, EIGHT).await;
@@ -269,7 +252,7 @@ async fn a_guild_with_birthdays_off_gets_none(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn with_no_channel_nothing_is_claimed_so_choosing_one_that_day_posts(pool: PgPool) {
     let (u, book) = a_club(pool).await;
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
     set(&u, &book, json!({ "post_channel_id": null })).await;
 
     run_at(&u, EIGHT).await;
@@ -283,7 +266,7 @@ async fn with_no_channel_nothing_is_claimed_so_choosing_one_that_day_posts(pool:
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_left_guild_gets_nothing(pool: PgPool) {
     let (u, book) = a_club(pool).await;
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
     // The settings are read, and then the bot is removed.
     u.app.clock.set(EIGHT - time::Duration::minutes(1));
     let id = Id::new(BOOK_GUILD.parse().unwrap());
@@ -303,7 +286,7 @@ async fn a_channel_discord_refuses_loses_that_post_and_no_other(pool: PgPool) {
     let chess = a_guild(&u, CHESS_GUILD, CHESS_CHANNEL).await;
     discord_takes(&u.app, BOOK_CHANNEL, 403).await;
     discord_takes(&u.app, CHESS_CHANNEL, 200).await;
-    create(&u, birthday("Plum", 3, 10, &[&book, &chess])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book, &chess])).await;
 
     run_at(&u, EIGHT).await;
     timer::run_due(&u.app.state).await;
@@ -317,7 +300,7 @@ async fn two_processes_running_at_once_post_it_once(pool: PgPool) {
     let (u, book) = a_club(pool.clone()).await;
     let other = TestApp::with_env(pool, &[TOKEN]).await;
     discord_takes(&other, BOOK_CHANNEL, 200).await;
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
     u.app.clock.set(EIGHT);
     other.clock.set(EIGHT);
 
@@ -338,7 +321,7 @@ async fn without_a_bot_nothing_is_due(pool: PgPool) {
         json!({ "birthdays_enabled": true, "post_channel_id": "42" }),
     )
     .await;
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
 
     assert_eq!(run_at(&u, EIGHT).await, None);
 }
@@ -354,7 +337,7 @@ async fn what_changes_what_is_due_wakes_the_timer(pool: PgPool) {
     assert!(woken(&u), "a join and a setting");
     assert!(!woken(&u));
 
-    let plum = create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    let plum = create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
     assert!(woken(&u), "a new Birthday");
     let next = birthday("Plum", 3, 11, &[&book]);
     let (status, body) = api(&u.app, "PUT", &one(&plum), Some(&u.admin), Some(next)).await;
@@ -370,7 +353,7 @@ async fn what_changes_what_is_due_wakes_the_timer(pool: PgPool) {
     assert!(woken(&u), "a deletion");
 
     // A change the API did not make, found when the content is read again.
-    create(&u, birthday("Fig", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Fig", 3, 10, &[&book])).await;
     assert!(woken(&u));
     sqlx::query("UPDATE birthdays SET day = 12")
         .execute(&pool)
@@ -396,11 +379,11 @@ async fn birthdays_are_listed_through_the_year_replaced_and_deleted(pool: PgPool
     let (u, book) = a_book_club(pool).await;
     let mut typed = birthday("  Plum ", 11, 2, &[&book, &book]);
     typed["body"] = " Cake!\nCake! ".into();
-    let plum = create(&u, typed).await;
-    let zoe = create(&u, birthday("Zoe", 2, 29, &[&book])).await;
-    let ann = create(&u, birthday("ann", 2, 29, &[&book])).await;
+    let plum = create(&u, BIRTHDAYS, typed).await;
+    let zoe = create(&u, BIRTHDAYS, birthday("Zoe", 2, 29, &[&book])).await;
+    let ann = create(&u, BIRTHDAYS, birthday("ann", 2, 29, &[&book])).await;
     // A name is not unique.
-    let twin = create(&u, birthday("Plum", 12, 31, &[&book])).await;
+    let twin = create(&u, BIRTHDAYS, birthday("Plum", 12, 31, &[&book])).await;
 
     assert_eq!(
         plum,
@@ -410,7 +393,7 @@ async fn birthdays_are_listed_through_the_year_replaced_and_deleted(pool: PgPool
         })
     );
     assert_eq!(
-        list(&u).await,
+        list(&u, BIRTHDAYS).await,
         [ann.clone(), zoe.clone(), plum.clone(), twin.clone()]
     );
 
@@ -428,11 +411,11 @@ async fn birthdays_are_listed_through_the_year_replaced_and_deleted(pool: PgPool
         (&body["name"], &body["month"]),
         (&next["name"], &next["month"])
     );
-    assert_eq!(list(&u).await, [body, ann, zoe, twin]);
+    assert_eq!(list(&u, BIRTHDAYS).await, [body, ann, zoe, twin]);
 
     let (status, body) = api(&u.app, "DELETE", &one(&plum), Some(&u.admin), None).await;
     assert_eq!(status, 204, "{body}");
-    assert_eq!(list(&u).await.len(), 3);
+    assert_eq!(list(&u, BIRTHDAYS).await.len(), 3);
     for (method, body) in [("DELETE", None), ("PUT", Some(next))] {
         let (status, answer) = api(&u.app, method, &one(&plum), Some(&u.admin), body).await;
         assert_eq!(status, 404, "{method}: {answer}");
@@ -442,7 +425,7 @@ async fn birthdays_are_listed_through_the_year_replaced_and_deleted(pool: PgPool
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn only_an_admin_reads_or_writes_birthdays(pool: PgPool) {
     let (u, book) = a_book_club(pool).await;
-    let plum = create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    let plum = create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
     let one = one(&plum);
     let next = birthday("Pear", 1, 5, &[&book]);
     let calls = [
@@ -457,7 +440,7 @@ async fn only_an_admin_reads_or_writes_birthdays(pool: PgPool) {
             assert_eq!(status, expected, "{method} {path}: {answer}");
         }
     }
-    assert_eq!(list(&u).await, [plum]);
+    assert_eq!(list(&u, BIRTHDAYS).await, [plum]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -465,7 +448,7 @@ async fn a_birthday_is_held_to_its_limits(pool: PgPool) {
     let (u, book) = a_book_club(pool.clone()).await;
     let mut longest = birthday(&"é".repeat(50), 4, 30, &[&book]);
     longest["body"] = "🎂".repeat(2000).into();
-    create(&u, longest).await;
+    create(&u, BIRTHDAYS, longest).await;
 
     let with = |field: &str, value: Value| {
         let mut birthday = birthday("Plum", 3, 10, &[&book]);
@@ -496,7 +479,7 @@ async fn a_birthday_is_held_to_its_limits(pool: PgPool) {
             "{body}"
         );
     }
-    assert_eq!(list(&u).await.len(), 1);
+    assert_eq!(list(&u, BIRTHDAYS).await.len(), 1);
 
     // The database says the same.
     for (name, month, day, body) in [
@@ -527,13 +510,13 @@ async fn a_birthday_is_held_to_its_limits(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_birthday_whose_guilds_were_all_deleted_is_posted_nowhere(pool: PgPool) {
     let (u, book) = a_club(pool).await;
-    create(&u, birthday("Plum", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Plum", 3, 10, &[&book])).await;
     hear(&u, guild_delete(BOOK_GUILD)).await;
     let path = format!("/discord/guilds/{}", book.as_str().unwrap());
     let (status, body) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
     assert_eq!(status, 204, "{body}");
 
-    assert_eq!(list(&u).await[0]["guild_ids"], json!([]));
+    assert_eq!(list(&u, BIRTHDAYS).await[0]["guild_ids"], json!([]));
     assert_eq!(run_at(&u, EIGHT).await, None);
     assert_eq!(posts(&u.app).await, []);
 }

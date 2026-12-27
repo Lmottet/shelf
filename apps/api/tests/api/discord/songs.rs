@@ -12,7 +12,8 @@ use super::{
     },
     guild_create, guild_delete, guilds, hear,
 };
-use crate::support::{Users, api, users, users_with_env};
+use super::{CONFUSED, a_guild_with_the_bot, commands::answer_to, create, list};
+use crate::support::{Users, api, until_blocked, users, users_with_env};
 
 const SONGS: &str = "/discord/songs";
 
@@ -21,35 +22,28 @@ fn everywhere(name: &str, body: &str) -> Value {
     json!({ "name": name, "body": body, "all_guilds": true, "guild_ids": [] })
 }
 
-async fn create(u: &Users, song: Value) -> Value {
-    let (status, body) = api(&u.app, "POST", SONGS, Some(&u.admin), Some(song)).await;
-    assert_eq!(status, 201, "{body}");
-    body
-}
-
-async fn list(u: &Users) -> Vec<Value> {
-    let (status, body) = api(&u.app, "GET", SONGS, Some(&u.admin), None).await;
-    assert_eq!(status, 200, "{body}");
-    body.as_array().unwrap().clone()
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_created_song_is_listed_by_name(pool: PgPool) {
     let u = users(pool).await;
-    let zebra = create(&u, everywhere("  zebra march ", " Stripes!\nStripes! ")).await;
-    let apple = create(&u, everywhere("Apple waltz", "Core")).await;
+    let zebra = create(
+        &u,
+        SONGS,
+        everywhere("  zebra march ", " Stripes!\nStripes! "),
+    )
+    .await;
+    let apple = create(&u, SONGS, everywhere("Apple waltz", "Core")).await;
 
     assert_eq!(zebra["name"], "zebra march");
     assert_eq!(zebra["body"], "Stripes!\nStripes!");
     assert_eq!(zebra["all_guilds"], true);
     assert_eq!(zebra["guild_ids"], json!([]));
-    assert_eq!(list(&u).await, [apple, zebra]);
+    assert_eq!(list(&u, SONGS).await, [apple, zebra]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_song_is_replaced_whole_and_deleted(pool: PgPool) {
     let u = users(pool).await;
-    let song = create(&u, everywhere("Apple waltz", "Core")).await;
+    let song = create(&u, SONGS, everywhere("Apple waltz", "Core")).await;
     let one = format!("{SONGS}/{}", song["id"].as_str().unwrap());
 
     let next = everywhere("Pear polka", "Stem");
@@ -59,11 +53,11 @@ async fn a_song_is_replaced_whole_and_deleted(pool: PgPool) {
         (&body["name"], &body["body"]),
         (&next["name"], &next["body"])
     );
-    assert_eq!(list(&u).await, [body]);
+    assert_eq!(list(&u, SONGS).await, [body]);
 
     let (status, body) = api(&u.app, "DELETE", &one, Some(&u.admin), None).await;
     assert_eq!(status, 204, "{body}");
-    assert_eq!(list(&u).await, [] as [Value; 0]);
+    assert_eq!(list(&u, SONGS).await, [] as [Value; 0]);
 
     for (method, body) in [("DELETE", None), ("PUT", Some(next))] {
         let (status, answer) = api(&u.app, method, &one, Some(&u.admin), body).await;
@@ -74,7 +68,7 @@ async fn a_song_is_replaced_whole_and_deleted(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn only_an_admin_reads_or_writes_songs(pool: PgPool) {
     let u = users(pool).await;
-    let song = create(&u, everywhere("Apple waltz", "Core")).await;
+    let song = create(&u, SONGS, everywhere("Apple waltz", "Core")).await;
     let one = format!("{SONGS}/{}", song["id"].as_str().unwrap());
     let next = everywhere("Pear polka", "Stem");
     let calls = [
@@ -89,14 +83,14 @@ async fn only_an_admin_reads_or_writes_songs(pool: PgPool) {
             assert_eq!(status, expected, "{method} {path}: {answer}");
         }
     }
-    assert_eq!(list(&u).await, [song]);
+    assert_eq!(list(&u, SONGS).await, [song]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_name_is_unique_ignoring_case(pool: PgPool) {
     let u = users(pool).await;
-    create(&u, everywhere("Apple waltz", "Core")).await;
-    let other = create(&u, everywhere("Pear polka", "Stem")).await;
+    create(&u, SONGS, everywhere("Apple waltz", "Core")).await;
+    let other = create(&u, SONGS, everywhere("Pear polka", "Stem")).await;
     let one = format!("{SONGS}/{}", other["id"].as_str().unwrap());
 
     let taken = everywhere("APPLE WALTZ", "Again");
@@ -111,7 +105,7 @@ async fn texts_are_held_to_their_limits(pool: PgPool) {
     let u = users(pool.clone()).await;
     // Characters, not bytes or UTF-16 units.
     let longest = everywhere(&"é".repeat(50), &"🎵".repeat(2000));
-    create(&u, longest).await;
+    create(&u, SONGS, longest).await;
 
     for song in [
         everywhere("  ", "Core"),
@@ -167,7 +161,7 @@ async fn a_song_is_shown_in_the_chosen_guilds(pool: PgPool) {
     let u = users(pool).await;
     let (book, chess) = two_guilds(&u).await;
 
-    let song = create(&u, only_in("Apple waltz", &[&chess, &book, &chess])).await;
+    let song = create(&u, SONGS, only_in("Apple waltz", &[&chess, &book, &chess])).await;
     assert_eq!(song["all_guilds"], false);
     assert_eq!(song["guild_ids"], json!([book, chess]));
 
@@ -191,21 +185,21 @@ async fn a_scope_names_at_least_one_existing_guild(pool: PgPool) {
             "{body}"
         );
     }
-    assert_eq!(list(&u).await, [] as [Value; 0]);
+    assert_eq!(list(&u, SONGS).await, [] as [Value; 0]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_song_whose_guilds_were_all_deleted_shows_nowhere(pool: PgPool) {
     let u = users(pool).await;
     let (book, _) = two_guilds(&u).await;
-    create(&u, only_in("Apple waltz", &[&book])).await;
+    create(&u, SONGS, only_in("Apple waltz", &[&book])).await;
 
     hear(&u, guild_delete(BOOK_GUILD)).await;
     let path = format!("/discord/guilds/{}", book.as_str().unwrap());
     let (status, body) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
     assert_eq!(status, 204, "{body}");
 
-    let song = list(&u).await.remove(0);
+    let song = list(&u, SONGS).await.remove(0);
     assert_eq!(
         (&song["all_guilds"], &song["guild_ids"]),
         (&json!(false), &json!([]))
@@ -214,15 +208,7 @@ async fn a_song_whose_guilds_were_all_deleted_shows_nowhere(pool: PgPool) {
 
 // ---- /sing and /songs ---------------------------------------------------------
 
-pub(super) const CONFUSED: &str = "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUyZDRwN2V5aTgxYTB1bnNtMXAycXM1MjI2MDRreW8zeGNlZGZiOWwwbCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/xT0xeuOy2Fcl9vDGiA/giphy.gif";
-
 /// An Admin and a bot that has joined the Book Club.
-async fn a_guild_with_the_bot(pool: PgPool) -> Users {
-    let u = users_with_env(pool, &[TOKEN]).await;
-    hear(&u, guild_create(BOOK_GUILD, "Book Club")).await;
-    u
-}
-
 /// Someone in the Book Club runs `name`, with what they typed as `song`.
 fn command(name: &str, song: Option<&str>, typing: bool) -> String {
     let mut event = captured(&runs(name, "fr"));
@@ -238,11 +224,7 @@ fn command(name: &str, song: Option<&str>, typing: bool) -> String {
 
 /// What the bot posts in answer to the command.
 async fn posted(u: &Users, name: &str, song: Option<&str>) -> String {
-    u.app.mock.reset().await;
-    discord_hears_back(u, accepted()).await;
-    hear(u, command(name, song, false)).await;
-    let said = said(u).await;
-    said[1].2["content"].as_str().unwrap().to_owned()
+    answer_to(u, command(name, song, false)).await
 }
 
 /// The names suggested while `typed` is typed.
@@ -261,6 +243,7 @@ async fn suggested(u: &Users, typed: &str) -> Vec<String> {
 async fn song(u: &Users, name: &str, body: &str) -> Value {
     create(
         u,
+        SONGS,
         json!({ "name": name, "body": body, "all_guilds": true, "guild_ids": [] }),
     )
     .await
@@ -270,7 +253,7 @@ async fn song(u: &Users, name: &str, body: &str) -> Value {
 async fn song_of_elsewhere(u: &Users, name: &str) {
     hear(u, guild_create(OTHER_GUILD, "Chess Club")).await;
     let chess = guilds(u).await[1]["id"].clone();
-    create(u, only_in(name, &[&chess])).await;
+    create(u, SONGS, only_in(name, &[&chess])).await;
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -411,7 +394,7 @@ async fn a_reload_that_fails_keeps_what_was_read(pool: PgPool) {
 async fn a_deleted_guild_that_comes_back_gets_none_of_its_songs(pool: PgPool) {
     let u = a_guild_with_the_bot(pool).await;
     let book = guilds(&u).await[0]["id"].clone();
-    create(&u, only_in("Apple waltz", &[&book])).await;
+    create(&u, SONGS, only_in("Apple waltz", &[&book])).await;
     assert_eq!(posted(&u, "sing", None).await, "La");
 
     hear(&u, guild_delete(BOOK_GUILD)).await;
@@ -450,4 +433,35 @@ async fn sing_and_songs_are_registered_in_guilds_only(pool: PgPool) {
         menu[1]["description_localizations"]["fr"],
         "Liste les chansons"
     );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_guild_deleted_while_a_song_is_replaced_refuses_it_without_a_deadlock(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    hear(&u, guild_create(BOOK_GUILD, "Book Club")).await;
+    let guild = guilds(&u).await[0]["id"].clone();
+    let mut song = everywhere("Tune", "La la la");
+    song["all_guilds"] = false.into();
+    song["guild_ids"] = json!([guild]);
+    let held = create(&u, SONGS, song.clone()).await;
+    let one = format!("{SONGS}/{}", held["id"].as_str().unwrap());
+
+    // The first half of a Guild's deletion, then the rest once the write waits.
+    let mut deletion = pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM guilds FOR UPDATE")
+        .execute(&mut *deletion)
+        .await
+        .unwrap();
+    let replacing = api(&u.app, "PUT", &one, Some(&u.admin), Some(song));
+    let deleting = async {
+        until_blocked(&pool, "the replacement").await;
+        sqlx::query("DELETE FROM guilds")
+            .execute(&mut *deletion)
+            .await
+            .expect("no deadlock");
+        deletion.commit().await.unwrap();
+    };
+    let ((status, body), ()) = tokio::join!(replacing, deleting);
+
+    assert_eq!(status, 422, "{body}");
 }

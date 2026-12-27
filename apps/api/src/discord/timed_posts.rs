@@ -124,7 +124,12 @@ async fn post_birthday(
     let Some(claimed) = claimed else {
         return Ok(());
     };
-    let nonce = nonce(claimed, "birthday", date, birthday.id);
+    let nonce = nonce(
+        claimed,
+        "birthday",
+        &date.to_julian_day().to_be_bytes(),
+        birthday.id,
+    );
     posts::to_post_channel(state, guild, &birthday.body, nonce).await
 }
 
@@ -218,16 +223,18 @@ async fn song(
     let Some(song) = content::any_of(&shown) else {
         return Ok(());
     };
-    let nonce = nonce(claimed.id, "song", in_paris(due).date(), claimed.id);
+    // The claimed instant: a second Song the same day is another message.
+    let instant = due.unix_timestamp_nanos().to_be_bytes();
+    let nonce = nonce(claimed.id, "song", &instant, claimed.id);
     posts::to_post_channel(state, guild, &song.body, nonce).await
 }
 
 /// The claim's key as Discord's nonce.
-fn nonce(guild: Uuid, kind: &str, date: Date, entry: Uuid) -> u64 {
+fn nonce(guild: Uuid, kind: &str, when: &[u8], entry: Uuid) -> u64 {
     let mut hash = Sha256::new();
     hash.update(guild.as_bytes());
     hash.update(kind);
-    hash.update(date.to_julian_day().to_be_bytes());
+    hash.update(when);
     hash.update(entry.as_bytes());
     let mut first = [0; 8];
     first.copy_from_slice(&hash.finalize()[..8]);

@@ -21,10 +21,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { unwrap } from '@/lib/api';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { LoadFailure } from '../content/LoadFailure';
-import { sentScope, sortedIds, useGuilds, type Scope } from '../content/scope';
-import { ScopeField } from '../content/ScopeField';
-import { textRule } from '../content/text-rule';
+import { excerpt } from '../content/excerpt';
+import { Loaded } from '../content/Loaded';
+import { scopeOf, sentScope, useGuilds, type Scope } from '../content/scope';
+import { ScopeFormField } from '../content/ScopeFormField';
+import { MESSAGE_CHARS, textRule } from '../content/text-rule';
 import { useCommandReplies, useDescription } from './CommandReplies';
 
 interface Values {
@@ -33,34 +34,28 @@ interface Values {
   scope: Scope;
 }
 
-const replyRule = textRule(2000, { required: 'commandReplies.replyRequired', tooLong: 'commandReplies.replyTooLong' });
+const replyRule = textRule(MESSAGE_CHARS, { required: 'commandReplies.replyRequired', tooLong: 'commandReplies.replyTooLong' });
 
 const route = getRouteApi('/_authenticated/_frame/admin/discord/command-replies/$replyId');
 
 /** The page of a new Command reply. The commands to choose from come with the list. */
 export function NewCommandReply() {
-  return <Loaded>{(list) => <ReplyForm commands={list.commands} />}</Loaded>;
+  const query = useCommandReplies((held) => held);
+  return <Loaded query={query}>{(list) => <ReplyForm commands={list.commands} />}</Loaded>;
 }
 
 /** The page of one Command reply, found in the list: the API has no single read. */
 export function EditCommandReply() {
   const { replyId } = route.useParams();
+  const query = useCommandReplies((held) => held);
   return (
-    <Loaded>
+    <Loaded query={query}>
       {(list) => {
         const reply = list.replies.find((other) => other.id === replyId);
         return reply ? <ReplyForm key={reply.id} commands={list.commands} reply={reply} /> : <NotFound />;
       }}
     </Loaded>
   );
-}
-
-function Loaded({ children }: Readonly<{ children: (list: CommandReplyList) => React.ReactNode }>) {
-  const { t } = useTranslation('discord');
-  const list = useCommandReplies((held) => held);
-  if (list.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (list.isLoadingError) return <LoadFailure error={list.error} onRetry={() => void list.refetch()} />;
-  return <>{children(list.data)}</>;
 }
 
 function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; reply?: CommandReply }>) {
@@ -73,11 +68,11 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
     defaultValues: {
       command: reply?.command ?? '',
       reply: reply?.reply ?? '',
-      scope: { all_guilds: reply?.all_guilds ?? true, guild_ids: sortedIds(reply?.guild_ids ?? []) },
+      scope: scopeOf(reply),
     },
   });
   // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof replyRule>, true> | 'commandReplies.commandRequired' | 'content.scopeRequired';
+  type MessageKey = Exclude<ReturnType<typeof replyRule>, true> | 'commandReplies.commandRequired';
   const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
@@ -98,7 +93,7 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
         ? {
             removal: {
               id: reply.id,
-              title: t('commandReplies.deleteTitle', { command: reply.command }),
+              title: t('commandReplies.deleteTitle', { command: reply.command, reply: excerpt(reply.reply) }),
               remove: () => unwrap(deleteCommandReply(reply.id)),
             },
           }
@@ -149,17 +144,7 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
           </FormItem>
         )}
       />
-      <FormField
-        control={form.control}
-        name='scope'
-        rules={{
-          validate: (scope) => {
-            const sent = sentScope(scope, guilds.data);
-            return sent.all_guilds || sent.guild_ids.length > 0 || 'content.scopeRequired';
-          },
-        }}
-        render={({ field, fieldState }) => <ScopeField value={field.value} onChange={field.onChange} error={message(fieldState.error?.message)} />}
-      />
+      <ScopeFormField />
     </EntryEditor>
   );
 }

@@ -10,6 +10,7 @@ use super::{
     changed,
     scope::{Scope, Shown, replace_links},
 };
+use crate::discord::posts::MESSAGE_CHARS;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -18,9 +19,6 @@ use crate::{
     state::AppState,
     text,
 };
-
-/// A Discord message holds no more.
-const MAX_REPLY_CHARS: usize = 2000;
 
 /// A Random reply as the bot holds it.
 pub(crate) struct Cached {
@@ -106,8 +104,8 @@ struct Written {
 
 impl RandomReplyInput {
     fn checked(self) -> Result<Written, ApiError> {
-        let reply = text::typed(&self.reply, MAX_REPLY_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("reply must be 1 to {MAX_REPLY_CHARS} characters"))
+        let reply = text::typed(&self.reply, MESSAGE_CHARS).ok_or_else(|| {
+            ApiError::Validation(format!("reply must be 1 to {MESSAGE_CHARS} characters"))
         })?;
         Ok(Written {
             reply,
