@@ -25,9 +25,6 @@ Which books carry a Tag is not shown.
   removed from them; if not, that no book has it. Both ask, because a Tag deleted by mistake has to
   be typed in again.
 
-The page is built once the API [says whether a Tag is on any
-book](https://github.com/Lmottet/shelf/issues/411).
-
 ## States
 
 - **No Tag yet:** offers to add the first one.
@@ -39,5 +36,9 @@ Nothing.
 
 ## Endpoints
 
-`GET /tags`, `POST /tags`, `PATCH /tags/{id}`, `DELETE /tags/{id}`, and whether a Tag is used, once
-it exists.
+`GET /tags`, `POST /tags`, `PATCH /tags/{id}`, `DELETE /tags/{id}`, and whether a Tag is used
+([to build](https://github.com/Lmottet/shelf/issues/411)).
+
+## API needed first
+
+[Say whether a Tag is on any book](https://github.com/Lmottet/shelf/issues/411).

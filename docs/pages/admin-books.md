@@ -33,11 +33,8 @@ The search text.
 
 ## Endpoints
 
-- [Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316), which does
-  not exist yet.
+- Admin search over all shared Editions: [to build](https://github.com/Lmottet/shelf/issues/316).
 
-## API gaps
+## API needed first
 
-The page waits for that search, with no version that takes only an ISBN
-([#403](https://github.com/Lmottet/shelf/issues/403)). Until then a book is corrected from its
-[Author](admin-author.md) or [Series](admin-series.md).
+[Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316).

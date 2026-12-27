@@ -56,13 +56,11 @@ Nothing but the Meeting.
 - `POST /meetings`, `PATCH /meetings/{id}`.
 - `POST /meetings/{id}/cancel`, `DELETE /meetings/{id}`.
 - `PUT` and `DELETE /meetings/{id}/answers/{user_id}`.
-- [Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316), which does
-  not exist yet, and `GET /series` for suggestions.
+- Admin search over all shared Editions ([to build](https://github.com/Lmottet/shelf/issues/316)),
+  and `GET /series` for suggestions.
 
-## API gaps
+## API needed first
 
-- The books and Series picker waits for the search and is built once, in its final form
-  ([#402](https://github.com/Lmottet/shelf/issues/402)). Until then the form has no such field and
-  sends no `references`; the rest of the page does not wait.
+- [Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316).
 - The search only covers books Shelf already has. One it doesn't is looked up by ISBN on
   [Add](add-book.md), which saves it without adding it to anyone's Library.
