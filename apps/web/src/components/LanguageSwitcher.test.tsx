@@ -131,8 +131,8 @@ describe('the User’s language', () => {
     await waitFor(() => {
       expect(api.patches).toEqual([{ language: 'en' }]);
     });
-    await act(() => first.router.navigate({ to: '/admin' }));
-    expect(await screen.findByRole('heading', { name: 'Admin' })).toBeInTheDocument();
+    await act(() => first.router.navigate({ to: '/admin/members' }));
+    expect(await screen.findByRole('heading', { name: 'Members' })).toBeInTheDocument();
     first.unmount();
     localStorage.clear();
 

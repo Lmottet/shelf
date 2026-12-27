@@ -1,6 +1,8 @@
-import { Link, linkOptions, Outlet } from '@tanstack/react-router';
+import { linkOptions } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
+
+import { SectionWithTabs } from '@/components/SectionWithTabs';
 
 const tabs = [
   // Exact: every other tab's address starts with this one.
@@ -13,17 +15,5 @@ const tabs = [
 /** My library: its title and tabs around each of them. */
 export function LibraryLayout() {
   const { t } = useTranslation('library');
-  return (
-    <div className='flex flex-col gap-4'>
-      <h1 className='text-2xl font-semibold'>{t('title')}</h1>
-      <nav aria-label={t('nav')} className='flex flex-wrap gap-4 border-b pb-2'>
-        {tabs.map(({ label, link }) => (
-          <Link key={link.to} {...link} className='text-muted-foreground [&.active]:text-foreground font-medium'>
-            {t(label)}
-          </Link>
-        ))}
-      </nav>
-      <Outlet />
-    </div>
-  );
+  return <SectionWithTabs title={t('title')} navLabel={t('nav')} tabs={tabs.map(({ label, link }) => ({ label: t(label), link }))} />;
 }

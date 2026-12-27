@@ -1,6 +1,6 @@
 import { Link, linkOptions } from '@tanstack/react-router';
 
-import { BookOpen, ChartColumn, House, Library, Users } from 'lucide-react';
+import { BookOpen, ChartColumn, House, Library, LibraryBig, LogOut, MessageCircle, Newspaper, UserCog, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 /** A member's five places. */
@@ -13,11 +13,22 @@ export const memberPlaces = [
   { label: 'frame.places.stats', icon: ChartColumn, link: linkOptions({ to: '/stats' }) },
 ] as const;
 
+/** Admin mode's places, and the way out of it. */
+export const adminPlaces = [
+  { label: 'frame.admin.meetings', icon: BookOpen, link: linkOptions({ to: '/admin/meetings' }) },
+  { label: 'frame.admin.blog', icon: Newspaper, link: linkOptions({ to: '/admin/blog' }) },
+  // Not `/admin/catalogue/books`, so that it stays marked on the other tabs.
+  { label: 'frame.admin.catalogue', icon: LibraryBig, link: linkOptions({ to: '/admin/catalogue' }) },
+  { label: 'frame.admin.members', icon: UserCog, link: linkOptions({ to: '/admin/members' }) },
+  { label: 'frame.admin.discord', icon: MessageCircle, link: linkOptions({ to: '/admin/discord' }) },
+  { label: 'frame.admin.leave', icon: LogOut, link: linkOptions({ to: '/', activeOptions: { exact: true, includeSearch: false } }) },
+] as const;
+
 /**
  * The navigation, one `<nav>` for every width: a bar at the bottom of the screen on a phone, part
  * of the header from 1024 px. The link to where the User is, is marked (`aria-current`).
  */
-export function PlacesNav({ places }: Readonly<{ places: typeof memberPlaces }>) {
+export function PlacesNav({ places }: Readonly<{ places: readonly ((typeof memberPlaces)[number] | (typeof adminPlaces)[number])[] }>) {
   const { t } = useTranslation();
   return (
     <nav aria-label={t('frame.navigation')} className='bg-background fixed inset-x-0 bottom-0 z-10 flex border-t lg:static lg:gap-1 lg:border-t-0'>

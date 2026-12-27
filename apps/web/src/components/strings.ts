@@ -7,6 +7,7 @@ export const fr = {
   frame: {
     navigation: 'Navigation',
     places: { home: 'Accueil', library: 'Ma bibliothèque', group: 'Le groupe', meetings: 'Club de lecture', stats: 'Statistiques' },
+    admin: { meetings: 'Rencontres', blog: 'Blog', catalogue: 'Catalogue', members: 'Membres', discord: 'Discord', leave: 'Quitter' },
     add: 'Ajouter',
     blog: 'Blog',
     userMenu: `Menu${NNBSP}: {{name}}`,
@@ -39,6 +40,7 @@ export const en = {
   frame: {
     navigation: 'Navigation',
     places: { home: 'Home', library: 'My library', group: 'The group', meetings: 'Book club', stats: 'Stats' },
+    admin: { meetings: 'Meetings', blog: 'Blog', catalogue: 'Catalogue', members: 'Members', discord: 'Discord', leave: 'Leave' },
     add: 'Add',
     blog: 'Blog',
     userMenu: 'Menu: {{name}}',

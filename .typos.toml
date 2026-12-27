@@ -35,6 +35,7 @@ extend-glob = [
     "fr.ts",
     "strings.ts",
     "member-pages.ts",
+    "admin-pages.ts",
     "DisplayNameStep.test.tsx",
     "LanguageSwitcher.test.tsx",
     # The Discord Library commands and their tests.

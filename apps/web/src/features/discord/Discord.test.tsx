@@ -69,7 +69,7 @@ async function card(name: string) {
 }
 
 describe('the Discord section of the Admin area', () => {
-  it('is reached from the Admin page and lists the Guilds as the API orders them', async () => {
+  it('is reached from Admin mode and lists the Guilds as the API orders them', async () => {
     server.use(admin(), guildsHandler([aGuild(), aGuild({ id: 'left', name: 'Atlas', left_at: '2026-12-01T10:00:00Z' })]), channelsHandler(aGuild()));
     const { router, user } = renderApp('/admin', { languages: ['en'] });
 
@@ -105,12 +105,12 @@ describe('the Discord section of the Admin area', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
-  it('sends other Users home', async () => {
+  it('is not found by other Users', async () => {
     server.use(meHandler(aMe({ language: 'en', role: 'member' })));
     const { router } = renderApp('/admin/discord', { languages: ['en'] });
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/discord');
   });
 });
 
