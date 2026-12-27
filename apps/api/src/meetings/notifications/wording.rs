@@ -5,10 +5,10 @@
 use std::borrow::Cow;
 
 use serde_json::json;
-use time::{Month, OffsetDateTime};
+use time::OffsetDateTime;
 
 use super::{Kind, Scheduled};
-use crate::{clock, language::Language, push};
+use crate::{language::Language, meetings::dates, push};
 
 /// Every word of a language: a key one of them lacks does not compile.
 struct Words {
@@ -25,14 +25,7 @@ struct Words {
     new_link: &'static str,
     link_removed: &'static str,
     link_changed: &'static str,
-    /// Monday first.
-    weekdays: [&'static str; 7],
-    /// January first.
-    months: [&'static str; 12],
-    /// Between a date and its time.
-    at: &'static str,
-    /// The first day of a month.
-    first: &'static str,
+    dates: &'static dates::Words,
 }
 
 const FR: Words = Words {
@@ -47,25 +40,7 @@ const FR: Words = Words {
     new_link: "Nouveau lien\u{202f}: ",
     link_removed: "Lien retiré",
     link_changed: "Lien modifié",
-    weekdays: [
-        "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
-    ],
-    months: [
-        "janvier",
-        "février",
-        "mars",
-        "avril",
-        "mai",
-        "juin",
-        "juillet",
-        "août",
-        "septembre",
-        "octobre",
-        "novembre",
-        "décembre",
-    ],
-    at: "à",
-    first: "1er",
+    dates: &dates::FR,
 };
 
 const EN: Words = Words {
@@ -80,31 +55,7 @@ const EN: Words = Words {
     new_link: "New link: ",
     link_removed: "Link removed",
     link_changed: "Link changed",
-    weekdays: [
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-        "Sunday",
-    ],
-    months: [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ],
-    at: "at",
-    first: "1",
+    dates: &dates::EN,
 };
 
 fn words(language: Language) -> &'static Words {
@@ -112,30 +63,6 @@ fn words(language: Language) -> &'static Words {
         Language::Fr => &FR,
         Language::En => &EN,
     }
-}
-
-/// "Jeudi 14 mars à 19:00".
-fn when(at: OffsetDateTime, words: &Words) -> String {
-    let at = clock::in_paris(at);
-    let weekday = words.weekdays[usize::from(at.weekday().number_days_from_monday())];
-    let day = match at.day() {
-        1 => words.first.to_owned(),
-        day => day.to_string(),
-    };
-    let month = words.months[usize::from(u8::from(at.month()) - u8::from(Month::January))];
-    let mut letters = weekday.chars();
-    let capital: String = letters
-        .next()
-        .into_iter()
-        .flat_map(char::to_uppercase)
-        .collect();
-    format!(
-        "{capital}{} {day} {month} {} {:02}:{:02}",
-        letters.as_str(),
-        words.at,
-        at.hour(),
-        at.minute(),
-    )
 }
 
 // A message stays within the 4096 bytes Expo takes, counted as JSON writes it:
@@ -185,7 +112,7 @@ fn body(
     place: Option<&str>,
     words: &Words,
 ) -> String {
-    let when = when(starts_at, words);
+    let when = dates::when(starts_at, words.dates);
     join([Some(when.as_str()), subject, place])
 }
 
@@ -196,7 +123,7 @@ fn join<'a>(parts: impl IntoIterator<Item = Option<&'a str>>) -> String {
 /// [`body`] naming what changed, each with its new value. The link is only
 /// given when it changed.
 fn changed_body(meeting: &Scheduled, subject: Option<&str>, words: &Words) -> String {
-    let mut start = when(meeting.starts_at, words);
+    let mut start = dates::when(meeting.starts_at, words.dates);
     if meeting.changed_start {
         start.insert_str(0, words.new_start);
     }
@@ -282,10 +209,8 @@ mod tests {
                 words.new_link,
                 words.link_removed,
                 words.link_changed,
-                words.at,
-                words.first,
             ];
-            for text in texts.iter().chain(&words.weekdays).chain(&words.months) {
+            for text in texts {
                 assert_ne!(text.trim(), "");
             }
         }
@@ -308,48 +233,6 @@ mod tests {
                 assert!(!text.contains(mark), "{text}");
             }
         }
-    }
-
-    #[test]
-    fn the_start_is_written_as_paris_reads_it_on_both_sides_of_a_dst_change() {
-        for (at, fr, en) in [
-            // The clocks go forward on 31 March 2030.
-            (
-                datetime!(2030-03-30 18:00 UTC),
-                "Samedi 30 mars à 19:00",
-                "Saturday 30 March at 19:00",
-            ),
-            (
-                datetime!(2030-03-31 18:00 UTC),
-                "Dimanche 31 mars à 20:00",
-                "Sunday 31 March at 20:00",
-            ),
-            // They go back on 27 October.
-            (
-                datetime!(2030-10-26 17:05 UTC),
-                "Samedi 26 octobre à 19:05",
-                "Saturday 26 October at 19:05",
-            ),
-            (
-                datetime!(2030-10-27 17:05 UTC),
-                "Dimanche 27 octobre à 18:05",
-                "Sunday 27 October at 18:05",
-            ),
-            // Already the next day in Paris, the first of a month.
-            (
-                datetime!(2029-12-31 23:00 UTC),
-                "Mardi 1er janvier à 00:00",
-                "Tuesday 1 January at 00:00",
-            ),
-        ] {
-            assert_eq!(when(at, &FR), fr);
-            assert_eq!(when(at, &EN), en);
-        }
-    }
-
-    #[test]
-    fn the_last_instant_a_meeting_can_have_is_still_written() {
-        assert!(when(datetime!(9999-12-31 23:59 UTC), &FR).contains("décembre"));
     }
 
     #[test]

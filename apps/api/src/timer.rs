@@ -3,7 +3,8 @@
 //! through [`AppState::timer_wake`], so no feature depends on this module.
 //!
 //! The next due instant lives only in memory, so Postgres is touched only at
-//! boot, when something is due, after such a write and once an hour.
+//! boot, when something is due or to be tried again, after such a write and
+//! once an hour.
 
 use std::time::Duration;
 
@@ -26,6 +27,9 @@ pub async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     push::read_receipts(state).await;
     [
         meetings::notifications::run_due(state).await,
+        // Before the timed posts: it may empty the settings cache, and they
+        // must be worked out from what is read after that.
+        meetings::posts::run_due(state).await,
         discord::timed_posts::run_due(state).await,
     ]
     .into_iter()

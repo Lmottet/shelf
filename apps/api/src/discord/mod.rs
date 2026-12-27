@@ -27,4 +27,5 @@ pub use commands::{Audience, Complete, Descriptions, Invocation, Menu, Run, Slas
 pub use events::{EventError, Intake, handle_event};
 pub use gateway::{Bot, start};
 pub use handle::Discord;
+pub(crate) use settings::reload_settings;
 pub use settings::{GuildSettings, guild_settings};

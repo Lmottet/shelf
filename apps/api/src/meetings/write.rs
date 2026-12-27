@@ -3,13 +3,14 @@
 //! kept here: `schedule_set_at`, and `changed_at` with what it touched.
 
 use axum::{extract::State, http::StatusCode};
-use time::{Duration, OffsetDateTime};
+use time::OffsetDateTime;
 
 use super::{
     Changed, Meeting, answers,
     input::{Details, MeetingChanges, NewMeeting},
     lock_open, meeting_query,
     references::References,
+    schedule::QUIET,
 };
 use crate::{
     auth::AdminUser,
@@ -18,9 +19,6 @@ use crate::{
     ids::MeetingId,
     state::AppState,
 };
-
-/// Changes closer than this are told together.
-const ACCUMULATION: Duration = Duration::minutes(5);
 
 impl Changed {
     /// The record once `old` becomes `new` at `now`.
@@ -31,7 +29,7 @@ impl Changed {
         if !(start || place || link) {
             return self;
         }
-        let recent = self.at.is_some_and(|at| now - at < ACCUMULATION);
+        let recent = self.at.is_some_and(|at| now - at < QUIET);
         Self {
             at: Some(now),
             start: start || (recent && self.start),

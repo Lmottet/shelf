@@ -17,6 +17,7 @@ mod silence;
 mod songs;
 mod triggers;
 
+use futures_util::FutureExt;
 use time::{Duration, OffsetDateTime};
 use twilight_gateway::{Intents, Shard, ShardId};
 use wiremock::{
@@ -85,6 +86,7 @@ async fn a_joined_guild_is_listed_with_only_fun_slash_commands_on(pool: PgPool) 
     assert_eq!(guild["reactions_enabled"], false);
     assert_eq!(guild["birthdays_enabled"], false);
     assert_eq!(guild["songs_enabled"], false);
+    assert_eq!(guild["book_club_enabled"], false);
     assert_eq!(guild["post_channel_id"], Value::Null);
     assert_eq!(guild["left_at"], Value::Null);
 }
@@ -172,6 +174,8 @@ async fn an_admin_changes_one_setting_at_a_time(pool: PgPool) {
         ("reactions_enabled", json!(true)),
         ("birthdays_enabled", json!(true)),
         ("songs_enabled", json!(true)),
+        ("book_club_enabled", json!(true)),
+        ("book_club_enabled", json!(false)),
         ("post_channel_id", json!("400000000000000005")),
         ("post_channel_id", Value::Null),
     ] {
@@ -197,6 +201,7 @@ async fn a_change_that_cannot_be_read_saves_nothing(pool: PgPool) {
 
     for change in [
         json!({ "songs_enabled": null }),
+        json!({ "book_club_enabled": null }),
         json!({ "post_channel_id": "general" }),
         json!({ "post_channel_id": "0" }),
         json!({ "post_channel_id": "18446744073709551615" }),
@@ -230,6 +235,54 @@ fn assert_chosen_settings(guild: &Value) {
     assert_eq!(guild["commands_enabled"], false);
     assert_eq!(guild["songs_enabled"], true);
     assert_eq!(guild["post_channel_id"], "42");
+}
+
+/// When book club was last turned on.
+async fn book_club_since(u: &Users) -> Option<time::OffsetDateTime> {
+    sqlx::query_scalar("SELECT book_club_enabled_at FROM guilds")
+        .fetch_one(&u.pool)
+        .await
+        .unwrap()
+}
+
+/// Whether a write left the timer a wake; takes it.
+fn woken(u: &Users) -> bool {
+    u.app.state.timer_wake.notified().now_or_never().is_some()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn book_club_remembers_when_it_was_last_turned_on(pool: PgPool) {
+    let (u, guild) = a_guild_with_a_bot(pool, &[TOKEN]).await;
+    assert_eq!(book_club_since(&u).await, None);
+    let change = |on: bool| json!({ "book_club_enabled": on });
+
+    change_guild(&u, &guild, change(true)).await;
+    let first = book_club_since(&u).await.expect("turned on");
+    assert!(woken(&u), "turned on");
+
+    u.app.clock.advance(Duration::minutes(1));
+    change_guild(&u, &guild, change(true)).await;
+    change_guild(&u, &guild, json!({ "songs_enabled": true })).await;
+    assert_eq!(book_club_since(&u).await, Some(first), "already on");
+
+    change_guild(&u, &guild, change(false)).await;
+    assert_eq!(book_club_since(&u).await, Some(first), "turned off");
+
+    u.app.clock.advance(Duration::minutes(1));
+    change_guild(&u, &guild, change(true)).await;
+    let again = book_club_since(&u).await.expect("turned on");
+    assert!(
+        again - first >= Duration::minutes(2),
+        "{first} then {again}"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn book_club_registers_no_slash_command(pool: PgPool) {
+    let (u, guild) = a_guild_with_a_bot(pool, &[TOKEN]).await;
+    let (status, body) = change_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(u.app.mock.received_requests().await.unwrap().is_empty());
 }
 
 async fn updated_at(u: &Users) -> time::OffsetDateTime {
@@ -451,6 +504,7 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
             reactions_enabled: false,
             birthdays_enabled: false,
             songs_enabled: false,
+            book_club_enabled: false,
             post_channel_id: None,
             silenced_until: None,
             next_song_at: None,
@@ -462,6 +516,10 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
     let chosen = settings(&u, BOOK_GUILD).await.expect("known");
     assert!(chosen.songs_enabled && !chosen.commands_enabled);
     assert_eq!(chosen.post_channel_id, Some(Id::new(42)));
+    let book_guild = guilds(&u).await[0].clone();
+    let (status, _) = change_guild(&u, &book_guild, json!({ "book_club_enabled": true })).await;
+    assert_eq!(status, 200);
+    assert!(settings(&u, BOOK_GUILD).await.unwrap().book_club_enabled);
 
     // A change the API did not make is seen after 5 minutes.
     sqlx::query("UPDATE guilds SET reactions_enabled = true")

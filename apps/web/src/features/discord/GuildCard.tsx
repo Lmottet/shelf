@@ -33,6 +33,7 @@ const SWITCHES = [
   ['reactions_enabled', 'reactionsEnabled'],
   ['birthdays_enabled', 'birthdaysEnabled'],
   ['songs_enabled', 'songsEnabled'],
+  ['book_club_enabled', 'bookClubEnabled'],
 ] as const;
 
 /** A silence lasts hours: its day of the week and time say when it ends. */
