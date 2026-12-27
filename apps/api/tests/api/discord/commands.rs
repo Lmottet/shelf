@@ -21,14 +21,14 @@ use super::{
 };
 use crate::support::{Users, users_with_env};
 
-const GLOBAL: &str = "/discord/api/v10/applications/300000000000000004/commands";
+pub(super) const GLOBAL: &str = "/discord/api/v10/applications/300000000000000004/commands";
 
-fn guild_menu(guild: &str) -> String {
+pub(super) fn guild_menu(guild: &str) -> String {
     format!("/discord/api/v10/applications/{BOT}/guilds/{guild}/commands")
 }
 
 /// Discord accepting every registration.
-async fn discord_takes_registrations(u: &Users) {
+pub(super) async fn discord_takes_registrations(u: &Users) {
     Mock::given(method("PUT"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
         .mount(&u.app.mock)
@@ -36,7 +36,7 @@ async fn discord_takes_registrations(u: &Users) {
 }
 
 /// The list each registration on `route` sent, oldest first.
-async fn registered(u: &Users, route: &str) -> Vec<Value> {
+pub(super) async fn registered(u: &Users, route: &str) -> Vec<Value> {
     let requests = u.app.mock.received_requests().await.unwrap();
     requests
         .iter()
@@ -46,15 +46,14 @@ async fn registered(u: &Users, route: &str) -> Vec<Value> {
 }
 
 /// The bot's first connection, in one Guild.
-async fn connect(u: &Users) {
+pub(super) async fn connect(u: &Users) {
     hear(u, ready(&[BOOK_GUILD])).await;
     hear(u, guild_create(BOOK_GUILD, "Book Club")).await;
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_empty_list_replaces_the_global_list_and_each_guilds(pool: PgPool) {
-    let u = users_with_env(pool, &[TOKEN]).await;
-    discord_takes_registrations(&u).await;
+    let u = with_commands(pool, Vec::new(), &[TOKEN]).await;
     connect(&u).await;
 
     assert_eq!(registered(&u, GLOBAL).await, [json!([])]);
@@ -241,7 +240,7 @@ const REPLY: &str =
     "/discord/api/v10/webhooks/300000000000000004/interaction-token/messages/@original";
 
 /// Someone, unknown to Shelf, runs a slash command.
-fn runs(name: &str, locale: &str) -> String {
+pub(super) fn runs(name: &str, locale: &str) -> String {
     runs_in(BOOK_GUILD, name, locale)
 }
 
@@ -256,7 +255,7 @@ fn runs_in(guild: &str, name: &str, locale: &str) -> String {
 
 /// Discord accepting the reply to a command, and answering the acknowledgement
 /// with `acknowledgement`.
-async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
+pub(super) async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
     Mock::given(method("POST"))
         .and(path(ACKNOWLEDGE))
         .respond_with(acknowledgement)
@@ -278,12 +277,12 @@ async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
         .await;
 }
 
-fn accepted() -> ResponseTemplate {
+pub(super) fn accepted() -> ResponseTemplate {
     ResponseTemplate::new(204)
 }
 
 /// What the bot said to Discord, in order.
-async fn said(u: &Users) -> Vec<(String, String, Value)> {
+pub(super) async fn said(u: &Users) -> Vec<(String, String, Value)> {
     let requests = u.app.mock.received_requests().await.unwrap();
     requests
         .iter()

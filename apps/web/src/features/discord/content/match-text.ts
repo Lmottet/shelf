@@ -1,6 +1,9 @@
 /** Lower case and without accents, so that "ete" finds "Été". */
 function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
 }
 
 /** Whether what was typed is in any of the texts. */

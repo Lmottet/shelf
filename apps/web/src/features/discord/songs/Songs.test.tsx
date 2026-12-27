@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getCreateSongUrl,
   getDeleteSongUrl,
+  getListGuildChannelsUrl,
   getListGuildsUrl,
   getListSongsUrl,
   getReplaceSongUrl,
@@ -49,6 +50,8 @@ function api(songs: Song[], language: Language = 'en') {
   server.use(
     meHandler(aMe({ role: 'admin', language })),
     http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json([book, atlas])),
+    // The Guild cards, where the Discord section opens.
+    ...[book, atlas].map((guild) => http.get(apiUrl(getListGuildChannelsUrl(guild.id)), () => HttpResponse.json([]))),
     http.get(apiUrl(getListSongsUrl()), () => HttpResponse.json(state.songs)),
     http.post(apiUrl(getCreateSongUrl()), async ({ request }) => {
       const input = (await request.json()) as SongInput;
@@ -150,7 +153,9 @@ describe('writing a Song', () => {
     const state = api([]);
     const { user } = renderApp('/admin/discord/songs/new', { languages: ['en'] });
 
-    await user.type(await screen.findByRole('textbox', { name: 'Name' }), '🎵'.repeat(50));
+    // Pasted: typing 50 characters takes seconds.
+    await user.click(await screen.findByRole('textbox', { name: 'Name' }));
+    await user.paste('🎵'.repeat(50));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Enter a text.')).toBeInTheDocument();

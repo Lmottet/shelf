@@ -51,7 +51,11 @@ macro_rules! replace_links {
                 .execute(&mut *$conn)
                 .await?;
             sqlx::query!(
-                "INSERT INTO " + $table + " (" + $entry + ", guild_id)
+                "INSERT INTO "
+                    + $table
+                    + " ("
+                    + $entry
+                    + ", guild_id)
                  SELECT $1, unnest($2::uuid[])",
                 $id,
                 $guild_ids as &[uuid::Uuid],

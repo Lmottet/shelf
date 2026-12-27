@@ -27,7 +27,7 @@ use twilight_model::{
     },
 };
 
-use super::guild_settings;
+use super::{content, guild_settings};
 use crate::state::AppState;
 
 /// Discord's refusal of a second acknowledgement.
@@ -147,9 +147,9 @@ impl SlashCommand {
     }
 }
 
-/// Every slash command of the bot. None yet.
+/// Every slash command of the bot, each module giving its own.
 pub(crate) fn all() -> Vec<SlashCommand> {
-    Vec::new()
+    [content::song_commands::all()].concat()
 }
 
 fn definitions(state: &AppState, menu: Menu) -> Vec<Command> {

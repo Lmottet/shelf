@@ -17,7 +17,6 @@ import { EntryEditor } from '../content/EntryEditor';
 import { sentScope, useGuilds, type Scope } from '../content/scope';
 import { ScopeField } from '../content/ScopeField';
 import { textRule } from '../content/text-rule';
-
 import { useSongs } from './Songs';
 
 interface Values {
@@ -29,10 +28,7 @@ interface Values {
 const nameRule = textRule(50, { required: 'songs.nameRequired', tooLong: 'songs.nameTooLong' });
 const bodyRule = textRule(2000, { required: 'songs.bodyRequired', tooLong: 'songs.bodyTooLong' });
 
-type MessageKey =
-  | Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule>, true>
-  | 'songs.nameTaken'
-  | 'content.scopeRequired';
+type MessageKey = Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule>, true> | 'songs.nameTaken' | 'content.scopeRequired';
 
 /** The page of a new Song. */
 export function NewSong() {
@@ -121,9 +117,7 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
             return sent.all_guilds || sent.guild_ids.length > 0 || 'content.scopeRequired';
           },
         }}
-        render={({ field, fieldState }) => (
-          <ScopeField value={field.value} onChange={field.onChange} error={message(fieldState.error?.message)} />
-        )}
+        render={({ field, fieldState }) => <ScopeField value={field.value} onChange={field.onChange} error={message(fieldState.error?.message)} />}
       />
     </EntryEditor>
   );
