@@ -35,4 +35,5 @@ mod sessions;
 mod shutdown;
 mod stats;
 mod tags;
+mod timer;
 mod users;

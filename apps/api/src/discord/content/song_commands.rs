@@ -9,6 +9,7 @@ use twilight_model::application::{
 
 use super::{CONFUSED_GIF, any_of, content, fold, songs::Cached};
 use crate::discord::posts::MESSAGE_CHARS;
+use crate::discord::reply;
 use crate::discord::{Audience, Descriptions, Invocation, Menu, SlashCommand};
 
 /// Room for the line saying how many names did not fit.
@@ -120,7 +121,7 @@ fn suggest(used: Invocation) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
 
 fn list(used: Invocation) -> BoxFuture<'static, String> {
     Box::pin(async move {
-        let french = used.locale.as_deref() == Some("fr");
+        let french = reply::french(used.locale.as_deref());
         let list = with_shown(&used, |shown| {
             let names: Vec<&str> = shown.iter().map(|song| song.name.as_str()).collect();
             one_message(&names, french)

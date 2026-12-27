@@ -89,6 +89,15 @@ pub(crate) async fn log_requests(req: Request, next: Next) -> Response {
     res
 }
 
+/// What a caught panic said.
+pub(crate) fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
+    payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("non-string panic payload")
+}
+
 /// For tower-http's `CatchPanicLayer`: a panic in any inner layer or handler
 /// becomes the generic 500, its message logged.
 #[allow(
@@ -96,11 +105,7 @@ pub(crate) async fn log_requests(req: Request, next: Next) -> Response {
     reason = "CatchPanicLayer calls it with an owned payload"
 )]
 pub(crate) fn panic_response(payload: Box<dyn std::any::Any + Send>) -> Response {
-    let msg = payload
-        .downcast_ref::<&str>()
-        .map(|s| (*s).to_string())
-        .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "non-string panic payload".to_string());
+    let msg = panic_message(payload.as_ref());
     ApiError::from(anyhow::anyhow!("panic: {msg}")).into_response()
 }
 

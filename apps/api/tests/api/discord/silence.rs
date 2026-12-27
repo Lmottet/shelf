@@ -15,6 +15,7 @@ use super::{
         runs,
     },
     guilds, hear,
+    reactions::edited_ago,
 };
 use crate::support::{Users, api, users_with_env};
 
@@ -23,8 +24,8 @@ const MESSAGES: &str = "/discord/api/v10/channels/400000000000000001/messages";
 /// Whether a message edited now gets the eyes.
 async fn watches(u: &Users) -> bool {
     let before = eyes(u).await;
-    let event = include_str!("events/message_update_edit.json");
-    hear(u, event.to_owned()).await;
+    let event = edited_ago(u, Duration::ZERO);
+    hear(u, event.to_string()).await;
     eyes(u).await > before
 }
 
