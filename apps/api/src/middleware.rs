@@ -118,7 +118,8 @@ pub(crate) async fn logging_panic<T>(task: &'static str, work: impl Future<Outpu
         Ok(done) => done,
         Err(payload) => {
             let panic = panic_message(payload.as_ref());
-            tracing::error!(task, panic, error_kind = "panic", "a task panicked");
+            // The task is in the kind: different tasks are different bugs.
+            tracing::error!(task, panic, error_kind = %format_args!("panic:{task}"), "a task panicked");
             resume_unwind(payload)
         }
     }

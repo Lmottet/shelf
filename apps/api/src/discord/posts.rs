@@ -43,11 +43,13 @@ impl Cause for NotPosted {
         }
     }
 
-    /// A 400 or a 401 is of what we send or of our token, not of the channel.
+    /// A 400 is of what we send, not of the channel. A 401 is not counted: the
+    /// post is tried again every few minutes, which would use up the month's
+    /// error reports, and the gateway reports a refused token.
     fn expected(&self) -> bool {
         match self {
             Self::Settings(e) => e.expected(),
-            Self::Refused(status) => !matches!(status, 400 | 401),
+            Self::Refused(status) => *status != 400,
             Self::NoBot | Self::NoChannel | Self::Unanswered => true,
         }
     }

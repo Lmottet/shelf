@@ -331,6 +331,18 @@ async fn two_bugs_behind_the_same_500_are_told_apart(pool: PgPool) {
         assert_eq!(res.status(), 500);
     }
 
+    // A request that fails while carrying what was typed.
+    let req = Request::post("/tags")
+        .header("x-request-id", "typed")
+        .header("authorization", format!("Bearer {token}"))
+        .header("content-type", "application/json")
+        .body(Body::from(
+            json!({ "name": secret, "is_spoiler": false, "color": "#112233" }).to_string(),
+        ))
+        .unwrap();
+    assert_eq!(send(app.router.clone(), req).await.status(), 500);
+    lines_of(&logs, "typed");
+
     for (request_id, kind) in [("column", "database:42703"), ("table", "database:42P01")] {
         let lines = lines_of(&logs, request_id);
         let kind = format!("error_kind={kind}");

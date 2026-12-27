@@ -243,16 +243,22 @@ pub(crate) trait Cause {
 impl Cause for sqlx::Error {
     fn kind(&self) -> String {
         let kind = match self {
+            // A constraint's and a column's name are the schema's: stable.
             sqlx::Error::Database(e) => {
-                return format!("database:{}", e.code().unwrap_or_default());
+                let code = e.code().unwrap_or_default();
+                return match e.constraint() {
+                    Some(constraint) => format!("database:{code}:{constraint}"),
+                    None => format!("database:{code}"),
+                };
             }
+            sqlx::Error::ColumnDecode { index, .. } => return format!("database:decode:{index}"),
             sqlx::Error::PoolTimedOut => "pool_timed_out",
             sqlx::Error::PoolClosed => "pool_closed",
             sqlx::Error::Io(_) => "io",
             sqlx::Error::Tls(_) => "tls",
             sqlx::Error::Protocol(_) => "protocol",
             sqlx::Error::RowNotFound => "row_not_found",
-            sqlx::Error::ColumnDecode { .. } | sqlx::Error::Decode(_) => "decode",
+            sqlx::Error::Decode(_) => "decode",
             _ => "other",
         };
         format!("database:{kind}")
