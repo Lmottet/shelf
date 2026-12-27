@@ -19,7 +19,7 @@ Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`, GitHub issue #1 (spec) and it
 
 ## Local checks and CI
 
-This section defines "verified" in this repo. **CI does the checking**, to keep load off this machine: several agents often build here at once. Where a skill says to run the full suite, the whole suite or the project's tests, push to a draft pull request and let CI run them.
+This section defines "verified" in this repo. **CI does the checking**, to keep load off this machine: several agents often build here at once. Where a skill says to run the full suite, the whole suite, the project's tests, lint, type-check or clippy, push to a draft pull request and let CI run them.
 
 **Before a push:** regenerate generated files, then run `cargo fmt` and `pnpm format:check`. Clippy, lint and type-check are CI's job, like the suites.
 
