@@ -46,7 +46,8 @@ whole history, whatever is chosen.
    - your average rating of them;
    - how many Loans you gave to other members, only above zero.
 
-Stopped books are not counted anywhere on the page.
+The number of stopped books is not shown. What you logged in one still counts in pages read and the
+Streak.
 
 **Quiet lines** (principle 3), for something dated today or yesterday, each shown once beside what
 it is about: a reached Reading goal and a new Badge. The goal's Badge adds no second line. The
@@ -62,8 +63,8 @@ browser's memory of lines already shown is shared with [Home](home.md).
 
 ## States
 
-- **Never finished a book:** one warm line and a link to My library, in place of the figures and the
-  books. The goal and any Streak or Badge still show.
+- **Never finished a book:** one warm line and a link to My library, in place of the books. Pages
+  read and the chart still show when there are some, as do the goal and any Streak or Badge.
 - **A year with nothing finished:** its goal, and one plain line in place of the books. Pages read
   and the chart still show when there are some.
 - **No current Streak and no record, or no Badge:** that part is not shown.

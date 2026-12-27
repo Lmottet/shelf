@@ -188,6 +188,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(editions::get))
         .routes(routes!(editions::fill))
         .routes(routes!(holders::get))
+        .routes(routes!(holders::search))
         .routes(routes!(meetings::list))
         .routes(routes!(meetings::get))
         .routes(routes!(meetings::answers::answer))

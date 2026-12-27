@@ -7,7 +7,7 @@
 import type { Owner } from './owner';
 
 /**
- * Another User who owns the Edition, in a Library you may see.
+ * A User who owns the Edition.
  */
 export interface EditionOwner {
   item_id: string;
