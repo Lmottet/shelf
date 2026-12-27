@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE guilds\n           SET commands_enabled = COALESCE($2, commands_enabled),\n               reactions_enabled = COALESCE($3, reactions_enabled),\n               birthdays_enabled = COALESCE($4, birthdays_enabled),\n               songs_enabled = COALESCE($5, songs_enabled),\n               post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,\n               updated_at = $8\n           WHERE id = $1\n           RETURNING id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at ",
+  "query": "UPDATE guilds\n           SET commands_enabled = COALESCE($2, commands_enabled),\n               reactions_enabled = COALESCE($3, reactions_enabled),\n               birthdays_enabled = COALESCE($4, birthdays_enabled),\n               songs_enabled = COALESCE($5, songs_enabled),\n               post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,\n               updated_at = $8,\n               book_club_enabled = COALESCE($9, book_club_enabled),\n               -- Reads the old switch: saving \"on\" again keeps the instant.\n               book_club_enabled_at = CASE WHEN $9 AND NOT book_club_enabled THEN $8\n                                           ELSE book_club_enabled_at END\n           WHERE id = $1\n           RETURNING id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at ",
   "describe": {
     "columns": [
       {
@@ -82,12 +82,23 @@
       },
       {
         "ordinal": 7,
+        "name": "book_club_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "book_club_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "post_channel_id",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "left_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -107,10 +118,12 @@
         "Bool",
         "Bool",
         "Int8",
-        "Timestamptz"
+        "Timestamptz",
+        "Bool"
       ]
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -122,5 +135,5 @@
       true
     ]
   },
-  "hash": "dfa666985bbd9e108766e6fc8ff997ad95b2b2a59110287f46b73c4744caac46"
+  "hash": "00387b5798bc5ce834ed6e63e2cd7346bdc2a508dacfe3497ea2e7b271fd0ee0"
 }

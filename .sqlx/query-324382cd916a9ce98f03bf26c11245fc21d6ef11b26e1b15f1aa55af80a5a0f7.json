@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at FROM guilds ORDER BY left_at IS NOT NULL, lower(name), id",
+  "query": "SELECT id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at FROM guilds ORDER BY left_at IS NOT NULL, lower(name), id",
   "describe": {
     "columns": [
       {
@@ -82,12 +82,23 @@
       },
       {
         "ordinal": 7,
+        "name": "book_club_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "book_club_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "post_channel_id",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "left_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -109,9 +120,10 @@
       false,
       false,
       false,
+      false,
       null,
       true
     ]
   },
-  "hash": "06b2dd41fd70917b05ab5ad04d079bb546622e6104d2db2d3b6a2d56af723231"
+  "hash": "324382cd916a9ce98f03bf26c11245fc21d6ef11b26e1b15f1aa55af80a5a0f7"
 }

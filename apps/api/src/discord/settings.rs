@@ -27,6 +27,7 @@ pub struct GuildSettings {
     pub reactions_enabled: bool,
     pub birthdays_enabled: bool,
     pub songs_enabled: bool,
+    pub book_club_enabled: bool,
     pub post_channel_id: Option<Id<ChannelMarker>>,
 }
 
@@ -68,7 +69,7 @@ pub async fn guild_settings(
 async fn load(state: &AppState) -> Result<HashMap<u64, GuildSettings>, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT discord_id AS "discord_id: DiscordId", commands_enabled, reactions_enabled,
-                  birthdays_enabled, songs_enabled,
+                  birthdays_enabled, songs_enabled, book_club_enabled,
                   post_channel_id AS "post_channel_id: DiscordId"
            FROM guilds"#
     )
@@ -82,6 +83,7 @@ async fn load(state: &AppState) -> Result<HashMap<u64, GuildSettings>, sqlx::Err
                 reactions_enabled: row.reactions_enabled,
                 birthdays_enabled: row.birthdays_enabled,
                 songs_enabled: row.songs_enabled,
+                book_club_enabled: row.book_club_enabled,
                 post_channel_id: row.post_channel_id.and_then(DiscordId::id),
             };
             Some((row.discord_id.id::<GuildMarker>()?.get(), settings))

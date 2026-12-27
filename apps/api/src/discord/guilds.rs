@@ -50,7 +50,7 @@ macro_rules! guild_query {
             $head
                 + r#" id, discord_id AS "discord_id: DiscordId", name, commands_enabled,
                       reactions_enabled, birthdays_enabled, songs_enabled,
-                      post_channel_id::text AS post_channel_id, left_at "#
+                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at "#
                 + $tail,
             $($arg),*
         )
@@ -74,6 +74,8 @@ pub(crate) struct Guild {
     reactions_enabled: bool,
     birthdays_enabled: bool,
     songs_enabled: bool,
+    /// Whether Meeting posts are on.
+    book_club_enabled: bool,
     /// Discord's id of the channel for timed posts, if one is chosen.
     post_channel_id: Option<String>,
     /// When the bot was removed; null while it is in the Guild.
@@ -126,6 +128,10 @@ pub(crate) struct UpdateGuild {
     #[serde(default)]
     #[schema(value_type = Option<bool>)]
     songs_enabled: Patch<bool>,
+    /// Whether Meeting posts are on. Not nullable.
+    #[serde(default)]
+    #[schema(value_type = Option<bool>)]
+    book_club_enabled: Patch<bool>,
     /// Discord's id of the channel for timed posts, or null for none.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
@@ -167,6 +173,7 @@ pub(crate) async fn update(
     let reactions = input.reactions_enabled.required("reactions_enabled")?;
     let birthdays = input.birthdays_enabled.required("birthdays_enabled")?;
     let songs = input.songs_enabled.required("songs_enabled")?;
+    let book_club = input.book_club_enabled.required("book_club_enabled")?;
     let sets_channel = input.post_channel_id.is_given();
     let channel = input
         .post_channel_id
@@ -182,7 +189,11 @@ pub(crate) async fn update(
                birthdays_enabled = COALESCE($4, birthdays_enabled),
                songs_enabled = COALESCE($5, songs_enabled),
                post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,
-               updated_at = $8
+               updated_at = $8,
+               book_club_enabled = COALESCE($9, book_club_enabled),
+               -- Reads the old switch: saving "on" again keeps the instant.
+               book_club_enabled_at = CASE WHEN $9 AND NOT book_club_enabled THEN $8
+                                           ELSE book_club_enabled_at END
            WHERE id = $1
            RETURNING"#,
         "",
@@ -194,6 +205,7 @@ pub(crate) async fn update(
         sets_channel,
         channel,
         state.clock.now(),
+        book_club,
     )
     .fetch_optional(&state.db)
     .await?
@@ -202,19 +214,23 @@ pub(crate) async fn update(
         .iter()
         .any(Option::is_some);
     let register = (switched && guild.left_at.is_none()).then_some(guild.discord_id);
-    apply(&state, register).await;
+    apply(&state, register, book_club == Some(true)).await;
     Ok(Json(guild))
 }
 
-/// Bring the bot in line with a change that is saved already, and the slash
-/// commands of `register` with its switches. In a task of its own, so that a
+/// Bring the bot in line with a change that is saved already, the slash
+/// commands of `register` with its switches, and the timer if `wake`. In a task of its own, so that a
 /// request that is dropped cannot leave the bot on the old settings. A Discord
 /// that refuses is only logged, and a slow one is left to finish on its own.
-async fn apply(state: &AppState, register: Option<DiscordId>) {
+async fn apply(state: &AppState, register: Option<DiscordId>, wake: bool) {
     let wait = state.config.provider_timeout;
     let state = state.clone();
     let applying = tokio::spawn(async move {
         state.discord.settings.changed().await;
+        // After the settings, so that what the timer runs reads the new ones.
+        if wake {
+            state.timer_wake.notify_one();
+        }
         if let Some(guild) = register.and_then(DiscordId::id) {
             commands::register_guild(state, guild).await;
         }
@@ -258,7 +274,7 @@ pub(crate) async fn delete(
             None => ApiError::NotFound,
         });
     }
-    apply(&state, None).await;
+    apply(&state, None, false).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

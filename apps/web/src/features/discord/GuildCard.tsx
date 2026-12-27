@@ -33,6 +33,7 @@ const SWITCHES = [
   ['reactions_enabled', 'reactionsEnabled'],
   ['birthdays_enabled', 'birthdaysEnabled'],
   ['songs_enabled', 'songsEnabled'],
+  ['book_club_enabled', 'bookClubEnabled'],
 ] as const;
 
 /** One Guild: its settings while the bot is in it, its deletion once the bot has left. */

@@ -14448,11 +14448,16 @@
           "commands_enabled",
           "reactions_enabled",
           "birthdays_enabled",
-          "songs_enabled"
+          "songs_enabled",
+          "book_club_enabled"
         ],
         "properties": {
           "birthdays_enabled": {
             "type": "boolean"
+          },
+          "book_club_enabled": {
+            "type": "boolean",
+            "description": "Whether Meeting posts are on."
           },
           "commands_enabled": {
             "type": "boolean",
@@ -16808,6 +16813,13 @@
               "null"
             ],
             "description": "Not nullable."
+          },
+          "book_club_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether Meeting posts are on. Not nullable."
           },
           "commands_enabled": {
             "type": [
