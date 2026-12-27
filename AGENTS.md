@@ -19,9 +19,9 @@ Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`, GitHub issue #1 (spec) and it
 
 ## Local checks and CI
 
-This section defines "verified" in this repo. **CI runs the test suites**, to keep load off this machine: several agents often build here at once. Where a skill says to run the full suite, the whole suite or the project's tests, push to a draft pull request and let CI run them.
+This section defines "verified" in this repo. **CI does the checking**, to keep load off this machine: several agents often build here at once. Where a skill says to run the full suite, the whole suite or the project's tests, push to a draft pull request and let CI run them.
 
-**Always, before a push:** regenerate generated files, run `cargo fmt` and `pnpm format:check`, and lint and type-check what you touched (`cargo clippy --workspace --all-targets --locked -- -D warnings`; `pnpm lint`, `pnpm typecheck`).
+**Before a push:** regenerate generated files, then run `cargo fmt` and `pnpm format:check`. Clippy, lint and type-check are CI's job, like the suites.
 
 **Locally, run only the tests you are writing or changing**, by name (`cargo nextest run -p shelf-api --locked <name>`, `pnpm --filter @shelf/web test <file>`), or none when the machine is struggling. Rust tests need Postgres running and `DATABASE_URL` set. Build, lint and test with `SQLX_OFFLINE=true`, so the schema of that database does not matter ("Database and tests").
 
@@ -29,7 +29,7 @@ This section defines "verified" in this repo. **CI runs the test suites**, to ke
 
 To wait for CI, run `gh pr checks <n> --watch`. Only `ci-ok` blocks a merge (`--required` reports nothing until it has started), and CodeQL may still be running. Its findings are not lost: before opening a pull request, and before reporting one ready to merge, run `gh api 'repos/{owner}/{repo}/code-scanning/alerts?state=open'` and `gh pr checks <n>`, and tell the user about any open alert or failed CodeQL check.
 
-**A red CI:** let the run finish, collect every failure (`gh run view <id> --log-failed`), fix them all, run locally just the tests that failed, and push once. A job this machine cannot run (the Docker image) is fixed from its log. Rerun a job unchanged only when the log shows an infrastructure failure.
+**A red CI:** let the run finish, collect every failure (`gh run view <id> --log-failed`), fix them all, run locally just the tests that failed, and push once. The next run checks clippy, lint and type fixes. A job this machine cannot run (the Docker image) is fixed from its log. Rerun a job unchanged only when the log shows an infrastructure failure.
 
 ## API modules
 
