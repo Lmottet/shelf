@@ -34,6 +34,13 @@ interface Values {
 const nameRule = textRule(50, { required: 'birthdays.nameRequired', tooLong: 'birthdays.nameTooLong' });
 const bodyRule = textRule(2000, { required: 'birthdays.bodyRequired', tooLong: 'birthdays.bodyTooLong' });
 
+/** The month refuses nothing by itself: a day it lacks is said under the day. */
+function dayRule(day: string, { month }: { month: string }): true | 'birthdays.dayRequired' | 'birthdays.notADate' {
+  if (day === '') return 'birthdays.dayRequired';
+  const isInMonth = month === '' || Number(day) <= daysIn(Number(month));
+  return isInMonth || 'birthdays.notADate';
+}
+
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 
@@ -70,10 +77,8 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
   });
   // A field error holds the message's key, translated when shown.
   type MessageKey =
-    | Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule>, true>
+    | Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule> | ReturnType<typeof dayRule>, true>
     | 'birthdays.monthRequired'
-    | 'birthdays.dayRequired'
-    | 'birthdays.notADate'
     | 'content.scopeRequired';
   const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
@@ -115,12 +120,7 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
         <FormField
           control={form.control}
           name='day'
-          rules={{
-            validate: (day, { month }) => {
-              if (day === '') return 'birthdays.dayRequired';
-              return month === '' || Number(day) <= daysIn(Number(month)) || 'birthdays.notADate';
-            },
-          }}
+          rules={{ validate: dayRule }}
           render={({ field, fieldState }) => (
             <FormItem>
               <FormLabel>{t('birthdays.day')}</FormLabel>

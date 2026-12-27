@@ -37,9 +37,29 @@ function aBirthday(overrides: Partial<Birthday> = {}): Birthday {
 
 const fig = aBirthday({ id: 'birthday-fig', name: 'Fig', month: 3, day: 10, body: 'Seeds', guild_ids: [] });
 
+interface Written {
+  birthdays: Birthday[];
+  sent: BirthdayInput[];
+  deleted: string[];
+}
+
+type Resolver = (info: { request: Request }) => Promise<Response>;
+
+/** Replacing and deleting one Birthday, as the API does. */
+function birthdayHandlers(state: Written, id: string, replace: Resolver) {
+  const remove = () => {
+    state.deleted.push(id);
+    state.birthdays = state.birthdays.filter((other) => other.id !== id);
+    return new HttpResponse(null, { status: 204 });
+  };
+  const putUrl = apiUrl(getReplaceBirthdayUrl(id));
+  const goneUrl = apiUrl(getDeleteBirthdayUrl(id));
+  return [http.put(putUrl, replace), http.delete(goneUrl, remove)];
+}
+
 /** The API holding these Birthdays, recording what is written to it. */
 function api(birthdays: Birthday[], language: Language = 'en') {
-  const state = { birthdays, sent: [] as BirthdayInput[], deleted: [] as string[] };
+  const state: Written = { birthdays, sent: [], deleted: [] };
   const write =
     (id: string, status: number) =>
     async ({ request }: { request: Request }) => {
@@ -49,21 +69,19 @@ function api(birthdays: Birthday[], language: Language = 'en') {
       state.birthdays = [...state.birthdays.filter((other) => other.id !== id), saved];
       return HttpResponse.json(saved, { status });
     };
+  const guildsUrl = apiUrl(getListGuildsUrl());
+  const channelsUrl = apiUrl(getListGuildChannelsUrl(book.id));
+  const listUrl = apiUrl(getListBirthdaysUrl());
+  const postUrl = apiUrl(getCreateBirthdayUrl());
+  const create = write('birthday-new', 201);
   server.use(
     meHandler(aMe({ role: 'admin', language })),
-    http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json([book])),
+    http.get(guildsUrl, () => HttpResponse.json([book])),
     // The Guild cards, where the Discord section opens.
-    http.get(apiUrl(getListGuildChannelsUrl(book.id)), () => HttpResponse.json([])),
-    http.get(apiUrl(getListBirthdaysUrl()), () => HttpResponse.json(state.birthdays)),
-    http.post(apiUrl(getCreateBirthdayUrl()), write('birthday-new', 201)),
-    ...birthdays.flatMap(({ id }) => [
-      http.put(apiUrl(getReplaceBirthdayUrl(id)), write(id, 200)),
-      http.delete(apiUrl(getDeleteBirthdayUrl(id)), () => {
-        state.deleted.push(id);
-        state.birthdays = state.birthdays.filter((other) => other.id !== id);
-        return new HttpResponse(null, { status: 204 });
-      }),
-    ]),
+    http.get(channelsUrl, () => HttpResponse.json([])),
+    http.get(listUrl, () => HttpResponse.json(state.birthdays)),
+    http.post(postUrl, create),
+    ...birthdays.flatMap(({ id }) => birthdayHandlers(state, id, write(id, 200))),
   );
   return state;
 }
