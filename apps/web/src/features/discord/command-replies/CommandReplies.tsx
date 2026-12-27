@@ -3,7 +3,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { listCommandReplies, type CommandReplyList } from '@shelf/contract';
+import { listCommandReplies, type CommandReply, type CommandReplyList } from '@shelf/contract';
 import { commandReplyList } from '@shelf/shared';
 
 import { Button } from '@/components/ui/button';
@@ -54,7 +54,7 @@ export function CommandReplies() {
             /{command.name} <span className='text-muted-foreground text-sm font-normal'>{description(command)}</span>
           </>
         ),
-        has: (reply) => reply.command === command.name,
+        has: (reply: CommandReply) => reply.command === command.name,
       }))}
       row={(reply) => (
         <div className='flex flex-col gap-1'>

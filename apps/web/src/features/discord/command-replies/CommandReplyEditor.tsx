@@ -60,7 +60,7 @@ function Loaded({ children }: Readonly<{ children: (list: CommandReplyList) => R
   const list = useCommandReplies((held) => held);
   if (list.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
   if (list.isLoadingError) return <LoadFailure error={list.error} onRetry={() => void list.refetch()} />;
-  return children(list.data);
+  return <>{children(list.data)}</>;
 }
 
 function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; reply?: CommandReply }>) {
@@ -86,8 +86,8 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
       form={form}
       listKey={commandReplyList.key()}
       changeHeld={(held, change) => {
-        const list = held as CommandReplyList;
-        return { ...list, replies: change(list.replies) };
+        const kept = held as CommandReplyList;
+        return { ...kept, replies: change(kept.replies) };
       }}
       listTo='/admin/discord/command-replies'
       save={({ command, reply: text, scope }) => {

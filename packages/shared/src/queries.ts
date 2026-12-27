@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Guild, GuildChannel, Me, Song } from '@shelf/contract/model';
+import type { CommandReply, CommandReplyList, Guild, GuildChannel, Me, Song } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 

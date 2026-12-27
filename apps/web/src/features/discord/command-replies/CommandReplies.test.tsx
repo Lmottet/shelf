@@ -30,9 +30,34 @@ function aReply(overrides: Partial<CommandReply> = {}): CommandReply {
 
 const purr = aReply({ id: 'reply-purr', command: 'meow', reply: 'Purr' });
 
+interface Written {
+  replies: CommandReply[];
+  sent: CommandReplyInput[];
+  deleted: string[];
+}
+
+/** Replacing and deleting one reply, as the API does. */
+function replyHandlers(state: Written, id: string) {
+  const replace = async ({ request }: { request: Request }) => {
+    const input = (await request.json()) as CommandReplyInput;
+    state.sent.push(input);
+    const saved = { id, ...input };
+    state.replies = state.replies.map((other) => (other.id === id ? saved : other));
+    return HttpResponse.json(saved);
+  };
+  const remove = () => {
+    state.deleted.push(id);
+    state.replies = state.replies.filter((other) => other.id !== id);
+    return new HttpResponse(null, { status: 204 });
+  };
+  const putUrl = apiUrl(getReplaceCommandReplyUrl(id));
+  const goneUrl = apiUrl(getDeleteCommandReplyUrl(id));
+  return [http.put(putUrl, replace), http.delete(goneUrl, remove)];
+}
+
 /** The API holding these replies, recording what is written to it. */
 function api(replies: CommandReply[], language: Language = 'en') {
-  const state = { replies, sent: [] as CommandReplyInput[], deleted: [] as string[] };
+  const state: Written = { replies, sent: [], deleted: [] };
   const create = async ({ request }: { request: Request }) => {
     const input = (await request.json()) as CommandReplyInput;
     state.sent.push(input);
@@ -40,27 +65,17 @@ function api(replies: CommandReply[], language: Language = 'en') {
     state.replies = [...state.replies, reply];
     return HttpResponse.json(reply, { status: 201 });
   };
-  const written = replies.flatMap(({ id }) => [
-    http.put(apiUrl(getReplaceCommandReplyUrl(id)), async ({ request }) => {
-      const input = (await request.json()) as CommandReplyInput;
-      state.sent.push(input);
-      const saved = { id, ...input };
-      state.replies = state.replies.map((other) => (other.id === id ? saved : other));
-      return HttpResponse.json(saved);
-    }),
-    http.delete(apiUrl(getDeleteCommandReplyUrl(id)), () => {
-      state.deleted.push(id);
-      state.replies = state.replies.filter((other) => other.id !== id);
-      return new HttpResponse(null, { status: 204 });
-    }),
-  ]);
+  const guildsUrl = apiUrl(getListGuildsUrl());
+  const channelsUrl = apiUrl(getListGuildChannelsUrl('none'));
+  const listUrl = apiUrl(getListCommandRepliesUrl());
+  const postUrl = apiUrl(getCreateCommandReplyUrl());
   server.use(
     meHandler(aMe({ role: 'admin', language })),
-    http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json([])),
-    http.get(apiUrl(getListGuildChannelsUrl('none')), () => HttpResponse.json([])),
-    http.get(apiUrl(getListCommandRepliesUrl()), () => HttpResponse.json({ commands: [cry, meow, howl], replies: state.replies })),
-    http.post(apiUrl(getCreateCommandReplyUrl()), create),
-    ...written,
+    http.get(guildsUrl, () => HttpResponse.json([])),
+    http.get(channelsUrl, () => HttpResponse.json([])),
+    http.get(listUrl, () => HttpResponse.json({ commands: [cry, meow, howl], replies: state.replies })),
+    http.post(postUrl, create),
+    ...replies.flatMap((reply) => replyHandlers(state, reply.id)),
   );
   return state;
 }
@@ -77,8 +92,10 @@ describe('the list of Command replies', () => {
 
     await user.click(await screen.findByRole('link', { name: 'Command replies' }));
 
-    expect((await group(/\/cry Cries/)).getByRole('link', { name: 'Sniff' })).toBeInTheDocument();
-    expect((await group(/\/meow Meows/)).getByRole('link', { name: 'Purr' })).toBeInTheDocument();
+    const crying = await group(/\/cry Cries/);
+    expect(crying.getByRole('link', { name: 'Sniff' })).toBeInTheDocument();
+    const meowing = await group(/\/meow Meows/);
+    expect(meowing.getByRole('link', { name: 'Purr' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: /howl/ })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/discord/command-replies');
   });
@@ -117,7 +134,8 @@ describe('writing a Command reply', () => {
     await user.click(screen.getByRole('radio', { name: '/howl Howls' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect((await group(/\/howl Howls/)).getByRole('link', { name: 'Awoo' })).toBeInTheDocument();
+    const under = await group(/\/howl Howls/);
+    expect(under.getByRole('link', { name: 'Awoo' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/discord/command-replies');
     expect(state.sent).toEqual([{ command: 'howl', reply: 'Awoo', all_guilds: true, guild_ids: [] }]);
   });
@@ -130,7 +148,8 @@ describe('writing a Command reply', () => {
     await user.click(screen.getByRole('radio', { name: '/meow Meows' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect((await group(/\/meow Meows/)).getByRole('link', { name: 'Sniff' })).toBeInTheDocument();
+    const under = await group(/\/meow Meows/);
+    expect(under.getByRole('link', { name: 'Sniff' })).toBeInTheDocument();
     expect(state.sent).toEqual([{ command: 'meow', reply: 'Sniff', all_guilds: true, guild_ids: [] }]);
   });
 
@@ -152,7 +171,8 @@ describe('writing a Command reply', () => {
   it('offers to try again when the commands could not be read', async () => {
     api([]);
     const refusal = aProblem(403, 'forbidden');
-    server.use(http.get(apiUrl(getListCommandRepliesUrl()), () => problemResponse(refusal), { once: true }));
+    const url = apiUrl(getListCommandRepliesUrl());
+    server.use(http.get(url, () => problemResponse(refusal), { once: true }));
     const { user } = renderApp('/admin/discord/command-replies/new', { languages: ['en'] });
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
