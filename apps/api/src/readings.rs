@@ -8,8 +8,10 @@
 //! need `finished_on`. For an abandoned Reading it is the date the User
 //! stopped reading. No finish date means the Reading is in progress.
 //!
-//! Dates are `YYYY-MM-DD` strings on the wire. Every query names the
-//! owner, so another User's item gives the same 404 as a missing one.
+//! Dates are `YYYY-MM-DD` strings on the wire. Every User reads the Readings of
+//! every Library (ADR 0014) through [`list_library_item_readings`]. Every other
+//! query names the owner, so another User's item gives the same 404 as a
+//! missing one.
 
 pub(crate) mod history;
 
@@ -25,8 +27,8 @@ use crate::{
     editions::{self, LengthChange},
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
-    ids::{EditionId, LibraryItemId, ReadingId},
-    items::require_own_item,
+    ids::{EditionId, LibraryId, LibraryItemId, ReadingId},
+    items::{require_item_in, require_own_item},
     progress::{self, Progress},
     state::AppState,
 };
@@ -159,9 +161,8 @@ pub(crate) struct NewReading {
     /// bounds as `add_progress_entry`. Not allowed with `finished_on`.
     #[schema(value_type = Option<i32>)]
     position: Option<i64>,
-    /// The Edition's missing Length, filled as by `fill_edition_length`: on a
-    /// shared Edition a field already set keeps its value, on your own manual
-    /// Edition it is overwritten.
+    /// The Edition's missing Length, filled as by `fill_edition_length`: a
+    /// field already set keeps its value.
     length: Option<LengthChange>,
 }
 
@@ -257,6 +258,12 @@ pub(crate) async fn list_readings(
     Path(item): Path<LibraryItemId>,
 ) -> Result<Json<Vec<Reading>>, ApiError> {
     require_own_item(&state.db, user.id, item).await?;
+    Ok(Json(of_item(&state.db, item).await?))
+}
+
+/// An item's Readings, the current one first. Who may read them is the
+/// caller's call.
+async fn of_item(db: &sqlx::PgPool, item: LibraryItemId) -> Result<Vec<Reading>, ApiError> {
     let readings = reading_query!(
         "SELECT",
         "FROM readings r JOIN reading_rank k ON k.id = r.id
@@ -264,10 +271,36 @@ pub(crate) async fn list_readings(
          ORDER BY k.rank",
         item.get()
     )
-    .fetch_all(&state.db)
+    .fetch_all(db)
     .await?;
-    let mut db = state.db.acquire().await?;
-    Ok(Json(answer(&mut db, readings).await?))
+    let mut db = db.acquire().await?;
+    answer(&mut db, readings).await
+}
+
+/// List the Readings of an item in any Library.
+///
+/// Open ones first, then newest first: the order that decides the Reading
+/// status, so the first is the current one.
+#[utoipa::path(
+    get,
+    path = "/libraries/{id}/items/{item_id}/readings",
+    tag = "readings",
+    params(
+        ("id" = Uuid, Path, description = "Library id"),
+        ("item_id" = Uuid, Path, description = "Library Item id"),
+    ),
+    responses(
+        (status = 200, description = "The item's Readings", body = Vec<Reading>),
+        (status = 404, description = "No such Library, or the item is not in it", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn list_library_item_readings(
+    _: AuthUser,
+    State(state): State<AppState>,
+    Path((library, item)): Path<(LibraryId, LibraryItemId)>,
+) -> Result<Json<Vec<Reading>>, ApiError> {
+    require_item_in(&state.db, library, item).await?;
+    Ok(Json(of_item(&state.db, item).await?))
 }
 
 /// A change to one of your Readings. Absent fields stay; `null` clears a

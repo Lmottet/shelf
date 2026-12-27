@@ -142,7 +142,7 @@ pub(crate) struct NewQuote {
     /// The passage, 1 to 1000 characters once trimmed.
     text: String,
     location: Option<QuoteLocation>,
-    /// Private text up to 20000 characters.
+    /// Up to 20000 characters.
     comment: Option<String>,
     /// Whether the passage gives something away. False when left out.
     #[serde(default)]
@@ -245,7 +245,7 @@ pub(crate) struct UpdateQuote {
     #[serde(default)]
     #[schema(value_type = Option<QuoteLocation>)]
     location: Patch<QuoteLocation>,
-    /// Private text up to 20000 characters, or null to clear.
+    /// Up to 20000 characters, or null to clear.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     comment: Patch<String>,
