@@ -4,6 +4,8 @@
 //!
 //! A kind is one field of [`Content`] and one line of [`load`].
 
+use crate::error::log_failure;
+use crate::middleware::logging_panic;
 use std::sync::Arc;
 use tracing::Instrument;
 
@@ -63,7 +65,7 @@ pub(crate) async fn content(state: &AppState) -> Result<Arc<Content>, sqlx::Erro
         // Better what was there than nothing; the next caller tries again.
         Err(error) => match &held.content {
             Some(content) => {
-                tracing::warn!(%error, "Discord content not reloaded");
+                log_failure!(&error, "Discord content not reloaded");
                 Ok(content.clone())
             }
             None => Err(error),
@@ -82,18 +84,17 @@ async fn stale(state: &AppState) {
 pub(crate) async fn changed(state: &AppState) {
     let wait = state.config.provider_timeout;
     let state = state.clone();
-    let reloading = tokio::spawn(
-        async move {
-            stale(&state).await;
-            if let Err(error) = content(&state).await {
-                tracing::warn!(%error, "Discord content not reloaded");
-            }
-            // A change of content can change what is due.
-            state.timer_wake.notify_one();
+    let reloading = async move {
+        stale(&state).await;
+        if let Err(error) = content(&state).await {
+            log_failure!(&error, "Discord content not reloaded");
         }
-        // What the task logs is still a line of the request that made the change.
-        .in_current_span(),
-    );
+        // A change of content can change what is due.
+        state.timer_wake.notify_one();
+    };
+    // What the task logs is still a line of the request that made the change.
+    let reloading = logging_panic("reload Discord content", reloading).in_current_span();
+    let reloading = tokio::spawn(reloading);
     let _ = tokio::time::timeout(wait, reloading).await;
 }
 

@@ -23,7 +23,15 @@ async fn main() -> anyhow::Result<()> {
 
     let config = Config::from_env()?;
     init_tracing(config.log_format);
+    let served = run(config).await;
+    // What `main` returns is printed, not logged.
+    if let Err(error) = &served {
+        tracing::error!(error_kind = %error, error = %format!("{error:#}"), "the server failed");
+    }
+    served
+}
 
+async fn run(config: Config) -> anyhow::Result<()> {
     let db = db::connect_lazy(
         config.database_url.expose_secret(),
         config.database_max_connections,

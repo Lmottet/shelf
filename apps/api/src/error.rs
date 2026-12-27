@@ -230,6 +230,95 @@ pub(crate) fn on_constraints<const N: usize>(
     }
 }
 
+/// What tells apart two failures logged under one message, and whether one is
+/// expected now and then (`warn!`) or someone should look at it (`error!`).
+pub(crate) trait Cause {
+    /// Stable, with no id or value in it: failures are grouped by it.
+    fn kind(&self) -> String;
+    fn expected(&self) -> bool;
+    /// The whole chain of causes, for the log line.
+    fn detail(&self) -> String;
+}
+
+impl Cause for sqlx::Error {
+    fn kind(&self) -> String {
+        let kind = match self {
+            sqlx::Error::Database(e) => {
+                return format!("database:{}", e.code().unwrap_or_default());
+            }
+            sqlx::Error::PoolTimedOut => "pool_timed_out",
+            sqlx::Error::PoolClosed => "pool_closed",
+            sqlx::Error::Io(_) => "io",
+            sqlx::Error::Tls(_) => "tls",
+            sqlx::Error::Protocol(_) => "protocol",
+            sqlx::Error::RowNotFound => "row_not_found",
+            sqlx::Error::ColumnDecode { .. } | sqlx::Error::Decode(_) => "decode",
+            _ => "other",
+        };
+        format!("database:{kind}")
+    }
+
+    /// The database being away: no connection, or Postgres closing it (SQLSTATE
+    /// classes 08 and 57P, as when the host suspends).
+    fn expected(&self) -> bool {
+        match self {
+            sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed | sqlx::Error::Io(_) => true,
+            sqlx::Error::Database(e) => e
+                .code()
+                .is_some_and(|code| code.starts_with("08") || code.starts_with("57P")),
+            _ => false,
+        }
+    }
+
+    fn detail(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Cause for ApiError {
+    fn kind(&self) -> String {
+        match self {
+            ApiError::Unavailable => sqlx::Error::PoolTimedOut.kind(),
+            // What is not the database's is one of our own fixed sentences.
+            ApiError::Internal(e) => e
+                .downcast_ref::<sqlx::Error>()
+                .map_or_else(|| e.to_string(), Cause::kind),
+            // Built from the call and a status: no key or URL.
+            ApiError::StorageFailed(cause) | ApiError::Upstream(cause) => cause.clone(),
+            // A refusal of what was asked, whose text may quote it.
+            _ => "refusal".into(),
+        }
+    }
+
+    fn expected(&self) -> bool {
+        match self {
+            ApiError::Internal(e) => e.downcast_ref::<sqlx::Error>().is_some_and(Cause::expected),
+            ApiError::StorageFailed(_) => false,
+            _ => true,
+        }
+    }
+
+    fn detail(&self) -> String {
+        self.to_string()
+    }
+}
+
+/// Log a failure that no Problem answers for: `warn!` when it is expected now
+/// and then, else `error!` with its `error_kind`. Takes the failure, then what
+/// `tracing::warn!` takes, ending with a fixed message.
+macro_rules! log_failure {
+    ($failure:expr, $($rest:tt)+) => {{
+        use $crate::error::Cause as _;
+        let failure = $failure;
+        if failure.expected() {
+            tracing::warn!(error = %failure.detail(), $($rest)+);
+        } else {
+            tracing::error!(error_kind = %failure.kind(), error = %failure.detail(), $($rest)+);
+        }
+    }};
+}
+pub(crate) use log_failure;
+
 /// RFC 9457 problem+json body returned for every error.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Problem {
@@ -396,12 +485,15 @@ impl IntoResponse for ApiError {
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
             }
-            ApiError::StorageUnavailable => unavailable(
-                ProblemCode::ImageStorageUnavailable,
-                "Image storage is not configured.",
-            ),
+            ApiError::StorageUnavailable => {
+                tracing::warn!("image storage is not configured");
+                unavailable(
+                    ProblemCode::ImageStorageUnavailable,
+                    "Image storage is not configured.",
+                )
+            }
             ApiError::StorageFailed(_) => {
-                tracing::error!(error = %self, "image storage failure");
+                tracing::error!(error_kind = %self.kind(), error = %self, "image storage failure");
                 problem_response(
                     StatusCode::BAD_GATEWAY,
                     ProblemCode::ImageStorageFailed,
@@ -413,16 +505,23 @@ impl IntoResponse for ApiError {
                 problem_for_status(StatusCode::TOO_MANY_REQUESTS),
                 *retry_after_secs,
             ),
+            // An error, although it may pass: `/healthz` stays green without
+            // a database, so nothing else tells of an outage.
             ApiError::Unavailable => {
-                tracing::error!(error = %self, "database pool exhausted or unreachable");
+                tracing::error!(
+                    error_kind = %self.kind(),
+                    error = %self,
+                    "database pool exhausted or unreachable"
+                );
                 let res = unavailable(
                     ProblemCode::Unavailable,
                     "The service is temporarily unavailable.",
                 );
                 retry_after(res, POOL_RETRY_AFTER_SECS)
             }
+            // Someone else's outage, which passes without us.
             ApiError::Upstream(_) => {
-                tracing::error!(error = %self, "upstream failure");
+                tracing::warn!(error = %self, "upstream failure");
                 problem_response(
                     StatusCode::BAD_GATEWAY,
                     ProblemCode::Upstream,
@@ -431,7 +530,7 @@ impl IntoResponse for ApiError {
                 )
             }
             ApiError::Internal(_) => {
-                tracing::error!(error = %self, "internal error");
+                tracing::error!(error_kind = %self.kind(), error = %self, "internal error");
                 problem_for_status(StatusCode::INTERNAL_SERVER_ERROR)
             }
         }

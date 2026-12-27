@@ -5,11 +5,13 @@ use std::{
     cell::RefCell,
     io,
     sync::{Arc, Mutex, Once},
+    time::Duration,
 };
 
 use crate::support::*;
 use axum::{body::Body, http::Request};
 use serde_json::json;
+use shelf_api::router::Limits;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
 
@@ -276,5 +278,134 @@ async fn lines_of_an_authenticated_request_name_the_user_and_nothing_else(pool: 
         for line in lines(request_id) {
             assert!(!line.contains("user_id"), "{line}");
         }
+    }
+}
+
+/// The captured lines of one request, which must have some.
+fn lines_of(logs: &Buffer, request_id: &str) -> Vec<String> {
+    let mark = format!("request_id={request_id}");
+    let found: Vec<String> = text(logs)
+        .lines()
+        .filter(|l| l.contains(&mark))
+        .map(str::to_owned)
+        .collect();
+    assert!(!found.is_empty(), "no line for {request_id}");
+    found
+}
+
+pub(crate) fn text(logs: &Buffer) -> String {
+    String::from_utf8(logs.lock().unwrap().clone()).unwrap()
+}
+
+/// The lines written at `ERROR`.
+pub(crate) fn errors(logs: &Buffer) -> Vec<String> {
+    let text = text(logs);
+    let errors = text.lines().filter(|l| l.contains(" ERROR "));
+    errors.map(str::to_owned).collect()
+}
+
+fn asking(path: &str, request_id: &str, token: &str) -> Request<Body> {
+    Request::get(path)
+        .header("x-request-id", request_id)
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn two_bugs_behind_the_same_500_are_told_apart(pool: PgPool) {
+    let logs = capture();
+    let app = TestApp::new(pool.clone()).await;
+    let token = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
+    let secret = "Tante Ursule's secret shelf";
+    let body = json!({ "name": secret, "is_spoiler": false, "color": "#112233" });
+    let (status, tag) = api(&app, "POST", "/tags", Some(&token), Some(body)).await;
+    assert_eq!(status, 201, "{tag}");
+
+    for (request_id, breaking) in [
+        ("column", "ALTER TABLE tags RENAME COLUMN name TO name_gone"),
+        ("table", "ALTER TABLE tags RENAME TO tags_gone"),
+    ] {
+        sqlx::query(breaking).execute(&pool).await.unwrap();
+        let res = send(app.router.clone(), asking("/tags", request_id, &token)).await;
+        assert_eq!(res.status(), 500);
+    }
+
+    for (request_id, kind) in [("column", "database:42703"), ("table", "database:42P01")] {
+        let lines = lines_of(&logs, request_id);
+        let kind = format!("error_kind={kind}");
+        assert!(
+            lines.iter().any(|l| l.contains(" ERROR ")
+                && l.contains("internal error")
+                && l.contains(&kind)),
+            "{lines:?}"
+        );
+    }
+    assert!(!text(&logs).contains(secret), "a typed name was logged");
+}
+
+#[tokio::test]
+async fn a_database_that_gives_no_connection_is_an_error() {
+    let logs = capture();
+    let router = shelf_api::router::build_router(unreachable_state());
+    let res = send(router, asking("/me", "no-database", "a-token")).await;
+    assert_eq!(res.status(), 503);
+    let errors = errors(&logs);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].contains("error_kind=database:pool_timed_out"),
+        "{errors:?}"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn google_being_down_is_a_warning_that_says_why(pool: PgPool) {
+    let logs = capture();
+    // Nothing plays Google, so its signing keys answer 404.
+    let app = TestApp::new(pool).await;
+    let token = IdToken::new("sub-admin", "admin@example.com")
+        .aud("test-mobile-aud")
+        .sign();
+    let body = json!({ "id_token": token });
+    let (status, _) = api(&app, "POST", "/auth/google/mobile", None, Some(body)).await;
+    assert_eq!(status, 502);
+    let logs_text = text(&logs);
+    let warned = |what: &str| {
+        logs_text
+            .lines()
+            .any(|l| l.contains(" WARN ") && l.contains(what))
+    };
+    assert!(warned("upstream failure"), "{logs_text}");
+    assert!(warned("status=404"), "{logs_text}");
+    assert_eq!(errors(&logs), [""; 0]);
+}
+
+#[tokio::test]
+async fn a_request_that_times_out_is_logged() {
+    let logs = capture();
+    let limits = Limits {
+        timeout: Duration::from_millis(10),
+        ..Limits::default()
+    };
+    let res = get_unchecked(app_with_test_routes(limits), "/slow").await;
+    assert_eq!(res.status(), 503);
+    let errors = errors(&logs);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("status=503"), "{errors:?}");
+}
+
+#[tokio::test]
+async fn a_handler_that_panics_is_logged_once_and_says_what_it_said() {
+    let logs = capture();
+    let res = get_unchecked(app_with_test_routes(Limits::default()), "/boom").await;
+    assert_eq!(res.status(), 500);
+    let errors = errors(&logs);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    for part in [
+        "a request handler panicked",
+        "kaboom",
+        "error_kind=\"panic\"",
+    ] {
+        assert!(errors[0].contains(part), "{errors:?}");
     }
 }

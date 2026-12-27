@@ -5,6 +5,7 @@
 //! is due is worked out from what is held in memory; the database is written
 //! only to claim a post, so that it goes out once, whoever else runs this.
 
+use crate::error::log_failure;
 use time::{Date, Duration, Month, OffsetDateTime};
 use twilight_model::id::{Id, marker::GuildMarker};
 
@@ -41,7 +42,7 @@ async fn birthdays_due(state: &AppState) -> Option<OffsetDateTime> {
     let content = match content::content(state).await {
         Ok(content) => content,
         Err(error) => {
-            tracing::warn!(%error, "Discord content not read, nothing posted");
+            log_failure!(&error, "Discord content not read, nothing posted");
             return None;
         }
     };
@@ -56,7 +57,7 @@ async fn birthdays_due(state: &AppState) -> Option<OffsetDateTime> {
             for &guild in &birthday.guilds {
                 if let Err(error) = post_birthday(state, birthday, guild, today).await {
                     let birthday = birthday.id;
-                    tracing::warn!(%guild, %birthday, %error, "Birthday not posted");
+                    log_failure!(&error, %guild, %birthday, "Birthday not posted");
                 }
             }
         }
@@ -161,7 +162,7 @@ async fn songs_due(state: &AppState) -> Option<OffsetDateTime> {
         }
         swapped = true;
         if let Err(error) = song(state, guild, due).await {
-            tracing::warn!(%guild, %error, "Song not posted");
+            log_failure!(&error, %guild, "Song not posted");
         }
     }
     if swapped {
@@ -180,7 +181,7 @@ async fn read_song_times(
 ) -> Option<Vec<(Id<GuildMarker>, Option<OffsetDateTime>)>> {
     settings::song_times(state)
         .await
-        .inspect_err(|error| tracing::warn!(%error, "Discord settings not read, no Song posted"))
+        .inspect_err(|error| log_failure!(error, "Discord settings not read, no Song posted"))
         .ok()
 }
 

@@ -108,7 +108,13 @@ impl Outbound {
                 continue;
             }
             if !status.is_success() {
-                tracing::warn!(status = status.as_u16(), "provider refused");
+                // A key or a request no provider will take is ours to fix.
+                if matches!(status, StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED) {
+                    let status = status.as_u16();
+                    tracing::error!(status, error_kind = status, "provider refused");
+                } else {
+                    tracing::warn!(status = status.as_u16(), "provider refused");
+                }
                 return Answer::Unavailable;
             }
             let max_age = res

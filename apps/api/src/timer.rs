@@ -57,7 +57,11 @@ pub async fn supervise<F: Future<Output = ()>>(job: impl Fn() -> F) {
     // locks a job can panic under are Tokio's or ignore poisoning.
     while let Err(panic) = AssertUnwindSafe(async { job().await }).catch_unwind().await {
         let panic = middleware::panic_message(panic.as_ref());
-        tracing::error!("the timer panicked, restarting it later: {panic}");
+        tracing::error!(
+            panic,
+            error_kind = "panic",
+            "the timer panicked, restarting it later"
+        );
         // Not cut short by a wake, or writes would make it spin.
         tokio::time::sleep(RESTART_DELAY).await;
     }

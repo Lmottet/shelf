@@ -10,6 +10,7 @@ mod receipts;
 pub(crate) use expo::Expo;
 pub(crate) use receipts::read_receipts;
 
+use crate::error::Cause;
 use axum::{extract::State, http::StatusCode};
 use serde::Deserialize;
 use time::OffsetDateTime;
@@ -233,7 +234,15 @@ pub(crate) async fn send(
             expo::Outcome::Refused(code) => {
                 may_pass = true;
                 if let Some(code) = code {
-                    tracing::warn!(user_id = %phone.user_id, error = ?code, "Expo refused a message");
+                    if code.ours() {
+                        tracing::error!(
+                            user_id = %phone.user_id,
+                            error_kind = ?code,
+                            "Expo refused a message"
+                        );
+                    } else {
+                        tracing::warn!(user_id = %phone.user_id, error = ?code, "Expo refused a message");
+                    }
                 }
             }
         }
@@ -266,6 +275,10 @@ async fn forget(state: &AppState, gone: &[Recipient]) {
     .execute(&state.db)
     .await;
     if let Err(error) = deleted {
-        tracing::error!(%error, "cannot forget the phones that are gone");
+        tracing::error!(
+            error_kind = %error.kind(),
+            %error,
+            "cannot forget the phones that are gone"
+        );
     }
 }

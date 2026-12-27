@@ -19,7 +19,11 @@ use twilight_model::{
 };
 
 use super::{commands, guilds, reactions};
-use crate::state::AppState;
+use crate::{
+    error::{Cause, log_failure},
+    middleware::logging_panic,
+    state::AppState,
+};
 
 /// The events the bot acts on; any other is ignored.
 const WANTED: EventTypeFlags = EventTypeFlags::READY
@@ -72,6 +76,8 @@ pub struct Intake {
     storing: JoinSet<()>,
     /// What is being said to Discord.
     replies: JoinSet<()>,
+    /// Said once, not at every event.
+    told_not_stored: bool,
 }
 
 impl Intake {
@@ -85,6 +91,7 @@ impl Intake {
             writes,
             storing,
             replies: JoinSet::new(),
+            told_not_stored: false,
         }
     }
 
@@ -98,7 +105,7 @@ impl Intake {
         else {
             return Ok(());
         };
-        let state = &self.state;
+        let state = self.state.clone();
         match Event::from(event) {
             // Lists every Guild the bot is in, unavailable ones included: the
             // others were removed while it was away.
@@ -107,13 +114,16 @@ impl Intake {
                 state.discord.forget_guild_registrations();
                 state.discord.set_connected(true);
                 state.discord.set_application(ready.application.id);
-                self.replies.spawn(commands::register_global(state.clone()));
+                self.spawn(
+                    "register commands",
+                    commands::register_global(state.clone()),
+                );
                 let present = ready.guilds.iter().map(|guild| guild.id).collect();
                 self.store(Write::Present(present));
             }
             Event::Resumed => {
                 state.discord.set_connected(true);
-                self.replies.spawn(commands::register_again(state.clone()));
+                self.spawn("register commands", commands::register_again(state.clone()));
             }
             Event::GuildCreate(created) => {
                 // An unavailable Guild comes without a name.
@@ -132,25 +142,25 @@ impl Intake {
             }
             // Not behind the writes: Discord waits 3 seconds for an answer.
             Event::InteractionCreate(created) => {
-                self.replies
-                    .spawn(commands::dispatch(state.clone(), created.0));
+                self.spawn("command", commands::dispatch(state.clone(), created.0));
             }
             // Not behind the writes: a reply does not wait for them.
             Event::MessageUpdate(updated) => {
-                self.replies
-                    .spawn(reactions::edited(state.clone(), updated.0));
+                self.spawn("edit reaction", reactions::edited(state.clone(), updated.0));
             }
             Event::MessageCreate(created) => {
-                self.replies
-                    .spawn(reactions::react(state.clone(), created.message));
+                self.spawn("reaction", reactions::react(state.clone(), created.message));
             }
             _ => {}
         }
         Ok(())
     }
 
-    /// Wait until everything taken is stored and answered. A task that
-    /// panicked is logged.
+    fn spawn(&mut self, task: &'static str, work: impl Future<Output = ()> + Send + 'static) {
+        self.replies.spawn(logging_panic(task, work));
+    }
+
+    /// Wait until everything taken is stored and answered.
     pub async fn finish(self) {
         for error in self.settle().await {
             failed(&error);
@@ -171,9 +181,10 @@ impl Intake {
         errors
     }
 
-    fn store(&self, write: Write) {
+    fn store(&mut self, write: Write) {
         // Refused only if the storing task has failed.
-        if self.writes.send(write).is_err() {
+        if self.writes.send(write).is_err() && !self.told_not_stored {
+            self.told_not_stored = true;
             tracing::error!("Discord events are no longer stored");
         }
     }
@@ -194,25 +205,40 @@ pub async fn handle_event(state: &AppState, json: String) -> Result<(), EventErr
 
 async fn store_in_order(state: AppState, mut queued: mpsc::UnboundedReceiver<Write>) {
     let mut registrations = JoinSet::new();
-    while let Some(write) = queued.recv().await {
-        let mut wait = FIRST_RETRY;
-        while let Err(error) = write.store(&state).await {
-            if is_rejected(&error) {
-                // The message names no value, so no name is logged.
-                tracing::error!(%error, "Discord event rejected, given up");
-                break;
+    logging_panic("store Discord events", async {
+        while let Some(write) = queued.recv().await {
+            let mut wait = FIRST_RETRY;
+            // A bug that keeps a write failing is reported once, not at every try.
+            let mut reported = false;
+            while let Err(error) = write.store(&state).await {
+                if is_rejected(&error) {
+                    // The message names no value, so no name is logged.
+                    tracing::error!(
+                        error_kind = %error.kind(),
+                        %error,
+                        "Discord event rejected, given up"
+                    );
+                    break;
+                }
+                if reported {
+                    tracing::warn!(%error, ?wait, "Discord event not stored, trying again");
+                } else {
+                    log_failure!(&error, ?wait, "Discord event not stored, trying again");
+                    reported = !error.expected();
+                }
+                tokio::time::sleep(wait).await;
+                wait = (wait * 2).min(LONGEST_RETRY);
             }
-            tracing::warn!(%error, ?wait, "Discord event not stored, trying again");
-            tokio::time::sleep(wait).await;
-            wait = (wait * 2).min(LONGEST_RETRY);
+            reap(&mut registrations);
+            // Each connection brings every Guild again. Its list depends on its
+            // settings, so it is registered once it is stored.
+            if let Write::Joined(guild, _) = write {
+                let register = commands::register_guild(state.clone(), guild);
+                registrations.spawn(logging_panic("register commands", register));
+            }
         }
-        reap(&mut registrations);
-        // Each connection brings every Guild again. Its list depends on its
-        // settings, so it is registered once it is stored.
-        if let Write::Joined(guild, _) = write {
-            registrations.spawn(commands::register_guild(state.clone(), guild));
-        }
-    }
+    })
+    .await;
     for error in join_all(&mut registrations).await {
         // Ends this task with it: `settle` reports it.
         if error.is_panic() {
@@ -239,8 +265,11 @@ fn reap(tasks: &mut JoinSet<()>) {
     }
 }
 
+/// A panic is already logged, by the task itself.
 fn failed(error: &JoinError) {
-    tracing::error!(%error, "a Discord task failed");
+    if !error.is_panic() {
+        tracing::error!(%error, error_kind = "cancelled", "a Discord task failed");
+    }
 }
 
 /// Wait for every task and return those that failed.

@@ -1,6 +1,7 @@
 //! The slash command menu: what the bot registers on Discord, and what it does
 //! with a command someone runs.
 
+use crate::logs::{capture, errors};
 use futures_util::future::BoxFuture;
 use serde_json::{Value, json};
 use shelf_api::discord::{Audience, Descriptions, Intake, Invocation, Menu, Run, SlashCommand};
@@ -442,10 +443,17 @@ async fn a_command_that_panics_is_answered_with_a_failure(pool: PgPool) {
     let commands = vec![command::<Ping>(Audience::Anyone, Menu::Global, panics)];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     discord_hears_back(&u, accepted()).await;
+    let logs = capture();
     // Unlike `hear`, the intake logs the panic as it does live.
     let mut intake = Intake::new(u.app.state.clone());
     intake.take(runs("ping", "fr")).expect("taken");
     intake.finish().await;
+
+    let errors = errors(&logs);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    for part in ["a task panicked", "a command failed"] {
+        assert!(errors[0].contains(part), "{errors:?}");
+    }
 
     assert_eq!(
         said(&u).await[1].2["content"],

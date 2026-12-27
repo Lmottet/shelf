@@ -226,13 +226,15 @@ impl GoogleSignIn {
             .get(self.jwks_url.clone())
             .send()
             .await
-            .map_err(|_| Refusal::GoogleUnavailable)?;
+            .map_err(|e| unreachable("signing keys", e))?;
         if !res.status().is_success() {
+            let status = res.status().as_u16();
+            tracing::warn!(status, "Google refused the signing keys request");
             return Err(Refusal::GoogleUnavailable);
         }
         res.json::<JwkSet>()
             .await
-            .map_err(|_| Refusal::GoogleUnavailable)
+            .map_err(|e| unreachable("signing keys", e))
     }
 
     /// Verify `token` for `audience`. When `nonce` is given the token must
@@ -313,11 +315,20 @@ impl GoogleSignIn {
             ])
             .send()
             .await
-            .map_err(|_| Refusal::GoogleUnavailable)?;
-        if res.status().is_server_error() {
+            .map_err(|e| unreachable("code exchange", e))?;
+        let status = res.status();
+        // 401 is Google not knowing our client: no sign-in can work.
+        if status == reqwest::StatusCode::UNAUTHORIZED {
+            let status = status.as_u16();
+            tracing::error!(status, error_kind = status, "Google refused our client");
+        } else if !status.is_success() {
+            let status = status.as_u16();
+            tracing::warn!(status, "Google refused the code exchange");
+        }
+        if status.is_server_error() {
             return Err(Refusal::GoogleUnavailable);
         }
-        if !res.status().is_success() {
+        if !status.is_success() {
             return Err(Refusal::ExchangeFailed);
         }
         Ok(res
@@ -326,6 +337,12 @@ impl GoogleSignIn {
             .map_err(|_| Refusal::ExchangeFailed)?
             .id_token)
     }
+}
+
+/// A call Google did not answer, or not with what was asked.
+fn unreachable(call: &'static str, error: reqwest::Error) -> Refusal {
+    tracing::warn!(call, error = %error.without_url(), "Google could not be reached");
+    Refusal::GoogleUnavailable
 }
 
 fn find(set: Option<&JwkSet>, kid: &str) -> Option<jsonwebtoken::jwk::Jwk> {

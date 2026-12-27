@@ -3,6 +3,7 @@
 //! remove one's own link. The signed interaction proves the Discord identity,
 //! the web Session proves the User.
 
+use crate::error::log_failure;
 use axum::{extract::State, http::StatusCode};
 use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
@@ -68,7 +69,7 @@ fn link(used: Invocation) -> BoxFuture<'static, String> {
                  10 minutes. Don’t share it.\n<{address}>"
             ),
             Err(error) => {
-                tracing::warn!(%error, "Discord Link request not created");
+                log_failure!(&error, "Discord Link request not created");
                 commands::failure_reply(used.locale.as_deref()).to_owned()
             }
         }
@@ -135,7 +136,7 @@ fn unlink(invocation: Invocation) -> BoxFuture<'static, String> {
             Ok(_) if french => "Ton compte Discord n’est plus lié à Shelf.".to_owned(),
             Ok(_) => "Your Discord account is no longer linked to Shelf.".to_owned(),
             Err(error) => {
-                tracing::warn!(%error, "Discord link not removed");
+                log_failure!(&error, "Discord link not removed");
                 commands::failure_reply(invocation.locale.as_deref()).to_owned()
             }
         }

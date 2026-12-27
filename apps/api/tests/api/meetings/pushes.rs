@@ -2,6 +2,7 @@
 //! read the requests the mock server got. The background loop is not started by
 //! `TestApp`; one test starts it, to hold the wakes.
 
+use crate::logs::{capture, errors};
 use std::{
     sync::{
         Arc,
@@ -242,10 +243,14 @@ async fn a_refused_request_is_not_retried_within_the_run(pool: PgPool) {
     let u = club(pool).await;
     expo(&u.app.mock, ResponseTemplate::new(400)).await;
     announced(&u).await;
+    let logs = capture();
 
     timer::run_due(&u.app.state).await;
     assert_eq!(requests(&u.app.mock).await.len(), 1);
     assert_eq!(push_claims(&u).await, 0);
+    // A request Expo will never take is ours to fix.
+    let errors = errors(&logs);
+    assert!(errors[0].contains("Expo refused a send"), "{errors:?}");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

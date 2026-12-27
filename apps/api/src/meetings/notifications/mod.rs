@@ -7,6 +7,8 @@
 
 mod wording;
 
+use crate::error::Cause;
+use crate::error::log_failure;
 use std::collections::HashSet;
 
 use serde::Serialize;
@@ -134,7 +136,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     let (meetings, claimed) = match read(state, now).await {
         Ok(read) => read,
         Err(error) => {
-            tracing::error!(%error, "cannot read the Meetings to push");
+            tracing::error!(error_kind = %error.kind(), %error, "cannot read the Meetings to push");
             return None;
         }
     };
@@ -160,7 +162,13 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
                 deliver(state, meeting, push).await
             };
             if let Err(error) = done {
-                tracing::error!(%error, meeting_id = %meeting.id, kind = ?push.kind, "push failed");
+                tracing::error!(
+                    error_kind = %error.kind(),
+                    %error,
+                    meeting_id = %meeting.id,
+                    kind = ?push.kind,
+                    "push failed"
+                );
             }
         }
     }
@@ -234,8 +242,9 @@ async fn deliver(state: &AppState, meeting: &Scheduled, push: Planned) -> Result
         Ok(push::Sent::NoPhone) => push.kind.is_timed(),
         Ok(push::Sent::Nothing) | Err(_) => false,
     };
-    if !keep {
-        release(state, meeting.id, push).await?;
+    // Only logged, so that why the push failed is not lost with it.
+    if !keep && let Err(error) = release(state, meeting.id, push).await {
+        log_failure!(&error, meeting_id = %meeting.id, "push claim not given back");
     }
     sent.map(|_| ())
 }

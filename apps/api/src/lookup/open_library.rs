@@ -12,6 +12,7 @@
 //! asked for its name, when Shelf has no Series under its key, and only until
 //! the series deadline: a book is worth more than knowing its series.
 
+use crate::error::log_failure;
 use futures_util::future::{join, join_all};
 use serde::Deserialize;
 use serde_json::Value;
@@ -243,7 +244,7 @@ impl OpenLibrary {
         let keys: Vec<String> = seeds.iter().map(|s| s.ol_key.clone()).collect();
         // Not knowing only costs a call: seeds are matched by key on save.
         let unknown = seed::unknown_keys(db, &keys).await.unwrap_or_else(|e| {
-            tracing::warn!(error = ?e, "known series unreadable");
+            log_failure!(&e, "known series unreadable");
             keys
         });
         let named = seeds.into_iter().map(|mut seed| {
@@ -251,7 +252,10 @@ impl OpenLibrary {
             async move {
                 if ask {
                     let name = self.series_name(&seed.ol_key);
-                    seed.name = timeout_at(by, name).await.ok().flatten();
+                    seed.name = timeout_at(by, name).await.unwrap_or_else(|_| {
+                        tracing::warn!("series name not read in time");
+                        None
+                    });
                 }
                 seed
             }

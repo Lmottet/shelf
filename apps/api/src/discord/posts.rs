@@ -11,7 +11,7 @@ use twilight_model::id::{
 };
 
 use super::settings;
-use crate::state::AppState;
+use crate::{error::Cause, state::AppState};
 
 /// What one Discord message holds, in characters.
 pub(crate) const MESSAGE_CHARS: usize = 2000;
@@ -30,6 +30,34 @@ pub(crate) enum NotPosted {
     Refused(u16),
     #[error("Discord did not take the message")]
     Unanswered,
+}
+
+impl Cause for NotPosted {
+    fn kind(&self) -> String {
+        match self {
+            Self::NoBot => "no_bot".into(),
+            Self::NoChannel => "no_channel".into(),
+            Self::Settings(e) => e.kind(),
+            Self::Refused(status) => format!("discord:{status}"),
+            Self::Unanswered => "unanswered".into(),
+        }
+    }
+
+    /// A 400 or a 401 is of what we send or of our token, not of the channel.
+    fn expected(&self) -> bool {
+        match self {
+            Self::Settings(e) => e.expected(),
+            Self::Refused(status) => !matches!(status, 400 | 401),
+            Self::NoBot | Self::NoChannel | Self::Unanswered => true,
+        }
+    }
+
+    fn detail(&self) -> String {
+        match self {
+            Self::Settings(e) => format!("{self}: {e}"),
+            _ => self.to_string(),
+        }
+    }
 }
 
 /// A claim's key as Discord's nonce: the same parts give the same one.
