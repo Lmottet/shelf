@@ -242,6 +242,14 @@ pub(crate) fn routes() -> Routes {
             discord::content::triggers::replace,
             discord::content::triggers::delete
         ))
+        .routes(routes!(
+            discord::content::birthdays::list,
+            discord::content::birthdays::create
+        ))
+        .routes(routes!(
+            discord::content::birthdays::replace,
+            discord::content::birthdays::delete
+        ))
         .routes(routes!(users::list))
         .routes(routes!(users::remove))
         .routes(routes!(tags::create_tag))

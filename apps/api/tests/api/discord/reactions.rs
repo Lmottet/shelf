@@ -52,7 +52,7 @@ async fn a_greeting_is_echoed_once_and_notifies_nobody(pool: PgPool) {
 
     let sent = json!({
         "content": "Salut !",
-        "nonce": MESSAGE.parse::<u64>().unwrap(),
+        "nonce": MESSAGE,
         "enforce_nonce": true,
         "allowed_mentions": { "parse": [] },
     });
@@ -199,7 +199,7 @@ async fn a_trigger_is_replaced_whole_and_deleted(pool: PgPool) {
     let trigger = create(&u, everywhere(&[" teapot ", "teapot"], " Milk first ")).await;
     assert_eq!(trigger["keywords"], json!(["teapot"]));
     assert_eq!(trigger["reply"], "Milk first");
-    assert_eq!(list(&u).await, [trigger.clone()]);
+    assert_eq!(list(&u).await, std::slice::from_ref(&trigger));
     let one = format!("{TRIGGERS}/{}", trigger["id"].as_str().unwrap());
 
     let next = everywhere(&["kettle", "mug"], "Water first");

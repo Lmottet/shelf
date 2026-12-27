@@ -52,6 +52,10 @@ SET name = 'redacted',
     note = NULL
 WHERE suggested_by NOT IN (SELECT id FROM keep);
 
+-- A Birthday holds a real person's date and words about them, and its claims
+-- repeat the date: none is kept. The links and claims go with the rows.
+DELETE FROM birthdays;
+
 -- A friend group's Discord server name can name people, and belongs to no User.
 UPDATE guilds
 SET name = 'redacted';
@@ -103,6 +107,9 @@ BEGIN
     SELECT count(*) INTO n FROM tag_suggestions
     WHERE (name <> 'redacted' OR note IS NOT NULL) AND suggested_by NOT IN (SELECT id FROM keep);
     IF n > 0 THEN RAISE EXCEPTION '% Tag Suggestions of non-kept Users keep their words', n; END IF;
+
+    SELECT (SELECT count(*) FROM birthdays) + (SELECT count(*) FROM timed_posts) INTO n;
+    IF n > 0 THEN RAISE EXCEPTION '% Birthdays or claims of timed posts remain', n; END IF;
 
     SELECT count(*) INTO n FROM guilds WHERE name <> 'redacted';
     IF n > 0 THEN RAISE EXCEPTION '% Guilds keep their name', n; END IF;

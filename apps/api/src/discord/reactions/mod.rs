@@ -19,9 +19,8 @@ use twilight_model::{
 };
 
 use super::{
-    commands,
     content::{self, Content},
-    guild_settings, messages,
+    guild_settings, posts,
 };
 use crate::state::AppState;
 
@@ -90,15 +89,14 @@ async fn may_react(state: &AppState, guild: Id<GuildMarker>) -> bool {
 
 /// Do what a Reaction decided about the message with this id.
 async fn carry_out(state: &AppState, channel: Id<ChannelMarker>, message: u64, action: Action) {
-    let Some(http) = state.discord.http() else {
-        return;
-    };
     let (what, done) = match action {
-        Action::Reply(text) => ("reply", messages::post(http, channel, &text, message).await),
+        Action::Reply(text) => (
+            "reply",
+            posts::to_channel(state, channel, &text, message).await,
+        ),
     };
     if let Err(error) = done {
-        // twilight's errors quote Discord's answer, so only its status is told.
-        let status = commands::status(&error);
-        tracing::warn!(what, ?status, %channel, message, "Discord Reaction not carried out");
+        // The error holds neither the text nor Discord's answer.
+        tracing::warn!(what, %error, %channel, message, "Discord Reaction not carried out");
     }
 }

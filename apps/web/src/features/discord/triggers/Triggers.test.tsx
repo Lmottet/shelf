@@ -47,14 +47,22 @@ function api(triggers: Trigger[], language: Language = 'en') {
       return new HttpResponse(null, { status: 204 });
     }),
   ]);
+  const guildsUrl = apiUrl(getListGuildsUrl());
+  const listUrl = apiUrl(getListTriggersUrl());
+  const postUrl = apiUrl(getCreateTriggerUrl());
   server.use(
     meHandler(aMe({ role: 'admin', language })),
-    http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json([])),
-    http.get(apiUrl(getListTriggersUrl()), () => HttpResponse.json(state.triggers)),
-    http.post(apiUrl(getCreateTriggerUrl()), create),
+    http.get(guildsUrl, () => HttpResponse.json([])),
+    http.get(listUrl, () => HttpResponse.json(state.triggers)),
+    http.post(postUrl, create),
     ...changes,
   );
   return state;
+}
+
+async function line(name: string) {
+  const link = await screen.findByRole('link', { name });
+  return within(link.closest('li') as HTMLElement);
 }
 
 describe('the Triggers', () => {
@@ -64,7 +72,7 @@ describe('the Triggers', () => {
 
     await user.click(await screen.findByRole('link', { name: 'Triggers' }));
 
-    const tea = within((await screen.findByRole('link', { name: 'teapot, kettle on' })).closest('li') as HTMLElement);
+    const tea = await line('teapot, kettle on');
     expect(tea.getByText('Milk first')).toBeInTheDocument();
     expect(tea.getByText('All guilds')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/discord/triggers');

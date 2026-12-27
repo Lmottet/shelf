@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Guild, GuildChannel, Me, Song, Trigger } from '@shelf/contract/model';
+import type { Birthday, Guild, GuildChannel, Me, Song, Trigger } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -87,3 +87,6 @@ export const songList = contentList<Song>('songs');
 
 /** Every Trigger (`GET /discord/triggers`). */
 export const triggerList = contentList<Trigger>('triggers');
+
+/** Every Birthday (`GET /discord/birthdays`). */
+export const birthdayList = contentList<Birthday>('birthdays');

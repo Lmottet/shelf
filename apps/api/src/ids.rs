@@ -78,4 +78,6 @@ id! {
     pub(crate) SongId,
     /// A Trigger of the bot.
     pub(crate) TriggerId,
+    /// A Birthday the bot posts.
+    pub(crate) BirthdayId,
 }

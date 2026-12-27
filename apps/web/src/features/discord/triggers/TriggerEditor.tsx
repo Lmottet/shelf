@@ -31,17 +31,19 @@ function typedKeywords(text: string): string[] {
   return [...new Set(lines.filter((line) => line !== ''))];
 }
 
-/** As the API applies it, in code points. Answers true, or the key of what is wrong. */
-function keywordsRule(text: string) {
-  const keywords = typedKeywords(text);
+/** What is wrong with the keywords, as the API applies it, in code points. */
+function keywordsRefusal(keywords: string[]) {
   if (keywords.length === 0) return 'triggers.keywordsRequired';
   if (keywords.length > 20) return 'triggers.keywordsTooMany';
-  const fits = keywords.every((keyword) => {
+  const isOutOfBounds = keywords.some((keyword) => {
     const length = Array.from(keyword).length;
-    return length >= 2 && length <= 100;
+    return length < 2 || length > 100;
   });
-  return fits || 'triggers.keywordLength';
+  return isOutOfBounds ? 'triggers.keywordLength' : undefined;
 }
+
+/** Answers true, or the key of what is wrong. */
+const keywordsRule = (text: string) => keywordsRefusal(typedKeywords(text)) ?? true;
 
 const replyRule = textRule(2000, { required: 'triggers.replyRequired', tooLong: 'triggers.replyTooLong' });
 
@@ -92,7 +94,7 @@ function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
         ? {
             removal: {
               id: trigger.id,
-              title: t('triggers.deleteTitle', { keyword: trigger.keywords[0] }),
+              title: t('triggers.deleteTitle', { keyword: trigger.keywords[0] ?? '' }),
               remove: () => unwrap(deleteTrigger(trigger.id)),
             },
           }
