@@ -36,9 +36,9 @@ const bodyRule = textRule(2000, { required: 'birthdays.bodyRequired', tooLong: '
 
 /** The month refuses nothing by itself: a day it lacks is said under the day. */
 function dayRule(day: string, { month }: { month: string }): true | 'birthdays.dayRequired' | 'birthdays.notADate' {
-  if (day === '') return 'birthdays.dayRequired';
+  const refusal = day === '' ? 'birthdays.dayRequired' : 'birthdays.notADate';
   const isInMonth = month === '' || Number(day) <= daysIn(Number(month));
-  return isInMonth || 'birthdays.notADate';
+  return (day !== '' && isInMonth) || refusal;
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
