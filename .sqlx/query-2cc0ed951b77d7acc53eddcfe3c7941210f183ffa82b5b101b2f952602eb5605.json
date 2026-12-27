@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(e.title, s.name) AS \"name!\"\n           FROM meeting_references r\n           LEFT JOIN editions e ON e.id = r.edition_id\n           LEFT JOIN series s ON s.id = r.series_id\n           WHERE r.meeting_id = $1\n           ORDER BY r.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2cc0ed951b77d7acc53eddcfe3c7941210f183ffa82b5b101b2f952602eb5605"
+}

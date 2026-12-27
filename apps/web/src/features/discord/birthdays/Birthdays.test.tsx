@@ -27,6 +27,7 @@ const book: Guild = {
   reactions_enabled: false,
   birthdays_enabled: true,
   songs_enabled: false,
+  book_club_enabled: false,
   post_channel_id: null,
   left_at: null,
   silenced_until: null,

@@ -1,6 +1,6 @@
 //! The Guild settings the bot acts on, held in memory so that a message or a
-//! command does not cost a query. Read again after a change, and once they are
-//! 5 minutes old; nothing reloads them while nothing asks.
+//! command does not cost a query. Read again after a change, when a timed post is
+//! due and once they are 5 minutes old; nothing reloads them while nothing asks.
 
 use std::collections::{HashMap, HashSet};
 
@@ -27,6 +27,7 @@ pub struct GuildSettings {
     pub reactions_enabled: bool,
     pub birthdays_enabled: bool,
     pub songs_enabled: bool,
+    pub book_club_enabled: bool,
     pub post_channel_id: Option<Id<ChannelMarker>>,
     /// Until when `/shh` silences Reactions and random Songs; it may be past.
     pub silenced_until: Option<OffsetDateTime>,
@@ -76,6 +77,12 @@ impl Cache {
     pub(super) async fn changed(&self) {
         *self.0.lock().await = None;
     }
+}
+
+/// Have the next read come from the database. For what must not miss a
+/// change another process served, as during a deploy.
+pub(crate) async fn reload_settings(state: &AppState) {
+    state.discord.settings.changed().await;
 }
 
 /// What is held, read again first when it is due.
@@ -134,7 +141,8 @@ pub async fn guild_settings(
 async fn load(state: &AppState, now: OffsetDateTime) -> Result<Loaded, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT discord_id AS "discord_id: DiscordId", commands_enabled, reactions_enabled,
-                  birthdays_enabled, songs_enabled, silenced_until, next_song_at,
+                  birthdays_enabled, songs_enabled, book_club_enabled, silenced_until,
+                  next_song_at,
                   post_channel_id AS "post_channel_id: DiscordId", left_at IS NOT NULL AS "left!"
            FROM guilds"#
     )
@@ -157,6 +165,7 @@ async fn load(state: &AppState, now: OffsetDateTime) -> Result<Loaded, sqlx::Err
             reactions_enabled: row.reactions_enabled,
             birthdays_enabled: row.birthdays_enabled,
             songs_enabled: row.songs_enabled,
+            book_club_enabled: row.book_club_enabled,
             post_channel_id: row.post_channel_id.and_then(DiscordId::id),
             silenced_until: row.silenced_until,
             next_song_at: row.next_song_at,

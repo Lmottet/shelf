@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE guilds\n         SET next_song_at = CASE WHEN songs_enabled THEN $2::timestamptz END, updated_at = $3\n         WHERE id = $1\n         RETURNING id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at, silenced_until,\n                      next_song_at ",
+  "query": "UPDATE guilds\n         SET next_song_at = CASE WHEN songs_enabled THEN $2::timestamptz END, updated_at = $3\n         WHERE id = $1\n         RETURNING id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at,\n                      silenced_until, next_song_at ",
   "describe": {
     "columns": [
       {
@@ -82,12 +82,23 @@
       },
       {
         "ordinal": 7,
+        "name": "book_club_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "book_club_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "post_channel_id",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "left_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -98,7 +109,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "silenced_until",
         "type_info": "Timestamptz",
         "origin": {
@@ -109,7 +120,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "next_song_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -135,11 +146,12 @@
       false,
       false,
       false,
+      false,
       null,
       true,
       true,
       true
     ]
   },
-  "hash": "6c234f5bfaa7027cfe2e5b661be725c864d20dd76536af6c52905ddc5c43ec4d"
+  "hash": "ff64f80f63919fe753ee12ad5a1d574ad998e364066efbe99553c726388927e9"
 }

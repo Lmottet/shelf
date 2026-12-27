@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at, silenced_until,\n                      next_song_at FROM guilds ORDER BY left_at IS NOT NULL, lower(name), id",
+  "query": "UPDATE guilds\n           SET commands_enabled = COALESCE($2, commands_enabled),\n               reactions_enabled = COALESCE($3, reactions_enabled),\n               birthdays_enabled = COALESCE($4, birthdays_enabled),\n               songs_enabled = COALESCE($5, songs_enabled),\n               post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,\n               updated_at = $8,\n               book_club_enabled = COALESCE($9, book_club_enabled),\n               -- Reads the old switch: saving \"on\" again keeps the instant.\n               book_club_enabled_at = CASE WHEN $9 AND NOT book_club_enabled THEN $8\n                                           ELSE book_club_enabled_at END,\n               -- Turning Songs on picks a time, saying so again keeps it.\n               next_song_at = CASE WHEN $5 AND NOT songs_enabled THEN $10\n                                   WHEN NOT $5 THEN NULL\n                                   ELSE next_song_at END\n           WHERE id = $1\n           RETURNING id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at,\n                      silenced_until, next_song_at ",
   "describe": {
     "columns": [
       {
@@ -82,12 +82,23 @@
       },
       {
         "ordinal": 7,
+        "name": "book_club_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "book_club_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "post_channel_id",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "left_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -98,7 +109,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "silenced_until",
         "type_info": "Timestamptz",
         "origin": {
@@ -109,7 +120,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "next_song_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -121,9 +132,21 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Int8",
+        "Timestamptz",
+        "Bool",
+        "Timestamptz"
+      ]
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -137,5 +160,5 @@
       true
     ]
   },
-  "hash": "b3e18706e944011531d63daf4b4354b7509e91b1476d949caa7f2b5bca771d12"
+  "hash": "40d45a4a76ddf8669dcd8b66cfbba8e821f8b864038e64b095f9bf9269e85391"
 }

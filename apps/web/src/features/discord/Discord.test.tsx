@@ -28,6 +28,7 @@ function aGuild(overrides: Partial<Guild> = {}): Guild {
     reactions_enabled: false,
     birthdays_enabled: false,
     songs_enabled: false,
+    book_club_enabled: false,
     post_channel_id: null,
     left_at: null,
     silenced_until: null,
@@ -125,6 +126,7 @@ describe('the settings on a Guild card', () => {
       ['Reactions', false],
       ['Birthdays', false],
       ['Random songs', false],
+      ['Book club', false],
     ] as const) {
       const toggle = guild.getByRole('switch', { name: label });
       expect(toggle).toHaveAttribute('aria-checked', String(was));
@@ -134,7 +136,13 @@ describe('the settings on a Guild card', () => {
       });
     }
 
-    expect(sent).toEqual([{ commands_enabled: false }, { reactions_enabled: true }, { birthdays_enabled: true }, { songs_enabled: true }]);
+    expect(sent).toEqual([
+      { commands_enabled: false },
+      { reactions_enabled: true },
+      { birthdays_enabled: true },
+      { songs_enabled: true },
+      { book_club_enabled: true },
+    ]);
   });
 
   it('picks the channel for timed posts by name, or none', async () => {
