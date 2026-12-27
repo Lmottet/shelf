@@ -6,13 +6,13 @@ import { ErrorAlert } from '@/components/ErrorAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-import { useGuilds, type Scope } from './scope';
+import { sortedIds, useGuilds, type Scope } from './scope';
 
 interface ScopeFieldProps {
   value: Scope;
   onChange: (scope: Scope) => void;
   /** What is wrong with the choice, already translated. */
-  error?: string | undefined;
+  error: string | undefined;
   /** False for a kind that must always name its Guilds. */
   allowAll?: boolean;
 }
@@ -24,9 +24,9 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
   const guilds = useGuilds();
   const isListed = !allowAll || !value.all_guilds;
 
-  const toggle = (guildId: string, checked: boolean) => {
+  const toggle = (guildId: string, isChecked: boolean) => {
     const others = value.guild_ids.filter((other) => other !== guildId);
-    onChange({ ...value, guild_ids: checked ? [...others, guildId].sort() : others });
+    onChange({ ...value, guild_ids: isChecked ? sortedIds([...others, guildId]) : others });
   };
 
   return (

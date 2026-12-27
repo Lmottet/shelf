@@ -44,41 +44,65 @@ function aSong(overrides: Partial<Song> = {}): Song {
 const pear = aSong({ id: 'song-pear', name: 'Pear polka', body: 'Été indien', all_guilds: false, guild_ids: [book.id, atlas.id] });
 const fig = aSong({ id: 'song-fig', name: 'Fig fugue', body: 'Seeds', all_guilds: false });
 
+function channelsHandler(guild: Guild) {
+  return http.get(apiUrl(getListGuildChannelsUrl(guild.id)), () => HttpResponse.json([]));
+}
+
+interface Written {
+  songs: Song[];
+  sent: SongInput[];
+  deleted: string[];
+}
+
+/** Replacing and deleting one Song, as the API does. */
+function songHandlers(state: Written, id: string) {
+  const replace = async ({ request }: { request: Request }) => {
+    const input = (await request.json()) as SongInput;
+    state.sent.push(input);
+    const saved = { id, ...input };
+    state.songs = state.songs.map((other) => (other.id === id ? saved : other));
+    return HttpResponse.json(saved);
+  };
+  const remove = () => {
+    state.deleted.push(id);
+    state.songs = state.songs.filter((other) => other.id !== id);
+    return new HttpResponse(null, { status: 204 });
+  };
+  const putUrl = apiUrl(getReplaceSongUrl(id));
+  const goneUrl = apiUrl(getDeleteSongUrl(id));
+  return [http.put(putUrl, replace), http.delete(goneUrl, remove)];
+}
+
 /** The API holding these Songs, recording what is written to it. */
 function api(songs: Song[], language: Language = 'en') {
-  const state = { songs, sent: [] as SongInput[], deleted: [] as string[] };
+  const state: Written = { songs, sent: [], deleted: [] };
+  const create = async ({ request }: { request: Request }) => {
+    const input = (await request.json()) as SongInput;
+    state.sent.push(input);
+    const song = { id: 'song-new', ...input };
+    state.songs = [...state.songs, song];
+    return HttpResponse.json(song, { status: 201 });
+  };
+  const guildsUrl = apiUrl(getListGuildsUrl());
+  const listUrl = apiUrl(getListSongsUrl());
+  const postUrl = apiUrl(getCreateSongUrl());
   server.use(
     meHandler(aMe({ role: 'admin', language })),
-    http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json([book, atlas])),
+    http.get(guildsUrl, () => HttpResponse.json([book, atlas])),
     // The Guild cards, where the Discord section opens.
-    ...[book, atlas].map((guild) => http.get(apiUrl(getListGuildChannelsUrl(guild.id)), () => HttpResponse.json([]))),
-    http.get(apiUrl(getListSongsUrl()), () => HttpResponse.json(state.songs)),
-    http.post(apiUrl(getCreateSongUrl()), async ({ request }) => {
-      const input = (await request.json()) as SongInput;
-      state.sent.push(input);
-      const song = { id: 'song-new', ...input };
-      state.songs = [...state.songs, song];
-      return HttpResponse.json(song, { status: 201 });
-    }),
-    ...songs.flatMap((song) => [
-      http.put(apiUrl(getReplaceSongUrl(song.id)), async ({ request }) => {
-        const input = (await request.json()) as SongInput;
-        state.sent.push(input);
-        const saved = { id: song.id, ...input };
-        state.songs = state.songs.map((other) => (other.id === song.id ? saved : other));
-        return HttpResponse.json(saved);
-      }),
-      http.delete(apiUrl(getDeleteSongUrl(song.id)), () => {
-        state.deleted.push(song.id);
-        state.songs = state.songs.filter((other) => other.id !== song.id);
-        return new HttpResponse(null, { status: 204 });
-      }),
-    ]),
+    channelsHandler(book),
+    channelsHandler(atlas),
+    http.get(listUrl, () => HttpResponse.json(state.songs)),
+    http.post(postUrl, create),
+    ...songs.flatMap((song) => songHandlers(state, song.id)),
   );
   return state;
 }
 
-const line = async (name: string) => within((await screen.findByRole('link', { name })).closest('li') as HTMLElement);
+async function line(name: string) {
+  const link = await screen.findByRole('link', { name });
+  return within(link.closest('li') as HTMLElement);
+}
 
 describe('the list of Songs', () => {
   it('is reached from the Discord section and says where each Song shows', async () => {
@@ -87,10 +111,13 @@ describe('the list of Songs', () => {
 
     await user.click(await screen.findByRole('link', { name: 'Songs' }));
 
-    expect((await line('Apple waltz')).getByText('All guilds')).toBeInTheDocument();
+    const apple = await line('Apple waltz');
+    expect(apple.getByText('All guilds')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/discord/songs');
-    expect((await line('Pear polka')).getByText('Book Club and Atlas (left)')).toBeInTheDocument();
-    expect((await line('Fig fugue')).getByText('Shows nowhere')).toBeInTheDocument();
+    const polka = await line('Pear polka');
+    expect(polka.getByText('Book Club and Atlas (left)')).toBeInTheDocument();
+    const fugue = await line('Fig fugue');
+    expect(fugue.getByText('Shows nowhere')).toBeInTheDocument();
   });
 
   it('is filtered by name or text as you type, the filter kept in the address', async () => {
@@ -168,7 +195,9 @@ describe('writing a Song', () => {
 
   it('says under the name that it is taken, keeping what was typed', async () => {
     api([]);
-    server.use(http.post(apiUrl(getCreateSongUrl()), () => problemResponse(aProblem(409, 'conflict'))));
+    const taken = aProblem(409, 'conflict');
+    const url = apiUrl(getCreateSongUrl());
+    server.use(http.post(url, () => problemResponse(taken)));
     const { user } = renderApp('/admin/discord/songs/new', { languages: ['en'] });
 
     await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Apple waltz');

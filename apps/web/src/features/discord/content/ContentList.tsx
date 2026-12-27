@@ -4,14 +4,14 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
-import { errorMessageKey, type ApiError } from '@shelf/shared';
+import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-import { matchesText } from './match-text';
+import { hasText } from './match-text';
 
 interface ContentListProps<Entry> {
   title: string;
@@ -19,7 +19,7 @@ interface ContentListProps<Entry> {
   empty: string;
   /** The link that creates an entry. */
   create: ReactNode;
-  query: UseQueryResult<Entry[], ApiError>;
+  query: UseQueryResult<Entry[]>;
   /** What the filter looks in. */
   texts: (entry: Entry) => string[];
   /** One line of the list. */
@@ -41,7 +41,7 @@ export function ContentList<Entry extends { id: string }>({
 }: Readonly<ContentListProps<Entry>>) {
   const { t } = useTranslation(['discord', 'errors']);
   const id = useId();
-  const shown = query.data?.filter((entry) => matchesText(filter, texts(entry))) ?? [];
+  const shown = query.data?.filter((entry) => hasText(filter, texts(entry))) ?? [];
 
   let body: ReactNode;
   if (query.isPending) body = <p className='text-muted-foreground'>{t('loading')}</p>;

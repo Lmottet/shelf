@@ -60,17 +60,17 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   const { t } = useTranslation(['discord', 'errors']);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const isLeaving = useRef(false);
+  const leavingRef = useRef(false);
   const { isDirty } = form.formState;
   const blocker = useBlocker({
-    shouldBlockFn: () => isDirty && !isLeaving.current,
-    enableBeforeUnload: () => isDirty && !isLeaving.current,
+    shouldBlockFn: () => isDirty && !leavingRef.current,
+    enableBeforeUnload: () => isDirty && !leavingRef.current,
     withResolver: true,
   });
 
   // To the list first: this page would not find a deleted entry in a list already without it.
   const done = async (change: (entries: Entry[]) => Entry[]) => {
-    isLeaving.current = true;
+    leavingRef.current = true;
     await queryClient.cancelQueries({ queryKey: listKey });
     await navigate({ to: listTo });
     queryClient.setQueryData<Entry[]>(listKey, (entries) => entries && change(entries));

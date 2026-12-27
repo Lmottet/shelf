@@ -15,8 +15,13 @@ export function useGuilds() {
   return useQuery(guildsQueryOptions((signal) => unwrap(listGuilds({ signal }))));
 }
 
+/** Ids in one order, so that the same choice reads as unchanged. */
+export function sortedIds(ids: readonly string[]): string[] {
+  return ids.toSorted((a, b) => a.localeCompare(b));
+}
+
 /** No Guild left to show in: its Guilds were deleted. */
-export function showsNowhere(scope: Scope): boolean {
+export function isShownNowhere(scope: Scope): boolean {
   return !scope.all_guilds && scope.guild_ids.length === 0;
 }
 

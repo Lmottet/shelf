@@ -5,7 +5,7 @@
 export function textRule<Required extends string, TooLong extends string>(max: number, keys: { required: Required; tooLong: TooLong }) {
   return (value: string): true | Required | TooLong => {
     const length = Array.from(value.trim()).length;
-    if (length === 0) return keys.required;
-    return length <= max || keys.tooLong;
+    const refusal = length === 0 ? keys.required : keys.tooLong;
+    return (length > 0 && length <= max) || refusal;
   };
 }

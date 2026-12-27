@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { unwrap } from '@/lib/api';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { sentScope, useGuilds, type Scope } from '../content/scope';
+import { sentScope, sortedIds, useGuilds, type Scope } from '../content/scope';
 import { ScopeField } from '../content/ScopeField';
 import { textRule } from '../content/text-rule';
 import { useSongs } from './Songs';
@@ -27,8 +27,6 @@ interface Values {
 
 const nameRule = textRule(50, { required: 'songs.nameRequired', tooLong: 'songs.nameTooLong' });
 const bodyRule = textRule(2000, { required: 'songs.bodyRequired', tooLong: 'songs.bodyTooLong' });
-
-type MessageKey = Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule>, true> | 'songs.nameTaken' | 'content.scopeRequired';
 
 /** The page of a new Song. */
 export function NewSong() {
@@ -56,9 +54,11 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
     defaultValues: {
       name: song?.name ?? '',
       body: song?.body ?? '',
-      scope: { all_guilds: song?.all_guilds ?? true, guild_ids: [...(song?.guild_ids ?? [])].sort() },
+      scope: { all_guilds: song?.all_guilds ?? true, guild_ids: sortedIds(song?.guild_ids ?? []) },
     },
   });
+  // A field error holds the message's key, translated when shown.
+  type MessageKey = Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule>, true> | 'songs.nameTaken' | 'content.scopeRequired';
   const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
