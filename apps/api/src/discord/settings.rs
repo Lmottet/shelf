@@ -28,6 +28,21 @@ pub struct GuildSettings {
     pub birthdays_enabled: bool,
     pub songs_enabled: bool,
     pub post_channel_id: Option<Id<ChannelMarker>>,
+    /// Until when `/shh` silences what the bot does on its own; it may be past.
+    pub silenced_until: Option<OffsetDateTime>,
+}
+
+impl GuildSettings {
+    pub(super) fn any_fun_enabled(&self) -> bool {
+        self.commands_enabled
+            || self.reactions_enabled
+            || self.birthdays_enabled
+            || self.songs_enabled
+    }
+
+    pub(super) fn is_silenced(&self, now: OffsetDateTime) -> bool {
+        self.silenced_until.is_some_and(|until| now < until)
+    }
 }
 
 #[derive(Debug)]
@@ -87,7 +102,7 @@ pub async fn guild_settings(
 async fn load(state: &AppState, now: OffsetDateTime) -> Result<Loaded, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT discord_id AS "discord_id: DiscordId", commands_enabled, reactions_enabled,
-                  birthdays_enabled, songs_enabled,
+                  birthdays_enabled, songs_enabled, silenced_until,
                   post_channel_id AS "post_channel_id: DiscordId", left_at IS NOT NULL AS "left!"
            FROM guilds"#
     )
@@ -111,6 +126,7 @@ async fn load(state: &AppState, now: OffsetDateTime) -> Result<Loaded, sqlx::Err
             birthdays_enabled: row.birthdays_enabled,
             songs_enabled: row.songs_enabled,
             post_channel_id: row.post_channel_id.and_then(DiscordId::id),
+            silenced_until: row.silenced_until,
         };
         loaded.guilds.insert(guild.get(), settings);
     }

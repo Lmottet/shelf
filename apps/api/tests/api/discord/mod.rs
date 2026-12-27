@@ -441,6 +441,7 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
             birthdays_enabled: false,
             songs_enabled: false,
             post_channel_id: None,
+            silenced_until: None,
         })
     );
 

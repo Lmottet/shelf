@@ -50,7 +50,7 @@ macro_rules! guild_query {
             $head
                 + r#" id, discord_id AS "discord_id: DiscordId", name, commands_enabled,
                       reactions_enabled, birthdays_enabled, songs_enabled,
-                      post_channel_id::text AS post_channel_id, left_at "#
+                      post_channel_id::text AS post_channel_id, left_at, silenced_until "#
                 + $tail,
             $($arg),*
         )
@@ -79,6 +79,17 @@ pub(crate) struct Guild {
     /// When the bot was removed; null while it is in the Guild.
     #[serde(with = "time::serde::rfc3339::option")]
     left_at: Option<OffsetDateTime>,
+    /// Until when `/shh` silences the bot's Reactions; null when it does not.
+    #[serde(with = "time::serde::rfc3339::option")]
+    silenced_until: Option<OffsetDateTime>,
+}
+
+impl Guild {
+    /// As it is at `now`: a silence that has ended is none.
+    fn at(mut self, now: OffsetDateTime) -> Self {
+        self.silenced_until = self.silenced_until.filter(|&until| now < until);
+        self
+    }
 }
 
 /// List every Guild, those the bot has left at the bottom.
@@ -103,7 +114,10 @@ pub(crate) async fn list(
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(guilds))
+    let now = state.clock.now();
+    Ok(Json(
+        guilds.into_iter().map(|guild| guild.at(now)).collect(),
+    ))
 }
 
 /// A change to a Guild's settings. Absent fields stay.
@@ -203,14 +217,14 @@ pub(crate) async fn update(
         .any(Option::is_some);
     let register = (switched && guild.left_at.is_none()).then_some(guild.discord_id);
     apply(&state, register).await;
-    Ok(Json(guild))
+    Ok(Json(guild.at(state.clock.now())))
 }
 
 /// Bring the bot in line with a change that is saved already, and the slash
 /// commands of `register` with its switches. In a task of its own, so that a
 /// request that is dropped cannot leave the bot on the old settings. A Discord
 /// that refuses is only logged, and a slow one is left to finish on its own.
-async fn apply(state: &AppState, register: Option<DiscordId>) {
+pub(super) async fn apply(state: &AppState, register: Option<DiscordId>) {
     let wait = state.config.provider_timeout;
     let state = state.clone();
     let applying = tokio::spawn(async move {

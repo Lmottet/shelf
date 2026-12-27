@@ -227,4 +227,7 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     let birthdays = format!("{birthdays}/{birthday_id}");
     call("PUT", birthdays.clone(), &u.admin, birthday, 200).await;
     call("DELETE", birthdays, &u.admin, Value::Null, 204).await;
+
+    let silence = format!("/discord/guilds/{guild}/silence");
+    call("DELETE", silence, &u.admin, Value::Null, 204).await;
 }

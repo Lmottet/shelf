@@ -2,7 +2,7 @@
 //! connection, `handle` is what the rest of the API sees, `events` takes the gateway events in, `guilds` keeps
 //! the Guilds and serves them to Admins, `content` what Admins write for the bot, `reactions` what it does on its own after a message, `commands` owns the slash command menu
 //! and answers a command, `timed_posts`
-//! posts what is due on its own, through `posts`, `health` tells a monitor when the
+//! posts what is due on its own, through `posts`, `silence` is `/shh` and its end, `health` tells a monitor when the
 //! connection is lost.
 
 pub(crate) mod channels;
@@ -16,6 +16,7 @@ pub(crate) mod health;
 pub(crate) mod posts;
 mod reactions;
 mod settings;
+pub(crate) mod silence;
 pub(crate) mod timed_posts;
 
 pub use commands::{Audience, Complete, Descriptions, Invocation, Menu, Run, SlashCommand};

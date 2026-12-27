@@ -112,7 +112,9 @@ async fn shh_stops_reactions_for_eight_hours_and_not_the_commands(pool: PgPool) 
     hear(&u, runs("songs", "en-US")).await;
     assert_eq!(answer(&u).await, super::songs::CONFUSED);
 
-    u.app.clock.advance(Duration::hours(8) - Duration::seconds(1));
+    u.app
+        .clock
+        .advance(Duration::hours(8) - Duration::seconds(1));
     assert!(!reacts(&u).await);
     u.app.clock.advance(Duration::seconds(1));
     assert!(reacts(&u).await);
@@ -144,7 +146,10 @@ async fn shh_is_in_the_menu_wherever_any_fun_switch_is_on(pool: PgPool) {
 
     // Discord may still list it.
     shh(&u, "en-US").await;
-    assert_eq!(answer(&u).await, "This command is switched off in this guild.");
+    assert_eq!(
+        answer(&u).await,
+        "This command is switched off in this guild."
+    );
     assert_eq!(silenced_until(&u).await, None);
 
     for on in ["reactions_enabled", "birthdays_enabled", "songs_enabled"] {

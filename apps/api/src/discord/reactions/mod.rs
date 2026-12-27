@@ -75,11 +75,13 @@ pub(super) async fn react(state: AppState, message: Message) {
     }
 }
 
-/// The one gate of everything the bot does on its own in a Guild: its switch.
-/// Closed when the switch cannot be read.
+/// The one gate of everything the bot does on its own after a message in a
+/// Guild: its switch, and no `/shh` in force. Closed when they cannot be read.
 async fn may_react(state: &AppState, guild: Id<GuildMarker>) -> bool {
     match guild_settings(state, guild).await {
-        Ok(settings) => settings.is_some_and(|settings| settings.reactions_enabled),
+        Ok(settings) => settings.is_some_and(|settings| {
+            settings.reactions_enabled && !settings.is_silenced(state.clock.now())
+        }),
         Err(error) => {
             tracing::warn!(%error, "Discord settings not read");
             false

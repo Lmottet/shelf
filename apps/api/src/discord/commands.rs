@@ -27,7 +27,7 @@ use twilight_model::{
     },
 };
 
-use super::{content, guild_settings};
+use super::{GuildSettings, content, guild_settings, silence};
 use crate::state::AppState;
 
 /// Discord's refusal of a second acknowledgement.
@@ -58,6 +58,8 @@ pub enum Menu {
     Global,
     /// The list of each Guild that has fun slash commands on.
     FunCommands,
+    /// The list of each Guild that has any fun switch on.
+    AnyFun,
 }
 
 /// What a command does in French and in English, as Discord's menu says it.
@@ -152,6 +154,7 @@ pub(crate) fn all() -> Vec<SlashCommand> {
     [
         content::song_commands::all(),
         content::reply_commands::all(),
+        silence::all(),
     ]
     .concat()
 }
@@ -201,11 +204,11 @@ pub(super) async fn register_guild(state: AppState, guild: Id<GuildMarker>) {
             return;
         }
     };
-    let commands = if settings.commands_enabled {
-        definitions(&state, Menu::FunCommands)
-    } else {
-        Vec::new()
-    };
+    let commands: Vec<Command> = [Menu::FunCommands, Menu::AnyFun]
+        .into_iter()
+        .filter(|&menu| allows(&settings, menu))
+        .flat_map(|menu| definitions(&state, menu))
+        .collect();
     let client = http.interaction(application);
     let sent = client.set_guild_commands(guild, &commands).await;
     state.discord.record_registration(Some(guild), sent.is_ok());
@@ -225,14 +228,27 @@ pub(super) async fn register_again(state: AppState) {
     }
 }
 
+/// Whether a Guild's switches put this menu's commands in its list.
+fn allows(settings: &GuildSettings, menu: Menu) -> bool {
+    match menu {
+        Menu::Global => false,
+        Menu::FunCommands => settings.commands_enabled,
+        Menu::AnyFun => settings.any_fun_enabled(),
+    }
+}
+
 /// Why a fun command may not run in this Guild; `None` when it may. It does
 /// not when the switch cannot be read.
-async fn fun_command_refusal(state: &AppState, guild: Option<Id<GuildMarker>>) -> Option<Refusal> {
+async fn fun_command_refusal(
+    state: &AppState,
+    guild: Option<Id<GuildMarker>>,
+    menu: Menu,
+) -> Option<Refusal> {
     let Some(guild) = guild else {
         return Some(Refusal::SwitchedOff);
     };
     match tokio::time::timeout(SWITCH_TIMEOUT, guild_settings(state, guild)).await {
-        Ok(Ok(Some(settings))) if settings.commands_enabled => None,
+        Ok(Ok(Some(settings))) if allows(&settings, menu) => None,
         Ok(Ok(_)) => Some(Refusal::SwitchedOff),
         Ok(Err(_)) | Err(_) => Some(Refusal::Unreadable),
     }
@@ -286,7 +302,9 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     };
     // Discord may still list a command that was switched off.
     let switched_off = match command.menu {
-        Menu::FunCommands => fun_command_refusal(&state, interaction.guild_id).await,
+        menu @ (Menu::FunCommands | Menu::AnyFun) => {
+            fun_command_refusal(&state, interaction.guild_id, menu).await
+        }
         Menu::Global => None,
     };
     let invocation = Invocation {
