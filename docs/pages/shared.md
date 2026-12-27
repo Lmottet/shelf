@@ -21,7 +21,7 @@ beside it, and "Full view" goes back to the list at full width.
 - It is not part of the address: a reload or a direct link shows the page alone.
 - On Loans and Quotes it shows the same entries in a compact form, and choosing one opens its book.
 - On The group, choosing a book opens it beside the list. Choosing a person goes to their Library
-  as a full page.
+  as a full page. An owner in a search result opens the book with their copy.
 - Narrower than that, the detail is a full page with "Back".
 
 ## Saving
