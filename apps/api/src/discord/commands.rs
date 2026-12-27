@@ -168,6 +168,7 @@ pub(crate) fn all() -> Vec<SlashCommand> {
     vec![
         links::command(),
         links::unlink_command(),
+        library_commands::owns_command(),
         library_commands::reading_command(),
         library_commands::wishlist_command(),
     ]

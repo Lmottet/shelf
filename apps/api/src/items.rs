@@ -210,6 +210,7 @@ pub(crate) struct Holding {
     pub(crate) library_id: Uuid,
     pub(crate) owner: Owner,
     pub(crate) ownership: Ownership,
+    pub(crate) reading_status: ReadingStatus,
     pub(crate) lent: bool,
 }
 
@@ -236,6 +237,7 @@ pub(crate) async fn holdings(
             library_id: r.library_id,
             owner: Owner::new(r.user_id, r.display_name),
             ownership: r.ownership,
+            reading_status: r.reading_status,
             lent: r.lent,
         })
         .collect())

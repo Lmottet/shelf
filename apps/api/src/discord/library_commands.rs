@@ -1,8 +1,9 @@
-//! The Library commands, `/reading` and `/wishlist`: what a member is reading
-//! or wants. Libraries are read as the API reads them, with the caller's User
-//! as viewer, and only a book's title and Authors are said.
+//! The Library commands: who owns a book (`/owns`), and what a member is
+//! reading (`/reading`) or wants (`/wishlist`). Libraries are read as the API
+//! reads them, and of a book only its title, Authors, year and each owner's
+//! Reading status are said.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use futures_util::future::BoxFuture;
 use time::{Duration, OffsetDateTime};
@@ -17,10 +18,13 @@ use super::{
     commands::{self, Audience, Descriptions, Invocation, Menu, SlashCommand},
     reply,
 };
+use uuid::Uuid;
+
 use crate::{
+    editions::{self, Edition},
     error::ApiError,
     ids::UserId,
-    items::{self, LibraryItemView, Ownership, ReadingStatus},
+    items::{self, Holding, LibraryItemView, Ownership, ReadingStatus},
     libraries::{self, Library, Scope},
     state::AppState,
     typeahead,
@@ -28,6 +32,15 @@ use crate::{
 
 /// How long the suggested members are held.
 const HELD_FOR: Duration = Duration::minutes(1);
+
+#[derive(CreateCommand)]
+#[command(name = "owns", desc = "replaced by the list")]
+#[allow(dead_code, reason = "only describes the command")]
+struct Owns {
+    /// replaced by the list
+    #[command(max_length = 200, desc_localizations = "book_option")]
+    book: String,
+}
 
 #[derive(CreateCommand)]
 #[command(name = "reading", desc = "replaced by the list")]
@@ -45,11 +58,23 @@ struct Wishlist {
     member: Option<String>,
 }
 
+fn book_option() -> DescLocalizations {
+    DescLocalizations::new("Title, author or ISBN", [("fr", "Titre, auteur ou ISBN")])
+}
+
 fn member_option() -> DescLocalizations {
     DescLocalizations::new(
         "A member (you by default)",
         [("fr", "Un membre (toi par défaut)")],
     )
+}
+
+pub(super) fn owns_command() -> SlashCommand {
+    let descriptions = Descriptions {
+        fr: "Qui a ce livre",
+        en: "Who owns a book",
+    };
+    SlashCommand::new::<Owns>(Audience::LinkedUser, Menu::Global, descriptions, owns).limited()
 }
 
 pub(super) fn reading_command() -> SlashCommand {
@@ -70,6 +95,78 @@ pub(super) fn wishlist_command() -> SlashCommand {
     SlashCommand::new::<Wishlist>(Audience::LinkedUser, Menu::Global, descriptions, wishlist)
         .autocomplete(members)
         .limited()
+}
+
+fn owns(used: Invocation) -> BoxFuture<'static, String> {
+    Box::pin(async move {
+        let french = reply::french(used.locale.as_deref());
+        owners(&used, french).await.unwrap_or_else(|error| {
+            tracing::warn!(%error, "owners not read for Discord");
+            commands::failed(used.locale.as_deref())
+        })
+    })
+}
+
+/// Who owns each book found, one line per Edition.
+async fn owners(used: &Invocation, french: bool) -> Result<String, ApiError> {
+    let db = &used.state.db;
+    let typed = typed(&used.data, "book").unwrap_or_default();
+    let found = editions::search(db, typed).await?;
+    let mut owned: HashMap<Uuid, Vec<String>> = HashMap::new();
+    for holding in items::holdings(db, &found).await? {
+        if holding.ownership != Ownership::Owned {
+            continue;
+        }
+        if let Some(said) = owner(used, &holding, french) {
+            owned.entry(holding.edition_id).or_default().push(said);
+        }
+    }
+    let ids: Vec<Uuid> = owned.keys().copied().collect();
+    let ids = editions::in_order(db, &ids).await?;
+    let mut books = editions::by_ids(&mut *db.acquire().await?, &ids).await?;
+    let entries: Vec<(String, String)> = ids
+        .iter()
+        .filter_map(|id| Some((book(&books.remove(id)?), owned.remove(id)?.join(", "))))
+        .collect();
+    Ok(match entries.as_slice() {
+        [] if french => "Personne ne l’a.".to_owned(),
+        [] => "Nobody has it.".to_owned(),
+        entries => reply::entries(entries, french),
+    })
+}
+
+/// `Title, Author (year)`.
+fn book(edition: &Edition) -> String {
+    let title = title_and_authors(edition);
+    match edition.publication_year() {
+        Some(year) => format!("{title} ({year})"),
+        None => title,
+    }
+}
+
+fn title_and_authors(edition: &Edition) -> String {
+    let said: Vec<&str> = std::iter::once(edition.title())
+        .chain(edition.author_names())
+        .collect();
+    reply::plain(&said.join(", "))
+}
+
+/// An owner and where they are in the book. `None` for someone else without a
+/// display name, who is not spoken of.
+fn owner(used: &Invocation, holding: &Holding, french: bool) -> Option<String> {
+    let caller = (used.user == Some(holding.owner.id())).then_some(used.caller_name.as_str());
+    let name = reply::plain(holding.owner.display_name().or(caller)?);
+    let status = match holding.reading_status {
+        ReadingStatus::NotStarted if french => "pas commencé",
+        ReadingStatus::NotStarted => "not started",
+        ReadingStatus::Reading if french => "en cours",
+        ReadingStatus::Reading => "reading",
+        ReadingStatus::Finished if french => "terminé",
+        ReadingStatus::Finished => "finished",
+        ReadingStatus::Abandoned if french => "arrêté",
+        ReadingStatus::Abandoned => "stopped",
+    };
+    Some(format!("{name} ({status})"))
 }
 
 /// Which of a member's books a command lists.
@@ -135,7 +232,7 @@ async fn listed(used: &Invocation, shelved: Shelved, french: bool) -> Result<Str
     let state = &used.state;
     // Always there for a command for a linked User.
     let viewer = used.user.ok_or(ApiError::NotFound)?;
-    let library = asked_for(state, viewer, typed(&used.data)).await?;
+    let library = asked_for(state, viewer, typed(&used.data, "member")).await?;
     let view = items::viewed(&state.db, viewer, library.id()).await?;
     // Only the caller can lack a display name: no one else can be picked.
     let name = reply::plain(library.owner().display_name().unwrap_or(&used.caller_name));
@@ -143,13 +240,7 @@ async fn listed(used: &Invocation, shelved: Shelved, french: bool) -> Result<Str
         .items()
         .iter()
         .filter(|item| shelved.holds(item))
-        .map(|item| {
-            let edition = item.edition();
-            let said: Vec<&str> = std::iter::once(edition.title())
-                .chain(edition.author_names())
-                .collect();
-            reply::plain(&said.join(", "))
-        })
+        .map(|item| title_and_authors(item.edition()))
         .collect();
     Ok(if lines.is_empty() {
         shelved.nothing(&name, french)
@@ -158,10 +249,10 @@ async fn listed(used: &Invocation, shelved: Shelved, french: bool) -> Result<Str
     })
 }
 
-/// What is in the `member` option, typed or picked.
-fn typed(data: &CommandData) -> Option<&str> {
-    let member = data.options.iter().find(|o| o.name == "member")?;
-    match &member.value {
+/// What is in an option, typed or picked.
+fn typed<'a>(data: &'a CommandData, option: &str) -> Option<&'a str> {
+    let option = data.options.iter().find(|o| o.name == option)?;
+    match &option.value {
         CommandOptionValue::String(value) | CommandOptionValue::Focused(value, _) => Some(value),
         _ => None,
     }
@@ -245,7 +336,7 @@ async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiE
     let state = &used.state;
     let viewer = used.user.ok_or(ApiError::NotFound)?;
     let members = state.discord.members.of(state, viewer).await?;
-    let typed = typed(&used.data).unwrap_or_default().trim();
+    let typed = typed(&used.data, "member").unwrap_or_default().trim();
     let key = if typed.is_empty() {
         String::new()
     } else {

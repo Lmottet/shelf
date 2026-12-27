@@ -159,7 +159,7 @@ async fn a_long_list_is_one_message_of_ten_lines_and_how_many_more(pool: PgPool)
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_unlinked_caller_of_a_library_command_is_told_privately(pool: PgPool) {
     let u = users_with_env(pool, &[TOKEN]).await;
-    for command in ["reading", "wishlist"] {
+    for command in ["owns", "reading", "wishlist"] {
         let (reply, private) = answer(&u, runs(command, "fr")).await;
         assert_eq!(
             reply,
@@ -193,10 +193,17 @@ async fn the_eleventh_command_in_a_minute_is_told_privately_to_slow_down(pool: P
     for _ in 0..12 {
         assert_eq!(suggested(&u, "").await.len(), 2);
     }
-    // One limit over both commands.
-    for command in ["reading", "wishlist"].repeat(5) {
-        let (reply, private) = answer(&u, runs(command, "en-US")).await;
-        assert!(reply.starts_with("Ann"), "{reply}");
+    // One limit over the three commands.
+    for command in ["owns", "reading", "wishlist", "reading", "wishlist"].repeat(2) {
+        let event = match command {
+            "owns" => owns("dune", "en-US"),
+            _ => runs(command, "en-US"),
+        };
+        let (reply, private) = answer(&u, event).await;
+        assert!(
+            reply.starts_with("Ann") || reply == "Nobody has it.",
+            "{reply}"
+        );
         assert!(!private);
     }
     for (locale, refusal) in [
@@ -206,4 +213,117 @@ async fn the_eleventh_command_in_a_minute_is_told_privately_to_slow_down(pool: P
         let (reply, private) = answer(&u, runs("reading", locale)).await;
         assert_eq!((reply.as_str(), private), (refusal, true));
     }
+}
+
+/// `/owns` with `book` typed into it.
+fn owns(book: &str, locale: &str) -> String {
+    let mut event: Value = serde_json::from_str(&runs("owns", locale)).unwrap();
+    event["d"]["data"]["options"] = json!([{ "name": "book", "type": 3, "value": book }]);
+    event.to_string()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn owns_tells_the_channel_who_owns_a_book_and_where_they_are_in_it(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    let edition = shared_edition(&u.pool, "9780306406157", "Dune").await;
+    add_to_library(&u, &u.ann, edition, "owned").await;
+    let item = add_to_library(&u, &u.bob, edition, "owned").await;
+    create_reading(&u, &u.bob, &item, json!({})).await;
+
+    let (reply, private) = answer(&u, owns("dune", "en-US")).await;
+    assert_eq!(reply, "Dune: Ann (not started), Bob (reading)");
+    assert!(!private);
+}
+
+/// A new manual Edition of Ann's; returns its id.
+async fn typed_in(u: &Users, title: &str, author: &str, year: i32) -> String {
+    let body = json!({
+        "title": title, "format": "physical", "publication_year": year,
+        "authors": [{ "name": author }],
+    });
+    let edition = create_manual_edition(u, &u.ann, body).await;
+    edition["id"].as_str().unwrap().to_owned()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn owns_finds_every_word_in_title_or_authors_whatever_case_and_accents(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    let old = typed_in(&u, "L’Étranger", "Albert Camus", 1942).await;
+    let new = typed_in(&u, "L’étranger", "Albert Camus", 1996).await;
+    let other = typed_in(&u, "La Peste", "Albert Camus", 1947).await;
+    add_to_library(&u, &u.ann, &new, "owned").await;
+    add_to_library(&u, &u.bob, &other, "owned").await;
+    let item = add_to_library(&u, &u.bob, &old, "owned").await;
+    let read = json!({ "started_on": "2026-01-01", "outcome": "abandoned",
+                       "finished_on": "2026-01-02" });
+    create_reading(&u, &u.bob, &item, read).await;
+
+    let (reply, _) = answer(&u, owns("  CAMUS,  etranger ", "fr")).await;
+    assert_eq!(
+        reply,
+        "L’Étranger, Albert Camus (1942): Bob (arrêté)\n\
+         L’étranger, Albert Camus (1996): Ann (pas commencé)"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn owns_takes_an_isbn_of_either_length_with_or_without_hyphens(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    has(&u, &u.bob, "9780306406157", "Dune", "owned").await;
+    has(&u, &u.bob, "9781861972712", "Emma", "owned").await;
+
+    for isbn in [
+        "9780306406157",
+        "978-0-306-40615-7",
+        "0306406152",
+        "0-306-40615-2",
+    ] {
+        let (reply, _) = answer(&u, owns(isbn, "en-US")).await;
+        assert_eq!(reply, "Dune: Bob (not started)", "{isbn}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn owns_speaks_of_owners_alone_and_of_nothing_they_wrote(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    let dune = shared_edition(&u.pool, "9780306406157", "Dune").await;
+    add_to_library(&u, &u.ann, dune, "wishlist").await;
+    let item = add_to_library(&u, &u.bob, dune, "owned").await;
+    let path = format!("/me/library/items/{item}");
+    let change = json!({ "rating": 5, "notes": "a secret note" });
+    let (status, body) = api(&u.app, "PATCH", &path, Some(&u.bob), Some(change)).await;
+    assert_eq!(status, 200, "{body}");
+    // The Admin has no display name: not spoken of.
+    add_to_library(&u, &u.admin, dune, "owned").await;
+    has(&u, &u.bob, "9781861972712", "Emma", "borrowed").await;
+    has(&u, &u.ann, "9780140449136", "Ulysses", "wishlist").await;
+
+    let (reply, private) = answer(&u, owns("dune", "en-US")).await;
+    assert_eq!(reply, "Dune: Bob (not started)");
+    assert!(!private);
+    for nothing in ["emma", "ulysses", "9781861972712", "dune emma", " , ", "%"] {
+        let (reply, _) = answer(&u, owns(nothing, "en-US")).await;
+        assert_eq!(reply, "Nobody has it.", "{nothing}");
+    }
+    let (reply, _) = answer(&u, owns("emma", "fr")).await;
+    assert_eq!(reply, "Personne ne l’a.");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn owns_keeps_the_owners_of_long_titles_and_says_how_many_more(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    let title = format!("Dune {}", "*".repeat(300));
+    for year in 0..12 {
+        let edition = typed_in(&u, &title, "Frank Herbert", 1965 + year).await;
+        add_to_library(&u, &u.ann, &edition, "owned").await;
+        add_to_library(&u, &u.bob, &edition, "owned").await;
+    }
+
+    let (reply, _) = answer(&u, owns("dune", "en-US")).await;
+    assert!(reply.chars().count() < 2000, "{}", reply.chars().count());
+    let lines: Vec<&str> = reply.lines().collect();
+    assert_eq!(lines.len(), 11, "{reply}");
+    let owners = "\\*…: Ann (not started), Bob (not started)";
+    assert!(lines[0].ends_with(owners), "{}", lines[0]);
+    assert_eq!(lines[10], "and 2 more, see the web app");
 }

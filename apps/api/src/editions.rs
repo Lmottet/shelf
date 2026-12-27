@@ -30,7 +30,7 @@ use crate::{
         seed::{self, SeriesSeed},
     },
     state::AppState,
-    text,
+    text, typeahead,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -90,6 +90,10 @@ pub struct Edition {
 impl Edition {
     pub(crate) fn title(&self) -> &str {
         &self.title
+    }
+
+    pub(crate) fn publication_year(&self) -> Option<i32> {
+        self.publication_year
     }
 
     /// In the order the book lists them.
@@ -563,6 +567,43 @@ pub(crate) async fn in_order(db: &sqlx::PgPool, ids: &[Uuid]) -> Result<Vec<Uuid
         "SELECT id FROM editions WHERE id = ANY($1)
          ORDER BY publication_year NULLS LAST, match_key(title), title, id",
         ids
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// The Editions a typed search finds, in no order: those of an ISBN-10 or
+/// ISBN-13, or those whose title and Author names hold every word, ignoring
+/// case and accents.
+pub(crate) async fn search(db: &sqlx::PgPool, typed: &str) -> Result<Vec<Uuid>, ApiError> {
+    if let Some(isbn) = Isbn13::parse(typed) {
+        let found = sqlx::query_scalar!(
+            "SELECT id FROM editions WHERE isbn13 = $1 OR manual_isbn13 = $1",
+            &isbn as &Isbn13
+        )
+        .fetch_all(db)
+        .await?;
+        return Ok(found);
+    }
+    let words: Vec<String> = typed
+        .split(|c: char| c.is_whitespace() || c == ',')
+        .map(str::to_owned)
+        .collect();
+    // What nothing is left of would be in every title.
+    let mut keys = typeahead::keys(db, &words).await?;
+    keys.retain(|key| !key.is_empty());
+    if keys.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(sqlx::query_scalar!(
+        "SELECT e.id FROM editions e
+         WHERE NOT EXISTS (
+           SELECT 1 FROM unnest($1::text[]) AS word
+           WHERE strpos(match_key(e.title), word) = 0
+             AND NOT EXISTS (
+               SELECT 1 FROM edition_authors ea JOIN authors a ON a.id = ea.author_id
+               WHERE ea.edition_id = e.id AND strpos(a.match_key, word) > 0))",
+        &keys
     )
     .fetch_all(db)
     .await?)
