@@ -24,8 +24,8 @@ what they allow us to keep.
 - A miss on both is remembered for 7 days; "try again" skips it.
 - Calls to a provider are spaced 350 ms apart, and simultaneous scans of one new ISBN share one
   round of calls. `apps/api/src/lookup/` owns all of this.
-- Lookup never changes a Library. A manual ISBN is kept apart (`manual_isbn13`), so one User's
-  manual Edition never takes the shared slot.
+- Lookup never changes a Library. A manual Edition's ISBN is the catalogue's, like any other
+  (ADR 0014).
 - Covers are stored as URLs, not images. An Admin's correction sets `admin_locked` so that a later
   refresh cannot undo it; no refresh exists yet.
 
