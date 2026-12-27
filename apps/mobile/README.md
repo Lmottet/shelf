@@ -50,7 +50,8 @@ phone. Switching on Home goes through the Session (`switchLanguage`), which save
 ## Error reports
 
 A production build reports crashes and unexpected API answers to Sentry, project `shelf-mobile`
-(ADR 0015). Development builds, local ones included, send nothing. `src/report/` is all of it.
+(ADR 0015). Development builds, local ones included, send nothing. `src/report/` is all of it, but for
+the screen shown when one crashes while drawing (`src/features/crash/`), which reports it itself.
 
 - The DSN is public and lives in `eas.json`'s production profile (`EXPO_PUBLIC_SENTRY_DSN`).
   Without it nothing is initialised.
@@ -197,7 +198,7 @@ refuses to publish without it.
 
 It publishes to the `production` channel with the profile's values; the message is the last
 commit's. It then uploads the update's source maps. If that upload fails, the update is already
-live: keep `dist/` and run the same command with `--upload-only` added after `update:production`. An update reaches only APKs whose native code has the same fingerprint (runtime version).
+live: keep `dist/` and run `eas env:exec production "pnpm run update:production --upload-only"`. An update reaches only APKs whose native code has the same fingerprint (runtime version).
 After a native change (a new native dependency, a plugin, most `app.config.ts` edits), build and
 publish a new APK instead: an update published for the new fingerprint reaches nobody until
 Users install that APK.

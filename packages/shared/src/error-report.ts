@@ -143,7 +143,7 @@ export function allowedEvent<E extends ReportEvent>(
       values: event.exception?.values?.map(({ type, value, mechanism, stacktrace }) => ({
         ...safeText(error, type, value),
         mechanism: mechanism && { type: mechanism.type, handled: mechanism.handled },
-        stacktrace: stacktrace && { frames: stacktrace.frames?.map(frameOnly) },
+        stacktrace: stacktrace && { frames: stacktrace.frames?.map((frame) => frameOnly(frame)) },
       })),
     },
     // What matches a minified stack to its source maps.
@@ -162,7 +162,7 @@ function safeText(error: unknown, type: string | undefined, value: string | unde
   // A thrown string or object is its own message: nothing says what is in it.
   if (!(error instanceof Error)) return { type: 'Error', value: 'thrown value that is no Error' };
   // Its message goes on with the Problem's `detail`, which may quote what was typed.
-  const safe = type === 'ApiError' ? value?.split(':')[0] : value;
+  const safe = type === 'ApiError' ? value?.split(':', 1)[0] : value;
   return { type: type && scrubText(type), value: safe && scrubText(safe) };
 }
 
@@ -173,5 +173,5 @@ function frameOnly({ function: name, module, filename, abs_path, lineno, colno, 
 
 /** A frame of an inline script names the page, whose address may hold a token. */
 function withoutQuery(url: string | undefined): string | undefined {
-  return url?.split(/[?#]/)[0];
+  return url?.split(/[?#]/, 1)[0];
 }

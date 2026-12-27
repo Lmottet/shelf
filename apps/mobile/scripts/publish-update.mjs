@@ -39,6 +39,6 @@ try {
   if (run(UPLOAD_COMMAND) !== 0) throw new Error('the source map upload failed');
 } catch (error) {
   console.error(`\nThe update IS published, but its errors will have unreadable stacks: ${error.message}`);
-  console.error('Keep apps/mobile/dist, then retry: pnpm --filter @shelf/mobile run update:production --upload-only');
+  console.error('Keep apps/mobile/dist, then retry from apps/mobile: eas env:exec production "pnpm run update:production --upload-only"');
   process.exit(1);
 }

@@ -18,6 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 import { connectApi } from '@/api';
 // First: a missing or invalid configuration fails here, at startup, naming the variable.
 import { env } from '@/config';
+import { CrashScreen } from '@/features/crash/CrashScreen';
 import { useAppLanguage } from '@/i18n';
 import { queryClient } from '@/lib/query-client';
 // Starts error reports, before anything else of the app can fail.
@@ -35,6 +36,9 @@ const FONTS = {
   PlayfairDisplay_500Medium,
   PlayfairDisplay_600SemiBold,
 };
+
+/** Any screen that throws while drawing: expo-router shows this in place of the app. */
+export const ErrorBoundary = CrashScreen;
 
 export default function RootLayout() {
   // During render, not in an effect: a screen that crashes as it first draws is already named.
