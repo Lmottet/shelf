@@ -186,33 +186,64 @@ async fn every_member_is_suggested_from_a_list_held_for_a_minute(pool: PgPool) {
     assert_eq!(suggested(&u, "zoe").await[0].0, "Zoé");
 }
 
+/// Run a Library command that is let through.
+async fn run_one(u: &Users, command: &str) {
+    let (reply, private) = answer(u, runs(command, "en-US")).await;
+    assert!(!private, "{reply}");
+}
+
+/// What a caller over the limit is told, privately.
+async fn refused(u: &Users, locale: &str) -> String {
+    let (reply, private) = answer(u, runs("reading", locale)).await;
+    assert!(private, "{reply}");
+    reply
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn the_eleventh_command_in_a_minute_is_told_privately_to_slow_down(pool: PgPool) {
+async fn no_minute_holds_more_than_ten_commands_and_the_wait_is_said(pool: PgPool) {
     let u = linked_ann(pool).await;
     // Suggestions are not counted.
     for _ in 0..12 {
         assert_eq!(suggested(&u, "").await.len(), 2);
     }
     // One limit over the three commands.
-    for command in ["owns", "reading", "wishlist", "reading", "wishlist"].repeat(2) {
+    for command in ["owns", "reading", "wishlist", "reading", "wishlist"] {
         let event = match command {
             "owns" => owns("dune", "en-US"),
             _ => runs(command, "en-US"),
         };
-        let (reply, private) = answer(&u, event).await;
-        assert!(
-            reply.starts_with("Ann") || reply == "Nobody has it.",
-            "{reply}"
-        );
-        assert!(!private);
+        assert!(!answer(&u, event).await.1, "{command}");
     }
-    for (locale, refusal) in [
-        ("en-US", "Slow down. Try again in a minute."),
-        ("fr", "Doucement, réessaie dans une minute."),
-    ] {
-        let (reply, private) = answer(&u, runs("reading", locale)).await;
-        assert_eq!((reply.as_str(), private), (refusal, true));
+    u.app.clock.advance(Duration::seconds(30));
+    for _ in 0..5 {
+        run_one(&u, "reading").await;
     }
+    assert_eq!(
+        refused(&u, "en-US").await,
+        "Slow down. Try again in 30 seconds."
+    );
+    assert_eq!(
+        refused(&u, "fr").await,
+        "Doucement, réessaie dans 30 secondes."
+    );
+    u.app.clock.advance(Duration::seconds(29));
+    assert_eq!(
+        refused(&u, "en-US").await,
+        "Slow down. Try again in 1 second."
+    );
+    assert_eq!(
+        refused(&u, "fr").await,
+        "Doucement, réessaie dans 1 seconde."
+    );
+    // The first five are a minute old; what was refused counts for nothing.
+    u.app.clock.advance(Duration::seconds(1));
+    for _ in 0..5 {
+        run_one(&u, "reading").await;
+    }
+    assert_eq!(
+        refused(&u, "en-US").await,
+        "Slow down. Try again in 30 seconds."
+    );
 }
 
 /// `/owns` with `book` typed into it.
@@ -267,6 +298,26 @@ async fn owns_finds_every_word_in_title_or_authors_whatever_case_and_accents(poo
     // A straight apostrophe finds a curly one.
     let (reply, _) = answer(&u, owns("l'etranger", "en-US")).await;
     assert_eq!(reply.lines().count(), 2, "{reply}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn owns_requires_no_punctuation_typed_between_words(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    let edition = typed_in(&u, "Dune", "Frank Herbert", 1965).await;
+    add_to_library(&u, &u.ann, &edition, "owned").await;
+
+    for typed in [
+        "Dune - Herbert",
+        "Dune: Herbert",
+        "Dune-Herbert",
+        "« Dune » (Herbert) !",
+    ] {
+        let (reply, _) = answer(&u, owns(typed, "en-US")).await;
+        assert_eq!(
+            reply, "Dune, Frank Herbert (1965): Ann (not started)",
+            "{typed}"
+        );
+    }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

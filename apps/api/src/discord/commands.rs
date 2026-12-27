@@ -4,7 +4,7 @@
 //! A handler only returns the text of its reply: sending it is done here, so
 //! that no command can skip its check or notify anyone.
 
-use std::{any::Any, collections::HashMap, fmt, panic, time::Duration};
+use std::{any::Any, borrow::Cow, collections::HashMap, fmt, panic, time::Duration};
 
 use futures_util::{FutureExt, future::BoxFuture};
 use tokio::time::Instant;
@@ -291,12 +291,13 @@ fn within_limit(
     command: &SlashCommand,
     user: Option<UserId>,
 ) -> Result<Option<UserId>, Refusal> {
-    let over = |user: UserId| {
+    if command.limited
+        && let Some(user) = user
+    {
         let limiter = &state.discord.library_limiter;
-        limiter.check(&user.get().to_string()).is_err()
-    };
-    if command.limited && user.is_some_and(over) {
-        return Err(Refusal::SlowDown);
+        limiter
+            .check(&user.get().to_string(), state.clock.now())
+            .map_err(Refusal::SlowDown)?;
     }
     Ok(user)
 }
@@ -443,7 +444,10 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
 
     let (reply, panicked) = match refused {
         None => run(command.run, invocation).await,
-        Some(refusal) => (refusal.text(invocation.locale.as_deref()).to_owned(), None),
+        Some(refusal) => (
+            refusal.text(invocation.locale.as_deref()).into_owned(),
+            None,
+        ),
     };
     let sent = client
         .update_response(&interaction.token)
@@ -516,16 +520,16 @@ enum Refusal {
     SwitchedOff,
     /// Whether it is switched off cannot be told.
     Unreadable,
-    /// Over the limit on Library commands.
-    SlowDown,
+    /// Over the limit on Library commands, for this many seconds more.
+    SlowDown(u64),
     Failed,
 }
 
 impl Refusal {
     /// In the apps' voice (`PRODUCT.md`, "UX Principles").
-    fn text(self, locale: Option<&str>) -> &'static str {
+    fn text(self, locale: Option<&str>) -> Cow<'static, str> {
         let french = reply::french(locale);
-        match self {
+        let said = match self {
             Self::NoAccess if french => "Tu n’as pas accès à cette commande.",
             Self::NoAccess => "You don’t have access to this command.",
             Self::Unlinked if french => {
@@ -538,10 +542,17 @@ impl Refusal {
                 "On n’arrive pas à lire les réglages pour le moment. Réessaie."
             }
             Self::Unreadable => "The settings can’t be read right now. Try again.",
-            Self::SlowDown if french => "Doucement, réessaie dans une minute.",
-            Self::SlowDown => "Slow down. Try again in a minute.",
+            Self::SlowDown(seconds) => {
+                let s = if seconds == 1 { "" } else { "s" };
+                return Cow::Owned(if french {
+                    format!("Doucement, réessaie dans {seconds} seconde{s}.")
+                } else {
+                    format!("Slow down. Try again in {seconds} second{s}.")
+                });
+            }
             Self::Failed if french => "La commande n’a pas marché. Réessaie.",
             Self::Failed => "The command failed. Try again.",
-        }
+        };
+        Cow::Borrowed(said)
     }
 }

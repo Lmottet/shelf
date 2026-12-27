@@ -6,12 +6,13 @@
 //! so a flood of new keys is limited together instead of growing the map.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
 use axum::http::{HeaderMap, Request};
+use time::OffsetDateTime;
 
 use crate::error::ApiError;
 
@@ -54,12 +55,6 @@ impl RateLimiter {
     /// 30 lookups of burst, then one every 2 s (30 per minute) per User.
     pub fn lookup_default() -> Self {
         Self::new(30, Duration::from_secs(2))
-    }
-
-    /// 10 Library commands of burst, then one every 6 s (10 per minute) per
-    /// User.
-    pub fn library_commands_default() -> Self {
-        Self::new(10, Duration::from_secs(6))
     }
 
     /// Spend a token, or refuse and say when to retry.
@@ -106,6 +101,54 @@ impl RateLimiter {
     }
 }
 
+/// At most `most` in any `window` per key, which a bucket that refills cannot
+/// promise. Its times are the caller's. Keys are never more than the Users.
+#[derive(Debug)]
+pub(crate) struct WindowLimiter {
+    most: usize,
+    window: time::Duration,
+    spent: Mutex<HashMap<String, VecDeque<OffsetDateTime>>>,
+}
+
+impl WindowLimiter {
+    /// 10 Library commands in any minute per User.
+    pub(crate) fn library_commands_default() -> Self {
+        Self {
+            most: 10,
+            window: time::Duration::MINUTE,
+            spent: Mutex::default(),
+        }
+    }
+
+    /// Count one at `now`, or refuse, count nothing and say after how many
+    /// seconds one is let through.
+    pub(crate) fn check(&self, key: &str, now: OffsetDateTime) -> Result<(), u64> {
+        // Each change is one push or removal.
+        let mut spent = self.spent.lock().unwrap_or_else(PoisonError::into_inner);
+        let past = now - self.window;
+        spent.retain(|_, times| {
+            times.retain(|at| *at > past);
+            !times.is_empty()
+        });
+        let times = spent.entry(key.to_owned()).or_default();
+        match times.front() {
+            Some(&oldest) if times.len() >= self.most => {
+                let wait = (oldest - past).as_seconds_f64().ceil().max(1.0);
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "at least 1, and `as` saturates"
+                )]
+                Err(wait as u64)
+            }
+            _ => {
+                times.push_back(now);
+                Ok(())
+            }
+        }
+    }
+}
+
 /// The client IP behind Render's edge: `CF-Connecting-IP`, which Cloudflare
 /// sets on the requests it passes on (ADR 0009). Without it, the rightmost
 /// `X-Forwarded-For` entry, else the socket peer, else "unknown".
@@ -146,7 +189,6 @@ mod tests {
             (RateLimiter::auth_default(), 10.0, 1.0 / 6.0),
             (RateLimiter::ip_default(), 50.0, 10.0),
             (RateLimiter::lookup_default(), 30.0, 0.5),
-            (RateLimiter::library_commands_default(), 10.0, 1.0 / 6.0),
         ] {
             assert_eq!(limiter.burst, burst);
             assert!((limiter.refill_per_sec - per_sec).abs() < 1e-9);
