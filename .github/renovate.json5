@@ -154,6 +154,7 @@
         'expo-*',
         '@expo/*',
         'eslint-config-expo',
+        '@sentry/react-native',
         'react',
         'react-dom',
         '@types/react',

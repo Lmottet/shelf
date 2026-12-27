@@ -8,6 +8,7 @@ import { parseEnv, resolveApiUrl } from './env';
 const parsed = parseEnv({
   EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+  EXPO_PUBLIC_SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN,
 });
 
 export const env = { ...parsed, apiUrl: resolveApiUrl(parsed.apiUrl, Platform.OS) };

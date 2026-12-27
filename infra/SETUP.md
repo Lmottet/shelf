@@ -120,6 +120,8 @@ By hand, once the release that reads it is deployed:
 1. Copy the DSN from Sentry > `shelf-api` > Settings > Client Keys into `SENTRY_DSN` in Render > Environment (a Blueprint sync adds no `sync: false` value). Saving restarts the API.
 2. Check the rest at the first error: see "Error reports" under "Checks to record".
 
+The mobile app reports to the project `shelf-mobile`: its DSN is in `apps/mobile/eas.json`, and the upload token is an EAS environment variable (`apps/mobile/README.md`, "Source map token").
+
 ### Push notifications (Android)
 
 The API sends pushes through the [Expo Push Service](https://docs.expo.dev/push-notifications/sending-notifications/). Push is on exactly when `EXPO_ACCESS_TOKEN` is set: unset, nothing is claimed or sent, so nothing in the code waits on this section. Phones also need the APK that carries `expo-notifications` (#105). Everything here is free.
@@ -275,6 +277,16 @@ So, in order:
   4. The issue names the release (the commit of the Deploy) and the route, and its stack is readable (function, file, line) for a real crash. The console error of step 2 has no app frame: check the stack on the first real one.
   5. The event holds the User UUID, and no address, IP, header or breadcrumb.
   6. Claude reads it with the `sentry` CLI ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
+- [ ] Mobile error reports (#375), with the first APK that carries Sentry. Set the token first (`apps/mobile/README.md`, "Source map token"), and check that the Sentry project `shelf-mobile` has IP storage off, the `$user.geo.**` removal rule and the email alert (done 2026-12-27).
+  1. The released app has nothing that crashes on demand. On a throwaway branch, never merged and **never published as an update**, add two buttons to the home screen: one `onPress={() => nativeCrash()}` (from `@sentry/react-native`), one `onPress={() => { throw new Error('check by hand'); }}`. Build it with `eas build --platform android --profile production` and install it on your phone only.
+  2. Signed in, press each once, and open the app again after each (a native crash is sent at the next start).
+  3. Each makes an issue in `shelf-mobile` and an email. The JavaScript stack shows function, file and line of this repo, not of a bundle; the native one shows its Java or C++ frames. The release is `dev.lmottet.shelf@<version>+<build>`.
+  4. Open the **raw JSON** of the native event (the event's "JSON" link), since our code did not strip it. Read every field: `user` holds the UUID only, with no email, name or IP; no `breadcrumbs`; no attachment (screenshot, view hierarchy); no geo; nothing in `contexts`, `tags`, `extra` or `threads` that names you or the phone's owner, or holds typed text; read the exception's message, which is not scrubbed.
+  5. Sign out and press the native button again: `user` may then hold an identifier the SDK made for this installation, and nothing else.
+  6. The JavaScript event's `user` is the UUID, and it has the tags `route` (file names, never an address) and no breadcrumbs.
+  7. Publish nothing from the branch. Put the released APK back on the phone.
+  8. After the first over-the-air update from the released APK, check that an error from it has a readable stack and the tag `expo.updates.update_id`.
+     Anything unwanted in a native event is removed by a data scrubbing rule in the Sentry project, then recorded here.
 
 Results go here, with the date:
 

@@ -17,6 +17,8 @@ import {
   type Language,
 } from '@shelf/shared';
 
+import type { Reporting } from '@/report/report';
+
 import type { GoogleSignInPort, SecureStore } from './types';
 
 /**
@@ -80,6 +82,8 @@ export interface SessionDeps {
   store: SecureStore;
   /** Cleared whenever the Session ends, so the next User sees nothing of this one's. */
   queryClient: QueryClient;
+  /** The Session handles its own calls' failures, which no query cache sees: it hands them over here. */
+  reporting: Pick<Reporting, 'reportError' | 'identify'>;
 }
 
 const TOKEN_KEY = 'session.token';
@@ -99,7 +103,7 @@ const LOGOUT_TIMEOUT_MS = 5000;
  * Attaches itself to the API connection it is given, replacing any Session attached before.
  * What a launch shows for each stored state: README, "Session at launch".
  */
-export function createSession({ api, google, store, queryClient }: SessionDeps): Session {
+export function createSession({ api, google, store, queryClient, reporting }: SessionDeps): Session {
   let token: string | undefined;
   let epoch = 0;
   /** The running Session's; replaced when it ends, so a slow save never holds up the next one. */
@@ -175,6 +179,7 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
         me = await api.unwrap(updateMe({ display_name: checked.value, language }));
       } catch (error) {
         if (started !== epoch || isUnauthorized(error)) return undefined;
+        reporting.reportError(error);
         return displayNameRefusal(error);
       }
       if (started !== epoch) return undefined;
@@ -191,6 +196,7 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
       } catch (error) {
         // An ended Session has nothing to say about it.
         if (started !== epoch || isUnauthorized(error)) return true;
+        reporting.reportError(error);
         saved = false;
       }
       const { me } = get();
@@ -222,6 +228,7 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
       issued = (await unwrapQuiet(googleMobile({ id_token: picked.idToken }))).token;
     } catch (error) {
       // The legacy Google client reuses the last account without a picker: forget it so the User can choose another.
+      reporting.reportError(error);
       await forgetGoogleAccount();
       return exchangeError(error);
     }
@@ -261,6 +268,7 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
       return 'ok';
     } catch (error) {
       if (started !== epoch || isUnauthorized(error)) return 'ended';
+      reporting.reportError(error);
       return 'unreachable';
     }
   }
@@ -306,8 +314,9 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
     if (ending && notice === undefined) {
       try {
         await unwrapQuiet(logout({ headers: { Authorization: `Bearer ${ending}` }, signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS) }));
-      } catch {
+      } catch (error) {
         // Best effort: the Session is gone from this phone whatever the server said.
+        reporting.reportError(error);
       }
     }
     await forgetGoogleAccount();
@@ -330,6 +339,11 @@ export function createSession({ api, google, store, queryClient }: SessionDeps):
     await store.delete(ME_KEY);
     return null;
   }
+
+  // Error reports name the User, and only by UUID.
+  session.subscribe(({ me }) => {
+    reporting.identify(me?.id);
+  });
 
   return session;
 }

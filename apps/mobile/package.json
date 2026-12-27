@@ -19,6 +19,7 @@
     "@expo-google-fonts/playfair-display": "0.4.2",
     "@react-native-google-signin/google-signin": "17.0.0",
     "@rn-primitives/slot": "1.5.2",
+    "@sentry/react-native": "~8.28.1",
     "@shelf/contract": "workspace:*",
     "@shelf/shared": "workspace:*",
     "@tanstack/react-query": "catalog:",

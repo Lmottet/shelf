@@ -80,3 +80,98 @@ function isIpv6(text: string): boolean {
   // `::` stands for the zeros left out; a time of day has neither it nor eight groups.
   return address.includes('::') || address.split(':').length === 8;
 }
+
+/** The parts of a Sentry event the apps read, whichever SDK made it. */
+export interface ReportEvent {
+  event_id?: string;
+  timestamp?: number;
+  level?: string;
+  platform?: string;
+  sdk?: unknown;
+  release?: string;
+  dist?: string;
+  environment?: string;
+  fingerprint?: string[];
+  exception?: {
+    values?: {
+      type?: string;
+      value?: string;
+      mechanism?: { type: string; handled?: boolean };
+      stacktrace?: { frames?: ReportFrame[] };
+    }[];
+  };
+  debug_meta?: { images?: { type: string; debug_id?: string | null; code_file?: string | null }[] };
+}
+
+interface ReportFrame {
+  function?: string;
+  module?: string;
+  filename?: string;
+  abs_path?: string;
+  lineno?: number;
+  colno?: number;
+  in_app?: boolean;
+  /** Set on a frame that is not JavaScript's, a Java one say. */
+  platform?: string;
+}
+
+/**
+ * What leaves of an event (ADR 0015): nothing that is not copied here. `null` for an expected
+ * failure. `about` is what the app knows: who is signed in, and its own tags, the route among them.
+ */
+export function allowedEvent<E extends ReportEvent>(
+  event: E,
+  error: unknown,
+  about: { userId?: string; tags: Record<string, string | undefined> },
+): E | null {
+  if (isExpected(error)) return null;
+  const requestId = error instanceof ApiError ? error.requestId : undefined;
+  const tags = Object.entries({ ...about.tags, request_id: requestId }).filter(([, value]) => value !== undefined);
+
+  return {
+    type: undefined,
+    event_id: event.event_id,
+    timestamp: event.timestamp,
+    level: event.level,
+    platform: event.platform,
+    sdk: event.sdk,
+    release: event.release,
+    dist: event.dist,
+    environment: event.environment,
+    fingerprint: apiErrorFingerprint(error),
+    exception: {
+      values: event.exception?.values?.map(({ type, value, mechanism, stacktrace }) => ({
+        ...safeText(error, type, value),
+        mechanism: mechanism && { type: mechanism.type, handled: mechanism.handled },
+        stacktrace: stacktrace && { frames: stacktrace.frames?.map(frameOnly) },
+      })),
+    },
+    // What matches a minified stack to its source maps.
+    debug_meta: {
+      images: event.debug_meta?.images?.flatMap((image) =>
+        image.type === 'sourcemap' ? [{ type: image.type, debug_id: image.debug_id, code_file: withoutQuery(image.code_file ?? undefined) }] : [],
+      ),
+    },
+    tags: Object.fromEntries(tags),
+    user: about.userId === undefined ? undefined : { id: about.userId },
+  } as unknown as E;
+}
+
+/** The type and message of one error of the chain, without what may be somebody's. */
+function safeText(error: unknown, type: string | undefined, value: string | undefined) {
+  // A thrown string or object is its own message: nothing says what is in it.
+  if (!(error instanceof Error)) return { type: 'Error', value: 'thrown value that is no Error' };
+  // Its message goes on with the Problem's `detail`, which may quote what was typed.
+  const safe = type === 'ApiError' ? value?.split(':')[0] : value;
+  return { type: type && scrubText(type), value: safe && scrubText(safe) };
+}
+
+/** Where the code was, without what it held. */
+function frameOnly({ function: name, module, filename, abs_path, lineno, colno, in_app, platform }: ReportFrame): ReportFrame {
+  return { function: name, module, filename: withoutQuery(filename), abs_path: withoutQuery(abs_path), lineno, colno, in_app, platform };
+}
+
+/** A frame of an inline script names the page, whose address may hold a token. */
+function withoutQuery(url: string | undefined): string | undefined {
+  return url?.split(/[?#]/)[0];
+}

@@ -67,9 +67,14 @@ function harness({
   });
   connectApi(BASE);
 
-  const session = createSession({ api: connection, google, store, queryClient });
+  const reported: unknown[] = [];
+  const identified: (string | undefined)[] = [];
+  const reporting = { reportError: (error: unknown) => reported.push(error), identify: (id: string | undefined) => identified.push(id) };
+  const session = createSession({ api: connection, google, store, queryClient, reporting });
   return {
     session,
+    reported,
+    identified,
     state: () => session.getState(),
     google,
     store,
@@ -183,6 +188,60 @@ describe('sign-in', () => {
     expect(h.state()).toMatchObject({ status: 'signedOut', error: 'unavailable' });
     expect(h.store.data.size).toBe(0);
     expect(h.calls.at(-1)).toMatchObject({ route: 'POST /auth/logout', authorization: `Bearer ${TOKEN}` });
+  });
+});
+
+describe('error reports', () => {
+  const broken = () => problem(500, 'internal');
+
+  it.each<[string, Route, (h: ReturnType<typeof harness>) => Promise<unknown>]>([
+    ['the sign-in exchange', 'POST /auth/google/mobile', (h) => h.state().signIn()],
+    ['/me', 'GET /me', (h) => h.state().signIn()],
+    [
+      'saving a display name',
+      'PATCH /me',
+      (h) =>
+        h
+          .state()
+          .signIn()
+          .then(() => h.state().chooseDisplayName('Ada', 'fr')),
+    ],
+    [
+      'switching language',
+      'PATCH /me',
+      (h) =>
+        h
+          .state()
+          .signIn()
+          .then(() => h.state().switchLanguage('en')),
+    ],
+    [
+      'logout',
+      'POST /auth/logout',
+      (h) =>
+        h
+          .state()
+          .signIn()
+          .then(() => h.state().signOut()),
+    ],
+  ])('hand over, once, the failure of %s', async (_, route, act) => {
+    const h = harness();
+    h.answers[route] = broken;
+
+    await act(h);
+
+    expect(h.reported).toHaveLength(1);
+    expect(h.reported[0]).toMatchObject({ status: 500, code: 'internal', requestId: 'req-1' });
+  });
+
+  it('are told who is signed in, and when nobody is', async () => {
+    const h = harness();
+
+    await h.state().signIn();
+    expect(h.identified.at(-1)).toBe(ADA.id);
+
+    await h.state().signOut();
+    expect(h.identified.at(-1)).toBeUndefined();
   });
 });
 

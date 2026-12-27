@@ -70,6 +70,19 @@ it('declares French and English for Android per-app language settings', () => {
   expect(localization?.[1].supportedLocales).toEqual(['en', 'fr']);
 });
 
+describe('source maps', () => {
+  const sentry = (variant: string) =>
+    ((build(variant).config.plugins ?? []) as unknown[]).find((p) => Array.isArray(p) && p[0] === '@sentry/react-native/expo');
+
+  it('are uploaded by production builds to the mobile project, with no token in the config', () => {
+    expect(sentry('production')).toEqual(['@sentry/react-native/expo', { organization: 'lmottet', project: 'shelf-mobile' }]);
+  });
+
+  it('are not uploaded by development builds, so they need no token', () => {
+    expect(sentry('development')).toBeUndefined();
+  });
+});
+
 describe('over-the-air updates', () => {
   it('are on in production, keyed to the native code by its fingerprint', () => {
     const { config } = build('production');
