@@ -11,6 +11,7 @@ mod repeater;
 mod trigger;
 
 use std::sync::Arc;
+use time::Duration;
 
 use twilight_model::{
     channel::{Message, message::MessageType},
@@ -79,15 +80,23 @@ pub(super) async fn react(state: AppState, message: Message) {
     }
 }
 
+/// How old an edit may be and still get 👀.
+const EDIT_IS_NEWS: Duration = Duration::hours(6);
+
 /// React to an update of a message: a person changing its text gets 👀. Discord
 /// sends updates for much else, a link preview appearing for one, and dates only
-/// an edit. Later updates of an edited message keep the date: adding the same
-/// reaction again changes nothing.
+/// an edit. Later updates of an edited message keep the date, so an old one is
+/// left alone: it may have got nothing then, in a silence for one. Adding the
+/// same reaction again changes nothing.
 pub(super) async fn edited(state: AppState, message: Message) {
     let Some(guild) = persons_guild(&message) else {
         return;
     };
-    if message.edited_timestamp.is_none() || !may_react(&state, guild).await {
+    let now = state.clock.now().unix_timestamp();
+    let news = message
+        .edited_timestamp
+        .is_some_and(|at| now - at.as_secs() < EDIT_IS_NEWS.whole_seconds());
+    if !news || !may_react(&state, guild).await {
         return;
     }
     let (channel, id) = (message.channel_id, message.id.get());

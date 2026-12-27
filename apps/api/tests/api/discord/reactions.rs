@@ -2,6 +2,7 @@
 
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{Duration, format_description::well_known::Rfc3339};
 use wiremock::{Mock, ResponseTemplate, matchers::method};
 
 use super::{BOOK_GUILD, TOKEN, captured, change_guild, guild_create, guilds, hear};
@@ -95,6 +96,22 @@ async fn a_greeting_comes_before_a_trigger(pool: PgPool) {
     hears(&u, "coucou teapot").await;
 
     assert_eq!(replies(&u).await, ["Coucou !"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_name_of_a_custom_emoji_is_no_keyword(pool: PgPool) {
+    let u = reacting(pool).await;
+    create(&u, TRIGGERS, everywhere(&["teapot"], "Milk first")).await;
+
+    hears(
+        &u,
+        "so <:teapot:700000000000000001> <a:teapot:700000000000000002>",
+    )
+    .await;
+    assert_eq!(replies(&u).await, [""; 0]);
+
+    hears(&u, "<:teapot:700000000000000001>teapot").await;
+    assert_eq!(replies(&u).await, ["Milk first"]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -204,6 +221,14 @@ const EYES: &str = "/discord/api/v10/channels/400000000000000001/messages/600000
 
 const EDIT: &str = include_str!("events/message_update_edit.json");
 
+/// The captured edit, its text changed this long before the app's now.
+pub(super) fn edited_ago(u: &Users, ago: Duration) -> Value {
+    let mut event = captured(EDIT);
+    let at = u.app.clock.now() - ago;
+    event["d"]["edited_timestamp"] = at.format(&Rfc3339).unwrap().into();
+    event
+}
+
 /// [`reacting`], Discord taking reactions too.
 async fn watching(pool: PgPool) -> Users {
     let u = reacting(pool).await;
@@ -227,7 +252,7 @@ async fn done(u: &Users) -> Vec<String> {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_edited_message_gets_the_eyes_and_no_reply(pool: PgPool) {
     let u = watching(pool).await;
-    let mut edit = captured(EDIT);
+    let mut edit = edited_ago(&u, Duration::ZERO);
     // Every Reaction to a new message stays out of it.
     edit["d"]["content"] = "salut dimanche".into();
 
@@ -252,11 +277,11 @@ async fn a_link_preview_appearing_is_not_an_edit(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn edits_by_bots_and_webhooks_and_in_direct_messages_get_nothing(pool: PgPool) {
     let u = watching(pool).await;
-    let mut bot = captured(EDIT);
+    let mut bot = edited_ago(&u, Duration::ZERO);
     bot["d"]["author"]["bot"] = true.into();
-    let mut webhook = captured(EDIT);
+    let mut webhook = edited_ago(&u, Duration::ZERO);
     webhook["d"]["webhook_id"] = "700000000000000009".into();
-    let mut direct = captured(EDIT);
+    let mut direct = edited_ago(&u, Duration::ZERO);
     let fields = direct["d"].as_object_mut().unwrap();
     fields.remove("guild_id");
     fields.remove("member");
@@ -273,7 +298,22 @@ async fn no_eyes_where_reactions_are_off(pool: PgPool) {
     let u = watching(pool).await;
     switch_reactions(&u, false).await;
 
-    hear(&u, EDIT.to_owned()).await;
+    let edit = edited_ago(&u, Duration::ZERO);
+    hear(&u, edit.to_string()).await;
 
     assert_eq!(done(&u).await, [""; 0]);
+}
+
+/// Discord dates the last edit on every later update, a pin's for one.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edit_six_hours_old_is_not_reacted_to(pool: PgPool) {
+    let u = watching(pool).await;
+
+    let old = edited_ago(&u, Duration::hours(6) + Duration::MINUTE);
+    hear(&u, old.to_string()).await;
+    assert_eq!(done(&u).await, [""; 0]);
+
+    let recent = edited_ago(&u, Duration::hours(6) - Duration::MINUTE);
+    hear(&u, recent.to_string()).await;
+    assert_eq!(done(&u).await, [format!("PUT {EYES}")]);
 }

@@ -153,7 +153,7 @@ fn without_mentions_and_emojis(text: &str) -> String {
 
 /// The length of the Discord markup `text` starts with: a mention of a User, a
 /// role, a channel or a command, a custom emoji or a time.
-fn tag_length(text: &str) -> Option<usize> {
+pub(super) fn tag_length(text: &str) -> Option<usize> {
     let end = text.find('>')?;
     let inside = &text[1..end];
     let named = ["@", "#", ":", "a:", "/"]
