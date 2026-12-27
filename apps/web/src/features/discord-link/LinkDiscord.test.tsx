@@ -2,7 +2,14 @@ import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { getCancelDiscordLinkUrl, getConfirmDiscordLinkUrl, getPreviewDiscordLinkUrl, type LinkRequestPreview } from '@shelf/contract';
+import {
+  getCancelDiscordLinkUrl,
+  getConfirmDiscordLinkUrl,
+  getDeleteOwnDiscordLinkUrl,
+  getGetOwnDiscordLinkUrl,
+  getPreviewDiscordLinkUrl,
+  type LinkRequestPreview,
+} from '@shelf/contract';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
@@ -84,6 +91,25 @@ describe('/link-discord', () => {
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to my profile' })).toHaveAttribute('href', '/profile');
+  });
+
+  it('offers Confirm again after unlinking on the profile and coming back', async () => {
+    const linkUrl = apiUrl(getGetOwnDiscordLinkUrl());
+    server.use(
+      signedIn(),
+      http.get(linkUrl, () => HttpResponse.json({ discord_name: 'Old' })),
+      http.delete(apiUrl(getDeleteOwnDiscordLinkUrl()), () => new HttpResponse(null, { status: 204 })),
+    );
+    previews({ user_linked: true });
+    const { router, user } = renderApp('/link-discord#secret-token', en);
+
+    await user.click(await screen.findByRole('link', { name: 'Go to my profile' }));
+    await user.click(await screen.findByRole('button', { name: 'Unlink' }));
+    await screen.findByText(/type \/link on Discord/);
+    previews();
+    router.history.back();
+
+    expect(await screen.findByRole('button', { name: 'Confirm' })).toBeInTheDocument();
   });
 
   it('asks for a new address when the request is gone', async () => {
