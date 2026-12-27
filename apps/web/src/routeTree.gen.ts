@@ -22,6 +22,9 @@ import { Route as AuthenticatedFrameAdminDiscordIndexRouteImport } from './route
 import { Route as AuthenticatedFrameAdminDiscordBirthdaysIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/birthdays/index'
 import { Route as AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRouteImport } from './routes/_authenticated/_frame/admin/discord/birthdays/$birthdayId'
 import { Route as AuthenticatedFrameAdminDiscordBirthdaysNewRouteImport } from './routes/_authenticated/_frame/admin/discord/birthdays/new'
+import { Route as AuthenticatedFrameAdminDiscordCommandRepliesIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/command-replies/index'
+import { Route as AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRouteImport } from './routes/_authenticated/_frame/admin/discord/command-replies/$replyId'
+import { Route as AuthenticatedFrameAdminDiscordCommandRepliesNewRouteImport } from './routes/_authenticated/_frame/admin/discord/command-replies/new'
 import { Route as AuthenticatedFrameAdminDiscordSongsIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/index'
 import { Route as AuthenticatedFrameAdminDiscordSongsSongIdRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/$songId'
 import { Route as AuthenticatedFrameAdminDiscordSongsNewRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/new'
@@ -99,6 +102,24 @@ const AuthenticatedFrameAdminDiscordBirthdaysNewRoute =
     path: '/birthdays/new',
     getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
   } as any)
+const AuthenticatedFrameAdminDiscordCommandRepliesIndexRoute =
+  AuthenticatedFrameAdminDiscordCommandRepliesIndexRouteImport.update({
+    id: '/command-replies/',
+    path: '/command-replies/',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
+const AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRoute =
+  AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRouteImport.update({
+    id: '/command-replies/$replyId',
+    path: '/command-replies/$replyId',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
+const AuthenticatedFrameAdminDiscordCommandRepliesNewRoute =
+  AuthenticatedFrameAdminDiscordCommandRepliesNewRouteImport.update({
+    id: '/command-replies/new',
+    path: '/command-replies/new',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
 const AuthenticatedFrameAdminDiscordSongsIndexRoute =
   AuthenticatedFrameAdminDiscordSongsIndexRouteImport.update({
     id: '/songs/',
@@ -147,11 +168,14 @@ export interface FileRoutesByFullPath {
   '/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
   '/admin/discord/birthdays/$birthdayId': typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute
   '/admin/discord/birthdays/new': typeof AuthenticatedFrameAdminDiscordBirthdaysNewRoute
+  '/admin/discord/command-replies/$replyId': typeof AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRoute
+  '/admin/discord/command-replies/new': typeof AuthenticatedFrameAdminDiscordCommandRepliesNewRoute
   '/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
   '/admin/discord/triggers/$triggerId': typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute
   '/admin/discord/triggers/new': typeof AuthenticatedFrameAdminDiscordTriggersNewRoute
   '/admin/discord/birthdays/': typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRoute
+  '/admin/discord/command-replies/': typeof AuthenticatedFrameAdminDiscordCommandRepliesIndexRoute
   '/admin/discord/songs/': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
   '/admin/discord/triggers/': typeof AuthenticatedFrameAdminDiscordTriggersIndexRoute
 }
@@ -164,11 +188,14 @@ export interface FileRoutesByTo {
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordIndexRoute
   '/admin/discord/birthdays/$birthdayId': typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute
   '/admin/discord/birthdays/new': typeof AuthenticatedFrameAdminDiscordBirthdaysNewRoute
+  '/admin/discord/command-replies/$replyId': typeof AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRoute
+  '/admin/discord/command-replies/new': typeof AuthenticatedFrameAdminDiscordCommandRepliesNewRoute
   '/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
   '/admin/discord/triggers/$triggerId': typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute
   '/admin/discord/triggers/new': typeof AuthenticatedFrameAdminDiscordTriggersNewRoute
   '/admin/discord/birthdays': typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRoute
+  '/admin/discord/command-replies': typeof AuthenticatedFrameAdminDiscordCommandRepliesIndexRoute
   '/admin/discord/songs': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
   '/admin/discord/triggers': typeof AuthenticatedFrameAdminDiscordTriggersIndexRoute
 }
@@ -186,11 +213,14 @@ export interface FileRoutesById {
   '/_authenticated/_frame/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
   '/_authenticated/_frame/admin/discord/birthdays/$birthdayId': typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute
   '/_authenticated/_frame/admin/discord/birthdays/new': typeof AuthenticatedFrameAdminDiscordBirthdaysNewRoute
+  '/_authenticated/_frame/admin/discord/command-replies/$replyId': typeof AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRoute
+  '/_authenticated/_frame/admin/discord/command-replies/new': typeof AuthenticatedFrameAdminDiscordCommandRepliesNewRoute
   '/_authenticated/_frame/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/_authenticated/_frame/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
   '/_authenticated/_frame/admin/discord/triggers/$triggerId': typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute
   '/_authenticated/_frame/admin/discord/triggers/new': typeof AuthenticatedFrameAdminDiscordTriggersNewRoute
   '/_authenticated/_frame/admin/discord/birthdays/': typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRoute
+  '/_authenticated/_frame/admin/discord/command-replies/': typeof AuthenticatedFrameAdminDiscordCommandRepliesIndexRoute
   '/_authenticated/_frame/admin/discord/songs/': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
   '/_authenticated/_frame/admin/discord/triggers/': typeof AuthenticatedFrameAdminDiscordTriggersIndexRoute
 }
@@ -207,11 +237,14 @@ export interface FileRouteTypes {
     | '/admin/discord/'
     | '/admin/discord/birthdays/$birthdayId'
     | '/admin/discord/birthdays/new'
+    | '/admin/discord/command-replies/$replyId'
+    | '/admin/discord/command-replies/new'
     | '/admin/discord/songs/$songId'
     | '/admin/discord/songs/new'
     | '/admin/discord/triggers/$triggerId'
     | '/admin/discord/triggers/new'
     | '/admin/discord/birthdays/'
+    | '/admin/discord/command-replies/'
     | '/admin/discord/songs/'
     | '/admin/discord/triggers/'
   fileRoutesByTo: FileRoutesByTo
@@ -224,11 +257,14 @@ export interface FileRouteTypes {
     | '/admin/discord'
     | '/admin/discord/birthdays/$birthdayId'
     | '/admin/discord/birthdays/new'
+    | '/admin/discord/command-replies/$replyId'
+    | '/admin/discord/command-replies/new'
     | '/admin/discord/songs/$songId'
     | '/admin/discord/songs/new'
     | '/admin/discord/triggers/$triggerId'
     | '/admin/discord/triggers/new'
     | '/admin/discord/birthdays'
+    | '/admin/discord/command-replies'
     | '/admin/discord/songs'
     | '/admin/discord/triggers'
   id:
@@ -245,11 +281,14 @@ export interface FileRouteTypes {
     | '/_authenticated/_frame/admin/discord/'
     | '/_authenticated/_frame/admin/discord/birthdays/$birthdayId'
     | '/_authenticated/_frame/admin/discord/birthdays/new'
+    | '/_authenticated/_frame/admin/discord/command-replies/$replyId'
+    | '/_authenticated/_frame/admin/discord/command-replies/new'
     | '/_authenticated/_frame/admin/discord/songs/$songId'
     | '/_authenticated/_frame/admin/discord/songs/new'
     | '/_authenticated/_frame/admin/discord/triggers/$triggerId'
     | '/_authenticated/_frame/admin/discord/triggers/new'
     | '/_authenticated/_frame/admin/discord/birthdays/'
+    | '/_authenticated/_frame/admin/discord/command-replies/'
     | '/_authenticated/_frame/admin/discord/songs/'
     | '/_authenticated/_frame/admin/discord/triggers/'
   fileRoutesById: FileRoutesById
@@ -353,6 +392,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysNewRouteImport
       parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
     }
+    '/_authenticated/_frame/admin/discord/command-replies/': {
+      id: '/_authenticated/_frame/admin/discord/command-replies/'
+      path: '/command-replies'
+      fullPath: '/admin/discord/command-replies/'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordCommandRepliesIndexRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
+    '/_authenticated/_frame/admin/discord/command-replies/$replyId': {
+      id: '/_authenticated/_frame/admin/discord/command-replies/$replyId'
+      path: '/command-replies/$replyId'
+      fullPath: '/admin/discord/command-replies/$replyId'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
+    '/_authenticated/_frame/admin/discord/command-replies/new': {
+      id: '/_authenticated/_frame/admin/discord/command-replies/new'
+      path: '/command-replies/new'
+      fullPath: '/admin/discord/command-replies/new'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordCommandRepliesNewRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
     '/_authenticated/_frame/admin/discord/songs/': {
       id: '/_authenticated/_frame/admin/discord/songs/'
       path: '/songs'
@@ -402,11 +462,14 @@ interface AuthenticatedFrameAdminDiscordRouteChildren {
   AuthenticatedFrameAdminDiscordIndexRoute: typeof AuthenticatedFrameAdminDiscordIndexRoute
   AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute
   AuthenticatedFrameAdminDiscordBirthdaysNewRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysNewRoute
+  AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRoute: typeof AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRoute
+  AuthenticatedFrameAdminDiscordCommandRepliesNewRoute: typeof AuthenticatedFrameAdminDiscordCommandRepliesNewRoute
   AuthenticatedFrameAdminDiscordSongsSongIdRoute: typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   AuthenticatedFrameAdminDiscordSongsNewRoute: typeof AuthenticatedFrameAdminDiscordSongsNewRoute
   AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute: typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute
   AuthenticatedFrameAdminDiscordTriggersNewRoute: typeof AuthenticatedFrameAdminDiscordTriggersNewRoute
   AuthenticatedFrameAdminDiscordBirthdaysIndexRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRoute
+  AuthenticatedFrameAdminDiscordCommandRepliesIndexRoute: typeof AuthenticatedFrameAdminDiscordCommandRepliesIndexRoute
   AuthenticatedFrameAdminDiscordSongsIndexRoute: typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
   AuthenticatedFrameAdminDiscordTriggersIndexRoute: typeof AuthenticatedFrameAdminDiscordTriggersIndexRoute
 }
@@ -419,6 +482,10 @@ const AuthenticatedFrameAdminDiscordRouteChildren: AuthenticatedFrameAdminDiscor
       AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute,
     AuthenticatedFrameAdminDiscordBirthdaysNewRoute:
       AuthenticatedFrameAdminDiscordBirthdaysNewRoute,
+    AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRoute:
+      AuthenticatedFrameAdminDiscordCommandRepliesReplyIdRoute,
+    AuthenticatedFrameAdminDiscordCommandRepliesNewRoute:
+      AuthenticatedFrameAdminDiscordCommandRepliesNewRoute,
     AuthenticatedFrameAdminDiscordSongsSongIdRoute:
       AuthenticatedFrameAdminDiscordSongsSongIdRoute,
     AuthenticatedFrameAdminDiscordSongsNewRoute:
@@ -429,6 +496,8 @@ const AuthenticatedFrameAdminDiscordRouteChildren: AuthenticatedFrameAdminDiscor
       AuthenticatedFrameAdminDiscordTriggersNewRoute,
     AuthenticatedFrameAdminDiscordBirthdaysIndexRoute:
       AuthenticatedFrameAdminDiscordBirthdaysIndexRoute,
+    AuthenticatedFrameAdminDiscordCommandRepliesIndexRoute:
+      AuthenticatedFrameAdminDiscordCommandRepliesIndexRoute,
     AuthenticatedFrameAdminDiscordSongsIndexRoute:
       AuthenticatedFrameAdminDiscordSongsIndexRoute,
     AuthenticatedFrameAdminDiscordTriggersIndexRoute:

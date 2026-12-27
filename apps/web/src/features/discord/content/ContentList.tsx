@@ -23,6 +23,8 @@ interface ContentListProps<Entry> {
   row: (entry: Entry) => ReactNode;
   filter: string;
   onFilter: (filter: string) => void;
+  /** Headings the entries go under, in order. A group with nothing to show is left out. */
+  groups?: { key: string; title: ReactNode; has: (entry: Entry) => boolean }[];
 }
 
 /** The list page of one kind of content: a text filter over every entry, in the API's order. */
@@ -35,10 +37,34 @@ export function ContentList<Entry extends { id: string }>({
   row,
   filter,
   onFilter,
+  groups,
 }: Readonly<ContentListProps<Entry>>) {
   const { t } = useTranslation('discord');
   const id = useId();
   const shown = query.data?.filter((entry) => hasText(filter, texts(entry))) ?? [];
+
+  const lines = (entries: Entry[], labelledBy: string) => (
+    <ul aria-labelledby={labelledBy} className='flex flex-col divide-y'>
+      {entries.map((entry) => (
+        <li key={entry.id} className='py-3'>
+          {row(entry)}
+        </li>
+      ))}
+    </ul>
+  );
+  const grouped = () =>
+    groups?.map((group) => {
+      const entries = shown.filter((entry) => group.has(entry));
+      if (entries.length === 0) return null;
+      return (
+        <div key={group.key} className='flex flex-col gap-1'>
+          <h3 id={`${id}-${group.key}`} className='text-lg font-semibold'>
+            {group.title}
+          </h3>
+          {lines(entries, `${id}-${group.key}`)}
+        </div>
+      );
+    });
 
   let body: ReactNode;
   if (query.isPending) body = <p className='text-muted-foreground'>{t('loading')}</p>;
@@ -58,17 +84,7 @@ export function ContentList<Entry extends { id: string }>({
             }}
           />
         </div>
-        {shown.length === 0 ? (
-          <p className='text-muted-foreground'>{t('content.noMatch')}</p>
-        ) : (
-          <ul aria-labelledby={`${id}-title`} className='flex flex-col divide-y'>
-            {shown.map((entry) => (
-              <li key={entry.id} className='py-3'>
-                {row(entry)}
-              </li>
-            ))}
-          </ul>
-        )}
+        {shown.length === 0 ? <p className='text-muted-foreground'>{t('content.noMatch')}</p> : (grouped() ?? lines(shown, `${id}-title`))}
       </>
     );
 

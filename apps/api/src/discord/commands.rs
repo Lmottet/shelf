@@ -149,7 +149,11 @@ impl SlashCommand {
 
 /// Every slash command of the bot, each module giving its own.
 pub(crate) fn all() -> Vec<SlashCommand> {
-    [content::song_commands::all()].concat()
+    [
+        content::song_commands::all(),
+        content::reply_commands::all(),
+    ]
+    .concat()
 }
 
 fn definitions(state: &AppState, menu: Menu) -> Vec<Command> {

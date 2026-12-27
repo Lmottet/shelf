@@ -202,6 +202,15 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     let triggers = format!("{triggers}/{trigger_id}");
     call("PUT", triggers.clone(), &u.admin, trigger, 200).await;
     call("DELETE", triggers, &u.admin, Value::Null, 204).await;
+
+    let reply = json!({ "command": "cry", "reply": "La", "all_guilds": true, "guild_ids": [] });
+    let replies = "/discord/command-replies".to_string();
+    let reply_id = id(&call("POST", replies.clone(), &u.admin, reply.clone(), 201).await);
+    call("GET", replies.clone(), &u.admin, Value::Null, 200).await;
+    let replies = format!("{replies}/{reply_id}");
+    call("PUT", replies.clone(), &u.admin, reply, 200).await;
+    call("DELETE", replies, &u.admin, Value::Null, 204).await;
+
     let guild = "01936f7e-0000-7000-8000-000000000001";
     sqlx::query(
         "INSERT INTO guilds (id, discord_id, name, created_at, updated_at)

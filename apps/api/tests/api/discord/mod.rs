@@ -6,6 +6,7 @@
 //! what cannot be made to happen, an outage, is written by hand.
 
 mod birthdays;
+mod command_replies;
 mod commands;
 mod reactions;
 mod songs;

@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Birthday, Guild, GuildChannel, Me, Song, Trigger } from '@shelf/contract/model';
+import type { Birthday, CommandReplyList, Guild, GuildChannel, Me, Song, Trigger } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -65,21 +65,26 @@ export const discordContentKeys = {
 };
 
 /**
- * The list of one kind of content: its key and its query options. `fetchList` is the app's
+ * What the API answers for one kind of content: its key and its query options. `fetchList` is the app's
  * configured call, as for {@link meQueryOptions}.
  */
-function contentList<Entry>(kind: string) {
-  type Key = DataTag<readonly ['discord-content', string], Entry[], ApiError>;
+function contentAnswer<List>(kind: string) {
+  type Key = DataTag<readonly ['discord-content', string], List, ApiError>;
   const key = () => [...discordContentKeys.all, kind] as const as Key;
   return {
     key,
-    options(fetchList: (signal: AbortSignal) => Promise<Entry[]>) {
+    options(fetchList: (signal: AbortSignal) => Promise<List>) {
       return {
         queryKey: key(),
         queryFn: ({ signal }: QueryFunctionContext<Key>) => fetchList(signal),
-      } satisfies QueryObserverOptions<Entry[], ApiError, Entry[], Entry[], Key>;
+      } satisfies QueryObserverOptions<List, ApiError, List, List, Key>;
     },
   };
+}
+
+/** A kind whose answer is its entries. */
+function contentList<Entry>(kind: string) {
+  return contentAnswer<Entry[]>(kind);
 }
 
 /** Every Song (`GET /discord/songs`). */
@@ -87,6 +92,9 @@ export const songList = contentList<Song>('songs');
 
 /** Every Trigger (`GET /discord/triggers`). */
 export const triggerList = contentList<Trigger>('triggers');
+
+/** Every Command reply and the commands that can have them (`GET /discord/command-replies`). */
+export const commandReplyList = contentAnswer<CommandReplyList>('command-replies');
 
 /** Every Birthday (`GET /discord/birthdays`). */
 export const birthdayList = contentList<Birthday>('birthdays');

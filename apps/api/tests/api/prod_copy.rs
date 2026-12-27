@@ -100,6 +100,16 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "reply",
         "written by Admins for the bot to post; only Birthdays hold real dates",
     ),
+    (
+        "command_replies",
+        "command",
+        "a command name declared in code",
+    ),
+    (
+        "command_replies",
+        "reply",
+        "written by Admins for the bot to post; only Birthdays hold real dates",
+    ),
     ("timed_posts", "kind", "fixed values"),
     ("tag_suggestions", "status", "fixed values"),
     ("blog_posts", "status", "fixed values"),
