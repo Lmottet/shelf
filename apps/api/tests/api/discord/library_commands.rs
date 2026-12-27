@@ -427,3 +427,17 @@ async fn what_a_book_or_a_member_is_called_forges_no_line_list_or_link(pool: PgP
         assert!(lines[1..].contains(&line.as_str()), "{line}\n{reply}");
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_typed_name_may_miss_its_accents_unless_that_fits_two(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    set_display_name(&u, &u.bob, "Zoé").await;
+    let (reply, _) = answer(&u, about("wishlist", "zoe")).await;
+    assert_eq!(reply, "Zoé has nothing on their wishlist.");
+
+    set_display_name(&u, &u.admin, "Zoë").await;
+    let (reply, _) = answer(&u, about("wishlist", "zoe")).await;
+    assert_eq!(reply, "I can’t find that member. Pick one from the list.");
+    let (reply, _) = answer(&u, about("wishlist", "ZOÉ")).await;
+    assert_eq!(reply, "Zoé has nothing on their wishlist.");
+}
