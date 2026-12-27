@@ -4,6 +4,7 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { CurrentReading } from './currentReading';
 import type { Edition } from './edition';
 import type { Ownership } from './ownership';
 import type { Progress } from './progress';
@@ -15,6 +16,7 @@ import type { Tag } from './tag';
  */
 export interface OwnLibraryItem {
   created_at: string;
+  current_reading?: CurrentReading | null;
   edition: Edition;
   id: string;
   /** Whether a lent Loan is open on it. */

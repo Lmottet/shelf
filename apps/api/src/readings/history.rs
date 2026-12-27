@@ -10,10 +10,10 @@ use sqlx::PgPool;
 use time::Date;
 use uuid::Uuid;
 
-use super::Outcome;
 use crate::{
     editions::{Format, Length},
     ids::UserId,
+    items::Outcome,
     progress::ProgressUnit,
 };
 
