@@ -41,7 +41,7 @@ function aSong(overrides: Partial<Song> = {}): Song {
   return { id: 'song-apple', name: 'Apple waltz', body: 'Round the core', all_guilds: true, guild_ids: [], ...overrides };
 }
 
-const pear = aSong({ id: 'song-pear', name: 'Pear polka', body: 'Été indien', all_guilds: false, guild_ids: [book.id, atlas.id] });
+const pear = aSong({ id: 'song-pear', name: 'Pear polka', body: 'Été sec', all_guilds: false, guild_ids: [book.id, atlas.id] });
 const fig = aSong({ id: 'song-fig', name: 'Fig fugue', body: 'Seeds', all_guilds: false });
 
 function channelsHandler(guild: Guild) {
