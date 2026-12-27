@@ -5,11 +5,19 @@
 //! invented, and the channel and role lists are cut to one of each kind. Only
 //! what cannot be made to happen, an outage, is written by hand.
 
+mod birthdays;
+mod command_replies;
 mod commands;
 mod library_commands;
 mod links;
+mod random_replies;
+mod random_songs;
+mod reactions;
+mod silence;
+mod songs;
+mod triggers;
 
-use time::Duration;
+use time::{Duration, OffsetDateTime};
 use twilight_gateway::{Intents, Shard, ShardId};
 use wiremock::{
     Mock, ResponseTemplate,
@@ -21,6 +29,7 @@ use shelf_api::{
     discord::{GuildSettings, Intake, guild_settings, handle_event},
     router::build_router,
     state::AppState,
+    timer,
 };
 use sqlx::PgPool;
 use twilight_model::id::Id;
@@ -170,6 +179,11 @@ async fn an_admin_changes_one_setting_at_a_time(pool: PgPool) {
         change[field] = value.clone();
         let (status, body) = change_guild(&u, &guild, change).await;
         expected[field] = value;
+        // Turning random Songs on picks when the first is due.
+        if field == "songs_enabled" {
+            assert!(body["next_song_at"].is_string(), "{body}");
+            expected["next_song_at"] = body["next_song_at"].clone();
+        }
         assert_eq!((status, &body), (200, &expected));
         assert_eq!(guilds(&u).await[0], expected);
     }
@@ -438,6 +452,8 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
             birthdays_enabled: false,
             songs_enabled: false,
             post_channel_id: None,
+            silenced_until: None,
+            next_song_at: None,
         })
     );
 
@@ -789,4 +805,42 @@ async fn timing_an_event_the_database_rejects_does_not_hold_back_the_next(pool: 
     let listed = guilds(&u).await;
     assert_eq!(listed.len(), 1, "{listed:?}");
     assert_eq!(listed[0]["discord_id"], BOOK_GUILD);
+}
+
+// What the content and timed post tests share.
+
+async fn create(u: &Users, path: &str, entry: Value) -> Value {
+    let (status, body) = api(&u.app, "POST", path, Some(&u.admin), Some(entry)).await;
+    assert_eq!(status, 201, "{body}");
+    body
+}
+
+async fn list(u: &Users, path: &str) -> Vec<Value> {
+    let (status, body) = api(&u.app, "GET", path, Some(&u.admin), None).await;
+    assert_eq!(status, 200, "{body}");
+    body.as_array().unwrap().clone()
+}
+
+async fn a_guild_with_the_bot(pool: PgPool) -> Users {
+    let u = users_with_env(pool, &[TOKEN]).await;
+    hear(&u, guild_create(BOOK_GUILD, "Book Club")).await;
+    u
+}
+
+const CONFUSED: &str = "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUyZDRwN2V5aTgxYTB1bnNtMXAycXM1MjI2MDRreW8zeGNlZGZiOWwwbCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/xT0xeuOy2Fcl9vDGiA/giphy.gif";
+
+/// Run what is due at `at`.
+async fn run_at(u: &Users, at: OffsetDateTime) -> Option<OffsetDateTime> {
+    u.app.clock.set(at);
+    timer::run_due(&u.app.state).await
+}
+
+/// The bodies posted to this path of Discord's API, oldest first.
+async fn posted_to(app: &TestApp, path: &str) -> Vec<Value> {
+    let requests = app.mock.received_requests().await.unwrap();
+    requests
+        .iter()
+        .filter(|request| request.method.as_str() == "POST" && request.url.path() == path)
+        .map(|request| request.body_json().unwrap())
+        .collect()
 }

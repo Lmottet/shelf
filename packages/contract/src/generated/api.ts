@@ -11,12 +11,17 @@ import type {
   AnswerInput,
   AuthorPage,
   AuthorRef,
+  Birthday,
+  BirthdayInput,
   BlogImageUpload,
   BlogPostChanges,
   BlogPostPage,
   BlogReferenceInput,
   BorrowedLoan,
   BotHealth,
+  CommandReply,
+  CommandReplyInput,
+  CommandReplyList,
   ConfirmRequest,
   ConfirmedBlogImage,
   CorrectEdition,
@@ -67,6 +72,8 @@ import type {
   PublicBlogPost,
   Quote,
   QuoteWithEdition,
+  RandomReply,
+  RandomReplyInput,
   Reading,
   ReadingGoal,
   RegisterPushToken,
@@ -81,8 +88,12 @@ import type {
   SeriesPlace,
   SessionInfo,
   SetReadingGoal,
+  Song,
+  SongInput,
   Tag,
   TagSuggestion,
+  Trigger,
+  TriggerInput,
   UpdateGuild,
   UpdateItem,
   UpdateLoan,
@@ -1688,6 +1699,624 @@ export const getBlogPost = async (slug: string, options?: Parameters<typeof kyFe
 
 
 
+export type listBirthdaysResponse200 = {
+  data: Birthday[]
+  status: 200
+}
+
+export type listBirthdaysResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listBirthdaysResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listBirthdaysResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listBirthdaysResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listBirthdaysResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listBirthdaysResponseSuccess = (listBirthdaysResponse200) & {
+  headers: Headers;
+};
+export type listBirthdaysResponseError = (listBirthdaysResponse401 | listBirthdaysResponse403 | listBirthdaysResponse429 | listBirthdaysResponse500 | listBirthdaysResponse503) & {
+  headers: Headers;
+};
+
+export type listBirthdaysResponse = (listBirthdaysResponseSuccess | listBirthdaysResponseError)
+
+export const getListBirthdaysUrl = () => {
+
+
+
+
+  return `/discord/birthdays`
+}
+
+/**
+ * Admin only. Through the year, those of one day by name.
+ * @summary List every Birthday.
+ */
+export const listBirthdays = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listBirthdaysResponse> => {
+
+  return kyFetch<listBirthdaysResponse>(getListBirthdaysUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createBirthdayResponse201 = {
+  data: Birthday
+  status: 201
+}
+
+export type createBirthdayResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createBirthdayResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createBirthdayResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createBirthdayResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createBirthdayResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createBirthdayResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createBirthdayResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createBirthdayResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createBirthdayResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createBirthdayResponseSuccess = (createBirthdayResponse201) & {
+  headers: Headers;
+};
+export type createBirthdayResponseError = (createBirthdayResponse400 | createBirthdayResponse401 | createBirthdayResponse403 | createBirthdayResponse413 | createBirthdayResponse415 | createBirthdayResponse422 | createBirthdayResponse429 | createBirthdayResponse500 | createBirthdayResponse503) & {
+  headers: Headers;
+};
+
+export type createBirthdayResponse = (createBirthdayResponseSuccess | createBirthdayResponseError)
+
+export const getCreateBirthdayUrl = () => {
+
+
+
+
+  return `/discord/birthdays`
+}
+
+/**
+ * Admin only. One dated today, written after 08:00 in Paris, is posted at once.
+ * @summary Create a Birthday.
+ */
+export const createBirthday = async (birthdayInput: BirthdayInput, options?: Parameters<typeof kyFetch>[1]): Promise<createBirthdayResponse> => {
+
+  return kyFetch<createBirthdayResponse>(getCreateBirthdayUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', birthdayInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceBirthdayResponse200 = {
+  data: Birthday
+  status: 200
+}
+
+export type replaceBirthdayResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceBirthdayResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceBirthdayResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceBirthdayResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceBirthdayResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceBirthdayResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceBirthdayResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceBirthdayResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceBirthdayResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceBirthdayResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceBirthdayResponseSuccess = (replaceBirthdayResponse200) & {
+  headers: Headers;
+};
+export type replaceBirthdayResponseError = (replaceBirthdayResponse400 | replaceBirthdayResponse401 | replaceBirthdayResponse403 | replaceBirthdayResponse404 | replaceBirthdayResponse413 | replaceBirthdayResponse415 | replaceBirthdayResponse422 | replaceBirthdayResponse429 | replaceBirthdayResponse500 | replaceBirthdayResponse503) & {
+  headers: Headers;
+};
+
+export type replaceBirthdayResponse = (replaceBirthdayResponseSuccess | replaceBirthdayResponseError)
+
+export const getReplaceBirthdayUrl = (id: string,) => {
+
+
+
+
+  return `/discord/birthdays/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. A Guild it was already
+ * posted in today does not get it again.
+ * @summary Replace a Birthday.
+ */
+export const replaceBirthday = async (id: string,
+    birthdayInput: BirthdayInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceBirthdayResponse> => {
+
+  return kyFetch<replaceBirthdayResponse>(getReplaceBirthdayUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', birthdayInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteBirthdayResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteBirthdayResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteBirthdayResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteBirthdayResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteBirthdayResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteBirthdayResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteBirthdayResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteBirthdayResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteBirthdayResponseSuccess = (deleteBirthdayResponse204) & {
+  headers: Headers;
+};
+export type deleteBirthdayResponseError = (deleteBirthdayResponse400 | deleteBirthdayResponse401 | deleteBirthdayResponse403 | deleteBirthdayResponse404 | deleteBirthdayResponse429 | deleteBirthdayResponse500 | deleteBirthdayResponse503) & {
+  headers: Headers;
+};
+
+export type deleteBirthdayResponse = (deleteBirthdayResponseSuccess | deleteBirthdayResponseError)
+
+export const getDeleteBirthdayUrl = (id: string,) => {
+
+
+
+
+  return `/discord/birthdays/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Birthday for good.
+ */
+export const deleteBirthday = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteBirthdayResponse> => {
+
+  return kyFetch<deleteBirthdayResponse>(getDeleteBirthdayUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listCommandRepliesResponse200 = {
+  data: CommandReplyList
+  status: 200
+}
+
+export type listCommandRepliesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listCommandRepliesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listCommandRepliesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listCommandRepliesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listCommandRepliesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listCommandRepliesResponseSuccess = (listCommandRepliesResponse200) & {
+  headers: Headers;
+};
+export type listCommandRepliesResponseError = (listCommandRepliesResponse401 | listCommandRepliesResponse403 | listCommandRepliesResponse429 | listCommandRepliesResponse500 | listCommandRepliesResponse503) & {
+  headers: Headers;
+};
+
+export type listCommandRepliesResponse = (listCommandRepliesResponseSuccess | listCommandRepliesResponseError)
+
+export const getListCommandRepliesUrl = () => {
+
+
+
+
+  return `/discord/command-replies`
+}
+
+/**
+ * Admin only. With the commands that take replies. A reply of a command the
+ * bot does not know is left out.
+ * @summary List every Command reply.
+ */
+export const listCommandReplies = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listCommandRepliesResponse> => {
+
+  return kyFetch<listCommandRepliesResponse>(getListCommandRepliesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createCommandReplyResponse201 = {
+  data: CommandReply
+  status: 201
+}
+
+export type createCommandReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createCommandReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createCommandReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createCommandReplyResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createCommandReplyResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createCommandReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createCommandReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createCommandReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createCommandReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createCommandReplyResponseSuccess = (createCommandReplyResponse201) & {
+  headers: Headers;
+};
+export type createCommandReplyResponseError = (createCommandReplyResponse400 | createCommandReplyResponse401 | createCommandReplyResponse403 | createCommandReplyResponse413 | createCommandReplyResponse415 | createCommandReplyResponse422 | createCommandReplyResponse429 | createCommandReplyResponse500 | createCommandReplyResponse503) & {
+  headers: Headers;
+};
+
+export type createCommandReplyResponse = (createCommandReplyResponseSuccess | createCommandReplyResponseError)
+
+export const getCreateCommandReplyUrl = () => {
+
+
+
+
+  return `/discord/command-replies`
+}
+
+/**
+ * Admin only. The bot has it at once.
+ * @summary Create a Command reply.
+ */
+export const createCommandReply = async (commandReplyInput: CommandReplyInput, options?: Parameters<typeof kyFetch>[1]): Promise<createCommandReplyResponse> => {
+
+  return kyFetch<createCommandReplyResponse>(getCreateCommandReplyUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', commandReplyInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceCommandReplyResponse200 = {
+  data: CommandReply
+  status: 200
+}
+
+export type replaceCommandReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceCommandReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceCommandReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceCommandReplyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceCommandReplyResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceCommandReplyResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceCommandReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceCommandReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceCommandReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceCommandReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceCommandReplyResponseSuccess = (replaceCommandReplyResponse200) & {
+  headers: Headers;
+};
+export type replaceCommandReplyResponseError = (replaceCommandReplyResponse400 | replaceCommandReplyResponse401 | replaceCommandReplyResponse403 | replaceCommandReplyResponse404 | replaceCommandReplyResponse413 | replaceCommandReplyResponse415 | replaceCommandReplyResponse422 | replaceCommandReplyResponse429 | replaceCommandReplyResponse500 | replaceCommandReplyResponse503) & {
+  headers: Headers;
+};
+
+export type replaceCommandReplyResponse = (replaceCommandReplyResponseSuccess | replaceCommandReplyResponseError)
+
+export const getReplaceCommandReplyUrl = (id: string,) => {
+
+
+
+
+  return `/discord/command-replies/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. The bot has it at once.
+ * @summary Replace a Command reply.
+ */
+export const replaceCommandReply = async (id: string,
+    commandReplyInput: CommandReplyInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceCommandReplyResponse> => {
+
+  return kyFetch<replaceCommandReplyResponse>(getReplaceCommandReplyUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', commandReplyInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteCommandReplyResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteCommandReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteCommandReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteCommandReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteCommandReplyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteCommandReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteCommandReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteCommandReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteCommandReplyResponseSuccess = (deleteCommandReplyResponse204) & {
+  headers: Headers;
+};
+export type deleteCommandReplyResponseError = (deleteCommandReplyResponse400 | deleteCommandReplyResponse401 | deleteCommandReplyResponse403 | deleteCommandReplyResponse404 | deleteCommandReplyResponse429 | deleteCommandReplyResponse500 | deleteCommandReplyResponse503) & {
+  headers: Headers;
+};
+
+export type deleteCommandReplyResponse = (deleteCommandReplyResponseSuccess | deleteCommandReplyResponseError)
+
+export const getDeleteCommandReplyUrl = (id: string,) => {
+
+
+
+
+  return `/discord/command-replies/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Command reply for good.
+ */
+export const deleteCommandReply = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteCommandReplyResponse> => {
+
+  return kyFetch<deleteCommandReplyResponse>(getDeleteCommandReplyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type listGuildsResponse200 = {
   data: Guild[]
   status: 200
@@ -2000,6 +2629,155 @@ export const listGuildChannels = async (id: string, options?: Parameters<typeof 
 
 
 
+export type resetNextSongResponse200 = {
+  data: Guild
+  status: 200
+}
+
+export type resetNextSongResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type resetNextSongResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type resetNextSongResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type resetNextSongResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type resetNextSongResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type resetNextSongResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type resetNextSongResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type resetNextSongResponseSuccess = (resetNextSongResponse200) & {
+  headers: Headers;
+};
+export type resetNextSongResponseError = (resetNextSongResponse400 | resetNextSongResponse401 | resetNextSongResponse403 | resetNextSongResponse404 | resetNextSongResponse429 | resetNextSongResponse500 | resetNextSongResponse503) & {
+  headers: Headers;
+};
+
+export type resetNextSongResponse = (resetNextSongResponseSuccess | resetNextSongResponseError)
+
+export const getResetNextSongUrl = (id: string,) => {
+
+
+
+
+  return `/discord/guilds/${id}/next-song`
+}
+
+/**
+ * Admin only. 8 to 12 days from now, between 12:00 and 20:00 in Paris. A Guild
+ * with random Songs off is left without one.
+ * @summary Pick another time for a Guild's next random Song.
+ */
+export const resetNextSong = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<resetNextSongResponse> => {
+
+  return kyFetch<resetNextSongResponse>(getResetNextSongUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type endSilenceResponse204 = {
+  data: void
+  status: 204
+}
+
+export type endSilenceResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type endSilenceResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type endSilenceResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type endSilenceResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type endSilenceResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type endSilenceResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type endSilenceResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type endSilenceResponseSuccess = (endSilenceResponse204) & {
+  headers: Headers;
+};
+export type endSilenceResponseError = (endSilenceResponse400 | endSilenceResponse401 | endSilenceResponse403 | endSilenceResponse404 | endSilenceResponse429 | endSilenceResponse500 | endSilenceResponse503) & {
+  headers: Headers;
+};
+
+export type endSilenceResponse = (endSilenceResponseSuccess | endSilenceResponseError)
+
+export const getEndSilenceUrl = (id: string,) => {
+
+
+
+
+  return `/discord/guilds/${id}/silence`
+}
+
+/**
+ * Admin only. A Guild that is not silent is left as it is.
+ * @summary End a Guild's `/shh`.
+ */
+export const endSilence = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<endSilenceResponse> => {
+
+  return kyFetch<endSilenceResponse>(getEndSilenceUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type cancelDiscordLinkResponse204 = {
   data: void
   status: 204
@@ -2262,6 +3040,940 @@ export const previewDiscordLink = async (linkRequestToken: LinkRequestToken, opt
   {
     ...options,
     ...jsonRequestOptions('POST', linkRequestToken, options?.headers)
+  }
+);}
+
+
+
+export type listRandomRepliesResponse200 = {
+  data: RandomReply[]
+  status: 200
+}
+
+export type listRandomRepliesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listRandomRepliesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listRandomRepliesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listRandomRepliesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listRandomRepliesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listRandomRepliesResponseSuccess = (listRandomRepliesResponse200) & {
+  headers: Headers;
+};
+export type listRandomRepliesResponseError = (listRandomRepliesResponse401 | listRandomRepliesResponse403 | listRandomRepliesResponse429 | listRandomRepliesResponse500 | listRandomRepliesResponse503) & {
+  headers: Headers;
+};
+
+export type listRandomRepliesResponse = (listRandomRepliesResponseSuccess | listRandomRepliesResponseError)
+
+export const getListRandomRepliesUrl = () => {
+
+
+
+
+  return `/discord/random-replies`
+}
+
+/**
+ * Admin only. By text.
+ * @summary List every Random reply.
+ */
+export const listRandomReplies = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listRandomRepliesResponse> => {
+
+  return kyFetch<listRandomRepliesResponse>(getListRandomRepliesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createRandomReplyResponse201 = {
+  data: RandomReply
+  status: 201
+}
+
+export type createRandomReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createRandomReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createRandomReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createRandomReplyResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createRandomReplyResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createRandomReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createRandomReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createRandomReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createRandomReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createRandomReplyResponseSuccess = (createRandomReplyResponse201) & {
+  headers: Headers;
+};
+export type createRandomReplyResponseError = (createRandomReplyResponse400 | createRandomReplyResponse401 | createRandomReplyResponse403 | createRandomReplyResponse413 | createRandomReplyResponse415 | createRandomReplyResponse422 | createRandomReplyResponse429 | createRandomReplyResponse500 | createRandomReplyResponse503) & {
+  headers: Headers;
+};
+
+export type createRandomReplyResponse = (createRandomReplyResponseSuccess | createRandomReplyResponseError)
+
+export const getCreateRandomReplyUrl = () => {
+
+
+
+
+  return `/discord/random-replies`
+}
+
+/**
+ * Admin only. The bot has it at once.
+ * @summary Create a Random reply.
+ */
+export const createRandomReply = async (randomReplyInput: RandomReplyInput, options?: Parameters<typeof kyFetch>[1]): Promise<createRandomReplyResponse> => {
+
+  return kyFetch<createRandomReplyResponse>(getCreateRandomReplyUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', randomReplyInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceRandomReplyResponse200 = {
+  data: RandomReply
+  status: 200
+}
+
+export type replaceRandomReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceRandomReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceRandomReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceRandomReplyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceRandomReplyResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceRandomReplyResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceRandomReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceRandomReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceRandomReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceRandomReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceRandomReplyResponseSuccess = (replaceRandomReplyResponse200) & {
+  headers: Headers;
+};
+export type replaceRandomReplyResponseError = (replaceRandomReplyResponse400 | replaceRandomReplyResponse401 | replaceRandomReplyResponse403 | replaceRandomReplyResponse404 | replaceRandomReplyResponse413 | replaceRandomReplyResponse415 | replaceRandomReplyResponse422 | replaceRandomReplyResponse429 | replaceRandomReplyResponse500 | replaceRandomReplyResponse503) & {
+  headers: Headers;
+};
+
+export type replaceRandomReplyResponse = (replaceRandomReplyResponseSuccess | replaceRandomReplyResponseError)
+
+export const getReplaceRandomReplyUrl = (id: string,) => {
+
+
+
+
+  return `/discord/random-replies/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. The bot has it at once.
+ * @summary Replace a Random reply.
+ */
+export const replaceRandomReply = async (id: string,
+    randomReplyInput: RandomReplyInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceRandomReplyResponse> => {
+
+  return kyFetch<replaceRandomReplyResponse>(getReplaceRandomReplyUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', randomReplyInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteRandomReplyResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteRandomReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteRandomReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteRandomReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteRandomReplyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteRandomReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteRandomReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteRandomReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteRandomReplyResponseSuccess = (deleteRandomReplyResponse204) & {
+  headers: Headers;
+};
+export type deleteRandomReplyResponseError = (deleteRandomReplyResponse400 | deleteRandomReplyResponse401 | deleteRandomReplyResponse403 | deleteRandomReplyResponse404 | deleteRandomReplyResponse429 | deleteRandomReplyResponse500 | deleteRandomReplyResponse503) & {
+  headers: Headers;
+};
+
+export type deleteRandomReplyResponse = (deleteRandomReplyResponseSuccess | deleteRandomReplyResponseError)
+
+export const getDeleteRandomReplyUrl = (id: string,) => {
+
+
+
+
+  return `/discord/random-replies/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Random reply for good.
+ */
+export const deleteRandomReply = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteRandomReplyResponse> => {
+
+  return kyFetch<deleteRandomReplyResponse>(getDeleteRandomReplyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listSongsResponse200 = {
+  data: Song[]
+  status: 200
+}
+
+export type listSongsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listSongsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listSongsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listSongsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listSongsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listSongsResponseSuccess = (listSongsResponse200) & {
+  headers: Headers;
+};
+export type listSongsResponseError = (listSongsResponse401 | listSongsResponse403 | listSongsResponse429 | listSongsResponse500 | listSongsResponse503) & {
+  headers: Headers;
+};
+
+export type listSongsResponse = (listSongsResponseSuccess | listSongsResponseError)
+
+export const getListSongsUrl = () => {
+
+
+
+
+  return `/discord/songs`
+}
+
+/**
+ * Admin only. By name.
+ * @summary List every Song.
+ */
+export const listSongs = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listSongsResponse> => {
+
+  return kyFetch<listSongsResponse>(getListSongsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createSongResponse201 = {
+  data: Song
+  status: 201
+}
+
+export type createSongResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createSongResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createSongResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createSongResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createSongResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createSongResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createSongResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createSongResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createSongResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createSongResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createSongResponseSuccess = (createSongResponse201) & {
+  headers: Headers;
+};
+export type createSongResponseError = (createSongResponse400 | createSongResponse401 | createSongResponse403 | createSongResponse409 | createSongResponse413 | createSongResponse415 | createSongResponse422 | createSongResponse429 | createSongResponse500 | createSongResponse503) & {
+  headers: Headers;
+};
+
+export type createSongResponse = (createSongResponseSuccess | createSongResponseError)
+
+export const getCreateSongUrl = () => {
+
+
+
+
+  return `/discord/songs`
+}
+
+/**
+ * Admin only. The bot has it at once.
+ * @summary Create a Song.
+ */
+export const createSong = async (songInput: SongInput, options?: Parameters<typeof kyFetch>[1]): Promise<createSongResponse> => {
+
+  return kyFetch<createSongResponse>(getCreateSongUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', songInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceSongResponse200 = {
+  data: Song
+  status: 200
+}
+
+export type replaceSongResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceSongResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceSongResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceSongResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceSongResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type replaceSongResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceSongResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceSongResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceSongResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceSongResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceSongResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceSongResponseSuccess = (replaceSongResponse200) & {
+  headers: Headers;
+};
+export type replaceSongResponseError = (replaceSongResponse400 | replaceSongResponse401 | replaceSongResponse403 | replaceSongResponse404 | replaceSongResponse409 | replaceSongResponse413 | replaceSongResponse415 | replaceSongResponse422 | replaceSongResponse429 | replaceSongResponse500 | replaceSongResponse503) & {
+  headers: Headers;
+};
+
+export type replaceSongResponse = (replaceSongResponseSuccess | replaceSongResponseError)
+
+export const getReplaceSongUrl = (id: string,) => {
+
+
+
+
+  return `/discord/songs/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. The bot has it at once.
+ * @summary Replace a Song.
+ */
+export const replaceSong = async (id: string,
+    songInput: SongInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceSongResponse> => {
+
+  return kyFetch<replaceSongResponse>(getReplaceSongUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', songInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteSongResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteSongResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteSongResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteSongResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteSongResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteSongResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteSongResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteSongResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteSongResponseSuccess = (deleteSongResponse204) & {
+  headers: Headers;
+};
+export type deleteSongResponseError = (deleteSongResponse400 | deleteSongResponse401 | deleteSongResponse403 | deleteSongResponse404 | deleteSongResponse429 | deleteSongResponse500 | deleteSongResponse503) & {
+  headers: Headers;
+};
+
+export type deleteSongResponse = (deleteSongResponseSuccess | deleteSongResponseError)
+
+export const getDeleteSongUrl = (id: string,) => {
+
+
+
+
+  return `/discord/songs/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Song for good.
+ */
+export const deleteSong = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteSongResponse> => {
+
+  return kyFetch<deleteSongResponse>(getDeleteSongUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listTriggersResponse200 = {
+  data: Trigger[]
+  status: 200
+}
+
+export type listTriggersResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listTriggersResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listTriggersResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listTriggersResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listTriggersResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listTriggersResponseSuccess = (listTriggersResponse200) & {
+  headers: Headers;
+};
+export type listTriggersResponseError = (listTriggersResponse401 | listTriggersResponse403 | listTriggersResponse429 | listTriggersResponse500 | listTriggersResponse503) & {
+  headers: Headers;
+};
+
+export type listTriggersResponse = (listTriggersResponseSuccess | listTriggersResponseError)
+
+export const getListTriggersUrl = () => {
+
+
+
+
+  return `/discord/triggers`
+}
+
+/**
+ * Admin only. By first keyword.
+ * @summary List every Trigger.
+ */
+export const listTriggers = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listTriggersResponse> => {
+
+  return kyFetch<listTriggersResponse>(getListTriggersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createTriggerResponse201 = {
+  data: Trigger
+  status: 201
+}
+
+export type createTriggerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createTriggerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createTriggerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createTriggerResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createTriggerResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createTriggerResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createTriggerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createTriggerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createTriggerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createTriggerResponseSuccess = (createTriggerResponse201) & {
+  headers: Headers;
+};
+export type createTriggerResponseError = (createTriggerResponse400 | createTriggerResponse401 | createTriggerResponse403 | createTriggerResponse413 | createTriggerResponse415 | createTriggerResponse422 | createTriggerResponse429 | createTriggerResponse500 | createTriggerResponse503) & {
+  headers: Headers;
+};
+
+export type createTriggerResponse = (createTriggerResponseSuccess | createTriggerResponseError)
+
+export const getCreateTriggerUrl = () => {
+
+
+
+
+  return `/discord/triggers`
+}
+
+/**
+ * Admin only. The bot has it at once.
+ * @summary Create a Trigger.
+ */
+export const createTrigger = async (triggerInput: TriggerInput, options?: Parameters<typeof kyFetch>[1]): Promise<createTriggerResponse> => {
+
+  return kyFetch<createTriggerResponse>(getCreateTriggerUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', triggerInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceTriggerResponse200 = {
+  data: Trigger
+  status: 200
+}
+
+export type replaceTriggerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceTriggerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceTriggerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceTriggerResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceTriggerResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceTriggerResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceTriggerResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceTriggerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceTriggerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceTriggerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceTriggerResponseSuccess = (replaceTriggerResponse200) & {
+  headers: Headers;
+};
+export type replaceTriggerResponseError = (replaceTriggerResponse400 | replaceTriggerResponse401 | replaceTriggerResponse403 | replaceTriggerResponse404 | replaceTriggerResponse413 | replaceTriggerResponse415 | replaceTriggerResponse422 | replaceTriggerResponse429 | replaceTriggerResponse500 | replaceTriggerResponse503) & {
+  headers: Headers;
+};
+
+export type replaceTriggerResponse = (replaceTriggerResponseSuccess | replaceTriggerResponseError)
+
+export const getReplaceTriggerUrl = (id: string,) => {
+
+
+
+
+  return `/discord/triggers/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. The bot has it at once.
+ * @summary Replace a Trigger.
+ */
+export const replaceTrigger = async (id: string,
+    triggerInput: TriggerInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceTriggerResponse> => {
+
+  return kyFetch<replaceTriggerResponse>(getReplaceTriggerUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', triggerInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteTriggerResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteTriggerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteTriggerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteTriggerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteTriggerResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteTriggerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteTriggerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteTriggerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteTriggerResponseSuccess = (deleteTriggerResponse204) & {
+  headers: Headers;
+};
+export type deleteTriggerResponseError = (deleteTriggerResponse400 | deleteTriggerResponse401 | deleteTriggerResponse403 | deleteTriggerResponse404 | deleteTriggerResponse429 | deleteTriggerResponse500 | deleteTriggerResponse503) & {
+  headers: Headers;
+};
+
+export type deleteTriggerResponse = (deleteTriggerResponseSuccess | deleteTriggerResponseError)
+
+export const getDeleteTriggerUrl = (id: string,) => {
+
+
+
+
+  return `/discord/triggers/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Trigger for good.
+ */
+export const deleteTrigger = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteTriggerResponse> => {
+
+  return kyFetch<deleteTriggerResponse>(getDeleteTriggerUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

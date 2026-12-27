@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE random_replies SET reply = $2, all_guilds = $3, updated_at = $4\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ccc3a692dee2d6d594c04166d801525fa0c58337373ee25595e5dda0b95a5814"
+}

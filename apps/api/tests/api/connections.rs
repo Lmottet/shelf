@@ -204,4 +204,56 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
         200,
     )
     .await;
+
+    let song = json!({ "name": "Waltz", "body": "La", "all_guilds": true, "guild_ids": [] });
+    let songs = "/discord/songs".to_string();
+    let song_id = id(&call("POST", songs.clone(), &u.admin, song.clone(), 201).await);
+    let songs = format!("{songs}/{song_id}");
+    call("PUT", songs.clone(), &u.admin, song, 200).await;
+    call("DELETE", songs, &u.admin, Value::Null, 204).await;
+
+    let trigger =
+        json!({ "keywords": ["waltz"], "reply": "La", "all_guilds": true, "guild_ids": [] });
+    let triggers = "/discord/triggers".to_string();
+    let trigger_id = id(&call("POST", triggers.clone(), &u.admin, trigger.clone(), 201).await);
+    let triggers = format!("{triggers}/{trigger_id}");
+    call("PUT", triggers.clone(), &u.admin, trigger, 200).await;
+    call("DELETE", triggers, &u.admin, Value::Null, 204).await;
+
+    let random = json!({ "reply": "La", "all_guilds": true, "guild_ids": [] });
+    let randoms = "/discord/random-replies".to_string();
+    let random_id = id(&call("POST", randoms.clone(), &u.admin, random.clone(), 201).await);
+    let randoms = format!("{randoms}/{random_id}");
+    call("PUT", randoms.clone(), &u.admin, random, 200).await;
+    call("DELETE", randoms, &u.admin, Value::Null, 204).await;
+
+    let reply = json!({ "command": "cry", "reply": "La", "all_guilds": true, "guild_ids": [] });
+    let replies = "/discord/command-replies".to_string();
+    let reply_id = id(&call("POST", replies.clone(), &u.admin, reply.clone(), 201).await);
+    call("GET", replies.clone(), &u.admin, Value::Null, 200).await;
+    let replies = format!("{replies}/{reply_id}");
+    call("PUT", replies.clone(), &u.admin, reply, 200).await;
+    call("DELETE", replies, &u.admin, Value::Null, 204).await;
+
+    let guild = "01936f7e-0000-7000-8000-000000000001";
+    sqlx::query(
+        "INSERT INTO guilds (id, discord_id, name, created_at, updated_at)
+         VALUES ($1::uuid, 1, 'A club', now(), now())",
+    )
+    .bind(guild)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let birthday =
+        json!({ "name": "Plum", "month": 3, "day": 10, "body": "Cake", "guild_ids": [guild] });
+    let kind = "/discord/birthdays".to_string();
+    let entry = id(&call("POST", kind.clone(), &u.admin, birthday.clone(), 201).await);
+    let one = format!("{kind}/{entry}");
+    call("PUT", one.clone(), &u.admin, birthday, 200).await;
+    call("DELETE", one, &u.admin, Value::Null, 204).await;
+
+    let next_song = format!("/discord/guilds/{guild}/next-song");
+    call("POST", next_song, &u.admin, Value::Null, 200).await;
+    let silence = format!("/discord/guilds/{guild}/silence");
+    call("DELETE", silence, &u.admin, Value::Null, 204).await;
 }

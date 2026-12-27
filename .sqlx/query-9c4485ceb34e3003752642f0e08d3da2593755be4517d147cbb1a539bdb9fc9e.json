@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM guilds\n                 WHERE id = ANY($1) OR id IN (SELECT guild_id FROM random_reply_guilds WHERE random_reply_id = $2)\n                 ORDER BY id\n                 FOR KEY SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9c4485ceb34e3003752642f0e08d3da2593755be4517d147cbb1a539bdb9fc9e"
+}

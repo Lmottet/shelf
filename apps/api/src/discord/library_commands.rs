@@ -101,7 +101,7 @@ fn owns(used: Invocation) -> BoxFuture<'static, String> {
         let french = reply::french(used.locale.as_deref());
         owners(&used, french).await.unwrap_or_else(|error| {
             tracing::warn!(%error, "owners not read for Discord");
-            commands::failed(used.locale.as_deref())
+            commands::failure_reply(used.locale.as_deref()).to_owned()
         })
     })
 }
@@ -220,7 +220,7 @@ async fn answer(used: Invocation, shelved: Shelved) -> String {
         Err(ApiError::NotFound) => "I can’t find that member. Pick one from the list.".to_owned(),
         Err(error) => {
             tracing::warn!(%error, "Library not read for Discord");
-            commands::failed(used.locale.as_deref())
+            commands::failure_reply(used.locale.as_deref()).to_owned()
         }
     }
 }

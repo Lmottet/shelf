@@ -21,14 +21,14 @@ use super::{
 };
 use crate::support::{Users, users_with_env};
 
-const GLOBAL: &str = "/discord/api/v10/applications/300000000000000004/commands";
+pub(super) const GLOBAL: &str = "/discord/api/v10/applications/300000000000000004/commands";
 
-fn guild_menu(guild: &str) -> String {
+pub(super) fn guild_menu(guild: &str) -> String {
     format!("/discord/api/v10/applications/{BOT}/guilds/{guild}/commands")
 }
 
 /// Discord accepting every registration.
-async fn discord_takes_registrations(u: &Users) {
+pub(super) async fn discord_takes_registrations(u: &Users) {
     Mock::given(method("PUT"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
         .mount(&u.app.mock)
@@ -36,7 +36,7 @@ async fn discord_takes_registrations(u: &Users) {
 }
 
 /// The list each registration on `route` sent, oldest first.
-async fn registered(u: &Users, route: &str) -> Vec<Value> {
+pub(super) async fn registered(u: &Users, route: &str) -> Vec<Value> {
     let requests = u.app.mock.received_requests().await.unwrap();
     requests
         .iter()
@@ -46,13 +46,22 @@ async fn registered(u: &Users, route: &str) -> Vec<Value> {
 }
 
 /// The bot's first connection, in one Guild.
-async fn connect(u: &Users) {
+pub(super) async fn connect(u: &Users) {
     hear(u, ready(&[BOOK_GUILD])).await;
     hear(u, guild_create(BOOK_GUILD, "Book Club")).await;
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn the_bots_own_lists_replace_the_global_list_and_each_guilds(pool: PgPool) {
+async fn an_empty_list_replaces_the_global_list_and_each_guilds(pool: PgPool) {
+    let u = with_commands(pool, Vec::new(), &[TOKEN]).await;
+    connect(&u).await;
+
+    assert_eq!(registered(&u, GLOBAL).await, [json!([])]);
+    assert_eq!(registered(&u, &guild_menu(BOOK_GUILD)).await, [json!([])]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_link_and_library_commands_are_the_global_list(pool: PgPool) {
     let u = users_with_env(pool, &[TOKEN]).await;
     discord_takes_registrations(&u).await;
     connect(&u).await;
@@ -68,7 +77,6 @@ async fn the_bots_own_lists_replace_the_global_list_and_each_guilds(pool: PgPool
         book["description_localizations"]["fr"],
         "Titre, auteur ou ISBN"
     );
-    assert_eq!(registered(&u, &guild_menu(BOOK_GUILD)).await, [json!([])]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -524,4 +532,14 @@ async fn nothing_is_suggested_to_someone_who_may_not_run_the_command(pool: PgPoo
     hear(&u, types("ping")).await;
 
     assert_eq!(said(&u).await[0].2["data"]["choices"], json!([]));
+}
+
+/// What the bot posts in reply to a command, notifying nobody.
+pub(super) async fn answer_to(u: &Users, event: String) -> String {
+    u.app.mock.reset().await;
+    discord_hears_back(u, accepted()).await;
+    hear(u, event).await;
+    let said = said(u).await;
+    assert_eq!(said[1].2["allowed_mentions"], json!({ "parse": [] }));
+    said[1].2["content"].as_str().unwrap().to_owned()
 }

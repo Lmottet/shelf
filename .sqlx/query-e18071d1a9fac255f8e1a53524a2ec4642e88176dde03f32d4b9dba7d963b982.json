@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM random_reply_guilds WHERE random_reply_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e18071d1a9fac255f8e1a53524a2ec4642e88176dde03f32d4b9dba7d963b982"
+}

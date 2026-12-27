@@ -132,7 +132,7 @@ For both applications:
 
 1. **Installation**: set **Install Link** to **None** (Discord refuses to turn Public Bot off otherwise).
 2. **Bot** > turn **Public Bot** off, so only you can add it to a Guild.
-3. **Bot** > **Privileged Gateway Intents** > turn **Message Content Intent** on. Nothing else privileged.
+3. **Bot** > **Privileged Gateway Intents** > turn **Message Content Intent** on, **before** deploying: the bot asks for it, to read what Reactions answer, and without it Discord refuses the whole connection, slash commands included. Nothing else privileged.
 4. Invite it to a Guild by opening `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot+applications.commands&permissions=274877992000`. The permissions are View Channel, Send Messages, Send Messages in Threads, Read Message History, Add Reactions and Embed Links.
 5. **Bot** > **Reset Token** shows the token once.
 

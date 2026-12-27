@@ -69,7 +69,7 @@ fn link(used: Invocation) -> BoxFuture<'static, String> {
             ),
             Err(error) => {
                 tracing::warn!(%error, "Discord Link request not created");
-                commands::failed(used.locale.as_deref())
+                commands::failure_reply(used.locale.as_deref()).to_owned()
             }
         }
     })
@@ -136,7 +136,7 @@ fn unlink(invocation: Invocation) -> BoxFuture<'static, String> {
             Ok(_) => "Your Discord account is no longer linked to Shelf.".to_owned(),
             Err(error) => {
                 tracing::warn!(%error, "Discord link not removed");
-                commands::failed(invocation.locale.as_deref())
+                commands::failure_reply(invocation.locale.as_deref()).to_owned()
             }
         }
     })

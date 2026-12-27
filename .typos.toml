@@ -46,6 +46,7 @@ extend-glob = [
 # "d’abord".
 abord = "abord"
 adresse = "adresse"
+celles = "celles"
 commandes = "commandes"
 confirme = "confirme"
 connecte = "connecte"

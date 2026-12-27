@@ -29,7 +29,7 @@ use twilight_model::{
     },
 };
 
-use super::{guild_settings, library_commands, links, reply};
+use super::{GuildSettings, content, guild_settings, library_commands, links, reply, silence};
 use crate::{auth::Role, ids::UserId, state::AppState};
 
 /// Discord's refusal of a second acknowledgement.
@@ -60,6 +60,8 @@ pub enum Menu {
     Global,
     /// The list of each Guild that has fun slash commands on.
     FunCommands,
+    /// The list of each Guild that has any fun switch on.
+    AnyFun,
 }
 
 /// What a command does in French and in English, as Discord's menu says it.
@@ -166,15 +168,21 @@ impl SlashCommand {
     }
 }
 
-/// Every slash command of the bot.
+/// Every slash command of the bot, each module giving its own.
 pub(crate) fn all() -> Vec<SlashCommand> {
-    vec![
-        links::command(),
-        links::unlink_command(),
-        library_commands::owns_command(),
-        library_commands::reading_command(),
-        library_commands::wishlist_command(),
+    [
+        content::song_commands::all(),
+        content::reply_commands::all(),
+        silence::all(),
+        vec![
+            links::command(),
+            links::unlink_command(),
+            library_commands::owns_command(),
+            library_commands::reading_command(),
+            library_commands::wishlist_command(),
+        ],
     ]
+    .concat()
 }
 
 fn definitions(state: &AppState, menu: Menu) -> Vec<Command> {
@@ -222,11 +230,11 @@ pub(super) async fn register_guild(state: AppState, guild: Id<GuildMarker>) {
             return;
         }
     };
-    let commands = if settings.commands_enabled {
-        definitions(&state, Menu::FunCommands)
-    } else {
-        Vec::new()
-    };
+    let commands: Vec<Command> = [Menu::FunCommands, Menu::AnyFun]
+        .into_iter()
+        .filter(|&menu| allows(&settings, menu))
+        .flat_map(|menu| definitions(&state, menu))
+        .collect();
     let client = http.interaction(application);
     let sent = client.set_guild_commands(guild, &commands).await;
     state.discord.record_registration(Some(guild), sent.is_ok());
@@ -246,18 +254,28 @@ pub(super) async fn register_again(state: AppState) {
     }
 }
 
+/// Whether a Guild's switches put this menu's commands in its list.
+fn allows(settings: &GuildSettings, menu: Menu) -> bool {
+    match menu {
+        Menu::Global => false,
+        Menu::FunCommands => settings.commands_enabled,
+        Menu::AnyFun => settings.any_fun_enabled(),
+    }
+}
+
 /// Why a fun command may not run in this Guild; `None` when it may. It does
 /// not when the switch cannot be read.
 async fn fun_command_refusal(
     state: &AppState,
     guild: Option<Id<GuildMarker>>,
+    menu: Menu,
     deadline: Instant,
 ) -> Option<Refusal> {
     let Some(guild) = guild else {
         return Some(Refusal::SwitchedOff);
     };
     match tokio::time::timeout_at(deadline, guild_settings(state, guild)).await {
-        Ok(Ok(Some(settings))) if settings.commands_enabled => None,
+        Ok(Ok(Some(settings))) if allows(&settings, menu) => None,
         Ok(Ok(_)) => Some(Refusal::SwitchedOff),
         Ok(Err(_)) | Err(_) => Some(Refusal::Unreadable),
     }
@@ -273,8 +291,8 @@ async fn admit(
     deadline: Instant,
 ) -> Result<Option<UserId>, Refusal> {
     // Discord may still list a command that was switched off.
-    if command.menu == Menu::FunCommands
-        && let Some(refusal) = fun_command_refusal(state, guild, deadline).await
+    if let menu @ (Menu::FunCommands | Menu::AnyFun) = command.menu
+        && let Some(refusal) = fun_command_refusal(state, guild, menu, deadline).await
     {
         return Err(refusal);
     }
@@ -513,7 +531,7 @@ async fn run(run: Run, invocation: Invocation) -> (String, Option<Box<dyn Any + 
     let locale = invocation.locale.clone();
     // Nothing the command shares is read again after a panic.
     let running = panic::AssertUnwindSafe(async move { run(invocation).await }).catch_unwind();
-    let failed = || failed(locale.as_deref());
+    let failed = || failure_reply(locale.as_deref()).to_owned();
     match tokio::time::timeout(RUN_TIMEOUT, running).await {
         Ok(Ok(reply)) => (reply, None),
         Ok(Err(panic)) => (failed(), Some(panic)),
@@ -524,9 +542,13 @@ async fn run(run: Run, invocation: Invocation) -> (String, Option<Box<dyn Any + 
     }
 }
 
-/// The reply of a command that could not do its work.
-pub(super) fn failed(locale: Option<&str>) -> String {
-    Refusal::Failed.text(locale).into_owned()
+/// What the caller of a command that failed is told.
+pub(super) fn failure_reply(locale: Option<&str>) -> &'static str {
+    if reply::french(locale) {
+        "La commande n’a pas marché. Réessaie."
+    } else {
+        "The command failed. Try again."
+    }
 }
 
 /// Why a command gets no reply of its own.
@@ -568,8 +590,7 @@ impl Refusal {
                     format!("Slow down. Try again in {seconds} second{s}.")
                 });
             }
-            Self::Failed if french => "La commande n’a pas marché. Réessaie.",
-            Self::Failed => "The command failed. Try again.",
+            Self::Failed => failure_reply(locale),
         };
         Cow::Borrowed(said)
     }

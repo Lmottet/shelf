@@ -231,6 +231,48 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(discord::guilds::list))
         .routes(routes!(discord::guilds::update, discord::guilds::delete))
         .routes(routes!(discord::channels::list))
+        .routes(routes!(discord::silence::end))
+        .routes(routes!(discord::guilds::reset_next_song))
+        .routes(routes!(
+            discord::content::songs::list,
+            discord::content::songs::create
+        ))
+        .routes(routes!(
+            discord::content::songs::replace,
+            discord::content::songs::delete
+        ))
+        .routes(routes!(
+            discord::content::triggers::list,
+            discord::content::triggers::create
+        ))
+        .routes(routes!(
+            discord::content::triggers::replace,
+            discord::content::triggers::delete
+        ))
+        .routes(routes!(
+            discord::content::random_replies::list,
+            discord::content::random_replies::create
+        ))
+        .routes(routes!(
+            discord::content::random_replies::replace,
+            discord::content::random_replies::delete
+        ))
+        .routes(routes!(
+            discord::content::command_replies::list,
+            discord::content::command_replies::create
+        ))
+        .routes(routes!(
+            discord::content::command_replies::replace,
+            discord::content::command_replies::delete
+        ))
+        .routes(routes!(
+            discord::content::birthdays::list,
+            discord::content::birthdays::create
+        ))
+        .routes(routes!(
+            discord::content::birthdays::replace,
+            discord::content::birthdays::delete
+        ))
         .routes(routes!(users::list))
         .routes(routes!(users::remove))
         .routes(routes!(tags::create_tag))
