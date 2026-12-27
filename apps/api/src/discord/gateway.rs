@@ -13,7 +13,7 @@ use twilight_gateway::{
 };
 
 use super::events::Intake;
-use crate::{middleware::panic_message, state::AppState};
+use crate::{middleware::logging_panic, state::AppState};
 
 /// How long Discord is given to answer a close.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -51,18 +51,13 @@ pub fn start(state: AppState) -> Option<Bot> {
     let token = token.expose_secret().to_owned();
     let (stop, stopped) = oneshot::channel();
     let discord = state.discord.clone();
-    let shard = tokio::spawn(run(state, token, stopped));
+    // Its panic is logged where it happens, which is what reports its stack.
+    let shard = tokio::spawn(logging_panic("Discord gateway", run(state, token, stopped)));
     let task = tokio::spawn(async move {
-        if let Err(error) = shard.await {
-            match error.try_into_panic() {
-                Ok(payload) => {
-                    let panic = panic_message(payload.as_ref());
-                    tracing::error!(panic, error_kind = "panic", "the Discord bot failed");
-                }
-                Err(error) => {
-                    tracing::error!(%error, error_kind = "cancelled", "the Discord bot failed");
-                }
-            }
+        if let Err(error) = shard.await
+            && !error.is_panic()
+        {
+            tracing::error!(%error, error_kind = "cancelled", "the Discord bot failed");
         }
         discord.set_connected(false);
     });

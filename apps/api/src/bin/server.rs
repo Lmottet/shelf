@@ -6,13 +6,14 @@ use shelf_api::{
     clock::Clock,
     config::{Config, LogFormat},
     db, discord, memory,
+    report::{self, Reporter, Reports},
     router::build_router,
     shutdown,
     state::AppState,
     timer,
 };
 use tokio::{net::TcpListener, signal, sync::oneshot};
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
@@ -22,8 +23,10 @@ async fn main() -> anyhow::Result<()> {
     let _ = dotenvy::dotenv();
 
     let config = Config::from_env()?;
-    init_tracing(config.log_format);
-    let served = run(config).await;
+    // Dropped last, which sends what is pending.
+    let reporter = report::options(&config).map(Reporter::start);
+    init_tracing(config.log_format, reporter.as_ref());
+    let served = report::logging_panic("server", run(config)).await;
     // What `main` returns is printed, not logged.
     if let Err(error) = &served {
         tracing::error!(error_kind = %error, error = %format!("{error:#}"), "the server failed");
@@ -69,13 +72,17 @@ async fn run(config: Config) -> anyhow::Result<()> {
     shutdown::serve(listener, app, db, signal, bot_stopped, SHUTDOWN_GRACE).await
 }
 
-fn init_tracing(format: LogFormat) {
+fn init_tracing(format: LogFormat, reporter: Option<&Reporter>) {
     let filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,sqlx=warn"));
+    let reports = reporter.map(|reporter| {
+        let client = reporter.client();
+        Reports::to(move || Some(client.clone()))
+    });
     let builder = tracing_subscriber::fmt().with_env_filter(filter);
     match format {
-        LogFormat::Json => builder.json().init(),
-        LogFormat::Pretty => builder.pretty().init(),
+        LogFormat::Json => builder.json().finish().with(reports).init(),
+        LogFormat::Pretty => builder.pretty().finish().with(reports).init(),
     }
 }
 

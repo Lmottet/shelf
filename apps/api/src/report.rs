@@ -1,0 +1,497 @@
+//! Error reports to Sentry (ADR 0015): every `error!` of our own code, a panic
+//! included, becomes one event. There is one only when `SENTRY_DSN` is set.
+//!
+//! [`Reports`] is a `tracing` layer: an event takes its route, `request_id` and
+//! User from the request's span, and its stack from where it was logged. A
+//! panic is logged by whoever catches it, so the panic hook sends nothing: it
+//! keeps the stack for that line, which is reported once, and a panic logged
+//! again as it travels up is not.
+//!
+//! What leaves is an allow-list, `allowed`, applied to every event.
+//! The SDK sends from its own thread: nothing here waits on Sentry, except
+//! [`Reporter`] being dropped at shutdown.
+
+use std::{
+    borrow::Cow,
+    cell::RefCell,
+    fmt,
+    net::{IpAddr, SocketAddr},
+    panic,
+    sync::{Arc, Once},
+    time::Duration,
+};
+
+use sentry::{
+    Client, ClientOptions, Transport, TransportFactory, TransportOptions,
+    integrations::backtrace::current_stacktrace,
+    protocol::{Event, Exception, Frame, Level, Stacktrace, Thread, User},
+    transports::ReqwestHttpTransportOptions,
+};
+use tracing::{
+    Subscriber,
+    field::{Field, Visit},
+    span,
+};
+use tracing_subscriber::{Layer, layer::Context, registry::LookupSpan};
+
+use crate::config::Config;
+
+pub use crate::middleware::logging_panic;
+
+/// How long one event may take to send, so that shutting down is never held
+/// by a Sentry that does not answer.
+const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// The crates whose `error!` is reported: ours. A dependency's may quote
+/// anything.
+const OUR_CRATES: [&str; 2] = ["shelf_api", "server"];
+
+/// How the SDK is set up, or `None` without a DSN: then nothing is started.
+pub fn options(config: &Config) -> Option<ClientOptions> {
+    let mut options = ClientOptions::new()
+        .release(config.git_sha.clone())
+        .environment("production");
+    // Set here, so that the SDK never reads `SENTRY_DSN` by itself.
+    options.dsn = Some(config.sentry_dsn.clone()?);
+    options.transport = Some(Arc::new(Https));
+    options.in_app_include = OUR_CRATES.to_vec();
+    options.max_breadcrumbs = 0;
+    options.before_send = Some(Arc::new(|event| Some(allowed(event))));
+    Some(options)
+}
+
+/// Sends what is reported. Dropping it sends what is still pending, waiting a
+/// few seconds at most.
+pub struct Reporter(Arc<Client>);
+
+impl Reporter {
+    /// The client of `options`, and from now on the stack of every panic.
+    pub fn start(options: ClientOptions) -> Self {
+        install_panic_hook();
+        Self(Arc::new(Client::from(sentry::apply_defaults(options))))
+    }
+
+    pub fn client(&self) -> Arc<Client> {
+        self.0.clone()
+    }
+}
+
+impl Drop for Reporter {
+    fn drop(&mut self) {
+        self.0.close(None);
+    }
+}
+
+impl fmt::Debug for Reporter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Reporter").finish_non_exhaustive()
+    }
+}
+
+/// The SDK's HTTPS transport, with a timeout on each send.
+struct Https;
+
+impl TransportFactory for Https {
+    fn create_transport_with_options(&self, options: TransportOptions) -> Arc<dyn Transport> {
+        let builder = reqwest::Client::builder().timeout(SEND_TIMEOUT);
+        let options = ReqwestHttpTransportOptions::from(options);
+        // Failing to build leaves the SDK's own client, which has no timeout.
+        let options = match builder.build() {
+            Ok(client) => options.with_client(client),
+            Err(_) => options,
+        };
+        Arc::new(options.build())
+    }
+}
+
+/// What leaves: nothing that is not copied here.
+fn allowed(event: Event<'static>) -> Event<'static> {
+    let mut contexts = event.contexts;
+    contexts.retain(|name, _| matches!(name.as_str(), "os" | "rust" | "device"));
+    let mut tags = event.tags;
+    tags.retain(|name, _| matches!(name.as_str(), "route" | "request_id" | "error_kind"));
+    let exception: Vec<Exception> = event
+        .exception
+        .into_iter()
+        .map(|exception| Exception {
+            ty: exception.ty,
+            value: exception.value.map(|value| scrub(&value)),
+            mechanism: exception.mechanism,
+            stacktrace: exception.stacktrace.map(frames_only),
+            ..Exception::default()
+        })
+        .collect();
+    let threads: Vec<Thread> = event
+        .threads
+        .into_iter()
+        .map(|thread| Thread {
+            stacktrace: thread.stacktrace.map(frames_only),
+            ..Thread::default()
+        })
+        .collect();
+    Event {
+        event_id: event.event_id,
+        timestamp: event.timestamp,
+        level: event.level,
+        platform: event.platform,
+        sdk: event.sdk,
+        release: event.release,
+        environment: event.environment,
+        fingerprint: event.fingerprint,
+        exception: exception.into(),
+        threads: threads.into(),
+        tags,
+        contexts,
+        user: event.user.map(|user| User {
+            id: user.id,
+            ..User::default()
+        }),
+        ..Event::default()
+    }
+}
+
+/// Where the code was, without what it held.
+fn frames_only(stacktrace: Stacktrace) -> Stacktrace {
+    let frames = stacktrace
+        .frames
+        .into_iter()
+        .map(|frame| Frame {
+            function: frame.function,
+            module: frame.module,
+            package: frame.package,
+            filename: frame.filename,
+            abs_path: frame.abs_path,
+            lineno: frame.lineno,
+            colno: frame.colno,
+            in_app: frame.in_app,
+            instruction_addr: frame.instruction_addr,
+            ..Frame::default()
+        })
+        .collect();
+    Stacktrace {
+        frames,
+        ..Stacktrace::default()
+    }
+}
+
+/// `text` without what may be somebody's: whatever is quoted, and any address.
+/// Quotes are not paired, since what is inside may hold quotes of its own:
+/// everything from the first one to the last goes.
+fn scrub(text: &str) -> String {
+    const QUOTES: [char; 3] = ['"', '\'', '`'];
+    let unquoted = match text.find(QUOTES) {
+        None => Cow::Borrowed(text),
+        Some(first) => {
+            let last = text.rfind(QUOTES).filter(|last| *last > first);
+            // Every quote is one byte long.
+            let after = last.map_or("", |last| &text[last + 1..]);
+            Cow::Owned(format!("{}?{after}", &text[..first]))
+        }
+    };
+    let words = unquoted.split(' ').map(|word| {
+        // Not the leading colons of `::1`.
+        let bare = word
+            .trim_start_matches(['(', '<'])
+            .trim_end_matches([')', ',', ';', ':', '.', '>']);
+        let address = bare.contains('@')
+            || bare.contains("://")
+            || bare.parse::<IpAddr>().is_ok()
+            || bare.parse::<SocketAddr>().is_ok();
+        if address { "?" } else { word }
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// Where a panic was, kept until it is logged.
+struct Panicked {
+    stacktrace: Option<Stacktrace>,
+    /// Without the line, which moves at every change.
+    file: Option<String>,
+}
+
+thread_local! {
+    /// The last panic of this thread that no line has reported yet. Whoever
+    /// catches a panic logs it at once, on the thread it happened on.
+    static PANIC: RefCell<Option<Panicked>> = const { RefCell::new(None) };
+}
+
+fn install_panic_hook() {
+    static HOOK: Once = Once::new();
+    HOOK.call_once(|| {
+        let next = panic::take_hook();
+        panic::set_hook(Box::new(move |info| {
+            let panicked = Panicked {
+                stacktrace: current_stacktrace().map(before_the_panic),
+                file: info.location().map(|at| at.file().to_owned()),
+            };
+            // Gone while the thread ends.
+            let _ = PANIC.try_with(|slot| slot.replace(Some(panicked)));
+            next(info);
+        }));
+    });
+}
+
+fn function(frame: &Frame) -> &str {
+    frame.function.as_deref().unwrap_or_default()
+}
+
+/// Drop the frames of the hook and of the panic machinery, which would top
+/// every stack. What the machinery's frames are called depends on the platform.
+fn before_the_panic(mut stacktrace: Stacktrace) -> Stacktrace {
+    let frames = &mut stacktrace.frames;
+    let hook = frames
+        .iter()
+        .rposition(|frame| function(frame).contains("shelf_api::report::"));
+    if let Some(hook) = hook {
+        frames.truncate(hook);
+    }
+    while frames.last().is_some_and(|frame| {
+        let name = function(frame);
+        [
+            "std::panicking",
+            "core::panicking",
+            "begin_unwind",
+            "begin_panic",
+        ]
+        .iter()
+        .any(|part| name.contains(part))
+    }) {
+        frames.pop();
+    }
+    stacktrace
+}
+
+/// Drop the frames of `tracing` and of this module.
+fn before_the_log(mut stacktrace: Stacktrace) -> Stacktrace {
+    const LOGGING: [&str; 4] = [
+        "tracing_core",
+        "tracing_subscriber",
+        "shelf_api::report",
+        "backtrace",
+    ];
+    while stacktrace.frames.last().is_some_and(|frame| {
+        let name = function(frame);
+        LOGGING.iter().any(|part| name.contains(part)) || name.starts_with("tracing::")
+    }) {
+        stacktrace.frames.pop();
+    }
+    stacktrace
+}
+
+/// The fields read from the request's span and from an `error!`. Every other
+/// one is left in the log.
+#[derive(Default)]
+struct Fields {
+    message: Option<String>,
+    error: Option<String>,
+    error_kind: Option<String>,
+    panic: Option<String>,
+    request_id: Option<String>,
+    route: Option<String>,
+    user_id: Option<String>,
+}
+
+impl Fields {
+    fn set(&mut self, field: &Field, value: impl FnOnce() -> String) {
+        let slot = match field.name() {
+            "message" => &mut self.message,
+            "error" => &mut self.error,
+            "error_kind" => &mut self.error_kind,
+            "panic" => &mut self.panic,
+            "request_id" => &mut self.request_id,
+            "route" => &mut self.route,
+            "user_id" => &mut self.user_id,
+            _ => return,
+        };
+        *slot = Some(value());
+    }
+}
+
+impl Visit for Fields {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.set(field, || value.to_owned());
+    }
+
+    /// Numbers and `%` values come here too.
+    fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
+        self.set(field, || format!("{value:?}"));
+    }
+}
+
+/// The layer that reports, to the client `client` answers.
+pub struct Reports<C> {
+    client: C,
+}
+
+impl<C: Fn() -> Option<Arc<Client>>> Reports<C> {
+    pub fn to(client: C) -> Self {
+        Self { client }
+    }
+}
+
+impl<C> fmt::Debug for Reports<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Reports").finish_non_exhaustive()
+    }
+}
+
+impl<S, C> Layer<S> for Reports<C>
+where
+    S: Subscriber + for<'a> LookupSpan<'a>,
+    C: Fn() -> Option<Arc<Client>> + 'static,
+{
+    fn on_new_span(&self, attrs: &span::Attributes<'_>, id: &span::Id, ctx: Context<'_, S>) {
+        if attrs.metadata().name() != "request" {
+            return;
+        }
+        let mut fields = Fields::default();
+        attrs.record(&mut fields);
+        if let Some(span) = ctx.span(id) {
+            span.extensions_mut().insert(fields);
+        }
+    }
+
+    fn on_record(&self, id: &span::Id, values: &span::Record<'_>, ctx: Context<'_, S>) {
+        if let Some(span) = ctx.span(id)
+            && let Some(fields) = span.extensions_mut().get_mut::<Fields>()
+        {
+            values.record(fields);
+        }
+    }
+
+    fn on_event(&self, event: &tracing::Event<'_>, ctx: Context<'_, S>) {
+        let metadata = event.metadata();
+        let ours = metadata.target().split("::").next();
+        if *metadata.level() != tracing::Level::ERROR
+            || !ours.is_some_and(|name| OUR_CRATES.contains(&name))
+        {
+            return;
+        }
+        let Some(client) = (self.client)() else {
+            return;
+        };
+        let mut said = Fields::default();
+        event.record(&mut said);
+        // A panic with nothing kept of it was already reported.
+        let panicked = if said.panic.is_some() {
+            let Some(panicked) = PANIC.with(RefCell::take) else {
+                return;
+            };
+            Some(panicked)
+        } else {
+            None
+        };
+
+        let mut request = Fields::default();
+        for span in ctx.event_scope(event).into_iter().flatten() {
+            if let Some(fields) = span.extensions().get::<Fields>() {
+                request.request_id.clone_from(&fields.request_id);
+                request.route.clone_from(&fields.route);
+                request.user_id.clone_from(&fields.user_id);
+            }
+        }
+
+        client.capture_event(report_of(said, request, panicked), None);
+    }
+}
+
+/// The report of one `error!`: what it said, the request it was in and, for a
+/// panic, what was kept of it.
+fn report_of(said: Fields, request: Fields, panicked: Option<Panicked>) -> Event<'static> {
+    let message = said.message.unwrap_or_default();
+    let kind = said.error_kind.map(|kind| scrub(&kind));
+    let file = panicked.as_ref().and_then(|panicked| panicked.file.clone());
+    // Only what stays the same from one occurrence to the next.
+    let fingerprint: Vec<Cow<'static, str>> = [
+        Some(message.clone()),
+        Some(request.route.clone().unwrap_or_default()),
+        Some(kind.clone().unwrap_or_default()),
+        file,
+    ]
+    .into_iter()
+    .flatten()
+    .map(Cow::Owned)
+    .collect();
+    let level = if panicked.is_some() {
+        Level::Fatal
+    } else {
+        Level::Error
+    };
+    let stacktrace = match panicked {
+        Some(panicked) => panicked.stacktrace,
+        None => current_stacktrace().map(before_the_log),
+    };
+    let tags = [
+        ("request_id", request.request_id),
+        ("route", request.route),
+        ("error_kind", kind),
+    ];
+    Event {
+        level,
+        fingerprint: fingerprint.into(),
+        exception: vec![Exception {
+            ty: message,
+            value: said.panic.or(said.error),
+            stacktrace,
+            ..Exception::default()
+        }]
+        .into(),
+        tags: tags
+            .into_iter()
+            .filter_map(|(name, value)| Some((name.to_owned(), value?)))
+            .collect(),
+        user: request.user_id.map(|id| User {
+            id: Some(id),
+            ..User::default()
+        }),
+        ..Event::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scrub;
+
+    #[test]
+    fn what_is_quoted_goes_whatever_it_holds() {
+        for (text, kept) in [
+            (
+                r#"invalid input syntax for type uuid: "l'ami "Bo"""#,
+                "invalid input syntax for type uuid: ?",
+            ),
+            (
+                "byte index 3 is out of bounds of `Ursule's shelf`",
+                "byte index 3 is out of bounds of ?",
+            ),
+            (
+                r#"unknown variant "x", expected one"#,
+                "unknown variant ?, expected one",
+            ),
+            (r#"cut short: "Ursule"#, "cut short: ?"),
+            (
+                "no quote at all (os error 111)",
+                "no quote at all (os error 111)",
+            ),
+        ] {
+            assert_eq!(scrub(text), kept, "{text}");
+        }
+    }
+
+    #[test]
+    fn addresses_go() {
+        for (text, kept) in [
+            (
+                "cannot reach 203.0.113.7:5432, giving up",
+                "cannot reach ? giving up",
+            ),
+            ("no such user bo@example.com.", "no such user ?"),
+            (
+                "error sending request for url (https://x.test/v?q=Ursule)",
+                "error sending request for url ?",
+            ),
+            ("peer ::1 closed", "peer ? closed"),
+        ] {
+            assert_eq!(scrub(text), kept, "{text}");
+        }
+    }
+}

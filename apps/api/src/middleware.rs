@@ -46,7 +46,17 @@ pub(crate) async fn request_id(req: Request, next: Next) -> Response {
         .and_then(|v| v.to_str().ok())
         .filter(|s| is_acceptable_id(s))
         .map_or_else(|| uuid::Uuid::now_v7().to_string(), str::to_owned);
-    let span = tracing::info_span!("request", request_id = %id, user_id = tracing::field::Empty);
+    // The template, never the path: it says which handler, and holds no value.
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or("unmatched", MatchedPath::as_str);
+    let span = tracing::info_span!(
+        "request",
+        request_id = %id,
+        route,
+        user_id = tracing::field::Empty
+    );
     let mut res = REQUEST_ID
         .scope(id.clone(), next.run(req))
         .instrument(span)
@@ -113,7 +123,7 @@ pub(crate) fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
 
 /// Run a task so that its panic is logged at once, under the task's name, then
 /// passed on: nobody may ever join it.
-pub(crate) async fn logging_panic<T>(task: &'static str, work: impl Future<Output = T>) -> T {
+pub async fn logging_panic<T>(task: &'static str, work: impl Future<Output = T>) -> T {
     match AssertUnwindSafe(work).catch_unwind().await {
         Ok(done) => done,
         Err(payload) => {

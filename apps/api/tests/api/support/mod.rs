@@ -1,6 +1,7 @@
 use axum::{
     Router,
     body::Body,
+    extract::Path,
     http::{Method, Request},
     response::Response,
 };
@@ -98,6 +99,14 @@ pub(crate) fn test_routes_on(state: shelf_api::state::AppState, limits: Limits) 
             Method::GET,
             "/boom",
             get_route(|_: Public| async { panic!("kaboom") }),
+        )
+        .undocumented(
+            Policy::PUBLIC,
+            Method::GET,
+            "/boom/{said}",
+            get_route(|_: Public, Path(said): Path<String>| async move {
+                assert!(said.is_empty(), "no shelf named \"{said}\"");
+            }),
         )
         .undocumented(
             Policy::PUBLIC,

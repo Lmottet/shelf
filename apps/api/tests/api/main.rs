@@ -29,6 +29,7 @@ mod progress;
 mod push;
 mod quotes;
 mod readings;
+mod reports;
 mod rule_examples;
 mod series;
 mod sessions;

@@ -31,6 +31,7 @@ pub mod push;
 pub(crate) mod quotes;
 pub mod ratelimit;
 pub(crate) mod readings;
+pub mod report;
 pub mod router;
 pub(crate) mod series;
 pub mod shutdown;

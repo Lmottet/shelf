@@ -11,9 +11,9 @@ use std::{
 use crate::support::*;
 use axum::{body::Body, http::Request};
 use serde_json::json;
-use shelf_api::router::Limits;
+use shelf_api::{report::Reports, router::Limits};
 use sqlx::PgPool;
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 type Buffer = Arc<Mutex<Vec<u8>>>;
 
@@ -40,7 +40,8 @@ impl io::Write for ThisThread {
     }
 }
 
-/// Capture what the server's default filter would write. The subscriber is the
+/// Capture what the server's default filter would write, and report as the
+/// server does for a test that asks to (`reports`). The subscriber is the
 /// process's one global, so that no callsite is cached as disabled.
 pub(crate) fn capture() -> Buffer {
     static SUBSCRIBE: Once = Once::new();
@@ -49,6 +50,8 @@ pub(crate) fn capture() -> Buffer {
             .with_env_filter(EnvFilter::new("info,sqlx=warn"))
             .with_ansi(false)
             .with_writer(|| ThisThread)
+            .finish()
+            .with(Reports::to(crate::reports::client))
             .init();
     });
     let buffer = Buffer::default();
@@ -261,9 +264,10 @@ async fn lines_of_an_authenticated_request_name_the_user_and_nothing_else(pool: 
         ("failing", member),
         ("handed-on", admin),
     ] {
-        let span = format!("request{{request_id={request_id} user_id={user}}}:");
+        let id = format!("request{{request_id={request_id} route=");
+        let who = format!(" user_id={user}}}:");
         for line in lines(request_id) {
-            assert!(line.contains(&span), "{line}");
+            assert!(line.contains(&id) && line.contains(&who), "{line}");
         }
     }
     let reload = "Discord content not reloaded";

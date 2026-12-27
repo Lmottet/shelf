@@ -1,8 +1,36 @@
-# Production logs
+# Production errors and logs
+
+Start from the Sentry issue when there is one, then read the log lines around it.
+
+## Sentry issues
+
+Sentry holds the errors and panics of the production API (ADR 0015): org `lmottet` (EU), project `shelf-api`, 30 days. The `sentry` CLI is signed in on the maintainer's machine (`~/.local/bin/sentry.exe`; on another one, `sentry auth login --read-only`).
+
+```bash
+sentry issue list lmottet/shelf-api                  # unresolved issues
+sentry issue view lmottet/SHELF-API-1                # one issue and its latest event: stack, tags, release, User
+sentry issue events lmottet/SHELF-API-1 --full       # every occurrence
+sentry issue view lmottet/SHELF-API-1 --json         # everything
+```
+
+Only read: never `resolve`, `archive`, `merge` or `explain` unless the maintainer asks.
+
+What an event says:
+
+- **title and value**: the fixed message of the `error!`, then its cause, with whatever was quoted or looked like an address replaced by `?`.
+- tags **`request_id`** and **`route`**: absent for a timed job or the Discord bot. **`error_kind`**: what tells two causes apart (`database:<SQLSTATE>`, `panic`, `panic:<task>`).
+- **release**: the commit that ran, to read the code at (`git show <sha>:<path>`).
+- **user**: the User's UUID. **level** `fatal`: a panic, and its stack is where it panicked; otherwise where it was logged.
+
+A panic with no line logging it is not reported.
+
+**Its log lines:** search Render (below) for the event's `request_id`, from a minute before the event's time to a minute after. Without one, search that window with `level = 'error'`. After 7 days the lines are gone, the issue is not.
+
+## Render logs
 
 The API's logs are in Render, the only copy (ADR 0015). **They are kept 7 days**: older lines are gone.
 
-## Key
+### Key
 
 `RENDER_API_KEY`, a user environment variable on the maintainer's machine. Never put it in the repo, a chat or a command line that gets recorded.
 
@@ -10,7 +38,7 @@ It is a custom key with only **Monitoring → View service logs**. Never use the
 
 **New machine, or a leaked key:** delete the old key in Render (Account settings → API Keys), create one with that single permission, and save it as `RENDER_API_KEY` in Windows' "Edit environment variables for your account" window.
 
-## Search
+### Search
 
 The logs API, from PowerShell. Read the variable from the user environment, so a session started before it was set still finds it:
 

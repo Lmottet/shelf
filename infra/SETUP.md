@@ -109,6 +109,17 @@ Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in
 
 If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new SHA-1 to this client.
 
+### Error reports (Sentry)
+
+The API reports every `error!` and panic to Sentry (ADR 0015), only when `SENTRY_DSN` is set. It goes in Render and nowhere else: never a developer machine or CI.
+
+Done once (2026-12-27): the organization `lmottet` in the **EU** region, fixed from then on; the project `shelf-api`, with IP storage off, a `[Remove] [Anything] from [$user.geo.**]` data scrubbing rule, and one email alert on a new issue or a regression. The free plan takes 5,000 errors a month, then drops them.
+
+By hand, once the release that reads it is deployed:
+
+1. Copy the DSN from Sentry > `shelf-api` > Settings > Client Keys into `SENTRY_DSN` in Render > Environment (a Blueprint sync adds no `sync: false` value). Saving restarts the API.
+2. Check the rest at the first error: see "Error reports" under "Checks to record".
+
 ### Push notifications (Android)
 
 The API sends pushes through the [Expo Push Service](https://docs.expo.dev/push-notifications/sending-notifications/). Push is on exactly when `EXPO_ACCESS_TOKEN` is set: unset, nothing is claimed or sent, so nothing in the code waits on this section. Phones also need the APK that carries `expo-notifications` (#105). Everything here is free.
@@ -247,6 +258,12 @@ So, in order:
   3. Signed out, open a deeper address (e.g. `https://<your-domain>/?check=1`), sign in: you land back on it, not on home.
   4. Sign out from the user menu: `POST /auth/logout` returns 204, the cookie is gone, and reloading `/` shows `/login`.
   5. With an account that has no Invitation, sign-in ends on `/login` with the neutral "couldn't sign you in" message.
+
+- [ ] Error reports (#373), after `SENTRY_DSN` is set. They need one real error: wait for the first, or provoke one without harm, e.g. suspend the Neon compute and call a signed-in route while it cannot start.
+  1. `SENTRY_DSN` is set on the API service in Render.
+  2. The email arrives for the new issue.
+  3. Its stack names functions with their file and line (this is the first proof that the release image keeps them), its release is the SHA `/healthz` reports, and it holds nothing beyond ADR 0015's list.
+  4. Claude reads it with the `sentry` CLI and finds its log lines ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
 
 Results go here, with the date:
 
