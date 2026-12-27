@@ -284,6 +284,22 @@ async fn admit(
     }
 }
 
+/// Count a run of a limited command against its caller, unless they are over.
+fn within_limit(
+    state: &AppState,
+    command: &SlashCommand,
+    user: Option<UserId>,
+) -> Result<Option<UserId>, Refusal> {
+    let over = |user: UserId| {
+        let limiter = &state.discord.library_limiter;
+        limiter.check(&user.get().to_string()).is_err()
+    };
+    if command.limited && user.is_some_and(over) {
+        return Err(Refusal::SlowDown);
+    }
+    Ok(user)
+}
+
 /// The User a caller is linked to, if the command may be theirs.
 async fn linked_caller(
     state: &AppState,
@@ -354,15 +370,12 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     let deadline = Instant::now() + ANSWER_WITHIN;
     // Read before the acknowledgement, which fixes who sees the reply.
     let admitted = admit(&state, command, interaction.guild_id, caller, deadline).await;
-    // Decided before the acknowledgement too: it is told privately.
-    let admitted = admitted.and_then(|user| {
-        match user.filter(|_| command.limited && !completing) {
-            Some(user) if state.discord.library_limiter.check(&user.get().to_string()).is_err() => {
-                Err(Refusal::SlowDown)
-            }
-            _ => Ok(user),
-        }
-    });
+    // Decided before the acknowledgement too: it is told privately. Only a
+    // run counts, not what is suggested while typing.
+    let admitted = match admitted {
+        Ok(user) if !completing => within_limit(&state, command, user),
+        other => other,
+    };
     let (user, refused) = match admitted {
         Ok(user) => (user, None),
         Err(refusal) => (None, Some(refusal)),

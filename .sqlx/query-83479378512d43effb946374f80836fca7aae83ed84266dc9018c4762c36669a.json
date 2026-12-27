@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
+  "query": "SELECT id FROM editions WHERE isbn13 = $1 OR manual_isbn13 = $1\n         ORDER BY isbn13 IS NULL, created_at, id LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "325453228e622b6cde3346c79c0f1c706304290792254363b3eefcfe527ee895"
+  "hash": "83479378512d43effb946374f80836fca7aae83ed84266dc9018c4762c36669a"
 }

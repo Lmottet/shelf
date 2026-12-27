@@ -2,15 +2,17 @@
 
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::Duration;
 
 use super::{
     TOKEN,
-    commands::runs,
+    commands::{accepted, discord_hears_back, runs, said},
+    hear,
     links::{SOMEONE, answer, link},
 };
 use crate::support::{
-    Users, add_to_library, create_reading, set_display_name, set_library_visibility,
-    shared_edition, users_with_env,
+    Users, add_to_library, api, create_manual_edition, create_reading, create_tag,
+    set_display_name, shared_edition, user_id, users_with_env,
 };
 
 /// Ann, linked to the Discord identity of the captured interaction.
@@ -20,11 +22,6 @@ async fn linked_ann(pool: PgPool) -> Users {
     set_display_name(&u, &u.bob, "Bob").await;
     link(&u, SOMEONE, &u.ann).await;
     u
-}
-
-/// Libraries are private until #346: what makes Bob's readable.
-async fn share_bobs_library(u: &Users) {
-    set_library_visibility(u, &u.bob, "visible").await;
 }
 
 /// Add a new book to `bearer`'s Library; returns the item's id.
@@ -48,4 +45,163 @@ async fn reading_answers_the_channel_with_what_the_caller_is_reading(pool: PgPoo
     let (reply, private) = answer(&u, runs("reading", "en-US")).await;
     assert_eq!(reply, "Ann is reading:\nDune");
     assert!(!private);
+}
+
+/// The `member` option of a command: picked, or typed without picking.
+fn about(name: &str, member: &str) -> String {
+    let mut event: Value = serde_json::from_str(&runs(name, "en-US")).unwrap();
+    event["d"]["data"]["options"] = json!([{ "name": "member", "type": 3, "value": member }]);
+    event.to_string()
+}
+
+/// What is suggested for `member` once `typed` is in it.
+async fn suggested(u: &Users, typed: &str) -> Vec<(String, String)> {
+    let mut event: Value = serde_json::from_str(&runs("reading", "en-US")).unwrap();
+    event["d"]["type"] = 4.into();
+    event["d"]["data"]["options"] =
+        json!([{ "name": "member", "type": 3, "value": typed, "focused": true }]);
+    u.app.mock.reset().await;
+    discord_hears_back(u, accepted()).await;
+    hear(u, event.to_string()).await;
+    let choices = said(u).await[0].2["data"]["choices"].clone();
+    choices
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            let text = |key: &str| c[key].as_str().unwrap().to_owned();
+            (text("name"), text("value"))
+        })
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_member_is_asked_about_by_suggestion_or_by_their_whole_name(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    reads(&u, &u.bob, "9780306406157", "Dune").await;
+    let bob = user_id(&u, &u.bob).await;
+
+    for member in [bob.as_str(), " bOB "] {
+        let (reply, private) = answer(&u, about("reading", member)).await;
+        assert_eq!(reply, "Bob is reading:\nDune", "{member}");
+        assert!(!private);
+    }
+    for member in ["Bo", "01936f7e-0000-7000-8000-000000000999"] {
+        let (reply, _) = answer(&u, about("reading", member)).await;
+        assert_eq!(reply, "I can’t find that member. Pick one from the list.");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn wishlist_says_titles_and_authors_and_nothing_an_owner_wrote(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    let body = json!({
+        "title": "Good *Omens*", "format": "physical",
+        "authors": [{ "name": "Terry Pratchett" }, { "name": "Neil Gaiman" }],
+    });
+    let edition = create_manual_edition(&u, &u.bob, body).await;
+    let edition = edition["id"].as_str().unwrap();
+    let item = add_to_library(&u, &u.bob, edition, "wishlist").await;
+    let path = format!("/me/library/items/{item}");
+    let change = json!({ "rating": 5, "notes": "a secret note" });
+    let (status, body) = api(&u.app, "PATCH", &path, Some(&u.bob), Some(change)).await;
+    assert_eq!(status, 200, "{body}");
+    let tag = create_tag(&u, "cosy", false, true).await;
+    let path = format!("{path}/tags/{tag}");
+    let (status, body) = api(&u.app, "PUT", &path, Some(&u.bob), None).await;
+    assert_eq!(status, 200, "{body}");
+    has(&u, &u.bob, "9780306406157", "Dune", "owned").await;
+
+    let (reply, private) = answer(&u, about("wishlist", "Bob")).await;
+    assert_eq!(
+        reply,
+        "Bob’s wishlist:\nGood \\*Omens\\*, Terry Pratchett, Neil Gaiman"
+    );
+    assert!(!private);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_empty_list_is_said_in_the_callers_discord_language(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    for (command, locale, sentence) in [
+        ("reading", "en-US", "Ann isn’t reading anything right now."),
+        ("reading", "fr", "Ann ne lit rien en ce moment."),
+        ("wishlist", "en-GB", "Ann has nothing on their wishlist."),
+        ("wishlist", "fr", "Ann n’a rien sur sa liste d’envies."),
+    ] {
+        let (reply, private) = answer(&u, runs(command, locale)).await;
+        assert_eq!((reply.as_str(), private), (sentence, false));
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_long_list_is_one_message_of_ten_lines_and_how_many_more(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    let title = "*".repeat(300);
+    for _ in 0..12 {
+        let body = json!({ "title": title, "format": "physical" });
+        let edition = create_manual_edition(&u, &u.ann, body).await;
+        let edition = edition["id"].as_str().unwrap();
+        add_to_library(&u, &u.ann, edition, "wishlist").await;
+    }
+
+    let (reply, _) = answer(&u, runs("wishlist", "fr")).await;
+    assert!(reply.chars().count() < 2000, "{}", reply.chars().count());
+    let lines: Vec<&str> = reply.lines().collect();
+    assert_eq!(lines.len(), 12, "{reply}");
+    assert_eq!(lines[0], "Ann a sur sa liste d’envies\u{202f}:");
+    assert!(lines[1].ends_with("\\*…"), "{}", lines[1]);
+    assert_eq!(lines[11], "et 2 de plus, à voir sur le web");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_unlinked_caller_of_a_library_command_is_told_privately(pool: PgPool) {
+    let u = users_with_env(pool, &[TOKEN]).await;
+    for command in ["reading", "wishlist"] {
+        let (reply, private) = answer(&u, runs(command, "fr")).await;
+        assert_eq!(
+            reply,
+            "Ton compte Discord n’est pas encore lié à Shelf. Tape /link."
+        );
+        assert!(private);
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn every_member_is_suggested_from_a_list_held_for_a_minute(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    let ann = ("Ann".to_owned(), user_id(&u, &u.ann).await);
+    let bob = ("Bob".to_owned(), user_id(&u, &u.bob).await);
+    // The Admin has no name to be suggested by.
+    assert_eq!(suggested(&u, "").await, [ann.clone(), bob.clone()]);
+    assert_eq!(suggested(&u, "ó").await, std::slice::from_ref(&bob));
+    assert_eq!(suggested(&u, "zz").await, []);
+
+    set_display_name(&u, &u.admin, "Zoé").await;
+    u.app.clock.advance(Duration::seconds(59));
+    assert_eq!(suggested(&u, "").await.len(), 2);
+    u.app.clock.advance(Duration::seconds(1));
+    assert_eq!(suggested(&u, "zoe").await[0].0, "Zoé");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_eleventh_command_in_a_minute_is_told_privately_to_slow_down(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    // Suggestions are not counted.
+    for _ in 0..12 {
+        assert_eq!(suggested(&u, "").await.len(), 2);
+    }
+    // One limit over both commands.
+    for command in ["reading", "wishlist"].repeat(5) {
+        let (reply, private) = answer(&u, runs(command, "en-US")).await;
+        assert!(reply.starts_with("Ann"), "{reply}");
+        assert!(!private);
+    }
+    for (locale, refusal) in [
+        ("en-US", "Slow down. Try again in a minute."),
+        ("fr", "Doucement, réessaie dans une minute."),
+    ] {
+        let (reply, private) = answer(&u, runs("reading", locale)).await;
+        assert_eq!((reply.as_str(), private), (refusal, true));
+    }
 }

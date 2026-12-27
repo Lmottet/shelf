@@ -2,7 +2,7 @@
 //! or wants. Libraries are read as the API reads them, with the caller's User
 //! as viewer, and only a book's title and Authors are said.
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 use time::{Duration, OffsetDateTime};
@@ -19,7 +19,7 @@ use super::{
 };
 use crate::{
     error::ApiError,
-    ids::{LibraryId, UserId},
+    ids::UserId,
     items::{self, LibraryItemView, Ownership, ReadingStatus},
     libraries::{self, Library, Scope},
     state::AppState,
@@ -138,12 +138,7 @@ async fn listed(used: &Invocation, shelved: Shelved, french: bool) -> Result<Str
     let library = asked_for(state, viewer, typed(&used.data)).await?;
     let view = items::viewed(&state.db, viewer, library.id()).await?;
     // Only the caller can lack a display name: no one else can be picked.
-    let name = reply::plain(
-        library
-            .owner()
-            .display_name()
-            .unwrap_or(&used.caller_name),
-    );
+    let name = reply::plain(library.owner().display_name().unwrap_or(&used.caller_name));
     let lines: Vec<String> = view
         .items()
         .iter()
@@ -186,7 +181,7 @@ async fn asked_for(
         return own.into_iter().next().ok_or(ApiError::NotFound);
     };
     let name = member.to_lowercase();
-    let mut all = visible_and_own(state, viewer).await?;
+    let mut all = libraries::read(&state.db, viewer, Scope::Directory).await?;
     let found = all
         .iter()
         .position(|l| l.owner_id().get().to_string() == member)
@@ -201,15 +196,6 @@ async fn asked_for(
     Ok(all.swap_remove(found))
 }
 
-/// Every Library the caller may see in the directory, and their own.
-async fn visible_and_own(state: &AppState, viewer: UserId) -> Result<Vec<Library>, ApiError> {
-    let mut all = libraries::read(&state.db, viewer, Scope::Directory).await?;
-    if !all.iter().any(|l| l.owner_id() == viewer) {
-        all.extend(libraries::read(&state.db, viewer, Scope::Own).await?);
-    }
-    Ok(all)
-}
-
 /// Someone a caller may ask about.
 struct Member {
     user: UserId,
@@ -218,33 +204,34 @@ struct Member {
     key: String,
 }
 
-/// The members suggested to each caller, and when they were read.
+/// The members suggested, and when they were read.
 #[derive(Default)]
-pub(super) struct Members(Mutex<HashMap<UserId, (OffsetDateTime, Arc<[Member]>)>>);
+pub(super) struct Members(Mutex<Option<(OffsetDateTime, Arc<[Member]>)>>);
 
 impl Members {
     async fn of(&self, state: &AppState, viewer: UserId) -> Result<Arc<[Member]>, ApiError> {
+        let mut held = self.0.lock().await;
         let now = state.clock.now();
-        if let Some((at, members)) = self.0.lock().await.get(&viewer)
+        if let Some((at, members)) = &*held
             && now - *at < HELD_FOR
         {
             return Ok(members.clone());
         }
-        let named: Vec<(UserId, String)> = visible_and_own(state, viewer)
+        let found: Vec<(UserId, String)> = libraries::read(&state.db, viewer, Scope::Directory)
             .await?
             .iter()
             .filter_map(|l| Some((l.owner_id(), l.owner().display_name()?.to_owned())))
             .collect();
-        let names: Vec<String> = named.iter().map(|(_, name)| name.clone()).collect();
+        let names: Vec<String> = found.iter().map(|(_, name)| name.clone()).collect();
         let keys = typeahead::keys(&state.db, &names).await?;
-        let mut members: Vec<Member> = named
+        let mut members: Vec<Member> = found
             .into_iter()
             .zip(keys)
             .map(|((user, name), key)| Member { user, name, key })
             .collect();
         members.sort_by(|a, b| (&a.key, &a.name).cmp(&(&b.key, &b.name)));
         let members: Arc<[Member]> = members.into();
-        self.0.lock().await.insert(viewer, (now, members.clone()));
+        *held = Some((now, members.clone()));
         Ok(members)
     }
 }

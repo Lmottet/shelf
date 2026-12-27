@@ -530,12 +530,7 @@ async fn a_duration_corrected_below_the_remaining_time_shows_zero(pool: PgPool) 
     let book = book(pool, "audio", [None, None, Some(100)]).await;
     book.added(json!({ "position": 80 })).await;
 
-    // Ann's own manual Edition: her fill overwrites.
-    let path = format!("/editions/{}/length", book.edition);
-    let (status, body) = book
-        .call("POST", &path, Some(json!({ "duration_minutes": 50 })))
-        .await;
-    assert_eq!(status, 200, "{body}");
+    correct_edition(&book.u, &book.edition, json!({ "duration_minutes": 50 })).await;
 
     assert_eq!(book.list().await[0]["percent"], 0);
     assert_eq!(book.read().await["progress"]["percent"], 0);
@@ -568,10 +563,6 @@ async fn progress_requires_login(pool: PgPool) {
 async fn another_users_reading_answers_404(pool: PgPool) {
     let book = book(pool, "physical", PAGES).await;
     let entry = book.added(json!({ "position": 10 })).await;
-    // A visible Library shows the current position, never the history.
-    let body = json!({ "visibility": "visible" });
-    let (status, library) = book.call("PATCH", "/me/library", Some(body)).await;
-    assert_eq!(status, 200, "{library}");
     for bearer in [&book.u.bob, &book.u.admin] {
         for (method, path, body) in calls(&book.path(), entry["id"].as_str().unwrap()) {
             let (status, got) = api(&book.u.app, method, &path, Some(bearer), body).await;

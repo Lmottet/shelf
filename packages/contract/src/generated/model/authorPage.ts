@@ -11,7 +11,7 @@ import type { Edition } from './edition';
  */
 export interface AuthorPage {
   /**
-     * Shared Editions and your own manual ones, by publication year (unknown
+     * By publication year (unknown
      * last), then title.
      */
   editions: Edition[];

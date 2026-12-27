@@ -141,8 +141,8 @@ async fn removing_a_user_leaves_nothing_of_theirs(pool: PgPool) {
     assert_eq!(status, 204);
     // Only the Admin, their Session and their Library are left.
     assert_eq!(owned(&app).await, [1, 1, 1, 0, 0, 0, 0, 0]);
-    // The shared Edition is everyone's.
-    assert_eq!(count(&app, "SELECT count(*) FROM editions").await, 1);
+    // Editions are everyone's, the one they typed in included.
+    assert_eq!(count(&app, "SELECT count(*) FROM editions").await, 2);
     let (status, _) = api(&app, "GET", "/me", Some(&member), None).await;
     assert_eq!(status, 401);
     assert_eq!(

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      created_by IS NOT NULL AS \"is_manual!\",\n                      admin_locked, fetched_at\n               FROM editions WHERE id = ANY($1)",
+  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      COALESCE(isbn13, manual_isbn13) AS isbn13,\n                      source AS \"source: Source\",\n                      source = 'manual' AS \"is_manual!\",\n                      admin_locked, fetched_at\n               FROM editions WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -170,5 +170,5 @@
       true
     ]
   },
-  "hash": "b2de2a82ffe746cf8dd0aa1673b09f3bfad2042cc8a82cf3478bc23b3aba7c9d"
+  "hash": "85f0bc8a7117842814824efe32646b00594a2cab5ad651524eb9ade805d9aa23"
 }

@@ -98,17 +98,9 @@ async fn others_see_the_streak_of_a_visible_library(pool: PgPool) {
     assert_eq!(streak(&u, &u.bob, OWN_BADGES).await, counts(0, 0));
 
     let unknown = format!("/libraries/{}/badges", uuid::Uuid::now_v7());
-    for bearer in [&u.bob, &u.admin] {
-        let (status, mut private) = api(&u.app, "GET", &viewed, Some(bearer), None).await;
-        assert_eq!(status, 404, "{private}");
-        let (status, mut missing) = api(&u.app, "GET", &unknown, Some(bearer), None).await;
-        assert_eq!(status, 404, "{missing}");
-        private.as_object_mut().unwrap().remove("request_id");
-        missing.as_object_mut().unwrap().remove("request_id");
-        assert_eq!(private, missing);
-    }
+    let (status, missing) = api(&u.app, "GET", &unknown, Some(&u.bob), None).await;
+    assert_eq!(status, 404, "{missing}");
 
-    set_library_visibility(&u, &u.ann, "visible").await;
     assert_eq!(streak(&u, &u.bob, &viewed).await, counts(1, 1));
     let (status, seen) = api(&u.app, "GET", &viewed, Some(&u.bob), None).await;
     assert_eq!(status, 200, "{seen}");

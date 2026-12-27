@@ -57,7 +57,10 @@ async fn the_bots_own_lists_replace_the_global_list_and_each_guilds(pool: PgPool
     discord_takes_registrations(&u).await;
     connect(&u).await;
 
-    assert_eq!(names(&u, GLOBAL).await, [["link", "unlink"]]);
+    assert_eq!(
+        names(&u, GLOBAL).await,
+        [["link", "unlink", "reading", "wishlist"]]
+    );
     assert_eq!(registered(&u, &guild_menu(BOOK_GUILD)).await, [json!([])]);
 }
 

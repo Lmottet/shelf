@@ -38,12 +38,13 @@ pub(super) fn list(heading: &str, lines: &[String], french: bool) -> String {
     }
     let more = lines.len().saturating_sub(MOST_LINES);
     if more > 0 {
-        message.push('\n');
-        message.push_str(&if french {
+        let last = if french {
             format!("et {more} de plus, à voir sur le web")
         } else {
             format!("and {more} more, see the web app")
-        });
+        };
+        message.push('\n');
+        message.push_str(&last);
     }
     message
 }

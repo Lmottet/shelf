@@ -217,7 +217,7 @@ jobs:
           }
       # Timing tests run alone: .config/nextest.toml.
       - name: Tests
-        run: cargo nextest run --workspace --locked
+        run: cargo nextest run --workspace --locked --no-fail-fast
       # nextest does not run doc tests.
       - name: Doc tests
         run: cargo test --doc --workspace --locked
