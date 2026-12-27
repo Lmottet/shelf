@@ -61,6 +61,13 @@ async fn the_bots_own_lists_replace_the_global_list_and_each_guilds(pool: PgPool
         names(&u, GLOBAL).await,
         [["link", "unlink", "owns", "reading", "wishlist"]]
     );
+    let book = registered(&u, GLOBAL).await[0][2]["options"][0].clone();
+    assert_eq!(book["required"], true);
+    assert_eq!(book["description"], "Title, author or ISBN");
+    assert_eq!(
+        book["description_localizations"]["fr"],
+        "Titre, auteur ou ISBN"
+    );
     assert_eq!(registered(&u, &guild_menu(BOOK_GUILD)).await, [json!([])]);
 }
 

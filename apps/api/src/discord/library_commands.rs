@@ -37,7 +37,6 @@ const HELD_FOR: Duration = Duration::minutes(1);
 #[command(name = "owns", desc = "replaced by the list")]
 #[allow(dead_code, reason = "only describes the command")]
 struct Owns {
-    /// replaced by the list
     #[command(max_length = 200, desc_localizations = "book_option")]
     book: String,
 }

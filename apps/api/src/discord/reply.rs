@@ -44,9 +44,10 @@ pub(super) fn list(heading: &str, lines: &[String], french: bool) -> String {
 /// A line per book and what is said of it, then how many more there are. A long
 /// book is cut so that what is said of it stays. Both are already [`plain`].
 pub(super) fn entries(entries: &[(String, String)], french: bool) -> String {
+    let colon = if french { "\u{202f}: " } else { ": " };
     let lines = entries.iter().map(|(book, said)| {
-        let room = LONGEST_LINE.saturating_sub(said.chars().count() + 2);
-        let line = format!("{}: {said}", cut(book, room.max(SHORTEST_BOOK)));
+        let room = LONGEST_LINE.saturating_sub(said.chars().count() + colon.chars().count());
+        let line = format!("{}{colon}{said}", cut(book, room.max(SHORTEST_BOOK)));
         cut(&line, LONGEST_MESSAGE)
     });
     message(None, lines, entries.len(), french)
