@@ -31,8 +31,8 @@ it is about:
 - a new Badge;
 - a reached Reading goal. Its Badge adds no second line.
 
-This browser remembers which lines it has shown, so another device shows them once more. Home has
-no "reading now" from the group (that is The group) and no Loans.
+This browser remembers which lines it has shown, on Home or on [Stats](stats.md), so another device
+shows them once more. Home has no "reading now" from the group (that is The group) and no Loans.
 
 ## Actions
 
