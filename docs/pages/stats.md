@@ -77,9 +77,8 @@ The year, or "all time". No year means the current one, and so does one that isn
   the years to offer.
 - `GET /me/library/badges`: the Streak and Badges.
 - `PUT /me/reading-goals/{year}` and `DELETE /me/reading-goals/{year}`.
-- The finished books: [to build](https://github.com/Lmottet/shelf/issues/406).
+- `GET /me/library/finished-readings?year=`: the books finished.
 
 ## API needed first
 
-- [List the books finished in a year](https://github.com/Lmottet/shelf/issues/406).
 - [A finished or stopped Reading with no date](https://github.com/Lmottet/shelf/issues/396).

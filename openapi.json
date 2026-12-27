@@ -7858,6 +7858,131 @@
         ]
       }
     },
+    "/libraries/{id}/finished-readings": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "List the books a Library's owner finished.",
+        "description": "One entry per finished Reading, so a re-read appears again, in a year or\nover all time when none is asked for. Newest finish date first; on one day,\nthe last recorded first.",
+        "operationId": "list_library_finished_readings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "description": "A year, 1 to 9999; all time when left out",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Library's finished Readings, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FinishedReading"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is not 1 to 9999",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/libraries/{id}/items/{item_id}/loans": {
       "get": {
         "tags": [
@@ -8910,6 +9035,111 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/finished-readings": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "List the books you finished.",
+        "description": "One entry per finished Reading, so a re-read appears again, in a year or\nover all time when none is asked for. Newest finish date first; on one day,\nthe last recorded first.",
+        "operationId": "list_own_finished_readings",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "description": "A year, 1 to 9999; all time when left out",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your finished Readings, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FinishedReading"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is not 1 to 9999",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17785,6 +18015,42 @@
           },
           "user": {
             "$ref": "#/components/schemas/Owner"
+          }
+        }
+      },
+      "FinishedReading": {
+        "type": "object",
+        "description": "One finished Reading, with the book it was of.",
+        "required": [
+          "reading_id",
+          "library_item_id",
+          "edition",
+          "finished_on"
+        ],
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/Edition",
+            "description": "The Edition of the Reading's Library Item."
+          },
+          "finished_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "library_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Library Item's rating, 1 to 5, or null when unrated."
+          },
+          "reading_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
