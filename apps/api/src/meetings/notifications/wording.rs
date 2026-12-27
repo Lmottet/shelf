@@ -142,6 +142,11 @@ fn when(at: OffsetDateTime, words: &Words) -> String {
 // these two, a place of 200 characters at six bytes each, and some 500 bytes for
 // the rest.
 
+/// The start as a Meeting post gives it.
+pub(in crate::meetings) fn french_when(at: OffsetDateTime) -> String {
+    when(at, &FR)
+}
+
 /// The longest link a push gives. Any ASCII link without a backslash or a quote
 /// fits.
 const MAX_LINK_BYTES: usize = 2_000;

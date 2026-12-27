@@ -4,6 +4,7 @@
 pub(crate) mod answers;
 mod input;
 pub(crate) mod notifications;
+pub(crate) mod posts;
 pub(crate) mod references;
 pub(crate) mod write;
 

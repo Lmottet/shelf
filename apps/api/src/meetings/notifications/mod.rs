@@ -7,6 +7,8 @@
 
 mod wording;
 
+pub(super) use wording::french_when;
+
 use std::collections::HashSet;
 
 use serde::Serialize;
@@ -231,8 +233,9 @@ async fn deliver(state: &AppState, meeting: &Scheduled, push: Planned) -> Result
     let meeting = &meeting;
     let sent = async {
         let users = recipients_of(state, meeting, push.kind).await?;
-        let subject = references::first_subject(&state.db, meeting.id).await?;
-        let message = wording::message(meeting, push.kind, subject.as_deref());
+        let subjects = references::subjects(&state.db, meeting.id).await?;
+        let subject = subjects.first().map(String::as_str);
+        let message = wording::message(meeting, push.kind, subject);
         push::send(state, &users, &message).await
     }
     .await;

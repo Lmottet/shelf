@@ -2103,6 +2103,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.4",
  "http-body-util",
+ "hyper-util",
  "jiff",
  "jsonschema",
  "jsonwebtoken",
