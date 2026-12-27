@@ -14,10 +14,11 @@ use utoipa::ToSchema;
 use super::{
     commands::{self, Audience, Descriptions, Invocation, Menu, SlashCommand},
     guilds::DiscordId,
+    reply,
 };
 use crate::{
     auth::{AuthUser, Role, hash_token, random_token},
-    error::{ApiError, Problem},
+    error::{ApiError, Problem, on_constraints},
     extract::Json,
     ids::UserId,
     state::AppState,
@@ -58,7 +59,7 @@ fn link(used: Invocation) -> BoxFuture<'static, String> {
     Box::pin(async move {
         match new_request(&used).await {
             // Between angle brackets, Discord shows no preview of it.
-            Ok(address) if used.locale.as_deref() == Some("fr") => format!(
+            Ok(address) if reply::french(used.locale.as_deref()) => format!(
                 "Ouvre ce lien pour lier Discord à ton compte Shelf. Il marche une \
                  seule fois, pendant 10 minutes. Ne le partage pas.\n<{address}>"
             ),
@@ -123,7 +124,7 @@ pub(super) fn unlink_command() -> SlashCommand {
 
 fn unlink(invocation: Invocation) -> BoxFuture<'static, String> {
     Box::pin(async move {
-        let french = invocation.locale.as_deref() == Some("fr");
+        let french = reply::french(invocation.locale.as_deref());
         // Always there for a command for a linked User. Removed meanwhile, the
         // link is gone all the same.
         let removed = match invocation.user {
@@ -157,7 +158,7 @@ pub(crate) struct DiscordLink {
     discord_name: String,
 }
 
-/// The Discord account linked to the signed-in User.
+/// The signed-in User's Discord link.
 ///
 /// Only its name, as it was when the link was confirmed.
 #[utoipa::path(
@@ -167,7 +168,7 @@ pub(crate) struct DiscordLink {
     tag = "discord",
     responses(
         (status = 200, description = "The link", body = DiscordLink),
-        (status = 404, description = "No Discord account is linked", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "There is no Discord link", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn get_own(
@@ -185,7 +186,7 @@ pub(crate) async fn get_own(
     Ok(Json(link))
 }
 
-/// Unlink the signed-in User's Discord account.
+/// Remove the signed-in User's Discord link.
 ///
 /// Both sides may then be linked again.
 #[utoipa::path(
@@ -195,7 +196,7 @@ pub(crate) async fn get_own(
     tag = "discord",
     responses(
         (status = 204, description = "Unlinked"),
-        (status = 404, description = "No Discord account is linked", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "There is no Discord link", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn delete_own(
@@ -308,20 +309,13 @@ pub(crate) async fn confirm(
     )
     .execute(&mut *tx)
     .await
-    .map_err(already_linked)?;
+    // Either side of the link is unique.
+    .map_err(on_constraints(
+        ["discord_links_pkey", "discord_links_discord_id_key"],
+        ApiError::DiscordAlreadyLinked,
+    ))?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// Either side of the link is unique.
-fn already_linked(error: sqlx::Error) -> ApiError {
-    let broken = error.as_database_error().and_then(|e| e.constraint());
-    match broken {
-        Some("discord_links_pkey" | "discord_links_discord_id_key") => {
-            ApiError::DiscordAlreadyLinked
-        }
-        _ => error.into(),
-    }
 }
 
 /// Cancel a Link request.

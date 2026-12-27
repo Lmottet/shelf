@@ -10,6 +10,7 @@ use futures_util::{FutureExt, future::BoxFuture};
 use tokio::time::Instant;
 use twilight_http::{
     api_error::ApiError as DiscordError,
+    client::InteractionClient,
     error::{Error, ErrorType},
 };
 use twilight_interactions::command::CreateCommand;
@@ -24,7 +25,7 @@ use twilight_model::{
     http::interaction::{InteractionResponse, InteractionResponseData, InteractionResponseType},
     id::{
         Id,
-        marker::{GuildMarker, UserMarker},
+        marker::{GuildMarker, InteractionMarker, UserMarker},
     },
 };
 
@@ -46,7 +47,7 @@ const RUN_TIMEOUT: Duration = Duration::from_secs(10);
 pub enum Audience {
     /// Whoever sees it in the menu.
     Anyone,
-    /// Someone whose Discord account is linked to a User.
+    /// Someone whose Discord identity is linked to a User.
     LinkedUser,
     /// Someone whose linked User is an Admin.
     Admin,
@@ -345,6 +346,34 @@ fn already_acknowledged(error: &Error) -> bool {
     )
 }
 
+/// Say that the reply is coming, and who will see it; whether Discord took it.
+async fn acknowledge(
+    client: &InteractionClient<'_>,
+    interaction: Id<InteractionMarker>,
+    token: &str,
+    private: bool,
+) -> bool {
+    let acknowledgement = InteractionResponse {
+        kind: InteractionResponseType::DeferredChannelMessageWithSource,
+        data: Some(InteractionResponseData {
+            // The client's default does not apply to this call.
+            allowed_mentions: Some(AllowedMentions::default()),
+            flags: private.then_some(MessageFlags::EPHEMERAL),
+            ..InteractionResponseData::default()
+        }),
+    };
+    let acknowledged = client
+        .create_response(interaction, token, &acknowledgement)
+        .await;
+    if let Err(error) = &acknowledged
+        && !already_acknowledged(error)
+    {
+        let status = status(error);
+        tracing::warn!(?status, "Discord command not acknowledged");
+    }
+    acknowledged.is_ok()
+}
+
 /// Answer a slash command or suggest values for one of its options; anything
 /// else, an unknown command included, is ignored. A command is acknowledged first: during a deploy two bots hear it, and
 /// the one Discord refuses stops there.
@@ -425,24 +454,9 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         resume(panicked);
         return;
     }
-    let acknowledgement = InteractionResponse {
-        kind: InteractionResponseType::DeferredChannelMessageWithSource,
-        data: Some(InteractionResponseData {
-            // The client's default does not apply to this call.
-            allowed_mentions: Some(AllowedMentions::default()),
-            // A refusal is shown to its caller alone too.
-            flags: (command.private || refused.is_some()).then_some(MessageFlags::EPHEMERAL),
-            ..InteractionResponseData::default()
-        }),
-    };
-    let acknowledged = client
-        .create_response(interaction.id, &interaction.token, &acknowledgement)
-        .await;
-    if let Err(error) = acknowledged {
-        if !already_acknowledged(&error) {
-            let status = status(&error);
-            tracing::warn!(?status, "Discord command not acknowledged");
-        }
+    // A refusal is shown to its caller alone too.
+    let private = command.private || refused.is_some();
+    if !acknowledge(&client, interaction.id, &interaction.token, private).await {
         return;
     }
 
@@ -512,7 +526,7 @@ async fn run(run: Run, invocation: Invocation) -> (String, Option<Box<dyn Any + 
 
 /// The reply of a command that could not do its work.
 pub(super) fn failed(locale: Option<&str>) -> String {
-    Refusal::Failed.text(locale).to_owned()
+    Refusal::Failed.text(locale).into_owned()
 }
 
 /// Why a command gets no reply of its own.

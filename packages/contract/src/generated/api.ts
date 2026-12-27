@@ -4124,7 +4124,7 @@ export const getGetOwnDiscordLinkUrl = () => {
 
 /**
  * Only its name, as it was when the link was confirmed.
- * @summary The Discord account linked to the signed-in User.
+ * @summary The signed-in User's Discord link.
  */
 export const getOwnDiscordLink = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnDiscordLinkResponse> => {
 
@@ -4193,7 +4193,7 @@ export const getDeleteOwnDiscordLinkUrl = () => {
 
 /**
  * Both sides may then be linked again.
- * @summary Unlink the signed-in User's Discord account.
+ * @summary Remove the signed-in User's Discord link.
  */
 export const deleteOwnDiscordLink = async ( options?: Parameters<typeof kyFetch>[1]): Promise<deleteOwnDiscordLinkResponse> => {
 

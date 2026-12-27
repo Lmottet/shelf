@@ -11,7 +11,10 @@
 export interface LinkRequestPreview {
   /** Whether the Discord identity is already linked to a User. */
   discord_linked: boolean;
-  /** The name Discord showed for whoever ran `/link`. */
+  /**
+     * The name Discord showed for whoever ran `/link`, then their username
+     * if that differs.
+     */
   discord_name: string;
   /** Whether the signed-in User already has a Discord link. */
   user_linked: boolean;

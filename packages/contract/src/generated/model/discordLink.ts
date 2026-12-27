@@ -9,6 +9,9 @@
  * One's own Discord link.
  */
 export interface DiscordLink {
-  /** The name Discord showed for the account when it was linked. */
+  /**
+     * The name Discord showed when it was linked, then the username if that
+     * differs.
+     */
   discord_name: string;
 }

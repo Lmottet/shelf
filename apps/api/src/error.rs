@@ -212,9 +212,17 @@ pub(crate) fn on_constraint(
     constraint: &'static str,
     refusal: ApiError,
 ) -> impl FnOnce(sqlx::Error) -> ApiError {
+    move |e| on_constraints([constraint], refusal)(e)
+}
+
+/// [`on_constraint`] where the statement can break any of `constraints`.
+pub(crate) fn on_constraints<const N: usize>(
+    constraints: [&'static str; N],
+    refusal: ApiError,
+) -> impl FnOnce(sqlx::Error) -> ApiError {
     move |e| {
         let broken = e.as_database_error().and_then(|d| d.constraint());
-        if broken == Some(constraint) {
+        if broken.is_some_and(|broken| constraints.contains(&broken)) {
             refusal
         } else {
             e.into()

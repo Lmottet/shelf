@@ -5935,7 +5935,7 @@
         "tags": [
           "discord"
         ],
-        "summary": "The Discord account linked to the signed-in User.",
+        "summary": "The signed-in User's Discord link.",
         "description": "Only its name, as it was when the link was confirmed.",
         "operationId": "get_own_discord_link",
         "responses": {
@@ -5960,7 +5960,7 @@
             }
           },
           "404": {
-            "description": "No Discord account is linked",
+            "description": "There is no Discord link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6013,7 +6013,7 @@
         "tags": [
           "discord"
         ],
-        "summary": "Unlink the signed-in User's Discord account.",
+        "summary": "Remove the signed-in User's Discord link.",
         "description": "Both sides may then be linked again.",
         "operationId": "delete_own_discord_link",
         "responses": {
@@ -6041,7 +6041,7 @@
             }
           },
           "404": {
-            "description": "No Discord account is linked",
+            "description": "There is no Discord link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14641,7 +14641,7 @@
         "properties": {
           "discord_name": {
             "type": "string",
-            "description": "The name Discord showed for the account when it was linked."
+            "description": "The name Discord showed when it was linked, then the username if that\ndiffers."
           }
         }
       },
@@ -15338,7 +15338,7 @@
           },
           "discord_name": {
             "type": "string",
-            "description": "The name Discord showed for whoever ran `/link`."
+            "description": "The name Discord showed for whoever ran `/link`, then their username\nif that differs."
           },
           "user_linked": {
             "type": "boolean",
