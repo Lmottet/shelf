@@ -1,6 +1,6 @@
 //! The Guild settings the bot acts on, held in memory so that a message or a
-//! command does not cost a query. Read again after a change, when a timed post is
-//! due and once they are 5 minutes old; nothing reloads them while nothing asks.
+//! command does not cost a query. Read again after a change, before a Meeting post
+//! and once they are 5 minutes old; nothing reloads them while nothing asks.
 
 use std::collections::{HashMap, HashSet};
 

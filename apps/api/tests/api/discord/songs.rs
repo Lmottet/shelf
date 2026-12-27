@@ -468,3 +468,17 @@ async fn a_guild_deleted_while_a_song_is_replaced_refuses_it_without_a_deadlock(
 
     assert_eq!(status, 422, "{body}");
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn sing_finds_a_name_typed_without_its_accents(pool: PgPool) {
+    let u = a_guild_with_the_bot(pool).await;
+    song(&u, "Été indien", "Sun").await;
+    song(&u, "Ete indien", "Plain").await;
+    song(&u, "Forêt", "Trees").await;
+
+    assert_eq!(posted(&u, "sing", Some("été INDIEN")).await, "Sun");
+    assert_eq!(posted(&u, "sing", Some("ete indien")).await, "Plain");
+    for _ in 0..5 {
+        assert_eq!(posted(&u, "sing", Some("foret")).await, "Trees");
+    }
+}

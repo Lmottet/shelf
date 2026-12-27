@@ -520,3 +520,24 @@ async fn a_birthday_whose_guilds_were_all_deleted_is_posted_nowhere(pool: PgPool
     assert_eq!(run_at(&u, EIGHT).await, None);
     assert_eq!(posts(&u.app).await, []);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn what_another_process_changed_is_what_is_posted(pool: PgPool) {
+    let (u, book) = a_club(pool.clone()).await;
+    u.app.clock.set(EIGHT - time::Duration::MINUTE);
+    create(&u, BIRTHDAYS, birthday("Ann", 3, 10, &[&book])).await;
+    create(&u, BIRTHDAYS, birthday("Ben", 3, 10, &[&book])).await;
+    // Behind what this process holds, as during a deploy.
+    sqlx::query("UPDATE birthdays SET body = 'New words' WHERE name = 'Ann'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE birthdays SET day = 11 WHERE name = 'Ben'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    run_at(&u, EIGHT).await;
+
+    assert_eq!(texts(&u.app).await, ["New words"]);
+}

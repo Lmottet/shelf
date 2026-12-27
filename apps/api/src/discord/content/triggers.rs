@@ -10,7 +10,7 @@ use super::{
     changed,
     scope::{Scope, Shown, replace_links},
 };
-use crate::discord::posts::MESSAGE_CHARS;
+use crate::discord::{posts::MESSAGE_CHARS, reactions::can_match};
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -94,7 +94,8 @@ macro_rules! trigger_query {
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TriggerInput {
-    /// 1 to 20 words or phrases of 2 to 100 characters each, on one line.
+    /// 1 to 20 words or phrases of 2 to 100 characters each, on one line,
+    /// without a link or a custom emoji, which no message is read for.
     /// Trimmed; one given twice is kept once.
     keywords: Vec<String>,
     /// 1 to 2000 characters. Trimmed.
@@ -115,7 +116,7 @@ impl TriggerInput {
         let refused = || {
             ApiError::Validation(format!(
                 "keywords must be 1 to {MAX_KEYWORDS}, each {MIN_KEYWORD_CHARS} to \
-                 {MAX_KEYWORD_CHARS} characters on one line"
+                 {MAX_KEYWORD_CHARS} characters on one line, without a link or a custom emoji"
             ))
         };
         let mut keywords: Vec<String> = Vec::new();
@@ -123,6 +124,7 @@ impl TriggerInput {
             let keyword = text::typed(raw, MAX_KEYWORD_CHARS)
                 .filter(|k| k.chars().count() >= MIN_KEYWORD_CHARS)
                 .filter(|k| !k.chars().any(char::is_control))
+                .filter(|k| can_match(k))
                 .ok_or_else(refused)?;
             if !keywords.contains(&keyword) {
                 keywords.push(keyword);
