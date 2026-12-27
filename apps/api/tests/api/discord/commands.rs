@@ -52,12 +52,12 @@ async fn connect(u: &Users) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn an_empty_list_replaces_the_global_list_and_each_guilds(pool: PgPool) {
+async fn the_bots_own_lists_replace_the_global_list_and_each_guilds(pool: PgPool) {
     let u = users_with_env(pool, &[TOKEN]).await;
     discord_takes_registrations(&u).await;
     connect(&u).await;
 
-    assert_eq!(registered(&u, GLOBAL).await, [json!([])]);
+    assert_eq!(names(&u, GLOBAL).await, [["link"]]);
     assert_eq!(registered(&u, &guild_menu(BOOK_GUILD)).await, [json!([])]);
 }
 
@@ -95,7 +95,7 @@ fn must_not_run(_: Invocation) -> BoxFuture<'static, String> {
     panic!("a refused command ran")
 }
 
-fn command<T: CreateCommand>(audience: Audience, menu: Menu, run: Run) -> SlashCommand {
+pub(super) fn command<T: CreateCommand>(audience: Audience, menu: Menu, run: Run) -> SlashCommand {
     let descriptions = Descriptions {
         fr: "En français",
         en: "In English",
@@ -241,7 +241,7 @@ const REPLY: &str =
     "/discord/api/v10/webhooks/300000000000000004/interaction-token/messages/@original";
 
 /// Someone, unknown to Shelf, runs a slash command.
-fn runs(name: &str, locale: &str) -> String {
+pub(super) fn runs(name: &str, locale: &str) -> String {
     runs_in(BOOK_GUILD, name, locale)
 }
 
@@ -256,7 +256,7 @@ fn runs_in(guild: &str, name: &str, locale: &str) -> String {
 
 /// Discord accepting the reply to a command, and answering the acknowledgement
 /// with `acknowledgement`.
-async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
+pub(super) async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
     Mock::given(method("POST"))
         .and(path(ACKNOWLEDGE))
         .respond_with(acknowledgement)
@@ -278,12 +278,12 @@ async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
         .await;
 }
 
-fn accepted() -> ResponseTemplate {
+pub(super) fn accepted() -> ResponseTemplate {
     ResponseTemplate::new(204)
 }
 
 /// What the bot said to Discord, in order.
-async fn said(u: &Users) -> Vec<(String, String, Value)> {
+pub(super) async fn said(u: &Users) -> Vec<(String, String, Value)> {
     let requests = u.app.mock.received_requests().await.unwrap();
     requests
         .iter()
@@ -361,28 +361,6 @@ async fn an_unknown_command_is_ignored(pool: PgPool) {
     hear(&u, runs("blague", "fr")).await;
 
     assert_eq!(said(&u).await.len(), 0);
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_command_for_a_linked_user_or_an_admin_is_refused(pool: PgPool) {
-    let mut u = users_with_env(pool, &[TOKEN]).await;
-    for audience in [Audience::LinkedUser, Audience::Admin] {
-        for (locale, refusal) in [
-            ("fr", "Tu n’as pas accès à cette commande."),
-            ("de", "You don’t have access to this command."),
-        ] {
-            let commands = vec![command::<Ping>(audience, Menu::Global, must_not_run)];
-            u.app = u.app.with_commands(commands);
-            u.app.mock.reset().await;
-            discord_hears_back(&u, accepted()).await;
-            hear(&u, runs("ping", locale)).await;
-
-            let said = said(&u).await;
-            // Only the caller sees it.
-            assert_eq!(said[0].2["data"]["flags"], 64, "{audience:?}");
-            assert_eq!(said[1].2["content"], refusal, "{audience:?}");
-        }
-    }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -490,7 +468,7 @@ async fn a_private_command_is_answered_to_its_caller_alone(pool: PgPool) {
 }
 
 /// Someone types an option of a slash command.
-fn types(name: &str) -> String {
+pub(super) fn types(name: &str) -> String {
     let mut event = captured(&runs(name, "fr"));
     event["d"]["type"] = 4.into();
     event["d"]["data"]["options"] =

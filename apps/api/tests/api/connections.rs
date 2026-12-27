@@ -19,6 +19,23 @@ async fn single_connection(pool: &PgPool) -> PgPool {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn confirming_a_discord_link_takes_a_single_connection(pool: PgPool) {
+    let u = users(single_connection(&pool).await).await;
+    sqlx::query(
+        "INSERT INTO discord_link_requests (token_hash, discord_id, discord_name, expires_at)
+         VALUES (sha256(convert_to('token', 'UTF8')), 1, 'Someone', '2100-01-01Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let body = Some(json!({ "token": "token" }));
+    let path = "/discord/link-requests/confirm";
+    let (status, answer) = api(&u.app, "POST", path, Some(&u.ann), body).await;
+    assert_eq!(status, 204, "{answer}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn writes_answer_on_a_single_connection(pool: PgPool) {
     let blog = blog(single_connection(&pool).await).await;
     let u = &blog.u;

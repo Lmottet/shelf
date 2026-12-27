@@ -41,6 +41,7 @@ export const en = {
     entry_date_out_of_range: 'This date is before you started, after you finished, or in the future.',
     author_listed: 'A book still lists this author.',
     guild_joined: 'The bot is still in this guild.',
+    discord_already_linked: 'This account or this Discord identity is already linked.',
     bot_disconnected: 'The Discord bot is disconnected.',
     user_has_blog_posts: 'This person wrote blog posts: delete them first.',
     edition_in_use: 'This book is still in your library or wishlist: remove it first.',

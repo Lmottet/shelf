@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM discord_link_requests\n         WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ee97838af54d0279cdee315a8b386cab9f5595a3c8b88dba8b318525ba48c92f"
+}

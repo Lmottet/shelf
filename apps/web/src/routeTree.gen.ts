@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as LinkDiscordRouteImport } from './routes/link-discord'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SpecimenRouteImport } from './routes/specimen'
 import { Route as AuthenticatedFrameRouteImport } from './routes/_authenticated/_frame'
@@ -22,6 +23,11 @@ import { Route as AuthenticatedFrameAdminDiscordIndexRouteImport } from './route
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinkDiscordRoute = LinkDiscordRouteImport.update({
+  id: '/link-discord',
+  path: '/link-discord',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -75,6 +81,7 @@ const AuthenticatedFrameAdminDiscordIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedFrameIndexRoute
+  '/link-discord': typeof LinkDiscordRoute
   '/login': typeof LoginRoute
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedFrameIndexRoute
+  '/link-discord': typeof LinkDiscordRoute
   '/login': typeof LoginRoute
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
@@ -94,6 +102,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/link-discord': typeof LinkDiscordRoute
   '/login': typeof LoginRoute
   '/specimen': typeof SpecimenRoute
   '/_authenticated/_frame': typeof AuthenticatedFrameRouteWithChildren
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/link-discord'
     | '/login'
     | '/specimen'
     | '/display-name'
@@ -117,10 +127,17 @@ export interface FileRouteTypes {
     | '/admin/discord/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/login' | '/specimen' | '/display-name' | '/admin' | '/admin/discord'
+    | '/'
+    | '/link-discord'
+    | '/login'
+    | '/specimen'
+    | '/display-name'
+    | '/admin'
+    | '/admin/discord'
   id:
     | '__root__'
     | '/_authenticated'
+    | '/link-discord'
     | '/login'
     | '/specimen'
     | '/_authenticated/_frame'
@@ -134,6 +151,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  LinkDiscordRoute: typeof LinkDiscordRoute
   LoginRoute: typeof LoginRoute
   SpecimenRoute: typeof SpecimenRoute
 }
@@ -145,6 +163,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/link-discord': {
+      id: '/link-discord'
+      path: '/link-discord'
+      fullPath: '/link-discord'
+      preLoaderRoute: typeof LinkDiscordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -274,6 +299,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  LinkDiscordRoute: LinkDiscordRoute,
   LoginRoute: LoginRoute,
   SpecimenRoute: SpecimenRoute,
 }

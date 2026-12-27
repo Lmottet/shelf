@@ -1,7 +1,8 @@
 //! The Discord bot (ADR 0006): a task of the API process. `gateway` holds the
 //! connection, `handle` is what the rest of the API sees, `events` takes the gateway events in, `guilds` keeps
 //! the Guilds and serves them to Admins, `commands` owns the slash command menu
-//! and answers a command, `health` tells a monitor when the
+//! and answers a command, `links` pairs a Discord
+//! identity with a User, `health` tells a monitor when the
 //! connection is lost.
 
 pub(crate) mod channels;
@@ -11,6 +12,7 @@ mod gateway;
 pub(crate) mod guilds;
 mod handle;
 pub(crate) mod health;
+pub(crate) mod links;
 mod settings;
 
 pub use commands::{Audience, Complete, Descriptions, Invocation, Menu, Run, SlashCommand};

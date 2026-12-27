@@ -59,6 +59,8 @@ export * from './libraryBadges';
 export * from './libraryItemView';
 export * from './libraryStats';
 export * from './libraryView';
+export * from './linkRequestPreview';
+export * from './linkRequestToken';
 export * from './listBlogPostsParams';
 export * from './loanDirection';
 export * from './lookupRequest';

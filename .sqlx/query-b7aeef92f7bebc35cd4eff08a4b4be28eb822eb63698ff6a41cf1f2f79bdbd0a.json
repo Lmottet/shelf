@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.discord_name,\n                  EXISTS (SELECT 1 FROM discord_links WHERE user_id = $3) AS \"user_linked!\",\n                  EXISTS (SELECT 1 FROM discord_links l WHERE l.discord_id = r.discord_id)\n                      AS \"discord_linked!\"\n           FROM discord_link_requests r\n           WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "discord_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "discord_link_requests",
+            "name": "discord_name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_linked!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "discord_linked!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "b7aeef92f7bebc35cd4eff08a4b4be28eb822eb63698ff6a41cf1f2f79bdbd0a"
+}

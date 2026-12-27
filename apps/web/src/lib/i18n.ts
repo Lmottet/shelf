@@ -7,6 +7,7 @@ import { isLanguage, languages, resources as sharedResources, type Language } fr
 import * as app from '@/components/strings';
 import * as admin from '@/features/admin/strings';
 import * as login from '@/features/auth/strings';
+import * as discordLink from '@/features/discord-link/strings';
 import * as discord from '@/features/discord/strings';
 import * as displayName from '@/features/display-name/strings';
 import * as home from '@/features/home/strings';
@@ -38,8 +39,26 @@ export function chooseLanguage(instance: i18n, language: Language): void {
  * from the `strings.ts` next to it (French is the reference, `en` satisfies its shape).
  */
 export const resources = {
-  fr: { ...sharedResources.fr, app: app.fr, login: login.fr, displayName: displayName.fr, home: home.fr, admin: admin.fr, discord: discord.fr },
-  en: { ...sharedResources.en, app: app.en, login: login.en, displayName: displayName.en, home: home.en, admin: admin.en, discord: discord.en },
+  fr: {
+    ...sharedResources.fr,
+    app: app.fr,
+    login: login.fr,
+    displayName: displayName.fr,
+    home: home.fr,
+    admin: admin.fr,
+    discord: discord.fr,
+    discordLink: discordLink.fr,
+  },
+  en: {
+    ...sharedResources.en,
+    app: app.en,
+    login: login.en,
+    displayName: displayName.en,
+    home: home.en,
+    admin: admin.en,
+    discord: discord.en,
+    discordLink: discordLink.en,
+  },
 } as const;
 
 declare module 'i18next' {

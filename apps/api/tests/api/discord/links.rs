@@ -1,0 +1,309 @@
+//! Discord links: `/link`, confirming or cancelling what it asked for, and what
+//! a linked User may then run.
+
+use futures_util::future::BoxFuture;
+use serde_json::{Value, json};
+use shelf_api::discord::{Audience, Invocation, Menu, SlashCommand};
+use sqlx::PgPool;
+use time::Duration;
+use twilight_interactions::command::CreateCommand;
+use twilight_model::application::command::{CommandOptionChoice, CommandOptionChoiceValue};
+
+use super::{
+    TOKEN,
+    commands::{accepted, command, discord_hears_back, runs, said, types},
+    hear,
+};
+use crate::support::{Users, api, users_with_env};
+
+/// The Discord identity in the captured interaction.
+const SOMEONE: &str = "200000000000000002";
+const ANOTHER: &str = "200000000000000009";
+
+/// `event`, from another Discord identity.
+fn from(identity: &str, event: &str) -> String {
+    let mut event: Value = serde_json::from_str(event).unwrap();
+    event["d"]["member"]["user"]["id"] = identity.into();
+    event.to_string()
+}
+
+/// What the bot answered `event` with, and whether the answer was private.
+async fn answer(u: &Users, event: String) -> (String, bool) {
+    u.app.mock.reset().await;
+    discord_hears_back(u, accepted()).await;
+    hear(u, event).await;
+    let said = said(u).await;
+    let content = said[1].2["content"].as_str().unwrap().to_owned();
+    (content, said[0].2["data"]["flags"] == 64)
+}
+
+/// Run `/link` as `identity`: the token of the address the bot gave.
+async fn asks_to_link(u: &Users, identity: &str) -> String {
+    let (reply, private) = answer(u, from(identity, &runs("link", "en-US"))).await;
+    assert!(private, "{reply}");
+    let (_, rest) = reply.split_once("/link-discord#").expect("an address");
+    rest.strip_suffix('>').expect("no preview").to_owned()
+}
+
+/// `preview`, `confirm` or `cancel` a Link request, without the request id a
+/// Problem carries.
+async fn request(u: &Users, action: &str, token: &str, bearer: Option<&str>) -> (u16, Value) {
+    let path = format!("/discord/link-requests/{action}");
+    let body = Some(json!({ "token": token }));
+    let (status, mut body) = api(&u.app, "POST", &path, bearer, body).await;
+    if let Some(body) = body.as_object_mut() {
+        body.remove("request_id");
+    }
+    (status, body)
+}
+
+async fn preview(u: &Users, token: &str, bearer: &str) -> Value {
+    let (status, body) = request(u, "preview", token, Some(bearer)).await;
+    assert_eq!(status, 200, "{body}");
+    body
+}
+
+/// Link `identity` to the User signed in with `bearer`.
+async fn link(u: &Users, identity: &str, bearer: &str) {
+    let token = asks_to_link(u, identity).await;
+    let (status, body) = request(u, "confirm", &token, Some(bearer)).await;
+    assert_eq!(status, 204, "{body}");
+}
+
+async fn assert_gone(u: &Users, token: &str) {
+    for action in ["preview", "confirm", "cancel"] {
+        let (status, body) = request(u, action, token, Some(&u.bob)).await;
+        assert_eq!(
+            (status, &body["code"]),
+            (404, &json!("not_found")),
+            "{action}"
+        );
+    }
+}
+
+async fn linked(pool: &PgPool) -> Vec<(i64, String, String)> {
+    sqlx::query_as(
+        "SELECT l.discord_id, l.discord_name, u.email::text
+         FROM discord_links l JOIN users u ON u.id = l.user_id ORDER BY l.discord_id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn link_answers_privately_with_an_address_that_confirms_once(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    let (reply, private) = answer(&u, runs("link", "fr")).await;
+    assert!(private);
+    let french = "Ouvre cette adresse pour lier Discord à ton compte Shelf.";
+    assert!(reply.starts_with(french), "{reply}");
+    let token = asks_to_link(&u, SOMEONE).await;
+
+    // Only its hash is stored.
+    let hashed: bool = sqlx::query_scalar(
+        "SELECT token_hash = sha256(convert_to($1, 'UTF8')) FROM discord_link_requests",
+    )
+    .bind(&token)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(hashed);
+
+    assert_eq!(
+        preview(&u, &token, &u.ann).await,
+        json!({ "discord_name": "Someone", "user_linked": false, "discord_linked": false })
+    );
+    let (status, body) = request(&u, "confirm", &token, Some(&u.ann)).await;
+    assert_eq!(status, 204, "{body}");
+    let ann = (
+        SOMEONE.parse().unwrap(),
+        "Someone".to_owned(),
+        "ann@example.com".to_owned(),
+    );
+    assert_eq!(linked(&pool).await, [ann]);
+    assert_gone(&u, &token).await;
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_request_that_expired_was_replaced_or_cancelled_is_gone(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    assert_gone(&u, "never-given").await;
+
+    let replaced = asks_to_link(&u, SOMEONE).await;
+    let cancelled = asks_to_link(&u, SOMEONE).await;
+    assert_gone(&u, &replaced).await;
+    let (status, body) = request(&u, "cancel", &cancelled, Some(&u.ann)).await;
+    assert_eq!(status, 204, "{body}");
+    assert_gone(&u, &cancelled).await;
+
+    let expired = asks_to_link(&u, SOMEONE).await;
+    u.app
+        .clock
+        .advance(Duration::minutes(10) - Duration::SECOND);
+    preview(&u, &expired, &u.ann).await;
+    u.app.clock.advance(Duration::SECOND);
+    assert_gone(&u, &expired).await;
+    assert_eq!(linked(&pool).await, []);
+
+    // The next /link purges what expired.
+    asks_to_link(&u, ANOTHER).await;
+    let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM discord_link_requests")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(waiting, 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_link_request_needs_a_signed_in_user(pool: PgPool) {
+    let u = users_with_env(pool, &[TOKEN]).await;
+    let token = asks_to_link(&u, SOMEONE).await;
+    for action in ["preview", "confirm", "cancel"] {
+        let (status, _) = request(&u, action, &token, None).await;
+        assert_eq!(status, 401, "{action}");
+    }
+    preview(&u, &token, &u.ann).await;
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_and_a_discord_identity_are_linked_once(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    link(&u, SOMEONE, &u.ann).await;
+
+    // The identity is taken, then Ann is.
+    for (identity, bearer, user_linked, discord_linked) in [
+        (SOMEONE, &u.bob, false, true),
+        (ANOTHER, &u.ann, true, false),
+    ] {
+        let token = asks_to_link(&u, identity).await;
+        let seen = preview(&u, &token, bearer).await;
+        assert_eq!(seen["user_linked"], user_linked);
+        assert_eq!(seen["discord_linked"], discord_linked);
+        let (status, body) = request(&u, "confirm", &token, Some(bearer)).await;
+        assert_eq!(
+            (status, &body["code"]),
+            (409, &json!("discord_already_linked"))
+        );
+        // Refused, the request is not used up.
+        preview(&u, &token, bearer).await;
+    }
+    assert_eq!(linked(&pool).await.len(), 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_removed_users_identity_may_link_another(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    link(&u, SOMEONE, &u.ann).await;
+    let (_, me) = api(&u.app, "GET", "/me", Some(&u.ann), None).await;
+    let path = format!("/users/{}", me["id"].as_str().unwrap());
+    let (status, body) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 204, "{body}");
+
+    assert_eq!(linked(&pool).await, []);
+    link(&u, SOMEONE, &u.bob).await;
+}
+
+#[derive(CreateCommand)]
+#[command(name = "ping", desc = "replaced by the list")]
+struct Ping;
+
+fn says_user(used: Invocation) -> BoxFuture<'static, String> {
+    Box::pin(async move {
+        let used = used;
+        used.user.expect("a linked User").get().to_string()
+    })
+}
+
+fn must_not_run(_: Invocation) -> BoxFuture<'static, String> {
+    panic!("a refused command ran")
+}
+
+fn for_audience(audience: Audience, run: shelf_api::discord::Run) -> Vec<SlashCommand> {
+    vec![command::<Ping>(audience, Menu::Global, run)]
+}
+
+async fn id_of(u: &Users, bearer: &str) -> String {
+    let (_, me) = api(&u.app, "GET", "/me", Some(bearer), None).await;
+    me["id"].as_str().unwrap().to_owned()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_unlinked_caller_is_told_to_run_link(pool: PgPool) {
+    let mut u = users_with_env(pool, &[TOKEN]).await;
+    for audience in [Audience::LinkedUser, Audience::Admin] {
+        u.app = u.app.with_commands(for_audience(audience, must_not_run));
+        for (locale, refusal) in [
+            (
+                "fr",
+                "Ton compte Discord n’est pas encore lié à Shelf. Tape /link.",
+            ),
+            (
+                "de",
+                "Your Discord account isn’t linked to Shelf yet. Run /link.",
+            ),
+        ] {
+            let told = answer(&u, runs("ping", locale)).await;
+            assert_eq!(told, (refusal.to_owned(), true), "{audience:?}");
+        }
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_linked_user_runs_their_commands_and_only_an_admin_the_admins(pool: PgPool) {
+    let mut u = users_with_env(pool.clone(), &[TOKEN]).await;
+    link(&u, SOMEONE, &u.ann).await;
+    link(&u, ANOTHER, &u.admin).await;
+    let ann = id_of(&u, &u.ann).await;
+    let admin = id_of(&u, &u.admin).await;
+
+    u.app = u
+        .app
+        .with_commands(for_audience(Audience::LinkedUser, says_user));
+    assert_eq!(answer(&u, runs("ping", "fr")).await, (ann, false));
+
+    u.app = u
+        .app
+        .with_commands(for_audience(Audience::Admin, says_user));
+    let by_admin = answer(&u, from(ANOTHER, &runs("ping", "fr"))).await;
+    assert_eq!(by_admin, (admin, false));
+    let refused = "You don’t have access to this command.".to_owned();
+    assert_eq!(answer(&u, runs("ping", "en-US")).await, (refused, true));
+
+    // A link that cannot be read lets no one through.
+    sqlx::query("ALTER TABLE discord_links RENAME TO gone")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let failed = "The command failed. Try again.".to_owned();
+    assert_eq!(answer(&u, runs("ping", "en-US")).await, (failed, true));
+}
+
+fn suggests_the_user(used: Invocation) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
+    Box::pin(async move {
+        let used = used;
+        let id = used.user.expect("a linked User").get().to_string();
+        vec![CommandOptionChoice {
+            name: id.clone(),
+            name_localizations: None,
+            value: CommandOptionChoiceValue::String(id),
+        }]
+    })
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_linked_user_is_given_suggestions(pool: PgPool) {
+    let mut u = users_with_env(pool, &[TOKEN]).await;
+    link(&u, SOMEONE, &u.ann).await;
+    let commands = vec![
+        command::<Ping>(Audience::LinkedUser, Menu::Global, must_not_run)
+            .autocomplete(suggests_the_user),
+    ];
+    u.app = u.app.with_commands(commands);
+    u.app.mock.reset().await;
+    discord_hears_back(&u, accepted()).await;
+    hear(&u, types("ping")).await;
+
+    let choices = &said(&u).await[0].2["data"]["choices"];
+    assert_eq!(choices[0]["value"], id_of(&u, &u.ann).await);
+}

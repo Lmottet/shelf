@@ -49,6 +49,8 @@ pub enum ProblemCode {
     AuthorListed,
     /// The bot is still in the Guild.
     GuildJoined,
+    /// The User or the Discord identity already has a Discord link.
+    DiscordAlreadyLinked,
     /// The Discord bot has been disconnected for several minutes.
     BotDisconnected,
     /// The User wrote Blog Posts, which keep their byline.
@@ -158,6 +160,8 @@ pub enum ApiError {
     AuthorListed,
     #[error("the bot is still in the Guild")]
     GuildJoined,
+    #[error("already linked to Discord")]
+    DiscordAlreadyLinked,
     #[error("the Discord bot is disconnected")]
     BotDisconnected,
     #[error("the User wrote Blog Posts")]
@@ -381,6 +385,10 @@ impl IntoResponse for ApiError {
             ApiError::GuildJoined => {
                 conflict(ProblemCode::GuildJoined, "The bot is still in this Guild.")
             }
+            ApiError::DiscordAlreadyLinked => conflict(
+                ProblemCode::DiscordAlreadyLinked,
+                "The User or the Discord identity already has a Discord link.",
+            ),
             // Not logged: a monitor asks every few minutes, and the gateway
             // already logs why the connection dropped.
             ApiError::BotDisconnected => unavailable(

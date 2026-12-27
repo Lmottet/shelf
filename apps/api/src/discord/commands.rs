@@ -7,6 +7,7 @@
 use std::{any::Any, collections::HashMap, fmt, panic, time::Duration};
 
 use futures_util::{FutureExt, future::BoxFuture};
+use tokio::time::Instant;
 use twilight_http::{
     api_error::ApiError as DiscordError,
     error::{Error, ErrorType},
@@ -27,15 +28,15 @@ use twilight_model::{
     },
 };
 
-use super::guild_settings;
-use crate::state::AppState;
+use super::{guild_settings, links};
+use crate::{auth::Role, ids::UserId, state::AppState};
 
 /// Discord's refusal of a second acknowledgement.
 const ALREADY_ACKNOWLEDGED: u64 = 40060;
 
-/// How long reading a Guild's switches may hold back an acknowledgement, which
-/// Discord waits 3 seconds for.
-const SWITCH_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long what is read before answering (a Guild's switches, the caller's
+/// Discord link, suggestions) may take in all. Discord waits 3 seconds.
+const ANSWER_WITHIN: Duration = Duration::from_secs(2);
 
 /// How long a command may run before its caller is told that it failed.
 const RUN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -78,6 +79,10 @@ pub struct Invocation {
     pub caller: Id<UserMarker>,
     /// What Discord shows for the caller.
     pub caller_name: String,
+    /// The User the caller is linked to. Looked up only for a command for a
+    /// linked User or an Admin, which then always has one; `None` for one
+    /// anyone may run.
+    pub user: Option<UserId>,
 }
 
 /// It names a person and what they typed.
@@ -147,9 +152,9 @@ impl SlashCommand {
     }
 }
 
-/// Every slash command of the bot. None yet.
+/// Every slash command of the bot.
 pub(crate) fn all() -> Vec<SlashCommand> {
-    Vec::new()
+    vec![links::command()]
 }
 
 fn definitions(state: &AppState, menu: Menu) -> Vec<Command> {
@@ -223,14 +228,63 @@ pub(super) async fn register_again(state: AppState) {
 
 /// Why a fun command may not run in this Guild; `None` when it may. It does
 /// not when the switch cannot be read.
-async fn fun_command_refusal(state: &AppState, guild: Option<Id<GuildMarker>>) -> Option<Refusal> {
+async fn fun_command_refusal(
+    state: &AppState,
+    guild: Option<Id<GuildMarker>>,
+    deadline: Instant,
+) -> Option<Refusal> {
     let Some(guild) = guild else {
         return Some(Refusal::SwitchedOff);
     };
-    match tokio::time::timeout(SWITCH_TIMEOUT, guild_settings(state, guild)).await {
+    match tokio::time::timeout_at(deadline, guild_settings(state, guild)).await {
         Ok(Ok(Some(settings))) if settings.commands_enabled => None,
         Ok(Ok(_)) => Some(Refusal::SwitchedOff),
         Ok(Err(_)) | Err(_) => Some(Refusal::Unreadable),
+    }
+}
+
+/// Whether this caller may run a command here, and the linked User it is run
+/// for, if it asks for one.
+async fn admit(
+    state: &AppState,
+    command: &SlashCommand,
+    guild: Option<Id<GuildMarker>>,
+    caller: Id<UserMarker>,
+    deadline: Instant,
+) -> Result<Option<UserId>, Refusal> {
+    // Discord may still list a command that was switched off.
+    if command.menu == Menu::FunCommands
+        && let Some(refusal) = fun_command_refusal(state, guild, deadline).await
+    {
+        return Err(refusal);
+    }
+    match command.audience {
+        Audience::Anyone => Ok(None),
+        audience @ (Audience::LinkedUser | Audience::Admin) => {
+            linked_caller(state, audience, caller, deadline)
+                .await
+                .map(Some)
+        }
+    }
+}
+
+/// The User a caller is linked to, if the command may be theirs.
+async fn linked_caller(
+    state: &AppState,
+    audience: Audience,
+    caller: Id<UserMarker>,
+    deadline: Instant,
+) -> Result<UserId, Refusal> {
+    match tokio::time::timeout_at(deadline, links::linked_user(state, caller)).await {
+        Ok(Ok(Some((user, role)))) if audience != Audience::Admin || role == Role::Admin => {
+            Ok(user)
+        }
+        Ok(Ok(Some(_))) => Err(Refusal::NoAccess),
+        Ok(Ok(None)) => Err(Refusal::Unlinked),
+        Ok(Err(_)) | Err(_) => {
+            tracing::warn!("Discord link not read");
+            Err(Refusal::Failed)
+        }
     }
 }
 
@@ -280,10 +334,13 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     let Some(http) = state.discord.http() else {
         return;
     };
-    // Discord may still list a command that was switched off.
-    let switched_off = match command.menu {
-        Menu::FunCommands => fun_command_refusal(&state, interaction.guild_id).await,
-        Menu::Global => None,
+    // Everything read before answering shares it.
+    let deadline = Instant::now() + ANSWER_WITHIN;
+    // Read before the acknowledgement, which fixes who sees the reply.
+    let admitted = admit(&state, command, interaction.guild_id, caller, deadline).await;
+    let (user, refused) = match admitted {
+        Ok(user) => (user, None),
+        Err(refusal) => (None, Some(refusal)),
     };
     let invocation = Invocation {
         state: state.clone(),
@@ -292,12 +349,8 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         guild: interaction.guild_id,
         caller,
         caller_name,
+        user,
     };
-    // There are no Discord links yet, so nobody is a linked User or an Admin.
-    let refused = switched_off.or(match command.audience {
-        Audience::Anyone => None,
-        Audience::LinkedUser | Audience::Admin => Some(Refusal::NoAccess),
-    });
 
     let client = http.interaction(interaction.application_id);
     if completing {
@@ -306,7 +359,7 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         };
         // Who may not run it is suggested nothing.
         let (choices, panicked) = match refused {
-            None => suggest(complete, invocation).await,
+            None => suggest(complete, invocation, deadline).await,
             Some(_) => (Vec::new(), None),
         };
         let suggestions = InteractionResponse {
@@ -376,9 +429,10 @@ fn resume(panicked: Option<Box<dyn Any + Send>>) {
 async fn suggest(
     complete: Complete,
     invocation: Invocation,
+    deadline: Instant,
 ) -> (Vec<CommandOptionChoice>, Option<Box<dyn Any + Send>>) {
     let running = panic::AssertUnwindSafe(async move { complete(invocation).await }).catch_unwind();
-    match tokio::time::timeout(SWITCH_TIMEOUT, running).await {
+    match tokio::time::timeout_at(deadline, running).await {
         Ok(Ok(mut choices)) => {
             choices.truncate(MOST_CHOICES);
             (choices, None)
@@ -398,7 +452,7 @@ async fn run(run: Run, invocation: Invocation) -> (String, Option<Box<dyn Any + 
     let locale = invocation.locale.clone();
     // Nothing the command shares is read again after a panic.
     let running = panic::AssertUnwindSafe(async move { run(invocation).await }).catch_unwind();
-    let failed = || Refusal::Failed.text(locale.as_deref()).to_owned();
+    let failed = || failed(locale.as_deref());
     match tokio::time::timeout(RUN_TIMEOUT, running).await {
         Ok(Ok(reply)) => (reply, None),
         Ok(Err(panic)) => (failed(), Some(panic)),
@@ -409,10 +463,17 @@ async fn run(run: Run, invocation: Invocation) -> (String, Option<Box<dyn Any + 
     }
 }
 
+/// The reply of a command that could not do its work.
+pub(super) fn failed(locale: Option<&str>) -> String {
+    Refusal::Failed.text(locale).to_owned()
+}
+
 /// Why a command gets no reply of its own.
 #[derive(Clone, Copy)]
 enum Refusal {
     NoAccess,
+    /// The caller has no Discord link.
+    Unlinked,
     SwitchedOff,
     /// Whether it is switched off cannot be told.
     Unreadable,
@@ -426,6 +487,10 @@ impl Refusal {
         match self {
             Self::NoAccess if french => "Tu n’as pas accès à cette commande.",
             Self::NoAccess => "You don’t have access to this command.",
+            Self::Unlinked if french => {
+                "Ton compte Discord n’est pas encore lié à Shelf. Tape /link."
+            }
+            Self::Unlinked => "Your Discord account isn’t linked to Shelf yet. Run /link.",
             Self::SwitchedOff if french => "Cette commande est désactivée dans cette guilde.",
             Self::SwitchedOff => "This command is switched off in this guild.",
             Self::Unreadable if french => {
