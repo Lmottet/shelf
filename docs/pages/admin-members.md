@@ -26,7 +26,8 @@ The Members place in Admin mode.
 - **Revoke** a waiting invitation, without asking: the email can be invited again.
 - **Remove** a member, never an Admin. It asks first, names the person and says:
   - deleted for good: their Library (with its Readings, Quotes, Tags and Loans), Reading goals,
-    Meeting Answers and Tag Suggestions;
+    Meeting Answers and Tag Suggestions. Other members also lose the record of what they borrowed
+    from them;
   - kept: books they added for everyone, and Loans other members made to them, under their name;
   - they can't sign in unless invited again, and would start with an empty Library.
 
