@@ -84,7 +84,7 @@ async fn a_collectors_and_a_standard_edition_coexist(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn any_user_adds_anothers_manual_edition_but_not_an_unknown_one(pool: PgPool) {
+async fn any_user_adds_a_manual_edition_but_not_an_unknown_one(pool: PgPool) {
     let u = users(pool.clone()).await;
     let body = json!({ "title": "Mine", "format": "ebook" });
     let (_, manual) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
