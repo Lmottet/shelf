@@ -32,6 +32,7 @@ import type {
   GetLibraryStatsParams,
   GetOwnLibraryStatsParams,
   GetSeriesParams,
+  GroupBooks,
   Guild,
   GuildChannel,
   Health,
@@ -81,6 +82,7 @@ import type {
   ReturnLoan,
   ReturnedLoan,
   SearchAuthorsParams,
+  SearchGroupBooksParams,
   SearchSeriesParams,
   Series,
   SeriesName,
@@ -4739,6 +4741,81 @@ export const removeEditionSeries = async (id: string,
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type searchGroupBooksResponse200 = {
+  data: GroupBooks
+  status: 200
+}
+
+export type searchGroupBooksResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type searchGroupBooksResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type searchGroupBooksResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type searchGroupBooksResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type searchGroupBooksResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchGroupBooksResponseSuccess = (searchGroupBooksResponse200) & {
+  headers: Headers;
+};
+export type searchGroupBooksResponseError = (searchGroupBooksResponse400 | searchGroupBooksResponse401 | searchGroupBooksResponse429 | searchGroupBooksResponse500 | searchGroupBooksResponse503) & {
+  headers: Headers;
+};
+
+export type searchGroupBooksResponse = (searchGroupBooksResponseSuccess | searchGroupBooksResponseError)
+
+export const getSearchGroupBooksUrl = (params: SearchGroupBooksParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/group/books?${stringifiedParams}` : `/group/books`
+}
+
+/**
+ * The Editions the text finds that at least one User owns, each with its
+ * owners, you included. An ISBN-10 or ISBN-13 finds that book; other text
+ * finds those whose title and Author names hold every word, ignoring case and
+ * accents. Borrowed items and Wishlists neither list a book nor appear among
+ * its owners. At most 50 books; blank text finds none.
+ * @summary Search the books of the group.
+ */
+export const searchGroupBooks = async (params: SearchGroupBooksParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchGroupBooksResponse> => {
+
+  return kyFetch<searchGroupBooksResponse>(getSearchGroupBooksUrl(params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

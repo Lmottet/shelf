@@ -567,6 +567,24 @@ pub(crate) async fn in_order(db: &sqlx::PgPool, ids: &[Uuid]) -> Result<Vec<Uuid
     .await?)
 }
 
+/// The first `limit` of those of `ids` that are Editions, by title ignoring
+/// case and accents, then title, then id.
+pub(crate) async fn by_title(
+    db: &sqlx::PgPool,
+    ids: &[Uuid],
+    limit: usize,
+) -> Result<Vec<Uuid>, ApiError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT id FROM editions WHERE id = ANY($1)
+         ORDER BY match_key(title), title, id
+         LIMIT $2",
+        ids,
+        i64::try_from(limit).unwrap_or(i64::MAX)
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 /// The Editions a typed search finds, in no order: those of an ISBN-10 or
 /// ISBN-13, or those whose title and Author names hold every word, ignoring
 /// case and accents. Punctuation parts words and is never required.

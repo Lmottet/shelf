@@ -335,3 +335,167 @@ async fn same_tome_has_manual_editions_for_everyone(pool: PgPool) {
     }
     assert_eq!(same_tome(&answer(&u, &u.bob, manual).await), [shared]);
 }
+
+async fn search(u: &Users, bearer: Option<&str>, q: &str) -> (u16, Value) {
+    let path = format!("/group/books?q={q}");
+    api(&u.app, "GET", &path, bearer, None).await
+}
+
+async fn found(u: &Users, bearer: &str, q: &str) -> Value {
+    let (status, body) = search(u, Some(bearer), q).await;
+    assert_eq!(status, 200, "{body}");
+    body
+}
+
+fn titles(answer: &Value) -> Vec<&str> {
+    let books = answer["books"].as_array().unwrap();
+    books
+        .iter()
+        .map(|b| b["edition"]["title"].as_str().unwrap())
+        .collect()
+}
+
+/// A manual Edition by one Author.
+async fn written(u: &Users, title: &str, author: &str) -> Uuid {
+    let body = json!({
+        "title": title, "format": "physical", "authors": [{ "name": author }],
+    });
+    let edition = create_manual_edition(u, &u.ann, body).await;
+    edition["id"].as_str().unwrap().parse().unwrap()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_search_finds_owned_books_by_title_author_or_isbn(pool: PgPool) {
+    let u = users(pool).await;
+    let dune = written(&u, "Dune", "Frank Herbert").await;
+    add_to_library(&u, &u.ann, dune, "owned").await;
+    let emma = shared_edition(&u.pool, "9780306406157", "Emma").await;
+    add_to_library(&u, &u.bob, emma, "owned").await;
+
+    for (q, title) in [
+        ("dun", "Dune"),
+        ("HERBERT", "Dune"),
+        ("9780306406157", "Emma"),
+        ("0-306-40615-2", "Emma"),
+    ] {
+        assert_eq!(titles(&found(&u, &u.ann, q).await), [title], "{q}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_search_needs_a_login_and_blank_text_finds_nothing(pool: PgPool) {
+    let u = users(pool).await;
+    let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
+    add_to_library(&u, &u.ann, edition, "owned").await;
+
+    assert_eq!(search(&u, None, "book").await.0, 401);
+    for q in ["", "%20%20", "%3F%21", "zebra"] {
+        assert_eq!(
+            found(&u, &u.bob, q).await,
+            json!({ "books": [], "more": false }),
+            "{q}"
+        );
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_book_is_found_with_every_owner_the_caller_included(pool: PgPool) {
+    let u = users(pool).await;
+    let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
+    let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
+    let dan = bearer_for(&u.app, "sub-dan", "dan@example.com", "member").await;
+    set_display_name(&u, &u.ann, "Ann").await;
+    set_display_name(&u, &u.bob, "Bob").await;
+    // Nameless, and first to add theirs.
+    let nameless = add_to_library(&u, &u.admin, edition, "owned").await;
+    let bobs = add_to_library(&u, &u.bob, edition, "owned").await;
+    let anns = add_to_library(&u, &u.ann, edition, "owned").await;
+    add_to_library(&u, &cat, edition, "borrowed").await;
+    add_to_library(&u, &dan, edition, "wishlist").await;
+    let loan = lend(&u, &u.ann, &anns, json!({ "name": "Aunt Jo" })).await;
+
+    let answer = found(&u, &u.bob, "book").await;
+    let book = &answer["books"][0];
+    assert_eq!(book["edition"]["id"], json!(edition));
+    assert_eq!(owner_items(book), [&anns, &bobs, &nameless]);
+    assert_eq!(
+        book["owners"][0],
+        json!({
+            "user": { "id": user_id(&u, &u.ann).await, "display_name": "Ann" },
+            "library_id": library_id(&u, &u.ann).await,
+            "item_id": anns,
+            "lent": true,
+        })
+    );
+    assert_eq!(book["owners"][1]["lent"], false);
+
+    return_loan(&u, &u.ann, &loan).await;
+    let answer = found(&u, &u.bob, "book").await;
+    assert_eq!(answer["books"][0]["owners"][0]["lent"], false);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_book_only_borrowed_or_wished_for_is_not_found(pool: PgPool) {
+    let u = users(pool).await;
+    for (isbn, ownership) in [("9780140328721", "borrowed"), ("9780306406157", "wishlist")] {
+        let edition = shared_edition(&u.pool, isbn, "A Book").await;
+        add_to_library(&u, &u.ann, edition, ownership).await;
+    }
+    shared_edition(&u.pool, "9780131103627", "A Book nobody has").await;
+
+    assert_eq!(found(&u, &u.ann, "book").await["books"], json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn books_are_sorted_by_title_ignoring_case_and_accents_then_id(pool: PgPool) {
+    let u = users(pool).await;
+    let mut ids = Vec::new();
+    // The years run against the titles.
+    for (isbn, title, year) in [
+        ("9780140328721", "Saga zoo", 1990),
+        ("9780306406157", "saga Été", 2000),
+        ("9780131103627", "Saga eve", 2010),
+        ("9780201633610", "Saga apple", 2020),
+        ("9780596007126", "Saga apple", 1980),
+    ] {
+        let edition = shared_edition(&u.pool, isbn, title).await;
+        correct_edition(&u, edition, json!({ "publication_year": year })).await;
+        add_to_library(&u, &u.ann, edition, "owned").await;
+        ids.push(edition);
+    }
+
+    let answer = found(&u, &u.bob, "saga").await;
+    let seen: Vec<&str> = answer["books"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["edition"]["id"].as_str().unwrap())
+        .collect();
+    let expected = [ids[3], ids[4], ids[1], ids[2], ids[0]].map(|id| id.to_string());
+    assert_eq!(seen, expected);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn at_most_50_owned_books_are_answered_and_more_are_flagged(pool: PgPool) {
+    let u = users(pool).await;
+    // Unowned matches that would come first by title.
+    let unowned = "INSERT INTO editions (id, title, format, source, created_at)
+         SELECT gen_random_uuid(), 'Book 000', 'physical', 'manual', now()
+         FROM generate_series(1, 60)";
+    sqlx::query(unowned).execute(&u.pool).await.unwrap();
+    for n in 1..=50 {
+        let edition = written(&u, &format!("Book {n:03}"), "Anon").await;
+        add_to_library(&u, &u.ann, edition, "owned").await;
+    }
+    let all = found(&u, &u.bob, "book").await;
+    assert_eq!(titles(&all).len(), 50);
+    assert_eq!(all["more"], false);
+
+    let last = written(&u, "Book 051", "Anon").await;
+    add_to_library(&u, &u.ann, last, "owned").await;
+    let cut = found(&u, &u.bob, "book").await;
+    assert_eq!(cut["more"], true);
+    let seen = titles(&cut);
+    assert_eq!(seen.len(), 50);
+    assert_eq!((seen[0], seen[49]), ("Book 001", "Book 050"));
+}
