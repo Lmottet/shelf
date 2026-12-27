@@ -146,18 +146,20 @@ async fn a_failing_request_reports_the_allowed_fields_and_nothing_else(pool: PgP
 
     let events = sent.events();
     assert_eq!(events.len(), 4, "{events:?}");
-    let [column, again, table, _typed] = &events[..] else {
+    let [column, again, table, typed] = &events[..] else {
         unreachable!()
     };
     assert_eq!(column.fingerprint, again.fingerprint);
     assert_ne!(column.fingerprint, table.fingerprint);
+    // The same failure of the same path, by another method.
+    assert_ne!(table.fingerprint, typed.fingerprint);
     assert_eq!(
         *column.fingerprint,
-        ["internal error", "/tags", "database:42703"]
+        ["internal error", "GET /tags", "database:42703"]
     );
     assert_eq!(column.release.as_deref(), Some(TEST_SHA));
     assert_eq!(tag(column, "request_id"), "column");
-    assert_eq!(tag(column, "route"), "/tags");
+    assert_eq!(tag(column, "route"), "GET /tags");
     assert_eq!(column.exception[0].ty, "internal error");
     let said = column.exception[0].value.as_deref().unwrap();
     assert!(said.contains("database"), "{said}");
@@ -223,7 +225,7 @@ async fn a_handler_that_panics_is_reported_once_and_does_not_wait() {
     assert_eq!(event.level, sentry::Level::Fatal);
     assert_eq!(event.exception[0].ty, "a request handler panicked");
     assert_eq!(event.exception[0].value.as_deref(), Some("kaboom"));
-    assert_eq!(tag(event, "route"), "/boom");
+    assert_eq!(tag(event, "route"), "GET /boom");
     assert_eq!(tag(event, "request_id"), "panicked");
     // Where it panicked, not where the panic was caught. Files and lines take
     // debug information, which a test run may be built without.
@@ -244,7 +246,7 @@ async fn what_a_panic_quotes_stays_here_and_the_route_is_the_template() {
     let events = sent.events();
     assert_eq!(events.len(), 2, "{events:?}");
     assert_eq!(events[0].fingerprint, events[1].fingerprint);
-    assert_eq!(tag(&events[0], "route"), "/boom/{said}");
+    assert_eq!(tag(&events[0], "route"), "GET /boom/{said}");
     let text = serde_json::to_string(&events).unwrap();
     assert!(!text.contains("Ursule"), "{text}");
 }
@@ -280,6 +282,37 @@ async fn a_panic_logged_again_as_it_travels_is_reported_once() {
     let events = sent.events();
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(tag(&events[0], "error_kind"), "panic:inner");
+}
+
+#[test]
+fn a_panic_is_reported_once_whichever_thread_logs_it() {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .build()
+        .unwrap();
+    let (_reporter, sent) = runtime.block_on(async { reporting() });
+
+    // In a spawned task, which logs it where it happens.
+    let here = client();
+    let task = runtime.spawn(async {
+        CLIENT.set(here);
+        report::logging_panic("spawned", async { panic!("in a task") }).await;
+    });
+    assert!(runtime.block_on(task).is_err());
+    // On a thread that logs nothing: whoever joins it does, twice.
+    let joined = std::thread::spawn(|| panic!("far away")).join();
+    assert!(joined.is_err());
+    for _ in 0..2 {
+        tracing::error!(target: "server", panic = "far away", "joined");
+    }
+
+    let events = sent.events();
+    let said: Vec<_> = events
+        .iter()
+        .map(|event| event.exception[0].value.as_deref().unwrap_or_default())
+        .collect();
+    assert_eq!(said, ["in a task", "far away"]);
+    assert!(events.iter().all(|e| e.exception[0].stacktrace.is_some()));
 }
 
 #[tokio::test]

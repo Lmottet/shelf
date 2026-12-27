@@ -4,8 +4,9 @@
 //! [`Reports`] is a `tracing` layer: an event takes its route, `request_id` and
 //! User from the request's span, and its stack from where it was logged. A
 //! panic is logged by whoever catches it, so the panic hook sends nothing: it
-//! keeps the stack for that line, which is reported once, and a panic logged
-//! again as it travels up is not.
+//! keeps the stack for the line that says what the panic said, on whichever
+//! thread and however much later. That line is reported once, and a panic
+//! logged again as it travels up is not.
 //!
 //! What leaves is an allow-list, `allowed`, applied to every event.
 //! The SDK sends from its own thread: nothing here waits on Sentry, except
@@ -13,11 +14,11 @@
 
 use std::{
     borrow::Cow,
-    cell::RefCell,
+    collections::VecDeque,
     fmt,
     net::{IpAddr, SocketAddr},
     panic,
-    sync::{Arc, Once},
+    sync::{Arc, Mutex, MutexGuard, Once, PoisonError},
     time::Duration,
 };
 
@@ -34,7 +35,7 @@ use tracing::{
 };
 use tracing_subscriber::{Layer, layer::Context, registry::LookupSpan};
 
-use crate::config::Config;
+use crate::{config::Config, middleware::panic_message};
 
 pub use crate::middleware::logging_panic;
 
@@ -204,15 +205,29 @@ fn scrub(text: &str) -> String {
 
 /// Where a panic was, kept until it is logged.
 struct Panicked {
+    /// What it said, which the line logging it says too.
+    said: String,
     stacktrace: Option<Stacktrace>,
     /// Without the line, which moves at every change.
     file: Option<String>,
 }
 
-thread_local! {
-    /// The last panic of this thread that no line has reported yet. Whoever
-    /// catches a panic logs it at once, on the thread it happened on.
-    static PANIC: RefCell<Option<Panicked>> = const { RefCell::new(None) };
+/// The panics no line has reported yet, the oldest first. Whoever catches one
+/// may log it on another thread, or after an `await`.
+static PANICS: Mutex<VecDeque<Panicked>> = Mutex::new(VecDeque::new());
+
+/// Enough for those waiting to be logged; a panic nobody logs is pushed out.
+const KEPT_PANICS: usize = 32;
+
+fn panics() -> MutexGuard<'static, VecDeque<Panicked>> {
+    PANICS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The panic that said `said`, if no line has reported it.
+fn take_panic(said: &str) -> Option<Panicked> {
+    let mut panics = panics();
+    let at = panics.iter().position(|panicked| panicked.said == said)?;
+    panics.remove(at)
 }
 
 fn install_panic_hook() {
@@ -221,11 +236,16 @@ fn install_panic_hook() {
         let next = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
             let panicked = Panicked {
+                said: panic_message(info.payload()).to_owned(),
                 stacktrace: current_stacktrace().map(before_the_panic),
                 file: info.location().map(|at| at.file().to_owned()),
             };
-            // Gone while the thread ends.
-            let _ = PANIC.try_with(|slot| slot.replace(Some(panicked)));
+            let mut panics = panics();
+            panics.push_back(panicked);
+            if panics.len() > KEPT_PANICS {
+                panics.pop_front();
+            }
+            drop(panics);
             next(info);
         }));
     });
@@ -295,6 +315,7 @@ struct Fields {
     error_kind: Option<String>,
     panic: Option<String>,
     request_id: Option<String>,
+    method: Option<String>,
     route: Option<String>,
     user_id: Option<String>,
 }
@@ -307,6 +328,7 @@ impl Fields {
             "error_kind" => &mut self.error_kind,
             "panic" => &mut self.panic,
             "request_id" => &mut self.request_id,
+            "method" => &mut self.method,
             "route" => &mut self.route,
             "user_id" => &mut self.user_id,
             _ => return,
@@ -381,8 +403,8 @@ where
         let mut said = Fields::default();
         event.record(&mut said);
         // A panic with nothing kept of it was already reported.
-        let panicked = if said.panic.is_some() {
-            let Some(panicked) = PANIC.with(RefCell::take) else {
+        let panicked = if let Some(panic) = &said.panic {
+            let Some(panicked) = take_panic(panic) else {
                 return;
             };
             Some(panicked)
@@ -394,6 +416,7 @@ where
         for span in ctx.event_scope(event).into_iter().flatten() {
             if let Some(fields) = span.extensions().get::<Fields>() {
                 request.request_id.clone_from(&fields.request_id);
+                request.method.clone_from(&fields.method);
                 request.route.clone_from(&fields.route);
                 request.user_id.clone_from(&fields.user_id);
             }
@@ -409,10 +432,15 @@ fn report_of(said: Fields, request: Fields, panicked: Option<Panicked>) -> Event
     let message = said.message.unwrap_or_default();
     let kind = said.error_kind.map(|kind| scrub(&kind));
     let file = panicked.as_ref().and_then(|panicked| panicked.file.clone());
+    // The same template answers several methods, each its own handler.
+    let route = request
+        .method
+        .zip(request.route)
+        .map(|(method, route)| format!("{method} {route}"));
     // Only what stays the same from one occurrence to the next.
     let fingerprint: Vec<Cow<'static, str>> = [
         Some(message.clone()),
-        Some(request.route.clone().unwrap_or_default()),
+        Some(route.clone().unwrap_or_default()),
         Some(kind.clone().unwrap_or_default()),
         file,
     ]
@@ -431,7 +459,7 @@ fn report_of(said: Fields, request: Fields, panicked: Option<Panicked>) -> Event
     };
     let tags = [
         ("request_id", request.request_id),
-        ("route", request.route),
+        ("route", route),
         ("error_kind", kind),
     ];
     Event {
