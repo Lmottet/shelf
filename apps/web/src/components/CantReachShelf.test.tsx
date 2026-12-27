@@ -38,6 +38,9 @@ const cantReach = () => screen.findByRole('heading', { name: 'Can’t reach Shel
 const home = () => screen.findByRole('heading', { name: 'Home' });
 const user = () => userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
 
+// The guard retries `GET /me` after a real second before giving up: the default 5 s is too tight.
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
