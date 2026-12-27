@@ -6,14 +6,20 @@
 //! boot, when something is due or to be tried again, after such a write and
 //! once an hour.
 
-use std::time::Duration;
+use std::{panic::AssertUnwindSafe, time::Duration};
 
+use futures_util::FutureExt;
 use time::OffsetDateTime;
 
-use crate::{discord, meetings, push, state::AppState};
+use crate::{discord, meetings, middleware, push, state::AppState};
 
 /// The longest sleep: what recovers a lost wake or a failed send.
 const SAFETY_TICK: Duration = Duration::from_hours(1);
+
+/// The wait before the timer starts again after a panic. A job that always
+/// panics then logs under 3,000 errors a month, of the 5,000 error reports the
+/// free plan takes (ADR 0015).
+const RESTART_DELAY: Duration = Duration::from_mins(15);
 
 /// Run every job once at `Clock`'s now. The next instant something is due,
 /// always after that now, so sleeping until it never spins.
@@ -37,9 +43,27 @@ pub async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     .min()
 }
 
-/// Run the jobs for as long as the process lives. Never awaited: what is being
-/// sent when the process exits is lost, its claim already taken.
+/// Run the jobs for as long as the process lives, starting again after a panic.
+/// Never awaited: what is being sent when the process exits, or a job panics, is
+/// lost, its claim already taken.
 pub async fn run(state: AppState) {
+    supervise(|| keep_time(state.clone())).await;
+}
+
+/// Run `job`, and run it again after a delay each time it panics, which is
+/// logged as an error. Returns only if `job` does.
+pub async fn supervise<F: Future<Output = ()>>(job: impl Fn() -> F) {
+    // What a job shares with the next run stays usable after a panic: the
+    // locks a job can panic under are Tokio's or ignore poisoning.
+    while let Err(panic) = AssertUnwindSafe(async { job().await }).catch_unwind().await {
+        let panic = middleware::panic_message(panic.as_ref());
+        tracing::error!("the timer panicked, restarting it later: {panic}");
+        // Not cut short by a wake, or writes would make it spin.
+        tokio::time::sleep(RESTART_DELAY).await;
+    }
+}
+
+async fn keep_time(state: AppState) {
     loop {
         let next = run_due(&state).await;
         let sleep = next.map_or(SAFETY_TICK, |at| {
