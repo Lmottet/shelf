@@ -86,6 +86,12 @@ async fn new_request(used: &Invocation) -> Result<String, sqlx::Error> {
     )
     .execute(&state.db)
     .await?;
+    // Anyone may show anyone's name: the username says who this is.
+    let name = if used.caller_name == used.caller_username {
+        used.caller_username.clone()
+    } else {
+        format!("{} ({})", used.caller_name, used.caller_username)
+    };
     sqlx::query!(
         "INSERT INTO discord_link_requests (token_hash, discord_id, discord_name, expires_at)
          VALUES ($1, $2, $3, $4)
@@ -94,7 +100,7 @@ async fn new_request(used: &Invocation) -> Result<String, sqlx::Error> {
              expires_at = excluded.expires_at, used_at = NULL",
         hash_token(&token),
         DiscordId::from(used.caller) as DiscordId,
-        used.caller_name,
+        name,
         now + LIFETIME,
     )
     .execute(&state.db)
@@ -146,7 +152,8 @@ async fn remove(state: &AppState, user: UserId) -> Result<bool, sqlx::Error> {
 /// One's own Discord link.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct DiscordLink {
-    /// The name Discord showed for the account when it was linked.
+    /// The name Discord showed when it was linked, then the username if that
+    /// differs.
     discord_name: String,
 }
 
@@ -212,7 +219,8 @@ pub(crate) struct LinkRequestToken {
 /// What confirming a Link request would link.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct LinkRequestPreview {
-    /// The name Discord showed for whoever ran `/link`.
+    /// The name Discord showed for whoever ran `/link`, then their username
+    /// if that differs.
     discord_name: String,
     /// Whether the signed-in User already has a Discord link.
     user_linked: bool,

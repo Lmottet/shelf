@@ -79,6 +79,8 @@ pub struct Invocation {
     pub caller: Id<UserMarker>,
     /// What Discord shows for the caller.
     pub caller_name: String,
+    /// The caller's Discord username, which no one else has.
+    pub caller_username: String,
     /// The User the caller is linked to. Looked up only for a command for a
     /// linked User or an Admin, which then always has one; `None` for one
     /// anyone may run.
@@ -358,6 +360,7 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     };
     let caller = author.id;
     let caller_name = author.global_name.as_ref().unwrap_or(&author.name).clone();
+    let caller_username = author.name.clone();
     let Some(InteractionData::ApplicationCommand(data)) = interaction.data else {
         return;
     };
@@ -389,6 +392,7 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         guild: interaction.guild_id,
         caller,
         caller_name,
+        caller_username,
         user,
     };
 

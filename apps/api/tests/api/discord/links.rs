@@ -70,6 +70,29 @@ pub(super) async fn link(u: &Users, identity: &str, bearer: &str) {
     assert_eq!(status, 204, "{body}");
 }
 
+/// `/link`'s event from a caller Discord names so.
+fn named(global_name: Option<&str>, username: &str) -> String {
+    let mut event: Value = serde_json::from_str(&runs("link", "en-US")).unwrap();
+    event["d"]["member"]["user"]["global_name"] = global_name.into();
+    event["d"]["member"]["user"]["username"] = username.into();
+    event.to_string()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_request_shows_the_username_behind_a_name_that_differs_from_it(pool: PgPool) {
+    let u = users_with_env(pool, &[TOKEN]).await;
+    for (global_name, username, shown) in [
+        (Some("bob"), "mallory", "bob (mallory)"),
+        (Some("mallory"), "mallory", "mallory"),
+        (None, "mallory", "mallory"),
+    ] {
+        let (reply, _) = answer(&u, named(global_name, username)).await;
+        let (_, rest) = reply.split_once("/link-discord#").expect("an address");
+        let token = rest.trim_end_matches('>');
+        assert_eq!(preview(&u, token, &u.ann).await["discord_name"], shown);
+    }
+}
+
 async fn assert_gone(u: &Users, token: &str) {
     for action in ["preview", "confirm", "cancel"] {
         let (status, body) = request(u, action, token, Some(&u.bob)).await;
@@ -112,13 +135,13 @@ async fn link_answers_privately_with_an_address_that_confirms_once(pool: PgPool)
 
     assert_eq!(
         preview(&u, &token, &u.ann).await,
-        json!({ "discord_name": "Someone", "user_linked": false, "discord_linked": false })
+        json!({ "discord_name": "Someone (someone)", "user_linked": false, "discord_linked": false })
     );
     let (status, body) = request(&u, "confirm", &token, Some(&u.ann)).await;
     assert_eq!(status, 204, "{body}");
     let ann = (
         SOMEONE.parse().unwrap(),
-        "Someone".to_owned(),
+        "Someone (someone)".to_owned(),
         "ann@example.com".to_owned(),
     );
     assert_eq!(linked(&pool).await, [ann]);
@@ -326,7 +349,7 @@ async fn a_user_reads_and_removes_their_own_link(pool: PgPool) {
 
     link(&u, SOMEONE, &u.ann).await;
     let read = own_link(&u, "GET", Some(&u.ann)).await;
-    assert_eq!(read, (200, json!({ "discord_name": "Someone" })));
+    assert_eq!(read, (200, json!({ "discord_name": "Someone (someone)" })));
 
     let (status, body) = own_link(&u, "DELETE", Some(&u.ann)).await;
     assert_eq!(status, 204, "{body}");
