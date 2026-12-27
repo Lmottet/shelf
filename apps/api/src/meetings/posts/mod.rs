@@ -8,7 +8,6 @@ mod wording;
 
 use std::collections::HashSet;
 
-use sha2::{Digest, Sha256};
 use time::{Duration, OffsetDateTime};
 use twilight_model::id::{Id, marker::GuildMarker};
 use uuid::Uuid;
@@ -351,12 +350,10 @@ async fn release(
 
 /// The claim key as Discord's nonce.
 fn nonce(meeting: Uuid, guild: Uuid, planned: Planned) -> u64 {
-    let mut hash = Sha256::new();
-    hash.update(meeting.as_bytes());
-    hash.update([planned.kind as u8]);
-    hash.update(guild.as_bytes());
-    hash.update(planned.at.unix_timestamp_nanos().to_be_bytes());
-    let mut first = [0; 8];
-    first.copy_from_slice(&hash.finalize()[..8]);
-    u64::from_be_bytes(first)
+    posts::nonce(&[
+        meeting.as_bytes(),
+        &[planned.kind as u8],
+        guild.as_bytes(),
+        &planned.at.unix_timestamp_nanos().to_be_bytes(),
+    ])
 }

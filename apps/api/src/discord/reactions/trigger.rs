@@ -1,6 +1,6 @@
 //! A message holding a Trigger's keyword gets that Trigger's reply.
 
-use super::{Action, Heard, pick::pick};
+use super::{Action, Heard, markup::without_tags, pick::pick};
 use crate::discord::content::fold;
 
 /// Its own draw among those made about one message.
@@ -8,7 +8,11 @@ const STREAM: u64 = 1;
 
 /// One of the matching Triggers of the Guild, each as likely.
 pub(super) fn trigger(heard: &Heard) -> Option<Action> {
-    let text = plain(&heard.text);
+    // The name of a custom emoji is not a word of the message.
+    let words = without_tags(&heard.text, |tag| {
+        tag.starts_with("<:") || tag.starts_with("<a:")
+    });
+    let text = plain(&words);
     let matching: Vec<_> = heard
         .content
         .triggers

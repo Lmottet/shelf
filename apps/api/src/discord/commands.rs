@@ -393,8 +393,9 @@ async fn acknowledge(
 }
 
 /// Answer a slash command or suggest values for one of its options; anything
-/// else, an unknown command included, is ignored. A command is acknowledged first: during a deploy two bots hear it, and
-/// the one Discord refuses stops there.
+/// else, an unknown command included, is ignored. A command is acknowledged before it
+/// runs, once who may run it is known: during a deploy two bots hear it, and the
+/// one Discord refuses stops there.
 pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     // Autocomplete carries the same data.
     let completing = match interaction.kind {

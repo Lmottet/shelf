@@ -3,6 +3,7 @@
 //! calls [`to_post_channel`]; a Reaction answers where it was, with [`to_channel`].
 
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use twilight_http::{error::ErrorType, request::channel::reaction::RequestReactionType};
 use twilight_model::id::{
     Id,
@@ -29,6 +30,17 @@ pub(crate) enum NotPosted {
     Refused(u16),
     #[error("Discord did not take the message")]
     Unanswered,
+}
+
+/// A claim's key as Discord's nonce: the same parts give the same one.
+pub(crate) fn nonce(parts: &[&[u8]]) -> u64 {
+    let mut hash = Sha256::new();
+    for part in parts {
+        hash.update(part);
+    }
+    let mut first = [0; 8];
+    first.copy_from_slice(&hash.finalize()[..8]);
+    u64::from_be_bytes(first)
 }
 
 /// Post `text` once in the Guild's channel for timed posts, notifying nobody.

@@ -11,7 +11,7 @@ use super::{
     links::{SOMEONE, answer, link},
 };
 use crate::support::{
-    Users, add_to_library, api, create_manual_edition, create_reading, create_tag,
+    Users, add_to_library, api, bearer_for, create_manual_edition, create_reading, create_tag,
     set_display_name, shared_edition, user_id, users_with_env,
 };
 
@@ -184,6 +184,18 @@ async fn every_member_is_suggested_from_a_list_held_for_a_minute(pool: PgPool) {
     assert_eq!(suggested(&u, "").await.len(), 2);
     u.app.clock.advance(Duration::seconds(1));
     assert_eq!(suggested(&u, "zoe").await[0].0, "Zoé");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn as_many_members_are_suggested_as_discord_takes(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    // With Ann and Bob, one more than the 25 choices Discord takes.
+    for n in 0..24 {
+        let (sub, email) = (format!("sub-{n}"), format!("m{n}@example.com"));
+        let bearer = bearer_for(&u.app, &sub, &email, "member").await;
+        set_display_name(&u, &bearer, &format!("Member {n}")).await;
+    }
+    assert_eq!(suggested(&u, "").await.len(), 25);
 }
 
 /// Run a Library command that is let through.
