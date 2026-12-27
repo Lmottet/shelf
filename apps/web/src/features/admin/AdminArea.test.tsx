@@ -179,18 +179,19 @@ describe('a User who is not an Admin', () => {
 
 describe('signing in on the way to an Admin address', () => {
   it.each([
-    ['/admin', '/admin/meetings'],
-    ['/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1', '/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1'],
-  ])('brings an Admin back from %s', async (path, arrival) => {
+    // Google returns to an address the API accepts, else to `/`.
+    ['/admin', '/admin', '/admin/meetings'],
+    ['/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1', '/', '/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1'],
+  ])('brings an Admin back from %s', async (path, fromGoogle, arrival) => {
     server.use(http.get(apiUrl(getGetMeUrl()), () => problemResponse(aProblem(401, 'unauthenticated'))));
     const signedOut = renderApp(path, en);
     await screen.findByRole('link', { name: 'Sign in with Google' });
     expect(signedOut.router.state.location.search).toEqual({ redirect: path });
     signedOut.unmount();
 
-    // Back from Google, which returns to `/`.
+    // Back from Google.
     server.use(http.get(apiUrl(getGetMeUrl()), () => HttpResponse.json(aMe({ language: 'en', role: 'admin' }))));
-    const { router } = renderApp('/', en);
+    const { router } = renderApp(fromGoogle, en);
 
     await screen.findByRole('navigation', { name: 'Navigation' });
     await expect.poll(() => router.state.location.pathname).toBe(arrival);

@@ -26,10 +26,10 @@ export const fr = {
 export const en = {
   mode: 'Admin mode',
   meetings: 'Meetings',
-  newMeeting: 'New Meeting',
+  newMeeting: 'New meeting',
   meeting: 'Meeting',
   blog: 'Blog',
-  post: 'Blog Post',
+  post: 'Blog post',
   catalogue: 'Catalogue',
   catalogueNav: 'Catalogue sections',
   tabs: {
