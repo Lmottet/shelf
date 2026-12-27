@@ -35,7 +35,7 @@ export interface Edition {
   id: string;
   /**
      * Created by one User. Others never find or add it; they only see it
-     * inside that User's visible Library, without its ISBN.
+     * inside that User's Library, without its ISBN.
      */
   is_manual: boolean;
   /**

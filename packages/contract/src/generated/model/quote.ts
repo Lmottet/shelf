@@ -7,13 +7,10 @@
 import type { QuoteLocation } from './quoteLocation';
 
 /**
- * One Quote as its owner sees it.
+ * One Quote.
  */
 export interface Quote {
-  /**
-     * Private to the owner.
-     * @nullable
-     */
+  /** @nullable */
   comment?: string | null;
   /** When the Quote was captured; it never changes. */
   created_at: string;

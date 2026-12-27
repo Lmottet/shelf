@@ -2832,7 +2832,7 @@
           "editions"
         ],
         "summary": "Create a manual Edition.",
-        "description": "For ebooks, audiobooks and books no provider knows. Only you can find and\nadd it; other Users see it only inside your Library when that is visible,\nand never its ISBN. A given ISBN-13 is stored on the manual Edition only and never\nblocks anyone else's lookup of that ISBN.",
+        "description": "For ebooks, audiobooks and books no provider knows. Only you can find and\nadd it; other Users see it only inside your Library,\nand never its ISBN. A given ISBN-13 is stored on the manual Edition only and never\nblocks anyone else's lookup of that ISBN.",
         "operationId": "create_edition",
         "requestBody": {
           "content": {
@@ -3646,7 +3646,7 @@
           "editions"
         ],
         "summary": "Who owns this Edition?",
-        "description": "Your own item for it, whatever its ownership, and the other Users who own it\nin a visible Library, each with whether their item is lent out.\nBorrowed items, Wishlists and private Libraries never appear among the\nowners. The same tome lists the other Editions at exactly the same position\nin a Series, each with your item and its owners under the same rules. Your\nown manual Edition answers your item only.",
+        "description": "Your own item for it, whatever its ownership, and the other Users who own it\nin their Library, each with whether their item is lent out.\nBorrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position\nin a Series, each with your item and its owners under the same rules. Your\nown manual Edition answers your item only.",
         "operationId": "get_edition_holders",
         "parameters": [
           {
@@ -4574,12 +4574,12 @@
         "tags": [
           "libraries"
         ],
-        "summary": "List the visible Libraries.",
-        "description": "Every Library whose owner made it visible, yours included when it is.\nPrivate Libraries never appear.",
+        "summary": "List the Libraries.",
+        "description": "Every User's Library, yours included.",
         "operationId": "list_libraries",
         "responses": {
           "200": {
-            "description": "Visible Libraries, oldest first",
+            "description": "Every Library, oldest first",
             "content": {
               "application/json": {
                 "schema": {
@@ -4648,7 +4648,7 @@
           "libraries"
         ],
         "summary": "View a Library.",
-        "description": "Read-only, never with notes. Another User's private Library, for Admins\ntoo, answers 404 exactly like a Library that does not exist.",
+        "description": "Read-only.",
         "operationId": "view_library",
         "parameters": [
           {
@@ -4694,7 +4694,7 @@
             }
           },
           "404": {
-            "description": "No such Library, or it is private and not yours",
+            "description": "No such Library",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4750,7 +4750,7 @@
           "stats"
         ],
         "summary": "Get the Streak and Badges of a Library.",
-        "description": "Open to everyone who may view the Library. Another User's private Library,\nfor Admins too, answers 404 exactly like a Library that does not exist.",
+        "description": "Open to every User.",
         "operationId": "get_library_badges",
         "parameters": [
           {
@@ -4796,7 +4796,7 @@
             }
           },
           "404": {
-            "description": "No such Library, or it is private and not yours",
+            "description": "No such Library",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4852,7 +4852,7 @@
           "quotes"
         ],
         "summary": "List the Quotes of one item in a Library.",
-        "description": "Newest first, never with comments. A private Library that is not yours, an\nunknown Library and an item that is not in this Library all answer the same\n404.",
+        "description": "Newest first. An unknown Library and an item that is not in this Library\nanswer the same 404.",
         "operationId": "list_library_item_quotes",
         "parameters": [
           {
@@ -4884,7 +4884,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/QuoteView"
+                    "$ref": "#/components/schemas/Quote"
                   }
                 }
               }
@@ -4911,7 +4911,7 @@
             }
           },
           "404": {
-            "description": "No such item in a Library you can see",
+            "description": "No such item in this Library",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4967,7 +4967,7 @@
           "stats"
         ],
         "summary": "Get a Library's stats.",
-        "description": "What its owner read and lent in a year, or over all time when none is\nasked for.\nThe Library must be visible or your own.",
+        "description": "What its owner read and lent in a year, or over all time when none is\nasked for.",
         "operationId": "get_library_stats",
         "parameters": [
           {
@@ -5023,7 +5023,7 @@
             }
           },
           "404": {
-            "description": "No such Library, or it is private",
+            "description": "No such Library",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5562,7 +5562,7 @@
           "libraries"
         ],
         "summary": "Get your own Library.",
-        "description": "Created at first login, private until you change it.",
+        "description": "Created at first login.",
         "operationId": "get_own_library",
         "responses": {
           "200": {
@@ -5577,134 +5577,6 @@
           },
           "401": {
             "description": "Not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this IP; see Retry-After",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected failure",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      },
-      "patch": {
-        "tags": [
-          "libraries"
-        ],
-        "summary": "Make your Library private or visible.",
-        "description": "Visible means every logged-in User can browse it; private means only you.",
-        "operationId": "update_own_library",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateLibrary"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Your Library with its new visibility",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Library"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body is not valid JSON",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A cookie-authenticated call without the web Origin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "The body is too large",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "The body is not sent as application/json",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unknown visibility",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5830,7 +5702,7 @@
           "items"
         ],
         "summary": "List your Library Items.",
-        "description": "Oldest first, with your private notes, which no one else ever receives.",
+        "description": "Oldest first, with your notes.",
         "operationId": "list_library_items",
         "responses": {
           "200": {
@@ -6154,7 +6026,7 @@
           "items"
         ],
         "summary": "Update one of your Library Items.",
-        "description": "Change the ownership, set or clear the rating (1 to 5), set or clear the\nprivate notes. The ownership stays while the item has an open Loan, or is\nlinked to an open Loan another User made to you. Another User's item is a 404.",
+        "description": "Change the ownership, set or clear the rating (1 to 5), set or clear the\nnotes. The ownership stays while the item has an open Loan, or is\nlinked to an open Loan another User made to you. Another User's item is a 404.",
         "operationId": "update_library_item",
         "parameters": [
           {
@@ -6581,7 +6453,7 @@
           "quotes"
         ],
         "summary": "List the Quotes of one of your Library Items.",
-        "description": "Newest first, with your private comments. Another User's item is a 404.",
+        "description": "Newest first, with your comments. Another User's item is a 404.",
         "operationId": "list_item_quotes",
         "parameters": [
           {
@@ -8456,7 +8328,7 @@
           "quotes"
         ],
         "summary": "List all your Quotes.",
-        "description": "Across your Library Items, newest first, each with its Edition and your\nprivate comments.",
+        "description": "Across your Library Items, newest first, each with its Edition and your\ncomments.",
         "operationId": "list_own_quotes",
         "responses": {
           "200": {
@@ -13041,7 +12913,7 @@
           "users"
         ],
         "summary": "List the Users who can be named.",
-        "description": "Every User with a display name, you included, sorted by name, whatever\ntheir Library's visibility.",
+        "description": "Every User with a display name, you included, sorted by name.",
         "operationId": "list_user_names",
         "responses": {
           "200": {
@@ -14280,7 +14152,7 @@
           },
           "is_manual": {
             "type": "boolean",
-            "description": "Created by one User. Others never find or add it; they only see it\ninside that User's visible Library, without its ISBN."
+            "description": "Created by one User. Others never find or add it; they only see it\ninside that User's Library, without its ISBN."
           },
           "isbn13": {
             "type": [
@@ -14654,11 +14526,10 @@
       },
       "Library": {
         "type": "object",
-        "description": "A Library's header: who owns it and who can see it.",
+        "description": "A Library's header: who owns it.",
         "required": [
           "id",
           "owner",
-          "visibility",
           "is_own",
           "created_at"
         ],
@@ -14677,9 +14548,6 @@
           },
           "owner": {
             "$ref": "#/components/schemas/Owner"
-          },
-          "visibility": {
-            "$ref": "#/components/schemas/Visibility"
           }
         }
       },
@@ -14705,7 +14573,7 @@
       },
       "LibraryItemView": {
         "type": "object",
-        "description": "One Library Item as a viewer sees it: Edition metadata, ownership\n(Wishlist marked), rating and Tags, and never notes.",
+        "description": "One Library Item as a viewer sees it: Edition metadata, ownership\n(Wishlist marked), rating and Tags, and notes.",
         "required": [
           "id",
           "edition",
@@ -14725,6 +14593,12 @@
           "lent": {
             "type": "boolean",
             "description": "Whether a lent Loan is open on it."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
@@ -14848,7 +14722,7 @@
             "items": {
               "$ref": "#/components/schemas/TagCount"
             },
-            "description": "The ten Tags most found on the books finished, most first. Spoiler\nTags are only there for the owner."
+            "description": "The ten Tags most found on the books finished, most first, spoiler\nTags included."
           },
           "year": {
             "type": [
@@ -15745,7 +15619,7 @@
       },
       "OwnLibraryItem": {
         "type": "object",
-        "description": "One of your own Library Items, with your private notes.",
+        "description": "One of your own Library Items, with your notes.",
         "required": [
           "id",
           "edition",
@@ -15775,8 +15649,7 @@
             "type": [
               "string",
               "null"
-            ],
-            "description": "Only ever returned to you."
+            ]
           },
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
@@ -16138,7 +16011,7 @@
       },
       "Quote": {
         "type": "object",
-        "description": "One Quote as its owner sees it.",
+        "description": "One Quote.",
         "required": [
           "id",
           "library_item_id",
@@ -16151,8 +16024,7 @@
             "type": [
               "string",
               "null"
-            ],
-            "description": "Private to the owner."
+            ]
           },
           "created_at": {
             "type": "string",
@@ -16212,50 +16084,6 @@
           "page",
           "chapter"
         ]
-      },
-      "QuoteView": {
-        "type": "object",
-        "description": "One Quote as a viewer of its Library sees it: never the comment.",
-        "required": [
-          "id",
-          "library_item_id",
-          "text",
-          "spoiler",
-          "created_at"
-        ],
-        "properties": {
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the Quote was captured; it never changes."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "library_item_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The Library Item the passage was copied into."
-          },
-          "location": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/QuoteLocation"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "spoiler": {
-            "type": "boolean",
-            "description": "Whether the passage gives something away."
-          },
-          "text": {
-            "type": "string"
-          }
-        }
       },
       "QuoteWithEdition": {
         "allOf": [
@@ -16873,18 +16701,6 @@
         },
         "additionalProperties": false
       },
-      "UpdateLibrary": {
-        "type": "object",
-        "required": [
-          "visibility"
-        ],
-        "properties": {
-          "visibility": {
-            "$ref": "#/components/schemas/Visibility"
-          }
-        },
-        "additionalProperties": false
-      },
       "UpdateLoan": {
         "type": "object",
         "description": "A change to one of your Loans. Absent fields stay; `null` clears a date.",
@@ -17111,13 +16927,6 @@
             "$ref": "#/components/schemas/Role"
           }
         }
-      },
-      "Visibility": {
-        "type": "string",
-        "enum": [
-          "private",
-          "visible"
-        ]
       },
       "YearGoal": {
         "type": "object",

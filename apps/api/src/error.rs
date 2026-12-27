@@ -130,7 +130,6 @@ pub enum ApiError {
     Forbidden,
     #[error("a mobile Session is required")]
     MobileSessionRequired,
-    /// Also used for another User's private Library.
     #[error("not found")]
     NotFound,
     #[error("conflict: {0}")]

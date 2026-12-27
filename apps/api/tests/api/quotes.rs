@@ -398,14 +398,9 @@ async fn a_member_reads_the_item_quotes_of_a_visible_library_without_comments(po
     .await;
     u.app.clock.advance(time::Duration::minutes(1));
     let second = added(&u, &item, json!({ "text": "Poo-tee-weet?" })).await;
-    set_library_visibility(&u, &u.ann, "visible").await;
     let library = library_id(&u, &u.ann).await;
 
-    let mut want = json!([second, first]);
-    for quote in want.as_array_mut().unwrap() {
-        assert!(quote.as_object_mut().unwrap().remove("comment").is_some());
-    }
-    // The owner gets the viewer's shape here too.
+    let want = json!([second, first]);
     for viewer in [&u.bob, &u.admin, &u.ann] {
         let (status, quotes) = viewed(&u, Some(viewer), &library, &item).await;
         assert_eq!(status, 200, "{quotes}");
@@ -418,22 +413,17 @@ async fn a_member_reads_the_item_quotes_of_a_visible_library_without_comments(po
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_private_or_unknown_library_and_a_foreign_item_are_not_found(pool: PgPool) {
+async fn an_unknown_library_and_a_foreign_item_are_not_found(pool: PgPool) {
     let u = users(pool).await;
     let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
     added(&u, &item, json!({ "text": "So it goes." })).await;
-    let anns = library_id(&u, &u.ann).await;
     let bobs = library_id(&u, &u.bob).await;
-    set_library_visibility(&u, &u.bob, "visible").await;
     let unknown = uuid::Uuid::now_v7().to_string();
 
     let mut refusals = vec![];
     for (viewer, library, item) in [
-        // Private, for another User and an Admin alike.
-        (&u.bob, &anns, &item),
-        (&u.admin, &anns, &item),
         (&u.bob, &unknown, &item),
-        // Ann's private item asked for through a visible Library.
+        // Ann's item asked for through another Library.
         (&u.bob, &bobs, &item),
         (&u.bob, &bobs, &unknown),
     ] {
@@ -444,7 +434,7 @@ async fn a_private_or_unknown_library_and_a_foreign_item_are_not_found(pool: PgP
     }
     assert!(refusals.windows(2).all(|w| w[0] == w[1]), "{refusals:?}");
 
-    // Her own item through another Library, both hers to read.
+    // Even by its own owner.
     assert_eq!(viewed(&u, Some(&u.ann), &bobs, &item).await.0, 404);
 }
 
@@ -452,7 +442,6 @@ async fn a_private_or_unknown_library_and_a_foreign_item_are_not_found(pool: PgP
 async fn reading_quotes_needs_a_login(pool: PgPool) {
     let u = users(pool).await;
     let item = add_new_to_library(&u, &u.ann, BOOK, "owned").await;
-    set_library_visibility(&u, &u.ann, "visible").await;
     let library = library_id(&u, &u.ann).await;
 
     assert_eq!(own(&u, None).await.0, 401);

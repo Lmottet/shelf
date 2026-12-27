@@ -494,7 +494,7 @@ async fn deleting_a_reading_recomputes_the_status_and_removing_the_item_removes_
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn viewers_see_reading_status_but_never_notes_or_readings(pool: PgPool) {
+async fn viewers_see_reading_status_and_notes_but_not_readings(pool: PgPool) {
     let u = users(pool).await;
     let item = add_item(&u, &u.ann, BOOK, "owned").await;
     api(
@@ -512,14 +512,6 @@ async fn viewers_see_reading_status_but_never_notes_or_readings(pool: PgPool) {
         json!({ "started_on": "2026-01-05" }),
     )
     .await;
-    api(
-        &u.app,
-        "PATCH",
-        "/me/library",
-        Some(&u.ann),
-        Some(json!({ "visibility": "visible" })),
-    )
-    .await;
     let (_, lib) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
     let (status, view) = api(
         &u.app,
@@ -532,10 +524,7 @@ async fn viewers_see_reading_status_but_never_notes_or_readings(pool: PgPool) {
     assert_eq!(status, 200);
     assert_eq!(view["items"][0]["reading_status"], "reading");
     let text = view.to_string();
-    assert!(
-        !text.contains("notes") && !text.contains("secret thoughts"),
-        "{text}"
-    );
+    assert_eq!(view["items"][0]["notes"], "secret thoughts");
     assert!(
         !text.contains("2026-01-05"),
         "viewers get the status, not the Readings: {text}"

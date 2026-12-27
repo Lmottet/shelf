@@ -55,8 +55,8 @@ pub(crate) struct LibraryStats {
     goal: Option<YearGoal>,
     /// The finished books by Format: always the three of them.
     formats: Vec<FormatCount>,
-    /// The ten Tags most found on the books finished, most first. Spoiler
-    /// Tags are only there for the owner.
+    /// The ten Tags most found on the books finished, most first, spoiler
+    /// Tags included.
     top_tags: Vec<TagCount>,
     /// The average rating of the books finished, each once, to one decimal;
     /// null when none is rated.
@@ -208,8 +208,7 @@ async fn year_goal(
     }))
 }
 
-/// Each Tag counts a Library Item once, however often it was read. Spoiler
-/// Tags are left out before the cut unless the owner is asking.
+/// Each Tag counts a Library Item once, however often it was read.
 async fn top_tags(
     db: &PgPool,
     subject: Subject,
@@ -221,13 +220,11 @@ async fn top_tags(
            JOIN item_tags it ON it.library_item_id = i.id
            JOIN tags t ON t.id = it.tag_id
            WHERE i.user_id = $1 AND i.id = ANY($2)
-             AND ($3 OR NOT t.is_spoiler)
            GROUP BY t.id
            ORDER BY count(*) DESC, t.name, t.id
-           LIMIT $4"#,
+           LIMIT $3"#,
         subject.owner.get(),
         finished,
-        subject.viewer_is_owner,
         TOP_TAGS,
     )
     .fetch_all(db)
@@ -352,7 +349,6 @@ pub(crate) async fn get_own(
 ///
 /// What its owner read and lent in a year, or over all time when none is
 /// asked for.
-/// The Library must be visible or your own.
 #[utoipa::path(
     get,
     operation_id = "get_library_stats",
@@ -364,7 +360,7 @@ pub(crate) async fn get_own(
     ),
     responses(
         (status = 200, description = "The Library's stats", body = LibraryStats),
-        (status = 404, description = "No such Library, or it is private", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Library", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The year is not 1 to 9999", body = Problem, content_type = "application/problem+json"),
     )
 )]

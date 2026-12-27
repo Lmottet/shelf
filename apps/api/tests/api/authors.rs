@@ -303,8 +303,6 @@ async fn every_read_of_an_edition_carries_its_authors(pool: PgPool) {
     assert_eq!(own[0]["edition"]["authors"], *authors, "{own}");
 
     let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
-    let visible = json!({ "visibility": "visible" });
-    api(&u.app, "PATCH", "/me/library", Some(&u.ann), Some(visible)).await;
     let path = format!("/libraries/{}", id_of(&library));
     let (_, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
     assert_eq!(view["items"][0]["edition"]["authors"], *authors, "{view}");

@@ -26,28 +26,22 @@ fn check_year(year: i64) -> Result<i32, ApiError> {
         .ok_or_else(|| ApiError::Validation("year must be between 1 and 9999".into()))
 }
 
-/// Whose history is asked for, and whether they are the one asking.
+/// Whose history is asked for.
 #[derive(Debug, Clone, Copy)]
 struct Subject {
     owner: UserId,
-    viewer_is_owner: bool,
 }
 
 impl Subject {
     fn own(user: UserId) -> Self {
-        Self {
-            owner: user,
-            viewer_is_owner: true,
-        }
+        Self { owner: user }
     }
 
-    /// The owner of a Library `viewer` may read; the usual 404 otherwise.
+    /// The owner of a Library; the usual 404 otherwise.
     async fn of_library(db: &PgPool, viewer: UserId, id: LibraryId) -> Result<Self, ApiError> {
-        let (library, _) = libraries::read_one(db, viewer, id).await?;
-        let owner = library.owner_id();
+        let library = libraries::read_one(db, viewer, id).await?;
         Ok(Self {
-            owner,
-            viewer_is_owner: owner == viewer,
+            owner: library.owner_id(),
         })
     }
 }

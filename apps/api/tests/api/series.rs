@@ -199,8 +199,6 @@ async fn a_manual_editions_series_are_its_creators_to_set_and_show_where_it_show
     assert_eq!(own[0]["edition"]["series"], *expected, "{own}");
 
     let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
-    let visible = json!({ "visibility": "visible" });
-    api(&u.app, "PATCH", "/me/library", Some(&u.ann), Some(visible)).await;
     let view = format!("/libraries/{}", library["id"].as_str().unwrap());
     let (_, view) = api(&u.app, "GET", &view, Some(&u.bob), None).await;
     assert_eq!(view["items"][0]["edition"]["series"], *expected, "{view}");

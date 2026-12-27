@@ -1,7 +1,7 @@
 //! Users: who they are, how one comes to exist, their display name and their
 //! language.
 //!
-//! [`create`] is the only way a User is made: the row and its private
+//! [`create`] is the only way a User is made: the row and its
 //! Library, in the caller's transaction. Sign-in decides *whether* someone may
 //! join (`auth::signin`, `invitations::redeem`); this module decides *what*
 //! joining means. `remove` is the only way one goes.
@@ -44,7 +44,7 @@ impl fmt::Debug for NewUser<'_> {
     }
 }
 
-/// Create a User and their private Library inside `tx`.
+/// Create a User and their Library inside `tx`.
 ///
 /// `None` when the email or the Google `sub` already belongs to a User (a
 /// concurrent first login, or an address bound to another identity); nothing
@@ -249,8 +249,7 @@ pub(crate) struct UserName {
 
 /// List the Users who can be named.
 ///
-/// Every User with a display name, you included, sorted by name, whatever
-/// their Library's visibility.
+/// Every User with a display name, you included, sorted by name.
 #[utoipa::path(
     get,
     operation_id = "list_user_names",

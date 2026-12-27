@@ -64,7 +64,6 @@ import type {
   ProgressEntry,
   PublicBlogPost,
   Quote,
-  QuoteView,
   QuoteWithEdition,
   Reading,
   ReadingGoal,
@@ -84,7 +83,6 @@ import type {
   TagSuggestion,
   UpdateGuild,
   UpdateItem,
-  UpdateLibrary,
   UpdateLoan,
   UpdateMe,
   UpdateProgressEntry,
@@ -2070,7 +2068,7 @@ export const getCreateEditionUrl = () => {
 
 /**
  * For ebooks, audiobooks and books no provider knows. Only you can find and
- * add it; other Users see it only inside your Library when that is visible,
+ * add it; other Users see it only inside your Library,
  * and never its ISBN. A given ISBN-13 is stored on the manual Edition only and never
  * blocks anyone else's lookup of that ISBN.
  * @summary Create a manual Edition.
@@ -2577,9 +2575,8 @@ export const getGetEditionHoldersUrl = (id: string,) => {
 
 /**
  * Your own item for it, whatever its ownership, and the other Users who own it
- * in a visible Library, each with whether their item is lent out.
- * Borrowed items, Wishlists and private Libraries never appear among the
- * owners. The same tome lists the other Editions at exactly the same position
+ * in their Library, each with whether their item is lent out.
+ * Borrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position
  * in a Series, each with your item and its owners under the same rules. Your
  * own manual Edition answers your item only.
  * @summary Who owns this Edition?
@@ -3220,9 +3217,8 @@ export const getListLibrariesUrl = () => {
 }
 
 /**
- * Every Library whose owner made it visible, yours included when it is.
- * Private Libraries never appear.
- * @summary List the visible Libraries.
+ * Every User's Library, yours included.
+ * @summary List the Libraries.
  */
 export const listLibraries = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listLibrariesResponse> => {
 
@@ -3290,8 +3286,7 @@ export const getViewLibraryUrl = (id: string,) => {
 }
 
 /**
- * Read-only, never with notes. Another User's private Library, for Admins
- * too, answers 404 exactly like a Library that does not exist.
+ * Read-only.
  * @summary View a Library.
  */
 export const viewLibrary = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<viewLibraryResponse> => {
@@ -3360,8 +3355,7 @@ export const getGetLibraryBadgesUrl = (id: string,) => {
 }
 
 /**
- * Open to everyone who may view the Library. Another User's private Library,
- * for Admins too, answers 404 exactly like a Library that does not exist.
+ * Open to every User.
  * @summary Get the Streak and Badges of a Library.
  */
 export const getLibraryBadges = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getLibraryBadgesResponse> => {
@@ -3378,7 +3372,7 @@ export const getLibraryBadges = async (id: string, options?: Parameters<typeof k
 
 
 export type listLibraryItemQuotesResponse200 = {
-  data: QuoteView[]
+  data: Quote[]
   status: 200
 }
 
@@ -3431,9 +3425,8 @@ export const getListLibraryItemQuotesUrl = (id: string,
 }
 
 /**
- * Newest first, never with comments. A private Library that is not yours, an
- * unknown Library and an item that is not in this Library all answer the same
- * 404.
+ * Newest first. An unknown Library and an item that is not in this Library
+ * answer the same 404.
  * @summary List the Quotes of one item in a Library.
  */
 export const listLibraryItemQuotes = async (id: string,
@@ -3518,7 +3511,6 @@ export const getGetLibraryStatsUrl = (id: string,
 /**
  * What its owner read and lent in a year, or over all time when none is
  * asked for.
- * The Library must be visible or your own.
  * @summary Get a Library's stats.
  */
 export const getLibraryStats = async (id: string,
@@ -3895,7 +3887,7 @@ export const getGetOwnLibraryUrl = () => {
 }
 
 /**
- * Created at first login, private until you change it.
+ * Created at first login.
  * @summary Get your own Library.
  */
 export const getOwnLibrary = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryResponse> => {
@@ -3906,88 +3898,6 @@ export const getOwnLibrary = async ( options?: Parameters<typeof kyFetch>[1]): P
     method: 'GET'
 
 
-  }
-);}
-
-
-
-export type updateOwnLibraryResponse200 = {
-  data: Library
-  status: 200
-}
-
-export type updateOwnLibraryResponse400 = {
-  data: Problem
-  status: 400
-}
-
-export type updateOwnLibraryResponse401 = {
-  data: Problem
-  status: 401
-}
-
-export type updateOwnLibraryResponse403 = {
-  data: Problem
-  status: 403
-}
-
-export type updateOwnLibraryResponse413 = {
-  data: Problem
-  status: 413
-}
-
-export type updateOwnLibraryResponse415 = {
-  data: Problem
-  status: 415
-}
-
-export type updateOwnLibraryResponse422 = {
-  data: Problem
-  status: 422
-}
-
-export type updateOwnLibraryResponse429 = {
-  data: Problem
-  status: 429
-}
-
-export type updateOwnLibraryResponse500 = {
-  data: Problem
-  status: 500
-}
-
-export type updateOwnLibraryResponse503 = {
-  data: Problem
-  status: 503
-}
-
-export type updateOwnLibraryResponseSuccess = (updateOwnLibraryResponse200) & {
-  headers: Headers;
-};
-export type updateOwnLibraryResponseError = (updateOwnLibraryResponse400 | updateOwnLibraryResponse401 | updateOwnLibraryResponse403 | updateOwnLibraryResponse413 | updateOwnLibraryResponse415 | updateOwnLibraryResponse422 | updateOwnLibraryResponse429 | updateOwnLibraryResponse500 | updateOwnLibraryResponse503) & {
-  headers: Headers;
-};
-
-export type updateOwnLibraryResponse = (updateOwnLibraryResponseSuccess | updateOwnLibraryResponseError)
-
-export const getUpdateOwnLibraryUrl = () => {
-
-
-
-
-  return `/me/library`
-}
-
-/**
- * Visible means every logged-in User can browse it; private means only you.
- * @summary Make your Library private or visible.
- */
-export const updateOwnLibrary = async (updateLibrary: UpdateLibrary, options?: Parameters<typeof kyFetch>[1]): Promise<updateOwnLibraryResponse> => {
-
-  return kyFetch<updateOwnLibraryResponse>(getUpdateOwnLibraryUrl(),
-  {
-    ...options,
-    ...jsonRequestOptions('PATCH', updateLibrary, options?.headers)
   }
 );}
 
@@ -4097,7 +4007,7 @@ export const getListLibraryItemsUrl = () => {
 }
 
 /**
- * Oldest first, with your private notes, which no one else ever receives.
+ * Oldest first, with your notes.
  * @summary List your Library Items.
  */
 export const listLibraryItems = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemsResponse> => {
@@ -4366,7 +4276,7 @@ export const getUpdateLibraryItemUrl = (id: string,) => {
 
 /**
  * Change the ownership, set or clear the rating (1 to 5), set or clear the
- * private notes. The ownership stays while the item has an open Loan, or is
+ * notes. The ownership stays while the item has an open Loan, or is
  * linked to an open Loan another User made to you. Another User's item is a 404.
  * @summary Update one of your Library Items.
  */
@@ -4600,7 +4510,7 @@ export const getListItemQuotesUrl = (id: string,) => {
 }
 
 /**
- * Newest first, with your private comments. Another User's item is a 404.
+ * Newest first, with your comments. Another User's item is a 404.
  * @summary List the Quotes of one of your Library Items.
  */
 export const listItemQuotes = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<listItemQuotesResponse> => {
@@ -5743,7 +5653,7 @@ export const getListOwnQuotesUrl = () => {
 
 /**
  * Across your Library Items, newest first, each with its Edition and your
- * private comments.
+ * comments.
  * @summary List all your Quotes.
  */
 export const listOwnQuotes = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnQuotesResponse> => {
@@ -8786,8 +8696,7 @@ export const getListUserNamesUrl = () => {
 }
 
 /**
- * Every User with a display name, you included, sorted by name, whatever
- * their Library's visibility.
+ * Every User with a display name, you included, sorted by name.
  * @summary List the Users who can be named.
  */
 export const listUserNames = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listUserNamesResponse> => {
