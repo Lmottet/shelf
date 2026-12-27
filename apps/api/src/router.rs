@@ -148,7 +148,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(auth::sessions::list_sessions))
         .routes(routes!(auth::sessions::revoke_session))
         .routes(routes!(push::register_push_token))
-        .routes(routes!(libraries::get_own, libraries::update_own))
+        .routes(routes!(libraries::get_own))
         .routes(routes!(libraries::directory))
         .routes(routes!(items::view))
         .routes(routes!(stats::library::get_own))

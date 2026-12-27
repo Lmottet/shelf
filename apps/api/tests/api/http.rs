@@ -195,7 +195,7 @@ async fn unreadable_input_says_what_is_wrong(pool: sqlx::PgPool) {
     let app = TestApp::new(pool).await;
     let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
     let patch = async |content_type: &str, body: &str| {
-        let req = Request::patch("/me/library")
+        let req = Request::patch("/me")
             .header("authorization", format!("Bearer {ann}"))
             .header("content-type", content_type)
             .body(Body::from(body.to_string()))
@@ -206,10 +206,10 @@ async fn unreadable_input_says_what_is_wrong(pool: sqlx::PgPool) {
     };
 
     // Well-formed JSON of the wrong shape is a validation error like any other.
-    let body = patch("application/json", r#"{"visibility": 7}"#).await;
+    let body = patch("application/json", r#"{"display_name": 7}"#).await;
     assert_problem(&body, 422, "validation");
     let detail = body["detail"].as_str().unwrap();
-    assert!(detail.contains("visibility"), "{detail}");
+    assert!(detail.contains("display_name"), "{detail}");
 
     let body = patch("application/json", "{").await;
     assert_problem(&body, 400, "malformed_json");

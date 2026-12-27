@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN\n                          (SELECT k.id FROM reading_rank k\n                           WHERE k.library_item_id = i.id AND k.rank = 1)\n                      END AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.library_id, i.user_id,\n           (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS display_name FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE i.edition_id = ANY($1) AND (i.user_id = $2 OR i.library_id = ANY($3)) ORDER BY (SELECT u.display_name FROM users u WHERE u.id = i.user_id), i.user_id",
+  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN\n                          (SELECT k.id FROM reading_rank k\n                           WHERE k.library_item_id = i.id AND k.rank = 1)\n                      END AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.notes FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE i.library_id = $1 ORDER BY i.created_at, i.id",
   "describe": {
     "columns": [
       {
@@ -72,38 +72,19 @@
       },
       {
         "ordinal": 7,
-        "name": "library_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "library_items",
-            "name": "library_id"
-          }
-        }
-      },
-      {
-        "ordinal": 8,
-        "name": "user_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "library_items",
-            "name": "user_id"
-          }
-        }
-      },
-      {
-        "ordinal": 9,
-        "name": "display_name",
+        "name": "notes",
         "type_info": "Text",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "library_items",
+            "name": "notes"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "UuidArray",
-        "Uuid",
-        "UuidArray"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -114,10 +95,8 @@
       true,
       null,
       null,
-      false,
-      false,
-      null
+      true
     ]
   },
-  "hash": "dd18783ac3046ba0848b3c6cb168a34f4f1292ca182a84dd29a9b7bc48db2e48"
+  "hash": "dc008317c09d6ebb32759524858a2804784640c3198985eb55d4ccd67366b252"
 }

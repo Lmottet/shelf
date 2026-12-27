@@ -91,9 +91,8 @@ fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOw
 /// Who owns this Edition?
 ///
 /// Your own item for it, whatever its ownership, and the other Users who own it
-/// in a visible Library, each with whether their item is lent out.
-/// Borrowed items, Wishlists and private Libraries never appear among the
-/// owners. The same tome lists the other Editions at exactly the same position
+/// in their Library, each with whether their item is lent out.
+/// Borrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position
 /// in a Series, each with your item and its owners under the same rules. Your
 /// own manual Edition answers your item only.
 #[utoipa::path(
@@ -113,20 +112,17 @@ pub(crate) async fn get(
     Path(id): Path<EditionId>,
 ) -> Result<Json<EditionHolders>, ApiError> {
     // Nobody else can hold a manual Edition: only your own item is read.
-    let (libraries, same_tome) = if editions::visible(&state.db, user.id, id).await?.is_manual {
-        (Vec::new(), Vec::new())
+    let same_tome = if editions::visible(&state.db, user.id, id).await?.is_manual {
+        Vec::new()
     } else {
         let others = memberships::sharing_a_place(&state.db, id).await?;
-        (
-            libraries::readable_directory(&state.db, user.id).await?,
-            editions::visible_in_order(&state.db, user.id, &others).await?,
-        )
+        editions::visible_in_order(&state.db, user.id, &others).await?
     };
     let ids: Vec<Uuid> = std::iter::once(id.get())
         .chain(same_tome.iter().copied())
         .collect();
     let mut held: HashMap<Uuid, Vec<Holding>> = HashMap::new();
-    for h in items::holdings(&state.db, user.id, &libraries, &ids).await? {
+    for h in items::holdings(&state.db, &ids).await? {
         held.entry(h.edition_id).or_default().push(h);
     }
     let mut held_of = |edition: Uuid| split(held.remove(&edition).unwrap_or_default(), user.id);

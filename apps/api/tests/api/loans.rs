@@ -278,15 +278,7 @@ async fn items_say_they_are_lent_and_a_viewer_learns_nothing_else(pool: PgPool) 
     let u = users(pool).await;
     let owned = add_new_to_library(&u, &u.ann, "9780140328721", "owned").await;
     let borrowed = add_new_to_library(&u, &u.ann, "9780306406157", "borrowed").await;
-    let (status, library) = api(
-        &u.app,
-        "PATCH",
-        "/me/library",
-        Some(&u.ann),
-        Some(json!({ "visibility": "visible" })),
-    )
-    .await;
-    assert_eq!(status, 200, "{library}");
+    let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
     let path = format!("/libraries/{}", library["id"].as_str().unwrap());
 
     let lent = |items: &Value| -> Vec<bool> {

@@ -5,11 +5,9 @@
 //!
 //! An in-app Loan is one record, owned by the lender. Its borrower reads it,
 //! marks it returned, takes their name off it or adds its Edition to their own
-//! Library whatever either Library's visibility: the one exception to the
-//! visibility gate, so those queries name the borrower in their own WHERE
-//! clause and select nothing of the lender's item but its Edition. Every other
-//! query names the owner. Anyone else gets the same 404 as for a missing item or
-//! Loan.
+//! Library. Those queries name the borrower in their own WHERE clause and select
+//! nothing of the lender's item but its Edition. Every other query names the
+//! owner. Anyone else gets the same 404 as for a missing item or Loan.
 //!
 //! Lock order: the User a Loan names, then item rows in id order, then Loans.
 //! Removing a User keeps it: them, then (a trigger) their items and the Loans
@@ -333,8 +331,7 @@ async fn hold_user(db: &mut PgConnection, user: UserId) -> Result<bool, ApiError
     Ok(held.is_some())
 }
 
-/// The rule for naming a User on a Loan. Their Library's visibility plays no
-/// part.
+/// The rule for naming a User on a Loan.
 async fn require_nameable(
     db: &mut PgConnection,
     lender: UserId,

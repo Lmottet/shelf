@@ -53,7 +53,7 @@ pub(crate) struct CreateManualEdition {
 /// Create a manual Edition.
 ///
 /// For ebooks, audiobooks and books no provider knows. Only you can find and
-/// add it; other Users see it only inside your Library when that is visible,
+/// add it; other Users see it only inside your Library,
 /// and never its ISBN. A given ISBN-13 is stored on the manual Edition only and never
 /// blocks anyone else's lookup of that ISBN.
 #[utoipa::path(

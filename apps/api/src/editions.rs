@@ -2,7 +2,7 @@
 //!
 //! Shared Editions (from a provider, later) are visible to every User and only
 //! an Admin can correct them. Manual Editions belong to the User who created
-//! them: nobody else can find or add them, viewers of a visible Library see
+//! them: nobody else can find or add them, viewers of their Library see
 //! them without their ISBN, and that ISBN lives in `manual_isbn13` so it
 //! never occupies the shared ISBN slot.
 
@@ -83,7 +83,7 @@ pub struct Edition {
     isbn13: Option<String>,
     source: Source,
     /// Created by one User. Others never find or add it; they only see it
-    /// inside that User's visible Library, without its ISBN.
+    /// inside that User's Library, without its ISBN.
     is_manual: bool,
     /// An Admin corrected this shared Edition; refreshes must keep it.
     admin_locked: bool,

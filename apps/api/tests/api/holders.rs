@@ -35,11 +35,15 @@ async fn mine_is_your_item_whatever_its_ownership(pool: PgPool) {
                 "same_tome": [],
             })
         );
-        // Bob's Library holds nothing of it, and Ann's is private.
-        assert_eq!(
-            answer(&u, &u.bob, edition).await,
-            json!({ "mine": null, "owners": [], "same_tome": [] })
-        );
+        // Bob has none of his own, and sees her among the owners only if she owns it.
+        let seen = answer(&u, &u.bob, edition).await;
+        assert_eq!(seen["mine"], Value::Null);
+        let owners: Vec<&str> = if ownership == "owned" {
+            vec![&item]
+        } else {
+            vec![]
+        };
+        assert_eq!(owner_items(&seen), owners);
     }
 }
 
@@ -62,7 +66,6 @@ async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(po
     let u = users(pool).await;
     let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
     set_display_name(&u, &u.ann, "Ann").await;
-    set_library_visibility(&u, &u.ann, "visible").await;
     let item = add_to_library(&u, &u.ann, edition, "owned").await;
     let path = format!("/me/library/items/{item}");
     let private = json!({ "rating": 5, "notes": "for my eyes only" });
@@ -73,7 +76,6 @@ async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(po
     create_reading(&u, &u.ann, &item, json!({ "started_on": "2026-01-05" })).await;
     lend(&u, &u.ann, &item, json!({ "name": "Aunt Jo" })).await;
 
-    // Bob's own Library is private, and he still sees that Ann owns it.
     assert_eq!(
         answer(&u, &u.bob, edition).await,
         json!({
@@ -87,24 +89,18 @@ async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(po
             "same_tome": [],
         })
     );
-    // Your own item in a visible Library is `mine` only.
+    // Your own item is `mine` only.
     let own = answer(&u, &u.ann, edition).await;
     assert_eq!(own["mine"]["item_id"], item.as_str());
     assert_eq!(own["owners"], json!([]));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn private_libraries_borrowed_items_and_wishlists_are_never_owners(pool: PgPool) {
+async fn borrowed_items_and_wishlists_are_never_owners(pool: PgPool) {
     let u = users(pool).await;
     let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
-    add_to_library(&u, &u.ann, edition, "owned").await;
-    assert_eq!(answer(&u, &u.bob, edition).await["owners"], json!([]));
-    // An Admin sees no more than anyone.
-    assert_eq!(answer(&u, &u.admin, edition).await["owners"], json!([]));
-
     let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
     for (who, ownership) in [(&u.bob, "borrowed"), (&cat, "wishlist")] {
-        set_library_visibility(&u, who, "visible").await;
         add_to_library(&u, who, edition, ownership).await;
     }
     assert_eq!(answer(&u, &u.admin, edition).await["owners"], json!([]));
@@ -114,7 +110,6 @@ async fn private_libraries_borrowed_items_and_wishlists_are_never_owners(pool: P
 async fn an_item_is_lent_while_its_loan_is_open(pool: PgPool) {
     let u = users(pool).await;
     let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
-    set_library_visibility(&u, &u.ann, "visible").await;
     set_display_name(&u, &u.bob, "Bob").await;
     let item = add_to_library(&u, &u.ann, edition, "owned").await;
     let bob = user_id(&u, &u.bob).await;
@@ -165,7 +160,6 @@ async fn owners_are_sorted_by_display_name_and_the_nameless_come_last(pool: PgPo
         if let Some(display_name) = display_name {
             set_display_name(&u, who, display_name).await;
         }
-        set_library_visibility(&u, who, "visible").await;
         items.push(add_to_library(&u, who, edition, "owned").await);
     }
 
@@ -190,7 +184,6 @@ async fn holders_need_a_login_and_hide_other_users_manual_editions(pool: PgPool)
     assert_eq!(holders(&u, Some(&u.admin), manual).await.0, 404);
     assert_eq!(holders(&u, Some(&u.ann), Uuid::now_v7()).await.0, 404);
 
-    set_library_visibility(&u, &u.ann, "visible").await;
     assert_eq!(
         answer(&u, &u.ann, manual).await,
         json!({ "mine": null, "owners": [], "same_tome": [] })
@@ -317,16 +310,14 @@ async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
     let held = tome(&u, &saga, "9780131103627", "Held", Some(2001), 1.0).await;
     let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
     let dan = bearer_for(&u.app, "sub-dan", "dan@example.com", "member").await;
-    for who in [&u.ann, &u.bob, &cat, &dan] {
-        set_library_visibility(&u, who, "visible").await;
-    }
     let anns = add_to_library(&u, &u.ann, lent, "owned").await;
     lend(&u, &u.ann, &anns, json!({ "name": "Aunt Jo" })).await;
     let cats = add_to_library(&u, &cat, held, "owned").await;
     add_to_library(&u, &dan, held, "borrowed").await;
     add_to_library(&u, &dan, lent, "wishlist").await;
-    // The Admin's Library is private.
-    add_to_library(&u, &u.admin, held, "owned").await;
+    set_display_name(&u, &cat, "Cat").await;
+    set_display_name(&u, &u.admin, "Dee").await;
+    let admins = add_to_library(&u, &u.admin, held, "owned").await;
     let bobs = add_to_library(&u, &u.bob, held, "owned").await;
 
     let seen = answer(&u, &u.bob, asked).await;
@@ -340,8 +331,8 @@ async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
         second["mine"],
         json!({ "item_id": bobs, "ownership": "owned", "lent": false })
     );
-    // Bob owns it in a visible Library, and is still not among its owners.
-    assert_eq!(owner_items(second), [cats.as_str()]);
+    // Bob owns it, and is still not among its owners.
+    assert_eq!(owner_items(second), [cats.as_str(), admins.as_str()]);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -349,7 +340,6 @@ async fn same_tome_has_your_manual_editions_and_nobody_elses(pool: PgPool) {
     let u = users(pool).await;
     let saga = create_series(&u, &u.ann, "Saga").await;
     let shared = tome(&u, &saga, "9780140328721", "Shared", None, 1.0).await;
-    set_library_visibility(&u, &u.ann, "visible").await;
     let manual = manual_tome(&u, &u.ann, &saga, 1.0).await;
     add_to_library(&u, &u.ann, manual, "owned").await;
 
