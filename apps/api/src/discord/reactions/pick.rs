@@ -1,7 +1,7 @@
 //! Choices seeded by a message id: the same message always gets the same one,
 //! from either bot during a deploy.
 
-/// SplitMix64's step: fixed here, so that it never changes under a new
+/// `SplitMix64`'s step: fixed here, so that it never changes under a new
 /// compiler or library.
 const fn mix(seed: u64) -> u64 {
     let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);

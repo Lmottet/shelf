@@ -134,10 +134,10 @@ impl Intake {
                 self.replies
                     .spawn(commands::dispatch(state.clone(), created.0));
             }
-            // Behind nothing either: it only reads what is stored.
+            // Not behind the writes: a reply does not wait for them.
             Event::MessageCreate(created) => {
                 self.replies
-                    .spawn(reactions::react(state.clone(), (*created).0));
+                    .spawn(reactions::react(state.clone(), created.message));
             }
             _ => {}
         }

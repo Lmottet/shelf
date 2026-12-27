@@ -135,6 +135,8 @@ export * from './suggestionStatus';
 export * from './tag';
 export * from './tagCount';
 export * from './tagSuggestion';
+export * from './trigger';
+export * from './triggerInput';
 export * from './updateGuild';
 export * from './updateItem';
 export * from './updateLibrary';

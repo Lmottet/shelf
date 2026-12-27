@@ -94,9 +94,9 @@ async fn a_message_holding_a_keyword_gets_the_reply_at_once(pool: PgPool) {
     let u = reacting(pool).await;
     // Read before the edit, so the edit has to reach the bot.
     hears(&u, "the teapot").await;
-    create(&u, everywhere(&["teapot", "été indien"], "Milk first")).await;
+    create(&u, everywhere(&["teapot", "été brûlant"], "Milk first")).await;
 
-    hears(&u, "an ETE  INDIEN, then").await;
+    hears(&u, "an ETE  BRULANT, then").await;
     hears(&u, "two teapots").await;
 
     assert_eq!(replies(&u).await, ["Milk first"]);
@@ -242,8 +242,13 @@ async fn only_an_admin_reads_or_writes_triggers(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn keywords_and_replies_are_held_to_their_limits(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let longest = "é".repeat(100);
-    create(&u, everywhere(&[&longest; 20], &"🎵".repeat(2000))).await;
+    // Twenty different keywords of 100 characters: a repeat would be dropped.
+    let longest: Vec<String> = (0..20)
+        .map(|n| format!("{n:02}{}", "é".repeat(98)))
+        .collect();
+    let longest: Vec<&str> = longest.iter().map(String::as_str).collect();
+    let kept = create(&u, everywhere(&longest, &"🎵".repeat(2000))).await;
+    assert_eq!(kept["keywords"].as_array().unwrap().len(), 20);
 
     let many: Vec<String> = (0..21).map(|n| format!("word {n}")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();

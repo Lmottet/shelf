@@ -22,6 +22,9 @@ import { Route as AuthenticatedFrameAdminDiscordIndexRouteImport } from './route
 import { Route as AuthenticatedFrameAdminDiscordSongsIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/index'
 import { Route as AuthenticatedFrameAdminDiscordSongsSongIdRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/$songId'
 import { Route as AuthenticatedFrameAdminDiscordSongsNewRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/new'
+import { Route as AuthenticatedFrameAdminDiscordTriggersIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/triggers/index'
+import { Route as AuthenticatedFrameAdminDiscordTriggersTriggerIdRouteImport } from './routes/_authenticated/_frame/admin/discord/triggers/$triggerId'
+import { Route as AuthenticatedFrameAdminDiscordTriggersNewRouteImport } from './routes/_authenticated/_frame/admin/discord/triggers/new'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -93,6 +96,24 @@ const AuthenticatedFrameAdminDiscordSongsNewRoute =
     path: '/songs/new',
     getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
   } as any)
+const AuthenticatedFrameAdminDiscordTriggersIndexRoute =
+  AuthenticatedFrameAdminDiscordTriggersIndexRouteImport.update({
+    id: '/triggers/',
+    path: '/triggers/',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
+const AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute =
+  AuthenticatedFrameAdminDiscordTriggersTriggerIdRouteImport.update({
+    id: '/triggers/$triggerId',
+    path: '/triggers/$triggerId',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
+const AuthenticatedFrameAdminDiscordTriggersNewRoute =
+  AuthenticatedFrameAdminDiscordTriggersNewRouteImport.update({
+    id: '/triggers/new',
+    path: '/triggers/new',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedFrameIndexRoute
@@ -105,7 +126,10 @@ export interface FileRoutesByFullPath {
   '/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
   '/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
+  '/admin/discord/triggers/$triggerId': typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute
+  '/admin/discord/triggers/new': typeof AuthenticatedFrameAdminDiscordTriggersNewRoute
   '/admin/discord/songs/': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
+  '/admin/discord/triggers/': typeof AuthenticatedFrameAdminDiscordTriggersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedFrameIndexRoute
@@ -116,7 +140,10 @@ export interface FileRoutesByTo {
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordIndexRoute
   '/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
+  '/admin/discord/triggers/$triggerId': typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute
+  '/admin/discord/triggers/new': typeof AuthenticatedFrameAdminDiscordTriggersNewRoute
   '/admin/discord/songs': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
+  '/admin/discord/triggers': typeof AuthenticatedFrameAdminDiscordTriggersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -132,7 +159,10 @@ export interface FileRoutesById {
   '/_authenticated/_frame/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
   '/_authenticated/_frame/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/_authenticated/_frame/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
+  '/_authenticated/_frame/admin/discord/triggers/$triggerId': typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute
+  '/_authenticated/_frame/admin/discord/triggers/new': typeof AuthenticatedFrameAdminDiscordTriggersNewRoute
   '/_authenticated/_frame/admin/discord/songs/': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
+  '/_authenticated/_frame/admin/discord/triggers/': typeof AuthenticatedFrameAdminDiscordTriggersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -147,7 +177,10 @@ export interface FileRouteTypes {
     | '/admin/discord/'
     | '/admin/discord/songs/$songId'
     | '/admin/discord/songs/new'
+    | '/admin/discord/triggers/$triggerId'
+    | '/admin/discord/triggers/new'
     | '/admin/discord/songs/'
+    | '/admin/discord/triggers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -158,7 +191,10 @@ export interface FileRouteTypes {
     | '/admin/discord'
     | '/admin/discord/songs/$songId'
     | '/admin/discord/songs/new'
+    | '/admin/discord/triggers/$triggerId'
+    | '/admin/discord/triggers/new'
     | '/admin/discord/songs'
+    | '/admin/discord/triggers'
   id:
     | '__root__'
     | '/_authenticated'
@@ -173,7 +209,10 @@ export interface FileRouteTypes {
     | '/_authenticated/_frame/admin/discord/'
     | '/_authenticated/_frame/admin/discord/songs/$songId'
     | '/_authenticated/_frame/admin/discord/songs/new'
+    | '/_authenticated/_frame/admin/discord/triggers/$triggerId'
+    | '/_authenticated/_frame/admin/discord/triggers/new'
     | '/_authenticated/_frame/admin/discord/songs/'
+    | '/_authenticated/_frame/admin/discord/triggers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -275,6 +314,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameAdminDiscordSongsNewRouteImport
       parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
     }
+    '/_authenticated/_frame/admin/discord/triggers/': {
+      id: '/_authenticated/_frame/admin/discord/triggers/'
+      path: '/triggers'
+      fullPath: '/admin/discord/triggers/'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordTriggersIndexRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
+    '/_authenticated/_frame/admin/discord/triggers/$triggerId': {
+      id: '/_authenticated/_frame/admin/discord/triggers/$triggerId'
+      path: '/triggers/$triggerId'
+      fullPath: '/admin/discord/triggers/$triggerId'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
+    '/_authenticated/_frame/admin/discord/triggers/new': {
+      id: '/_authenticated/_frame/admin/discord/triggers/new'
+      path: '/triggers/new'
+      fullPath: '/admin/discord/triggers/new'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordTriggersNewRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
   }
 }
 
@@ -282,7 +342,10 @@ interface AuthenticatedFrameAdminDiscordRouteChildren {
   AuthenticatedFrameAdminDiscordIndexRoute: typeof AuthenticatedFrameAdminDiscordIndexRoute
   AuthenticatedFrameAdminDiscordSongsSongIdRoute: typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   AuthenticatedFrameAdminDiscordSongsNewRoute: typeof AuthenticatedFrameAdminDiscordSongsNewRoute
+  AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute: typeof AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute
+  AuthenticatedFrameAdminDiscordTriggersNewRoute: typeof AuthenticatedFrameAdminDiscordTriggersNewRoute
   AuthenticatedFrameAdminDiscordSongsIndexRoute: typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
+  AuthenticatedFrameAdminDiscordTriggersIndexRoute: typeof AuthenticatedFrameAdminDiscordTriggersIndexRoute
 }
 
 const AuthenticatedFrameAdminDiscordRouteChildren: AuthenticatedFrameAdminDiscordRouteChildren =
@@ -293,8 +356,14 @@ const AuthenticatedFrameAdminDiscordRouteChildren: AuthenticatedFrameAdminDiscor
       AuthenticatedFrameAdminDiscordSongsSongIdRoute,
     AuthenticatedFrameAdminDiscordSongsNewRoute:
       AuthenticatedFrameAdminDiscordSongsNewRoute,
+    AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute:
+      AuthenticatedFrameAdminDiscordTriggersTriggerIdRoute,
+    AuthenticatedFrameAdminDiscordTriggersNewRoute:
+      AuthenticatedFrameAdminDiscordTriggersNewRoute,
     AuthenticatedFrameAdminDiscordSongsIndexRoute:
       AuthenticatedFrameAdminDiscordSongsIndexRoute,
+    AuthenticatedFrameAdminDiscordTriggersIndexRoute:
+      AuthenticatedFrameAdminDiscordTriggersIndexRoute,
   }
 
 const AuthenticatedFrameAdminDiscordRouteWithChildren =

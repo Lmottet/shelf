@@ -83,7 +83,7 @@ mod tests {
             "salutations",
             "salu",
             "saluuuuuut",
-            "helo",
+            "heeelo",
             "helllllllo",
             "y",
             "yyo",

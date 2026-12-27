@@ -84,6 +84,8 @@ import type {
   SongInput,
   Tag,
   TagSuggestion,
+  Trigger,
+  TriggerInput,
   UpdateGuild,
   UpdateItem,
   UpdateLibrary,
@@ -2311,6 +2313,314 @@ export const getDeleteSongUrl = (id: string,) => {
 export const deleteSong = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteSongResponse> => {
 
   return kyFetch<deleteSongResponse>(getDeleteSongUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listTriggersResponse200 = {
+  data: Trigger[]
+  status: 200
+}
+
+export type listTriggersResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listTriggersResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listTriggersResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listTriggersResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listTriggersResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listTriggersResponseSuccess = (listTriggersResponse200) & {
+  headers: Headers;
+};
+export type listTriggersResponseError = (listTriggersResponse401 | listTriggersResponse403 | listTriggersResponse429 | listTriggersResponse500 | listTriggersResponse503) & {
+  headers: Headers;
+};
+
+export type listTriggersResponse = (listTriggersResponseSuccess | listTriggersResponseError)
+
+export const getListTriggersUrl = () => {
+
+
+
+
+  return `/discord/triggers`
+}
+
+/**
+ * Admin only. By first keyword.
+ * @summary List every Trigger.
+ */
+export const listTriggers = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listTriggersResponse> => {
+
+  return kyFetch<listTriggersResponse>(getListTriggersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createTriggerResponse201 = {
+  data: Trigger
+  status: 201
+}
+
+export type createTriggerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createTriggerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createTriggerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createTriggerResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createTriggerResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createTriggerResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createTriggerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createTriggerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createTriggerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createTriggerResponseSuccess = (createTriggerResponse201) & {
+  headers: Headers;
+};
+export type createTriggerResponseError = (createTriggerResponse400 | createTriggerResponse401 | createTriggerResponse403 | createTriggerResponse413 | createTriggerResponse415 | createTriggerResponse422 | createTriggerResponse429 | createTriggerResponse500 | createTriggerResponse503) & {
+  headers: Headers;
+};
+
+export type createTriggerResponse = (createTriggerResponseSuccess | createTriggerResponseError)
+
+export const getCreateTriggerUrl = () => {
+
+
+
+
+  return `/discord/triggers`
+}
+
+/**
+ * Admin only. The bot has it at once.
+ * @summary Create a Trigger.
+ */
+export const createTrigger = async (triggerInput: TriggerInput, options?: Parameters<typeof kyFetch>[1]): Promise<createTriggerResponse> => {
+
+  return kyFetch<createTriggerResponse>(getCreateTriggerUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', triggerInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceTriggerResponse200 = {
+  data: Trigger
+  status: 200
+}
+
+export type replaceTriggerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceTriggerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceTriggerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceTriggerResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceTriggerResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceTriggerResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceTriggerResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceTriggerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceTriggerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceTriggerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceTriggerResponseSuccess = (replaceTriggerResponse200) & {
+  headers: Headers;
+};
+export type replaceTriggerResponseError = (replaceTriggerResponse400 | replaceTriggerResponse401 | replaceTriggerResponse403 | replaceTriggerResponse404 | replaceTriggerResponse413 | replaceTriggerResponse415 | replaceTriggerResponse422 | replaceTriggerResponse429 | replaceTriggerResponse500 | replaceTriggerResponse503) & {
+  headers: Headers;
+};
+
+export type replaceTriggerResponse = (replaceTriggerResponseSuccess | replaceTriggerResponseError)
+
+export const getReplaceTriggerUrl = (id: string,) => {
+
+
+
+
+  return `/discord/triggers/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. The bot has it at once.
+ * @summary Replace a Trigger.
+ */
+export const replaceTrigger = async (id: string,
+    triggerInput: TriggerInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceTriggerResponse> => {
+
+  return kyFetch<replaceTriggerResponse>(getReplaceTriggerUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', triggerInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteTriggerResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteTriggerResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteTriggerResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteTriggerResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteTriggerResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteTriggerResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteTriggerResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteTriggerResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteTriggerResponseSuccess = (deleteTriggerResponse204) & {
+  headers: Headers;
+};
+export type deleteTriggerResponseError = (deleteTriggerResponse400 | deleteTriggerResponse401 | deleteTriggerResponse403 | deleteTriggerResponse404 | deleteTriggerResponse429 | deleteTriggerResponse500 | deleteTriggerResponse503) & {
+  headers: Headers;
+};
+
+export type deleteTriggerResponse = (deleteTriggerResponseSuccess | deleteTriggerResponseError)
+
+export const getDeleteTriggerUrl = (id: string,) => {
+
+
+
+
+  return `/discord/triggers/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Trigger for good.
+ */
+export const deleteTrigger = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteTriggerResponse> => {
+
+  return kyFetch<deleteTriggerResponse>(getDeleteTriggerUrl(id),
   {
     ...options,
     method: 'DELETE'
