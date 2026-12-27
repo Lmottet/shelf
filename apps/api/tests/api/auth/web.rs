@@ -176,7 +176,13 @@ async fn start_redirects_to_google_with_pkce_and_only_allowlisted_return_paths(p
     let ok = start(&app, Some("/library")).await;
     let res = complete(&app, &google, &ok, IdToken::new("s", ADMIN_EMAIL)).await;
     assert_eq!(location(&res), "http://localhost:5173/library");
+    let profile = start(&app, Some("/profile")).await;
+    let res = complete(&app, &google, &profile, IdToken::new("s", ADMIN_EMAIL)).await;
+    assert_eq!(location(&res), "http://localhost:5173/profile");
     for evil in [
+        // Once listed, never an address of the web app.
+        "/settings",
+        "/libraries",
         "https://evil.example/",
         "//evil.example",
         "/not-allowed",

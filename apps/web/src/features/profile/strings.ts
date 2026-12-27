@@ -3,6 +3,7 @@ import type { TranslationsOf } from '@shelf/shared';
 /** The profile page (namespace `profile`). */
 export const fr = {
   title: 'Profil',
+  language: 'Langue',
   discord: 'Discord',
   loading: 'Chargement…',
   retry: 'Réessayer',
@@ -13,6 +14,7 @@ export const fr = {
 
 export const en = {
   title: 'Profile',
+  language: 'Language',
   discord: 'Discord',
   loading: 'Loading…',
   retry: 'Try again',
