@@ -16,8 +16,14 @@ import { rememberReturnPath, takeReturnPath } from './return-path';
 /**
  * The signed-in User (`GET /me`), the one query every screen shares for it. Asked even when the
  * browser says it is offline: paused, the query would never fail and the page would load for ever.
+ * Kept for the whole Session, though hardly any screen observes it: without it a failed request
+ * would turn the app into "can't reach Shelf", and a 401 would pass for "nobody was signed in".
  */
-export const meQuery = { ...meQueryOptions((signal) => unwrap(getMe({ signal }))), networkMode: 'always' as const };
+export const meQuery = {
+  ...meQueryOptions((signal) => unwrap(getMe({ signal }))),
+  networkMode: 'always' as const,
+  gcTime: Infinity,
+};
 
 /** Finding out who is signed in failed for another reason than "nobody": an outage, no network. */
 export class ShelfUnreachableError extends Error {

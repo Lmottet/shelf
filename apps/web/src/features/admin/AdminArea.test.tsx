@@ -1,11 +1,8 @@
 import { screen, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { getGetMeUrl } from '@shelf/contract';
-
 import { adminPages } from '@/test/admin-pages';
-import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { aMe, aProblem, meHandler } from '@/test/api';
 import { memberPages, noDiscordLink } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -33,6 +30,11 @@ async function follow(user: ReturnType<typeof renderApp>['user'], navigation: st
   await user.click(within(nav).getByRole('link', { name: link }));
 }
 
+const navigationTexts = async () => {
+  const links = await linksOf('Navigation');
+  return links.map((link) => link.textContent);
+};
+
 /** The names of the links marked as the current page. */
 const current = (links: HTMLElement[]) => links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent);
 
@@ -54,7 +56,7 @@ describe('entering and leaving Admin mode', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
-    expect((await linksOf('Navigation')).map((link) => link.textContent)).toContain('My library');
+    expect(await navigationTexts()).toContain('My library');
   });
 
   it('is not offered to other Users', async () => {
@@ -131,7 +133,7 @@ describe('every Admin address', () => {
     renderApp(path, en);
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-    expect((await linksOf('Navigation')).map((link) => link.textContent)).toContain('Leave');
+    expect(await navigationTexts()).toContain('Leave');
     expect(screen.getAllByRole('main')).toHaveLength(1);
   });
 });
@@ -165,13 +167,13 @@ describe('a User who is not an Admin', () => {
       server.use(asMember());
       const wrong = renderApp('/books/01936f7e-0000-7000-8000-0000000000b1/nope', en);
       await screen.findByRole('heading', { name: 'Page not found' });
-      const expected = wrong.container.innerHTML;
+      const expected = wrong.container.outerHTML;
       wrong.unmount();
 
       const { router, container } = renderApp(path, en);
 
       expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-      expect(container.innerHTML.replace(radixIds, '')).toBe(expected.replace(radixIds, ''));
+      expect(container.outerHTML.replaceAll(radixIds, '')).toBe(expected.replaceAll(radixIds, ''));
       expect(router.state.location.pathname).toBe(path);
     },
   );
@@ -183,14 +185,14 @@ describe('signing in on the way to an Admin address', () => {
     ['/admin', '/admin', '/admin/meetings'],
     ['/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1', '/', '/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1'],
   ])('brings an Admin back from %s', async (path, fromGoogle, arrival) => {
-    server.use(http.get(apiUrl(getGetMeUrl()), () => problemResponse(aProblem(401, 'unauthenticated'))));
+    server.use(meHandler(aProblem(401, 'unauthenticated')));
     const signedOut = renderApp(path, en);
     await screen.findByRole('link', { name: 'Sign in with Google' });
     expect(signedOut.router.state.location.search).toEqual({ redirect: path });
     signedOut.unmount();
 
     // Back from Google.
-    server.use(http.get(apiUrl(getGetMeUrl()), () => HttpResponse.json(aMe({ language: 'en', role: 'admin' }))));
+    server.use(asAdmin());
     const { router } = renderApp(fromGoogle, en);
 
     await screen.findByRole('navigation', { name: 'Navigation' });
