@@ -3,7 +3,7 @@
 
 use futures_util::future::BoxFuture;
 use serde_json::{Value, json};
-use shelf_api::discord::{Audience, Invocation, Menu, SlashCommand};
+use shelf_api::discord::{Invocation, Menu, SlashCommand, UserId};
 use sqlx::PgPool;
 use time::Duration;
 use twilight_interactions::command::CreateCommand;
@@ -11,7 +11,7 @@ use twilight_model::application::command::{CommandOptionChoice, CommandOptionCho
 
 use super::{
     TOKEN,
-    commands::{accepted, command, discord_hears_back, runs, said, types},
+    commands::{accepted, admins, discord_hears_back, of_linked, runs, said, types},
     hear,
 };
 use crate::support::{Users, api, users_with_env};
@@ -231,19 +231,20 @@ async fn a_removed_users_identity_may_link_another(pool: PgPool) {
 #[command(name = "ping", desc = "replaced by the list")]
 struct Ping;
 
-fn says_user(used: Invocation) -> BoxFuture<'static, String> {
-    Box::pin(async move {
-        let used = used;
-        used.user.expect("a linked User").get().to_string()
-    })
+fn says_user(_: Invocation, user: UserId) -> BoxFuture<'static, String> {
+    Box::pin(async move { user.get().to_string() })
 }
 
-fn must_not_run(_: Invocation) -> BoxFuture<'static, String> {
+fn must_not_run(_: Invocation, _: UserId) -> BoxFuture<'static, String> {
     panic!("a refused command ran")
 }
 
-fn for_audience(audience: Audience, run: shelf_api::discord::Run) -> Vec<SlashCommand> {
-    vec![command::<Ping>(audience, Menu::Global, run)]
+fn for_a_linked_user(run: shelf_api::discord::RunAs) -> Vec<SlashCommand> {
+    vec![of_linked::<Ping>(Menu::Global, run).into()]
+}
+
+fn for_an_admin(run: shelf_api::discord::RunAs) -> Vec<SlashCommand> {
+    vec![admins::<Ping>(Menu::Global, run).into()]
 }
 
 async fn id_of(u: &Users, bearer: &str) -> String {
@@ -254,8 +255,8 @@ async fn id_of(u: &Users, bearer: &str) -> String {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_unlinked_caller_is_told_to_run_link(pool: PgPool) {
     let mut u = users_with_env(pool, &[TOKEN]).await;
-    for audience in [Audience::LinkedUser, Audience::Admin] {
-        u.app = u.app.with_commands(for_audience(audience, must_not_run));
+    for commands in [for_a_linked_user, for_an_admin] {
+        u.app = u.app.with_commands(commands(must_not_run));
         for (locale, refusal) in [
             (
                 "fr",
@@ -267,7 +268,7 @@ async fn an_unlinked_caller_is_told_to_run_link(pool: PgPool) {
             ),
         ] {
             let told = answer(&u, runs("ping", locale)).await;
-            assert_eq!(told, (refusal.to_owned(), true), "{audience:?}");
+            assert_eq!(told, (refusal.to_owned(), true), "{locale}");
         }
     }
 }
@@ -280,14 +281,10 @@ async fn a_linked_user_runs_their_commands_and_only_an_admin_the_admins(pool: Pg
     let ann = id_of(&u, &u.ann).await;
     let admin = id_of(&u, &u.admin).await;
 
-    u.app = u
-        .app
-        .with_commands(for_audience(Audience::LinkedUser, says_user));
+    u.app = u.app.with_commands(for_a_linked_user(says_user));
     assert_eq!(answer(&u, runs("ping", "fr")).await, (ann, false));
 
-    u.app = u
-        .app
-        .with_commands(for_audience(Audience::Admin, says_user));
+    u.app = u.app.with_commands(for_an_admin(says_user));
     let by_admin = answer(&u, from(ANOTHER, &runs("ping", "fr"))).await;
     assert_eq!(by_admin, (admin, false));
     let refused = "You don’t have access to this command.".to_owned();
@@ -302,10 +299,9 @@ async fn a_linked_user_runs_their_commands_and_only_an_admin_the_admins(pool: Pg
     assert_eq!(answer(&u, runs("ping", "en-US")).await, (failed, true));
 }
 
-fn suggests_the_user(used: Invocation) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
+fn suggests_the_user(_: Invocation, user: UserId) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
     Box::pin(async move {
-        let used = used;
-        let id = used.user.expect("a linked User").get().to_string();
+        let id = user.get().to_string();
         vec![CommandOptionChoice {
             name: id.clone(),
             name_localizations: None,
@@ -319,8 +315,9 @@ async fn a_linked_user_is_given_suggestions(pool: PgPool) {
     let mut u = users_with_env(pool, &[TOKEN]).await;
     link(&u, SOMEONE, &u.ann).await;
     let commands = vec![
-        command::<Ping>(Audience::LinkedUser, Menu::Global, must_not_run)
-            .autocomplete(suggests_the_user),
+        of_linked::<Ping>(Menu::Global, must_not_run)
+            .autocomplete(suggests_the_user)
+            .into(),
     ];
     u.app = u.app.with_commands(commands);
     u.app.mock.reset().await;

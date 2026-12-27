@@ -15,7 +15,7 @@ use twilight_model::application::{
 };
 
 use super::{
-    commands::{self, Audience, Descriptions, Invocation, Menu, SlashCommand},
+    commands::{self, Descriptions, Invocation, Menu, SlashCommand},
     reply,
 };
 use uuid::Uuid;
@@ -74,7 +74,9 @@ pub(super) fn owns_command() -> SlashCommand {
         fr: "Qui a ce livre",
         en: "Who owns a book",
     };
-    SlashCommand::new::<Owns>(Audience::LinkedUser, Menu::Global, descriptions, owns).limited()
+    SlashCommand::linked::<Owns>(Menu::Global, descriptions, owns)
+        .limited()
+        .into()
 }
 
 pub(super) fn reading_command() -> SlashCommand {
@@ -82,9 +84,10 @@ pub(super) fn reading_command() -> SlashCommand {
         fr: "Ce qu’un membre lit en ce moment",
         en: "What a member is reading",
     };
-    SlashCommand::new::<Reading>(Audience::LinkedUser, Menu::Global, descriptions, reading)
+    SlashCommand::linked::<Reading>(Menu::Global, descriptions, reading)
         .autocomplete(members)
         .limited()
+        .into()
 }
 
 pub(super) fn wishlist_command() -> SlashCommand {
@@ -92,15 +95,16 @@ pub(super) fn wishlist_command() -> SlashCommand {
         fr: "La liste d’envies d’un membre",
         en: "A member’s wishlist",
     };
-    SlashCommand::new::<Wishlist>(Audience::LinkedUser, Menu::Global, descriptions, wishlist)
+    SlashCommand::linked::<Wishlist>(Menu::Global, descriptions, wishlist)
         .autocomplete(members)
         .limited()
+        .into()
 }
 
-fn owns(used: Invocation) -> BoxFuture<'static, String> {
+fn owns(used: Invocation, caller: UserId) -> BoxFuture<'static, String> {
     Box::pin(async move {
         let french = reply::french(used.locale.as_deref());
-        owners(&used, french).await.unwrap_or_else(|error| {
+        owners(&used, caller, french).await.unwrap_or_else(|error| {
             tracing::warn!(%error, "owners not read for Discord");
             commands::failure_reply(used.locale.as_deref()).to_owned()
         })
@@ -108,14 +112,14 @@ fn owns(used: Invocation) -> BoxFuture<'static, String> {
 }
 
 /// Who owns each book found, one line per Edition.
-async fn owners(used: &Invocation, french: bool) -> Result<String, ApiError> {
+async fn owners(used: &Invocation, caller: UserId, french: bool) -> Result<String, ApiError> {
     let db = &used.state.db;
     let typed = typed(&used.data, "book").unwrap_or_default();
     // A book none of whose owners can be named is left out, and not counted.
     let mut said: HashMap<Uuid, String> = (holders::owned(db, typed).await?.into_iter())
         .filter_map(|(edition, holdings)| {
             let owners: Vec<String> = (holdings.iter())
-                .filter_map(|holding| owner(used, holding, french))
+                .filter_map(|holding| owner(used, caller, holding, french))
                 .collect();
             (!owners.is_empty()).then(|| (edition, owners.join(", ")))
         })
@@ -154,9 +158,9 @@ fn title_and_authors(edition: &Edition) -> String {
 
 /// An owner and where they are in the book. `None` for someone else without a
 /// display name, who is not spoken of.
-fn owner(used: &Invocation, holding: &Holding, french: bool) -> Option<String> {
-    let caller = (used.user == Some(holding.owner.id())).then_some(used.caller_name.as_str());
-    let name = reply::plain(holding.owner.display_name().or(caller)?);
+fn owner(used: &Invocation, caller: UserId, holding: &Holding, french: bool) -> Option<String> {
+    let own_name = (caller == holding.owner.id()).then_some(used.caller_name.as_str());
+    let name = reply::plain(holding.owner.display_name().or(own_name)?);
     let status = match holding.reading_status {
         ReadingStatus::NotStarted if french => "pas commencé",
         ReadingStatus::NotStarted => "not started",
@@ -204,17 +208,17 @@ impl Shelved {
     }
 }
 
-fn reading(used: Invocation) -> BoxFuture<'static, String> {
-    Box::pin(answer(used, Shelved::Reading))
+fn reading(used: Invocation, caller: UserId) -> BoxFuture<'static, String> {
+    Box::pin(answer(used, caller, Shelved::Reading))
 }
 
-fn wishlist(used: Invocation) -> BoxFuture<'static, String> {
-    Box::pin(answer(used, Shelved::Wishlist))
+fn wishlist(used: Invocation, caller: UserId) -> BoxFuture<'static, String> {
+    Box::pin(answer(used, caller, Shelved::Wishlist))
 }
 
-async fn answer(used: Invocation, shelved: Shelved) -> String {
+async fn answer(used: Invocation, caller: UserId, shelved: Shelved) -> String {
     let french = reply::french(used.locale.as_deref());
-    match listed(&used, shelved, french).await {
+    match listed(&used, caller, shelved, french).await {
         Ok(said) => said,
         Err(ApiError::NotFound) if french => {
             "Je ne trouve pas ce membre. Choisis-le dans la liste.".to_owned()
@@ -229,10 +233,13 @@ async fn answer(used: Invocation, shelved: Shelved) -> String {
 
 /// The answer about the member asked for; `NotFound` when the caller may see
 /// no such member.
-async fn listed(used: &Invocation, shelved: Shelved, french: bool) -> Result<String, ApiError> {
+async fn listed(
+    used: &Invocation,
+    viewer: UserId,
+    shelved: Shelved,
+    french: bool,
+) -> Result<String, ApiError> {
     let state = &used.state;
-    // Always there for a command for a linked User.
-    let viewer = used.user.ok_or(ApiError::NotFound)?;
     let library = asked_for(state, viewer, typed(&used.data, "member")).await?;
     let view = items::viewed(&state.db, viewer, library.id()).await?;
     // Only the caller can lack a display name: no one else can be picked.
@@ -333,7 +340,7 @@ async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiE
         .collect())
 }
 
-fn members(used: Invocation) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
+fn members(used: Invocation, _caller: UserId) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
     Box::pin(async move {
         suggestions(&used).await.unwrap_or_else(|error| {
             tracing::warn!(%error, "Discord members not suggested");

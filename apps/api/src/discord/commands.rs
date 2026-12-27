@@ -2,7 +2,9 @@
 //! replaces whatever was there) and answering a command someone runs.
 //!
 //! A handler only returns the text of its reply: sending it is done here, so
-//! that no command can skip its check or notify anyone.
+//! that no command can skip its check or notify anyone. A command for a linked
+//! User is handed the User it was admitted as, so it cannot be declared open to
+//! anyone by mistake: the two kinds of handler are different types.
 
 use std::{any::Any, borrow::Cow, collections::HashMap, fmt, panic, time::Duration};
 
@@ -42,17 +44,6 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(2);
 /// How long a command may run before its caller is told that it failed.
 const RUN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Who may run a command.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Audience {
-    /// Whoever sees it in the menu.
-    Anyone,
-    /// Someone whose Discord identity is linked to a User.
-    LinkedUser,
-    /// Someone whose linked User is an Admin.
-    Admin,
-}
-
 /// Which list on Discord a command is part of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Menu {
@@ -84,10 +75,6 @@ pub struct Invocation {
     pub caller_name: String,
     /// The caller's Discord username, which no one else has.
     pub caller_username: String,
-    /// The User the caller is linked to. Looked up only for a command for a
-    /// linked User or an Admin, which then always has one; `None` for one
-    /// anyone may run.
-    pub user: Option<UserId>,
 }
 
 /// It names a person and what they typed.
@@ -97,74 +84,217 @@ impl fmt::Debug for Invocation {
     }
 }
 
-/// What a command does when run: the text of the reply.
+/// What a command anyone may run does: the text of the reply.
 pub type Run = fn(Invocation) -> BoxFuture<'static, String>;
+
+/// The same for a command for a linked User, given who that is.
+pub type RunAs = fn(Invocation, UserId) -> BoxFuture<'static, String>;
 
 /// What a command suggests while an option is typed: the one that is focused
 /// in `data`. Discord shows the first 25.
 pub type Complete = fn(Invocation) -> BoxFuture<'static, Vec<CommandOptionChoice>>;
 
+/// The same for a command for a linked User.
+pub type CompleteAs = fn(Invocation, UserId) -> BoxFuture<'static, Vec<CommandOptionChoice>>;
+
 /// How many suggestions Discord takes.
 const MOST_CHOICES: usize = 25;
+
+/// Who may run a command, and what it then does.
+#[derive(Debug, Clone, Copy)]
+enum Handler {
+    /// Whoever sees it in the menu.
+    Anyone {
+        run: Run,
+        complete: Option<Complete>,
+    },
+    /// Someone whose Discord identity is linked to a User; with `admin`, only
+    /// if that User is an Admin.
+    Linked {
+        admin: bool,
+        run: RunAs,
+        complete: Option<CompleteAs>,
+        /// Whether it counts against its caller's Library command limit.
+        limited: bool,
+    },
+}
 
 /// One slash command.
 #[derive(Debug, Clone)]
 pub struct SlashCommand {
-    audience: Audience,
     menu: Menu,
     definition: Command,
-    run: Run,
-    complete: Option<Complete>,
+    handler: Handler,
     /// Whether its reply is shown to its caller alone.
     private: bool,
-    /// Whether it counts against its caller's Library command limit.
-    limited: bool,
 }
+
+/// A command anyone may run, being declared.
+#[derive(Debug)]
+pub struct ForAnyone(SlashCommand);
+
+/// A command for a linked User or an Admin, being declared.
+#[derive(Debug)]
+pub struct ForLinked(SlashCommand);
 
 impl SlashCommand {
     /// `T` gives the name and the options; the descriptions given here replace
     /// its own. English is what Discord shows in any language but French.
-    pub fn new<T: CreateCommand>(
-        audience: Audience,
-        menu: Menu,
-        descriptions: Descriptions,
-        run: Run,
-    ) -> Self {
+    fn declare<T: CreateCommand>(menu: Menu, descriptions: Descriptions, handler: Handler) -> Self {
         let mut definition: Command = T::create_command().into();
         definition.description = descriptions.en.into();
         definition.description_localizations =
             Some(HashMap::from([("fr".into(), descriptions.fr.into())]));
         Self {
-            audience,
             menu,
             definition,
-            run,
-            complete: None,
+            handler,
             private: false,
-            limited: false,
         }
     }
 
-    /// Suggest values for the options that ask for autocomplete.
-    #[must_use]
-    pub fn autocomplete(mut self, complete: Complete) -> Self {
-        self.complete = Some(complete);
-        self
+    /// A command for whoever sees it in the menu.
+    pub fn anyone<T: CreateCommand>(menu: Menu, descriptions: Descriptions, run: Run) -> ForAnyone {
+        let handler = Handler::Anyone {
+            run,
+            complete: None,
+        };
+        ForAnyone(Self::declare::<T>(menu, descriptions, handler))
     }
 
-    /// Count each run, not the suggestions, against the caller's limit on
-    /// Library commands. For a command for a linked User.
+    /// A command for a linked User.
+    pub fn linked<T: CreateCommand>(
+        menu: Menu,
+        descriptions: Descriptions,
+        run: RunAs,
+    ) -> ForLinked {
+        Self::for_linked::<T>(menu, descriptions, run, false)
+    }
+
+    /// A command for an Admin who is linked.
+    pub fn admin<T: CreateCommand>(
+        menu: Menu,
+        descriptions: Descriptions,
+        run: RunAs,
+    ) -> ForLinked {
+        Self::for_linked::<T>(menu, descriptions, run, true)
+    }
+
+    fn for_linked<T: CreateCommand>(
+        menu: Menu,
+        descriptions: Descriptions,
+        run: RunAs,
+        admin: bool,
+    ) -> ForLinked {
+        let handler = Handler::Linked {
+            admin,
+            run,
+            complete: None,
+            limited: false,
+        };
+        ForLinked(Self::declare::<T>(menu, descriptions, handler))
+    }
+
+    fn suggests(&self) -> bool {
+        match self.handler {
+            Handler::Anyone { complete, .. } => complete.is_some(),
+            Handler::Linked { complete, .. } => complete.is_some(),
+        }
+    }
+}
+
+impl ForAnyone {
+    /// Suggest values for the options that ask for autocomplete.
     #[must_use]
-    pub(super) fn limited(mut self) -> Self {
-        self.limited = true;
+    pub fn autocomplete(mut self, suggest: Complete) -> Self {
+        if let Handler::Anyone { complete, .. } = &mut self.0.handler {
+            *complete = Some(suggest);
+        }
         self
     }
 
     /// Show the reply to its caller alone.
     #[must_use]
     pub fn private(mut self) -> Self {
-        self.private = true;
+        self.0.private = true;
         self
+    }
+}
+
+impl ForLinked {
+    /// Suggest values for the options that ask for autocomplete.
+    #[must_use]
+    pub fn autocomplete(mut self, suggest: CompleteAs) -> Self {
+        if let Handler::Linked { complete, .. } = &mut self.0.handler {
+            *complete = Some(suggest);
+        }
+        self
+    }
+
+    /// Count each run, not the suggestions, against the caller's limit on
+    /// Library commands.
+    #[must_use]
+    pub fn limited(mut self) -> Self {
+        if let Handler::Linked { limited, .. } = &mut self.0.handler {
+            *limited = true;
+        }
+        self
+    }
+
+    /// Show the reply to its caller alone.
+    #[must_use]
+    pub fn private(mut self) -> Self {
+        self.0.private = true;
+        self
+    }
+}
+
+impl From<ForAnyone> for SlashCommand {
+    fn from(declared: ForAnyone) -> Self {
+        declared.0
+    }
+}
+
+impl From<ForLinked> for SlashCommand {
+    fn from(declared: ForLinked) -> Self {
+        declared.0
+    }
+}
+
+/// A command this caller may run, and who they are if it asks.
+#[derive(Clone, Copy)]
+enum Admitted {
+    Anyone {
+        run: Run,
+        complete: Option<Complete>,
+    },
+    Linked {
+        user: UserId,
+        run: RunAs,
+        complete: Option<CompleteAs>,
+        limited: bool,
+    },
+}
+
+impl Admitted {
+    fn run(self, invocation: Invocation) -> BoxFuture<'static, String> {
+        match self {
+            Self::Anyone { run, .. } => run(invocation),
+            Self::Linked { run, user, .. } => run(invocation, user),
+        }
+    }
+
+    /// `None` for a command that suggests nothing.
+    fn suggestions(
+        self,
+        invocation: Invocation,
+    ) -> Option<BoxFuture<'static, Vec<CommandOptionChoice>>> {
+        match self {
+            Self::Anyone { complete, .. } => complete.map(|complete| complete(invocation)),
+            Self::Linked { complete, user, .. } => {
+                complete.map(|complete| complete(invocation, user))
+            }
+        }
     }
 }
 
@@ -281,59 +411,61 @@ async fn fun_command_refusal(
     }
 }
 
-/// Whether this caller may run a command here, and the linked User it is run
-/// for, if it asks for one.
+/// Whether this caller may run a command here, and as whom.
 async fn admit(
     state: &AppState,
     command: &SlashCommand,
     guild: Option<Id<GuildMarker>>,
     caller: Id<UserMarker>,
     deadline: Instant,
-) -> Result<Option<UserId>, Refusal> {
+) -> Result<Admitted, Refusal> {
     // Discord may still list a command that was switched off.
     if let menu @ (Menu::FunCommands | Menu::AnyFun) = command.menu
         && let Some(refusal) = fun_command_refusal(state, guild, menu, deadline).await
     {
         return Err(refusal);
     }
-    match command.audience {
-        Audience::Anyone => Ok(None),
-        audience @ (Audience::LinkedUser | Audience::Admin) => {
-            linked_caller(state, audience, caller, deadline)
-                .await
-                .map(Some)
-        }
+    match command.handler {
+        Handler::Anyone { run, complete } => Ok(Admitted::Anyone { run, complete }),
+        Handler::Linked {
+            admin,
+            run,
+            complete,
+            limited,
+        } => Ok(Admitted::Linked {
+            user: linked_caller(state, admin, caller, deadline).await?,
+            run,
+            complete,
+            limited,
+        }),
     }
 }
 
 /// Count a run of a limited command against its caller, unless they are over.
-fn within_limit(
-    state: &AppState,
-    command: &SlashCommand,
-    user: Option<UserId>,
-) -> Result<Option<UserId>, Refusal> {
-    if command.limited
-        && let Some(user) = user
+fn within_limit(state: &AppState, admitted: Admitted) -> Result<Admitted, Refusal> {
+    if let Admitted::Linked {
+        user,
+        limited: true,
+        ..
+    } = admitted
     {
         let limiter = &state.discord.library_limiter;
         limiter
             .check(&user.get().to_string(), state.clock.now())
             .map_err(Refusal::SlowDown)?;
     }
-    Ok(user)
+    Ok(admitted)
 }
 
 /// The User a caller is linked to, if the command may be theirs.
 async fn linked_caller(
     state: &AppState,
-    audience: Audience,
+    admin: bool,
     caller: Id<UserMarker>,
     deadline: Instant,
 ) -> Result<UserId, Refusal> {
     match tokio::time::timeout_at(deadline, links::linked_user(state, caller)).await {
-        Ok(Ok(Some((user, role)))) if audience != Audience::Admin || role == Role::Admin => {
-            Ok(user)
-        }
+        Ok(Ok(Some((user, role)))) if !admin || role == Role::Admin => Ok(user),
         Ok(Ok(Some(_))) => Err(Refusal::NoAccess),
         Ok(Ok(None)) => Err(Refusal::Unlinked),
         Ok(Err(_)) | Err(_) => {
@@ -426,12 +558,8 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     // Decided before the acknowledgement too: it is told privately. Only a
     // run counts, not what is suggested while typing.
     let admitted = match admitted {
-        Ok(user) if !completing => within_limit(&state, command, user),
+        Ok(admitted) if !completing => within_limit(&state, admitted),
         other => other,
-    };
-    let (user, refused) = match admitted {
-        Ok(user) => (user, None),
-        Err(refusal) => (None, Some(refusal)),
     };
     let invocation = Invocation {
         state: state.clone(),
@@ -441,18 +569,17 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         caller,
         caller_name,
         caller_username,
-        user,
     };
 
     let client = http.interaction(interaction.application_id);
     if completing {
-        let Some(complete) = command.complete else {
+        if !command.suggests() {
             return;
-        };
+        }
         // Who may not run it is suggested nothing.
-        let (choices, panicked) = match refused {
-            None => suggest(complete, invocation, deadline).await,
-            Some(_) => (Vec::new(), None),
+        let (choices, panicked) = match admitted {
+            Ok(admitted) => suggest(admitted, invocation, deadline).await,
+            Err(_) => (Vec::new(), None),
         };
         let suggestions = InteractionResponse {
             kind: InteractionResponseType::ApplicationCommandAutocompleteResult,
@@ -474,14 +601,14 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
         return;
     }
     // A refusal is shown to its caller alone too.
-    let private = command.private || refused.is_some();
+    let private = command.private || admitted.is_err();
     if !acknowledge(&client, interaction.id, &interaction.token, private).await {
         return;
     }
 
-    let (reply, panicked) = match refused {
-        None => run(command.run, invocation).await,
-        Some(refusal) => (
+    let (reply, panicked) = match admitted {
+        Ok(admitted) => run(admitted, invocation).await,
+        Err(refusal) => (
             refusal.text(invocation.locale.as_deref()).into_owned(),
             None,
         ),
@@ -507,11 +634,17 @@ fn resume(panicked: Option<Box<dyn Any + Send>>) {
 /// The suggestions for a command, and the panic if it had one. None at all
 /// after a panic, or too late for Discord to take them.
 async fn suggest(
-    complete: Complete,
+    admitted: Admitted,
     invocation: Invocation,
     deadline: Instant,
 ) -> (Vec<CommandOptionChoice>, Option<Box<dyn Any + Send>>) {
-    let running = panic::AssertUnwindSafe(async move { complete(invocation).await }).catch_unwind();
+    let running = panic::AssertUnwindSafe(async move {
+        match admitted.suggestions(invocation) {
+            Some(suggestions) => suggestions.await,
+            None => Vec::new(),
+        }
+    })
+    .catch_unwind();
     match tokio::time::timeout_at(deadline, running).await {
         Ok(Ok(mut choices)) => {
             choices.truncate(MOST_CHOICES);
@@ -528,10 +661,11 @@ async fn suggest(
 /// Run a command: its reply, and the panic if it had one. A command that
 /// panics or takes too long is answered with a failure, so that its caller is
 /// not left waiting.
-async fn run(run: Run, invocation: Invocation) -> (String, Option<Box<dyn Any + Send>>) {
+async fn run(admitted: Admitted, invocation: Invocation) -> (String, Option<Box<dyn Any + Send>>) {
     let locale = invocation.locale.clone();
     // Nothing the command shares is read again after a panic.
-    let running = panic::AssertUnwindSafe(async move { run(invocation).await }).catch_unwind();
+    let running =
+        panic::AssertUnwindSafe(async move { admitted.run(invocation).await }).catch_unwind();
     let failed = || failure_reply(locale.as_deref()).to_owned();
     match tokio::time::timeout(RUN_TIMEOUT, running).await {
         Ok(Ok(reply)) => (reply, None),

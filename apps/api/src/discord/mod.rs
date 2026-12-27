@@ -23,7 +23,11 @@ mod settings;
 pub(crate) mod silence;
 pub(crate) mod timed_posts;
 
-pub use commands::{Audience, Complete, Descriptions, Invocation, Menu, Run, SlashCommand};
+pub use crate::ids::UserId;
+pub use commands::{
+    Complete, CompleteAs, Descriptions, ForAnyone, ForLinked, Invocation, Menu, Run, RunAs,
+    SlashCommand,
+};
 pub use events::{EventError, Intake, handle_event};
 pub use gateway::{Bot, start};
 pub use handle::Discord;
