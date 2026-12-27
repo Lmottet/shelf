@@ -1,11 +1,14 @@
 import { NNBSP, type TranslationsOf } from '@shelf/shared';
 
-/** The app frame's strings (namespace `app`): header, loading, language switcher, not found. */
+/** The app frame's strings (namespace `app`): header and navigation, loading, language switcher, not found. */
 export const fr = {
   appName: 'Shelf',
   loading: 'Chargement…',
   frame: {
     navigation: 'Navigation',
+    places: { home: 'Accueil', library: 'Ma bibliothèque', group: 'Le groupe', meetings: 'Club de lecture', stats: 'Statistiques' },
+    add: 'Ajouter',
+    blog: 'Blog',
     userMenu: `Menu${NNBSP}: {{name}}`,
     profile: 'Profil',
     signOut: 'Se déconnecter',
@@ -35,6 +38,9 @@ export const en = {
   loading: 'Loading…',
   frame: {
     navigation: 'Navigation',
+    places: { home: 'Home', library: 'My library', group: 'The group', meetings: 'Book club', stats: 'Stats' },
+    add: 'Add',
+    blog: 'Blog',
     userMenu: 'Menu: {{name}}',
     profile: 'Profile',
     signOut: 'Sign out',

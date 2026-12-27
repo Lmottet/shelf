@@ -1,0 +1,24 @@
+import { useId } from 'react';
+
+import { useTranslation } from 'react-i18next';
+
+import { ErrorAlert } from '@/components/ErrorAlert';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+
+import { useSwitchLanguage } from './use-switch-language';
+
+/** The User's language, saved at once. A failed save shows here, the previous language back on screen. */
+export function LanguageSection() {
+  const { t } = useTranslation(['profile', 'app']);
+  const headingId = useId();
+  const switchLanguage = useSwitchLanguage();
+  return (
+    <section aria-labelledby={headingId} className='flex flex-col items-start gap-3'>
+      <h2 id={headingId} className='text-lg font-semibold'>
+        {t('language')}
+      </h2>
+      <LanguageSwitcher onChoose={switchLanguage.mutate} />
+      {switchLanguage.error ? <ErrorAlert>{t('app:language.notSaved')}</ErrorAlert> : null}
+    </section>
+  );
+}

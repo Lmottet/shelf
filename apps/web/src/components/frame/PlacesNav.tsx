@@ -1,0 +1,36 @@
+import { Link, linkOptions } from '@tanstack/react-router';
+
+import { BookOpen, ChartColumn, House, Library, Users } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
+/** A member's five places. */
+export const memberPlaces = [
+  // Exact: every address starts with `/`.
+  { label: 'frame.places.home', icon: House, link: linkOptions({ to: '/', activeOptions: { exact: true, includeSearch: false } }) },
+  { label: 'frame.places.library', icon: Library, link: linkOptions({ to: '/library' }) },
+  { label: 'frame.places.group', icon: Users, link: linkOptions({ to: '/group' }) },
+  { label: 'frame.places.meetings', icon: BookOpen, link: linkOptions({ to: '/meetings' }) },
+  { label: 'frame.places.stats', icon: ChartColumn, link: linkOptions({ to: '/stats' }) },
+] as const;
+
+/**
+ * The navigation, one `<nav>` for every width: a bar at the bottom of the screen on a phone, part
+ * of the header from 1024 px. The link to where the User is, is marked (`aria-current`).
+ */
+export function PlacesNav({ places }: Readonly<{ places: typeof memberPlaces }>) {
+  const { t } = useTranslation();
+  return (
+    <nav aria-label={t('frame.navigation')} className='bg-background fixed inset-x-0 bottom-0 z-10 flex border-t lg:static lg:gap-1 lg:border-t-0'>
+      {places.map(({ label, icon: Icon, link }) => (
+        <Link
+          key={link.to}
+          {...link}
+          className='text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:bg-accent focus-visible:ring-ring flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-center text-[0.6875rem] leading-tight tracking-tight font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset lg:flex-none lg:rounded-lg lg:px-3 lg:text-sm lg:tracking-normal lg:whitespace-nowrap'
+        >
+          <Icon aria-hidden className='size-5 lg:hidden' />
+          {t(label)}
+        </Link>
+      ))}
+    </nav>
+  );
+}
