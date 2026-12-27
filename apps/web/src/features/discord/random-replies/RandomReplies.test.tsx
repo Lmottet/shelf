@@ -47,11 +47,14 @@ function api(replies: RandomReply[], language: Language = 'en') {
       return new HttpResponse(null, { status: 204 });
     }),
   ]);
+  const guildsUrl = apiUrl(getListGuildsUrl());
+  const listUrl = apiUrl(getListRandomRepliesUrl());
+  const postUrl = apiUrl(getCreateRandomReplyUrl());
   server.use(
     meHandler(aMe({ role: 'admin', language })),
-    http.get(apiUrl(getListGuildsUrl()), () => HttpResponse.json([])),
-    http.get(apiUrl(getListRandomRepliesUrl()), () => HttpResponse.json(state.replies)),
-    http.post(apiUrl(getCreateRandomReplyUrl()), create),
+    http.get(guildsUrl, () => HttpResponse.json([])),
+    http.get(listUrl, () => HttpResponse.json(state.replies)),
+    http.post(postUrl, create),
     ...changes,
   );
   return state;
@@ -64,7 +67,8 @@ describe('the Random replies', () => {
 
     await user.click(await screen.findByRole('link', { name: 'Random replies' }));
 
-    const tea = (await screen.findByRole('link', { name: 'Milk first' })).closest('li') as HTMLElement;
+    const link = await screen.findByRole('link', { name: 'Milk first' });
+    const tea = link.closest('li') as HTMLElement;
     expect(within(tea).getByText('All guilds')).toBeInTheDocument();
     expect(screen.getByText('Shows nowhere')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/discord/random-replies');
