@@ -16794,6 +16794,46 @@
         },
         "additionalProperties": false
       },
+      "CurrentReading": {
+        "type": "object",
+        "description": "The Reading that decides a Library Item's `reading_status`.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "finished_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; null means the Reading is in progress."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Outcome",
+                "description": "Set exactly when `finished_on` is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`, or null when unknown."
+          }
+        }
+      },
       "Edition": {
         "type": "object",
         "description": "An Edition's descriptive metadata.",
@@ -18336,6 +18376,17 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "current_reading": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CurrentReading",
+                "description": "The Reading that decides `reading_status`, or null when there is none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "edition": {
             "$ref": "#/components/schemas/Edition"
