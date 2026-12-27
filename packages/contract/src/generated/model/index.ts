@@ -35,6 +35,7 @@ export * from './confirmedBlogImage';
 export * from './confirmRequest';
 export * from './correctEdition';
 export * from './createManualEdition';
+export * from './currentReading';
 export * from './edition';
 export * from './editionHolders';
 export * from './editionOwner';
