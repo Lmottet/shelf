@@ -36,8 +36,3 @@ mod shutdown;
 mod stats;
 mod tags;
 mod users;
-
-#[test]
-fn ci_probe() {
-    let unused = 1;
-}
