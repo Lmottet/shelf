@@ -560,6 +560,8 @@ pub(crate) async fn in_order(db: &sqlx::PgPool, ids: &[Uuid]) -> Result<Vec<Uuid
 }
 
 /// Get an Edition.
+///
+/// Any Edition, one a User typed in included.
 #[utoipa::path(
     get,
     operation_id = "get_edition",

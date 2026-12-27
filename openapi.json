@@ -3252,6 +3252,7 @@
           "editions"
         ],
         "summary": "Get an Edition.",
+        "description": "Any Edition, one a User typed in included.",
         "operationId": "get_edition",
         "parameters": [
           {
@@ -3767,6 +3768,7 @@
           "series"
         ],
         "summary": "Put an Edition in a Series, or change where it sits.",
+        "description": "Any User may, on any Edition.",
         "operationId": "set_edition_series",
         "parameters": [
           {
@@ -3926,6 +3928,7 @@
           "series"
         ],
         "summary": "Take an Edition out of a Series.",
+        "description": "Any User may, on any Edition.",
         "operationId": "remove_edition_series",
         "parameters": [
           {

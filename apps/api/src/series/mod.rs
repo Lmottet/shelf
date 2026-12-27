@@ -241,6 +241,8 @@ pub(crate) struct SeriesPlace {
 }
 
 /// Put an Edition in a Series, or change where it sits.
+///
+/// Any User may, on any Edition.
 #[utoipa::path(
     put,
     operation_id = "set_edition_series",
@@ -297,6 +299,8 @@ pub(crate) async fn set_membership(
 }
 
 /// Take an Edition out of a Series.
+///
+/// Any User may, on any Edition.
 #[utoipa::path(
     delete,
     operation_id = "remove_edition_series",

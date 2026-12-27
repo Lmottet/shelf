@@ -2325,6 +2325,7 @@ export const getGetEditionUrl = (id: string,) => {
 }
 
 /**
+ * Any Edition, one a User typed in included.
  * @summary Get an Edition.
  */
 export const getEdition = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionResponse> => {
@@ -2670,6 +2671,7 @@ export const getSetEditionSeriesUrl = (id: string,
 }
 
 /**
+ * Any User may, on any Edition.
  * @summary Put an Edition in a Series, or change where it sits.
  */
 export const setEditionSeries = async (id: string,
@@ -2744,6 +2746,7 @@ export const getRemoveEditionSeriesUrl = (id: string,
 }
 
 /**
+ * Any User may, on any Edition.
  * @summary Take an Edition out of a Series.
  */
 export const removeEditionSeries = async (id: string,
