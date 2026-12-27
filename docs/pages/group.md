@@ -49,8 +49,4 @@ The search text.
 
 - `GET /libraries`: the members and their names.
 - `GET /editions/owned?q=`: the search, at most 50 books, saying whether there are more.
-- Reading now: [to build](https://github.com/Lmottet/shelf/issues/315).
-
-## API needed first
-
-[What the group is reading now](https://github.com/Lmottet/shelf/issues/315).
+- `GET /libraries/reading`: reading now, already in its order.
