@@ -6601,7 +6601,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Your item, the other owners and who else has it, for this Edition and the others of the same tome",
+            "description": "Your item, the other owners, and the Users with it as borrowed or on their Wishlist, for this Edition and the others of the same tome",
             "content": {
               "application/json": {
                 "schema": {
@@ -17648,7 +17648,7 @@
             "items": {
               "$ref": "#/components/schemas/OtherHolder"
             },
-            "description": "The other Users with it as borrowed or on their Wishlist, ordered as the\nowners are."
+            "description": "The other Users with it as borrowed (given back or not) or on their\nWishlist, ordered as the owners are."
           },
           "owners": {
             "type": "array",
@@ -19915,7 +19915,7 @@
             "items": {
               "$ref": "#/components/schemas/OtherHolder"
             },
-            "description": "The other Users with it as borrowed or on their Wishlist, ordered as the\nowners are."
+            "description": "The other Users with it as borrowed (given back or not) or on their\nWishlist, ordered as the owners are."
           },
           "owners": {
             "type": "array",

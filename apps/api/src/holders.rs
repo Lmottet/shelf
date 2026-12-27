@@ -62,8 +62,8 @@ pub(crate) struct SameTomeEdition {
     edition: Edition,
     mine: Option<HeldItem>,
     owners: Vec<EditionOwner>,
-    /// The other Users with it as borrowed or on their Wishlist, ordered as the
-    /// owners are.
+    /// The other Users with it as borrowed (given back or not) or on their
+    /// Wishlist, ordered as the owners are.
     others: Vec<OtherHolder>,
 }
 
@@ -73,8 +73,8 @@ pub(crate) struct EditionHolders {
     mine: Option<HeldItem>,
     /// By display name, those without one last.
     owners: Vec<EditionOwner>,
-    /// The other Users with it as borrowed or on their Wishlist, ordered as the
-    /// owners are.
+    /// The other Users with it as borrowed (given back or not) or on their
+    /// Wishlist, ordered as the owners are.
     others: Vec<OtherHolder>,
     /// The other Editions at the same position in one of this Edition's Series,
     /// each once, held or not. By publication year (unknown last), then title.
@@ -139,7 +139,7 @@ fn split(held: Vec<Holding>, viewer: UserId) -> Held {
     tag = "editions",
     params(("id" = Uuid, Path, description = "Edition id")),
     responses(
-        (status = 200, description = "Your item, the other owners and who else has it, for this Edition and the others of the same tome", body = EditionHolders),
+        (status = 200, description = "Your item, the other owners, and the Users with it as borrowed or on their Wishlist, for this Edition and the others of the same tome", body = EditionHolders),
         (status = 404, description = "No such Edition", body = Problem, content_type = "application/problem+json"),
     )
 )]

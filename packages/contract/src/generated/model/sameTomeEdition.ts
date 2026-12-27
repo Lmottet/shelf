@@ -16,8 +16,8 @@ export interface SameTomeEdition {
   edition: Edition;
   mine?: HeldItem | null;
   /**
-     * The other Users with it as borrowed or on their Wishlist, ordered as the
-     * owners are.
+     * The other Users with it as borrowed (given back or not) or on their
+     * Wishlist, ordered as the owners are.
      */
   others: OtherHolder[];
   owners: EditionOwner[];

@@ -118,7 +118,7 @@ async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(po
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn borrowed_items_and_wishlists_are_listed_apart_from_the_owners(pool: PgPool) {
+async fn a_returned_borrow_is_listed_apart_from_the_owners(pool: PgPool) {
     let u = users(pool).await;
     let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
     set_display_name(&u, &u.bob, "Bob").await;
