@@ -12,8 +12,8 @@ One page per book, whether or not it is in your Library.
 ## How people reach it
 
 Choosing a book anywhere: [Home](home.md), [My library](library.md), [Wishlist](wishlist.md),
-[adding a book](add-book.md), [Loans](loans.md), [Quotes](quotes.md), [The group](group.md), [a member's Library](member-library.md), a Series, an Author, a
-Meeting. From a list, on desktop, it opens beside the list.
+[adding a book](add-book.md), [Loans](loans.md), [Quotes](quotes.md), [The group](group.md), [a member's Library](member-library.md), [a Series](series.md),
+[an Author](author.md), a Meeting. From a list, on desktop, it opens beside the list.
 
 ## Data, ranked
 
