@@ -202,14 +202,17 @@ jobs:
           tool: sqlx-cli@0.9.1,cargo-nextest@${{ env.NEXTEST_VERSION }}
       # Before anything compiles: sqlx checks every query against this database.
       - name: Migrate a fresh database
+        id: database
         run: sqlx migrate run --source apps/api/migrations
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Docs build without warnings
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: cargo doc --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
       - name: Query cache is up to date
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: |
           cargo sqlx prepare --workspace --check || {
             echo "::error::.sqlx/ is stale. Run 'cargo sqlx prepare --workspace' against a migrated local database and commit .sqlx/." >&2
@@ -217,15 +220,19 @@ jobs:
           }
       # Timing tests run alone: .config/nextest.toml.
       - name: Tests
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: cargo nextest run --workspace --locked --no-fail-fast
       # nextest does not run doc tests.
       - name: Doc tests
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: cargo test --doc --workspace --locked
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
       - name: The release's migration check
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: node --test infra/try-migrations.test.mjs
 
   contract:
@@ -246,6 +253,7 @@ jobs:
           save-if: ${{ github.event_name != 'pull_request' }}
       - uses: ./.github/actions/node-setup
       - name: Regenerate the contract
+        id: regenerate
         run: cargo xtask contract
       - name: Generated contract is committed
         run: |
@@ -260,6 +268,7 @@ jobs:
             exit 1
           fi
       - run: pnpm --filter @shelf/contract typecheck
+        if: ${{ !cancelled() && steps.regenerate.outcome == 'success' }}
 
   shared:
     name: Shared package
@@ -272,13 +281,17 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/node-setup
+        id: setup
       - name: Lint
         run: pnpm --filter @shelf/shared lint
       - name: Type-check (TypeScript 7)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/shared typecheck
       - name: Type-check (TypeScript 6, the version Expo supports)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/shared typecheck:ts6
       - name: Test
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/shared test
 
   web:
@@ -295,16 +308,22 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/node-setup
+        id: setup
       - name: Lint
         run: pnpm --filter @shelf/web lint
       - name: Type-check (TypeScript 7)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/web typecheck
       - name: Test
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/web test
       - name: Build
+        id: build
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/web build
       # The build regenerates the committed route tree; a diff means a route changed without it.
       - name: Route tree is committed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           git diff --exit-code apps/web/src/routeTree.gen.ts || {
             echo "::error::apps/web/src/routeTree.gen.ts is stale. Run the web build or dev server and commit it." >&2
@@ -322,18 +341,21 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/node-setup
+        id: setup
       - name: Lint
         run: pnpm --filter @shelf/mobile lint
       # Starts Metro briefly to generate the typed-routes types, then runs tsc.
       - name: Type-check
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/mobile typecheck
       - name: Test
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/mobile test
       # Only on pull requests that change dependencies: what it checks (versions against the Expo
       # SDK) can't change otherwise, and it needs Expo's API, which an outage would turn into a
       # blocked merge or deploy. `run`: a bare `pnpm doctor` is pnpm's own command.
       - name: Expo doctor
-        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile-deps == 'true'
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name == 'pull_request' && needs.changes.outputs.mobile-deps == 'true' }}
         run: |
           for attempt in 1 2 3; do
             pnpm --filter @shelf/mobile run doctor && exit 0
