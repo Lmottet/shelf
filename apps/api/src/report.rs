@@ -235,8 +235,24 @@ fn function(frame: &Frame) -> &str {
     frame.function.as_deref().unwrap_or_default()
 }
 
+/// Whether the frame is the standard library's, under the names each platform
+/// gives its panic and closure machinery.
+fn is_machinery(frame: &Frame) -> bool {
+    let name = function(frame).trim_start_matches('<');
+    [
+        "std::",
+        "core::",
+        "alloc::",
+        "__rust",
+        "rust_begin_unwind",
+        "rust_panic",
+    ]
+    .iter()
+    .any(|start| name.starts_with(start))
+}
+
 /// Drop the frames of the hook and of the panic machinery, which would top
-/// every stack. What the machinery's frames are called depends on the platform.
+/// every stack. Only from the top: tokio catches panics further out.
 fn before_the_panic(mut stacktrace: Stacktrace) -> Stacktrace {
     let frames = &mut stacktrace.frames;
     let hook = frames
@@ -245,17 +261,7 @@ fn before_the_panic(mut stacktrace: Stacktrace) -> Stacktrace {
     if let Some(hook) = hook {
         frames.truncate(hook);
     }
-    while frames.last().is_some_and(|frame| {
-        let name = function(frame);
-        [
-            "std::panicking",
-            "core::panicking",
-            "begin_unwind",
-            "begin_panic",
-        ]
-        .iter()
-        .any(|part| name.contains(part))
-    }) {
+    while frames.last().is_some_and(is_machinery) {
         frames.pop();
     }
     stacktrace
@@ -271,7 +277,9 @@ fn before_the_log(mut stacktrace: Stacktrace) -> Stacktrace {
     ];
     while stacktrace.frames.last().is_some_and(|frame| {
         let name = function(frame);
-        LOGGING.iter().any(|part| name.contains(part)) || name.starts_with("tracing::")
+        LOGGING.iter().any(|part| name.contains(part))
+            || name.starts_with("tracing::")
+            || is_machinery(frame)
     }) {
         stacktrace.frames.pop();
     }
@@ -450,7 +458,40 @@ fn report_of(said: Fields, request: Fields, panicked: Option<Panicked>) -> Event
 
 #[cfg(test)]
 mod tests {
-    use super::scrub;
+    use super::{Frame, Stacktrace, before_the_panic, function, scrub};
+
+    /// As Linux names them, outermost first. Tests elsewhere see only the
+    /// names of the platform they run on.
+    #[test]
+    fn a_panic_stack_ends_where_the_code_panicked() {
+        let names = [
+            "std::panicking::catch_unwind",
+            "shelf_api::timer::supervise::{{closure}}",
+            "shelf_api::stats::sum",
+            "core::result::unwrap_failed",
+            "core::panicking::panic_fmt",
+            "__rustc::rust_begin_unwind",
+            "std::sys::backtrace::__rust_end_short_backtrace",
+            "std::panicking::rust_panic_with_hook",
+            "<alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call",
+            "shelf_api::report::install_panic_hook::{{closure}}::{{closure}}",
+            "sentry_backtrace::current_stacktrace",
+            "backtrace::capture::Backtrace::new",
+        ];
+        let frames = names
+            .iter()
+            .map(|name| Frame {
+                function: Some((*name).to_owned()),
+                ..Frame::default()
+            })
+            .collect();
+        let trimmed = before_the_panic(Stacktrace {
+            frames,
+            ..Stacktrace::default()
+        });
+        let left: Vec<&str> = trimmed.frames.iter().map(function).collect();
+        assert_eq!(left, names[..3]);
+    }
 
     #[test]
     fn what_is_quoted_goes_whatever_it_holds() {

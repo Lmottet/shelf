@@ -259,7 +259,7 @@ So, in order:
   4. Sign out from the user menu: `POST /auth/logout` returns 204, the cookie is gone, and reloading `/` shows `/login`.
   5. With an account that has no Invitation, sign-in ends on `/login` with the neutral "couldn't sign you in" message.
 
-- [ ] Error reports (#373), after `SENTRY_DSN` is set. They need one real error: wait for the first, or provoke one without harm, e.g. suspend the Neon compute and call a signed-in route while it cannot start.
+- [ ] Error reports (#373), after `SENTRY_DSN` is set. They need one real error: wait for the first.
   1. `SENTRY_DSN` is set on the API service in Render.
   2. The email arrives for the new issue.
   3. Its stack names functions with their file and line (this is the first proof that the release image keeps them), its release is the SHA `/healthz` reports, and it holds nothing beyond ADR 0015's list.
