@@ -53,9 +53,8 @@ Errors appear where the action was. There are no toasts.
 
 ## Not found
 
-A private Library, a deleted thing and a wrong address show the same "we can't find this" page,
-with a link to Home. Nothing hints that it might be private. A non-Admin opening `/admin/...` sees
-it too. Beside a list, it fills only the detail side.
+A deleted thing and a wrong address show the same "we can't find this" page, with a link to
+Home. A non-Admin opening `/admin/...` sees it too. Beside a list, it fills only the detail side.
 
 ## Loading
 
