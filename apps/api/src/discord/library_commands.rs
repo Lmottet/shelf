@@ -28,7 +28,7 @@ use crate::{
     items::{self, Holding, LibraryItemView, Ownership, ReadingStatus},
     libraries::{self, Library, Scope},
     state::AppState,
-    typeahead,
+    typeahead, users,
 };
 
 /// How long the suggested members are held.
@@ -261,35 +261,30 @@ fn typed<'a>(data: &'a CommandData, option: &str) -> Option<&'a str> {
 
 /// The Library of the member asked for: the caller's when none is. A
 /// suggestion picked gives a User id; what is typed without picking one is
-/// taken as a whole display name, whatever its case.
+/// taken as a display name (`users::named`).
 async fn asked_for(
     state: &AppState,
     viewer: UserId,
     member: Option<&str>,
 ) -> Result<Library, ApiError> {
     let member = member.map(str::trim).filter(|m| !m.is_empty());
-    let Some(member) = member else {
-        let own = libraries::read(&state.db, viewer, Scope::Own).await?;
-        return own.into_iter().next().ok_or(ApiError::NotFound);
-    };
-    let name = member.to_lowercase();
     let mut all = libraries::read(&state.db, viewer, Scope::Directory).await?;
-    let found = all
-        .iter()
-        .position(|l| {
+    let found = match member {
+        None => all.iter().position(|l| l.owner_id() == viewer),
+        Some(member) => {
             // Who has no name is never suggested, and has none to answer under.
-            (l.owner_id() == viewer || l.owner().display_name().is_some())
-                && l.owner_id().get().to_string() == member
-        })
-        .or_else(|| {
-            all.iter().position(|l| {
-                l.owner()
-                    .display_name()
-                    .is_some_and(|n| n.to_lowercase() == name)
-            })
-        })
-        .ok_or(ApiError::NotFound)?;
-    Ok(all.swap_remove(found))
+            let picked = all.iter().position(|l| {
+                (l.owner_id() == viewer || l.owner().display_name().is_some())
+                    && l.owner_id().get().to_string() == member
+            });
+            match picked {
+                Some(at) => Some(at),
+                None => (users::named(&state.db, member).await?)
+                    .and_then(|user| all.iter().position(|l| l.owner_id() == user)),
+            }
+        }
+    };
+    Ok(all.swap_remove(found.ok_or(ApiError::NotFound)?))
 }
 
 /// The members a caller may ask about, and when they were read.
@@ -303,7 +298,7 @@ struct Named {
 }
 
 impl Members {
-    async fn of(&self, state: &AppState, viewer: UserId) -> Result<Arc<Named>, ApiError> {
+    async fn of(&self, state: &AppState) -> Result<Arc<Named>, ApiError> {
         let mut held = self.0.lock().await;
         let now = state.clock.now();
         if let Some((at, members)) = &*held
@@ -311,10 +306,10 @@ impl Members {
         {
             return Ok(members.clone());
         }
-        let (users, names) = libraries::read(&state.db, viewer, Scope::Directory)
+        let (users, names) = users::names(&state.db)
             .await?
-            .iter()
-            .filter_map(|l| Some((l.owner_id(), l.owner().display_name()?.to_owned())))
+            .into_iter()
+            .map(|user| (UserId::from(user.id), user.display_name))
             .unzip();
         let members = Arc::new(Named { users, names });
         *held = Some((now, members.clone()));
@@ -325,8 +320,7 @@ impl Members {
 /// The members what is typed suggests (`typeahead`).
 async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiError> {
     let state = &used.state;
-    let viewer = used.user.ok_or(ApiError::NotFound)?;
-    let members = state.discord.members.of(state, viewer).await?;
+    let members = state.discord.members.of(state).await?;
     let typed = typed(&used.data, "member").unwrap_or_default().trim();
     let found = typeahead::among(&state.db, &members.names, typed).await?;
     Ok(found
