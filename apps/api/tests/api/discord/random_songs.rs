@@ -253,6 +253,21 @@ async fn shh_skips_a_song_and_never_a_birthday(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_song_due_during_a_silence_is_skipped_however_late_it_is_processed(pool: PgPool) {
+    let (u, due) = singing(pool).await;
+    sqlx::query("UPDATE guilds SET silenced_until = $1")
+        .bind(due + Duration::minutes(1))
+        .execute(&u.app.db)
+        .await
+        .unwrap();
+
+    run_at(&u, due + Duration::minutes(30)).await;
+
+    assert_eq!(posted(&u.app).await.len(), 0);
+    assert_picked(next_song(&u).await.expect("a time"), due);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn with_no_channel_or_no_song_the_time_still_moves_on(pool: PgPool) {
     let u = a_bot(pool).await;
     let guild = set(&u, json!({ "songs_enabled": true })).await;

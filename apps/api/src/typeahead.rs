@@ -1,6 +1,7 @@
 //! The one rule by which a typed name suggests Authors, Series and members: the
 //! database's `match_key` of the query is found anywhere in the name's, names
-//! starting with it come first, then alphabetically, up to 20.
+//! starting with it come first, then alphabetically, up to 20 (25 among names
+//! already at hand).
 
 use serde::Deserialize;
 use sqlx::PgPool;
@@ -39,7 +40,7 @@ pub(crate) async fn keys(db: &PgPool, names: &[String]) -> Result<Vec<String>, s
 
 /// The positions in `names` of those `typed` suggests, in the order they are
 /// suggested. Unlike a search of the catalogue, nothing typed suggests from
-/// all of them.
+/// all of them, and up to 25 are suggested: what a Discord command takes.
 pub(crate) async fn among(
     db: &PgPool,
     names: &[String],
@@ -52,7 +53,7 @@ pub(crate) async fn among(
                 (SELECT match_key($2) AS key) AS asked
            WHERE $2 = '' OR (asked.key <> '' AND strpos(held.key, asked.key) > 0)
            ORDER BY starts_with(held.key, asked.key) DESC, held.key, n.name, n.position
-           LIMIT 20"#,
+           LIMIT 25"#,
         names,
         typed,
     )

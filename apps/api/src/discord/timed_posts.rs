@@ -5,10 +5,8 @@
 //! is due is worked out from what is held in memory; the database is written
 //! only to claim a post, so that it goes out once, whoever else runs this.
 
-use sha2::{Digest, Sha256};
 use time::{Date, Duration, Month, OffsetDateTime};
 use twilight_model::id::{Id, marker::GuildMarker};
-use uuid::Uuid;
 
 use super::{
     content::{self, birthdays, songs},
@@ -124,12 +122,12 @@ async fn post_birthday(
     let Some(claimed) = claimed else {
         return Ok(());
     };
-    let nonce = nonce(
-        claimed,
-        "birthday",
+    let nonce = posts::nonce(&[
+        claimed.as_bytes(),
+        b"birthday",
         &date.to_julian_day().to_be_bytes(),
-        birthday.id,
-    );
+        birthday.id.as_bytes(),
+    ]);
     posts::to_post_channel(state, guild, &birthday.body, nonce).await
 }
 
@@ -212,7 +210,7 @@ async fn song(
         return Ok(());
     };
     // The database has the last word on a silence.
-    let silenced = claimed.silenced_until.is_some_and(|until| now < until);
+    let silenced = claimed.silenced_until.is_some_and(|until| due < until);
     if silenced || now - due > SONG_LATEST {
         tracing::info!(%guild, silenced, "Song skipped");
         return Ok(());
@@ -225,18 +223,11 @@ async fn song(
     };
     // The claimed instant: a second Song the same day is another message.
     let instant = due.unix_timestamp_nanos().to_be_bytes();
-    let nonce = nonce(claimed.id, "song", &instant, claimed.id);
+    let nonce = posts::nonce(&[
+        claimed.id.as_bytes(),
+        b"song",
+        &instant,
+        claimed.id.as_bytes(),
+    ]);
     posts::to_post_channel(state, guild, &song.body, nonce).await
-}
-
-/// The claim's key as Discord's nonce.
-fn nonce(guild: Uuid, kind: &str, when: &[u8], entry: Uuid) -> u64 {
-    let mut hash = Sha256::new();
-    hash.update(guild.as_bytes());
-    hash.update(kind);
-    hash.update(when);
-    hash.update(entry.as_bytes());
-    let mut first = [0; 8];
-    first.copy_from_slice(&hash.finalize()[..8]);
-    u64::from_be_bytes(first)
 }
