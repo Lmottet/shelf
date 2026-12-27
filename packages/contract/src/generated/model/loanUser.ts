@@ -6,7 +6,7 @@
  */
 
 /**
- * The User at the other end of a viewed Loan.
+ * The User at the other end of a Loan.
  */
 export interface LoanUser {
   /**

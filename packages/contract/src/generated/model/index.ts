@@ -52,7 +52,6 @@ export * from './invitation';
 export * from './invitationStatus';
 export * from './itemLoan';
 export * from './language';
-export * from './lender';
 export * from './lengthChange';
 export * from './library';
 export * from './libraryBadges';

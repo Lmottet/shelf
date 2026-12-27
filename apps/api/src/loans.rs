@@ -87,7 +87,7 @@ pub(crate) struct OwnLoan {
     created_at: OffsetDateTime,
 }
 
-/// The User at the other end of a viewed Loan.
+/// The User at the other end of a Loan.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct LoanUser {
     id: Uuid,
@@ -116,21 +116,14 @@ pub(crate) struct ItemLoan {
     returned_on: Option<Day>,
 }
 
-/// The User who lent a book, as its borrower sees them.
-#[derive(Serialize, ToSchema)]
-pub(crate) struct Lender {
-    id: Uuid,
-    /// Read live; null when they have not picked one.
-    display_name: Option<String>,
-}
-
 /// A Loan another User made to you. Nothing of their Library comes with it but
 /// the Edition.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct BorrowedLoan {
     id: Uuid,
     edition: Edition,
-    lender: Lender,
+    /// The User who lent the book.
+    lender: LoanUser,
     /// `YYYY-MM-DD`, or null when unknown.
     #[schema(value_type = Option<String>, format = Date)]
     started_on: Option<Day>,
@@ -252,7 +245,7 @@ async fn borrowed_loans(
             Ok(BorrowedLoan {
                 id: r.id,
                 edition: edition_of(&editions, r.edition_id)?,
-                lender: Lender {
+                lender: LoanUser {
                     id: r.lender_id,
                     display_name: r.lender_name,
                 },

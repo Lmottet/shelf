@@ -13770,7 +13770,8 @@
             "format": "uuid"
           },
           "lender": {
-            "$ref": "#/components/schemas/Lender"
+            "$ref": "#/components/schemas/LoanUser",
+            "description": "The User who lent the book."
           },
           "returned_on": {
             "type": [
@@ -14466,26 +14467,6 @@
           "en"
         ]
       },
-      "Lender": {
-        "type": "object",
-        "description": "The User who lent a book, as its borrower sees them.",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "display_name": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Read live; null when they have not picked one."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
       "LengthChange": {
         "type": "object",
         "description": "A change to an Edition's Length.",
@@ -14762,7 +14743,7 @@
       },
       "LoanUser": {
         "type": "object",
-        "description": "The User at the other end of a viewed Loan.",
+        "description": "The User at the other end of a Loan.",
         "required": [
           "id"
         ],

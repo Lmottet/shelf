@@ -5,7 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Edition } from './edition';
-import type { Lender } from './lender';
+import type { LoanUser } from './loanUser';
 
 /**
  * A Loan another User made to you. Nothing of their Library comes with it but
@@ -19,7 +19,8 @@ export interface BorrowedLoan {
   borrowed_item_id?: string | null;
   edition: Edition;
   id: string;
-  lender: Lender;
+  /** The User who lent the book. */
+  lender: LoanUser;
   /**
      * `YYYY-MM-DD`; null means the Loan is open.
      * @nullable
