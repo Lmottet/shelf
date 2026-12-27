@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM command_reply_guilds WHERE command_reply_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae4e998b338bc570eb6cfed6ebebb2dc5397a6358205582a9edca4c27c268c65"
+}

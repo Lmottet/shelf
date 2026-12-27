@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO random_reply_guilds (random_reply_id, guild_id)\n                 SELECT $1, unnest($2::uuid[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "300ef4d5b7fe0479f2a04b765e24bbbfc900f7a7aaabd93a20598a67fa0d1c5c"
+}

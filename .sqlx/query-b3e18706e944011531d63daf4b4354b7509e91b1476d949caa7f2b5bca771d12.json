@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at FROM guilds ORDER BY left_at IS NOT NULL, lower(name), id",
+  "query": "SELECT id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at, silenced_until,\n                      next_song_at FROM guilds ORDER BY left_at IS NOT NULL, lower(name), id",
   "describe": {
     "columns": [
       {
@@ -96,6 +96,28 @@
             "name": "left_at"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "silenced_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "silenced_until"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "next_song_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "next_song_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -110,8 +132,10 @@
       false,
       false,
       null,
+      true,
+      true,
       true
     ]
   },
-  "hash": "06b2dd41fd70917b05ab5ad04d079bb546622e6104d2db2d3b6a2d56af723231"
+  "hash": "b3e18706e944011531d63daf4b4354b7509e91b1476d949caa7f2b5bca771d12"
 }

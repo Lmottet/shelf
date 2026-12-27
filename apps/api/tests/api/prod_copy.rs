@@ -22,6 +22,9 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("tag_suggestions", "name"),
     ("tag_suggestions", "note"),
     ("guilds", "name"),
+    // Removed with their rows.
+    ("birthdays", "name"),
+    ("birthdays", "body"),
     ("blog_posts", "title"),
     ("blog_posts", "slug"),
     ("blog_posts", "excerpt"),
@@ -75,6 +78,42 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "Admin-approved (maybe a suggestion's words), shown to everyone",
     ),
     ("tags", "color", "a colour code"),
+    (
+        "songs",
+        "name",
+        "written by Admins for the bot to post; only Birthdays hold real dates",
+    ),
+    (
+        "songs",
+        "body",
+        "written by Admins for the bot to post; only Birthdays hold real dates",
+    ),
+    (
+        "random_replies",
+        "reply",
+        "written by Admins for the bot to post; only Birthdays hold real dates",
+    ),
+    (
+        "triggers",
+        "keywords",
+        "written by Admins for the bot to post; only Birthdays hold real dates",
+    ),
+    (
+        "triggers",
+        "reply",
+        "written by Admins for the bot to post; only Birthdays hold real dates",
+    ),
+    (
+        "command_replies",
+        "command",
+        "a command name declared in code",
+    ),
+    (
+        "command_replies",
+        "reply",
+        "written by Admins for the bot to post; only Birthdays hold real dates",
+    ),
+    ("timed_posts", "kind", "fixed values"),
     ("tag_suggestions", "status", "fixed values"),
     ("blog_posts", "status", "fixed values"),
     ("blog_posts", "language", "fixed values"),
@@ -209,6 +248,12 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
                  '00000000-0000-7000-8000-000000000001', 'Kept tag', 'Kept why', now());
          INSERT INTO guilds (id, discord_id, name, created_at, updated_at)
          VALUES ('00000000-0000-7000-8000-000000000008', 1, 'REAL friends', now(), now());
+         INSERT INTO birthdays (id, name, month, day, body, created_at, updated_at)
+         VALUES ('00000000-0000-7000-8000-000000000010', 'REAL friend', 3, 10, 'REAL wishes',
+                 now(), now());
+         INSERT INTO timed_posts (guild_id, kind, date, birthday_id, claimed_at)
+         VALUES ('00000000-0000-7000-8000-000000000008', 'birthday', '2025-03-10',
+                 '00000000-0000-7000-8000-000000000010', now());
          INSERT INTO blog_posts
            (id, author_id, status, title, slug, excerpt, list_excerpt, body, language,
             edited_at, created_at)
@@ -257,6 +302,14 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
             "{table}.{column}"
         );
     }
+    // Their dates are real too, and no column of text would show them.
+    let dated: i64 = sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM birthdays) + (SELECT count(*) FROM timed_posts)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(dated, 0);
     let kept: (String, String) = sqlx::query_as(
         "SELECT name, note FROM tag_suggestions
          WHERE suggested_by = '00000000-0000-7000-8000-000000000001'",
