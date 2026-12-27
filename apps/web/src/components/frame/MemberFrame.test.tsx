@@ -17,7 +17,15 @@ const places = [
   { name: 'Stats', path: '/stats' },
 ];
 
-const navigation = async () => within(await screen.findByRole('navigation', { name: 'Navigation' }));
+async function linksOf(name: string) {
+  const nav = await screen.findByRole('navigation', { name });
+  return within(nav).getAllByRole('link');
+}
+
+async function follow(user: ReturnType<typeof renderApp>['user'], navigation: string, link: string) {
+  const nav = await screen.findByRole('navigation', { name: navigation });
+  await user.click(within(nav).getByRole('link', { name: link }));
+}
 
 /** The names of the links marked as the current page. */
 const current = (links: HTMLElement[]) => links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent);
@@ -27,18 +35,18 @@ describe('the member navigation', () => {
     server.use(signedIn());
     const { router, user } = renderApp(path === '/' ? '/stats' : '/', en);
 
-    await user.click((await navigation()).getByRole('link', { name }));
+    await follow(user, 'Navigation', name);
 
     expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(path);
-    expect(current((await navigation()).getAllByRole('link'))).toEqual([name]);
+    expect(current(await linksOf('Navigation'))).toEqual([name]);
   });
 
   it('holds the five places, once', async () => {
     server.use(signedIn());
     renderApp('/', en);
 
-    const links = (await navigation()).getAllByRole('link');
+    const links = await linksOf('Navigation');
 
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual(places.map(({ name, path }) => [name, path]));
   });
@@ -51,7 +59,7 @@ describe('the member navigation', () => {
     server.use(signedIn());
     renderApp(path, en);
 
-    expect(current((await navigation()).getAllByRole('link'))).toEqual([name]);
+    expect(current(await linksOf('Navigation'))).toEqual([name]);
   });
 });
 
@@ -90,16 +98,14 @@ describe('the tabs of My library', () => {
     { name: 'Loans', path: '/library/loans' },
     { name: 'Quotes', path: '/library/quotes' },
   ];
-  const sections = async () => within(await screen.findByRole('navigation', { name: 'Library sections' }));
-
   it.each(tabs)('$name has its own address, and is the one marked there', async ({ name, path }) => {
     server.use(signedIn());
     const { router, user } = renderApp(path === '/library' ? '/library/quotes' : '/library', en);
 
-    await user.click((await sections()).getByRole('link', { name }));
+    await follow(user, 'Library sections', name);
 
     expect(router.state.location.pathname).toBe(path);
-    expect(current((await sections()).getAllByRole('link'))).toEqual([name]);
+    expect(current(await linksOf('Library sections'))).toEqual([name]);
   });
 
   it('are not on the pages that add a book', async () => {
