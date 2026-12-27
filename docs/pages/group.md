@@ -49,10 +49,4 @@ The search text.
 
 - `GET /libraries`: the members and their names.
 - `GET /editions/owned?q=`: the search, at most 50 books, saying whether there are more.
-- [What the group is reading now](https://github.com/Lmottet/shelf/issues/315), which does not exist
-  yet.
-
-## API gaps
-
-Reading now has no endpoint. It should be built before this page. Without it, the page is the
-search and the members: the browser does not imitate it by reading every Library.
+- `GET /libraries/reading`: reading now, already in its order.

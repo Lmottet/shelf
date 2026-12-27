@@ -41,9 +41,9 @@ Adding the book never happens by itself: looking up only shows it.
   - Wishlist: "Got it", as on the Wishlist, and a link to the book, where borrowing it starts;
   - borrowed: "You borrowed it", with "I own it now" and a link to the book.
 - **Borrowed, from whom?** After the press, and optional: the name of who lent it, and the date,
-  today unless you change or clear it. With
-  [borrower-started Loans](https://github.com/Lmottet/shelf/issues/388), it also offers the members
-  who own the book and have not lent it out, and picking one shows the Loan on their side.
+  today unless you change or clear it. It also
+  offers the members who own the book and have not lent it out, and picking one shows the Loan on
+  their side.
 - **A member already recorded that they lent it to you:** the borrowed press links to that Loan and
   asks nothing.
 - **Added list:** each entry links to its book, where a mistake is corrected. A trip to adding by
@@ -93,14 +93,11 @@ was opened with, and nothing else typed.
 - `GET /me/loans/borrowed`, then `POST /me/loans/{id}/borrowed-item` when a member already recorded
   the Loan.
 - `POST /me/library/items/{id}/loans` for "from whom", with `started_on` unless the date was cleared.
-- `GET /editions/{id}/holders` for the members who own it, once they can be picked.
+- `GET /editions/{id}/holders` for the members who own it.
 - `GET /authors` for suggestions, `POST /editions` to create the book.
 
-## API gaps
+## API needed first
 
-- Picking a member as the lender needs
-  [borrower-started Loans](https://github.com/Lmottet/shelf/issues/388). Until then "from whom" takes
-  a typed name.
-- A book without an ISBN can't be searched by title before typing it in
-  ([find an existing Edition by title](https://github.com/Lmottet/shelf/issues/389)), so two people
-  can create it twice.
+- [Borrower-started Loans](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender.
+- [Find an existing Edition by title](https://github.com/Lmottet/shelf/issues/389), so that a book
+  without an ISBN is not typed in twice.

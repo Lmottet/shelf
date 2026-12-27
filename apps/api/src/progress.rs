@@ -102,6 +102,25 @@ pub(crate) struct Progress {
     percent: Option<i32>,
 }
 
+/// Where someone stands in a book, without the day they logged it.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct ReadingPosition {
+    unit: ProgressUnit,
+    position: i32,
+    /// 0 to 100, rounded down; null when the Edition's Length is unknown.
+    percent: Option<i32>,
+}
+
+impl From<Progress> for ReadingPosition {
+    fn from(progress: Progress) -> Self {
+        Self {
+            unit: progress.unit,
+            position: progress.position,
+            percent: progress.percent,
+        }
+    }
+}
+
 /// One Progress entry of a Reading.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct ProgressEntry {
@@ -177,6 +196,30 @@ pub(crate) async fn of_readings(
             };
             (row.reading_id, progress)
         })
+        .collect())
+}
+
+/// The last day each of these items' open Readings were started or logged on,
+/// for those with any such day. Whose they are is the caller's call.
+pub(crate) async fn last_days(
+    db: impl sqlx::PgExecutor<'_>,
+    items: &[Uuid],
+) -> Result<HashMap<Uuid, Day>, ApiError> {
+    // Open is "no outcome"; GREATEST and MAX pass over the unknown days.
+    let rows = sqlx::query!(
+        r#"SELECT r.library_item_id,
+                  MAX(GREATEST(r.started_on, p.logged_on)) AS "day: Day"
+           FROM readings r
+           LEFT JOIN progress_entries p ON p.reading_id = r.id
+           WHERE r.library_item_id = ANY($1) AND r.outcome IS NULL
+           GROUP BY r.library_item_id"#,
+        items
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| Some((row.library_item_id, row.day?)))
         .collect())
 }
 

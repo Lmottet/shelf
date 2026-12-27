@@ -81,10 +81,8 @@ Nothing but the Post.
 - `POST /admin/blog/posts/{id}/publish` and `/unpublish`.
 - `POST /admin/blog/posts/{id}/images` and `/images/{image_id}/confirm`.
 - `GET /series` and `GET /authors` for suggestions.
-- [Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316), which does
-  not exist yet.
+- Admin search over all shared Editions: [to build](https://github.com/Lmottet/shelf/issues/316).
 
-## API gaps
+## API needed first
 
-- The book search waits for [#316](https://github.com/Lmottet/shelf/issues/316), and the page is
-  built once, in its final form, so it waits too.
+[Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316).

@@ -55,8 +55,7 @@ Allowed on any book in your Library, the Wishlist included.
 - **Log progress** in place, as on [Home](home.md). After the last page or chapter, or no time left,
   the book asks "Finished?".
 - **Add a past reading:** an optional start date, a required end date, finished or stopped. The end
-  date is empty, not today, until it is typed
-  ([a Reading with no date](https://github.com/Lmottet/shelf/issues/396)).
+  date is empty, not today, until it is typed.
 - **Correct** any Reading's dates, or remove it. **Resume** a stopped one, which clears its end date.
 - A Reading's **progress history** shows when you open it: entries can be corrected or removed, and
   while the Reading is open one can be added for a past day.
@@ -77,8 +76,7 @@ Allowed on any book in your Library, the Wishlist included.
 
 - **Owned:** "Lend" (a typed name and a date), then "Returned".
 - **Borrowed:** "I gave it back" when there is an open Loan, and "I own it now". With no Loan
-  recorded, "Who from?" is offered, never insisted on: a typed name, and once
-  [borrower-started Loans](https://github.com/Lmottet/shelf/issues/388) exist, the members who own
+  recorded, "Who from?" is offered, never insisted on: a typed name, or one of the members who own
   it and have not lent it out.
 - **Wishlist:** "Got it", and "I borrowed it", which asks from whom as on
   [adding a book](add-book.md).
@@ -145,10 +143,10 @@ their Library doesn't have it, it is ignored.
   `.../items/{item_id}/readings`, `.../readings/{reading_id}/progress`, `.../quotes` and
   `.../loans`.
 
-## API gaps
+## API needed first
 
-- A past Reading needs an end date
-  ([a finished or stopped Reading with no date](https://github.com/Lmottet/shelf/issues/396)).
-- Picking a member as the lender needs
-  [borrower-started Loans](https://github.com/Lmottet/shelf/issues/388).
-- There is no read of a single Library Item of your own. The list of your books does the job.
+- [A finished or stopped Reading with no date](https://github.com/Lmottet/shelf/issues/396): it may change
+  "Add a past reading", which requires an end date here.
+- [Borrower-started Loans](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender.
+
+There is no read of a single Library Item of your own. The list of your books does the job.

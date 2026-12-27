@@ -29,6 +29,7 @@ import type {
   DiscordLink,
   Edition,
   EditionHolders,
+  FinishedReading,
   GetLibraryStatsParams,
   GetOwnLibraryStatsParams,
   GetSeriesParams,
@@ -45,6 +46,9 @@ import type {
   LinkRequestPreview,
   LinkRequestToken,
   ListBlogPostsParams,
+  ListLibraryFinishedReadingsParams,
+  ListOwnFinishedReadingsParams,
+  ListedTag,
   LookupRequest,
   LookupResult,
   Me,
@@ -68,6 +72,7 @@ import type {
   OwnLibraryItem,
   OwnLoan,
   OwnedEditions,
+  PersonReading,
   Problem,
   ProgressEntry,
   PublicBlogPost,
@@ -5204,6 +5209,69 @@ export const listLibraries = async ( options?: Parameters<typeof kyFetch>[1]): P
 
 
 
+export type listReadingNowResponse200 = {
+  data: PersonReading[]
+  status: 200
+}
+
+export type listReadingNowResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listReadingNowResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listReadingNowResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listReadingNowResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listReadingNowResponseSuccess = (listReadingNowResponse200) & {
+  headers: Headers;
+};
+export type listReadingNowResponseError = (listReadingNowResponse401 | listReadingNowResponse429 | listReadingNowResponse500 | listReadingNowResponse503) & {
+  headers: Headers;
+};
+
+export type listReadingNowResponse = (listReadingNowResponseSuccess | listReadingNowResponseError)
+
+export const getListReadingNowUrl = () => {
+
+
+
+
+  return `/libraries/reading`
+}
+
+/**
+ * Every other User with a display name who has a book whose Reading status is
+ * `reading`, owned or not. A person was last active on the latest day one of
+ * their open Readings was started or logged on; people, and each person's
+ * books, come most recently active first, those with no such day last. No time
+ * limit applies, and no dates are answered.
+ * @summary List what the others are reading now.
+ */
+export const listReadingNow = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listReadingNowResponse> => {
+
+  return kyFetch<listReadingNowResponse>(getListReadingNowUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type viewLibraryResponse200 = {
   data: LibraryView
   status: 200
@@ -5332,6 +5400,91 @@ export const getGetLibraryBadgesUrl = (id: string,) => {
 export const getLibraryBadges = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getLibraryBadgesResponse> => {
 
   return kyFetch<getLibraryBadgesResponse>(getGetLibraryBadgesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listLibraryFinishedReadingsResponse200 = {
+  data: FinishedReading[]
+  status: 200
+}
+
+export type listLibraryFinishedReadingsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listLibraryFinishedReadingsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLibraryFinishedReadingsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listLibraryFinishedReadingsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type listLibraryFinishedReadingsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLibraryFinishedReadingsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLibraryFinishedReadingsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLibraryFinishedReadingsResponseSuccess = (listLibraryFinishedReadingsResponse200) & {
+  headers: Headers;
+};
+export type listLibraryFinishedReadingsResponseError = (listLibraryFinishedReadingsResponse400 | listLibraryFinishedReadingsResponse401 | listLibraryFinishedReadingsResponse404 | listLibraryFinishedReadingsResponse422 | listLibraryFinishedReadingsResponse429 | listLibraryFinishedReadingsResponse500 | listLibraryFinishedReadingsResponse503) & {
+  headers: Headers;
+};
+
+export type listLibraryFinishedReadingsResponse = (listLibraryFinishedReadingsResponseSuccess | listLibraryFinishedReadingsResponseError)
+
+export const getListLibraryFinishedReadingsUrl = (id: string,
+    params?: ListLibraryFinishedReadingsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/libraries/${id}/finished-readings?${stringifiedParams}` : `/libraries/${id}/finished-readings`
+}
+
+/**
+ * One entry per finished Reading, so a re-read appears again, in a year or
+ * over all time when none is asked for. Newest finish date first; on one day,
+ * the last recorded first.
+ * @summary List the books a Library's owner finished.
+ */
+export const listLibraryFinishedReadings = async (id: string,
+    params?: ListLibraryFinishedReadingsParams, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryFinishedReadingsResponse> => {
+
+  return kyFetch<listLibraryFinishedReadingsResponse>(getListLibraryFinishedReadingsUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -6108,6 +6261,84 @@ export const getGetOwnLibraryBadgesUrl = () => {
 export const getOwnLibraryBadges = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnLibraryBadgesResponse> => {
 
   return kyFetch<getOwnLibraryBadgesResponse>(getGetOwnLibraryBadgesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listOwnFinishedReadingsResponse200 = {
+  data: FinishedReading[]
+  status: 200
+}
+
+export type listOwnFinishedReadingsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listOwnFinishedReadingsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listOwnFinishedReadingsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type listOwnFinishedReadingsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listOwnFinishedReadingsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listOwnFinishedReadingsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listOwnFinishedReadingsResponseSuccess = (listOwnFinishedReadingsResponse200) & {
+  headers: Headers;
+};
+export type listOwnFinishedReadingsResponseError = (listOwnFinishedReadingsResponse400 | listOwnFinishedReadingsResponse401 | listOwnFinishedReadingsResponse422 | listOwnFinishedReadingsResponse429 | listOwnFinishedReadingsResponse500 | listOwnFinishedReadingsResponse503) & {
+  headers: Headers;
+};
+
+export type listOwnFinishedReadingsResponse = (listOwnFinishedReadingsResponseSuccess | listOwnFinishedReadingsResponseError)
+
+export const getListOwnFinishedReadingsUrl = (params?: ListOwnFinishedReadingsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/me/library/finished-readings?${stringifiedParams}` : `/me/library/finished-readings`
+}
+
+/**
+ * One entry per finished Reading, so a re-read appears again, in a year or
+ * over all time when none is asked for. Newest finish date first; on one day,
+ * the last recorded first.
+ * @summary List the books you finished.
+ */
+export const listOwnFinishedReadings = async (params?: ListOwnFinishedReadingsParams, options?: Parameters<typeof kyFetch>[1]): Promise<listOwnFinishedReadingsResponse> => {
+
+  return kyFetch<listOwnFinishedReadingsResponse>(getListOwnFinishedReadingsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -10426,7 +10657,7 @@ export const rejectSuggestion = async (id: string, options?: Parameters<typeof k
 
 
 export type listTagsResponse200 = {
-  data: Tag[]
+  data: ListedTag[]
   status: 200
 }
 
@@ -10468,7 +10699,7 @@ export const getListTagsUrl = () => {
 }
 
 /**
- * Every signed-in User, alphabetical.
+ * Every signed-in User, alphabetical. Each Tag says whether it is in use.
  * @summary List the Tags.
  */
 export const listTags = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listTagsResponse> => {
