@@ -7278,6 +7278,121 @@
         ]
       }
     },
+    "/libraries/{id}/items/{item_id}/loans": {
+      "get": {
+        "tags": [
+          "loans"
+        ],
+        "summary": "List the Loans of an item in any Library.",
+        "description": "The open one first, then by return date, latest first. A borrowed item\nlinked to a Loan another User made to its owner shows that Loan too, as\n`received` from them.",
+        "operationId": "list_library_item_loans",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item's Loans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemLoan"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Library, or the item is not in it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/libraries/{id}/items/{item_id}/quotes": {
       "get": {
         "tags": [
@@ -7344,6 +7459,246 @@
           },
           "404": {
             "description": "No such item in this Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/libraries/{id}/items/{item_id}/readings": {
+      "get": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "List the Readings of an item in any Library.",
+        "description": "Open ones first, then newest first: the order that decides the Reading\nstatus, so the first is the current one.",
+        "operationId": "list_library_item_readings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The item's Readings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reading"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Library, or the item is not in it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/libraries/{id}/items/{item_id}/readings/{reading_id}/progress": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "List the Progress entries of a Reading in any Library.",
+        "description": "Newest day first, then the last created: the first is the Reading's current\nposition.",
+        "operationId": "list_library_item_progress_entries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Reading's entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProgressEntry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Reading on that item in that Library",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7940,7 +8295,7 @@
           "items"
         ],
         "summary": "Add an Edition to your Library.",
-        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nAnother User's manual Edition is a 404.\n\nRetrying an add whose answer was lost is safe: if the first one went\nthrough, the retry answers 409 (code `conflict`), adds nothing and leaves\nthe item as it is. The Edition already being in your Library is the only\n409 of this operation, so a client retrying an add may treat any 409 from\nit as done.",
+        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nRetrying an add whose answer was lost is safe: if the first one went\nthrough, the retry answers 409 (code `conflict`), adds nothing and leaves\nthe item as it is. The Edition already being in your Library is the only\n409 of this operation, so a client retrying an add may treat any 409 from\nit as done.",
         "operationId": "add_library_item",
         "requestBody": {
           "content": {
@@ -7994,7 +8349,7 @@
             }
           },
           "404": {
-            "description": "No such Edition, or it is another User's manual Edition",
+            "description": "No such Edition",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9680,7 +10035,7 @@
           "progress"
         ],
         "summary": "List the Progress entries of one of your Readings.",
-        "description": "Newest day first, then the last created: the first is the Reading's current\nposition. Only you see them. Another User's item, or a Reading that is not\non that item, is a 404.",
+        "description": "Newest day first, then the last created: the first is the Reading's current\nposition. Another User's item, or a Reading that is not on that item, is a\n404.",
         "operationId": "list_progress_entries",
         "parameters": [
           {
@@ -10743,7 +11098,7 @@
           "loans"
         ],
         "summary": "List the Loans other Users made to you.",
-        "description": "Open ones first, then by return date, latest first. A manual Edition comes\nwithout its ISBN.",
+        "description": "Open ones first, then by return date, latest first.",
         "operationId": "list_borrowed_loans",
         "responses": {
           "200": {
@@ -15310,7 +15665,7 @@
           "edition_id": {
             "type": "string",
             "format": "uuid",
-            "description": "A shared Edition, or one of your own manual Editions."
+            "description": "Any Edition, a manual one included."
           },
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
@@ -16062,7 +16417,8 @@
             "format": "uuid"
           },
           "lender": {
-            "$ref": "#/components/schemas/Lender"
+            "$ref": "#/components/schemas/LoanUser",
+            "description": "The User who lent the book."
           },
           "returned_on": {
             "type": [
@@ -16806,6 +17162,58 @@
           "revoked"
         ]
       },
+      "ItemLoan": {
+        "type": "object",
+        "description": "A Loan on an item of any Library, as a viewer sees it. The Edition is the\nitem's.",
+        "required": [
+          "id",
+          "direction"
+        ],
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/LoanDirection",
+            "description": "`lent` from the item, or `received` on it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of someone outside the app, as the item's owner typed it, or\nthe last display name of a borrower who took their name off or has since\nbeen removed."
+          },
+          "returned_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; null means the Loan is open."
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`, or null when unknown."
+          },
+          "user": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LoanUser",
+                "description": "Who borrowed it, or lent it; null when `name` says who."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Language": {
         "type": "string",
         "description": "French or English. Not an Edition's 3-letter code.",
@@ -16813,26 +17221,6 @@
           "fr",
           "en"
         ]
-      },
-      "Lender": {
-        "type": "object",
-        "description": "The User who lent a book, as its borrower sees them.",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "display_name": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Read live; null when they have not picked one."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
       },
       "LengthChange": {
         "type": "object",
@@ -17107,6 +17495,26 @@
           "lent",
           "received"
         ]
+      },
+      "LoanUser": {
+        "type": "object",
+        "description": "The User at the other end of a Loan.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Read live; null when they have not picked one."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "LookupRequest": {
         "type": "object",
@@ -17784,7 +18192,7 @@
               "string",
               "null"
             ],
-            "description": "Private text up to 20000 characters."
+            "description": "Up to 20000 characters."
           },
           "location": {
             "oneOf": [
@@ -17822,7 +18230,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/LengthChange",
-                "description": "The Edition's missing Length, filled as by `fill_edition_length`: on a\nshared Edition a field already set keeps its value, on your own manual\nEdition it is overwritten."
+                "description": "The Edition's missing Length, filled as by `fill_edition_length`: a\nfield already set keeps its value."
               },
               {
                 "type": "null"
@@ -18025,7 +18433,7 @@
               "string",
               "null"
             ],
-            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who took their name off or has since been\nremoved. Only ever returned to you."
+            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who took their name off or has since been\nremoved."
           },
           "returned_on": {
             "type": [
@@ -19192,7 +19600,7 @@
               "string",
               "null"
             ],
-            "description": "Private text up to 20000 characters, or null to clear."
+            "description": "Up to 20000 characters, or null to clear."
           },
           "ownership": {
             "oneOf": [
@@ -19300,7 +19708,7 @@
               "string",
               "null"
             ],
-            "description": "Private text up to 20000 characters, or null to clear."
+            "description": "Up to 20000 characters, or null to clear."
           },
           "location": {
             "oneOf": [

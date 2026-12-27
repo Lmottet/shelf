@@ -35,6 +35,7 @@ import type {
   GuildChannel,
   Health,
   Invitation,
+  ItemLoan,
   LengthChange,
   Library,
   LibraryBadges,
@@ -4993,6 +4994,79 @@ export const getLibraryBadges = async (id: string, options?: Parameters<typeof k
 
 
 
+export type listLibraryItemLoansResponse200 = {
+  data: ItemLoan[]
+  status: 200
+}
+
+export type listLibraryItemLoansResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listLibraryItemLoansResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLibraryItemLoansResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listLibraryItemLoansResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLibraryItemLoansResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLibraryItemLoansResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLibraryItemLoansResponseSuccess = (listLibraryItemLoansResponse200) & {
+  headers: Headers;
+};
+export type listLibraryItemLoansResponseError = (listLibraryItemLoansResponse400 | listLibraryItemLoansResponse401 | listLibraryItemLoansResponse404 | listLibraryItemLoansResponse429 | listLibraryItemLoansResponse500 | listLibraryItemLoansResponse503) & {
+  headers: Headers;
+};
+
+export type listLibraryItemLoansResponse = (listLibraryItemLoansResponseSuccess | listLibraryItemLoansResponseError)
+
+export const getListLibraryItemLoansUrl = (id: string,
+    itemId: string,) => {
+
+
+
+
+  return `/libraries/${id}/items/${itemId}/loans`
+}
+
+/**
+ * The open one first, then by return date, latest first. A borrowed item
+ * linked to a Loan another User made to its owner shows that Loan too, as
+ * `received` from them.
+ * @summary List the Loans of an item in any Library.
+ */
+export const listLibraryItemLoans = async (id: string,
+    itemId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemLoansResponse> => {
+
+  return kyFetch<listLibraryItemLoansResponse>(getListLibraryItemLoansUrl(id,itemId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type listLibraryItemQuotesResponse200 = {
   data: Quote[]
   status: 200
@@ -5055,6 +5129,152 @@ export const listLibraryItemQuotes = async (id: string,
     itemId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemQuotesResponse> => {
 
   return kyFetch<listLibraryItemQuotesResponse>(getListLibraryItemQuotesUrl(id,itemId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listLibraryItemReadingsResponse200 = {
+  data: Reading[]
+  status: 200
+}
+
+export type listLibraryItemReadingsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listLibraryItemReadingsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLibraryItemReadingsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listLibraryItemReadingsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLibraryItemReadingsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLibraryItemReadingsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLibraryItemReadingsResponseSuccess = (listLibraryItemReadingsResponse200) & {
+  headers: Headers;
+};
+export type listLibraryItemReadingsResponseError = (listLibraryItemReadingsResponse400 | listLibraryItemReadingsResponse401 | listLibraryItemReadingsResponse404 | listLibraryItemReadingsResponse429 | listLibraryItemReadingsResponse500 | listLibraryItemReadingsResponse503) & {
+  headers: Headers;
+};
+
+export type listLibraryItemReadingsResponse = (listLibraryItemReadingsResponseSuccess | listLibraryItemReadingsResponseError)
+
+export const getListLibraryItemReadingsUrl = (id: string,
+    itemId: string,) => {
+
+
+
+
+  return `/libraries/${id}/items/${itemId}/readings`
+}
+
+/**
+ * Open ones first, then newest first: the order that decides the Reading
+ * status, so the first is the current one.
+ * @summary List the Readings of an item in any Library.
+ */
+export const listLibraryItemReadings = async (id: string,
+    itemId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemReadingsResponse> => {
+
+  return kyFetch<listLibraryItemReadingsResponse>(getListLibraryItemReadingsUrl(id,itemId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listLibraryItemProgressEntriesResponse200 = {
+  data: ProgressEntry[]
+  status: 200
+}
+
+export type listLibraryItemProgressEntriesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listLibraryItemProgressEntriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLibraryItemProgressEntriesResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listLibraryItemProgressEntriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLibraryItemProgressEntriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLibraryItemProgressEntriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLibraryItemProgressEntriesResponseSuccess = (listLibraryItemProgressEntriesResponse200) & {
+  headers: Headers;
+};
+export type listLibraryItemProgressEntriesResponseError = (listLibraryItemProgressEntriesResponse400 | listLibraryItemProgressEntriesResponse401 | listLibraryItemProgressEntriesResponse404 | listLibraryItemProgressEntriesResponse429 | listLibraryItemProgressEntriesResponse500 | listLibraryItemProgressEntriesResponse503) & {
+  headers: Headers;
+};
+
+export type listLibraryItemProgressEntriesResponse = (listLibraryItemProgressEntriesResponseSuccess | listLibraryItemProgressEntriesResponseError)
+
+export const getListLibraryItemProgressEntriesUrl = (id: string,
+    itemId: string,
+    readingId: string,) => {
+
+
+
+
+  return `/libraries/${id}/items/${itemId}/readings/${readingId}/progress`
+}
+
+/**
+ * Newest day first, then the last created: the first is the Reading's current
+ * position.
+ * @summary List the Progress entries of a Reading in any Library.
+ */
+export const listLibraryItemProgressEntries = async (id: string,
+    itemId: string,
+    readingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemProgressEntriesResponse> => {
+
+  return kyFetch<listLibraryItemProgressEntriesResponse>(getListLibraryItemProgressEntriesUrl(id,itemId,readingId),
   {
     ...options,
     method: 'GET'
@@ -5556,8 +5776,6 @@ export const getAddLibraryItemUrl = () => {
 /**
  * One Library Item per Edition: adding it again is a conflict. A collector's
  * and a standard Edition are different Editions, so both can be added.
- * Another User's manual Edition is a 404.
- *
  * Retrying an add whose answer was lost is safe: if the first one went
  * through, the retry answers 409 (code `conflict`), adds nothing and leaves
  * the item as it is. The Edition already being in your Library is the only
@@ -6618,8 +6836,8 @@ export const getListProgressEntriesUrl = (id: string,
 
 /**
  * Newest day first, then the last created: the first is the Reading's current
- * position. Only you see them. Another User's item, or a Reading that is not
- * on that item, is a 404.
+ * position. Another User's item, or a Reading that is not on that item, is a
+ * 404.
  * @summary List the Progress entries of one of your Readings.
  */
 export const listProgressEntries = async (id: string,
@@ -7300,8 +7518,7 @@ export const getListBorrowedLoansUrl = () => {
 }
 
 /**
- * Open ones first, then by return date, latest first. A manual Edition comes
- * without its ISBN.
+ * Open ones first, then by return date, latest first.
  * @summary List the Loans other Users made to you.
  */
 export const listBorrowedLoans = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listBorrowedLoansResponse> => {

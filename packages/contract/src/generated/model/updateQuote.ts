@@ -12,7 +12,7 @@ import type { QuoteLocation } from './quoteLocation';
  */
 export interface UpdateQuote {
   /**
-     * Private text up to 20000 characters, or null to clear.
+     * Up to 20000 characters, or null to clear.
      * @nullable
      */
   comment?: string | null;
