@@ -34,7 +34,8 @@ function sourceMapUpload(authToken: string) {
     project: 'shelf-web',
     authToken,
     telemetry: false,
-    release: { name: process.env.VITE_GIT_SHA, setCommits: false },
+    // Not injected: `init` is given it, and in the chunks it would rename every one at each deploy.
+    release: { name: process.env.VITE_GIT_SHA, setCommits: false, inject: false },
     // Written for the upload alone, and never left in `dist`.
     sourcemaps: { delete: true },
     errorHandler: (error) => {

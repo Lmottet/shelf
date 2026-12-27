@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { getListGuildsUrl, getPreviewDiscordLinkUrl, getUpdateMeUrl, type Guild } from '@shelf/contract';
+import { getGetMeUrl, getListGuildsUrl, getPreviewDiscordLinkUrl, getUpdateMeUrl, type Guild } from '@shelf/contract';
 import { ApiError } from '@shelf/shared';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
@@ -56,6 +56,24 @@ describe('a screen that crashes', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: 'Guilds' })).toBeInTheDocument();
+  });
+
+  it('stays on the page when trying again while the API is away', async () => {
+    let answer = nonsense;
+    let away = false;
+    server.use(
+      http.get(apiUrl(getGetMeUrl()), () => (away ? HttpResponse.error() : HttpResponse.json(me))),
+      guilds(() => answer()),
+    );
+
+    const { user, router } = renderApp(guildsPath, { languages: ['en'] });
+    await screen.findByRole('alert');
+    away = true;
+    answer = noGuilds;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'Guilds' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(guildsPath);
   });
 
   it('speaks French', async () => {
@@ -146,7 +164,20 @@ describe('what the API answers', () => {
 
     await screen.findByRole('link', { name: /Google/ });
     await settle();
-    expect(await reports.sent()).toHaveLength(1);
+    expect(await reports.sent()).toMatchObject([{ tags: { route: guildsRoute } }]);
+  });
+
+  it('reports two operations that fail alike, with no Problem body, as two', async () => {
+    const reports = startTestReporting();
+    const html = () => new HttpResponse('<html>', { status: 500 });
+    server.use(admin(), guilds(html), http.patch(apiUrl(getUpdateMeUrl()), html));
+
+    const { user } = renderApp(guildsPath, { languages: ['en'] });
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: /Language/ }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
+
+    await waitFor(async () => expect(await reports.sent()).toHaveLength(2));
   });
 
   it('never sends the token of a Link request', async () => {

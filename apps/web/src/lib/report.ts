@@ -3,7 +3,6 @@ import type { AnyRouter } from '@tanstack/react-router';
 
 import {
   captureException,
-  dedupeIntegration,
   eventFiltersIntegration,
   globalHandlersIntegration,
   init,
@@ -48,7 +47,7 @@ export function startReporting({ dsn, release, transport }: ReportingOptions): v
     environment: 'production',
     // Errors only: no breadcrumbs, sessions or tracing, and nothing the list does not name.
     defaultIntegrations: false,
-    integrations: [globalHandlersIntegration(), linkedErrorsIntegration(), dedupeIntegration(), eventFiltersIntegration()],
+    integrations: [globalHandlersIntegration(), linkedErrorsIntegration(), eventFiltersIntegration()],
     maxBreadcrumbs: 0,
     sendClientReports: false,
     dataCollection: {

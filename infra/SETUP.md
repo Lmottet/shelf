@@ -268,6 +268,13 @@ So, in order:
   2. The email arrives for the new issue.
   3. Its stack names functions with their file and line (this is the first proof that the release image keeps them), its release is the SHA `/healthz` reports, and it holds nothing beyond ADR 0015's list.
   4. Claude reads it with the `sentry` CLI and finds its log lines ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
+- [ ] Web error reports (#374), after the first Deploy with `SENTRY_WEB_DSN` and `SENTRY_AUTH_TOKEN` set:
+  1. The Deploy's web job is green, and `curl -s $APP/assets/<a script of the page>.js.map` answers the app's page, not a map.
+  2. On `$APP`, in the browser's console: `setTimeout(() => { throw new Error('check by hand') })`. No Content Security Policy violation appears, and an issue shows up in `shelf-web`.
+  3. The email arrives.
+  4. The issue names the release (the commit of the Deploy) and the route, and its stack is readable (function, file, line) for a real crash. The console error of step 2 has no app frame: check the stack on the first real one.
+  5. The event holds the User UUID, and no address, IP, header or breadcrumb.
+  6. Claude reads it with the `sentry` CLI ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
 
 Results go here, with the date:
 
@@ -309,11 +316,3 @@ Run on `shelf-blog-dev` on 2026-12-23 (UTC) through the API's own routes, except
 Question: can the OIDC crate verify a raw mobile ID token? Settled pragmatically: #8 already verifies web ID tokens with `jsonwebtoken` and a cached JWKS (`apps/api/src/auth/google.rs`), not `openidconnect`, because that needs no discovery round trip and handles a token we did not request ourselves. Mobile tokens are plain Google RS256 ID tokens, so `POST /auth/google/mobile` reuses the same `verify_id_token`, checking `iss`, `exp` (against the app `Clock`), `email_verified` and the signature, with the audience allow-list `[GOOGLE_MOBILE_AUD]`. Set `GOOGLE_MOBILE_AUD` to the web client ID, and have the app request its ID token with that web client ID as server client ID. The `nonce` field is optional; when sent it must match the token's `nonce` claim.
 
 Mobile app (#55): `@react-native-google-signin/google-signin` 17.0.0, free "original" API, `webClientId` = the web client ID. That API **cannot send a nonce**: `configure()` and `signIn()` take no nonce, and on Android it builds the legacy `GoogleSignInOptions` with only `requestIdToken(webClientId)`. A nonce needs the paid Universal module (Credential Manager), so the app sends `{ id_token }` alone. Expo SDK 58 (React Native 0.88) builds for **Android 7.0, API 24** and up (`minSdk` in React Native's `libs.versions.toml`, unchanged by Expo).
-
-- [ ] Web error reports (#374), after the first Deploy with `SENTRY_WEB_DSN` and `SENTRY_AUTH_TOKEN` set:
-  1. The Deploy's web job is green, and `curl -s $APP/assets/<a script of the page>.js.map` answers the app's page, not a map.
-  2. On `$APP`, in the browser's console: `setTimeout(() => { throw new Error('check by hand') })`. No Content Security Policy violation appears, and an issue shows up in `shelf-web`.
-  3. The email arrives.
-  4. The issue names the release (the commit of the Deploy) and the route, and its stack is readable (function, file, line) for a real crash. The console error of step 2 has no app frame: check the stack on the first real one.
-  5. The event holds the User UUID, and no address, IP, header or breadcrumb.
-  6. Claude reads it with the `sentry` CLI ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
