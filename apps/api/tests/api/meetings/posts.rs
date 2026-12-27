@@ -359,7 +359,8 @@ async fn a_server_error_is_tried_again(pool: PgPool) {
         u.app.mock.reset().await;
         answering(&u.app.mock, BOOK_CHANNEL, answer).await;
         run(&u).await;
-        assert_eq!(contents(&u, BOOK_CHANNEL).await.len(), 1);
+        // The tries of one run.
+        assert_eq!(contents(&u, BOOK_CHANNEL).await.len(), 3);
         assert_eq!(post_claims(&u).await, 0);
     }
 

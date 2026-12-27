@@ -578,22 +578,25 @@ async fn a_send_in_doubt_is_tried_again_with_the_same_nonce(pool: PgPool) {
     assert_eq!(sent[0].1["enforce_nonce"], true);
 }
 
+/// Discord answers `statuses`, and an hour later nothing more is sent.
+async fn is_never_sent_later(pool: PgPool, statuses: &[u16]) {
+    let u = a_due_birthday(pool, statuses).await;
+    run_at(&u, EIGHT).await;
+    assert_eq!(posts(&u.app).await.len(), statuses.len());
+
+    run_at(&u, EIGHT + time::Duration::HOUR).await;
+
+    assert_eq!(posts(&u.app).await.len(), statuses.len());
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_birthday_that_may_have_arrived_is_never_sent_later(pool: PgPool) {
-    // A refusal after a doubt leaves the doubt.
-    for statuses in [&[503, 503, 503][..], &[503, 401]] {
-        let u = a_due_birthday(pool.clone(), statuses).await;
-        run_at(&u, EIGHT).await;
-        assert_eq!(posts(&u.app).await.len(), statuses.len());
+    is_never_sent_later(pool, &[503, 503, 503]).await;
+}
 
-        run_at(&u, EIGHT + time::Duration::HOUR).await;
-
-        assert_eq!(posts(&u.app).await.len(), statuses.len(), "{statuses:?}");
-        sqlx::query("DELETE FROM birthdays")
-            .execute(&pool)
-            .await
-            .unwrap();
-    }
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_refusal_after_a_doubt_leaves_the_doubt(pool: PgPool) {
+    is_never_sent_later(pool, &[503, 401]).await;
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
