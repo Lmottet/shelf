@@ -96,7 +96,7 @@ async fn link_answers_privately_with_an_address_that_confirms_once(pool: PgPool)
     let u = users_with_env(pool.clone(), &[TOKEN]).await;
     let (reply, private) = answer(&u, runs("link", "fr")).await;
     assert!(private);
-    let french = "Ouvre cette adresse pour lier Discord à ton compte Shelf.";
+    let french = "Ouvre ce lien pour lier Discord à ton compte Shelf.";
     assert!(reply.starts_with(french), "{reply}");
     let token = asks_to_link(&u, SOMEONE).await;
 

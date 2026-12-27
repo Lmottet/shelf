@@ -44,7 +44,7 @@ export const fr = {
     entry_date_out_of_range: 'Cette date tombe avant le début de ta lecture, après sa fin, ou dans le futur.',
     author_listed: 'Un livre mentionne encore cet auteur.',
     guild_joined: 'Le bot est encore dans cette guilde.',
-    discord_already_linked: 'Ce compte ou cette identité Discord est déjà lié.',
+    discord_already_linked: 'Toi ou ce compte Discord êtes déjà liés.',
     bot_disconnected: 'Le bot Discord est déconnecté.',
     user_has_blog_posts: `Cette personne a écrit des billets de blog${NNBSP}: supprime-les d’abord.`,
     edition_in_use: `Ce livre est encore dans ta bibliothèque ou ta liste d’envies${NNBSP}: retire-le d’abord.`,

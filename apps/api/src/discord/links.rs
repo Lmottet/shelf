@@ -58,8 +58,8 @@ fn link(used: Invocation) -> BoxFuture<'static, String> {
         match new_request(&used).await {
             // Between angle brackets, Discord shows no preview of it.
             Ok(address) if used.locale.as_deref() == Some("fr") => format!(
-                "Ouvre cette adresse pour lier Discord à ton compte Shelf. Elle marche une \
-                 seule fois, pendant 10 minutes. Ne la partage pas.\n<{address}>"
+                "Ouvre ce lien pour lier Discord à ton compte Shelf. Il marche une \
+                 seule fois, pendant 10 minutes. Ne le partage pas.\n<{address}>"
             ),
             Ok(address) => format!(
                 "Open this address to link Discord to your Shelf account. It works once, for \

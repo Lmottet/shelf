@@ -71,14 +71,16 @@ describe('/link-discord', () => {
   });
 
   it.each([
-    [{ user_linked: true }, 'Your account is already linked to a Discord identity.'],
-    [{ discord_linked: true }, 'This Discord identity is already linked to an account.'],
+    [{ user_linked: true }, 'You have already linked a Discord account.'],
+    [{ discord_linked: true }, 'This Discord account is already linked to someone.'],
   ])('says at once that a side is already linked (%o)', async (flags, message) => {
     server.use(signedIn());
     previews(flags);
     renderApp('/link-discord#secret-token', en);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByText(/^Lea, on Discord/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Confirm only if/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });

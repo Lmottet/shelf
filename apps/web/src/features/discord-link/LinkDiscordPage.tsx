@@ -106,6 +106,7 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
   return (
     <>
       <p className='wrap-break-word'>{t('asks', { name })}</p>
+      {isAlreadyLinked ? null : <p>{t('onlyYours')}</p>}
       {userLinked ? <ErrorAlert>{t('userLinked')}</ErrorAlert> : null}
       {discordLinked ? <ErrorAlert>{t('discordLinked')}</ErrorAlert> : null}
       {failure === null || isAlreadyLinked ? null : <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert>}
@@ -132,7 +133,7 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
           {t('cancel')}
         </Button>
       </div>
-      <p className='text-muted-foreground text-sm'>{t('question')}</p>
+      {isAlreadyLinked ? null : <p className='text-muted-foreground text-sm'>{t('question')}</p>}
     </>
   );
 }

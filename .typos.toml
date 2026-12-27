@@ -38,6 +38,7 @@ extend-glob = ["fr.ts", "strings.ts", "DisplayNameStep.test.tsx", "LanguageSwitc
 abord = "abord"
 adresse = "adresse"
 commandes = "commandes"
+confirme = "confirme"
 connecte = "connecte"
 contient = "contient"
 cours = "cours"
