@@ -3,13 +3,13 @@
 
 use futures_util::future::BoxFuture;
 use serde_json::{Value, json};
-use shelf_api::{
-    discord::{Audience, Descriptions, Intake, Menu, Run, SlashCommand},
-    state::AppState,
-};
+use shelf_api::discord::{Audience, Descriptions, Intake, Invocation, Menu, Run, SlashCommand};
 use sqlx::PgPool;
 use twilight_interactions::command::CreateCommand;
-use twilight_model::{application::interaction::application_command::CommandData, id::Id};
+use twilight_model::{
+    application::command::{CommandOptionChoice, CommandOptionChoiceValue},
+    id::Id,
+};
 use wiremock::{
     Mock, ResponseTemplate,
     matchers::{method, path},
@@ -21,14 +21,14 @@ use super::{
 };
 use crate::support::{Users, users_with_env};
 
-const GLOBAL: &str = "/discord/api/v10/applications/300000000000000004/commands";
+pub(super) const GLOBAL: &str = "/discord/api/v10/applications/300000000000000004/commands";
 
-fn guild_menu(guild: &str) -> String {
+pub(super) fn guild_menu(guild: &str) -> String {
     format!("/discord/api/v10/applications/{BOT}/guilds/{guild}/commands")
 }
 
 /// Discord accepting every registration.
-async fn discord_takes_registrations(u: &Users) {
+pub(super) async fn discord_takes_registrations(u: &Users) {
     Mock::given(method("PUT"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
         .mount(&u.app.mock)
@@ -36,7 +36,7 @@ async fn discord_takes_registrations(u: &Users) {
 }
 
 /// The list each registration on `route` sent, oldest first.
-async fn registered(u: &Users, route: &str) -> Vec<Value> {
+pub(super) async fn registered(u: &Users, route: &str) -> Vec<Value> {
     let requests = u.app.mock.received_requests().await.unwrap();
     requests
         .iter()
@@ -46,15 +46,14 @@ async fn registered(u: &Users, route: &str) -> Vec<Value> {
 }
 
 /// The bot's first connection, in one Guild.
-async fn connect(u: &Users) {
+pub(super) async fn connect(u: &Users) {
     hear(u, ready(&[BOOK_GUILD])).await;
     hear(u, guild_create(BOOK_GUILD, "Book Club")).await;
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_empty_list_replaces_the_global_list_and_each_guilds(pool: PgPool) {
-    let u = users_with_env(pool, &[TOKEN]).await;
-    discord_takes_registrations(&u).await;
+    let u = with_commands(pool, Vec::new(), &[TOKEN]).await;
     connect(&u).await;
 
     assert_eq!(registered(&u, GLOBAL).await, [json!([])]);
@@ -87,11 +86,11 @@ struct Roll;
 #[command(name = "ping", desc = "replaced by the list")]
 struct Ping;
 
-fn says_pong(_: AppState, _: CommandData) -> BoxFuture<'static, String> {
+fn says_pong(_: Invocation) -> BoxFuture<'static, String> {
     Box::pin(async { "pong @everyone".to_owned() })
 }
 
-fn must_not_run(_: AppState, _: CommandData) -> BoxFuture<'static, String> {
+fn must_not_run(_: Invocation) -> BoxFuture<'static, String> {
     panic!("a refused command ran")
 }
 
@@ -241,7 +240,7 @@ const REPLY: &str =
     "/discord/api/v10/webhooks/300000000000000004/interaction-token/messages/@original";
 
 /// Someone, unknown to Shelf, runs a slash command.
-fn runs(name: &str, locale: &str) -> String {
+pub(super) fn runs(name: &str, locale: &str) -> String {
     runs_in(BOOK_GUILD, name, locale)
 }
 
@@ -256,7 +255,7 @@ fn runs_in(guild: &str, name: &str, locale: &str) -> String {
 
 /// Discord accepting the reply to a command, and answering the acknowledgement
 /// with `acknowledgement`.
-async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
+pub(super) async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
     Mock::given(method("POST"))
         .and(path(ACKNOWLEDGE))
         .respond_with(acknowledgement)
@@ -278,12 +277,12 @@ async fn discord_hears_back(u: &Users, acknowledgement: ResponseTemplate) {
         .await;
 }
 
-fn accepted() -> ResponseTemplate {
+pub(super) fn accepted() -> ResponseTemplate {
     ResponseTemplate::new(204)
 }
 
 /// What the bot said to Discord, in order.
-async fn said(u: &Users) -> Vec<(String, String, Value)> {
+pub(super) async fn said(u: &Users) -> Vec<(String, String, Value)> {
     let requests = u.app.mock.received_requests().await.unwrap();
     requests
         .iter()
@@ -433,11 +432,11 @@ async fn a_fun_command_asks_to_try_again_when_the_switch_cannot_be_read(pool: Pg
     );
 }
 
-fn panics(_: AppState, _: CommandData) -> BoxFuture<'static, String> {
+fn panics(_: Invocation) -> BoxFuture<'static, String> {
     Box::pin(async { panic!("a command failed") })
 }
 
-fn never_ends(_: AppState, _: CommandData) -> BoxFuture<'static, String> {
+fn never_ends(_: Invocation) -> BoxFuture<'static, String> {
     Box::pin(std::future::pending())
 }
 
@@ -468,4 +467,82 @@ async fn timing_a_command_that_never_ends_is_answered_with_a_failure(pool: PgPoo
         said(&u).await[1].2["content"],
         "The command failed. Try again."
     );
+}
+
+fn says_who(used: Invocation) -> BoxFuture<'static, String> {
+    Box::pin(async move { format!("{} {}", used.caller, used.caller_name) })
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_private_command_is_answered_to_its_caller_alone(pool: PgPool) {
+    let commands = vec![command::<Ping>(Audience::Anyone, Menu::Global, says_who).private()];
+    let u = with_commands(pool, commands, &[TOKEN]).await;
+    discord_hears_back(&u, accepted()).await;
+    hear(&u, runs("ping", "fr")).await;
+
+    let said = said(&u).await;
+    assert_eq!(said[0].2["data"]["flags"], 64);
+    let caller = captured(include_str!("events/interaction_create.json"));
+    let id = caller["d"]["member"]["user"]["id"].as_str().unwrap();
+    let content = said[1].2["content"].as_str().unwrap();
+    assert!(content.starts_with(id), "{content}");
+}
+
+/// Someone types an option of a slash command.
+fn types(name: &str) -> String {
+    let mut event = captured(&runs(name, "fr"));
+    event["d"]["type"] = 4.into();
+    event["d"]["data"]["options"] =
+        json!([{ "name": "song", "type": 3, "value": "la", "focused": true }]);
+    event.to_string()
+}
+
+fn suggests_thirty(_: Invocation) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
+    Box::pin(async {
+        (0..30)
+            .map(|n| CommandOptionChoice {
+                name: n.to_string(),
+                name_localizations: None,
+                value: CommandOptionChoiceValue::String(n.to_string()),
+            })
+            .collect()
+    })
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_option_being_typed_is_given_at_most_25_suggestions(pool: PgPool) {
+    let commands = vec![
+        command::<Ping>(Audience::Anyone, Menu::Global, must_not_run).autocomplete(suggests_thirty),
+    ];
+    let u = with_commands(pool, commands, &[TOKEN]).await;
+    discord_hears_back(&u, accepted()).await;
+    hear(&u, types("ping")).await;
+
+    let said = said(&u).await;
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_eq!(said[0].2["type"], 8);
+    assert_eq!(said[0].2["data"]["choices"].as_array().unwrap().len(), 25);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn nothing_is_suggested_to_someone_who_may_not_run_the_command(pool: PgPool) {
+    let commands = vec![
+        command::<Ping>(Audience::LinkedUser, Menu::Global, must_not_run)
+            .autocomplete(suggests_thirty),
+    ];
+    let u = with_commands(pool, commands, &[TOKEN]).await;
+    discord_hears_back(&u, accepted()).await;
+    hear(&u, types("ping")).await;
+
+    assert_eq!(said(&u).await[0].2["data"]["choices"], json!([]));
+}
+
+/// What the bot posts in reply to a command, notifying nobody.
+pub(super) async fn answer_to(u: &Users, event: String) -> String {
+    u.app.mock.reset().await;
+    discord_hears_back(u, accepted()).await;
+    hear(u, event).await;
+    let said = said(u).await;
+    assert_eq!(said[1].2["allowed_mentions"], json!({ "parse": [] }));
+    said[1].2["content"].as_str().unwrap().to_owned()
 }

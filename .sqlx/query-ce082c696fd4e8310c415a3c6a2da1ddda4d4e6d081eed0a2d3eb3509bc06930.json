@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM guilds\n                 WHERE id = ANY($1) OR id IN (SELECT guild_id FROM song_guilds WHERE song_id = $2)\n                 ORDER BY id\n                 FOR KEY SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ce082c696fd4e8310c415a3c6a2da1ddda4d4e6d081eed0a2d3eb3509bc06930"
+}

@@ -74,4 +74,14 @@ id! {
     pub(crate) TagId,
     /// A Guild.
     pub(crate) GuildId,
+    /// A Song the bot can sing.
+    pub(crate) SongId,
+    /// A Trigger of the bot.
+    pub(crate) TriggerId,
+    /// A reply of a bot command.
+    pub(crate) CommandReplyId,
+    /// A Birthday the bot posts.
+    pub(crate) BirthdayId,
+    /// A reply the bot posts now and then.
+    pub(crate) RandomReplyId,
 }
