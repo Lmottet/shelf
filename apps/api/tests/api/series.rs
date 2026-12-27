@@ -175,7 +175,7 @@ async fn an_unknown_series_or_edition_is_not_found(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_manual_editions_series_are_its_creators_to_set_and_show_where_it_shows(pool: PgPool) {
+async fn a_manual_editions_series_show_where_it_shows(pool: PgPool) {
     let u = users(pool).await;
     let edition = manual_edition(&u, &u.ann).await;
     let sid = create_series(&u, &u.bob, "Cycle").await;
@@ -183,13 +183,6 @@ async fn a_manual_editions_series_are_its_creators_to_set_and_show_where_it_show
     let expected = &ed["series"];
 
     let path = membership_path(&edition, &sid);
-    for other in [&u.bob, &u.admin] {
-        let (status, _) = api(&u.app, "PUT", &path, Some(other), Some(json!({}))).await;
-        assert_eq!(status, 404);
-        let (status, _) = api(&u.app, "DELETE", &path, Some(other), None).await;
-        assert_eq!(status, 404);
-    }
-
     let item = json!({ "edition_id": edition, "ownership": "owned" });
     let items = "/me/library/items";
     let (status, item) = api(&u.app, "POST", items, Some(&u.ann), Some(item)).await;
@@ -414,7 +407,7 @@ async fn a_series_page_lists_one_row_per_position_in_reading_order(pool: PgPool)
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_series_page_flags_your_editions_and_hides_others_manual_ones(pool: PgPool) {
+async fn a_series_page_flags_your_editions(pool: PgPool) {
     let u = users(pool).await;
     let s = create_series(&u, &u.ann, "Cycle").await;
     let shared = tome(&u, &s, "9780000000019", "Shared", None, None, Some(1.0)).await;
@@ -459,7 +452,7 @@ async fn a_series_page_flags_your_editions_and_hides_others_manual_ones(pool: Pg
     );
     for other in [&u.bob, &u.admin] {
         let got = page(&u, other, &s, "").await;
-        assert_eq!(rows(&got), json!([[1.0, ["Shared"]]]));
+        assert_eq!(got["rows"].as_array().unwrap().len(), 2);
         assert_eq!(got["rows"][0]["editions"][0]["in_my_library"], false);
     }
 }

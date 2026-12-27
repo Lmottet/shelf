@@ -24,5 +24,7 @@ nobody had meant to hide, and the gate had to be repeated in every feature that 
 ## Consequences
 
 - The privacy policy must say so.
+- A manual Edition is shared like any other: everyone finds and adds it, an Admin corrects it, and it
+  stays when the User who typed it in is removed. It holds its ISBN against a provider's answer.
 - The Discord bot still never posts notes or Quote comments: a channel can hold people who are not
   Users.

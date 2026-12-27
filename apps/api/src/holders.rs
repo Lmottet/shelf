@@ -93,8 +93,7 @@ fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOw
 /// Your own item for it, whatever its ownership, and the other Users who own it
 /// in their Library, each with whether their item is lent out.
 /// Borrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position
-/// in a Series, each with your item and its owners under the same rules. Your
-/// own manual Edition answers your item only.
+/// in a Series, each with your item and its owners under the same rules.
 #[utoipa::path(
     get,
     operation_id = "get_edition_holders",
@@ -103,7 +102,7 @@ fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOw
     params(("id" = Uuid, Path, description = "Edition id")),
     responses(
         (status = 200, description = "Your item and the other owners, for this Edition and the others of the same tome", body = EditionHolders),
-        (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Edition", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn get(
@@ -111,13 +110,9 @@ pub(crate) async fn get(
     State(state): State<AppState>,
     Path(id): Path<EditionId>,
 ) -> Result<Json<EditionHolders>, ApiError> {
-    // Nobody else can hold a manual Edition: only your own item is read.
-    let same_tome = if editions::visible(&state.db, user.id, id).await?.is_manual {
-        Vec::new()
-    } else {
-        let others = memberships::sharing_a_place(&state.db, id).await?;
-        editions::visible_in_order(&state.db, user.id, &others).await?
-    };
+    editions::require(&state.db, id).await?;
+    let others = memberships::sharing_a_place(&state.db, id).await?;
+    let same_tome = editions::in_order(&state.db, &others).await?;
     let ids: Vec<Uuid> = std::iter::once(id.get())
         .chain(same_tome.iter().copied())
         .collect();

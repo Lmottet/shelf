@@ -33,14 +33,10 @@ export interface Edition {
   fetched_at?: string | null;
   format: Format;
   id: string;
-  /**
-     * Created by one User. Others never find or add it; they only see it
-     * inside that User's Library, without its ISBN.
-     */
+  /** Typed in by a User rather than supplied by a provider. */
   is_manual: boolean;
   /**
-     * The ISBN-13: the shared one, or a manual Edition's own (shown to its
-     * creator only; null in another User's view of a Library).
+     * The ISBN-13, if it has one.
      * @nullable
      */
   isbn13?: string | null;

@@ -460,9 +460,9 @@ async fn a_nul_character_is_refused_wherever_it_is_sent(pool: sqlx::PgPool) {
             Some(json!({ "title": nul })),
         ),
         (
-            "PUT",
-            format!("{mine}/authors"),
-            &u.ann,
+            "PATCH",
+            mine.clone(),
+            &u.admin,
             Some(json!({ "authors": typed })),
         ),
         (

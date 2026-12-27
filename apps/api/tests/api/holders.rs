@@ -173,30 +173,17 @@ async fn owners_are_sorted_by_display_name_and_the_nameless_come_last(pool: PgPo
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn holders_need_a_login_and_hide_other_users_manual_editions(pool: PgPool) {
+async fn holders_need_a_login_and_treat_a_manual_edition_like_any_other(pool: PgPool) {
     let u = users(pool).await;
-    let body = json!({ "title": "Mine alone", "format": "ebook" });
+    let body = json!({ "title": "Home made", "format": "ebook" });
     let manual = create_manual_edition(&u, &u.ann, body).await;
     let manual: Uuid = manual["id"].as_str().unwrap().parse().unwrap();
 
     assert_eq!(holders(&u, None, manual).await.0, 401);
-    assert_eq!(holders(&u, Some(&u.bob), manual).await.0, 404);
-    assert_eq!(holders(&u, Some(&u.admin), manual).await.0, 404);
-    assert_eq!(holders(&u, Some(&u.ann), Uuid::now_v7()).await.0, 404);
-
-    assert_eq!(
-        answer(&u, &u.ann, manual).await,
-        json!({ "mine": null, "owners": [], "same_tome": [] })
-    );
+    assert_eq!(holders(&u, Some(&u.bob), Uuid::now_v7()).await.0, 404);
     let item = add_to_library(&u, &u.ann, manual, "owned").await;
-    assert_eq!(
-        answer(&u, &u.ann, manual).await,
-        json!({
-            "mine": { "item_id": item, "ownership": "owned", "lent": false },
-            "owners": [],
-            "same_tome": [],
-        })
-    );
+    let seen = answer(&u, &u.bob, manual).await;
+    assert_eq!(owner_items(&seen), [item.as_str()]);
 }
 
 /// A shared Edition with a year, put at `position` in `series`.
@@ -336,17 +323,15 @@ async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn same_tome_has_your_manual_editions_and_nobody_elses(pool: PgPool) {
+async fn same_tome_has_manual_editions_for_everyone(pool: PgPool) {
     let u = users(pool).await;
     let saga = create_series(&u, &u.ann, "Saga").await;
     let shared = tome(&u, &saga, "9780140328721", "Shared", None, 1.0).await;
     let manual = manual_tome(&u, &u.ann, &saga, 1.0).await;
     add_to_library(&u, &u.ann, manual, "owned").await;
 
-    assert_eq!(same_tome(&answer(&u, &u.ann, shared).await), [manual]);
-    for other in [&u.bob, &u.admin] {
-        assert_eq!(answer(&u, other, shared).await["same_tome"], json!([]));
+    for viewer in [&u.ann, &u.bob] {
+        assert_eq!(same_tome(&answer(&u, viewer, shared).await), [manual]);
     }
-    // Asked about, a manual Edition has no same tome.
-    assert_eq!(answer(&u, &u.ann, manual).await["same_tome"], json!([]));
+    assert_eq!(same_tome(&answer(&u, &u.bob, manual).await), [shared]);
 }

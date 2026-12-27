@@ -84,23 +84,14 @@ async fn a_collectors_and_a_standard_edition_coexist(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn adding_needs_an_edition_you_can_see(pool: PgPool) {
+async fn any_user_adds_anothers_manual_edition_but_not_an_unknown_one(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let (_, mine) = api(
-        &u.app,
-        "POST",
-        "/editions",
-        Some(&u.ann),
-        Some(json!({ "title": "Mine", "format": "ebook" })),
-    )
-    .await;
-    let mine = mine["id"].as_str().unwrap();
-    add_to_library(&u, &u.ann, mine, "owned").await;
-    // Bob cannot use Ann's manual Edition, and cannot tell it exists.
-    let (status, a) = add(&u, &u.bob, mine, "owned").await;
-    let (status2, b) = add(&u, &u.bob, uuid::Uuid::now_v7(), "owned").await;
-    assert_eq!((status, status2), (404, 404));
-    assert_eq!(a["detail"], b["detail"]);
+    let body = json!({ "title": "Mine", "format": "ebook" });
+    let (_, manual) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+    let manual = manual["id"].as_str().unwrap();
+    assert_eq!(add(&u, &u.bob, manual, "owned").await.0, 201);
+    let unknown = uuid::Uuid::now_v7();
+    assert_eq!(add(&u, &u.bob, unknown, "owned").await.0, 404);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

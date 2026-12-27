@@ -22,7 +22,6 @@ import type {
   CorrectEdition,
   CreateManualEdition,
   Edition,
-  EditionAuthors,
   EditionHolders,
   GetLibraryStatsParams,
   GetOwnLibraryStatsParams,
@@ -39,7 +38,6 @@ import type {
   ListBlogPostsParams,
   LookupRequest,
   LookupResult,
-  ManualEditionChanges,
   Me,
   Meeting,
   MeetingChanges,
@@ -1282,8 +1280,7 @@ export const getGetAuthorUrl = (id: string,) => {
 }
 
 /**
- * The Author with every shared Edition that lists them, and your own manual
- * ones. Another User's manual Editions are never shown, to Admins either.
+ * The Author with every Edition that lists them.
  * @summary Get an Author.
  */
 export const getAuthor = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getAuthorResponse> => {
@@ -2019,6 +2016,11 @@ export type createEditionResponse403 = {
   status: 403
 }
 
+export type createEditionResponse409 = {
+  data: Problem
+  status: 409
+}
+
 export type createEditionResponse413 = {
   data: Problem
   status: 413
@@ -2052,7 +2054,7 @@ export type createEditionResponse503 = {
 export type createEditionResponseSuccess = (createEditionResponse201) & {
   headers: Headers;
 };
-export type createEditionResponseError = (createEditionResponse400 | createEditionResponse401 | createEditionResponse403 | createEditionResponse413 | createEditionResponse415 | createEditionResponse422 | createEditionResponse429 | createEditionResponse500 | createEditionResponse503) & {
+export type createEditionResponseError = (createEditionResponse400 | createEditionResponse401 | createEditionResponse403 | createEditionResponse409 | createEditionResponse413 | createEditionResponse415 | createEditionResponse422 | createEditionResponse429 | createEditionResponse500 | createEditionResponse503) & {
   headers: Headers;
 };
 
@@ -2067,10 +2069,8 @@ export const getCreateEditionUrl = () => {
 }
 
 /**
- * For ebooks, audiobooks and books no provider knows. Only you can find and
- * add it; other Users see it only inside your Library,
- * and never its ISBN. A given ISBN-13 is stored on the manual Edition only and never
- * blocks anyone else's lookup of that ISBN.
+ * For ebooks, audiobooks and books no provider knows. Everyone can find and
+ * add it.
  * @summary Create a manual Edition.
  */
 export const createEdition = async (createManualEdition: CreateManualEdition, options?: Parameters<typeof kyFetch>[1]): Promise<createEditionResponse> => {
@@ -2152,7 +2152,7 @@ export const getLookupIsbnUrl = () => {
 }
 
 /**
- * Checks the shared Editions, then your own manual Edition, then the 7-day
+ * Checks the shared Editions, then the 7-day
  * miss cache, then the providers, all within about 8 seconds. A hit from a
  * provider is saved as a shared Edition for everyone. Never changes your
  * Library: adding the Edition is a separate step.
@@ -2325,8 +2325,6 @@ export const getGetEditionUrl = (id: string,) => {
 }
 
 /**
- * Shared Editions and your own manual Editions. Another User's manual
- * Edition answers 404, for Admins too.
  * @summary Get an Edition.
  */
 export const getEdition = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionResponse> => {
@@ -2367,6 +2365,11 @@ export type correctEditionResponse404 = {
   status: 404
 }
 
+export type correctEditionResponse409 = {
+  data: Problem
+  status: 409
+}
+
 export type correctEditionResponse413 = {
   data: Problem
   status: 413
@@ -2400,7 +2403,7 @@ export type correctEditionResponse503 = {
 export type correctEditionResponseSuccess = (correctEditionResponse200) & {
   headers: Headers;
 };
-export type correctEditionResponseError = (correctEditionResponse400 | correctEditionResponse401 | correctEditionResponse403 | correctEditionResponse404 | correctEditionResponse413 | correctEditionResponse415 | correctEditionResponse422 | correctEditionResponse429 | correctEditionResponse500 | correctEditionResponse503) & {
+export type correctEditionResponseError = (correctEditionResponse400 | correctEditionResponse401 | correctEditionResponse403 | correctEditionResponse404 | correctEditionResponse409 | correctEditionResponse413 | correctEditionResponse415 | correctEditionResponse422 | correctEditionResponse429 | correctEditionResponse500 | correctEditionResponse503) & {
   headers: Headers;
 };
 
@@ -2416,9 +2419,8 @@ export const getCorrectEditionUrl = (id: string,) => {
 
 /**
  * Fixes metadata for everyone and sets `admin_locked`, so a later refresh
- * keeps the correction. Users cannot edit shared Editions, and manual
- * Editions are not an Admin's to edit (404).
- * @summary Correct a shared Edition (Admin).
+ * keeps the correction. Users cannot edit Editions.
+ * @summary Correct an Edition (Admin).
  */
 export const correctEdition = async (id: string,
     correctEditionBody: CorrectEdition, options?: Parameters<typeof kyFetch>[1]): Promise<correctEditionResponse> => {
@@ -2427,95 +2429,6 @@ export const correctEdition = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', correctEditionBody, options?.headers)
-  }
-);}
-
-
-
-export type setEditionAuthorsResponse200 = {
-  data: Edition
-  status: 200
-}
-
-export type setEditionAuthorsResponse400 = {
-  data: Problem
-  status: 400
-}
-
-export type setEditionAuthorsResponse401 = {
-  data: Problem
-  status: 401
-}
-
-export type setEditionAuthorsResponse403 = {
-  data: Problem
-  status: 403
-}
-
-export type setEditionAuthorsResponse404 = {
-  data: Problem
-  status: 404
-}
-
-export type setEditionAuthorsResponse413 = {
-  data: Problem
-  status: 413
-}
-
-export type setEditionAuthorsResponse415 = {
-  data: Problem
-  status: 415
-}
-
-export type setEditionAuthorsResponse422 = {
-  data: Problem
-  status: 422
-}
-
-export type setEditionAuthorsResponse429 = {
-  data: Problem
-  status: 429
-}
-
-export type setEditionAuthorsResponse500 = {
-  data: Problem
-  status: 500
-}
-
-export type setEditionAuthorsResponse503 = {
-  data: Problem
-  status: 503
-}
-
-export type setEditionAuthorsResponseSuccess = (setEditionAuthorsResponse200) & {
-  headers: Headers;
-};
-export type setEditionAuthorsResponseError = (setEditionAuthorsResponse400 | setEditionAuthorsResponse401 | setEditionAuthorsResponse403 | setEditionAuthorsResponse404 | setEditionAuthorsResponse413 | setEditionAuthorsResponse415 | setEditionAuthorsResponse422 | setEditionAuthorsResponse429 | setEditionAuthorsResponse500 | setEditionAuthorsResponse503) & {
-  headers: Headers;
-};
-
-export type setEditionAuthorsResponse = (setEditionAuthorsResponseSuccess | setEditionAuthorsResponseError)
-
-export const getSetEditionAuthorsUrl = (id: string,) => {
-
-
-
-
-  return `/editions/${id}/authors`
-}
-
-/**
- * Replaces them all. Only for your own manual Editions: the Authors of a
- * shared Edition change through the Admin correction.
- * @summary Set the Authors of your manual Edition.
- */
-export const setEditionAuthors = async (id: string,
-    editionAuthors: EditionAuthors, options?: Parameters<typeof kyFetch>[1]): Promise<setEditionAuthorsResponse> => {
-
-  return kyFetch<setEditionAuthorsResponse>(getSetEditionAuthorsUrl(id),
-  {
-    ...options,
-    ...jsonRequestOptions('PUT', editionAuthors, options?.headers)
   }
 );}
 
@@ -2577,8 +2490,7 @@ export const getGetEditionHoldersUrl = (id: string,) => {
  * Your own item for it, whatever its ownership, and the other Users who own it
  * in their Library, each with whether their item is lent out.
  * Borrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position
- * in a Series, each with your item and its owners under the same rules. Your
- * own manual Edition answers your item only.
+ * in a Series, each with your item and its owners under the same rules.
  * @summary Who owns this Edition?
  */
 export const getEditionHolders = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionHoldersResponse> => {
@@ -2667,10 +2579,9 @@ export const getFillEditionLengthUrl = (id: string,) => {
 }
 
 /**
- * On a shared Edition each field is written only while it is unknown: one
- * already set keeps its value, with no error, and only an Admin changes it
- * (through the correction). On your own manual Edition the fields overwrite,
- * and `null` clears one. Absent fields stay.
+ * Each field is written only while it is unknown: one already set keeps its
+ * value, with no error, and only an Admin changes it (through the
+ * correction). Absent fields stay.
  * @summary Fill in an Edition's Length.
  */
 export const fillEditionLength = async (id: string,
@@ -2759,8 +2670,6 @@ export const getSetEditionSeriesUrl = (id: string,
 }
 
 /**
- * Any User may do this on a shared Edition; on a manual Edition only its
- * creator may.
  * @summary Put an Edition in a Series, or change where it sits.
  */
 export const setEditionSeries = async (id: string,
@@ -2835,8 +2744,6 @@ export const getRemoveEditionSeriesUrl = (id: string,
 }
 
 /**
- * Any User may do this on a shared Edition; on a manual Edition only its
- * creator may.
  * @summary Take an Edition out of a Series.
  */
 export const removeEditionSeries = async (id: string,
@@ -3670,175 +3577,6 @@ export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<type
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateMeBody, options?.headers)
-  }
-);}
-
-
-
-export type deleteManualEditionResponse204 = {
-  data: void
-  status: 204
-}
-
-export type deleteManualEditionResponse400 = {
-  data: Problem
-  status: 400
-}
-
-export type deleteManualEditionResponse401 = {
-  data: Problem
-  status: 401
-}
-
-export type deleteManualEditionResponse403 = {
-  data: Problem
-  status: 403
-}
-
-export type deleteManualEditionResponse404 = {
-  data: Problem
-  status: 404
-}
-
-export type deleteManualEditionResponse409 = {
-  data: Problem
-  status: 409
-}
-
-export type deleteManualEditionResponse429 = {
-  data: Problem
-  status: 429
-}
-
-export type deleteManualEditionResponse500 = {
-  data: Problem
-  status: 500
-}
-
-export type deleteManualEditionResponse503 = {
-  data: Problem
-  status: 503
-}
-
-export type deleteManualEditionResponseSuccess = (deleteManualEditionResponse204) & {
-  headers: Headers;
-};
-export type deleteManualEditionResponseError = (deleteManualEditionResponse400 | deleteManualEditionResponse401 | deleteManualEditionResponse403 | deleteManualEditionResponse404 | deleteManualEditionResponse409 | deleteManualEditionResponse429 | deleteManualEditionResponse500 | deleteManualEditionResponse503) & {
-  headers: Headers;
-};
-
-export type deleteManualEditionResponse = (deleteManualEditionResponseSuccess | deleteManualEditionResponseError)
-
-export const getDeleteManualEditionUrl = (id: string,) => {
-
-
-
-
-  return `/me/editions/${id}`
-}
-
-/**
- * Only while no Library Item uses it, your Wishlist included: remove those
- * first. Its Authors and Series memberships go with it.
- * @summary Delete your manual Edition.
- */
-export const deleteManualEdition = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteManualEditionResponse> => {
-
-  return kyFetch<deleteManualEditionResponse>(getDeleteManualEditionUrl(id),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-export type updateManualEditionResponse200 = {
-  data: Edition
-  status: 200
-}
-
-export type updateManualEditionResponse400 = {
-  data: Problem
-  status: 400
-}
-
-export type updateManualEditionResponse401 = {
-  data: Problem
-  status: 401
-}
-
-export type updateManualEditionResponse403 = {
-  data: Problem
-  status: 403
-}
-
-export type updateManualEditionResponse404 = {
-  data: Problem
-  status: 404
-}
-
-export type updateManualEditionResponse413 = {
-  data: Problem
-  status: 413
-}
-
-export type updateManualEditionResponse415 = {
-  data: Problem
-  status: 415
-}
-
-export type updateManualEditionResponse422 = {
-  data: Problem
-  status: 422
-}
-
-export type updateManualEditionResponse429 = {
-  data: Problem
-  status: 429
-}
-
-export type updateManualEditionResponse500 = {
-  data: Problem
-  status: 500
-}
-
-export type updateManualEditionResponse503 = {
-  data: Problem
-  status: 503
-}
-
-export type updateManualEditionResponseSuccess = (updateManualEditionResponse200) & {
-  headers: Headers;
-};
-export type updateManualEditionResponseError = (updateManualEditionResponse400 | updateManualEditionResponse401 | updateManualEditionResponse403 | updateManualEditionResponse404 | updateManualEditionResponse413 | updateManualEditionResponse415 | updateManualEditionResponse422 | updateManualEditionResponse429 | updateManualEditionResponse500 | updateManualEditionResponse503) & {
-  headers: Headers;
-};
-
-export type updateManualEditionResponse = (updateManualEditionResponseSuccess | updateManualEditionResponseError)
-
-export const getUpdateManualEditionUrl = (id: string,) => {
-
-
-
-
-  return `/me/editions/${id}`
-}
-
-/**
- * Its Authors and Length have their own routes. Only for your own manual
- * Editions.
- * @summary Edit your manual Edition.
- */
-export const updateManualEdition = async (id: string,
-    manualEditionChanges: ManualEditionChanges, options?: Parameters<typeof kyFetch>[1]): Promise<updateManualEditionResponse> => {
-
-  return kyFetch<updateManualEditionResponse>(getUpdateManualEditionUrl(id),
-  {
-    ...options,
-    ...jsonRequestOptions('PATCH', manualEditionChanges, options?.headers)
   }
 );}
 
@@ -7684,9 +7422,7 @@ export const getGetSeriesUrl = (id: string,
 }
 
 /**
- * The Series with every shared Edition in it, and your own manual ones, one
- * row per position. Another User's manual Editions are never shown, to Admins
- * either.
+ * The Series with every Edition in it, one row per position.
  * @summary Get a Series.
  */
 export const getSeries = async (id: string,
@@ -8776,8 +8512,8 @@ export const getRemoveUserUrl = (id: string,) => {
 
 /**
  * Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
- * Quotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions
- * are deleted and their Invitation is revoked; shared Editions and the
+ * Quotes, Reading goals, Meeting Answers and Tag Suggestions are deleted and
+ * their Invitation is revoked; Editions, those they typed in included, and the
  * Meetings they announced stay. A Loan another User made to them stays, naming
  * them by their last display name. It cannot be undone. A User who wrote Blog
  * Posts (an Admin since demoted) is kept until those are deleted.

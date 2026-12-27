@@ -128,7 +128,7 @@ async fn a_post_takes_thirty_references_and_no_more(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_manual_edition_is_refused_like_an_unknown_target(pool: PgPool) {
+async fn a_manual_edition_is_referenced_and_an_unknown_target_refused(pool: PgPool) {
     let b = blog(pool).await;
     let post = b.draft("T").await;
     let kept = b.edition("Germinal").await;
@@ -140,7 +140,6 @@ async fn a_manual_edition_is_refused_like_an_unknown_target(pool: PgPool) {
 
     let mut refusals = Vec::new();
     for (kind, id) in [
-        ("edition", &manual),
         ("edition", &unknown),
         ("series", &unknown),
         ("author", &unknown),
@@ -167,6 +166,8 @@ async fn a_manual_edition_is_refused_like_an_unknown_target(pool: PgPool) {
     }
     let (_, after) = b.call("GET", &path_of(&post), Some(&b.u.admin), None).await;
     assert_eq!(after, before);
+    let (status, post) = b.refer(&post, &[reference("edition", &manual)]).await;
+    assert_eq!(status, 200, "{post}");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
