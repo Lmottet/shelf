@@ -37,6 +37,21 @@ pub(crate) struct Tag {
     color: String,
 }
 
+/// A Tag as the global list shows it.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct ListedTag {
+    id: Uuid,
+    name: String,
+    /// Clients blur spoiler Tags when other Users browse.
+    is_spoiler: bool,
+    /// A Mood says how a book feels; clients show Moods apart.
+    is_mood: bool,
+    /// `#rrggbb`.
+    color: String,
+    /// Whether at least one Library Item has the Tag, anyone's, Wishlist included.
+    in_use: bool,
+}
+
 /// A query whose rows are `$target`, with the Tag columns of `tags t` between
 /// `$before` and `$after`: the one place that maps the table to [`Tag`].
 macro_rules! tag_query {
@@ -190,22 +205,27 @@ pub(crate) async fn create_tag(
 
 /// List the Tags.
 ///
-/// Every signed-in User, alphabetical.
+/// Every signed-in User, alphabetical. Each Tag says whether it is in use.
 #[utoipa::path(
     get,
     path = "/tags",
     tag = "tags",
     responses(
-        (status = 200, description = "The global Tag list", body = Vec<Tag>),
+        (status = 200, description = "The global Tag list", body = Vec<ListedTag>),
     )
 )]
 pub(crate) async fn list_tags(
     _user: AuthUser,
     State(state): State<AppState>,
-) -> Result<Json<Vec<Tag>>, ApiError> {
-    let tags = tag_query!(Tag, "SELECT", "FROM tags t ORDER BY t.name, t.id")
-        .fetch_all(&state.db)
-        .await?;
+) -> Result<Json<Vec<ListedTag>>, ApiError> {
+    let tags = tag_query!(
+        ListedTag,
+        "SELECT",
+        r#", EXISTS (SELECT 1 FROM item_tags it WHERE it.tag_id = t.id) AS "in_use!"
+         FROM tags t ORDER BY t.name, t.id"#,
+    )
+    .fetch_all(&state.db)
+    .await?;
     Ok(Json(tags))
 }
 
