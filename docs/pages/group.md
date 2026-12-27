@@ -50,7 +50,3 @@ The search text.
 - `GET /libraries`: the members and their names.
 - `GET /editions/owned?q=`: the search, at most 50 books, saying whether there are more.
 - `GET /libraries/reading`: reading now, already in its order.
-
-## API gaps
-
-None.
