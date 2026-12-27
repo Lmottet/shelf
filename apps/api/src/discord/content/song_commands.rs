@@ -10,7 +10,7 @@ use twilight_model::application::{
 use super::{CONFUSED_GIF, any_of, content, fold, songs::Cached};
 use crate::discord::posts::MESSAGE_CHARS;
 use crate::discord::reply;
-use crate::discord::{Audience, Descriptions, Invocation, Menu, SlashCommand};
+use crate::discord::{Descriptions, Invocation, Menu, SlashCommand};
 
 /// Room for the line saying how many names did not fit.
 const LAST_LINE_CHARS: usize = 40;
@@ -41,9 +41,10 @@ pub(crate) fn all() -> Vec<SlashCommand> {
         en: "Lists the songs",
     };
     vec![
-        SlashCommand::new::<Sing>(Audience::Anyone, Menu::FunCommands, sing, self::sing)
-            .autocomplete(suggest),
-        SlashCommand::new::<Songs>(Audience::Anyone, Menu::FunCommands, songs, list),
+        SlashCommand::anyone::<Sing>(Menu::FunCommands, sing, self::sing)
+            .autocomplete(suggest)
+            .into(),
+        SlashCommand::anyone::<Songs>(Menu::FunCommands, songs, list).into(),
     ]
 }
 

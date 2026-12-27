@@ -7,8 +7,7 @@ use time::Duration;
 use twilight_interactions::command::CreateCommand;
 
 use super::{
-    Audience, Descriptions, Invocation, Menu, SlashCommand, commands, guilds, guilds::DiscordId,
-    reply,
+    Descriptions, Invocation, Menu, SlashCommand, commands, guilds, guilds::DiscordId, reply,
 };
 use crate::{
     auth::AdminUser,
@@ -29,12 +28,7 @@ pub(super) fn all() -> Vec<SlashCommand> {
         fr: "Coupe les réactions et les chansons au hasard pendant 8 heures",
         en: "Silences reactions and random songs for 8 hours",
     };
-    vec![SlashCommand::new::<Shh>(
-        Audience::Anyone,
-        Menu::AnyFun,
-        does,
-        shh,
-    )]
+    vec![SlashCommand::anyone::<Shh>(Menu::AnyFun, does, shh).into()]
 }
 
 /// Start the 8 hours, again if they are running.
