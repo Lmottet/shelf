@@ -49,9 +49,9 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     call("PATCH", items.clone(), &u.ann, json!({ "rating": 5 }), 200).await;
     let authors = json!({ "authors": [{ "name": "Frank Herbert" }] });
     call(
-        "PUT",
-        format!("/editions/{edition}/authors"),
-        &u.ann,
+        "PATCH",
+        format!("/editions/{edition}"),
+        &u.admin,
         authors,
         200,
     )

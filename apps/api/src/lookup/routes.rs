@@ -57,7 +57,7 @@ pub(crate) enum LookupResult {
 
 /// Look up an ISBN.
 ///
-/// Checks the shared Editions, then your own manual Edition, then the 7-day
+/// Checks the shared Editions, then the 7-day
 /// miss cache, then the providers, all within about 8 seconds. A hit from a
 /// provider is saved as a shared Edition for everyone. Never changes your
 /// Library: adding the Edition is a separate step.

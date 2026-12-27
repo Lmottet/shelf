@@ -188,97 +188,6 @@ async fn an_admin_correction_replaces_clears_or_keeps_the_authors(pool: PgPool) 
     assert_eq!(cleared["authors"], json!([]));
 }
 
-// ---- PUT /editions/{id}/authors ----------------------------------------------
-
-async fn put_authors(u: &Users, bearer: Option<&str>, id: Uuid, body: Value) -> (u16, Value) {
-    let path = format!("/editions/{id}/authors");
-    api(&u.app, "PUT", &path, bearer, Some(body)).await
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn you_replace_the_authors_of_your_own_manual_edition(pool: PgPool) {
-    let u = users(pool.clone()).await;
-    let ed = manual(&u, &["Typo Writer", "Kept Writer"]).await;
-    let (id, kept) = (id_of(&ed), &ed["authors"][1]);
-
-    let body = json!({ "authors": [picked(kept), { "name": "Typo Writer" }, picked(kept)] });
-    let (status, after) = put_authors(&u, Some(&u.ann), id, body).await;
-
-    assert_eq!(status, 200, "{after}");
-    assert_eq!(author_names(&after), json!(["Kept Writer", "Typo Writer"]));
-    assert_eq!(after["authors"][0], *kept);
-    assert_ne!(after["authors"][1]["id"], ed["authors"][0]["id"]);
-    let (_, got) = api(
-        &u.app,
-        "GET",
-        &format!("/editions/{id}"),
-        Some(&u.ann),
-        None,
-    )
-    .await;
-    assert_eq!(got, after);
-
-    let (status, cleared) = put_authors(&u, Some(&u.ann), id, json!({ "authors": [] })).await;
-    assert_eq!(status, 200, "{cleared}");
-    assert_eq!(cleared["authors"], json!([]));
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn refused_authors_leave_your_manual_edition_as_it_was(pool: PgPool) {
-    let u = users(pool.clone()).await;
-    let ed = manual(&u, &["Kept Writer"]).await;
-    let id = id_of(&ed);
-    let lists = refused_authors().map(|authors| json!({ "authors": authors }));
-    // The list itself is required: nothing clears it by omission.
-    for body in lists.into_iter().chain([json!({})]) {
-        let (status, refused) = put_authors(&u, Some(&u.ann), id, body.clone()).await;
-        assert_eq!(status, 422, "{body} -> {refused}");
-    }
-    let (_, got) = api(
-        &u.app,
-        "GET",
-        &format!("/editions/{id}"),
-        Some(&u.ann),
-        None,
-    )
-    .await;
-    assert_eq!(got, ed);
-    assert_eq!(author_count(&pool).await, 1);
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn only_your_own_manual_edition_takes_new_authors_from_you(pool: PgPool) {
-    let u = users(pool.clone()).await;
-    let anns = manual(&u, &["Ann's Writer"]).await;
-    let before = anns["authors"].clone();
-    let anns = id_of(&anns);
-    let shared = shared_edition(&pool, "9780140328721", "T").await;
-    let body = json!({ "authors": [{ "name": "Intruder" }] });
-
-    let (status, _) = put_authors(&u, None, anns, body.clone()).await;
-    assert_eq!(status, 401);
-    for (bearer, id) in [
-        (&u.bob, anns),
-        (&u.admin, anns),
-        (&u.ann, shared),
-        (&u.admin, shared),
-        (&u.ann, Uuid::now_v7()),
-    ] {
-        let (status, refused) = put_authors(&u, Some(bearer), id, body.clone()).await;
-        assert_eq!(
-            (status, &refused["code"]),
-            (404, &json!("not_found")),
-            "{refused}"
-        );
-    }
-    for (id, authors) in [(anns, before), (shared, json!([]))] {
-        let path = format!("/editions/{id}");
-        let (_, got) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
-        assert_eq!(got["authors"], authors);
-    }
-    assert_eq!(author_count(&pool).await, 1);
-}
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn every_read_of_an_edition_carries_its_authors(pool: PgPool) {
     let u = users(pool).await;
@@ -303,8 +212,6 @@ async fn every_read_of_an_edition_carries_its_authors(pool: PgPool) {
     assert_eq!(own[0]["edition"]["authors"], *authors, "{own}");
 
     let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
-    let visible = json!({ "visibility": "visible" });
-    api(&u.app, "PATCH", "/me/library", Some(&u.ann), Some(visible)).await;
     let path = format!("/libraries/{}", id_of(&library));
     let (_, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
     assert_eq!(view["items"][0]["edition"]["authors"], *authors, "{view}");
@@ -526,7 +433,7 @@ async fn a_blank_query_is_refused_and_signing_in_is_required(pool: PgPool) {
 /// A manual Edition by this Author.
 async fn by(u: &Users, bearer: &str, author: &Value, title: &str, year: Option<i32>) -> Value {
     let body = json!({ "title": title, "format": "ebook", "publication_year": year,
-        "authors": [picked(author)], "isbn13": "9780306406157" });
+        "authors": [picked(author)] });
     create_manual_edition(u, bearer, body).await
 }
 
@@ -538,7 +445,7 @@ async fn shared_by(u: &Users, author: &Value, isbn13: &str, title: &str, year: i
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn an_author_page_lists_shared_and_own_manual_editions_by_year_then_title(pool: PgPool) {
+async fn an_author_page_lists_every_edition_by_year_then_title(pool: PgPool) {
     let u = users(pool).await;
     let author = &manual(&u, &["Kept Writer"]).await["authors"][0].clone();
     // The Edition that introduced them is not part of the page below.
@@ -564,11 +471,10 @@ async fn an_author_page_lists_shared_and_own_manual_editions_by_year_then_title(
         json!({
             "id": author["id"], "name": "Kept Writer",
             "ol_author_id": null, "wikidata_id": null,
-            "editions": [first, second, late, undated],
+            "editions": [bobs, first, second, late, undated],
         })
     );
-    assert_eq!(page(&u.bob).await["editions"], json!([bobs, second, late]));
-    assert_eq!(page(&u.admin).await["editions"], json!([second, late]));
+    assert_eq!(page(&u.bob).await, anns);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -816,12 +722,7 @@ async fn an_author_name_is_at_most_500_characters(pool: PgPool) {
             &u.ann,
             json!({ "title": "T", "format": "ebook", "authors": authors }),
         ),
-        (
-            "PUT",
-            format!("{edition}/authors"),
-            &u.ann,
-            json!({ "authors": authors }),
-        ),
+        ("PATCH", edition, &u.admin, json!({ "authors": authors })),
         ("PATCH", author, &u.admin, json!({ "name": long })),
     ] {
         let (status, answer) = api(&u.app, method, &path, Some(token), Some(body)).await;

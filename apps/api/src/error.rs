@@ -53,8 +53,6 @@ pub enum ProblemCode {
     BotDisconnected,
     /// The User wrote Blog Posts, which keep their byline.
     UserHasBlogPosts,
-    /// A Library Item uses the manual Edition, which keeps it.
-    EditionInUse,
     /// A finished or abandoned Reading takes no new Progress entry.
     ReadingClosed,
     /// A position outside what the Edition and its unit allow.
@@ -99,8 +97,6 @@ pub enum ProblemCode {
     LoanReturned,
     /// You already own the Edition lent to you.
     AlreadyOwned,
-    /// A manual Edition belongs to whoever made it.
-    ManualEdition,
     RateLimited,
     Upstream,
     Internal,
@@ -130,7 +126,6 @@ pub enum ApiError {
     Forbidden,
     #[error("a mobile Session is required")]
     MobileSessionRequired,
-    /// Also used for another User's private Library.
     #[error("not found")]
     NotFound,
     #[error("conflict: {0}")]
@@ -152,8 +147,6 @@ pub enum ApiError {
     LoanReturned,
     #[error("the Edition is already owned")]
     AlreadyOwned,
-    #[error("the Edition is another User's manual one")]
-    ManualEdition,
     #[error("an Edition still lists the Author")]
     AuthorListed,
     #[error("the bot is still in the Guild")]
@@ -162,8 +155,6 @@ pub enum ApiError {
     BotDisconnected,
     #[error("the User wrote Blog Posts")]
     UserHasBlogPosts,
-    #[error("a Library Item uses this Edition")]
-    EditionInUse,
     /// A 422 that clients tell apart from a field that does not fit. The
     /// detail may name a field and its bound, never what was sent.
     #[error("refused: {detail}")]
@@ -370,10 +361,6 @@ impl IntoResponse for ApiError {
             ApiError::AlreadyOwned => {
                 conflict(ProblemCode::AlreadyOwned, "You already own this Edition.")
             }
-            ApiError::ManualEdition => conflict(
-                ProblemCode::ManualEdition,
-                "Another User's manual Edition cannot join your Library.",
-            ),
             ApiError::AuthorListed => conflict(
                 ProblemCode::AuthorListed,
                 "An Edition still lists this Author.",
@@ -390,10 +377,6 @@ impl IntoResponse for ApiError {
             ApiError::UserHasBlogPosts => {
                 conflict(ProblemCode::UserHasBlogPosts, "This User wrote Blog Posts.")
             }
-            ApiError::EditionInUse => conflict(
-                ProblemCode::EditionInUse,
-                "A Library Item uses this Edition.",
-            ),
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
             }

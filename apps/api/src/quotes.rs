@@ -21,7 +21,7 @@ use crate::{
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Patch, Path},
     ids::{LibraryId, LibraryItemId, QuoteId},
-    items::{check_private_text, require_item_in, require_own_item},
+    items::{check_free_text, require_item_in, require_own_item},
     libraries,
     state::AppState,
     text,
@@ -48,7 +48,7 @@ pub(crate) struct QuoteLocation {
     number: i32,
 }
 
-/// One Quote as its owner sees it.
+/// One Quote.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Quote {
     id: Uuid,
@@ -56,23 +56,7 @@ pub(crate) struct Quote {
     library_item_id: Uuid,
     text: String,
     location: Option<QuoteLocation>,
-    /// Private to the owner.
     comment: Option<String>,
-    spoiler: bool,
-    /// When the Quote was captured; it never changes.
-    #[serde(with = "time::serde::rfc3339")]
-    created_at: OffsetDateTime,
-}
-
-/// One Quote as a viewer of its Library sees it: never the comment.
-#[derive(Serialize, ToSchema)]
-pub(crate) struct QuoteView {
-    id: Uuid,
-    /// The Library Item the passage was copied into.
-    library_item_id: Uuid,
-    text: String,
-    location: Option<QuoteLocation>,
-    /// Whether the passage gives something away.
     spoiler: bool,
     /// When the Quote was captured; it never changes.
     #[serde(with = "time::serde::rfc3339")]
@@ -189,7 +173,7 @@ pub(crate) async fn add_quote(
 ) -> Result<(StatusCode, Json<Quote>), ApiError> {
     let text = quote_text(&input.text)?;
     check_location(input.location.as_ref())?;
-    check_private_text("comment", input.comment.as_deref())?;
+    check_free_text("comment", input.comment.as_deref())?;
     let row = quote_query!(
         "INSERT INTO quotes AS q
              (id, library_item_id, text, location_kind, location_number, comment, spoiler,
@@ -217,7 +201,7 @@ pub(crate) async fn add_quote(
 
 /// List the Quotes of one of your Library Items.
 ///
-/// Newest first, with your private comments. Another User's item is a 404.
+/// Newest first, with your comments. Another User's item is a 404.
 #[utoipa::path(
     get,
     path = "/me/library/items/{id}/quotes",
@@ -302,7 +286,7 @@ pub(crate) async fn update_quote(
         .transpose()?;
     let spoiler = input.spoiler.required("spoiler")?;
     check_location(input.location.as_value())?;
-    check_private_text("comment", input.comment.as_value().map(String::as_str))?;
+    check_free_text("comment", input.comment.as_value().map(String::as_str))?;
     let location = input.location.as_value();
     let row = quote_query!(
         "UPDATE quotes q SET
@@ -375,7 +359,7 @@ pub(crate) async fn remove_quote(
 /// List all your Quotes.
 ///
 /// Across your Library Items, newest first, each with its Edition and your
-/// private comments.
+/// comments.
 #[utoipa::path(
     get,
     path = "/me/library/quotes",
@@ -427,9 +411,8 @@ pub(crate) async fn list_own_quotes(
 
 /// List the Quotes of one item in a Library.
 ///
-/// Newest first, never with comments. A private Library that is not yours, an
-/// unknown Library and an item that is not in this Library all answer the same
-/// 404.
+/// Newest first. An unknown Library and an item that is not in this Library
+/// answer the same 404.
 #[utoipa::path(
     get,
     path = "/libraries/{id}/items/{item_id}/quotes",
@@ -439,38 +422,25 @@ pub(crate) async fn list_own_quotes(
         ("item_id" = Uuid, Path, description = "Library Item id"),
     ),
     responses(
-        (status = 200, description = "The item's Quotes", body = Vec<QuoteView>),
-        (status = 404, description = "No such item in a Library you can see", body = Problem, content_type = "application/problem+json"),
+        (status = 200, description = "The item's Quotes", body = Vec<Quote>),
+        (status = 404, description = "No such item in this Library", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn list_library_item_quotes(
     user: AuthUser,
     State(state): State<AppState>,
     Path((library, item)): Path<(LibraryId, LibraryItemId)>,
-) -> Result<Json<Vec<QuoteView>>, ApiError> {
-    let (_, readable) = libraries::read_one(&state.db, user.id, library).await?;
-    require_item_in(&state.db, readable, item).await?;
-    let rows = sqlx::query!(
-        r#"SELECT id, library_item_id, text,
-                  location_kind AS "location_kind: QuoteLocationKind",
-                  location_number, spoiler, created_at
-           FROM quotes
-           WHERE library_item_id = $1
-           ORDER BY created_at DESC, id DESC"#,
-        item.get(),
+) -> Result<Json<Vec<Quote>>, ApiError> {
+    libraries::read_one(&state.db, user.id, library).await?;
+    require_item_in(&state.db, library, item).await?;
+    let rows = quote_query!(
+        "SELECT",
+        "FROM quotes q
+         WHERE q.library_item_id = $1
+         ORDER BY q.created_at DESC, q.id DESC",
+        item.get()
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(|r| QuoteView {
-                id: r.id,
-                library_item_id: r.library_item_id,
-                text: r.text,
-                location: location_of(r.location_kind, r.location_number),
-                spoiler: r.spoiler,
-                created_at: r.created_at,
-            })
-            .collect(),
-    ))
+    Ok(Json(rows.into_iter().map(Quote::from).collect()))
 }

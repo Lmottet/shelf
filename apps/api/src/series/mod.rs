@@ -4,8 +4,6 @@
 pub(crate) mod memberships;
 pub(crate) mod seed;
 
-use std::collections::HashSet;
-
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -172,9 +170,7 @@ pub(crate) struct SeriesFilter {
 
 /// Get a Series.
 ///
-/// The Series with every shared Edition in it, and your own manual ones, one
-/// row per position. Another User's manual Editions are never shown, to Admins
-/// either.
+/// The Series with every Edition in it, one row per position.
 #[utoipa::path(
     get,
     operation_id = "get_series",
@@ -205,11 +201,9 @@ pub(crate) async fn get(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let mut placed = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
+    let placed = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
     let all: Vec<Uuid> = placed.iter().map(|p| p.edition).collect();
-    let ids = editions::visible_in_order(&state.db, user.id, &all).await?;
-    let visible: HashSet<Uuid> = ids.iter().copied().collect();
-    placed.retain(|p| visible.contains(&p.edition));
+    let ids = editions::in_order(&state.db, &all).await?;
     let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
 
     let rows = placed
@@ -248,8 +242,7 @@ pub(crate) struct SeriesPlace {
 
 /// Put an Edition in a Series, or change where it sits.
 ///
-/// Any User may do this on a shared Edition; on a manual Edition only its
-/// creator may.
+/// Any User may, on any Edition.
 #[utoipa::path(
     put,
     operation_id = "set_edition_series",
@@ -262,7 +255,7 @@ pub(crate) struct SeriesPlace {
     request_body = SeriesPlace,
     responses(
         (status = 200, description = "The Edition", body = Edition),
-        (status = 404, description = "No such Series or Edition, or another User's manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Series or Edition", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Invalid position or label", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -293,7 +286,7 @@ pub(crate) async fn set_membership(
             })
         })
         .transpose()?;
-    editions::require_visible(&state.db, user.id, edition).await?;
+    editions::require(&state.db, edition).await?;
     let mut tx = state.db.begin().await?;
     let now = state.clock.now();
     let place = Place { position, label };
@@ -307,8 +300,7 @@ pub(crate) async fn set_membership(
 
 /// Take an Edition out of a Series.
 ///
-/// Any User may do this on a shared Edition; on a manual Edition only its
-/// creator may.
+/// Any User may, on any Edition.
 #[utoipa::path(
     delete,
     operation_id = "remove_edition_series",
@@ -320,15 +312,15 @@ pub(crate) async fn set_membership(
     ),
     responses(
         (status = 204, description = "The Edition is no longer in the Series"),
-        (status = 404, description = "The Edition is not in this Series, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The Edition is not in this Series", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn remove_membership(
-    user: AuthUser,
+    _user: AuthUser,
     State(state): State<AppState>,
     Path((edition, series)): Path<(EditionId, SeriesId)>,
 ) -> Result<StatusCode, ApiError> {
-    editions::require_visible(&state.db, user.id, edition).await?;
+    editions::require(&state.db, edition).await?;
     let mut conn = state.db.acquire().await?;
     if !memberships::remove(&mut conn, edition, series).await? {
         return Err(ApiError::NotFound);
