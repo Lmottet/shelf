@@ -288,3 +288,103 @@ async fn keywords_and_replies_are_held_to_their_limits(pool: PgPool) {
         assert_eq!(code.as_deref(), Some("23514"), "{keywords}: {error}");
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn what_follows_di_is_repeated_every_time(pool: PgPool) {
+    let u = reacting(pool).await;
+
+    hears(&u, "un dimanche matin").await;
+    hears(&u, "un dimanche matin").await;
+
+    assert_eq!(replies(&u).await, ["MANCHE !", "MANCHE !"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn greetings_and_triggers_come_before_the_repeater(pool: PgPool) {
+    let u = reacting(pool).await;
+    create(&u, everywhere(&["teapot"], "Milk first")).await;
+
+    hears(&u, "coucou dimanche").await;
+    hears(&u, "teapot dimanche").await;
+
+    assert_eq!(replies(&u).await, ["Coucou !", "Milk first"]);
+}
+
+/// Where the eyes go on the captured message.
+const EYES: &str = "/discord/api/v10/channels/400000000000000001/messages/600000000000000001/reactions/%F0%9F%91%80/@me";
+
+const EDIT: &str = include_str!("events/message_update_edit.json");
+
+/// [`reacting`], Discord taking reactions too.
+async fn watching(pool: PgPool) -> Users {
+    let u = reacting(pool).await;
+    Mock::given(method("PUT"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&u.app.mock)
+        .await;
+    u
+}
+
+/// What the bot did in channels: each call's method and path.
+async fn done(u: &Users) -> Vec<String> {
+    let requests = u.app.mock.received_requests().await.unwrap();
+    requests
+        .iter()
+        .filter(|request| request.url.path().contains("/channels/400000000000000001/"))
+        .map(|request| format!("{} {}", request.method, request.url.path()))
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edited_message_gets_the_eyes_and_no_reply(pool: PgPool) {
+    let u = watching(pool).await;
+    let mut edit = captured(EDIT);
+    // Every Reaction to a new message stays out of it.
+    edit["d"]["content"] = "salut dimanche".into();
+
+    hear(&u, edit.to_string()).await;
+
+    assert_eq!(done(&u).await, [format!("PUT {EYES}")]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_link_preview_appearing_is_not_an_edit(pool: PgPool) {
+    let u = watching(pool).await;
+
+    hear(
+        &u,
+        include_str!("events/message_update_preview.json").to_owned(),
+    )
+    .await;
+
+    assert_eq!(done(&u).await, [""; 0]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn edits_by_bots_and_webhooks_and_in_direct_messages_get_nothing(pool: PgPool) {
+    let u = watching(pool).await;
+    let mut bot = captured(EDIT);
+    bot["d"]["author"]["bot"] = true.into();
+    let mut webhook = captured(EDIT);
+    webhook["d"]["webhook_id"] = "700000000000000009".into();
+    let mut direct = captured(EDIT);
+    let fields = direct["d"].as_object_mut().unwrap();
+    fields.remove("guild_id");
+    fields.remove("member");
+
+    for event in [bot, webhook, direct] {
+        hear(&u, event.to_string()).await;
+    }
+
+    assert_eq!(done(&u).await, [""; 0]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn no_eyes_where_reactions_are_off(pool: PgPool) {
+    let u = watching(pool).await;
+    switch_reactions(&u, false).await;
+
+    hear(&u, EDIT.to_owned()).await;
+
+    assert_eq!(done(&u).await, [""; 0]);
+}
