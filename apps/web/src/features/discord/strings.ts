@@ -70,6 +70,16 @@ export const fr = {
     replyTooLong: 'La réponse fait 2 000 caractères au maximum.',
     deleteTitle: `Supprimer le déclencheur «${NNBSP}{{keyword}}${NNBSP}»${NNBSP}?`,
   },
+  randomReplies: {
+    title: 'Réponses au hasard',
+    empty: 'Aucune réponse au hasard pour le moment.',
+    create: 'Nouvelle réponse au hasard',
+    edit: 'Modifier la réponse au hasard',
+    reply: 'Texte',
+    replyRequired: 'Entre un texte.',
+    replyTooLong: 'Le texte fait 2 000 caractères au maximum.',
+    deleteTitle: `Supprimer cette réponse au hasard${NNBSP}?`,
+  },
   commandReplies: {
     title: 'Réponses aux commandes',
     empty: 'Aucune réponse pour le moment.',
@@ -171,6 +181,16 @@ export const en = {
     replyRequired: 'Enter a reply.',
     replyTooLong: 'The reply must be 2,000 characters or fewer.',
     deleteTitle: 'Delete the trigger “{{keyword}}”?',
+  },
+  randomReplies: {
+    title: 'Random replies',
+    empty: 'No random replies yet.',
+    create: 'New random reply',
+    edit: 'Edit random reply',
+    reply: 'Text',
+    replyRequired: 'Enter a text.',
+    replyTooLong: 'The text must be 2,000 characters or fewer.',
+    deleteTitle: 'Delete this random reply?',
   },
   commandReplies: {
     title: 'Command replies',

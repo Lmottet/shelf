@@ -243,6 +243,14 @@ pub(crate) fn routes() -> Routes {
             discord::content::triggers::delete
         ))
         .routes(routes!(
+            discord::content::random_replies::list,
+            discord::content::random_replies::create
+        ))
+        .routes(routes!(
+            discord::content::random_replies::replace,
+            discord::content::random_replies::delete
+        ))
+        .routes(routes!(
             discord::content::command_replies::list,
             discord::content::command_replies::create
         ))

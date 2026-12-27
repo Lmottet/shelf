@@ -6,6 +6,7 @@
 mod greeting;
 mod links;
 mod pick;
+mod random_reply;
 mod trigger;
 
 use std::sync::Arc;
@@ -44,7 +45,11 @@ enum Action {
 type Reaction = fn(&Heard) -> Option<Action>;
 
 /// The first that applies wins.
-const IN_ORDER: [Reaction; 2] = [greeting::greeting, trigger::trigger];
+const IN_ORDER: [Reaction; 3] = [
+    greeting::greeting,
+    trigger::trigger,
+    random_reply::random_reply,
+];
 
 /// React to a new message: in a Guild with Reactions on, to a person's own
 /// words only.

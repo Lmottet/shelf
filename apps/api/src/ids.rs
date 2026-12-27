@@ -82,4 +82,6 @@ id! {
     pub(crate) CommandReplyId,
     /// A Birthday the bot posts.
     pub(crate) BirthdayId,
+    /// A reply the bot posts now and then.
+    pub(crate) RandomReplyId,
 }
