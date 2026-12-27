@@ -27,5 +27,10 @@ export interface Guild {
      */
   post_channel_id?: string | null;
   reactions_enabled: boolean;
+  /**
+     * Until when `/shh` silences the bot's Reactions; null when it does not.
+     * @nullable
+     */
+  silenced_until?: string | null;
   songs_enabled: boolean;
 }

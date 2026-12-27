@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT discord_id AS \"discord_id: DiscordId\", commands_enabled, reactions_enabled,\n                  birthdays_enabled, songs_enabled,\n                  post_channel_id AS \"post_channel_id: DiscordId\", left_at IS NOT NULL AS \"left!\"\n           FROM guilds",
+  "query": "SELECT discord_id AS \"discord_id: DiscordId\", commands_enabled, reactions_enabled,\n                  birthdays_enabled, songs_enabled, silenced_until,\n                  post_channel_id AS \"post_channel_id: DiscordId\", left_at IS NOT NULL AS \"left!\"\n           FROM guilds",
   "describe": {
     "columns": [
       {
@@ -60,6 +60,17 @@
       },
       {
         "ordinal": 5,
+        "name": "silenced_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "silenced_until"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "post_channel_id: DiscordId",
         "type_info": "Int8",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "left!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -86,8 +97,9 @@
       false,
       false,
       true,
+      true,
       null
     ]
   },
-  "hash": "0f0fdf73aa052ebf812d75e2d383f9af53d6c5e1fffb6e50937d5396e8f91c35"
+  "hash": "24bd50952f12377aadecb2d66cd2f152274e4c6c349cfd30627a39661b189357"
 }

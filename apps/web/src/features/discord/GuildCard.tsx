@@ -86,7 +86,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
     },
   });
   // A save answers with the whole Guild: not while the silence is being ended.
-  const saving = update.isPending || silenceEnd.isPending;
+  const isSaving = update.isPending || silenceEnd.isPending;
   const error = update.error ?? removal.error ?? silenceEnd.error;
 
   return (
@@ -128,7 +128,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
                 <p>{t('silentUntil', { when: dayAndTime(guild.silenced_until, i18n.language) })}</p>
                 <Button
                   variant='outline'
-                  disabled={saving}
+                  disabled={isSaving}
                   onClick={() => {
                     silenceEnd.mutate();
                   }}
@@ -143,7 +143,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
                 <Switch
                   id={`${id}-${field}`}
                   checked={guild[field]}
-                  disabled={saving}
+                  disabled={isSaving}
                   onCheckedChange={(checked) => {
                     update.mutate({ [field]: checked });
                   }}
@@ -152,7 +152,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
             ))}
             <ChannelPicker
               guild={guild}
-              disabled={saving}
+              disabled={isSaving}
               onPick={(channel) => {
                 update.mutate({ post_channel_id: channel });
               }}

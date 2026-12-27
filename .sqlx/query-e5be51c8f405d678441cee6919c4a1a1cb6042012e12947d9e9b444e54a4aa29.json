@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE guilds\n           SET commands_enabled = COALESCE($2, commands_enabled),\n               reactions_enabled = COALESCE($3, reactions_enabled),\n               birthdays_enabled = COALESCE($4, birthdays_enabled),\n               songs_enabled = COALESCE($5, songs_enabled),\n               post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,\n               updated_at = $8\n           WHERE id = $1\n           RETURNING id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at ",
+  "query": "UPDATE guilds\n           SET commands_enabled = COALESCE($2, commands_enabled),\n               reactions_enabled = COALESCE($3, reactions_enabled),\n               birthdays_enabled = COALESCE($4, birthdays_enabled),\n               songs_enabled = COALESCE($5, songs_enabled),\n               post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,\n               updated_at = $8\n           WHERE id = $1\n           RETURNING id, discord_id AS \"discord_id: DiscordId\", name, commands_enabled,\n                      reactions_enabled, birthdays_enabled, songs_enabled,\n                      post_channel_id::text AS post_channel_id, left_at, silenced_until ",
   "describe": {
     "columns": [
       {
@@ -96,6 +96,17 @@
             "name": "left_at"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "silenced_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "silenced_until"
+          }
+        }
       }
     ],
     "parameters": {
@@ -119,8 +130,9 @@
       false,
       false,
       null,
+      true,
       true
     ]
   },
-  "hash": "dfa666985bbd9e108766e6fc8ff997ad95b2b2a59110287f46b73c4744caac46"
+  "hash": "e5be51c8f405d678441cee6919c4a1a1cb6042012e12947d9e9b444e54a4aa29"
 }

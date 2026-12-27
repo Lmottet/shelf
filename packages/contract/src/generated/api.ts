@@ -2623,6 +2623,80 @@ export const listGuildChannels = async (id: string, options?: Parameters<typeof 
 
 
 
+export type endSilenceResponse204 = {
+  data: void
+  status: 204
+}
+
+export type endSilenceResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type endSilenceResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type endSilenceResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type endSilenceResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type endSilenceResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type endSilenceResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type endSilenceResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type endSilenceResponseSuccess = (endSilenceResponse204) & {
+  headers: Headers;
+};
+export type endSilenceResponseError = (endSilenceResponse400 | endSilenceResponse401 | endSilenceResponse403 | endSilenceResponse404 | endSilenceResponse429 | endSilenceResponse500 | endSilenceResponse503) & {
+  headers: Headers;
+};
+
+export type endSilenceResponse = (endSilenceResponseSuccess | endSilenceResponseError)
+
+export const getEndSilenceUrl = (id: string,) => {
+
+
+
+
+  return `/discord/guilds/${id}/silence`
+}
+
+/**
+ * Admin only. A Guild that is not silent is left as it is.
+ * @summary End a Guild's `/shh`.
+ */
+export const endSilence = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<endSilenceResponse> => {
+
+  return kyFetch<endSilenceResponse>(getEndSilenceUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type listSongsResponse200 = {
   data: Song[]
   status: 200

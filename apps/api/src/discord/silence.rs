@@ -5,7 +5,6 @@ use axum::{extract::State, http::StatusCode};
 use futures_util::future::BoxFuture;
 use time::Duration;
 use twilight_interactions::command::CreateCommand;
-use uuid::Uuid;
 
 use super::{Audience, Descriptions, Invocation, Menu, SlashCommand, guilds, guilds::DiscordId};
 use crate::{
