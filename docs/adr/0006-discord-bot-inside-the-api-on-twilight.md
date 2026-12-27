@@ -10,8 +10,8 @@ Free service already uses about 744 of the 750 free hours, and background worker
 `deny.toml` refuses crates with open advisories and git dependencies.
 
 **Decision**: The bot is a task inside the `shelf-api` process, in a `discord` module of that crate.
-It reaches the domain by calling the same Rust functions as the HTTP handlers, so the Library
-visibility gate stays in one place. It is built on twilight, with `twilight-interactions` for slash
+It reaches the domain by calling the same Rust functions as the HTTP handlers, so each read
+stays in one place. It is built on twilight, with `twilight-interactions` for slash
 commands.
 
 **Why**: A second service does not fit the free hours. twilight was the only library compared that is

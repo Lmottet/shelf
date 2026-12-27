@@ -45,12 +45,6 @@ pub(crate) async fn library_id(u: &Users, bearer: &str) -> String {
     id_in(&expect(200, u, "GET", "/me/library", bearer, None).await)
 }
 
-/// Make `bearer`'s own Library `visible` or `private`.
-pub(crate) async fn set_library_visibility(u: &Users, bearer: &str, visibility: &str) {
-    let body = json!({ "visibility": visibility });
-    expect(200, u, "PATCH", "/me/library", bearer, Some(body)).await;
-}
-
 // ---- Editions and Series -----------------------------------------------------
 
 /// A new manual Edition of `bearer`'s, with this body.

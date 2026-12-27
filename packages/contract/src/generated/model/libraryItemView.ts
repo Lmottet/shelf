@@ -12,13 +12,15 @@ import type { Tag } from './tag';
 
 /**
  * One Library Item as a viewer sees it: Edition metadata, ownership
- * (Wishlist marked), rating and Tags, and never notes.
+ * (Wishlist marked), rating and Tags, and notes.
  */
 export interface LibraryItemView {
   edition: Edition;
   id: string;
   /** Whether a lent Loan is open on it. */
   lent: boolean;
+  /** @nullable */
+  notes?: string | null;
   ownership: Ownership;
   progress?: Progress | null;
   /**

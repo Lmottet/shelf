@@ -292,30 +292,6 @@ async fn an_existing_shared_edition_wins_over_a_confirm(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn confirming_is_independent_of_another_users_manual_edition(pool: PgPool) {
-    let w = users(pool.clone()).await;
-    let mine = json!({ "title": "Ann's copy", "format": "physical", "isbn13": FOX });
-    let (_, manual) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(mine)).await;
-    // Bob scans and confirms; Ann's private Edition is neither used nor touched.
-    scan_google_as(&w, &w.bob).await;
-    let (status, ed) = confirm(&w.app, Some(&w.bob), FOX).await;
-    assert_eq!(status, 200, "{ed}");
-    assert_ne!(ed["id"], manual["id"]);
-    assert_eq!(ed["is_manual"], false);
-    assert_eq!(edition_count(&pool).await, 2);
-    // Confirming adds nothing to anyone's Library.
-    let (_, items) = api(&w.app, "GET", "/me/library/items", Some(&w.bob), None).await;
-    assert_eq!(items, json!([]));
-}
-
-async fn scan_google_as(w: &Users, bearer: &str) {
-    mount_isbn_status(&w.app, FOX, 404).await;
-    mount_google(&w.app, google_response(GOOGLE_FIXTURE, "max-age=3600")).await;
-    let (_, body) = lookup(&w.app, Some(bearer), FOX).await;
-    assert_eq!(body["status"], "candidate", "{body}");
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_confirmed_candidate_joins_the_authors_shelf_already_knows(pool: PgPool) {
     let w = users(pool).await;
     let manual =

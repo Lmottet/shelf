@@ -187,7 +187,7 @@ async fn a_shared_edition_answers_without_a_provider_call(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_user_finds_their_own_manual_edition_but_not_anyone_elses(pool: PgPool) {
+async fn every_user_finds_a_manual_edition_by_its_isbn(pool: PgPool) {
     let w = users(pool).await;
     let mine = json!({
         "title": "Ann's copy", "format": "physical", "isbn13": FOX,
@@ -215,11 +215,9 @@ async fn a_user_finds_their_own_manual_edition_but_not_anyone_elses(pool: PgPool
     assert_eq!(placed["series"][0]["series_id"], series["id"]);
     assert_eq!(provider_requests(&w.app).await, 0);
 
-    // Bob's lookup of the same ISBN must reach the providers (and see nothing of Ann's).
-    let (status, body) = lookup(&w.app, Some(&w.bob), FOX).await;
-    assert_eq!(status, 200, "{body}");
-    assert_ne!(body["edition"]["id"], created["id"]);
-    assert!(provider_requests(&w.app).await > 0);
+    let (_, bobs) = lookup(&w.app, Some(&w.bob), FOX).await;
+    assert_eq!(bobs, body);
+    assert_eq!(provider_requests(&w.app).await, 0);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -259,19 +257,7 @@ async fn lookups_are_rate_limited_per_user(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_shared_edition_wins_over_the_users_own_manual_one(pool: PgPool) {
-    let w = users(pool.clone()).await;
-    let mine = json!({ "title": "Ann's copy", "format": "physical", "isbn13": FOX });
-    let (status, _) = api(&w.app, "POST", "/editions", Some(&w.ann), Some(mine)).await;
-    assert_eq!(status, 201);
-    let shared = shared_edition(&pool, FOX, "Shared").await;
-
-    let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
-    assert_eq!(body["edition"]["id"], shared.to_string(), "{body}");
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn an_own_manual_edition_wins_over_a_remembered_miss(pool: PgPool) {
+async fn a_manual_edition_wins_over_a_remembered_miss(pool: PgPool) {
     let w = users(pool).await;
     mount_isbn_status(&w.app, FOX, 404).await;
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
@@ -282,9 +268,8 @@ async fn an_own_manual_edition_wins_over_a_remembered_miss(pool: PgPool) {
     let (_, body) = lookup(&w.app, Some(&w.ann), FOX).await;
     assert_eq!(body["status"], "found", "{body}");
     assert_eq!(body["edition"]["id"], created["id"]);
-    // The miss still stands for everyone else.
     let (_, body) = lookup(&w.app, Some(&w.bob), FOX).await;
-    assert_eq!(body["status"], "not_found");
+    assert_eq!(body["edition"]["id"], created["id"], "{body}");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

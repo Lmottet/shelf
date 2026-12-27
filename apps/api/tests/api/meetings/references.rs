@@ -195,7 +195,7 @@ async fn a_meeting_takes_ten_references_and_no_more(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_manual_edition_is_refused_like_an_unknown_target(pool: PgPool) {
+async fn a_manual_edition_is_referenced_and_an_unknown_target_refused(pool: PgPool) {
     let u = users(pool).await;
     let kept = edition(&u, "9780000000001", "Germinal").await;
     let meeting = referring(&u, &[reference("edition", &kept)]).await;
@@ -206,7 +206,6 @@ async fn a_manual_edition_is_refused_like_an_unknown_target(pool: PgPool) {
 
     let mut refusals = Vec::new();
     for (kind, id) in [
-        ("edition", &manual),
         ("edition", &unknown),
         ("series", &unknown),
         // An id of one kind is none of the other.
@@ -238,6 +237,9 @@ async fn a_manual_edition_is_refused_like_an_unknown_target(pool: PgPool) {
     let (_, list) = api(&u.app, "GET", "/meetings", Some(&u.ann), None).await;
     assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
     assert_eq!(read(&u, &meeting, &u.admin).await, meeting);
+    let listed = [reference("edition", &manual)];
+    let (status, got) = patch(&u, &meeting, json!({ "references": listed })).await;
+    assert_eq!(status, 200, "{got}");
 
     // A Meeting that is not there, or no longer takes writes, is told first.
     let refused = json!({ "references": [reference("series", &unknown)] });

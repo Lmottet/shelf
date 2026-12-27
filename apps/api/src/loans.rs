@@ -5,11 +5,9 @@
 //!
 //! An in-app Loan is one record, owned by the lender. Its borrower reads it,
 //! marks it returned, takes their name off it or adds its Edition to their own
-//! Library whatever either Library's visibility: the one exception to the
-//! visibility gate, so those queries name the borrower in their own WHERE
-//! clause and select nothing of the lender's item but its Edition. Every other
-//! query names the owner. Anyone else gets the same 404 as for a missing item or
-//! Loan.
+//! Library. Those queries name the borrower in their own WHERE clause and select
+//! nothing of the lender's item but its Edition. Every other query names the
+//! owner. Anyone else gets the same 404 as for a missing item or Loan.
 //!
 //! Lock order: the User a Loan names, then item rows in id order, then Loans.
 //! Removing a User keeps it: them, then (a trigger) their items and the Loans
@@ -222,7 +220,7 @@ async fn borrowed_loans(
         .map(|r| {
             Ok(BorrowedLoan {
                 id: r.id,
-                edition: edition_of(&editions, r.edition_id)?.for_viewer(),
+                edition: edition_of(&editions, r.edition_id)?,
                 lender: Lender {
                     id: r.lender_id,
                     display_name: r.lender_name,
@@ -333,8 +331,7 @@ async fn hold_user(db: &mut PgConnection, user: UserId) -> Result<bool, ApiError
     Ok(held.is_some())
 }
 
-/// The rule for naming a User on a Loan. Their Library's visibility plays no
-/// part.
+/// The rule for naming a User on a Loan.
 async fn require_nameable(
     db: &mut PgConnection,
     lender: UserId,
@@ -882,7 +879,7 @@ pub(crate) async fn leave_loan(
         (status = 201, description = "The new borrowed Library Item", body = OwnLibraryItem),
         (status = 200, description = "Your Library Item, now linked or already so", body = OwnLibraryItem),
         (status = 404, description = "No such Loan to you", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "You own the Edition (`already_owned`), it is a manual one (`manual_edition`), or the Loan is open and your borrowed item is already in another open one (`loan_open`)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "You own the Edition (`already_owned`), or the Loan is open and your borrowed item is already in another open one (`loan_open`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn add_borrowed_item(
@@ -905,13 +902,6 @@ pub(crate) async fn add_borrowed_item(
         return already_linked(&state, user.id, linked.into()).await;
     }
     let edition = EditionId::from(seen.edition_id);
-    // Not theirs to hold: the lender's own manual Edition.
-    editions::require_visible(&state.db, user.id, edition)
-        .await
-        .map_err(|e| match e {
-            ApiError::NotFound => ApiError::ManualEdition,
-            e => e,
-        })?;
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     // Held first, as the lock order asks: the Loan names them.

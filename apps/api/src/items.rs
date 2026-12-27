@@ -1,18 +1,16 @@
 //! Library Items: one Edition in one Library, owned or on the Wishlist, with
-//! the owner's rating and private notes.
+//! the owner's rating and notes.
 //!
-//! Two shapes leave this module. [`LibraryItemView`] is what any viewer gets
-//! and has no notes field at all; its query never selects the column.
-//! [`OwnLibraryItem`] adds the notes and is only built for the owner. The viewer's
-//! shape is read for a Library that `libraries::read` let the caller see; the
-//! owner's shape and every write name the owner in their own WHERE clause.
+//! Two shapes leave this module. [`LibraryItemView`] is an item of a viewed
+//! Library; [`OwnLibraryItem`] adds when it was added and is only built for the
+//! owner, whom every write names in its own WHERE clause. Every User may read
+//! every Library, notes included (ADR 0014).
 //!
 //! Both shapes show where the owner stands in a book being read: the current
 //! position of the current Reading while it is open, never its history.
 //!
 //! [`holdings`] is a third, narrower read, for "who owns this?": which items
-//! there are of some Editions, and nothing of what their owners made of them. It
-//! shares their query, so that `lent` is selected in one place.
+//! there are of some Editions. It shares their query, so that `lent` is selected in one place.
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -26,7 +24,7 @@ use crate::{
     error::{ApiError, Problem, on_constraint},
     extract::{Json, Patch, Path},
     ids::{EditionId, LibraryId, LibraryItemId, TagId, UserId},
-    libraries::{self, Library, Owner, ReadableLibrary},
+    libraries::{self, Library, Owner},
     loans,
     progress::{self, Progress},
     state::AppState,
@@ -35,8 +33,8 @@ use crate::{
 
 const MAX_NOTES_CHARS: usize = 20_000;
 
-/// Private text on a Library Item: its notes and a Quote's comment share the cap.
-pub(crate) fn check_private_text(field: &str, text: Option<&str>) -> Result<(), ApiError> {
+/// Free text on a Library Item: its notes and a Quote's comment share the cap.
+pub(crate) fn check_free_text(field: &str, text: Option<&str>) -> Result<(), ApiError> {
     if text.is_some_and(|t| t.chars().count() > MAX_NOTES_CHARS) {
         return Err(ApiError::Validation(format!(
             "{field} must be at most {MAX_NOTES_CHARS} characters"
@@ -71,7 +69,7 @@ pub(crate) enum Ownership {
 }
 
 /// One Library Item as a viewer sees it: Edition metadata, ownership
-/// (Wishlist marked), rating and Tags, and never notes.
+/// (Wishlist marked), rating and Tags, and notes.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct LibraryItemView {
     id: Uuid,
@@ -81,6 +79,7 @@ pub(crate) struct LibraryItemView {
     reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
+    notes: Option<String>,
     /// Whether a lent Loan is open on it.
     lent: bool,
     tags: Vec<Tag>,
@@ -89,7 +88,7 @@ pub(crate) struct LibraryItemView {
     progress: Option<Progress>,
 }
 
-/// One of your own Library Items, with your private notes.
+/// One of your own Library Items, with your notes.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct OwnLibraryItem {
     id: Uuid,
@@ -99,7 +98,6 @@ pub(crate) struct OwnLibraryItem {
     reading_status: ReadingStatus,
     /// 1 to 5, or null when unrated.
     rating: Option<i16>,
-    /// Only ever returned to you.
     notes: Option<String>,
     /// Whether a lent Loan is open on it.
     lent: bool,
@@ -195,24 +193,18 @@ pub(crate) struct Holding {
     pub(crate) lent: bool,
 }
 
-/// The items of these Editions, whatever their ownership: `viewer`'s own, and
-/// those in the Libraries the viewer may read. By owner's display name, those
-/// without one last, then by owner.
+/// The items of these Editions, whatever their ownership, in every Library. By
+/// owner's display name, those without one last, then by owner.
 pub(crate) async fn holdings(
     db: &sqlx::PgPool,
-    viewer: UserId,
-    libraries: &[ReadableLibrary],
     editions: &[Uuid],
 ) -> Result<Vec<Holding>, ApiError> {
-    let libraries: Vec<Uuid> = libraries.iter().map(|l| l.id().get()).collect();
     let rows = item_query!(
         ", i.library_id, i.user_id,
            (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS display_name",
-        "i.edition_id = ANY($1) AND (i.user_id = $2 OR i.library_id = ANY($3))",
+        "i.edition_id = ANY($1)",
         order_by "(SELECT u.display_name FROM users u WHERE u.id = i.user_id), i.user_id",
         editions,
-        viewer.get(),
-        &libraries,
     )
     .fetch_all(db)
     .await?;
@@ -229,14 +221,13 @@ pub(crate) async fn holdings(
         .collect())
 }
 
-/// The items of a Library the viewer may read, in the viewer's shape: no
-/// notes column, and manual Editions without their ISBN.
+/// The items of a Library as anyone else reads them.
 async fn view_items(
     db: &sqlx::PgPool,
-    library: ReadableLibrary,
+    library: LibraryId,
 ) -> Result<Vec<LibraryItemView>, ApiError> {
     let mut db = db.acquire().await?;
-    let rows = item_query!("", "i.library_id = $1", library.id().get(),)
+    let rows = item_query!(", i.notes", "i.library_id = $1", library.get(),)
         .fetch_all(&mut *db)
         .await?;
     assemble(
@@ -249,10 +240,11 @@ async fn view_items(
         },
         |r, edition, tags, progress| LibraryItemView {
             id: r.id,
-            edition: edition.for_viewer(),
+            edition,
             ownership: r.ownership,
             reading_status: r.reading_status,
             rating: r.rating,
+            notes: r.notes,
             lent: r.lent,
             tags,
             progress,
@@ -280,16 +272,16 @@ pub(crate) async fn require_own_item(
     .ok_or(ApiError::NotFound)
 }
 
-/// The usual 404 unless `item` is in the Library the viewer may read.
+/// The usual 404 unless `item` is in this Library.
 pub(crate) async fn require_item_in(
     db: &sqlx::PgPool,
-    library: ReadableLibrary,
+    library: LibraryId,
     item: LibraryItemId,
 ) -> Result<(), ApiError> {
     sqlx::query_scalar!(
         "SELECT id FROM library_items WHERE id = $1 AND library_id = $2",
         item.get(),
-        library.id().get(),
+        library.get(),
     )
     .fetch_optional(db)
     .await?
@@ -448,7 +440,7 @@ pub(crate) async fn add(
     State(state): State<AppState>,
     Json(input): Json<AddItem>,
 ) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
-    editions::require_visible(&state.db, user.id, input.edition_id).await?;
+    editions::require(&state.db, input.edition_id).await?;
     let mut tx = state.db.begin().await?;
     let id = LibraryItemId::new();
     let now = state.clock.now();
@@ -484,7 +476,7 @@ pub(crate) async fn add(
 
 /// List your Library Items.
 ///
-/// Oldest first, with your private notes, which no one else ever receives.
+/// Oldest first, with your notes.
 #[utoipa::path(
     get,
     operation_id = "list_library_items",
@@ -524,7 +516,7 @@ pub(crate) struct UpdateItem {
 /// Update one of your Library Items.
 ///
 /// Change the ownership, set or clear the rating (1 to 5), set or clear the
-/// private notes. The ownership stays while the item has an open Loan, or is
+/// notes. The ownership stays while the item has an open Loan, or is
 /// linked to an open Loan another User made to you. Another User's item is a 404.
 #[utoipa::path(
     patch,
@@ -554,7 +546,7 @@ pub(crate) async fn update(
     {
         return Err(ApiError::Validation("rating must be 1 to 5".into()));
     }
-    check_private_text("notes", input.notes.as_value().map(String::as_str))?;
+    check_free_text("notes", input.notes.as_value().map(String::as_str))?;
     let mut tx = state.db.begin().await?;
     if let Some(wanted) = ownership
         && lock_own_item(&mut tx, user.id, id).await? != wanted
@@ -622,8 +614,7 @@ pub(crate) async fn remove(
 
 /// View a Library.
 ///
-/// Read-only, never with notes. Another User's private Library, for Admins
-/// too, answers 404 exactly like a Library that does not exist.
+/// Read-only.
 #[utoipa::path(
     get,
     operation_id = "view_library",
@@ -632,7 +623,7 @@ pub(crate) async fn remove(
     params(("id" = Uuid, Path, description = "Library id")),
     responses(
         (status = 200, description = "The Library and its items", body = LibraryView),
-        (status = 404, description = "No such Library, or it is private and not yours", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Library", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn view(
@@ -640,8 +631,8 @@ pub(crate) async fn view(
     State(state): State<AppState>,
     Path(id): Path<LibraryId>,
 ) -> Result<Json<LibraryView>, ApiError> {
-    let (library, readable) = libraries::read_one(&state.db, user.id, id).await?;
-    let items = view_items(&state.db, readable).await?;
+    let library = libraries::read_one(&state.db, user.id, id).await?;
+    let items = view_items(&state.db, id).await?;
     Ok(Json(LibraryView { library, items }))
 }
 
