@@ -18,7 +18,7 @@ use twilight_model::{
     id::{Id, marker::GuildMarker},
 };
 
-use super::{commands, guilds};
+use super::{commands, guilds, reactions};
 use crate::state::AppState;
 
 /// The events the bot acts on; any other is ignored.
@@ -27,7 +27,8 @@ const WANTED: EventTypeFlags = EventTypeFlags::READY
     .union(EventTypeFlags::GUILD_CREATE)
     .union(EventTypeFlags::GUILD_UPDATE)
     .union(EventTypeFlags::GUILD_DELETE)
-    .union(EventTypeFlags::INTERACTION_CREATE);
+    .union(EventTypeFlags::INTERACTION_CREATE)
+    .union(EventTypeFlags::MESSAGE_CREATE);
 
 /// The wait before storing is first tried again; it doubles up to the longest.
 const FIRST_RETRY: Duration = Duration::from_millis(500);
@@ -132,6 +133,11 @@ impl Intake {
             Event::InteractionCreate(created) => {
                 self.replies
                     .spawn(commands::dispatch(state.clone(), created.0));
+            }
+            // Behind nothing either: it only reads what is stored.
+            Event::MessageCreate(created) => {
+                self.replies
+                    .spawn(reactions::react(state.clone(), (*created).0));
             }
             _ => {}
         }

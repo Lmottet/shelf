@@ -1,0 +1,69 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.keywords, t.reply, t.all_guilds,\n                  ARRAY(SELECT g.discord_id FROM trigger_guilds l\n                        JOIN guilds g ON g.id = l.guild_id\n                        WHERE l.trigger_id = t.id) AS \"discord_ids!\"\n           FROM triggers t ORDER BY t.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "triggers",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "keywords",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "triggers",
+            "name": "keywords"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "reply",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "triggers",
+            "name": "reply"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "all_guilds",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "triggers",
+            "name": "all_guilds"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "discord_ids!",
+        "type_info": "Int8Array",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "cef45715cc6b7aa6d82cdbbc9acd531f2a4b513ccc653c2b0dcf89e12722a0ea"
+}

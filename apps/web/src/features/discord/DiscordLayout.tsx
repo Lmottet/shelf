@@ -15,6 +15,9 @@ export function DiscordLayout() {
         <Link to='/admin/discord/songs' className='text-muted-foreground [&.active]:text-foreground font-medium'>
           {t('songs.title')}
         </Link>
+        <Link to='/admin/discord/triggers' className='text-muted-foreground [&.active]:text-foreground font-medium'>
+          {t('triggers.title')}
+        </Link>
       </nav>
       <Outlet />
     </div>

@@ -55,6 +55,21 @@ export const fr = {
     bodyTooLong: 'Le texte fait 2 000 caractères au maximum.',
     deleteTitle: `Supprimer {{name}}${NNBSP}?`,
   },
+  triggers: {
+    title: 'Déclencheurs',
+    empty: 'Aucun déclencheur pour le moment.',
+    create: 'Nouveau déclencheur',
+    edit: 'Modifier le déclencheur',
+    keywords: 'Mots-clés',
+    keywordsHint: 'Un mot ou une expression par ligne.',
+    reply: 'Réponse',
+    keywordsRequired: 'Entre au moins un mot-clé.',
+    keywordsTooMany: 'Un déclencheur prend 20 mots-clés au maximum.',
+    keywordLength: 'Chaque mot-clé fait de 2 à 100 caractères.',
+    replyRequired: 'Entre une réponse.',
+    replyTooLong: 'La réponse fait 2 000 caractères au maximum.',
+    deleteTitle: `Supprimer le déclencheur «${NNBSP}{{keyword}}${NNBSP}»${NNBSP}?`,
+  },
 } as const;
 
 export const en = {
@@ -110,5 +125,20 @@ export const en = {
     bodyRequired: 'Enter a text.',
     bodyTooLong: 'The text must be 2,000 characters or fewer.',
     deleteTitle: 'Delete {{name}}?',
+  },
+  triggers: {
+    title: 'Triggers',
+    empty: 'No triggers yet.',
+    create: 'New trigger',
+    edit: 'Edit trigger',
+    keywords: 'Keywords',
+    keywordsHint: 'One word or phrase per line.',
+    reply: 'Reply',
+    keywordsRequired: 'Enter at least one keyword.',
+    keywordsTooMany: 'A trigger takes 20 keywords at most.',
+    keywordLength: 'Each keyword must be 2 to 100 characters.',
+    replyRequired: 'Enter a reply.',
+    replyTooLong: 'The reply must be 2,000 characters or fewer.',
+    deleteTitle: 'Delete the trigger “{{keyword}}”?',
   },
 } as const satisfies TranslationsOf<typeof fr>;

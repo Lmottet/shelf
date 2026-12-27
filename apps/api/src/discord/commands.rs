@@ -241,7 +241,7 @@ fn not_registered(list: &'static str, error: &Error) {
     tracing::warn!(list, ?status, "Discord commands not registered");
 }
 
-fn status(error: &Error) -> Option<u16> {
+pub(super) fn status(error: &Error) -> Option<u16> {
     match error.kind() {
         ErrorType::Response { status, .. } => Some(status.get()),
         _ => None,
