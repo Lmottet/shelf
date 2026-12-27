@@ -17,6 +17,9 @@ import type {
   BlogReferenceInput,
   BorrowedLoan,
   BotHealth,
+  CommandReply,
+  CommandReplyInput,
+  CommandReplyList,
   ConfirmRequest,
   ConfirmedBlogImage,
   CorrectEdition,
@@ -1684,6 +1687,315 @@ export const getBlogPost = async (slug: string, options?: Parameters<typeof kyFe
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listCommandRepliesResponse200 = {
+  data: CommandReplyList
+  status: 200
+}
+
+export type listCommandRepliesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listCommandRepliesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listCommandRepliesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listCommandRepliesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listCommandRepliesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listCommandRepliesResponseSuccess = (listCommandRepliesResponse200) & {
+  headers: Headers;
+};
+export type listCommandRepliesResponseError = (listCommandRepliesResponse401 | listCommandRepliesResponse403 | listCommandRepliesResponse429 | listCommandRepliesResponse500 | listCommandRepliesResponse503) & {
+  headers: Headers;
+};
+
+export type listCommandRepliesResponse = (listCommandRepliesResponseSuccess | listCommandRepliesResponseError)
+
+export const getListCommandRepliesUrl = () => {
+
+
+
+
+  return `/discord/command-replies`
+}
+
+/**
+ * Admin only. With the commands that take replies. A reply of a command the
+ * bot does not know is left out.
+ * @summary List every Command reply.
+ */
+export const listCommandReplies = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listCommandRepliesResponse> => {
+
+  return kyFetch<listCommandRepliesResponse>(getListCommandRepliesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createCommandReplyResponse201 = {
+  data: CommandReply
+  status: 201
+}
+
+export type createCommandReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createCommandReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createCommandReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createCommandReplyResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createCommandReplyResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createCommandReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createCommandReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createCommandReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createCommandReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createCommandReplyResponseSuccess = (createCommandReplyResponse201) & {
+  headers: Headers;
+};
+export type createCommandReplyResponseError = (createCommandReplyResponse400 | createCommandReplyResponse401 | createCommandReplyResponse403 | createCommandReplyResponse413 | createCommandReplyResponse415 | createCommandReplyResponse422 | createCommandReplyResponse429 | createCommandReplyResponse500 | createCommandReplyResponse503) & {
+  headers: Headers;
+};
+
+export type createCommandReplyResponse = (createCommandReplyResponseSuccess | createCommandReplyResponseError)
+
+export const getCreateCommandReplyUrl = () => {
+
+
+
+
+  return `/discord/command-replies`
+}
+
+/**
+ * Admin only. The bot has it at once.
+ * @summary Create a Command reply.
+ */
+export const createCommandReply = async (commandReplyInput: CommandReplyInput, options?: Parameters<typeof kyFetch>[1]): Promise<createCommandReplyResponse> => {
+
+  return kyFetch<createCommandReplyResponse>(getCreateCommandReplyUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', commandReplyInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceCommandReplyResponse200 = {
+  data: CommandReply
+  status: 200
+}
+
+export type replaceCommandReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceCommandReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceCommandReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceCommandReplyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceCommandReplyResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceCommandReplyResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceCommandReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceCommandReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceCommandReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceCommandReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceCommandReplyResponseSuccess = (replaceCommandReplyResponse200) & {
+  headers: Headers;
+};
+export type replaceCommandReplyResponseError = (replaceCommandReplyResponse400 | replaceCommandReplyResponse401 | replaceCommandReplyResponse403 | replaceCommandReplyResponse404 | replaceCommandReplyResponse413 | replaceCommandReplyResponse415 | replaceCommandReplyResponse422 | replaceCommandReplyResponse429 | replaceCommandReplyResponse500 | replaceCommandReplyResponse503) & {
+  headers: Headers;
+};
+
+export type replaceCommandReplyResponse = (replaceCommandReplyResponseSuccess | replaceCommandReplyResponseError)
+
+export const getReplaceCommandReplyUrl = (id: string,) => {
+
+
+
+
+  return `/discord/command-replies/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. The bot has it at once.
+ * @summary Replace a Command reply.
+ */
+export const replaceCommandReply = async (id: string,
+    commandReplyInput: CommandReplyInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceCommandReplyResponse> => {
+
+  return kyFetch<replaceCommandReplyResponse>(getReplaceCommandReplyUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', commandReplyInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteCommandReplyResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteCommandReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteCommandReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteCommandReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteCommandReplyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteCommandReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteCommandReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteCommandReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteCommandReplyResponseSuccess = (deleteCommandReplyResponse204) & {
+  headers: Headers;
+};
+export type deleteCommandReplyResponseError = (deleteCommandReplyResponse400 | deleteCommandReplyResponse401 | deleteCommandReplyResponse403 | deleteCommandReplyResponse404 | deleteCommandReplyResponse429 | deleteCommandReplyResponse500 | deleteCommandReplyResponse503) & {
+  headers: Headers;
+};
+
+export type deleteCommandReplyResponse = (deleteCommandReplyResponseSuccess | deleteCommandReplyResponseError)
+
+export const getDeleteCommandReplyUrl = (id: string,) => {
+
+
+
+
+  return `/discord/command-replies/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Command reply for good.
+ */
+export const deleteCommandReply = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteCommandReplyResponse> => {
+
+  return kyFetch<deleteCommandReplyResponse>(getDeleteCommandReplyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }
