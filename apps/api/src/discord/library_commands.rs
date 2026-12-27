@@ -23,6 +23,7 @@ use uuid::Uuid;
 use crate::{
     editions::{self, Edition},
     error::ApiError,
+    holders,
     ids::UserId,
     items::{self, Holding, LibraryItemView, Ownership, ReadingStatus},
     libraries::{self, Library, Scope},
@@ -110,27 +111,28 @@ fn owns(used: Invocation) -> BoxFuture<'static, String> {
 async fn owners(used: &Invocation, french: bool) -> Result<String, ApiError> {
     let db = &used.state.db;
     let typed = typed(&used.data, "book").unwrap_or_default();
-    let found = editions::search(db, typed).await?;
-    let mut owned: HashMap<Uuid, Vec<String>> = HashMap::new();
-    for holding in items::holdings(db, &found).await? {
-        if holding.ownership != Ownership::Owned {
-            continue;
-        }
-        if let Some(said) = owner(used, &holding, french) {
-            owned.entry(holding.edition_id).or_default().push(said);
-        }
-    }
-    let ids: Vec<Uuid> = owned.keys().copied().collect();
-    let ids = editions::in_order(db, &ids).await?;
+    // A book none of whose owners can be named is left out, and not counted.
+    let mut said: HashMap<Uuid, String> = (holders::owned(db, typed).await?.into_iter())
+        .filter_map(|(edition, holdings)| {
+            let owners: Vec<String> = (holdings.iter())
+                .filter_map(|holding| owner(used, holding, french))
+                .collect();
+            (!owners.is_empty()).then(|| (edition, owners.join(", ")))
+        })
+        .collect();
+    let total = said.len();
+    let ids: Vec<Uuid> = said.keys().copied().collect();
+    let mut ids = editions::in_order(db, &ids).await?;
+    ids.truncate(reply::MOST_LINES);
     let mut books = editions::by_ids(&mut *db.acquire().await?, &ids).await?;
     let entries: Vec<(String, String)> = ids
         .iter()
-        .filter_map(|id| Some((book(&books.remove(id)?), owned.remove(id)?.join(", "))))
+        .filter_map(|id| Some((book(&books.remove(id)?), said.remove(id)?)))
         .collect();
     Ok(match entries.as_slice() {
         [] if french => "Personne ne l’a.".to_owned(),
         [] => "Nobody has it.".to_owned(),
-        entries => reply::entries(entries, french),
+        entries => reply::entries(entries, total, french),
     })
 }
 
