@@ -227,7 +227,7 @@ pub(crate) async fn create_reading(
         )
         .fetch_one(&mut *tx)
         .await?;
-        editions::fill_length(&mut tx, user.id, EditionId::from(edition), length, now).await?;
+        editions::fill_length(&mut tx, EditionId::from(edition), length, now).await?;
     }
     if let Some(position) = input.position {
         progress::add(&mut tx, &state.clock, user.id, item, id, position, None).await?;

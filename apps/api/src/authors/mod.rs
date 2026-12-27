@@ -59,15 +59,14 @@ pub(crate) struct AuthorPage {
     ol_author_id: Option<String>,
     /// Their Wikidata id, `Q…`, when known.
     wikidata_id: Option<String>,
-    /// Shared Editions and your own manual ones, by publication year (unknown
+    /// By publication year (unknown
     /// last), then title.
     editions: Vec<Edition>,
 }
 
 /// Get an Author.
 ///
-/// The Author with every shared Edition that lists them, and your own manual
-/// ones. Another User's manual Editions are never shown, to Admins either.
+/// The Author with every Edition that lists them.
 #[utoipa::path(
     get,
     operation_id = "get_author",
@@ -80,7 +79,7 @@ pub(crate) struct AuthorPage {
     )
 )]
 pub(crate) async fn get(
-    user: AuthUser,
+    _user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<AuthorId>,
 ) -> Result<Json<AuthorPage>, ApiError> {
@@ -97,7 +96,7 @@ pub(crate) async fn get(
     )
     .fetch_all(&state.db)
     .await?;
-    let ids = editions::visible_in_order(&state.db, user.id, &linked).await?;
+    let ids = editions::in_order(&state.db, &linked).await?;
     let mut found = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
     Ok(Json(AuthorPage {
         id: author.id,

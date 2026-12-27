@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.id, l.visibility AS \"visibility: Visibility\", l.created_at,\n                  u.id AS owner_id, u.display_name::text AS display_name\n           FROM libraries l\n           JOIN users u ON u.id = l.user_id\n           WHERE (l.user_id = $1 OR l.visibility = 'visible')\n             AND ($2::uuid IS NULL OR l.id = $2)\n             AND (NOT $3 OR l.user_id = $1)\n             AND (NOT $4 OR l.visibility = 'visible')\n           ORDER BY l.created_at, l.id",
+  "query": "SELECT l.id, l.created_at,\n                  u.id AS owner_id, u.display_name::text AS display_name\n           FROM libraries l\n           JOIN users u ON u.id = l.user_id\n           WHERE ($2::uuid IS NULL OR l.id = $2)\n             AND (NOT $3 OR l.user_id = $1)\n           ORDER BY l.created_at, l.id",
   "describe": {
     "columns": [
       {
@@ -16,17 +16,6 @@
       },
       {
         "ordinal": 1,
-        "name": "visibility: Visibility",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "libraries",
-            "name": "visibility"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -37,7 +26,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 2,
         "name": "owner_id",
         "type_info": "Uuid",
         "origin": {
@@ -48,7 +37,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 3,
         "name": "display_name",
         "type_info": "Text",
         "origin": "Expression"
@@ -58,7 +47,6 @@
       "Left": [
         "Uuid",
         "Uuid",
-        "Bool",
         "Bool"
       ]
     },
@@ -66,9 +54,8 @@
       false,
       false,
       false,
-      false,
       null
     ]
   },
-  "hash": "ee435618f0d30b28c9554654cb81329737bf7c06e8d10ebf29b7eec022d05cd1"
+  "hash": "4937dbd957a368b7742d2c54a856e5ad13040353121cded9593815a7a44e16e8"
 }

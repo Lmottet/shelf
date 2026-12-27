@@ -29,7 +29,7 @@ stay cheap.
   by hand. `infra/SETUP.md` covers the branch rules, environment and secrets. Also on: private
   vulnerability reporting, CodeQL default setup, required SHA pinning for actions; Wiki and Projects
   are off. `render.yaml` describes the Render service.
-- **Logs**: the Render dashboard is the only sink.
+- **Logs**: Render is the only sink. Errors also go to Sentry (ADR 0015).
 
 **Rate limits**: in memory, one token bucket (`apps/api/src/ratelimit.rs`), refused with 429 and
 `Retry-After`. State is lost on restart, which is accepted at this scale.

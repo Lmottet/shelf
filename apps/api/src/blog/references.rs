@@ -179,9 +179,8 @@ impl From<BlogReferenceInput> for ReferenceTarget {
     }
 }
 
-/// Refuse a target that is not in the shared catalogue, and hold the others
-/// until commit, so that none is deleted or merged away under the write. A
-/// manual Edition is refused like an unknown id: it stays private.
+/// Refuse a target that does not exist, and hold the others until commit, so
+/// that none is deleted or merged away under the write.
 ///
 /// Targets are locked before any Post, here and by [`lock_posts`]'s callers, and
 /// in id order like a merge locks its pair: a save, a merge and a deletion
@@ -191,7 +190,7 @@ async fn hold_targets(tx: &mut PgConnection, targets: &[ReferenceTarget]) -> Res
     let series: Vec<Uuid> = targets.iter().filter_map(|t| t.series).collect();
     let authors: Vec<Uuid> = targets.iter().filter_map(|t| t.author).collect();
     let found_editions = sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE id = ANY($1) AND created_by IS NULL ORDER BY id FOR KEY SHARE",
+        "SELECT id FROM editions WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
         &editions,
     )
     .fetch_all(&mut *tx)

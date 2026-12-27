@@ -50,8 +50,8 @@ export interface LibraryStats {
      */
   pages_read: number;
   /**
-     * The ten Tags most found on the books finished, most first. Spoiler
-     * Tags are only there for the owner.
+     * The ten Tags most found on the books finished, most first, spoiler
+     * Tags included.
      */
   top_tags: TagCount[];
   /**

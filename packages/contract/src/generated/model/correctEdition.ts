@@ -32,6 +32,12 @@ export interface CorrectEdition {
      */
   duration_minutes?: number | null;
   format?: Format | null;
+  /**
+     * ISBN-13 or ISBN-10 (hyphens allowed), stored as ISBN-13. A manual
+     * Edition only: a provider's is identified by its own.
+     * @nullable
+     */
+  isbn13?: string | null;
   /** @nullable */
   language?: string | null;
   /**
