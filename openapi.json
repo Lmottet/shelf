@@ -6585,7 +6585,7 @@
           "editions"
         ],
         "summary": "Who owns this Edition?",
-        "description": "Your own item for it, whatever its ownership, and the other Users who own it\nin their Library, each with whether their item is lent out.\nBorrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position\nin a Series, each with your item and its owners under the same rules.",
+        "description": "Your own item for it, whatever its ownership, the other Users who own it,\neach with whether their item is lent out, and, apart from the owners, the\nother Users who have it as borrowed (given back or not) or on their Wishlist.\nThe same tome lists the other Editions at exactly the same position in a\nSeries, each with your item, its owners and those others under the same rules.",
         "operationId": "get_edition_holders",
         "parameters": [
           {
@@ -6601,7 +6601,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Your item and the other owners, for this Edition and the others of the same tome",
+            "description": "Your item, the other owners and who else has it, for this Edition and the others of the same tome",
             "content": {
               "application/json": {
                 "schema": {
@@ -17628,6 +17628,7 @@
         "type": "object",
         "required": [
           "owners",
+          "others",
           "same_tome"
         ],
         "properties": {
@@ -17641,6 +17642,13 @@
                 "type": "null"
               }
             ]
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherHolder"
+            },
+            "description": "The other Users with it as borrowed or on their Wishlist, ordered as the\nowners are."
           },
           "owners": {
             "type": "array",
@@ -19075,6 +19083,34 @@
         },
         "additionalProperties": false
       },
+      "OtherHolder": {
+        "type": "object",
+        "description": "A User who has the Edition in their Library without owning it.",
+        "required": [
+          "user",
+          "library_id",
+          "item_id",
+          "ownership"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Their Library, to open it at this Library Item."
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership",
+            "description": "`borrowed` (they may have given it back) or `wishlist`, never `owned`."
+          },
+          "user": {
+            "$ref": "#/components/schemas/Owner"
+          }
+        }
+      },
       "Outcome": {
         "type": "string",
         "enum": [
@@ -19857,7 +19893,8 @@
         "description": "Another Edition of the same tome, with who holds it.",
         "required": [
           "edition",
-          "owners"
+          "owners",
+          "others"
         ],
         "properties": {
           "edition": {
@@ -19872,6 +19909,13 @@
                 "type": "null"
               }
             ]
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherHolder"
+            },
+            "description": "The other Users with it as borrowed or on their Wishlist, ordered as the\nowners are."
           },
           "owners": {
             "type": "array",

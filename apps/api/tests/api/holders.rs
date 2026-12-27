@@ -1,5 +1,5 @@
-//! "Who owns this?": the caller's own item for an Edition, and the other Users
-//! who own it.
+//! "Who owns this?": the caller's own item for an Edition, the other Users who
+//! own it, and those who have it as borrowed or on their Wishlist.
 
 use crate::support::*;
 use serde_json::{Value, json};
@@ -32,10 +32,12 @@ async fn mine_is_your_item_whatever_its_ownership(pool: PgPool) {
             json!({
                 "mine": { "item_id": item, "ownership": ownership, "lent": false },
                 "owners": [],
+                "others": [],
                 "same_tome": [],
             })
         );
-        // Bob has none of his own, and sees her among the owners only if she owns it.
+        // Bob has none of his own, and sees her among the owners only if she owns
+        // it, among the others if not.
         let seen = answer(&u, &u.bob, edition).await;
         assert_eq!(seen["mine"], Value::Null);
         let owners: Vec<&str> = if ownership == "owned" {
@@ -44,6 +46,12 @@ async fn mine_is_your_item_whatever_its_ownership(pool: PgPool) {
             vec![]
         };
         assert_eq!(owner_items(&seen), owners);
+        let others: Vec<(&str, &str)> = if ownership == "owned" {
+            vec![]
+        } else {
+            vec![(&item, ownership)]
+        };
+        assert_eq!(other_items(&seen), others);
     }
 }
 
@@ -58,6 +66,19 @@ fn owner_items(answer: &Value) -> Vec<&str> {
     owners
         .iter()
         .map(|o| o["item_id"].as_str().unwrap())
+        .collect()
+}
+
+fn other_items(answer: &Value) -> Vec<(&str, &str)> {
+    let others = answer["others"].as_array().unwrap();
+    others
+        .iter()
+        .map(|o| {
+            (
+                o["item_id"].as_str().unwrap(),
+                o["ownership"].as_str().unwrap(),
+            )
+        })
         .collect()
 }
 
@@ -86,6 +107,7 @@ async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(po
                 "item_id": item,
                 "lent": true,
             }],
+            "others": [],
             "same_tome": [],
         })
     );
@@ -96,14 +118,56 @@ async fn an_owner_is_listed_with_their_library_and_nothing_else_of_their_item(po
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn borrowed_items_and_wishlists_are_never_owners(pool: PgPool) {
+async fn borrowed_items_and_wishlists_are_listed_apart_from_the_owners(pool: PgPool) {
+    let u = users(pool).await;
+    let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
+    set_display_name(&u, &u.bob, "Bob").await;
+    let item = add_to_library(&u, &u.bob, edition, "borrowed").await;
+    // Given back: still an item held as borrowed.
+    let loan = lend(&u, &u.bob, &item, json!({ "name": "Aunt Jo" })).await;
+    return_loan(&u, &u.bob, &loan).await;
+
+    let seen = answer(&u, &u.ann, edition).await;
+    assert_eq!(seen["owners"], json!([]));
+    assert_eq!(
+        seen["others"],
+        json!([{
+            "user": { "id": user_id(&u, &u.bob).await, "display_name": "Bob" },
+            "library_id": library_id(&u, &u.bob).await,
+            "item_id": item,
+            "ownership": "borrowed",
+        }])
+    );
+    // Your own item is `mine` only.
+    assert_eq!(answer(&u, &u.bob, edition).await["others"], json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn others_are_sorted_by_display_name_whatever_their_ownership(pool: PgPool) {
     let u = users(pool).await;
     let edition = shared_edition(&u.pool, "9780140328721", "A Book").await;
     let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
-    for (who, ownership) in [(&u.bob, "borrowed"), (&cat, "wishlist")] {
-        add_to_library(&u, who, edition, ownership).await;
+    let dan = bearer_for(&u.app, "sub-dan", "dan@example.com", "member").await;
+    let nameless = add_to_library(&u, &u.admin, edition, "borrowed").await;
+    let mut items = Vec::new();
+    for (who, display_name, ownership) in [
+        (&u.ann, "Zoe", "borrowed"),
+        (&u.bob, "bea", "wishlist"),
+        (&cat, "Abe", "borrowed"),
+    ] {
+        set_display_name(&u, who, display_name).await;
+        items.push(add_to_library(&u, who, edition, ownership).await);
     }
-    assert_eq!(answer(&u, &u.admin, edition).await["owners"], json!([]));
+
+    assert_eq!(
+        other_items(&answer(&u, &dan, edition).await),
+        [
+            (items[2].as_str(), "borrowed"),
+            (items[1].as_str(), "wishlist"),
+            (items[0].as_str(), "borrowed"),
+            (nameless.as_str(), "borrowed"),
+        ]
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -235,6 +299,7 @@ async fn same_tome_is_the_same_series_at_exactly_the_same_position(pool: PgPool)
     assert_eq!(entry["edition"]["series"][0]["position"], 4.0);
     assert_eq!(entry["mine"], Value::Null);
     assert_eq!(entry["owners"], json!([]));
+    assert_eq!(entry["others"], json!([]));
     assert_eq!(same_tome(&answer(&u, &u.bob, split).await), [] as [Uuid; 0]);
 }
 
@@ -300,8 +365,8 @@ async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
     let anns = add_to_library(&u, &u.ann, lent, "owned").await;
     lend(&u, &u.ann, &anns, json!({ "name": "Aunt Jo" })).await;
     let cats = add_to_library(&u, &cat, held, "owned").await;
-    add_to_library(&u, &dan, held, "borrowed").await;
-    add_to_library(&u, &dan, lent, "wishlist").await;
+    let dans_borrowed = add_to_library(&u, &dan, held, "borrowed").await;
+    let dans_wish = add_to_library(&u, &dan, lent, "wishlist").await;
     set_display_name(&u, &cat, "Cat").await;
     set_display_name(&u, &u.admin, "Dee").await;
     let admins = add_to_library(&u, &u.admin, held, "owned").await;
@@ -320,6 +385,16 @@ async fn each_same_tome_edition_has_its_own_mine_and_owners(pool: PgPool) {
     );
     // Bob owns it, and is still not among its owners.
     assert_eq!(owner_items(second), [cats.as_str(), admins.as_str()]);
+    assert_eq!(other_items(first), [(dans_wish.as_str(), "wishlist")]);
+    assert_eq!(other_items(second), [(dans_borrowed.as_str(), "borrowed")]);
+
+    // Dan's own items are `mine` only.
+    let seen = answer(&u, &dan, asked).await;
+    for (entry, ownership) in [(0, "wishlist"), (1, "borrowed")] {
+        let entry = &seen["same_tome"][entry];
+        assert_eq!(entry["mine"]["ownership"], ownership);
+        assert_eq!(entry["others"], json!([]));
+    }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

@@ -6,10 +6,16 @@
  */
 import type { EditionOwner } from './editionOwner';
 import type { HeldItem } from './heldItem';
+import type { OtherHolder } from './otherHolder';
 import type { SameTomeEdition } from './sameTomeEdition';
 
 export interface EditionHolders {
   mine?: HeldItem | null;
+  /**
+     * The other Users with it as borrowed or on their Wishlist, ordered as the
+     * owners are.
+     */
+  others: OtherHolder[];
   /** By display name, those without one last. */
   owners: EditionOwner[];
   /**

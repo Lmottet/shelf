@@ -4548,10 +4548,11 @@ export const getGetEditionHoldersUrl = (id: string,) => {
 }
 
 /**
- * Your own item for it, whatever its ownership, and the other Users who own it
- * in their Library, each with whether their item is lent out.
- * Borrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position
- * in a Series, each with your item and its owners under the same rules.
+ * Your own item for it, whatever its ownership, the other Users who own it,
+ * each with whether their item is lent out, and, apart from the owners, the
+ * other Users who have it as borrowed (given back or not) or on their Wishlist.
+ * The same tome lists the other Editions at exactly the same position in a
+ * Series, each with your item, its owners and those others under the same rules.
  * @summary Who owns this Edition?
  */
 export const getEditionHolders = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionHoldersResponse> => {

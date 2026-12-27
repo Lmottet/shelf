@@ -1,5 +1,6 @@
-//! "Who owns this?": for one Edition, the caller's own Library Item and the
-//! Users who own it; for typed text, the owned Editions it finds.
+//! "Who owns this?": for one Edition, the caller's own Library Item, the Users
+//! who own it and those who have it as borrowed or on their Wishlist; for typed
+//! text, the owned Editions it finds.
 //!
 //! It only composes other modules' reads: `editions` finds and orders
 //! Editions, `series` says which are the same tome, and `items` who holds
@@ -44,12 +45,26 @@ pub(crate) struct EditionOwner {
     lent: bool,
 }
 
+/// A User who has the Edition in their Library without owning it.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct OtherHolder {
+    user: libraries::Owner,
+    /// Their Library, to open it at this Library Item.
+    library_id: Uuid,
+    item_id: Uuid,
+    /// `borrowed` (they may have given it back) or `wishlist`, never `owned`.
+    ownership: Ownership,
+}
+
 /// Another Edition of the same tome, with who holds it.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct SameTomeEdition {
     edition: Edition,
     mine: Option<HeldItem>,
     owners: Vec<EditionOwner>,
+    /// The other Users with it as borrowed or on their Wishlist, ordered as the
+    /// owners are.
+    others: Vec<OtherHolder>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -58,6 +73,9 @@ pub(crate) struct EditionHolders {
     mine: Option<HeldItem>,
     /// By display name, those without one last.
     owners: Vec<EditionOwner>,
+    /// The other Users with it as borrowed or on their Wishlist, ordered as the
+    /// owners are.
+    others: Vec<OtherHolder>,
     /// The other Editions at the same position in one of this Edition's Series,
     /// each once, held or not. By publication year (unknown last), then title.
     same_tome: Vec<SameTomeEdition>,
@@ -74,31 +92,46 @@ impl From<Holding> for EditionOwner {
     }
 }
 
-/// Split what is held of one Edition into the viewer's own item and the other
-/// owners, keeping their order.
-fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOwner>) {
-    let mut mine = None;
-    let mut owners = Vec::new();
+/// What is held of one Edition, as one viewer sees it.
+#[derive(Default)]
+struct Held {
+    mine: Option<HeldItem>,
+    owners: Vec<EditionOwner>,
+    others: Vec<OtherHolder>,
+}
+
+/// Split what is held of one Edition into the viewer's own item, the other
+/// owners and everyone else, keeping their order.
+fn split(held: Vec<Holding>, viewer: UserId) -> Held {
+    let mut split = Held::default();
     for h in held {
         if h.owner.id() == viewer {
-            mine = Some(HeldItem {
+            split.mine = Some(HeldItem {
                 item_id: h.item_id,
                 ownership: h.ownership,
                 lent: h.lent,
             });
         } else if h.ownership == Ownership::Owned {
-            owners.push(h.into());
+            split.owners.push(h.into());
+        } else {
+            split.others.push(OtherHolder {
+                user: h.owner,
+                library_id: h.library_id,
+                item_id: h.item_id,
+                ownership: h.ownership,
+            });
         }
     }
-    (mine, owners)
+    split
 }
 
 /// Who owns this Edition?
 ///
-/// Your own item for it, whatever its ownership, and the other Users who own it
-/// in their Library, each with whether their item is lent out.
-/// Borrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position
-/// in a Series, each with your item and its owners under the same rules.
+/// Your own item for it, whatever its ownership, the other Users who own it,
+/// each with whether their item is lent out, and, apart from the owners, the
+/// other Users who have it as borrowed (given back or not) or on their Wishlist.
+/// The same tome lists the other Editions at exactly the same position in a
+/// Series, each with your item, its owners and those others under the same rules.
 #[utoipa::path(
     get,
     operation_id = "get_edition_holders",
@@ -106,7 +139,7 @@ fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOw
     tag = "editions",
     params(("id" = Uuid, Path, description = "Edition id")),
     responses(
-        (status = 200, description = "Your item and the other owners, for this Edition and the others of the same tome", body = EditionHolders),
+        (status = 200, description = "Your item, the other owners and who else has it, for this Edition and the others of the same tome", body = EditionHolders),
         (status = 404, description = "No such Edition", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -116,8 +149,8 @@ pub(crate) async fn get(
     Path(id): Path<EditionId>,
 ) -> Result<Json<EditionHolders>, ApiError> {
     editions::require(&state.db, id).await?;
-    let others = memberships::sharing_a_place(&state.db, id).await?;
-    let same_tome = editions::in_order(&state.db, &others).await?;
+    let tome = memberships::sharing_a_place(&state.db, id).await?;
+    let same_tome = editions::in_order(&state.db, &tome).await?;
     let ids: Vec<Uuid> = std::iter::once(id.get())
         .chain(same_tome.iter().copied())
         .collect();
@@ -127,7 +160,11 @@ pub(crate) async fn get(
     }
     let mut held_of = |edition: Uuid| split(held.remove(&edition).unwrap_or_default(), user.id);
 
-    let (mine, owners) = held_of(id.get());
+    let Held {
+        mine,
+        owners,
+        others,
+    } = held_of(id.get());
     let mut editions = if same_tome.is_empty() {
         HashMap::new()
     } else {
@@ -137,17 +174,23 @@ pub(crate) async fn get(
         .into_iter()
         .filter_map(|other| {
             let edition = editions.remove(&other)?;
-            let (mine, owners) = held_of(other);
+            let Held {
+                mine,
+                owners,
+                others,
+            } = held_of(other);
             Some(SameTomeEdition {
                 edition,
                 mine,
                 owners,
+                others,
             })
         })
         .collect();
     Ok(Json(EditionHolders {
         mine,
         owners,
+        others,
         same_tome,
     }))
 }

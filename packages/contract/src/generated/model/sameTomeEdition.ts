@@ -7,6 +7,7 @@
 import type { Edition } from './edition';
 import type { EditionOwner } from './editionOwner';
 import type { HeldItem } from './heldItem';
+import type { OtherHolder } from './otherHolder';
 
 /**
  * Another Edition of the same tome, with who holds it.
@@ -14,5 +15,10 @@ import type { HeldItem } from './heldItem';
 export interface SameTomeEdition {
   edition: Edition;
   mine?: HeldItem | null;
+  /**
+     * The other Users with it as borrowed or on their Wishlist, ordered as the
+     * owners are.
+     */
+  others: OtherHolder[];
   owners: EditionOwner[];
 }

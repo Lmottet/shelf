@@ -30,8 +30,9 @@ Choosing a book anywhere: [Home](home.md), [My library](library.md), [Wishlist](
 3. **About the book:** Series and Series position, then Format and Length, year, language and ISBN.
    Authors and Series are links. A book added by hand says so in one quiet line, without saying who
    added it.
-4. **Who has it:** the members who own it, with "lent" where it applies, then the owners of the same
-   tome in other editions.
+4. **Who has it:** the members who own it, with "lent" where it applies, and, apart from them, those
+   who borrowed it (they may have given it back) or have it on their Wishlist. Then the same for the
+   same tome in other editions.
 
 Nothing flags missing data (principle 4). Missing notes, Tags or Quotes on your own copy are offers
 to add them.
@@ -107,13 +108,14 @@ sections are hidden (principle 4).
 Their spoiler Quotes (passage and comment) and spoiler Tags stay blurred until you press them, for
 that visit only. Your own are never blurred.
 
-`?with=` works for someone who has the book borrowed or on their Wishlist, although they are not
-listed under "Who has it". If their Library doesn't have the book, it is ignored.
+`?with=` works for anyone whose Library has the book, whether owned, borrowed or on the Wishlist. If
+their Library doesn't have it, it is ignored.
 
 ## States
 
 - **No such book:** the shared "not found" page.
-- **Nobody else owns it:** "Who has it" is not shown.
+- **No other member owns it, borrowed it or has it on their Wishlist,** in this edition or another of
+  the same tome: "Who has it" is not shown.
 - **Your copy, the book and "Who has it"** load and fail on their own.
 - **A refused save** (progress past the Length, a Loan that is no longer open) says why where the
   action was.
@@ -147,8 +149,6 @@ listed under "Who has it". If their Library doesn't have the book, it is ignored
 
 - A past Reading needs an end date
   ([a finished or stopped Reading with no date](https://github.com/Lmottet/shelf/issues/396)).
-- "Who has it" lists owners only
-  ([who else has a book](https://github.com/Lmottet/shelf/issues/397)).
 - Picking a member as the lender needs
   [borrower-started Loans](https://github.com/Lmottet/shelf/issues/388).
 - There is no read of a single Library Item of your own. The list of your books does the job.
