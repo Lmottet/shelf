@@ -1,6 +1,6 @@
 //! Random Songs: when a Guild's next one is due, and what the timer does then.
 //! The clock starts on 10 March 2025, before the Sessions signed in here, which
-//! therefore still hold, and before Paris moves to summer time: it is UTC+1.
+//! therefore still hold. Paris is then at UTC+1, and at UTC+2 from 30 March.
 
 use serde_json::{Value, json};
 use shelf_api::{discord::guild_settings, timer};
@@ -93,7 +93,9 @@ async fn run_at(u: &Users, at: OffsetDateTime) -> Option<OffsetDateTime> {
 fn assert_picked(at: OffsetDateTime, from: OffsetDateTime) {
     let days = (at.date() - from.date()).whole_days();
     assert!((8..=12).contains(&days), "{at} from {from}");
-    assert!((11..19).contains(&at.hour()), "{at}");
+    let summer = at >= datetime!(2025-03-30 01:00 UTC);
+    let in_paris = at.hour() + if summer { 2 } else { 1 };
+    assert!((12..20).contains(&in_paris), "{at}");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

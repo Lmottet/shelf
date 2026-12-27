@@ -175,6 +175,11 @@ async fn an_admin_changes_one_setting_at_a_time(pool: PgPool) {
         change[field] = value.clone();
         let (status, body) = change_guild(&u, &guild, change).await;
         expected[field] = value;
+        // Turning random Songs on picks when the first is due.
+        if field == "songs_enabled" {
+            assert!(body["next_song_at"].is_string(), "{body}");
+            expected["next_song_at"] = body["next_song_at"].clone();
+        }
         assert_eq!((status, &body), (200, &expected));
         assert_eq!(guilds(&u).await[0], expected);
     }
