@@ -6,29 +6,24 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { cancelDiscordLink, confirmDiscordLink, previewDiscordLink } from '@shelf/contract';
-import { ApiError, discordLinkKeys, errorMessageKey } from '@shelf/shared';
+import { discordLinkKeys, errorMessageKey, isNotFound } from '@shelf/shared';
 
 import { CenteredPage } from '@/components/CenteredPage';
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { unwrap } from '@/lib/api';
-import { forgetLinkToken } from '@/lib/link-token';
+import { forgetLinkRequest } from '@/lib/link-request';
 
 const route = getRouteApi('/link-discord');
 
-/** Expired, used, replaced and cancelled requests all answer this. */
-function isGone(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404;
-}
-
-/** Forgets the token once its request is over. */
+/** Forgets the request once it is over: expired, used, replaced and cancelled ones all answer 404. */
 async function spending<T>(call: Promise<T>): Promise<T> {
   try {
     const answer = await call;
-    forgetLinkToken();
+    forgetLinkRequest();
     return answer;
   } catch (error) {
-    if (isGone(error)) forgetLinkToken();
+    if (isNotFound(error)) forgetLinkRequest();
     throw error;
   }
 }
@@ -66,12 +61,12 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
   const queryClient = useQueryClient();
 
   const preview = useQuery({
-    queryKey: ['discord-link-request', token],
+    queryKey: discordLinkKeys.request(token),
     queryFn: async ({ signal }) => {
       try {
         return await unwrap(previewDiscordLink({ token }, { signal }));
       } catch (error) {
-        if (isGone(error)) forgetLinkToken();
+        if (isNotFound(error)) forgetLinkRequest();
         throw error;
       }
     },
@@ -86,13 +81,13 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
       queryClient.removeQueries({ queryKey: discordLinkKeys.own() });
     },
     // Linked meanwhile: show which side.
-    onError: (error) => (isGone(error) ? undefined : preview.refetch()),
+    onError: (error) => (isNotFound(error) ? undefined : preview.refetch()),
   });
   const cancel = useMutation({ mutationFn: () => spending(unwrap(cancelDiscordLink({ token }))) });
 
   if (confirm.isSuccess) return <Ending>{t('linked')}</Ending>;
   if (cancel.isSuccess) return <Ending>{t('cancelled')}</Ending>;
-  if ([preview.error, confirm.error, cancel.error].some((error) => isGone(error))) return <Ending>{t('gone')}</Ending>;
+  if ([preview.error, confirm.error, cancel.error].some((error) => isNotFound(error))) return <Ending>{t('gone')}</Ending>;
 
   if (preview.data === undefined) {
     if (preview.error === null) return <p role='status'>{t('loading')}</p>;

@@ -165,12 +165,12 @@ describe('/link-discord', () => {
       expect(router.state.location.href).toBe('/display-name');
     });
     expect(sessionStorage.getItem('shelf.returnPath')).toBe('/link-discord');
-    expect(sessionStorage.getItem('shelf.discordLinkToken')).toBe('secret-token');
+    expect(sessionStorage.getItem('shelf.discordLinkRequest')).toBe('secret-token');
   });
 
   it('forgets the token of a visitor who gave up signing in', async () => {
     server.use(signedOut());
-    sessionStorage.setItem('shelf.discordLinkToken', 'secret-token');
+    sessionStorage.setItem('shelf.discordLinkRequest', 'secret-token');
     renderApp('/login', en);
 
     await screen.findByRole('link', { name: 'Sign in with Google' });

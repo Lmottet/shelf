@@ -5,27 +5,23 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { deleteOwnDiscordLink, getOwnDiscordLink } from '@shelf/contract';
-import { ApiError, discordLinkKeys, errorMessageKey, ownDiscordLinkQueryOptions } from '@shelf/shared';
+import { discordLinkKeys, errorMessageKey, isNotFound, ownDiscordLinkQueryOptions } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { unwrap } from '@/lib/api';
 
-/** There is no link: the API answers 404. */
-function isNone(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404;
-}
-
 const ownLink = ownDiscordLinkQueryOptions(async (signal) => {
   try {
     return await unwrap(getOwnDiscordLink({ signal }));
   } catch (error) {
-    if (isNone(error)) return null;
+    // No link: the API answers 404.
+    if (isNotFound(error)) return null;
     throw error;
   }
 });
 
-/** The linked Discord account with Unlink, or how to link one. It loads and fails on its own. */
+/** The Discord link with Unlink, or how to link one. It loads and fails on its own. */
 export function DiscordSection() {
   const { t } = useTranslation('profile');
   const headingId = useId();
@@ -50,7 +46,7 @@ function OwnLink() {
         await unwrap(deleteOwnDiscordLink());
       } catch (error) {
         // Already gone: /unlink on Discord, or another tab.
-        if (!isNone(error)) throw error;
+        if (!isNotFound(error)) throw error;
       }
     },
     onSuccess: async () => {

@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 
 import { LoginPage } from '@/features/auth/LoginPage';
-import { forgetLinkToken } from '@/lib/link-token';
+import { forgetLinkRequest } from '@/lib/link-request';
 import { forgetReturnPath, rememberReturnPath, safeReturnPath } from '@/lib/return-path';
 
 const loginSearch = z.object({
@@ -28,7 +28,7 @@ export const Route = createFileRoute('/login')({
     // somewhere stale later. The API's `?error=` return is the same attempt, so it keeps the path.
     else if (search.error === undefined) {
       forgetReturnPath();
-      forgetLinkToken();
+      forgetLinkRequest();
     }
   },
   component: LoginPage,

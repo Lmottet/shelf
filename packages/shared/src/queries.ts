@@ -64,6 +64,8 @@ type OwnDiscordLinkKey = DataTag<readonly ['discord-link', 'own'], DiscordLink |
 export const discordLinkKeys = {
   /** The signed-in User's own link (`GET /me/discord-link`), `null` when there is none. */
   own: () => ['discord-link', 'own'] as const as OwnDiscordLinkKey,
+  /** What a Link request would link (`POST /discord/link-requests/preview`). */
+  request: (token: string) => ['discord-link', 'request', token] as const,
 };
 
 /** Query options for the User's own Discord link. `fetchLink` answers `null` for none, otherwise as for {@link meQueryOptions}. */

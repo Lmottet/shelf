@@ -19,8 +19,7 @@ The user menu.
 4. Sessions: for each, web or phone, when it was last used (up to an hour behind), when it started,
    and which one is this one. This one comes first, then the most recently used. Two browsers look
    alike, which is accepted.
-5. The linked Discord account, by name. When none is linked: how to link one, with `/link` on
-   Discord.
+5. The Discord link, by name. When there is none: how to make one, with `/link` on Discord.
 6. A link to the privacy policy.
 
 The page has no sharing setting (principle 7) and nothing about leaving Shelf, which the privacy
