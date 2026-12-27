@@ -41,7 +41,7 @@ export const en = {
     entry_date_out_of_range: 'This date is before you started, after you finished, or in the future.',
     author_listed: 'A book still lists this author.',
     guild_joined: 'The bot is still in this guild.',
-    discord_already_linked: 'You or this Discord account are already linked.',
+    discord_already_linked: 'You have already linked a Discord account, or this one is already linked to someone.',
     bot_disconnected: 'The Discord bot is disconnected.',
     user_has_blog_posts: 'This person wrote blog posts: delete them first.',
     slug_frozen: 'The address of a published blog post no longer changes.',
