@@ -3,7 +3,7 @@
 //! reads them, and of a book only its title, Authors, year and each owner's
 //! Reading status are said.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use futures_util::future::BoxFuture;
 use time::{Duration, OffsetDateTime};
@@ -112,20 +112,22 @@ async fn owners(used: &Invocation, french: bool) -> Result<String, ApiError> {
     let db = &used.state.db;
     let typed = typed(&used.data, "book").unwrap_or_default();
     // A book none of whose owners can be named is left out, and not counted.
-    let mut found: Vec<(Uuid, String)> = (holders::owned(db, typed).await?.into_iter())
-        .filter_map(|owned| {
-            let said: Vec<String> = (owned.holdings.iter())
+    let mut said: HashMap<Uuid, String> = (holders::owned(db, typed).await?.into_iter())
+        .filter_map(|(edition, holdings)| {
+            let owners: Vec<String> = (holdings.iter())
                 .filter_map(|holding| owner(used, holding, french))
                 .collect();
-            (!said.is_empty()).then(|| (owned.edition_id, said.join(", ")))
+            (!owners.is_empty()).then(|| (edition, owners.join(", ")))
         })
         .collect();
-    let total = found.len();
-    found.truncate(reply::MOST_LINES);
-    let ids: Vec<Uuid> = found.iter().map(|(id, _)| *id).collect();
+    let total = said.len();
+    let ids: Vec<Uuid> = said.keys().copied().collect();
+    let mut ids = editions::in_order(db, &ids).await?;
+    ids.truncate(reply::MOST_LINES);
     let mut books = editions::by_ids(&mut *db.acquire().await?, &ids).await?;
-    let entries: Vec<(String, String)> = (found.into_iter())
-        .filter_map(|(id, said)| Some((book(&books.remove(&id)?), said)))
+    let entries: Vec<(String, String)> = ids
+        .iter()
+        .filter_map(|id| Some((book(&books.remove(id)?), said.remove(id)?)))
         .collect();
     Ok(match entries.as_slice() {
         [] if french => "Personne ne l’a.".to_owned(),
