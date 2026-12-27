@@ -12,7 +12,7 @@ import type { Ownership } from './ownership';
  */
 export interface UpdateItem {
   /**
-     * Private text up to 20000 characters, or null to clear.
+     * Up to 20000 characters, or null to clear.
      * @nullable
      */
   notes?: string | null;

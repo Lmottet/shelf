@@ -6,9 +6,9 @@
  */
 
 /**
- * The User who lent a book, as its borrower sees them.
+ * The User at the other end of a Loan.
  */
-export interface Lender {
+export interface LoanUser {
   /**
      * Read live; null when they have not picked one.
      * @nullable

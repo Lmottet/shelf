@@ -7,7 +7,7 @@
 import type { Ownership } from './ownership';
 
 export interface AddItem {
-  /** A shared Edition, or one of your own manual Editions. */
+  /** Any Edition, a manual one included. */
   edition_id: string;
   ownership: Ownership;
 }
