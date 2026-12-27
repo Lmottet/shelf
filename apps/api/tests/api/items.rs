@@ -298,8 +298,8 @@ async fn seed_owner(pool: &PgPool, n: u8) -> (uuid::Uuid, uuid::Uuid, uuid::Uuid
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO libraries (id, user_id, visibility, created_at)
-         VALUES ($1, $2, 'private', now())",
+        "INSERT INTO libraries (id, user_id, created_at)
+         VALUES ($1, $2, now())",
     )
     .bind(library)
     .bind(user)

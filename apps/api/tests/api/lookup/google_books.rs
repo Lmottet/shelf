@@ -184,13 +184,6 @@ async fn confirming_saves_the_cached_candidate_as_a_shared_google_edition(pool: 
     );
     // Served from the held copy: Google was not asked again.
     assert_eq!(requests_to(&w.app, "/books/").await, calls);
-    let created_by: Option<uuid::Uuid> =
-        sqlx::query_scalar("SELECT created_by FROM editions WHERE isbn13 = $1")
-            .bind(FOX)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!(created_by, None);
 
     // From now on everyone's lookup is answered by the saved Edition.
     let (_, body) = lookup(&w.app, Some(&w.bob), FOX).await;

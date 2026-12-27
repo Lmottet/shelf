@@ -75,7 +75,7 @@ async fn count(app: &TestApp, sql: &'static str) -> i64 {
 }
 
 /// Rows in every table a User owns something in.
-async fn owned(app: &TestApp) -> [i64; 8] {
+async fn owned(app: &TestApp) -> [i64; 7] {
     [
         count(app, "SELECT count(*) FROM users").await,
         count(app, "SELECT count(*) FROM sessions").await,
@@ -84,11 +84,6 @@ async fn owned(app: &TestApp) -> [i64; 8] {
         count(app, "SELECT count(*) FROM readings").await,
         count(app, "SELECT count(*) FROM item_tags").await,
         count(app, "SELECT count(*) FROM tag_suggestions").await,
-        count(
-            app,
-            "SELECT count(*) FROM editions WHERE created_by IS NOT NULL",
-        )
-        .await,
     ]
 }
 
@@ -140,7 +135,7 @@ async fn removing_a_user_leaves_nothing_of_theirs(pool: PgPool) {
 
     assert_eq!(status, 204);
     // Only the Admin, their Session and their Library are left.
-    assert_eq!(owned(&app).await, [1, 1, 1, 0, 0, 0, 0, 0]);
+    assert_eq!(owned(&app).await, [1, 1, 1, 0, 0, 0, 0]);
     // Editions are everyone's, the one they typed in included.
     assert_eq!(count(&app, "SELECT count(*) FROM editions").await, 2);
     let (status, _) = api(&app, "GET", "/me", Some(&member), None).await;
