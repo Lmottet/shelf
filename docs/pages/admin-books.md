@@ -35,12 +35,9 @@ The search text.
 
 - [Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316), which does
   not exist yet.
-- Until then, `POST /editions/lookup`.
 
 ## API gaps
 
-Without the search, the field takes an exact ISBN only. The lookup is the one members use: it can
-save a book from a provider that Shelf did not have, and it is rate limited, so its states are those
-of [adding a book](add-book.md). A book only Google Books knows is not in Shelf yet: the page says
-so and saves nothing. Any other book is reached from its [Author](admin-author.md) or
-[Series](admin-series.md).
+The page waits for that search, with no version that takes only an ISBN
+([#403](https://github.com/Lmottet/shelf/issues/403)). Until then a book is corrected from its
+[Author](admin-author.md) or [Series](admin-series.md).
