@@ -14,6 +14,10 @@ Default five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, 
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Production logs
+
+Searching the API's Render logs: see `docs/agents/production-logs.md`.
+
 ### Stacked pull requests
 
 Opening, updating or merging a stack: see `docs/agents/stacked-prs.md`.
