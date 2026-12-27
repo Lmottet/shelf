@@ -57,6 +57,8 @@ pnpm test
 
 **CI finishes the job.** It runs only on pull requests and `main`, so a pushed branch with no pull request is unchecked: until `ci-ok` is green, report "targeted tests pass, full suite pending in CI". Push the branch and open the pull request without asking, and push the fixes below to it the same way. Merging stays the user's call.
 
+To wait for CI, run `gh pr checks <n> --watch --required`: only `ci-ok` blocks a merge, and CodeQL may still be running. Its findings are not lost: before opening a pull request, and before reporting one ready to merge, run `gh api 'repos/{owner}/{repo}/code-scanning/alerts?state=open'` and `gh pr checks <n>`, and tell the user about any open alert or failed CodeQL check.
+
 **A red CI** puts the branch on the full run for the rest of its life:
 
 1. Let the run finish and collect every failure (`gh run view <id> --log-failed`).
