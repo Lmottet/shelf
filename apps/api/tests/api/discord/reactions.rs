@@ -11,7 +11,7 @@ const MESSAGES: &str = "/discord/api/v10/channels/400000000000000001/messages";
 const MESSAGE: &str = "600000000000000001";
 
 /// The bot in one Guild with Reactions on, Discord taking what it posts.
-async fn reacting(pool: PgPool) -> Users {
+pub(super) async fn reacting(pool: PgPool) -> Users {
     let u = users_with_env(pool, &[TOKEN]).await;
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
@@ -22,21 +22,21 @@ async fn reacting(pool: PgPool) -> Users {
     u
 }
 
-async fn switch_reactions(u: &Users, on: bool) {
+pub(super) async fn switch_reactions(u: &Users, on: bool) {
     let guild = guilds(u).await[0].clone();
     let (status, body) = change_guild(u, &guild, json!({ "reactions_enabled": on })).await;
     assert_eq!(status, 200, "{body}");
 }
 
 /// The captured message event, holding this text.
-fn message(content: &str) -> Value {
+pub(super) fn message(content: &str) -> Value {
     let mut event = captured(include_str!("events/message_create.json"));
     event["d"]["content"] = content.into();
     event
 }
 
 /// The bodies the bot posted in the channel, oldest first.
-async fn posted(u: &Users) -> Vec<Value> {
+pub(super) async fn posted(u: &Users) -> Vec<Value> {
     let requests = u.app.mock.received_requests().await.unwrap();
     requests
         .iter()
@@ -79,7 +79,7 @@ async fn list(u: &Users) -> Vec<Value> {
 }
 
 /// The texts the bot posted, oldest first.
-async fn replies(u: &Users) -> Vec<String> {
+pub(super) async fn replies(u: &Users) -> Vec<String> {
     let posted = posted(u).await;
     let texts = posted.iter().map(|body| body["content"].as_str().unwrap());
     texts.map(str::to_owned).collect()

@@ -203,6 +203,13 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     call("PUT", triggers.clone(), &u.admin, trigger, 200).await;
     call("DELETE", triggers, &u.admin, Value::Null, 204).await;
 
+    let random = json!({ "reply": "La", "all_guilds": true, "guild_ids": [] });
+    let randoms = "/discord/random-replies".to_string();
+    let random_id = id(&call("POST", randoms.clone(), &u.admin, random.clone(), 201).await);
+    let randoms = format!("{randoms}/{random_id}");
+    call("PUT", randoms.clone(), &u.admin, random, 200).await;
+    call("DELETE", randoms, &u.admin, Value::Null, 204).await;
+
     let reply = json!({ "command": "cry", "reply": "La", "all_guilds": true, "guild_ids": [] });
     let replies = "/discord/command-replies".to_string();
     let reply_id = id(&call("POST", replies.clone(), &u.admin, reply.clone(), 201).await);

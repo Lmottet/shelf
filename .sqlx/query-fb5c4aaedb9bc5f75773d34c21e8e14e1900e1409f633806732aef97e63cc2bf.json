@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.reply, r.all_guilds,\n                      ARRAY(SELECT l.guild_id FROM random_reply_guilds l\n                            WHERE l.random_reply_id = r.id\n                            ORDER BY l.guild_id) AS \"guild_ids!\"\n               FROM random_replies r WHERE r.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "random_replies",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "reply",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "random_replies",
+            "name": "reply"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "all_guilds",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "random_replies",
+            "name": "all_guilds"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "guild_ids!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "fb5c4aaedb9bc5f75773d34c21e8e14e1900e1409f633806732aef97e63cc2bf"
+}

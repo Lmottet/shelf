@@ -91,6 +91,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "written by Admins for the bot to post; only Birthdays hold real dates",
     ),
     (
+        "random_replies",
+        "reply",
+        "written by Admins for the bot to post; only Birthdays hold real dates",
+    ),
+    (
         "triggers",
         "keywords",
         "written by Admins for the bot to post; only Birthdays hold real dates",

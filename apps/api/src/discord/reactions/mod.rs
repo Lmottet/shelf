@@ -6,6 +6,7 @@
 mod greeting;
 mod links;
 mod pick;
+mod random_reply;
 mod repeater;
 mod trigger;
 
@@ -47,7 +48,12 @@ enum Action {
 type Reaction = fn(&Heard) -> Option<Action>;
 
 /// The first that applies wins.
-const IN_ORDER: [Reaction; 3] = [greeting::greeting, trigger::trigger, repeater::repeater];
+const IN_ORDER: [Reaction; 4] = [
+    greeting::greeting,
+    trigger::trigger,
+    repeater::repeater,
+    random_reply::random_reply,
+];
 
 /// React to a new message: in a Guild with Reactions on, to a person's own
 /// words only.

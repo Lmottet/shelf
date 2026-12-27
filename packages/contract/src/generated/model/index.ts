@@ -108,6 +108,8 @@ export * from './quote';
 export * from './quoteLocation';
 export * from './quoteLocationKind';
 export * from './quoteWithEdition';
+export * from './randomReply';
+export * from './randomReplyInput';
 export * from './reading';
 export * from './readingGoal';
 export * from './readingStatus';

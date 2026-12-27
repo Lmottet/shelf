@@ -18,6 +18,9 @@ export function DiscordLayout() {
         <Link to='/admin/discord/triggers' className='text-muted-foreground [&.active]:text-foreground font-medium'>
           {t('triggers.title')}
         </Link>
+        <Link to='/admin/discord/random-replies' className='text-muted-foreground [&.active]:text-foreground font-medium'>
+          {t('randomReplies.title')}
+        </Link>
         <Link to='/admin/discord/command-replies' className='text-muted-foreground [&.active]:text-foreground font-medium'>
           {t('commandReplies.title')}
         </Link>

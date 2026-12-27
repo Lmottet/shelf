@@ -8,6 +8,7 @@
 mod birthdays;
 mod command_replies;
 mod commands;
+mod random_replies;
 mod reactions;
 mod silence;
 mod songs;
