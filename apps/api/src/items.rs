@@ -427,7 +427,7 @@ pub(crate) async fn own_item(
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AddItem {
-    /// A shared Edition, or one of your own manual Editions.
+    /// Any Edition, a manual one included.
     #[schema(value_type = Uuid)]
     edition_id: EditionId,
     ownership: Ownership,
@@ -437,8 +437,6 @@ pub(crate) struct AddItem {
 ///
 /// One Library Item per Edition: adding it again is a conflict. A collector's
 /// and a standard Edition are different Editions, so both can be added.
-/// Another User's manual Edition is a 404.
-///
 /// Retrying an add whose answer was lost is safe: if the first one went
 /// through, the retry answers 409 (code `conflict`), adds nothing and leaves
 /// the item as it is. The Edition already being in your Library is the only
@@ -452,7 +450,7 @@ pub(crate) struct AddItem {
     request_body = AddItem,
     responses(
         (status = 201, description = "The new Library Item", body = OwnLibraryItem),
-        (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Edition", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Edition is already in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Unknown ownership", body = Problem, content_type = "application/problem+json"),
     )
@@ -529,7 +527,7 @@ pub(crate) struct UpdateItem {
     #[serde(default)]
     #[schema(value_type = Option<i16>)]
     rating: Patch<i16>,
-    /// Private text up to 20000 characters, or null to clear.
+    /// Up to 20000 characters, or null to clear.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     notes: Patch<String>,

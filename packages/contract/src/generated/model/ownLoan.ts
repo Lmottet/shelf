@@ -21,7 +21,7 @@ export interface OwnLoan {
   /**
      * The name of someone outside the app, as you typed it, or the last
      * display name of a borrower who took their name off or has since been
-     * removed. Only ever returned to you.
+     * removed.
      * @nullable
      */
   name?: string | null;

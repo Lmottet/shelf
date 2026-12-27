@@ -62,14 +62,14 @@ _Avoid_: Wanted list, to-buy
 Said of a Library Item the User has or had in hand without owning it, from another person or a public library. It stays in the Library after it goes back.
 
 **Loan**:
-A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User or just a name. It ends when the book is returned; a Library Item keeps its past Loans and is in at most one open one, whether its owner recorded it or another User lent it and the item is linked as borrowed.
+A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User or just a name. It ends when the book is returned; a Library Item keeps its past Loans and is in at most one open one, whether its owner recorded it or another User lent it and the item is linked as borrowed. Visible with the Library, the other person's name included.
 _Avoid_: Lending, borrowing (as nouns)
 
 **Format**:
 How an Edition is consumed: physical, ebook or audio.
 
 **Reading**:
-One pass through a Library Item, with a start date and a finish date. For an abandoned Reading (DNF) the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once.
+One pass through a Library Item, with a start date and a finish date. For an abandoned Reading (DNF) the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once. Visible with the Library.
 _Avoid_: Read, session
 
 **Length**:
@@ -77,7 +77,7 @@ How long an Edition is, in the unit its Format uses: a page count for physical, 
 _Avoid_: Size, page total
 
 **Progress entry**:
-Where a User stood in a Reading on a given day: the page reached (physical), the chapter being read (ebook) or the time remaining (audio). A Reading keeps all its Progress entries; the latest is its current position. Logging progress never starts or finishes a Reading.
+Where a User stood in a Reading on a given day: the page reached (physical), the chapter being read (ebook) or the time remaining (audio). A Reading keeps all its Progress entries; the latest is its current position. Logging progress never starts or finishes a Reading. Visible with the Library.
 _Avoid_: Bookmark, checkpoint, update
 
 **Quote**:
