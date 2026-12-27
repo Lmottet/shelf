@@ -622,8 +622,7 @@ pub(crate) async fn list_library_item_loans(
 
 /// List the Loans other Users made to you.
 ///
-/// Open ones first, then by return date, latest first. A manual Edition comes
-/// without its ISBN.
+/// Open ones first, then by return date, latest first.
 #[utoipa::path(
     get,
     path = "/me/loans/borrowed",

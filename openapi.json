@@ -5731,7 +5731,7 @@
           "items"
         ],
         "summary": "Add an Edition to your Library.",
-        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nAnother User's manual Edition is a 404.\n\nRetrying an add whose answer was lost is safe: if the first one went\nthrough, the retry answers 409 (code `conflict`), adds nothing and leaves\nthe item as it is. The Edition already being in your Library is the only\n409 of this operation, so a client retrying an add may treat any 409 from\nit as done.",
+        "description": "One Library Item per Edition: adding it again is a conflict. A collector's\nand a standard Edition are different Editions, so both can be added.\nRetrying an add whose answer was lost is safe: if the first one went\nthrough, the retry answers 409 (code `conflict`), adds nothing and leaves\nthe item as it is. The Edition already being in your Library is the only\n409 of this operation, so a client retrying an add may treat any 409 from\nit as done.",
         "operationId": "add_library_item",
         "requestBody": {
           "content": {
@@ -5785,7 +5785,7 @@
             }
           },
           "404": {
-            "description": "No such Edition, or it is another User's manual Edition",
+            "description": "No such Edition",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8534,7 +8534,7 @@
           "loans"
         ],
         "summary": "List the Loans other Users made to you.",
-        "description": "Open ones first, then by return date, latest first. A manual Edition comes\nwithout its ISBN.",
+        "description": "Open ones first, then by return date, latest first.",
         "operationId": "list_borrowed_loans",
         "responses": {
           "200": {
@@ -13101,7 +13101,7 @@
           "edition_id": {
             "type": "string",
             "format": "uuid",
-            "description": "A shared Edition, or one of your own manual Editions."
+            "description": "Any Edition, a manual one included."
           },
           "ownership": {
             "$ref": "#/components/schemas/Ownership"
@@ -15437,7 +15437,7 @@
               "string",
               "null"
             ],
-            "description": "Private text up to 20000 characters."
+            "description": "Up to 20000 characters."
           },
           "location": {
             "oneOf": [
@@ -15475,7 +15475,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/LengthChange",
-                "description": "The Edition's missing Length, filled as by `fill_edition_length`: on a\nshared Edition a field already set keeps its value, on your own manual\nEdition it is overwritten."
+                "description": "The Edition's missing Length, filled as by `fill_edition_length`: a\nfield already set keeps its value."
               },
               {
                 "type": "null"
@@ -16623,7 +16623,7 @@
               "string",
               "null"
             ],
-            "description": "Private text up to 20000 characters, or null to clear."
+            "description": "Up to 20000 characters, or null to clear."
           },
           "ownership": {
             "oneOf": [
@@ -16731,7 +16731,7 @@
               "string",
               "null"
             ],
-            "description": "Private text up to 20000 characters, or null to clear."
+            "description": "Up to 20000 characters, or null to clear."
           },
           "location": {
             "oneOf": [

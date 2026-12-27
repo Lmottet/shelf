@@ -161,9 +161,8 @@ pub(crate) struct NewReading {
     /// bounds as `add_progress_entry`. Not allowed with `finished_on`.
     #[schema(value_type = Option<i32>)]
     position: Option<i64>,
-    /// The Edition's missing Length, filled as by `fill_edition_length`: on a
-    /// shared Edition a field already set keeps its value, on your own manual
-    /// Edition it is overwritten.
+    /// The Edition's missing Length, filled as by `fill_edition_length`: a
+    /// field already set keeps its value.
     length: Option<LengthChange>,
 }
 

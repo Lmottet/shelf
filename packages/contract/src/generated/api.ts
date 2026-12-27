@@ -4064,8 +4064,6 @@ export const getAddLibraryItemUrl = () => {
 /**
  * One Library Item per Edition: adding it again is a conflict. A collector's
  * and a standard Edition are different Editions, so both can be added.
- * Another User's manual Edition is a 404.
- *
  * Retrying an add whose answer was lost is safe: if the first one went
  * through, the retry answers 409 (code `conflict`), adds nothing and leaves
  * the item as it is. The Edition already being in your Library is the only
@@ -5808,8 +5806,7 @@ export const getListBorrowedLoansUrl = () => {
 }
 
 /**
- * Open ones first, then by return date, latest first. A manual Edition comes
- * without its ISBN.
+ * Open ones first, then by return date, latest first.
  * @summary List the Loans other Users made to you.
  */
 export const listBorrowedLoans = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listBorrowedLoansResponse> => {
