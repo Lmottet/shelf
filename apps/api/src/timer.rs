@@ -51,7 +51,8 @@ async fn guarded<T: Default>(job: &'static str, run: impl Future<Output = T>) ->
 }
 
 /// Run the jobs for as long as the process lives. Never awaited: what is being
-/// sent when the process exits is lost, its claim already taken.
+/// sent when the process exits is lost, its claim already taken. A job
+/// that sends again waits in between, and so holds the others back that long.
 pub async fn run(state: AppState) {
     loop {
         let next = run_due(&state).await;

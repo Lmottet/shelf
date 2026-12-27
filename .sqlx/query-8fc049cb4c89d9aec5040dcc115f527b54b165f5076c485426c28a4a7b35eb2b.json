@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE guilds SET next_song_at = $2 WHERE id = $1 AND next_song_at = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8fc049cb4c89d9aec5040dcc115f527b54b165f5076c485426c28a4a7b35eb2b"
+}

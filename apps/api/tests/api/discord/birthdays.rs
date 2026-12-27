@@ -541,3 +541,72 @@ async fn what_another_process_changed_is_what_is_posted(pool: PgPool) {
 
     assert_eq!(texts(&u.app).await, ["New words"]);
 }
+
+/// Discord answers these statuses in turn, then takes what it is sent.
+async fn discord_answers(app: &TestApp, channel: &str, statuses: &[u16]) {
+    app.mock.reset().await;
+    for (priority, &status) in (1..).zip(statuses) {
+        Mock::given(method("POST"))
+            .and(path(messages_route(channel)))
+            .respond_with(ResponseTemplate::new(status).set_body_json(json!({ "message": "" })))
+            .up_to_n_times(1)
+            .with_priority(priority)
+            .mount(&app.mock)
+            .await;
+    }
+    discord_takes(app, channel, 200).await;
+}
+
+/// A Birthday due at `EIGHT`, and Discord answering `statuses` first.
+async fn a_due_birthday(pool: PgPool, statuses: &[u16]) -> Users {
+    let (u, book) = a_club(pool).await;
+    u.app.clock.set(EIGHT - time::Duration::MINUTE);
+    create(&u, BIRTHDAYS, birthday("Ann", 3, 10, &[&book])).await;
+    discord_answers(&u.app, BOOK_CHANNEL, statuses).await;
+    u
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_send_in_doubt_is_tried_again_with_the_same_nonce(pool: PgPool) {
+    let u = a_due_birthday(pool, &[503]).await;
+
+    run_at(&u, EIGHT).await;
+
+    let sent = posts(&u.app).await;
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert_eq!(sent[0], sent[1]);
+    assert_eq!(sent[0].1["enforce_nonce"], true);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_birthday_that_may_have_arrived_is_never_sent_later(pool: PgPool) {
+    // A refusal after a doubt leaves the doubt.
+    for statuses in [&[503, 503, 503][..], &[503, 401]] {
+        let u = a_due_birthday(pool.clone(), statuses).await;
+        run_at(&u, EIGHT).await;
+        assert_eq!(posts(&u.app).await.len(), statuses.len());
+
+        run_at(&u, EIGHT + time::Duration::HOUR).await;
+
+        assert_eq!(posts(&u.app).await.len(), statuses.len(), "{statuses:?}");
+        sqlx::query("DELETE FROM birthdays")
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_birthday_surely_not_posted_gives_its_claim_back(pool: PgPool) {
+    // A refused token: the next process, with a good one, posts it.
+    let u = a_due_birthday(pool.clone(), &[401]).await;
+
+    run_at(&u, EIGHT).await;
+
+    assert_eq!(posts(&u.app).await.len(), 1);
+    let claims: i64 = sqlx::query_scalar("SELECT count(*) FROM timed_posts")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(claims, 0);
+}

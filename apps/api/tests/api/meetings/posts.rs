@@ -833,5 +833,6 @@ async fn a_released_post_is_not_retried_past_the_start(pool: PgPool) {
     answering(&u.app.mock, BOOK_CHANNEL, ResponseTemplate::new(503)).await;
 
     assert_eq!(timer::run_due(&u.app.state).await, None);
-    assert_eq!(contents(&u, BOOK_CHANNEL).await.len(), 1);
+    // The tries of one run, with one nonce, and no run to come.
+    assert_eq!(contents(&u, BOOK_CHANNEL).await.len(), 3);
 }
