@@ -17,6 +17,7 @@ import { Route as AuthenticatedFrameRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedDisplayNameRouteImport } from './routes/_authenticated/display-name'
 import { Route as AuthenticatedFrameIndexRouteImport } from './routes/_authenticated/_frame/index'
 import { Route as AuthenticatedFrameAdminRouteImport } from './routes/_authenticated/_frame/admin'
+import { Route as AuthenticatedFrameProfileRouteImport } from './routes/_authenticated/_frame/profile'
 import { Route as AuthenticatedFrameAdminIndexRouteImport } from './routes/_authenticated/_frame/admin/index'
 import { Route as AuthenticatedFrameAdminDiscordRouteImport } from './routes/_authenticated/_frame/admin/discord'
 import { Route as AuthenticatedFrameAdminDiscordIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/index'
@@ -60,6 +61,12 @@ const AuthenticatedFrameAdminRoute = AuthenticatedFrameAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedFrameRoute,
 } as any)
+const AuthenticatedFrameProfileRoute =
+  AuthenticatedFrameProfileRouteImport.update({
+    id: '/profile',
+    path: '/profile',
+    getParentRoute: () => AuthenticatedFrameRoute,
+  } as any)
 const AuthenticatedFrameAdminIndexRoute =
   AuthenticatedFrameAdminIndexRouteImport.update({
     id: '/',
@@ -86,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
   '/admin': typeof AuthenticatedFrameAdminRouteWithChildren
+  '/profile': typeof AuthenticatedFrameProfileRoute
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/admin/': typeof AuthenticatedFrameAdminIndexRoute
   '/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
@@ -96,6 +104,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
+  '/profile': typeof AuthenticatedFrameProfileRoute
   '/admin': typeof AuthenticatedFrameAdminIndexRoute
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordIndexRoute
 }
@@ -108,6 +117,7 @@ export interface FileRoutesById {
   '/_authenticated/_frame': typeof AuthenticatedFrameRouteWithChildren
   '/_authenticated/display-name': typeof AuthenticatedDisplayNameRoute
   '/_authenticated/_frame/admin': typeof AuthenticatedFrameAdminRouteWithChildren
+  '/_authenticated/_frame/profile': typeof AuthenticatedFrameProfileRoute
   '/_authenticated/_frame/': typeof AuthenticatedFrameIndexRoute
   '/_authenticated/_frame/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/_authenticated/_frame/admin/': typeof AuthenticatedFrameAdminIndexRoute
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/specimen'
     | '/display-name'
     | '/admin'
+    | '/profile'
     | '/admin/discord'
     | '/admin/'
     | '/admin/discord/'
@@ -132,6 +143,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/specimen'
     | '/display-name'
+    | '/profile'
     | '/admin'
     | '/admin/discord'
   id:
@@ -143,6 +155,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_frame'
     | '/_authenticated/display-name'
     | '/_authenticated/_frame/admin'
+    | '/_authenticated/_frame/profile'
     | '/_authenticated/_frame/'
     | '/_authenticated/_frame/admin/discord'
     | '/_authenticated/_frame/admin/'
@@ -214,6 +227,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameAdminRouteImport
       parentRoute: typeof AuthenticatedFrameRoute
     }
+    '/_authenticated/_frame/profile': {
+      id: '/_authenticated/_frame/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AuthenticatedFrameProfileRouteImport
+      parentRoute: typeof AuthenticatedFrameRoute
+    }
     '/_authenticated/_frame/admin/': {
       id: '/_authenticated/_frame/admin/'
       path: '/'
@@ -272,11 +292,13 @@ const AuthenticatedFrameAdminRouteWithChildren =
 
 interface AuthenticatedFrameRouteChildren {
   AuthenticatedFrameAdminRoute: typeof AuthenticatedFrameAdminRouteWithChildren
+  AuthenticatedFrameProfileRoute: typeof AuthenticatedFrameProfileRoute
   AuthenticatedFrameIndexRoute: typeof AuthenticatedFrameIndexRoute
 }
 
 const AuthenticatedFrameRouteChildren: AuthenticatedFrameRouteChildren = {
   AuthenticatedFrameAdminRoute: AuthenticatedFrameAdminRouteWithChildren,
+  AuthenticatedFrameProfileRoute: AuthenticatedFrameProfileRoute,
   AuthenticatedFrameIndexRoute: AuthenticatedFrameIndexRoute,
 }
 

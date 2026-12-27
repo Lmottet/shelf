@@ -83,6 +83,7 @@ describe('/link-discord', () => {
     expect(screen.queryByText(/^Confirm only if/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to my profile' })).toHaveAttribute('href', '/profile');
   });
 
   it('asks for a new address when the request is gone', async () => {

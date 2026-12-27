@@ -7,6 +7,7 @@ export const fr = {
   frame: {
     navigation: 'Navigation',
     userMenu: `Menu${NNBSP}: {{name}}`,
+    profile: 'Profil',
     signOut: 'Se déconnecter',
     signOutFailed: 'La déconnexion n’a pas marché. Réessaie.',
   },
@@ -30,6 +31,7 @@ export const en = {
   frame: {
     navigation: 'Navigation',
     userMenu: 'Menu: {{name}}',
+    profile: 'Profile',
     signOut: 'Sign out',
     signOutFailed: 'Signing out failed. Try again.',
   },

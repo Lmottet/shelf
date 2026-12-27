@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
 import { cancelDiscordLink, confirmDiscordLink, previewDiscordLink } from '@shelf/contract';
-import { ApiError, errorMessageKey } from '@shelf/shared';
+import { ApiError, discordLinkKeys, errorMessageKey } from '@shelf/shared';
 
 import { CenteredPage } from '@/components/CenteredPage';
 import { ErrorAlert } from '@/components/ErrorAlert';
@@ -63,6 +63,8 @@ function Ending({ children }: Readonly<{ children: ReactNode }>) {
 function LinkRequest({ token }: Readonly<{ token: string }>) {
   const { t } = useTranslation(['discordLink', 'errors']);
 
+  const queryClient = useQueryClient();
+
   const preview = useQuery({
     queryKey: ['discord-link-request', token],
     queryFn: async ({ signal }) => {
@@ -74,9 +76,15 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
       }
     },
     staleTime: Infinity,
+    // Back from the profile, where the User may have unlinked.
+    refetchOnMount: 'always',
   });
   const confirm = useMutation({
     mutationFn: () => spending(unwrap(confirmDiscordLink({ token }))),
+    // The profile must not show what it read before.
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: discordLinkKeys.own() });
+    },
     // Linked meanwhile: show which side.
     onError: (error) => (isGone(error) ? undefined : preview.refetch()),
   });
@@ -111,6 +119,11 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
       {discordLinked ? <ErrorAlert>{t('discordLinked')}</ErrorAlert> : null}
       {failure === null || isAlreadyLinked ? null : <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert>}
       <div className='flex flex-col gap-2'>
+        {isAlreadyLinked ? (
+          <Button asChild size='lg'>
+            <Link to='/profile'>{t('profile')}</Link>
+          </Button>
+        ) : null}
         {isAlreadyLinked ? null : (
           <Button
             size='lg'

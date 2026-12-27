@@ -1,6 +1,6 @@
-import { useRouteContext } from '@tanstack/react-router';
+import { Link, useRouteContext } from '@tanstack/react-router';
 
-import { ChevronDown, LogOut } from 'lucide-react';
+import { ChevronDown, CircleUser, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { nameToShow } from '@shelf/shared';
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { useSignOut } from '@/features/auth/use-sign-out';
 
-/** The signed-in User's name, opening a menu with sign-out. The header shows a sign-out failure. */
+/** The signed-in User's name, opening a menu with the profile and sign-out. The header shows a sign-out failure. */
 export function UserMenu({ signOut }: Readonly<{ signOut: ReturnType<typeof useSignOut> }>) {
   const { t } = useTranslation();
   const { me } = useRouteContext({ from: '/_authenticated' });
@@ -37,6 +37,12 @@ export function UserMenu({ signOut }: Readonly<{ signOut: ReturnType<typeof useS
           <span className='text-muted-foreground block truncate text-xs'>{me.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to='/profile'>
+            <CircleUser aria-hidden />
+            {t('frame.profile')}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={signOut.isPending}
           onSelect={() => {

@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Guild, GuildChannel, Me } from '@shelf/contract/model';
+import type { DiscordLink, Guild, GuildChannel, Me } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -56,4 +56,20 @@ export function guildsQueryOptions(fetchGuilds: (signal: AbortSignal) => Promise
     queryKey: guildKeys.list(),
     queryFn: ({ signal }: QueryFunctionContext<GuildListKey>) => fetchGuilds(signal),
   } satisfies QueryObserverOptions<Guild[], ApiError, Guild[], Guild[], GuildListKey>;
+}
+
+type OwnDiscordLinkKey = DataTag<readonly ['discord-link', 'own'], DiscordLink | null, ApiError>;
+
+/** Cache keys for Discord links. */
+export const discordLinkKeys = {
+  /** The signed-in User's own link (`GET /me/discord-link`), `null` when there is none. */
+  own: () => ['discord-link', 'own'] as const as OwnDiscordLinkKey,
+};
+
+/** Query options for the User's own Discord link. `fetchLink` answers `null` for none, otherwise as for {@link meQueryOptions}. */
+export function ownDiscordLinkQueryOptions(fetchLink: (signal: AbortSignal) => Promise<DiscordLink | null>) {
+  return {
+    queryKey: discordLinkKeys.own(),
+    queryFn: ({ signal }: QueryFunctionContext<OwnDiscordLinkKey>) => fetchLink(signal),
+  } satisfies QueryObserverOptions<DiscordLink | null, ApiError, DiscordLink | null, DiscordLink | null, OwnDiscordLinkKey>;
 }

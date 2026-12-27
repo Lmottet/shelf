@@ -15,6 +15,7 @@ export const fr = {
   gone: `Cette adresse ne marche plus. Pour en avoir une nouvelle, tape /link sur Discord.`,
   retry: 'Réessayer',
   home: 'Aller à l’accueil',
+  profile: 'Aller à mon profil',
   question: `Pas toi${NNBSP}? Annule.`,
 } as const;
 
@@ -32,5 +33,6 @@ export const en = {
   gone: 'This address no longer works. To get a new one, type /link on Discord.',
   retry: 'Try again',
   home: 'Go to Home',
+  profile: 'Go to my profile',
   question: 'Not you? Cancel.',
 } as const satisfies TranslationsOf<typeof fr>;

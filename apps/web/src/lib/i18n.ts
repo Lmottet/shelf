@@ -11,6 +11,7 @@ import * as discordLink from '@/features/discord-link/strings';
 import * as discord from '@/features/discord/strings';
 import * as displayName from '@/features/display-name/strings';
 import * as home from '@/features/home/strings';
+import * as profile from '@/features/profile/strings';
 
 /** Where the User's choice of language is kept on this browser (read by the detector). */
 const choiceKey = 'i18nextLng';
@@ -48,6 +49,7 @@ export const resources = {
     admin: admin.fr,
     discord: discord.fr,
     discordLink: discordLink.fr,
+    profile: profile.fr,
   },
   en: {
     ...sharedResources.en,
@@ -58,6 +60,7 @@ export const resources = {
     admin: admin.en,
     discord: discord.en,
     discordLink: discordLink.en,
+    profile: profile.en,
   },
 } as const;
 
