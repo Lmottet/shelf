@@ -5,6 +5,7 @@
 
 mod greeting;
 mod links;
+mod markup;
 mod pick;
 mod random_reply;
 mod repeater;
