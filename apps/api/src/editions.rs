@@ -573,7 +573,7 @@ pub(crate) async fn in_order(db: &sqlx::PgPool, ids: &[Uuid]) -> Result<Vec<Uuid
 pub(crate) async fn search(db: &sqlx::PgPool, typed: &str) -> Result<Vec<Uuid>, ApiError> {
     if let Some(isbn) = Isbn13::parse(typed) {
         let found = sqlx::query_scalar!(
-            "SELECT id FROM editions WHERE isbn13 = $1 OR manual_isbn13 = $1",
+            "SELECT id FROM editions WHERE isbn13 = $1",
             &isbn as &Isbn13
         )
         .fetch_all(db)

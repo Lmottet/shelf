@@ -335,6 +335,13 @@ async fn owns_takes_an_isbn_of_either_length_with_or_without_hyphens(pool: PgPoo
         let (reply, _) = answer(&u, owns(isbn, "en-US")).await;
         assert_eq!(reply, "Dune: Bob (not started)", "{isbn}");
     }
+
+    // One typed in by hand is found by its ISBN too.
+    let body = json!({ "title": "Typed", "format": "physical", "isbn13": "9780140449136" });
+    let edition = create_manual_edition(&u, &u.ann, body).await;
+    add_to_library(&u, &u.ann, edition["id"].as_str().unwrap(), "owned").await;
+    let (reply, _) = answer(&u, owns("9780140449136", "en-US")).await;
+    assert_eq!(reply, "Typed: Ann (not started)");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

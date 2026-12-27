@@ -25,8 +25,7 @@ pub(crate) async fn key(db: &PgPool, typed: &Typed) -> Result<String, ApiError> 
     Ok(key)
 }
 
-/// The match keys of names already at hand, in their order, for suggesting
-/// among them.
+/// The match keys of names already at hand, in their order.
 pub(crate) async fn keys(db: &PgPool, names: &[String]) -> Result<Vec<String>, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT match_key(n.name) AS "key!"
