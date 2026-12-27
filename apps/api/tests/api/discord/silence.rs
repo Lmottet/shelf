@@ -12,7 +12,7 @@ use super::{
     BOOK_GUILD, TOKEN, captured, change_guild,
     commands::{
         accepted, connect, discord_hears_back, discord_takes_registrations, guild_menu, registered,
-        runs, said,
+        runs,
     },
     guilds, hear,
 };
@@ -69,9 +69,14 @@ async fn shh(u: &Users, locale: &str) {
 
 /// What the bot last answered a command.
 async fn answer(u: &Users) -> String {
-    let said = said(u).await;
-    let content = &said.last().expect("answered").2["content"];
-    content.as_str().expect("a text").to_owned()
+    let requests = u.app.mock.received_requests().await.unwrap();
+    // A reply replaces the acknowledgement; not every request has a body.
+    let reply = requests
+        .iter()
+        .rfind(|request| request.method.as_str() == "PATCH")
+        .expect("answered");
+    let body: Value = reply.body_json().unwrap();
+    body["content"].as_str().expect("a text").to_owned()
 }
 
 /// Whether a greeting said now is echoed.
