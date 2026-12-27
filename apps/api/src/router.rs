@@ -148,6 +148,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(discord::links::preview))
         .routes(routes!(discord::links::confirm))
         .routes(routes!(discord::links::cancel))
+        .routes(routes!(discord::links::get_own, discord::links::delete_own))
         .routes(routes!(auth::sessions::list_sessions))
         .routes(routes!(auth::sessions::revoke_session))
         .routes(routes!(push::register_push_token))

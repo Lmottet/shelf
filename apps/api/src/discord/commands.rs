@@ -154,7 +154,7 @@ impl SlashCommand {
 
 /// Every slash command of the bot.
 pub(crate) fn all() -> Vec<SlashCommand> {
-    vec![links::command()]
+    vec![links::command(), links::unlink_command()]
 }
 
 fn definitions(state: &AppState, menu: Menu) -> Vec<Command> {

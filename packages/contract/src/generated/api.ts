@@ -21,6 +21,7 @@ import type {
   ConfirmedBlogImage,
   CorrectEdition,
   CreateManualEdition,
+  DiscordLink,
   Edition,
   EditionAuthors,
   EditionHolders,
@@ -3947,6 +3948,139 @@ export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<type
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateMeBody, options?.headers)
+  }
+);}
+
+
+
+export type getOwnDiscordLinkResponse200 = {
+  data: DiscordLink
+  status: 200
+}
+
+export type getOwnDiscordLinkResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getOwnDiscordLinkResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getOwnDiscordLinkResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getOwnDiscordLinkResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getOwnDiscordLinkResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getOwnDiscordLinkResponseSuccess = (getOwnDiscordLinkResponse200) & {
+  headers: Headers;
+};
+export type getOwnDiscordLinkResponseError = (getOwnDiscordLinkResponse401 | getOwnDiscordLinkResponse404 | getOwnDiscordLinkResponse429 | getOwnDiscordLinkResponse500 | getOwnDiscordLinkResponse503) & {
+  headers: Headers;
+};
+
+export type getOwnDiscordLinkResponse = (getOwnDiscordLinkResponseSuccess | getOwnDiscordLinkResponseError)
+
+export const getGetOwnDiscordLinkUrl = () => {
+
+
+
+
+  return `/me/discord-link`
+}
+
+/**
+ * Only its name, as it was when the link was confirmed.
+ * @summary The Discord account linked to the signed-in User.
+ */
+export const getOwnDiscordLink = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnDiscordLinkResponse> => {
+
+  return kyFetch<getOwnDiscordLinkResponse>(getGetOwnDiscordLinkUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteOwnDiscordLinkResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteOwnDiscordLinkResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteOwnDiscordLinkResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteOwnDiscordLinkResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteOwnDiscordLinkResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteOwnDiscordLinkResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteOwnDiscordLinkResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteOwnDiscordLinkResponseSuccess = (deleteOwnDiscordLinkResponse204) & {
+  headers: Headers;
+};
+export type deleteOwnDiscordLinkResponseError = (deleteOwnDiscordLinkResponse401 | deleteOwnDiscordLinkResponse403 | deleteOwnDiscordLinkResponse404 | deleteOwnDiscordLinkResponse429 | deleteOwnDiscordLinkResponse500 | deleteOwnDiscordLinkResponse503) & {
+  headers: Headers;
+};
+
+export type deleteOwnDiscordLinkResponse = (deleteOwnDiscordLinkResponseSuccess | deleteOwnDiscordLinkResponseError)
+
+export const getDeleteOwnDiscordLinkUrl = () => {
+
+
+
+
+  return `/me/discord-link`
+}
+
+/**
+ * Both sides may then be linked again.
+ * @summary Unlink the signed-in User's Discord account.
+ */
+export const deleteOwnDiscordLink = async ( options?: Parameters<typeof kyFetch>[1]): Promise<deleteOwnDiscordLinkResponse> => {
+
+  return kyFetch<deleteOwnDiscordLinkResponse>(getDeleteOwnDiscordLinkUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

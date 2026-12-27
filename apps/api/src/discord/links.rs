@@ -1,6 +1,7 @@
-//! Discord links: whose User a Discord identity is, `/link`, and the endpoints
-//! that confirm or cancel what it asked for. The signed interaction proves the
-//! Discord identity, the web Session proves the User.
+//! Discord links: whose User a Discord identity is, `/link` and `/unlink`, and
+//! the endpoints that confirm or cancel what `/link` asked for and that read or
+//! remove one's own link. The signed interaction proves the Discord identity,
+//! the web Session proves the User.
 
 use axum::{extract::State, http::StatusCode};
 use futures_util::future::BoxFuture;
@@ -100,6 +101,104 @@ async fn new_request(used: &Invocation) -> Result<String, sqlx::Error> {
     .await?;
     let web = state.config.web_origin.origin().ascii_serialization();
     Ok(format!("{web}/link-discord#{token}"))
+}
+
+#[derive(CreateCommand)]
+#[command(name = "unlink", desc = "replaced by the list")]
+struct Unlink;
+
+pub(super) fn unlink_command() -> SlashCommand {
+    let descriptions = Descriptions {
+        fr: "Délier Discord de ton compte Shelf",
+        en: "Unlink Discord from your Shelf account",
+    };
+    SlashCommand::new::<Unlink>(Audience::LinkedUser, Menu::Global, descriptions, unlink).private()
+}
+
+fn unlink(invocation: Invocation) -> BoxFuture<'static, String> {
+    Box::pin(async move {
+        let french = invocation.locale.as_deref() == Some("fr");
+        // Always there for a command for a linked User. Removed meanwhile, the
+        // link is gone all the same.
+        let removed = match invocation.user {
+            Some(user) => remove(&invocation.state, user).await,
+            None => Ok(false),
+        };
+        match removed {
+            Ok(_) if french => "Ton compte Discord n’est plus lié à Shelf.".to_owned(),
+            Ok(_) => "Your Discord account is no longer linked to Shelf.".to_owned(),
+            Err(error) => {
+                tracing::warn!(%error, "Discord link not removed");
+                commands::failed(invocation.locale.as_deref())
+            }
+        }
+    })
+}
+
+/// Remove a User's Discord link; whether they had one.
+async fn remove(state: &AppState, user: UserId) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query!("DELETE FROM discord_links WHERE user_id = $1", user.get())
+        .execute(&state.db)
+        .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// One's own Discord link.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct DiscordLink {
+    /// The name Discord showed for the account when it was linked.
+    discord_name: String,
+}
+
+/// The Discord account linked to the signed-in User.
+///
+/// Only its name, as it was when the link was confirmed.
+#[utoipa::path(
+    get,
+    operation_id = "get_own_discord_link",
+    path = "/me/discord-link",
+    tag = "discord",
+    responses(
+        (status = 200, description = "The link", body = DiscordLink),
+        (status = 404, description = "No Discord account is linked", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn get_own(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<DiscordLink>, ApiError> {
+    let link = sqlx::query_as!(
+        DiscordLink,
+        "SELECT discord_name FROM discord_links WHERE user_id = $1",
+        user.id.get(),
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    Ok(Json(link))
+}
+
+/// Unlink the signed-in User's Discord account.
+///
+/// Both sides may then be linked again.
+#[utoipa::path(
+    delete,
+    operation_id = "delete_own_discord_link",
+    path = "/me/discord-link",
+    tag = "discord",
+    responses(
+        (status = 204, description = "Unlinked"),
+        (status = 404, description = "No Discord account is linked", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn delete_own(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<StatusCode, ApiError> {
+    if !remove(&state, user.id).await? {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// The token of a Link request, sent in the body so that it reaches no URL or

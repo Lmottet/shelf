@@ -307,3 +307,70 @@ async fn a_linked_user_is_given_suggestions(pool: PgPool) {
     let choices = &said(&u).await[0].2["data"]["choices"];
     assert_eq!(choices[0]["value"], id_of(&u, &u.ann).await);
 }
+
+/// `GET` or `DELETE /me/discord-link`: the status, and the body without the
+/// request id a Problem carries.
+async fn own_link(u: &Users, method: &str, bearer: Option<&str>) -> (u16, Value) {
+    let (status, mut body) = api(&u.app, method, "/me/discord-link", bearer, None).await;
+    if let Some(body) = body.as_object_mut() {
+        body.remove("request_id");
+    }
+    (status, body)
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_user_reads_and_removes_their_own_link(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    let (status, body) = own_link(&u, "GET", Some(&u.ann)).await;
+    assert_eq!((status, &body["code"]), (404, &json!("not_found")));
+
+    link(&u, SOMEONE, &u.ann).await;
+    let read = own_link(&u, "GET", Some(&u.ann)).await;
+    assert_eq!(read, (200, json!({ "discord_name": "Someone" })));
+
+    let (status, body) = own_link(&u, "DELETE", Some(&u.ann)).await;
+    assert_eq!(status, 204, "{body}");
+    assert_eq!(linked(&pool).await, []);
+    for method in ["GET", "DELETE"] {
+        let (status, body) = own_link(&u, method, Some(&u.ann)).await;
+        assert_eq!((status, &body["code"]), (404, &json!("not_found")));
+    }
+    // Both sides are free again.
+    link(&u, SOMEONE, &u.bob).await;
+    link(&u, ANOTHER, &u.ann).await;
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn ones_own_link_needs_a_signed_in_user_and_is_no_one_elses(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    link(&u, SOMEONE, &u.ann).await;
+    for method in ["GET", "DELETE"] {
+        let (status, _) = own_link(&u, method, None).await;
+        assert_eq!(status, 401, "{method}");
+        let (status, body) = own_link(&u, method, Some(&u.bob)).await;
+        assert_eq!((status, &body["code"]), (404, &json!("not_found")));
+    }
+    assert_eq!(linked(&pool).await.len(), 1);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn unlink_removes_the_callers_link_and_answers_privately(pool: PgPool) {
+    let u = users_with_env(pool.clone(), &[TOKEN]).await;
+    link(&u, SOMEONE, &u.ann).await;
+    link(&u, ANOTHER, &u.bob).await;
+
+    let told = answer(&u, runs("unlink", "fr")).await;
+    let french = "Ton compte Discord n’est plus lié à Shelf.";
+    assert_eq!(told, (french.to_owned(), true));
+    let left: Vec<i64> = linked(&pool).await.into_iter().map(|link| link.0).collect();
+    assert_eq!(left, [ANOTHER.parse::<i64>().unwrap()]);
+
+    // Once unlinked, as anyone never linked.
+    let told = answer(&u, runs("unlink", "en-US")).await;
+    let unlinked = "Your Discord account isn’t linked to Shelf yet. Run /link.";
+    assert_eq!(told, (unlinked.to_owned(), true));
+
+    let told = answer(&u, from(ANOTHER, &runs("unlink", "en-US"))).await;
+    let english = "Your Discord account is no longer linked to Shelf.";
+    assert_eq!(told, (english.to_owned(), true));
+}
