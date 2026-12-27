@@ -1,13 +1,15 @@
 //! Loans: a book passing between two people, lent from an owned Library Item or
 //! received on a borrowed one. The other person is another User (an in-app
-//! Loan, on a lent item only) or a name, shown to no one but the item's owner.
-//! An item keeps its past Loans and has at most one open.
+//! Loan, on a lent item only) or a name. An item keeps its past Loans and has at
+//! most one open. Every User reads the Loans of every item (ADR 0014), typed
+//! names included, through [`list_library_item_loans`].
 //!
 //! An in-app Loan is one record, owned by the lender. Its borrower reads it,
 //! marks it returned, takes their name off it or adds its Edition to their own
 //! Library. Those queries name the borrower in their own WHERE clause and select
-//! nothing of the lender's item but its Edition. Every other query names the
-//! owner. Anyone else gets the same 404 as for a missing item or Loan.
+//! nothing of the lender's item but its Edition. Every other query outside that
+//! viewer's read names the owner, and anyone else gets the same 404 as for a
+//! missing item or Loan.
 //!
 //! Lock order: the User a Loan names, then item rows in id order, then Loans.
 //! Removing a User keeps it: them, then (a trigger) their items and the Loans
@@ -30,8 +32,8 @@ use crate::{
     editions::{self, Edition},
     error::{ApiError, Problem, on_constraint},
     extract::{Json, Patch, Path},
-    ids::{EditionId, LibraryItemId, LoanId, UserId},
-    items::{self, OwnLibraryItem, Ownership, lock_own_item, require_own_item},
+    ids::{EditionId, LibraryId, LibraryItemId, LoanId, UserId},
+    items::{self, OwnLibraryItem, Ownership, lock_own_item, require_item_in, require_own_item},
     state::AppState,
     text,
     users::UserName,
@@ -73,7 +75,7 @@ pub(crate) struct OwnLoan {
     borrower: Option<UserName>,
     /// The name of someone outside the app, as you typed it, or the last
     /// display name of a borrower who took their name off or has since been
-    /// removed. Only ever returned to you.
+    /// removed.
     name: Option<String>,
     /// `YYYY-MM-DD`, or null when unknown.
     #[schema(value_type = Option<String>, format = Date)]
@@ -83,6 +85,35 @@ pub(crate) struct OwnLoan {
     returned_on: Option<Day>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
+}
+
+/// The User at the other end of a viewed Loan.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct LoanUser {
+    id: Uuid,
+    /// Read live; null when they have not picked one.
+    display_name: Option<String>,
+}
+
+/// A Loan on an item of any Library, as a viewer sees it. The Edition is the
+/// item's.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct ItemLoan {
+    id: Uuid,
+    /// `lent` from the item, or `received` on it.
+    direction: LoanDirection,
+    /// Who borrowed it, or lent it; null when `name` says who.
+    user: Option<LoanUser>,
+    /// The name of someone outside the app, as the item's owner typed it, or
+    /// the last display name of a borrower who took their name off or has since
+    /// been removed.
+    name: Option<String>,
+    /// `YYYY-MM-DD`, or null when unknown.
+    #[schema(value_type = Option<String>, format = Date)]
+    started_on: Option<Day>,
+    /// `YYYY-MM-DD`; null means the Loan is open.
+    #[schema(value_type = Option<String>, format = Date)]
+    returned_on: Option<Day>,
 }
 
 /// The User who lent a book, as its borrower sees them.
@@ -536,6 +567,64 @@ pub(crate) async fn list_item_loans(
     require_own_item(&state.db, user.id, item).await?;
     let mut db = state.db.acquire().await?;
     Ok(Json(own_loans(&mut db, user.id, Some(item), None).await?))
+}
+
+/// List the Loans of an item in any Library.
+///
+/// The open one first, then by return date, latest first. A borrowed item
+/// linked to a Loan another User made to its owner shows that Loan too, as
+/// `received` from them.
+#[utoipa::path(
+    get,
+    path = "/libraries/{id}/items/{item_id}/loans",
+    tag = "loans",
+    params(
+        ("id" = Uuid, Path, description = "Library id"),
+        ("item_id" = Uuid, Path, description = "Library Item id"),
+    ),
+    responses(
+        (status = 200, description = "The item's Loans", body = Vec<ItemLoan>),
+        (status = 404, description = "No such Library, or the item is not in it", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn list_library_item_loans(
+    _: AuthUser,
+    State(state): State<AppState>,
+    Path((library, item)): Path<(LibraryId, LibraryItemId)>,
+) -> Result<Json<Vec<ItemLoan>>, ApiError> {
+    require_item_in(&state.db, library, item).await?;
+    // The item's own Loans, and another User's linked to it: there the item is
+    // the borrower's, so the other end is the lender.
+    let rows = sqlx::query!(
+        r#"SELECT l.id, l.library_item_id = $1 AS "own!",
+                  l.direction AS "direction: LoanDirection", l.counterparty_name,
+                  l.started_on AS "started_on: Day", l.returned_on AS "returned_on: Day",
+                  u.id AS "user_id?", u.display_name::text AS display_name
+           FROM loans l
+           LEFT JOIN users u ON u.id =
+               CASE WHEN l.library_item_id = $1 THEN l.borrower_id ELSE l.user_id END
+           WHERE l.library_item_id = $1 OR l.borrower_item_id = $1
+           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC"#,
+        item.get(),
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let loans = rows.into_iter().map(|r| ItemLoan {
+        id: r.id,
+        direction: if r.own {
+            r.direction
+        } else {
+            LoanDirection::Received
+        },
+        user: r.user_id.map(|id| LoanUser {
+            id,
+            display_name: r.display_name,
+        }),
+        name: r.counterparty_name,
+        started_on: r.started_on,
+        returned_on: r.returned_on,
+    });
+    Ok(Json(loans.collect()))
 }
 
 /// List the Loans other Users made to you.
