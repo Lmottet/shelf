@@ -9,36 +9,31 @@ mod wording;
 use std::collections::HashSet;
 
 use sha2::{Digest, Sha256};
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use twilight_model::id::{Id, marker::GuildMarker};
 use uuid::Uuid;
 
 use super::{answers, references, schedule};
 use crate::{
-    discord::posts::{self, NotPosted},
+    discord::{
+        self,
+        posts::{self, NotPosted},
+    },
     error::ApiError,
     state::AppState,
 };
 
+/// How long after giving a claim back the post is tried again.
+const RETRY_AFTER: Duration = Duration::minutes(3);
+
 /// Which post of a Meeting a claim is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
 enum Kind {
     Announced,
     Changed,
     Cancelled,
     Reminder,
-}
-
-impl Kind {
-    /// As `meeting_post_claims.kind` holds it.
-    fn as_str(self) -> &'static str {
-        match self {
-            Kind::Announced => "announced",
-            Kind::Changed => "changed",
-            Kind::Cancelled => "cancelled",
-            Kind::Reminder => "reminder",
-        }
-    }
 }
 
 /// A Meeting that has not started, as the schedule reads it.
@@ -59,7 +54,7 @@ struct Guild {
     /// Discord's id of the server.
     discord_id: i64,
     /// When book club was last turned on.
-    since: OffsetDateTime,
+    enabled_at: OffsetDateTime,
 }
 
 /// A post of one Meeting, in every Guild it concerns.
@@ -69,7 +64,7 @@ struct Planned {
     at: OffsetDateTime,
     /// When what it tells happened. A Guild whose switch was not on then
     /// skips it.
-    since: OffsetDateTime,
+    happened_at: OffsetDateTime,
 }
 
 /// What a post says of its Meeting, as it is when the claim is taken.
@@ -93,21 +88,21 @@ fn plan(meeting: &Scheduled) -> Vec<Planned> {
     let mut planned = vec![Planned {
         kind: Kind::Announced,
         at: meeting.created_at,
-        since: meeting.created_at,
+        happened_at: meeting.created_at,
     }];
     // Told once left alone, so that quick edits make one post.
     if let Some(changed) = meeting.changed_at {
         planned.push(Planned {
             kind: Kind::Changed,
             at: changed + schedule::QUIET,
-            since: changed,
+            happened_at: changed,
         });
     }
     if let Some(at) = schedule::reminder_at(meeting.starts_at, meeting.schedule_set_at) {
         planned.push(Planned {
             kind: Kind::Reminder,
             at,
-            since: at,
+            happened_at: at,
         });
     }
     // A cancelled Meeting says nothing but that it is cancelled.
@@ -115,7 +110,7 @@ fn plan(meeting: &Scheduled) -> Vec<Planned> {
         planned = vec![Planned {
             kind: Kind::Cancelled,
             at: cancelled,
-            since: cancelled,
+            happened_at: cancelled,
         }];
     }
     // Once the Meeting has started, a post is dropped.
@@ -123,9 +118,8 @@ fn plan(meeting: &Scheduled) -> Vec<Planned> {
     planned
 }
 
-/// Post what is due at `Clock`'s now. The earliest planned time still to come,
-/// and never a past one: a post whose claim was released is left to the next
-/// wake or hourly tick.
+/// Post what is due at `Clock`'s now. Answers the earlier of the next planned
+/// time still to come and, after a claim was given back, the time to try again.
 ///
 /// Without a bot token the database is not read, so nothing is claimed.
 pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
@@ -139,28 +133,42 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
         }
     };
     let mut next: Option<OffsetDateTime> = None;
+    // Set once the Guild settings are read afresh, which only a due post needs.
+    let mut reloaded = false;
     for meeting in &schedule.meetings {
         for planned in plan(meeting) {
             let guilds = schedule.guilds.iter().filter(|guild| {
                 concerns(guild, meeting)
                     // What was planned before the switch was on is skipped.
-                    && planned.since >= guild.since
-                    && !schedule.claimed.contains(&(
-                        meeting.id,
-                        planned.kind.as_str().to_owned(),
-                        guild.id,
-                        planned.at,
-                    ))
+                    && planned.happened_at >= guild.enabled_at
+                    && !schedule
+                        .claimed
+                        .contains(&(meeting.id, planned.kind, guild.id, planned.at))
             });
             for guild in guilds {
-                if planned.at > now {
-                    next = Some(next.map_or(planned.at, |next| next.min(planned.at)));
-                } else if let Err(error) = deliver(state, meeting, guild, planned).await {
-                    tracing::error!(
-                        %error, meeting_id = %meeting.id, guild_id = %guild.id,
-                        kind = planned.kind.as_str(), "Meeting post failed"
-                    );
-                }
+                let due = if planned.at > now {
+                    Some(planned.at)
+                } else {
+                    if !reloaded {
+                        discord::reload_settings(state).await;
+                        reloaded = true;
+                    }
+                    let again = match deliver(state, meeting, guild, planned).await {
+                        Ok(released) => released,
+                        Err(error) => {
+                            tracing::error!(
+                                %error, meeting_id = %meeting.id, guild_id = %guild.id,
+                                kind = ?planned.kind, "Meeting post failed"
+                            );
+                            true
+                        }
+                    };
+                    // From the time of the failure: sending may have been slow.
+                    again
+                        .then(|| state.clock.now() + RETRY_AFTER)
+                        .filter(|at| *at < meeting.starts_at)
+                };
+                next = next.into_iter().chain(due).min();
             }
         }
     }
@@ -171,7 +179,7 @@ struct Schedule {
     guilds: Vec<Guild>,
     meetings: Vec<Scheduled>,
     /// Meeting, kind, Guild and planned time.
-    claimed: HashSet<(Uuid, String, Uuid, OffsetDateTime)>,
+    claimed: HashSet<(Uuid, Kind, Uuid, OffsetDateTime)>,
 }
 
 /// The Guilds with book club on, and the Meetings that have not started with
@@ -181,7 +189,7 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
     // they are not replayed once it can be posted in.
     let guilds = sqlx::query_as!(
         Guild,
-        r#"SELECT id, discord_id, book_club_enabled_at AS "since!" FROM guilds
+        r#"SELECT id, discord_id, book_club_enabled_at AS "enabled_at!" FROM guilds
            WHERE book_club_enabled AND book_club_enabled_at IS NOT NULL"#,
     )
     .fetch_all(&state.db)
@@ -200,8 +208,8 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
     };
     let ids: Vec<_> = meetings.iter().map(|m| m.id).collect();
     let claimed = sqlx::query!(
-        "SELECT meeting_id, kind, guild_id, planned_at
-         FROM meeting_post_claims WHERE meeting_id = ANY($1)",
+        r#"SELECT meeting_id, kind AS "kind: Kind", guild_id, planned_at
+           FROM meeting_post_claims WHERE meeting_id = ANY($1)"#,
         &ids,
     )
     .fetch_all(&state.db)
@@ -218,18 +226,18 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
 
 /// Claim, then send: only who takes the claim sends, and no transaction is held
 /// meanwhile. The claim is given back when the post may be taken later, and
-/// kept when the Guild cannot be posted in.
+/// kept when the Guild cannot be posted in. True when it was given back.
 async fn deliver(
     state: &AppState,
     scheduled: &Scheduled,
     guild: &Guild,
     planned: Planned,
-) -> Result<(), ApiError> {
+) -> Result<bool, ApiError> {
     let Some(claimed) = claim(state, scheduled, guild.id, planned).await? else {
-        return Ok(());
+        return Ok(false);
     };
     let meeting = scheduled.id;
-    let kind = planned.kind.as_str();
+    let kind = planned.kind;
     let posted = async {
         let books = references::subjects(&state.db, meeting).await?;
         // All a post says of Answers.
@@ -255,7 +263,7 @@ async fn deliver(
         Ok(Err(error)) => {
             // `NotPosted` never carries what Discord answered.
             tracing::warn!(
-                meeting_id = %meeting, guild_id = %guild, kind, %error,
+                meeting_id = %meeting, guild_id = %guild, ?kind, %error,
                 "Meeting post not sent"
             );
             may_be_taken_later(error)
@@ -266,7 +274,7 @@ async fn deliver(
     if again {
         release(state, meeting, guild, planned).await?;
     }
-    posted.map(|_| ())
+    posted.map(|_| again)
 }
 
 /// Whether a post that failed this way is tried again: Discord could not be
@@ -309,13 +317,13 @@ async fn claim(
          SELECT m.starts_at, m.place, m.link, m.changed_place, m.changed_link, m.description
          FROM meetings m JOIN taken t ON t.meeting_id = m.id",
         meeting.id,
-        planned.kind.as_str(),
+        planned.kind as Kind,
         guild,
         planned.at,
         state.clock.now(),
         meeting.changed_at,
         meeting.schedule_set_at,
-        planned.since,
+        planned.happened_at,
     )
     .fetch_optional(&state.db)
     .await?;
@@ -332,7 +340,7 @@ async fn release(
         "DELETE FROM meeting_post_claims
          WHERE meeting_id = $1 AND kind = $2 AND guild_id = $3 AND planned_at = $4",
         meeting,
-        planned.kind.as_str(),
+        planned.kind as Kind,
         guild,
         planned.at,
     )
@@ -345,7 +353,7 @@ async fn release(
 fn nonce(meeting: Uuid, guild: Uuid, planned: Planned) -> u64 {
     let mut hash = Sha256::new();
     hash.update(meeting.as_bytes());
-    hash.update(planned.kind.as_str());
+    hash.update([planned.kind as u8]);
     hash.update(guild.as_bytes());
     hash.update(planned.at.unix_timestamp_nanos().to_be_bytes());
     let mut first = [0; 8];

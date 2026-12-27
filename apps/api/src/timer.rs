@@ -3,7 +3,8 @@
 //! through [`AppState::timer_wake`], so no feature depends on this module.
 //!
 //! The next due instant lives only in memory, so Postgres is touched only at
-//! boot, when something is due, after such a write and once an hour.
+//! boot, when something is due or to be tried again, after such a write and
+//! once an hour.
 
 use std::time::Duration;
 

@@ -1,6 +1,6 @@
 //! The Guild settings the bot acts on, held in memory so that a message or a
-//! command does not cost a query. Read again after a change, and once they are
-//! 5 minutes old; nothing reloads them while nothing asks.
+//! command does not cost a query. Read again after a change, when a timed post is
+//! due and once they are 5 minutes old; nothing reloads them while nothing asks.
 
 use std::collections::{HashMap, HashSet};
 
@@ -49,6 +49,12 @@ impl Cache {
     pub(super) async fn changed(&self) {
         *self.0.lock().await = None;
     }
+}
+
+/// Have the next read come from the database. For what must not miss a
+/// change another process served, as during a deploy.
+pub(crate) async fn reload_settings(state: &AppState) {
+    state.discord.settings.changed().await;
 }
 
 /// What is held, read again first when it is due.

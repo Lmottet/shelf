@@ -14,7 +14,10 @@ use wiremock::{
     matchers::{method, path as at},
 };
 
-use super::{create, edit, path, pushes::NOW};
+use super::{
+    create, edit, path,
+    pushes::{NOW, cancel},
+};
 use crate::support::*;
 
 /// After anything a test does at [`NOW`].
@@ -317,9 +320,31 @@ async fn a_guild_that_cannot_be_posted_in_is_skipped_for_good(pool: PgPool) {
     for guild in [&no_channel, &left, &unusable] {
         assert!(logs.contains(guild["id"].as_str().unwrap()), "{logs}");
     }
-    for secret in ["Chez Léa", "Missing Permissions", "test-token"] {
-        assert!(!logs.contains(secret), "{secret} in {logs}");
+    let unlogged = ["Chez Léa", "Missing Permissions", "test-token"];
+    for (n, text) in unlogged.into_iter().enumerate() {
+        assert!(!logs.contains(text), "entry {n} is in the logs");
     }
+}
+
+/// As during a deploy: one process serves the change, another posts.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_channel_chosen_through_another_process_is_used_at_once(pool: PgPool) {
+    let u = club(pool.clone()).await;
+    let guild = joined(&u, BOOK_GUILD).await;
+    change(&u, &guild, json!({ "book_club_enabled": true })).await;
+    let other = TestApp::with_env(pool, &[BOT]).await;
+    other.clock.set(NOW);
+    answering(&other.mock, BOOK_CHANNEL, taken()).await;
+    let held = guild_settings(&other.state, Id::new(BOOK_GUILD.parse().unwrap())).await;
+    assert_eq!(held.unwrap().expect("joined").post_channel_id, None);
+    change(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
+    announced(&u).await;
+    // Past the announcement, well before what is held is read again for its age.
+    other.clock.set(NOW + Duration::minutes(1));
+
+    timer::run_due(&other.state).await;
+
+    assert_eq!(posted(&other.mock, BOOK_CHANNEL).await.len(), 1);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -456,12 +481,6 @@ async fn a_message_too_long_without_its_description_still_fits(pool: PgPool) {
     assert!(!content.contains("https://"), "{content}");
     assert!(content.contains("Lien\u{202f}: dans l’appli"), "{content}");
     assert!(content.ends_with("Dis dans l’appli si tu viens."));
-}
-
-async fn cancel(u: &Users, meeting: &Value) {
-    let cancel = format!("{}/cancel", path(meeting));
-    let (status, body) = api(&u.app, "POST", &cancel, Some(&u.admin), None).await;
-    assert_eq!(status, 200, "{body}");
 }
 
 /// What a run at `at` adds to the book Guild's channel.
@@ -779,4 +798,40 @@ async fn a_reminder_for_a_meeting_that_has_started_is_dropped(pool: PgPool) {
         posted_at(&u, datetime!(2030-03-14 18:00 UTC)).await,
         NOTHING
     );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_released_post_is_retried_within_minutes(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    u.app.clock.set(datetime!(2030-03-14 17:15 UTC));
+    cancel(&u, &meeting).await;
+    u.app.mock.reset().await;
+    answering(&u.app.mock, BOOK_CHANNEL, ResponseTemplate::new(503)).await;
+
+    let retry = timer::run_due(&u.app.state).await.expect("to try again");
+
+    let wait = retry - u.app.state.clock.now();
+    assert!(
+        wait > Duration::ZERO && wait <= Duration::minutes(5),
+        "{wait}"
+    );
+    u.app.mock.reset().await;
+    answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
+    let posts = posted_at(&u, retry).await;
+    assert_eq!(posts.len(), 1, "{posts:?}");
+    assert!(posts[0].starts_with("Rencontre annulée"), "{posts:?}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_released_post_is_not_retried_past_the_start(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    u.app.clock.set(datetime!(2030-03-14 17:59 UTC));
+    cancel(&u, &meeting).await;
+    u.app.mock.reset().await;
+    answering(&u.app.mock, BOOK_CHANNEL, ResponseTemplate::new(503)).await;
+
+    assert_eq!(timer::run_due(&u.app.state).await, None);
+    assert_eq!(contents(&u, BOOK_CHANNEL).await.len(), 1);
 }

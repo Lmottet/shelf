@@ -7,8 +7,6 @@
 
 mod wording;
 
-pub(super) use wording::french_when;
-
 use std::collections::HashSet;
 
 use serde::Serialize;

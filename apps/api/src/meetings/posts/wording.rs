@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use super::{Claimed, Kind};
-use crate::meetings::notifications::french_when;
+use crate::meetings::dates;
 
 /// The most Discord takes. Counted in UTF-16, which is never less than it
 /// counts.
@@ -62,7 +62,7 @@ fn facts(
     };
     // A change says what was cleared, which its absence alone would not.
     let changed = kind == Kind::Changed;
-    let mut lines = vec![title.to_owned(), french_when(meeting.starts_at)];
+    let mut lines = vec![title.to_owned(), dates::when(meeting.starts_at, &dates::FR)];
     if let Some(place) = &meeting.place {
         lines.push(format!("Lieu\u{202f}: {place}"));
     } else if changed && meeting.changed_place {

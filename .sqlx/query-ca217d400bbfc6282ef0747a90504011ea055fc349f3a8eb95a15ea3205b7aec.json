@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT meeting_id, kind, guild_id, planned_at\n         FROM meeting_post_claims WHERE meeting_id = ANY($1)",
+  "query": "SELECT meeting_id, kind AS \"kind: Kind\", guild_id, planned_at\n           FROM meeting_post_claims WHERE meeting_id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "kind",
+        "name": "kind: Kind",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,5 +60,5 @@
       false
     ]
   },
-  "hash": "7374fce411c9a066c69cf301bc6eae13f76fe4e8a1fdb1c59907e79f9f4667b6"
+  "hash": "ca217d400bbfc6282ef0747a90504011ea055fc349f3a8eb95a15ea3205b7aec"
 }

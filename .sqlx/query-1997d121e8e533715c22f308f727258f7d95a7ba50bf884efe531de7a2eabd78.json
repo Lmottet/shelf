@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, discord_id, book_club_enabled_at AS \"since!\" FROM guilds\n           WHERE book_club_enabled AND book_club_enabled_at IS NOT NULL",
+  "query": "SELECT id, discord_id, book_club_enabled_at AS \"enabled_at!\" FROM guilds\n           WHERE book_club_enabled AND book_club_enabled_at IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "since!",
+        "name": "enabled_at!",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
@@ -46,5 +46,5 @@
       true
     ]
   },
-  "hash": "79b79f90d21c3a1dee08b69f7e1977f86a76f9218e3634f56507a3758354afc5"
+  "hash": "1997d121e8e533715c22f308f727258f7d95a7ba50bf884efe531de7a2eabd78"
 }
