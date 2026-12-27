@@ -3,9 +3,11 @@ import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
 import type { i18n } from 'i18next';
 
+import { ErrorScreen } from '@/components/ErrorScreen';
 import { PageLoading } from '@/components/PageLoading';
 import { routeTree } from '@/routeTree.gen';
 
+import { reportError, reportsAbout } from './report';
 import { endSessionOnUnauthorized } from './session';
 
 /** What every route's `beforeLoad` and `loader` receive. */
@@ -25,11 +27,15 @@ export function createAppRouter({ queryClient, i18n, history }: RouterContext & 
     context: { queryClient, i18n } satisfies RouterContext,
     defaultPendingComponent: PageLoading,
     defaultPreload: 'intent',
+    // A screen that crashes: said plainly, and reported.
+    defaultErrorComponent: ErrorScreen,
+    defaultOnCatch: reportError,
     // Route loaders read through the query cache, which decides freshness.
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
   });
   endSessionOnUnauthorized(router, queryClient);
+  reportsAbout(router, queryClient);
   return router;
 }
 

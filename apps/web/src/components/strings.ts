@@ -18,6 +18,11 @@ export const fr = {
     names: { fr: 'Français', en: 'English' },
     notSaved: 'La langue n’a pas été enregistrée. Réessaie.',
   },
+  crash: {
+    title: 'Quelque chose n’a pas marché',
+    description: 'Cette page n’a pas pu s’afficher.',
+    retry: 'Réessayer',
+  },
   notFound: {
     title: 'Page introuvable',
     description: 'Cette adresse ne mène à aucune page.',
@@ -39,6 +44,11 @@ export const en = {
     switcher: '{{code}} (Language: {{language}})',
     names: { fr: 'Français', en: 'English' },
     notSaved: 'The language wasn’t saved. Try again.',
+  },
+  crash: {
+    title: 'Something went wrong',
+    description: 'This page couldn’t be shown.',
+    retry: 'Try again',
   },
   notFound: {
     title: 'Page not found',

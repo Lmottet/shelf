@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "6.0.0",
     "@fontsource-variable/playfair-display": "6.0.0",
+    "@sentry/react": "11.29.0",
     "@shelf/contract": "workspace:*",
     "@shelf/shared": "workspace:*",
     "@tanstack/react-query": "catalog:",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@eslint-react/eslint-plugin": "5.30.10",
     "@eslint/js": "catalog:",
+    "@sentry/vite-plugin": "11.29.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/eslint-plugin-query": "catalog:",
     "@tanstack/eslint-plugin-router": "1.163.1",

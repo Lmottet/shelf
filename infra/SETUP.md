@@ -24,7 +24,7 @@ Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](
 
 ### GitHub (`<owner>/shelf`)
 
-- Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`), `CLOUDFLARE_API_TOKEN` (see "Web app").
+- Environment `production` (Settings > Environments), limited to the `main` branch, holding the variable `SENTRY_WEB_DSN` and the secrets `SENTRY_AUTH_TOKEN` (both under "Web app"), `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`), `CLOUDFLARE_API_TOKEN` (see "Web app").
 - Actions variables: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash) `NEON_PROJECT_ID` (Neon > Project settings) and `CLOUDFLARE_ACCOUNT_ID`.
 - After the first push, set the `shelf-api` package on ghcr.io to **public** so Render can pull it without a registry credential (the repo is public and the image holds no secrets).
 
@@ -213,6 +213,10 @@ Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the 
 - **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
 - The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
 - **Security headers:** the build writes `dist/_headers` (`apps/web/src/lib/security-headers.ts`), which Cloudflare applies to every asset. Its Content Security Policy allows the API in `VITE_API_URL` and the inline scripts of `index.html`, so a script Cloudflare injects (Web Analytics, Rocket Loader) is blocked until the policy names it.
+- **Error reports:** the deploy gives the build `SENTRY_WEB_DSN` and uploads its source maps with `SENTRY_AUTH_TOKEN`, then deletes them. **A Deploy fails at the web job while either is missing**, so set both before merging the change that reads them:
+  1. In Sentry, set up the project `shelf-web` as `shelf-api` was ("Error reports (Sentry)"): IP storage off, the `$user.geo.**` removal rule, one email alert on a new issue or a regression. (Done 2026-12-27.)
+  2. Its DSN (Settings > Client Keys) goes in the `SENTRY_WEB_DSN` **variable** of the `production` Environment: it is public, the built page holds it.
+  3. Sentry > Settings > Auth Tokens > create an **organization** token (scope `org:ci`), stored as the `SENTRY_AUTH_TOKEN` **secret** of the same Environment. Never on a developer machine or in the repo.
 - **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main`.
 
 ### Domain and uptime
@@ -305,3 +309,11 @@ Run on `shelf-blog-dev` on 2026-12-23 (UTC) through the API's own routes, except
 Question: can the OIDC crate verify a raw mobile ID token? Settled pragmatically: #8 already verifies web ID tokens with `jsonwebtoken` and a cached JWKS (`apps/api/src/auth/google.rs`), not `openidconnect`, because that needs no discovery round trip and handles a token we did not request ourselves. Mobile tokens are plain Google RS256 ID tokens, so `POST /auth/google/mobile` reuses the same `verify_id_token`, checking `iss`, `exp` (against the app `Clock`), `email_verified` and the signature, with the audience allow-list `[GOOGLE_MOBILE_AUD]`. Set `GOOGLE_MOBILE_AUD` to the web client ID, and have the app request its ID token with that web client ID as server client ID. The `nonce` field is optional; when sent it must match the token's `nonce` claim.
 
 Mobile app (#55): `@react-native-google-signin/google-signin` 17.0.0, free "original" API, `webClientId` = the web client ID. That API **cannot send a nonce**: `configure()` and `signIn()` take no nonce, and on Android it builds the legacy `GoogleSignInOptions` with only `requestIdToken(webClientId)`. A nonce needs the paid Universal module (Credential Manager), so the app sends `{ id_token }` alone. Expo SDK 58 (React Native 0.88) builds for **Android 7.0, API 24** and up (`minSdk` in React Native's `libs.versions.toml`, unchanged by Expo).
+
+- [ ] Web error reports (#374), after the first Deploy with `SENTRY_WEB_DSN` and `SENTRY_AUTH_TOKEN` set:
+  1. The Deploy's web job is green, and `curl -s $APP/assets/<a script of the page>.js.map` answers the app's page, not a map.
+  2. On `$APP`, in the browser's console: `setTimeout(() => { throw new Error('check by hand') })`. No Content Security Policy violation appears, and an issue shows up in `shelf-web`.
+  3. The email arrives.
+  4. The issue names the release (the commit of the Deploy) and the route, and its stack is readable (function, file, line) for a real crash. The console error of step 2 has no app frame: check the stack on the first real one.
+  5. The event holds the User UUID, and no address, IP, header or breadcrumb.
+  6. Claude reads it with the `sentry` CLI ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).

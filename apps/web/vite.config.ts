@@ -1,5 +1,6 @@
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
@@ -22,15 +23,38 @@ function headersFile(apiUrl: string): Plugin {
   };
 }
 
+/**
+ * Uploads this build's source maps to Sentry, then deletes them: hidden maps, so no script names
+ * one, and none is served. Only with the upload token, which deploy.yml alone holds; a failed
+ * upload fails the build.
+ */
+function sourceMapUpload(authToken: string) {
+  return sentryVitePlugin({
+    org: 'lmottet',
+    project: 'shelf-web',
+    authToken,
+    telemetry: false,
+    release: { name: process.env.VITE_GIT_SHA, setCommits: false },
+    // Written for the upload alone, and never left in `dist`.
+    sourcemaps: { delete: true },
+    errorHandler: (error) => {
+      throw error;
+    },
+  });
+}
+
 export default defineConfig(({ mode }) => {
   // Fail `vite` and `vite build` at once on a missing or bad VITE_API_URL, not later in the browser.
   // Tests get their own value below.
   const env = mode === 'test' ? undefined : parseEnv(loadEnv(mode, import.meta.dirname, 'VITE_'));
 
+  const uploadToken = process.env.SENTRY_AUTH_TOKEN;
+
   return {
     server: { port: 5173, strictPort: true },
     preview: { port: 4173, strictPort: true },
     build: {
+      sourcemap: uploadToken ? ('hidden' as const) : false,
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -52,6 +76,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       env && headersFile(env.VITE_API_URL),
+      env && uploadToken && sourceMapUpload(uploadToken),
     ],
     resolve: { tsconfigPaths: true },
     test: {

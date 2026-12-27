@@ -1,0 +1,82 @@
+import { ApiError } from './api-error';
+
+// What the apps' error reports to Sentry share (ADR 0015): which failures are worth one, how the
+// API's are grouped, and what is taken out of their text. No Sentry here: each app has its own SDK.
+
+/** Codes under 500 that mean the app itself sent something wrong, not that the User was refused. */
+const appMistakes = new Set(['bad_request', 'malformed_json', 'method_not_allowed', 'unsupported_media_type']);
+/** 408: the API itself took too long over a request, which is not the app waiting for it to wake. */
+const apiTimeout = 408;
+/** 5xx the API answers on purpose: no database connection free, a book provider or the bot down. */
+const expectedServerCodes = new Set(['unavailable', 'upstream', 'bot_disconnected']);
+/** What the host answers, with no Problem body, while the API sleeps or restarts. */
+const hostAway = new Set([401, 404, 429, 502, 503, 504]);
+
+/** How browsers say that nothing came back, a page's own chunk included. */
+const noNetwork =
+  /^(Failed to fetch|NetworkError when attempting to fetch|Load failed|Network request failed|error loading dynamically imported module|Importing a module script failed)/;
+
+/** Whether a failure is part of normal use (a refusal, something not found, no network) rather than a bug. */
+export function isExpected(error: unknown): boolean {
+  if (error instanceof ApiError) return isExpectedAnswer(error);
+  if (!(error instanceof Error)) return false;
+  return error.name === 'AbortError' || (error.name === 'TypeError' && noNetwork.test(error.message));
+}
+
+function isExpectedAnswer({ kind, status = 0, code = '', cause }: ApiError): boolean {
+  // No answer (offline, a timeout while the API wakes), unless one came and could not be read.
+  if (kind === 'network') return !(cause instanceof Error && cause.name === 'SyntaxError');
+  if (kind === 'unexpected_response') return hostAway.has(status);
+  if (status >= 500) return expectedServerCodes.has(code);
+  return status !== apiTimeout && !appMistakes.has(code);
+}
+
+/**
+ * What groups an API answer in Sentry: which operation failed and how. Its stack is the same
+ * `unwrap` for every one of them. `undefined` for anything else, which keeps the default grouping.
+ */
+export function apiErrorFingerprint(error: unknown): string[] | undefined {
+  if (!(error instanceof ApiError) || error.status === undefined) return undefined;
+  return ['api', error.operation ?? 'unknown', String(error.status), error.code ?? 'no-problem'];
+}
+
+const quote = /["'`]/;
+
+/**
+ * `text` without what may be somebody's: whatever is quoted, any address, and any path with a query
+ * or a fragment. The API's rule (`report.rs`), held to `rule-examples.json`. Quotes are not paired,
+ * since what is inside may hold quotes of its own: everything from the first one to the last goes.
+ */
+export function scrubText(text: string): string {
+  return unquote(text)
+    .split(/(\s+)/)
+    .map((word) => (isAddress(word) ? '?' : word))
+    .join('');
+}
+
+function unquote(text: string): string {
+  const first = text.search(quote);
+  if (first === -1) return text;
+  const last = Math.max(text.lastIndexOf('"'), text.lastIndexOf("'"), text.lastIndexOf('`'));
+  const after = last > first ? text.slice(last + 1) : '';
+  return `${text.slice(0, first)}?${after}`;
+}
+
+function isAddress(word: string): boolean {
+  const bare = word.replace(/^[(<]+/, '').replace(/(?<![),;:.>])[),;:.>]+$/, '');
+  if (bare.includes('@') || bare.includes('://')) return true;
+  if (bare.startsWith('/') && /[?#]/.test(bare)) return true;
+  return isIpv4(bare) || isIpv6(bare);
+}
+
+function isIpv4(text: string): boolean {
+  const parts = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::\d{1,5})?$/.exec(text);
+  return parts?.slice(1).every((part) => Number(part) <= 255) ?? false;
+}
+
+function isIpv6(text: string): boolean {
+  const address = /^\[(.*)\](?::\d{1,5})?$/.exec(text)?.[1] ?? text;
+  if (!/^[\da-f:.]+$/i.test(address)) return false;
+  // `::` stands for the zeros left out; a time of day has neither it nor eight groups.
+  return address.includes('::') || address.split(':').length === 8;
+}

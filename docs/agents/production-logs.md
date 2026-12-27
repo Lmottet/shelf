@@ -26,6 +26,13 @@ A panic with no line logging it is not reported.
 
 **Its log lines:** search Render (below) for the event's `request_id`, from a minute before the event's time to a minute after. Without one, search that window with `level = 'error'`. After 7 days the lines are gone, the issue is not.
 
+### The web app
+
+Project `shelf-web` holds what the web app reports from production: crashes, and API answers that are not part of normal use.
+
+- An API answer is grouped by operation, status and code (its title is only `<status> <code>`). Its tag **`request_id`** is the API's: search Render for it.
+- tag **`route`**: the router's route id, never the address. **release**: the deployed commit. **user**: the User's UUID, when signed in.
+
 ## Render logs
 
 The API's logs are in Render, the only copy (ADR 0015). **They are kept 7 days**: older lines are gone.

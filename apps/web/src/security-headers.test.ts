@@ -34,8 +34,8 @@ describe('the headers every page of the web app is served with', () => {
     expect(securityHeaders('https://api.example.test', shouted)).toBe(headers);
   });
 
-  it('lets the app call its API and nothing else', () => {
-    expect(directive('connect-src')).toEqual(["'self'", 'https://api.example.test']);
+  it('lets the app call its API, send its error reports to the EU, and nothing else', () => {
+    expect(directive('connect-src')).toEqual(["'self'", 'https://api.example.test', 'https://o4512675376529408.ingest.de.sentry.io']);
   });
 
   it('shows covers from any https host', () => {

@@ -493,46 +493,17 @@ mod tests {
         assert_eq!(left, names[..3]);
     }
 
+    /// The apps scrub by the same rule: the examples are shared with them.
     #[test]
-    fn what_is_quoted_goes_whatever_it_holds() {
-        for (text, kept) in [
-            (
-                r#"invalid input syntax for type uuid: "l'ami "Bo"""#,
-                "invalid input syntax for type uuid: ?",
-            ),
-            (
-                "byte index 3 is out of bounds of `Ursule's shelf`",
-                "byte index 3 is out of bounds of ?",
-            ),
-            (
-                r#"unknown variant "x", expected one"#,
-                "unknown variant ?, expected one",
-            ),
-            (r#"cut short: "Ursule"#, "cut short: ?"),
-            (
-                "no quote at all (os error 111)",
-                "no quote at all (os error 111)",
-            ),
-        ] {
-            assert_eq!(scrub(text), kept, "{text}");
-        }
-    }
-
-    #[test]
-    fn addresses_go() {
-        for (text, kept) in [
-            (
-                "cannot reach 203.0.113.7:5432, giving up",
-                "cannot reach ? giving up",
-            ),
-            ("no such user bo@example.com.", "no such user ?"),
-            (
-                "error sending request for url (https://x.test/v?q=Ursule)",
-                "error sending request for url ?",
-            ),
-            ("peer ::1 closed", "peer ? closed"),
-        ] {
-            assert_eq!(scrub(text), kept, "{text}");
+    fn what_may_be_somebodys_goes() {
+        let examples: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../packages/shared/src/rule-examples.json"
+        ))
+        .expect("rule-examples.json parses");
+        let examples = examples["scrubbedText"].as_array().expect("a list");
+        for example in examples {
+            let text = example["input"].as_str().expect("a text");
+            assert_eq!(scrub(text), example["value"], "{text}");
         }
     }
 }

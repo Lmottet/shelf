@@ -8,6 +8,10 @@ const envSchema = z.object({
     .url({ protocol: /^https?$/, error: 'must be an http(s) URL, e.g. http://localhost:8080' })
     // The contract appends paths that start with `/`.
     .transform((url) => (url.endsWith('/') ? url.slice(0, -1) : url)),
+  // Error reports: only a production build with one sends any. A variable unset in CI arrives empty.
+  VITE_SENTRY_DSN: z.preprocess((dsn) => (dsn === '' ? undefined : dsn), z.url({ protocol: /^https$/ }).optional()),
+  // The commit this build is made from: the release its reports name.
+  VITE_GIT_SHA: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
