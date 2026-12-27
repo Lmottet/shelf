@@ -8,6 +8,7 @@ use std::{
 };
 
 use crate::support::*;
+use axum::{body::Body, http::Request};
 use serde_json::json;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
@@ -184,4 +185,71 @@ async fn health_probes_are_left_out_of_the_request_log() {
     let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
     assert!(logs.contains("route=\"/me\""), "nothing captured: {logs}");
     assert!(!logs.contains("healthz"), "{logs}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn lines_of_an_authenticated_request_name_the_user_and_nothing_else(pool: PgPool) {
+    let logs = capture();
+    let app = TestApp::new(pool.clone()).await;
+    let google = FakeGoogle::mount(&app).await;
+    let cookie = session_for(&app, &google, "sub-admin", "admin@example.com").await;
+    let token = bearer_for(&app, "sub-bo", "bo@example.com", "member").await;
+    let bearer = format!("Bearer {token}");
+    let id_of = |email: &'static str| {
+        sqlx::query_scalar::<_, uuid::Uuid>("SELECT id FROM users WHERE email = $1")
+            .bind(email)
+            .fetch_one(&pool)
+    };
+    let admin = id_of("admin@example.com").await.unwrap();
+    let member = id_of("bo@example.com").await.unwrap();
+    let call = async |path: &str, request_id: &str, credential: Option<(&str, &str)>| {
+        let mut req = Request::get(path).header("x-request-id", request_id);
+        if let Some((name, value)) = credential {
+            req = req.header(name, value);
+        }
+        let res = send(app.router.clone(), req.body(Body::empty()).unwrap()).await;
+        res.status().as_u16()
+    };
+
+    let by_cookie = Some(("cookie", cookie.as_str()));
+    let by_bearer = Some(("authorization", bearer.as_str()));
+    assert_eq!(call("/me", "by-cookie", by_cookie).await, 200);
+    assert_eq!(call("/me", "by-bearer", by_bearer).await, 200);
+    assert_eq!(call("/me", "no-credential", None).await, 401);
+    let unknown = Some(("authorization", "Bearer not-a-session"));
+    assert_eq!(call("/me", "unknown-session", unknown).await, 401);
+    // Open to anyone, so who calls is never looked up.
+    assert_eq!(call("/blog/posts", "public", by_bearer).await, 200);
+    // A signed-in request that fails.
+    sqlx::query("ALTER TABLE tags RENAME TO tags_gone")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(call("/tags", "failing", by_bearer).await, 500);
+
+    let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
+    let lines = |request_id: &str| {
+        let mark = format!("request_id={request_id}");
+        let found: Vec<&str> = logs.lines().filter(|l| l.contains(&mark)).collect();
+        assert!(!found.is_empty(), "no line for {request_id}");
+        found
+    };
+    // The span is matched up to its closing brace: the id is all it says of them.
+    for (request_id, user) in [
+        ("by-cookie", admin),
+        ("by-bearer", member),
+        ("failing", member),
+    ] {
+        let span = format!("request{{request_id={request_id} user_id={user}}}:");
+        for line in lines(request_id) {
+            assert!(line.contains(&span), "{line}");
+        }
+    }
+    let failing = lines("failing");
+    assert!(failing.iter().any(|l| l.contains(" ERROR ")), "{failing:?}");
+    for request_id in ["no-credential", "unknown-session", "public"] {
+        for line in lines(request_id) {
+            assert!(!line.contains("user_id"), "{line}");
+        }
+    }
 }

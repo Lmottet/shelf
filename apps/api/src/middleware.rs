@@ -32,6 +32,8 @@ fn is_acceptable_id(s: &str) -> bool {
 /// Generate or propagate `x-request-id`, make it available to error bodies,
 /// echo it on the response, and open the request's span: every log line
 /// written while handling it (the access line, a 500's cause) carries it.
+/// `user_id` starts empty, which writes nothing: `access::enforce` records it
+/// once it has authenticated the caller.
 pub(crate) async fn request_id(req: Request, next: Next) -> Response {
     let id = req
         .headers()
@@ -39,7 +41,7 @@ pub(crate) async fn request_id(req: Request, next: Next) -> Response {
         .and_then(|v| v.to_str().ok())
         .filter(|s| is_acceptable_id(s))
         .map_or_else(|| uuid::Uuid::now_v7().to_string(), str::to_owned);
-    let span = tracing::info_span!("request", request_id = %id);
+    let span = tracing::info_span!("request", request_id = %id, user_id = tracing::field::Empty);
     let mut res = REQUEST_ID
         .scope(id.clone(), next.run(req))
         .instrument(span)
