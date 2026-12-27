@@ -6,6 +6,7 @@ mod input;
 pub(crate) mod notifications;
 pub(crate) mod posts;
 pub(crate) mod references;
+mod schedule;
 pub(crate) mod write;
 
 use axum::extract::State;

@@ -7,14 +7,14 @@ use shelf_api::{
     timer,
 };
 use sqlx::PgPool;
-use time::{OffsetDateTime, macros::datetime};
+use time::{Duration, OffsetDateTime, macros::datetime};
 use twilight_model::id::Id;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{method, path as at},
 };
 
-use super::{create, path, pushes::NOW};
+use super::{create, edit, path, pushes::NOW};
 use crate::support::*;
 
 /// After anything a test does at [`NOW`].
@@ -226,10 +226,14 @@ async fn a_late_post_goes_out_until_the_start(pool: PgPool) {
     answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
     announced(&u).await;
 
-    u.app.clock.set(datetime!(2030-03-14 17:59 UTC));
-    run(&u).await;
+    let posts = posted_at(&u, datetime!(2030-03-14 17:59 UTC)).await;
 
-    assert_eq!(contents(&u, BOOK_CHANNEL).await.len(), 1);
+    assert!(
+        posts[0].starts_with("Nouvelle rencontre du club"),
+        "{posts:?}"
+    );
+    assert!(posts[1].starts_with("Rappel de rencontre"), "{posts:?}");
+    assert_eq!(posts.len(), 2);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -251,14 +255,16 @@ async fn a_post_for_a_meeting_that_has_started_is_dropped(pool: PgPool) {
 async fn a_cancelled_meeting_is_no_longer_announced(pool: PgPool) {
     let u = club(pool).await;
     reading_guild(&u, BOOK_GUILD, BOOK_CHANNEL).await;
+    answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
     let meeting = announced(&u).await;
-    let cancel = format!("{}/cancel", path(&meeting));
-    let (status, body) = api(&u.app, "POST", &cancel, Some(&u.admin), None).await;
-    assert_eq!(status, 200, "{body}");
+    cancel(&u, &meeting).await;
 
     run(&u).await;
 
-    assert_eq!(contents(&u, BOOK_CHANNEL).await, [] as [String; 0]);
+    assert_eq!(
+        contents(&u, BOOK_CHANNEL).await,
+        ["Rencontre annulée\nJeudi 14 mars à 19:00"]
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -450,4 +456,327 @@ async fn a_message_too_long_without_its_description_still_fits(pool: PgPool) {
     assert!(!content.contains("https://"), "{content}");
     assert!(content.contains("Lien\u{202f}: dans l’appli"), "{content}");
     assert!(content.ends_with("Dis dans l’appli si tu viens."));
+}
+
+async fn cancel(u: &Users, meeting: &Value) {
+    let cancel = format!("{}/cancel", path(meeting));
+    let (status, body) = api(&u.app, "POST", &cancel, Some(&u.admin), None).await;
+    assert_eq!(status, 200, "{body}");
+}
+
+/// What a run at `at` adds to the book Guild's channel.
+async fn posted_at(u: &Users, at: OffsetDateTime) -> Vec<String> {
+    u.app.clock.set(at);
+    let before = contents(u, BOOK_CHANNEL).await.len();
+    run(u).await;
+    contents(u, BOOK_CHANNEL).await.split_off(before)
+}
+
+/// A book Guild that takes every post, and a Meeting on 14 March already
+/// announced in it.
+async fn told(u: &Users) -> Value {
+    reading_guild(u, BOOK_GUILD, BOOK_CHANNEL).await;
+    answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
+    let meeting = create(
+        u,
+        json!({ "starts_at": "2030-03-14T18:00:00Z", "place": "Chez Léa" }),
+    )
+    .await;
+    assert_eq!(posted_at(u, NOW + Duration::minutes(1)).await.len(), 1);
+    meeting
+}
+
+const NOTHING: [String; 0] = [];
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn quick_edits_make_one_changed_post_with_the_final_values(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+
+    u.app.clock.set(datetime!(2030-03-02 10:00 UTC));
+    edit(&u, &meeting, json!({ "starts_at": "2030-03-15T18:00:00Z" })).await;
+    u.app.clock.set(datetime!(2030-03-02 10:04 UTC));
+    let link = "https://example.test/salon";
+    let body = json!({ "place": "Au café", "link": link });
+    edit(&u, &meeting, body).await;
+    let changed_at: OffsetDateTime = sqlx::query_scalar("SELECT changed_at FROM meetings")
+        .fetch_one(&u.pool)
+        .await
+        .unwrap();
+
+    u.app.clock.set(datetime!(2030-03-02 10:08 UTC));
+    let due = timer::run_due(&u.app.state).await.expect("to come");
+    // Five minutes after the last edit.
+    let quiet = changed_at + Duration::minutes(5);
+    assert_eq!(due, quiet);
+    assert_eq!(contents(&u, BOOK_CHANNEL).await.len(), 1);
+
+    assert_eq!(
+        posted_at(&u, quiet).await,
+        ["Rencontre modifiée\n\
+          Vendredi 15 mars à 19:00\n\
+          Lieu\u{202f}: Au café\n\
+          Lien\u{202f}: https://example.test/salon\n\
+          \n\
+          Dis dans l’appli si tu viens."]
+    );
+    assert_eq!(
+        posted_at(&u, datetime!(2030-03-02 11:00 UTC)).await,
+        NOTHING
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn other_edits_post_nothing_and_a_later_change_posts_again(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+
+    u.app.clock.set(datetime!(2030-03-02 10:00 UTC));
+    let body = json!({ "description": "Autre chose", "ends_at": "2030-03-14T20:00:00Z" });
+    edit(&u, &meeting, body).await;
+    assert_eq!(
+        posted_at(&u, datetime!(2030-03-02 11:00 UTC)).await,
+        NOTHING
+    );
+
+    edit(&u, &meeting, json!({ "place": "Au café" })).await;
+    let first = posted_at(&u, datetime!(2030-03-02 12:00 UTC)).await;
+    assert_eq!(first.len(), 1);
+    // What was cleared is said, or the post would look like the last one.
+    edit(&u, &meeting, json!({ "place": null })).await;
+    assert_eq!(
+        posted_at(&u, datetime!(2030-03-02 13:00 UTC)).await,
+        ["Rencontre modifiée\n\
+          Jeudi 14 mars à 19:00\n\
+          Lieu retiré\n\
+          \n\
+          Autre chose\n\
+          \n\
+          Dis dans l’appli si tu viens."]
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_late_changed_post_goes_out_until_the_start(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    edit(&u, &meeting, json!({ "place": "Au café" })).await;
+
+    let posts = posted_at(&u, datetime!(2030-03-14 17:59 UTC)).await;
+
+    let changed = |p: &String| p.starts_with("Rencontre modifiée");
+    assert_eq!(posts.iter().filter(|p| changed(p)).count(), 1, "{posts:?}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_change_not_yet_quiet_at_the_start_is_never_posted(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    posted_at(&u, datetime!(2030-03-14 17:00 UTC)).await;
+    u.app.clock.set(datetime!(2030-03-14 17:57 UTC));
+    edit(&u, &meeting, json!({ "place": "Au café" })).await;
+
+    assert_eq!(
+        posted_at(&u, datetime!(2030-03-14 18:03 UTC)).await,
+        NOTHING
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_change_made_before_the_switch_was_on_is_not_posted(pool: PgPool) {
+    let u = club(pool).await;
+    let guild = joined(&u, BOOK_GUILD).await;
+    change(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
+    answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
+    let meeting = announced(&u).await;
+    u.app.clock.set(datetime!(2030-03-02 10:00 UTC));
+    edit(&u, &meeting, json!({ "place": "Au café" })).await;
+
+    u.app.clock.set(datetime!(2030-03-02 10:02 UTC));
+    change(&u, &guild, json!({ "book_club_enabled": true })).await;
+
+    assert_eq!(
+        posted_at(&u, datetime!(2030-03-02 11:00 UTC)).await,
+        NOTHING
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_cancellation_is_posted_once_and_stops_the_rest(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    u.app.clock.set(datetime!(2030-03-02 10:00 UTC));
+    let body = json!({ "link": "https://example.test/salon", "description": "Venez" });
+    edit(&u, &meeting, body).await;
+    cancel(&u, &meeting).await;
+
+    // Nothing is said of a link to a Meeting that will not be, and nobody is
+    // asked to answer.
+    assert_eq!(
+        posted_at(&u, datetime!(2030-03-02 11:00 UTC)).await,
+        ["Rencontre annulée\nJeudi 14 mars à 19:00\nLieu\u{202f}: Chez Léa"]
+    );
+    // The evening before.
+    assert_eq!(posted_at(&u, REMINDER).await, NOTHING);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_deleted_meeting_posts_nothing(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    u.app.clock.set(datetime!(2030-03-02 10:00 UTC));
+    edit(&u, &meeting, json!({ "place": "Au café" })).await;
+    let (status, _) = api(&u.app, "DELETE", &path(&meeting), Some(&u.admin), None).await;
+    assert_eq!(status, 204);
+
+    assert_eq!(posted_at(&u, REMINDER).await, NOTHING);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_late_cancellation_goes_out_until_the_start(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    cancel(&u, &meeting).await;
+
+    let posts = posted_at(&u, datetime!(2030-03-14 17:59 UTC)).await;
+
+    assert_eq!(posts.len(), 1);
+    assert!(posts[0].starts_with("Rencontre annulée"), "{posts:?}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_cancellation_of_a_meeting_that_has_started_is_dropped(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    cancel(&u, &meeting).await;
+
+    assert_eq!(
+        posted_at(&u, datetime!(2030-03-14 18:00 UTC)).await,
+        NOTHING
+    );
+}
+
+/// 20:00 in Paris the day before the Meeting [`told`] creates.
+const REMINDER: OffsetDateTime = datetime!(2030-03-13 19:00 UTC);
+
+async fn answer(u: &Users, token: &str, meeting: &Value) {
+    let url = format!("{}/answer", path(meeting));
+    let body = json!({ "going": true });
+    let (status, body) = api(&u.app, "PUT", &url, Some(token), Some(body)).await;
+    assert_eq!(status, 200, "{body}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_reminder_says_how_many_are_going_and_names_nobody(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    answer(&u, &u.ann, &meeting).await;
+    answer(&u, &u.bob, &meeting).await;
+
+    u.app.clock.set(REMINDER - Duration::hours(1));
+    assert_eq!(timer::run_due(&u.app.state).await, Some(REMINDER));
+    assert_eq!(contents(&u, BOOK_CHANNEL).await.len(), 1);
+
+    assert_eq!(
+        posted_at(&u, REMINDER).await,
+        ["Rappel de rencontre\n\
+          Jeudi 14 mars à 19:00\n\
+          Lieu\u{202f}: Chez Léa\n\
+          2 personnes viennent.\n\
+          \n\
+          Dis dans l’appli si tu viens."]
+    );
+    assert_eq!(posted_at(&u, REMINDER + Duration::hours(1)).await, NOTHING);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_reminder_counts_one_or_nobody(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    let second = create(&u, json!({ "starts_at": "2030-03-21T18:00:00Z" })).await;
+    posted_at(&u, NOW + Duration::minutes(2)).await;
+    answer(&u, &u.ann, &meeting).await;
+
+    let one = posted_at(&u, REMINDER).await;
+    let nobody = posted_at(&u, REMINDER + Duration::days(7)).await;
+
+    assert_eq!(second["going"], json!([]));
+    assert!(one[0].contains("\n1 personne vient.\n"), "{one:?}");
+    assert!(
+        nobody[0].contains("\nPersonne n’a encore dit venir.\n"),
+        "{nobody:?}"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_reminder_follows_a_reschedule(pool: PgPool) {
+    let u = club(pool).await;
+    let meeting = told(&u).await;
+    assert_eq!(posted_at(&u, REMINDER).await.len(), 1);
+    edit(&u, &meeting, json!({ "starts_at": "2030-03-14T19:00:00Z" })).await;
+    // The same evening: the change is told, the Reminder has been.
+    let same_day = posted_at(&u, REMINDER + Duration::minutes(10)).await;
+    assert_eq!(same_day.len(), 1, "{same_day:?}");
+
+    edit(&u, &meeting, json!({ "starts_at": "2030-03-20T18:00:00Z" })).await;
+    assert_eq!(posted_at(&u, REMINDER + Duration::days(1)).await.len(), 1);
+    let again = posted_at(&u, datetime!(2030-03-19 19:00 UTC)).await;
+
+    assert_eq!(again.len(), 1, "{again:?}");
+    assert!(
+        again[0].starts_with("Rappel de rencontre\nMercredi 20 mars à 19:00"),
+        "{again:?}"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_start_set_after_its_evening_before_has_no_reminder(pool: PgPool) {
+    let u = club(pool).await;
+    reading_guild(&u, BOOK_GUILD, BOOK_CHANNEL).await;
+    answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
+    u.app.clock.set(REMINDER + Duration::minutes(30));
+    create(&u, json!({ "starts_at": "2030-03-14T18:00:00Z" })).await;
+
+    let posts = posted_at(&u, REMINDER + Duration::hours(1)).await;
+
+    assert_eq!(posts.len(), 1, "{posts:?}");
+    assert!(
+        posts[0].starts_with("Nouvelle rencontre du club"),
+        "{posts:?}"
+    );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reminder_planned_before_the_switch_was_on_is_not_posted(pool: PgPool) {
+    let u = club(pool).await;
+    let guild = joined(&u, BOOK_GUILD).await;
+    change(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
+    answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
+    announced(&u).await;
+    u.app.clock.set(REMINDER + Duration::minutes(1));
+    change(&u, &guild, json!({ "book_club_enabled": true })).await;
+
+    assert_eq!(posted_at(&u, REMINDER + Duration::hours(1)).await, NOTHING);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_late_reminder_goes_out_until_the_start(pool: PgPool) {
+    let u = club(pool).await;
+    told(&u).await;
+
+    let posts = posted_at(&u, datetime!(2030-03-14 17:59 UTC)).await;
+
+    assert_eq!(posts.len(), 1);
+    assert!(posts[0].starts_with("Rappel de rencontre"), "{posts:?}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reminder_for_a_meeting_that_has_started_is_dropped(pool: PgPool) {
+    let u = club(pool).await;
+    told(&u).await;
+
+    assert_eq!(
+        posted_at(&u, datetime!(2030-03-14 18:00 UTC)).await,
+        NOTHING
+    );
 }

@@ -1,8 +1,8 @@
 //! Meeting posts: which are due, in which Guilds, and their claims. Everything
 //! is computed when the timer runs; only the claims are stored.
 //!
-//! A new kind is a variant of [`Kind`] (the table already holds all four), a
-//! line in [`plan`] and its words in [`wording`].
+//! A new kind is a variant of [`Kind`], a line in [`plan`], its words in
+//! [`wording`] and a migration that lets `meeting_post_claims.kind` hold it.
 
 mod wording;
 
@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 use twilight_model::id::{Id, marker::GuildMarker};
 use uuid::Uuid;
 
-use super::references;
+use super::{answers, references, schedule};
 use crate::{
     discord::posts::{self, NotPosted},
     error::ApiError,
@@ -24,6 +24,9 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Announced,
+    Changed,
+    Cancelled,
+    Reminder,
 }
 
 impl Kind {
@@ -31,6 +34,9 @@ impl Kind {
     fn as_str(self) -> &'static str {
         match self {
             Kind::Announced => "announced",
+            Kind::Changed => "changed",
+            Kind::Cancelled => "cancelled",
+            Kind::Reminder => "reminder",
         }
     }
 }
@@ -40,6 +46,10 @@ struct Scheduled {
     id: Uuid,
     starts_at: OffsetDateTime,
     created_at: OffsetDateTime,
+    /// When the current start was set.
+    schedule_set_at: OffsetDateTime,
+    /// The last change of the start, the place or the link.
+    changed_at: Option<OffsetDateTime>,
     cancelled_at: Option<OffsetDateTime>,
 }
 
@@ -57,6 +67,9 @@ struct Guild {
 struct Planned {
     kind: Kind,
     at: OffsetDateTime,
+    /// When what it tells happened. A Guild whose switch was not on then
+    /// skips it.
+    since: OffsetDateTime,
 }
 
 /// What a post says of its Meeting, as it is when the claim is taken.
@@ -64,6 +77,9 @@ struct Claimed {
     starts_at: OffsetDateTime,
     place: Option<String>,
     link: Option<String>,
+    /// Whether the place or the link was among what last changed.
+    changed_place: bool,
+    changed_link: bool,
     description: Option<String>,
 }
 
@@ -77,10 +93,30 @@ fn plan(meeting: &Scheduled) -> Vec<Planned> {
     let mut planned = vec![Planned {
         kind: Kind::Announced,
         at: meeting.created_at,
+        since: meeting.created_at,
     }];
-    // A cancelled Meeting is no longer announced.
-    if meeting.cancelled_at.is_some() {
-        planned.retain(|p| p.kind != Kind::Announced);
+    // Told once left alone, so that quick edits make one post.
+    if let Some(changed) = meeting.changed_at {
+        planned.push(Planned {
+            kind: Kind::Changed,
+            at: changed + schedule::QUIET,
+            since: changed,
+        });
+    }
+    if let Some(at) = schedule::reminder_at(meeting.starts_at, meeting.schedule_set_at) {
+        planned.push(Planned {
+            kind: Kind::Reminder,
+            at,
+            since: at,
+        });
+    }
+    // A cancelled Meeting says nothing but that it is cancelled.
+    if let Some(cancelled) = meeting.cancelled_at {
+        planned = vec![Planned {
+            kind: Kind::Cancelled,
+            at: cancelled,
+            since: cancelled,
+        }];
     }
     // Once the Meeting has started, a post is dropped.
     planned.retain(|p| p.at < meeting.starts_at);
@@ -108,7 +144,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
             let guilds = schedule.guilds.iter().filter(|guild| {
                 concerns(guild, meeting)
                     // What was planned before the switch was on is skipped.
-                    && planned.at >= guild.since
+                    && planned.since >= guild.since
                     && !schedule.claimed.contains(&(
                         meeting.id,
                         planned.kind.as_str().to_owned(),
@@ -119,7 +155,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
             for guild in guilds {
                 if planned.at > now {
                     next = Some(next.map_or(planned.at, |next| next.min(planned.at)));
-                } else if let Err(error) = deliver(state, meeting.id, guild, planned).await {
+                } else if let Err(error) = deliver(state, meeting, guild, planned).await {
                     tracing::error!(
                         %error, meeting_id = %meeting.id, guild_id = %guild.id,
                         kind = planned.kind.as_str(), "Meeting post failed"
@@ -155,7 +191,7 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
     } else {
         sqlx::query_as!(
             Scheduled,
-            "SELECT id, starts_at, created_at, cancelled_at
+            "SELECT id, starts_at, created_at, schedule_set_at, changed_at, cancelled_at
              FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
             now,
         )
@@ -185,17 +221,27 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
 /// kept when the Guild cannot be posted in.
 async fn deliver(
     state: &AppState,
-    meeting: Uuid,
+    scheduled: &Scheduled,
     guild: &Guild,
     planned: Planned,
 ) -> Result<(), ApiError> {
-    let Some(claimed) = claim(state, meeting, guild.id, planned).await? else {
+    let Some(claimed) = claim(state, scheduled, guild.id, planned).await? else {
         return Ok(());
     };
+    let meeting = scheduled.id;
     let kind = planned.kind.as_str();
     let posted = async {
         let books = references::subjects(&state.db, meeting).await?;
-        let text = wording::message(planned.kind, &claimed, &books);
+        // All a post says of Answers.
+        let going = match planned.kind {
+            Kind::Reminder => Some(
+                answers::users_answering(&state.db, meeting, Some(true))
+                    .await?
+                    .len(),
+            ),
+            Kind::Announced | Kind::Changed | Kind::Cancelled => None,
+        };
+        let text = wording::message(planned.kind, &claimed, &books, going);
         let discord_id: Option<Id<GuildMarker>> = Id::new_checked(guild.discord_id.cast_unsigned());
         let discord_id =
             discord_id.ok_or_else(|| anyhow::anyhow!("a Guild is stored with id 0"))?;
@@ -238,10 +284,12 @@ fn may_be_taken_later(error: &NotPosted) -> bool {
 }
 
 /// Take the claim; None when this process did not. The Meeting and the switch
-/// are checked again, as either may have changed since they were read.
+/// are checked again, as either may have changed since they were read: a
+/// "changed" post is for the change it was planned from, and a Reminder for the
+/// start.
 async fn claim(
     state: &AppState,
-    meeting: Uuid,
+    meeting: &Scheduled,
     guild: Uuid,
     planned: Planned,
 ) -> Result<Option<Claimed>, ApiError> {
@@ -252,17 +300,22 @@ async fn claim(
              SELECT m.id, $2, g.id, $4, $5 FROM meetings m, guilds g
              WHERE m.id = $1 AND g.id = $3 AND m.starts_at > $5
                AND (m.cancelled_at IS NULL OR $2 = 'cancelled')
-               AND g.book_club_enabled AND g.book_club_enabled_at <= $4
+               AND ($2 <> 'changed' OR m.changed_at = $6)
+               AND ($2 <> 'reminder' OR m.schedule_set_at = $7)
+               AND g.book_club_enabled AND g.book_club_enabled_at <= $8
              ON CONFLICT DO NOTHING
              RETURNING meeting_id
          )
-         SELECT m.starts_at, m.place, m.link, m.description
+         SELECT m.starts_at, m.place, m.link, m.changed_place, m.changed_link, m.description
          FROM meetings m JOIN taken t ON t.meeting_id = m.id",
-        meeting,
+        meeting.id,
         planned.kind.as_str(),
         guild,
         planned.at,
         state.clock.now(),
+        meeting.changed_at,
+        meeting.schedule_set_at,
+        planned.since,
     )
     .fetch_optional(&state.db)
     .await?;

@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH taken AS (\n             INSERT INTO meeting_post_claims (meeting_id, kind, guild_id, planned_at, claimed_at)\n             SELECT m.id, $2, g.id, $4, $5 FROM meetings m, guilds g\n             WHERE m.id = $1 AND g.id = $3 AND m.starts_at > $5\n               AND (m.cancelled_at IS NULL OR $2 = 'cancelled')\n               AND ($2 <> 'changed' OR m.changed_at = $6)\n               AND ($2 <> 'reminder' OR m.schedule_set_at = $7)\n               AND g.book_club_enabled AND g.book_club_enabled_at <= $8\n             ON CONFLICT DO NOTHING\n             RETURNING meeting_id\n         )\n         SELECT m.starts_at, m.place, m.link, m.changed_place, m.changed_link, m.description\n         FROM meetings m JOIN taken t ON t.meeting_id = m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "starts_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "place",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "place"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "link",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "link"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "changed_place",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_place"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "changed_link",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_link"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "description"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "922c2b18c049324394367d3197c461fac812135260c2195ec2ef2c783a340d20"
+}

@@ -15,14 +15,11 @@ use serde::Serialize;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use super::{answers, references};
-use crate::{clock, error::ApiError, ids::UserId, push, state::AppState};
+use super::{answers, references, schedule};
+use crate::{error::ApiError, ids::UserId, push, state::AppState};
 
 /// How many days before the start, in Paris, those yet to answer are asked.
 const ANSWER_REQUEST_DAYS: [i64; 3] = [7, 3, 1];
-const REMINDER_DAYS: i64 = 1;
-/// The Paris hour of the Answer requests and the Reminder.
-const EVENING: i8 = 20;
 /// An Answer request this close to the announcement says nothing new.
 const AFTER_ANNOUNCEMENT: Duration = Duration::hours(24);
 /// Answer requests and Reminders are planned only for Meetings this close,
@@ -78,29 +75,24 @@ struct Planned {
     at: OffsetDateTime,
 }
 
-/// 20:00 in Paris, `days` before the Paris date of the start.
-fn evening_before(meeting: &Scheduled, days: i64) -> Option<OffsetDateTime> {
-    let date = clock::in_paris(meeting.starts_at).date();
-    clock::paris_at(date.checked_sub(Duration::days(days))?, EVENING)
-}
-
 /// The Answer requests and the Reminder of the current start. One whose time had
 /// passed when the start was set is not planned.
 fn timed(meeting: &Scheduled) -> impl Iterator<Item = Planned> {
-    let at = |kind, days| {
-        Some(Planned {
-            kind,
-            at: evening_before(meeting, days)?,
-        })
-    };
     let requests = ANSWER_REQUEST_DAYS
         .into_iter()
-        .filter_map(move |days| at(Kind::AnswerRequest, days))
+        .filter_map(|days| schedule::evening_before(meeting.starts_at, days))
         // A reschedule keeps the announcement's instant.
-        .filter(|p| p.at - meeting.created_at >= AFTER_ANNOUNCEMENT);
-    requests
-        .chain(at(Kind::Reminder, REMINDER_DAYS))
-        .filter(|p| p.at > meeting.schedule_set_at)
+        .filter(|at| *at - meeting.created_at >= AFTER_ANNOUNCEMENT)
+        .filter(|at| *at > meeting.schedule_set_at)
+        .map(|at| Planned {
+            kind: Kind::AnswerRequest,
+            at,
+        });
+    let reminder = schedule::reminder_at(meeting.starts_at, meeting.schedule_set_at);
+    requests.chain(reminder.map(|at| Planned {
+        kind: Kind::Reminder,
+        at,
+    }))
 }
 
 /// Every push the Meeting plans at `now`, sent or not.
@@ -322,50 +314,4 @@ async fn recipients_of(
         .fetch_all(&state.db)
         .await?;
     Ok(users.into_iter().map(Into::into).collect())
-}
-
-#[cfg(test)]
-mod tests {
-    use time::macros::datetime;
-
-    use super::*;
-
-    #[test]
-    fn the_evening_is_counted_from_the_paris_date_across_a_dst_change() {
-        for (starts_at, days, evening) in [
-            // Already 15 March in Paris.
-            (
-                datetime!(2030-03-14 23:30 UTC),
-                1,
-                datetime!(2030-03-14 19:00 UTC),
-            ),
-            // The clocks go back on 27 October.
-            (
-                datetime!(2030-10-29 18:00 UTC),
-                3,
-                datetime!(2030-10-26 18:00 UTC),
-            ),
-            (
-                datetime!(2030-10-29 18:00 UTC),
-                1,
-                datetime!(2030-10-28 19:00 UTC),
-            ),
-        ] {
-            let meeting = Scheduled {
-                id: Uuid::nil(),
-                starts_at,
-                place: None,
-                link: None,
-                created_by: None,
-                created_at: starts_at,
-                schedule_set_at: starts_at,
-                changed_at: None,
-                changed_start: false,
-                changed_place: false,
-                changed_link: false,
-                cancelled_at: None,
-            };
-            assert_eq!(evening_before(&meeting, days), Some(evening));
-        }
-    }
 }
