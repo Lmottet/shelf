@@ -68,6 +68,8 @@ import type {
   PublicBlogPost,
   Quote,
   QuoteWithEdition,
+  RandomReply,
+  RandomReplyInput,
   Reading,
   ReadingGoal,
   RegisterPushToken,
@@ -2616,6 +2618,314 @@ export const listGuildChannels = async (id: string, options?: Parameters<typeof 
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listRandomRepliesResponse200 = {
+  data: RandomReply[]
+  status: 200
+}
+
+export type listRandomRepliesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listRandomRepliesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listRandomRepliesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listRandomRepliesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listRandomRepliesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listRandomRepliesResponseSuccess = (listRandomRepliesResponse200) & {
+  headers: Headers;
+};
+export type listRandomRepliesResponseError = (listRandomRepliesResponse401 | listRandomRepliesResponse403 | listRandomRepliesResponse429 | listRandomRepliesResponse500 | listRandomRepliesResponse503) & {
+  headers: Headers;
+};
+
+export type listRandomRepliesResponse = (listRandomRepliesResponseSuccess | listRandomRepliesResponseError)
+
+export const getListRandomRepliesUrl = () => {
+
+
+
+
+  return `/discord/random-replies`
+}
+
+/**
+ * Admin only. By text.
+ * @summary List every Random reply.
+ */
+export const listRandomReplies = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listRandomRepliesResponse> => {
+
+  return kyFetch<listRandomRepliesResponse>(getListRandomRepliesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createRandomReplyResponse201 = {
+  data: RandomReply
+  status: 201
+}
+
+export type createRandomReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createRandomReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createRandomReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createRandomReplyResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createRandomReplyResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createRandomReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createRandomReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createRandomReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createRandomReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createRandomReplyResponseSuccess = (createRandomReplyResponse201) & {
+  headers: Headers;
+};
+export type createRandomReplyResponseError = (createRandomReplyResponse400 | createRandomReplyResponse401 | createRandomReplyResponse403 | createRandomReplyResponse413 | createRandomReplyResponse415 | createRandomReplyResponse422 | createRandomReplyResponse429 | createRandomReplyResponse500 | createRandomReplyResponse503) & {
+  headers: Headers;
+};
+
+export type createRandomReplyResponse = (createRandomReplyResponseSuccess | createRandomReplyResponseError)
+
+export const getCreateRandomReplyUrl = () => {
+
+
+
+
+  return `/discord/random-replies`
+}
+
+/**
+ * Admin only. The bot has it at once.
+ * @summary Create a Random reply.
+ */
+export const createRandomReply = async (randomReplyInput: RandomReplyInput, options?: Parameters<typeof kyFetch>[1]): Promise<createRandomReplyResponse> => {
+
+  return kyFetch<createRandomReplyResponse>(getCreateRandomReplyUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', randomReplyInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceRandomReplyResponse200 = {
+  data: RandomReply
+  status: 200
+}
+
+export type replaceRandomReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceRandomReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceRandomReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceRandomReplyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceRandomReplyResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceRandomReplyResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceRandomReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceRandomReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceRandomReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceRandomReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceRandomReplyResponseSuccess = (replaceRandomReplyResponse200) & {
+  headers: Headers;
+};
+export type replaceRandomReplyResponseError = (replaceRandomReplyResponse400 | replaceRandomReplyResponse401 | replaceRandomReplyResponse403 | replaceRandomReplyResponse404 | replaceRandomReplyResponse413 | replaceRandomReplyResponse415 | replaceRandomReplyResponse422 | replaceRandomReplyResponse429 | replaceRandomReplyResponse500 | replaceRandomReplyResponse503) & {
+  headers: Headers;
+};
+
+export type replaceRandomReplyResponse = (replaceRandomReplyResponseSuccess | replaceRandomReplyResponseError)
+
+export const getReplaceRandomReplyUrl = (id: string,) => {
+
+
+
+
+  return `/discord/random-replies/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. The bot has it at once.
+ * @summary Replace a Random reply.
+ */
+export const replaceRandomReply = async (id: string,
+    randomReplyInput: RandomReplyInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceRandomReplyResponse> => {
+
+  return kyFetch<replaceRandomReplyResponse>(getReplaceRandomReplyUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', randomReplyInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteRandomReplyResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteRandomReplyResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteRandomReplyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteRandomReplyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteRandomReplyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteRandomReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteRandomReplyResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteRandomReplyResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteRandomReplyResponseSuccess = (deleteRandomReplyResponse204) & {
+  headers: Headers;
+};
+export type deleteRandomReplyResponseError = (deleteRandomReplyResponse400 | deleteRandomReplyResponse401 | deleteRandomReplyResponse403 | deleteRandomReplyResponse404 | deleteRandomReplyResponse429 | deleteRandomReplyResponse500 | deleteRandomReplyResponse503) & {
+  headers: Headers;
+};
+
+export type deleteRandomReplyResponse = (deleteRandomReplyResponseSuccess | deleteRandomReplyResponseError)
+
+export const getDeleteRandomReplyUrl = (id: string,) => {
+
+
+
+
+  return `/discord/random-replies/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Random reply for good.
+ */
+export const deleteRandomReply = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteRandomReplyResponse> => {
+
+  return kyFetch<deleteRandomReplyResponse>(getDeleteRandomReplyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }
