@@ -36,9 +36,5 @@ Nothing.
 
 ## Endpoints
 
-`GET /tags`, `POST /tags`, `PATCH /tags/{id}`, `DELETE /tags/{id}`, and whether a Tag is used
-([to build](https://github.com/Lmottet/shelf/issues/411)).
-
-## API needed first
-
-[Say whether a Tag is on any book](https://github.com/Lmottet/shelf/issues/411).
+`GET /tags` (its `in_use` says whether books have a Tag), `POST /tags`, `PATCH /tags/{id}`,
+`DELETE /tags/{id}`.

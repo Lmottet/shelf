@@ -79,8 +79,4 @@ The tab, the search text, the filters, the sort and the year.
 - `GET /me/library/items`: your books, for the marks and "not in my books".
 - `GET /libraries/{id}/stats?year=` and `GET /libraries/{id}/badges`. The all-time stats and the
   Badges also say whether the stats tab is shown.
-- Their finished books: [to build](https://github.com/Lmottet/shelf/issues/406).
-
-## API needed first
-
-[List the books finished in a year](https://github.com/Lmottet/shelf/issues/406).
+- `GET /libraries/{id}/finished-readings?year=`: their finished books.

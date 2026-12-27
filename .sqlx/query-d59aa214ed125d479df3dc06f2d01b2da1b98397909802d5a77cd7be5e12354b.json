@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id, t.name::text AS \"name!\", t.is_spoiler, t.is_mood, t.color FROM tags t ORDER BY t.name, t.id",
+  "query": "SELECT t.id, t.name::text AS \"name!\", t.is_spoiler, t.is_mood, t.color , EXISTS (SELECT 1 FROM item_tags it WHERE it.tag_id = t.id) AS \"in_use!\"\n         FROM tags t ORDER BY t.name, t.id",
   "describe": {
     "columns": [
       {
@@ -52,6 +52,12 @@
             "name": "color"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "in_use!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -62,8 +68,9 @@
       null,
       false,
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "2e4eee3c6e2306406ef5c0309f5b7ffa024d582461b9051eed7d74aff3bfa260"
+  "hash": "d59aa214ed125d479df3dc06f2d01b2da1b98397909802d5a77cd7be5e12354b"
 }

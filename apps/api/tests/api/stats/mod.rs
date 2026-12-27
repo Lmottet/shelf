@@ -1,6 +1,7 @@
 //! Stats, Reading goals, Streak and Badges.
 
 mod badges;
+mod finished;
 mod goals;
 mod library;
 mod loans_given;
