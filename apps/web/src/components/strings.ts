@@ -18,6 +18,11 @@ export const fr = {
     names: { fr: 'Français', en: 'English' },
     notSaved: 'La langue n’a pas été enregistrée. Réessaie.',
   },
+  cantReach: {
+    title: 'Impossible de joindre Shelf',
+    description: 'Vérifie ta connexion, ou patiente un instant.',
+    retry: 'Réessayer',
+  },
   notFound: {
     title: 'Page introuvable',
     description: 'Cette adresse ne mène à aucune page.',
@@ -39,6 +44,11 @@ export const en = {
     switcher: '{{code}} (Language: {{language}})',
     names: { fr: 'Français', en: 'English' },
     notSaved: 'The language wasn’t saved. Try again.',
+  },
+  cantReach: {
+    title: 'Can’t reach Shelf',
+    description: 'Check your connection, or give it a moment.',
+    retry: 'Try again',
   },
   notFound: {
     title: 'Page not found',
