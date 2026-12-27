@@ -574,7 +574,7 @@ pub(crate) async fn in_order(db: &sqlx::PgPool, ids: &[Uuid]) -> Result<Vec<Uuid
 
 /// The Editions a typed search finds, in no order: those of an ISBN-10 or
 /// ISBN-13, or those whose title and Author names hold every word, ignoring
-/// case and accents.
+/// case and accents. Punctuation parts words and is never required.
 pub(crate) async fn search(db: &sqlx::PgPool, typed: &str) -> Result<Vec<Uuid>, ApiError> {
     if let Some(isbn) = Isbn13::parse(typed) {
         let found = sqlx::query_scalar!(
@@ -585,10 +585,9 @@ pub(crate) async fn search(db: &sqlx::PgPool, typed: &str) -> Result<Vec<Uuid>, 
         .await?;
         return Ok(found);
     }
-    let words: Vec<String> = typed
-        .split(|c: char| c.is_whitespace() || c == ',')
-        .map(str::to_owned)
-        .collect();
+    // Accents typed apart from their letter stay with it.
+    let parts = |c: char| !(c.is_alphanumeric() || ('\u{300}'..='\u{36f}').contains(&c));
+    let words: Vec<String> = typed.split(parts).map(str::to_owned).collect();
     // What nothing is left of would be in every title.
     let mut keys = typeahead::keys(db, &words).await?;
     keys.retain(|key| !key.is_empty());
