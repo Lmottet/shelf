@@ -47,17 +47,20 @@ the same "you have it" and "on your Wishlist" marks, and no actions.
 
 ## Stats
 
-Their stats and Badges: the same figures and year choice as your own Stats page, with their Reading
-goal. Only earned Badges are shown, and the Streak only while it is alive. The figures are those of
-the Stats page.
+Their stats and Badges: the same year choice, figures, finished books and order as your own
+[Stats page](stats.md), with their Reading goal. It is read-only: there is nothing to set, and no
+quiet line. A finished book shows their rating. Empty parts are hidden (principle 4), and spoiler
+Tags among the top Tags stay blurred until you press them. The tab is built once
+[the API can list the books finished](https://github.com/Lmottet/shelf/issues/406).
 
 The tab is not shown when they have no finished book and no Badge at all. While that is not known,
 or if it cannot be found out, the tab stays.
 
 ## Actions
 
-**Open** a book, which shows their copy ([the book](book.md), `?with=`), or a Series. Nothing on
-their Library changes from here, and you add a book from its page.
+**Open** a book (a finished one on the stats tab included), which shows their copy
+([the book](book.md), `?with=`), or a Series. Nothing on their Library changes
+from here, and you add a book from its page.
 
 ## States
 
@@ -77,3 +80,4 @@ The tab, the search text, the filters, the sort and the year.
 - `GET /me/library/items`: your books, for the marks and "not in my books".
 - `GET /libraries/{id}/stats?year=` and `GET /libraries/{id}/badges`. The all-time stats and the
   Badges also say whether the stats tab is shown.
+- Their finished books: [to build](https://github.com/Lmottet/shelf/issues/406).
