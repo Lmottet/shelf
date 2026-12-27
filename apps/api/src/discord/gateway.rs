@@ -51,7 +51,6 @@ pub fn start(state: AppState) -> Option<Bot> {
     let token = token.expose_secret().to_owned();
     let (stop, stopped) = oneshot::channel();
     let discord = state.discord.clone();
-    // Its panic is logged where it happens, which is what reports its stack.
     let shard = tokio::spawn(logging_panic("Discord gateway", run(state, token, stopped)));
     let task = tokio::spawn(async move {
         if let Err(error) = shard.await

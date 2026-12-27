@@ -55,6 +55,7 @@ pub(crate) async fn request_id(req: Request, next: Next) -> Response {
         "request",
         request_id = %id,
         route,
+        method = %req.method(),
         user_id = tracing::field::Empty
     );
     let mut res = REQUEST_ID

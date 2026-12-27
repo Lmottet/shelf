@@ -18,7 +18,7 @@ Only read: never `resolve`, `archive`, `merge` or `explain` unless the maintaine
 What an event says:
 
 - **title and value**: the fixed message of the `error!`, then its cause, with whatever was quoted or looked like an address replaced by `?`.
-- tags **`request_id`** and **`route`**: absent for a timed job or the Discord bot. **`error_kind`**: what tells two causes apart (`database:<SQLSTATE>`, `panic`, `panic:<task>`).
+- tags **`request_id`** and **`route`** (method and path template): absent for a timed job or the Discord bot. **`error_kind`**: what tells two causes apart (`database:<SQLSTATE>`, `panic`, `panic:<task>`).
 - **release**: the commit that ran, to read the code at (`git show <sha>:<path>`).
 - **user**: the User's UUID. **level** `fatal`: a panic, and its stack is where it panicked; otherwise where it was logged.
 
