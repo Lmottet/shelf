@@ -4,6 +4,7 @@
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize, Serializer};
 use time::OffsetDateTime;
+use tracing::Instrument;
 use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -289,14 +290,18 @@ pub(crate) async fn reset_next_song(
 pub(super) async fn apply(state: &AppState, register: Option<DiscordId>) {
     let wait = state.config.provider_timeout;
     let state = state.clone();
-    let applying = tokio::spawn(async move {
-        state.discord.settings.changed().await;
-        // A switch or a channel changes which timed posts are due.
-        state.timer_wake.notify_one();
-        if let Some(guild) = register.and_then(DiscordId::id) {
-            commands::register_guild(state, guild).await;
+    let applying = tokio::spawn(
+        async move {
+            state.discord.settings.changed().await;
+            // A switch or a channel changes which timed posts are due.
+            state.timer_wake.notify_one();
+            if let Some(guild) = register.and_then(DiscordId::id) {
+                commands::register_guild(state, guild).await;
+            }
         }
-    });
+        // What the task logs is still a line of the request that made the change.
+        .in_current_span(),
+    );
     // Neither a timeout nor a panic in the task fails the request.
     let _ = tokio::time::timeout(wait, applying).await;
 }

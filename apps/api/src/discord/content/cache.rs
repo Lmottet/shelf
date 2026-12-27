@@ -5,6 +5,7 @@
 //! A kind is one field of [`Content`] and one line of [`load`].
 
 use std::sync::Arc;
+use tracing::Instrument;
 
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Mutex;
@@ -81,14 +82,18 @@ async fn stale(state: &AppState) {
 pub(crate) async fn changed(state: &AppState) {
     let wait = state.config.provider_timeout;
     let state = state.clone();
-    let reloading = tokio::spawn(async move {
-        stale(&state).await;
-        if let Err(error) = content(&state).await {
-            tracing::warn!(%error, "Discord content not reloaded");
+    let reloading = tokio::spawn(
+        async move {
+            stale(&state).await;
+            if let Err(error) = content(&state).await {
+                tracing::warn!(%error, "Discord content not reloaded");
+            }
+            // A change of content can change what is due.
+            state.timer_wake.notify_one();
         }
-        // A change of content can change what is due.
-        state.timer_wake.notify_one();
-    });
+        // What the task logs is still a line of the request that made the change.
+        .in_current_span(),
+    );
     let _ = tokio::time::timeout(wait, reloading).await;
 }
 

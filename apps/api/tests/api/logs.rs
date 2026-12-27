@@ -227,6 +227,24 @@ async fn lines_of_an_authenticated_request_name_the_user_and_nothing_else(pool: 
         .unwrap();
     assert_eq!(call("/tags", "failing", by_bearer).await, 500);
 
+    // A request that warns from the task it hands its work to: the content the
+    // bot holds cannot be reloaded after the write.
+    sqlx::query("ALTER TABLE songs RENAME TO songs_gone")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let trigger = json!({
+        "keywords": ["hello"], "reply": "hi", "all_guilds": true, "guild_ids": [],
+    });
+    let req = Request::post("/discord/triggers")
+        .header("x-request-id", "handed-on")
+        .header("cookie", &cookie)
+        .header("origin", WEB_ORIGIN)
+        .header("content-type", "application/json")
+        .body(Body::from(trigger.to_string()))
+        .unwrap();
+    assert_eq!(send(app.router.clone(), req).await.status(), 201);
+
     let logs = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
     let lines = |request_id: &str| {
         let mark = format!("request_id={request_id}");
@@ -239,12 +257,19 @@ async fn lines_of_an_authenticated_request_name_the_user_and_nothing_else(pool: 
         ("by-cookie", admin),
         ("by-bearer", member),
         ("failing", member),
+        ("handed-on", admin),
     ] {
         let span = format!("request{{request_id={request_id} user_id={user}}}:");
         for line in lines(request_id) {
             assert!(line.contains(&span), "{line}");
         }
     }
+    let reload = "Discord content not reloaded";
+    let handed_on = lines("handed-on");
+    assert!(
+        handed_on.iter().any(|l| l.contains(reload)),
+        "{handed_on:?}"
+    );
     let failing = lines("failing");
     assert!(failing.iter().any(|l| l.contains(" ERROR ")), "{failing:?}");
     for request_id in ["no-credential", "unknown-session", "public"] {
