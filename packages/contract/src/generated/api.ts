@@ -69,6 +69,7 @@ import type {
   OwnLibraryItem,
   OwnLoan,
   OwnedEditions,
+  PersonReading,
   Problem,
   ProgressEntry,
   PublicBlogPost,
@@ -5194,6 +5195,69 @@ export const getListLibrariesUrl = () => {
 export const listLibraries = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listLibrariesResponse> => {
 
   return kyFetch<listLibrariesResponse>(getListLibrariesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listReadingNowResponse200 = {
+  data: PersonReading[]
+  status: 200
+}
+
+export type listReadingNowResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listReadingNowResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listReadingNowResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listReadingNowResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listReadingNowResponseSuccess = (listReadingNowResponse200) & {
+  headers: Headers;
+};
+export type listReadingNowResponseError = (listReadingNowResponse401 | listReadingNowResponse429 | listReadingNowResponse500 | listReadingNowResponse503) & {
+  headers: Headers;
+};
+
+export type listReadingNowResponse = (listReadingNowResponseSuccess | listReadingNowResponseError)
+
+export const getListReadingNowUrl = () => {
+
+
+
+
+  return `/libraries/reading`
+}
+
+/**
+ * Every other User with a display name who has a book whose Reading status is
+ * `reading`, owned or not. A person was last active on the latest day one of
+ * their open Readings was started or logged on; people, and each person's
+ * books, come most recently active first, those with no such day last. No time
+ * limit applies, and no dates are answered.
+ * @summary List what the others are reading now.
+ */
+export const listReadingNow = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listReadingNowResponse> => {
+
+  return kyFetch<listReadingNowResponse>(getListReadingNowUrl(),
   {
     ...options,
     method: 'GET'

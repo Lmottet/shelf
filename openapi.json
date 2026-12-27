@@ -7581,6 +7581,79 @@
         ]
       }
     },
+    "/libraries/reading": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "List what the others are reading now.",
+        "description": "Every other User with a display name who has a book whose Reading status is\n`reading`, owned or not. A person was last active on the latest day one of\ntheir open Readings was started or logged on; people, and each person's\nbooks, come most recently active first, those with no such day last. No time\nlimit applies, and no dates are answered.",
+        "operationId": "list_reading_now",
+        "responses": {
+          "200": {
+            "description": "The others who are reading, with their books; empty when nobody is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonReading"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/libraries/{id}": {
       "get": {
         "tags": [
@@ -17060,6 +17133,35 @@
           }
         }
       },
+      "BookBeingRead": {
+        "type": "object",
+        "description": "A book someone is reading.",
+        "required": [
+          "edition",
+          "item_id"
+        ],
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Their Library Item."
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadingPosition",
+                "description": "The latest Progress entry of the current Reading, or null when nothing is\nlogged."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "BorrowedLoan": {
         "type": "object",
         "description": "A Loan another User made to you. Nothing of their Library comes with it but\nthe Edition.",
@@ -19331,6 +19433,32 @@
           "wishlist"
         ]
       },
+      "PersonReading": {
+        "type": "object",
+        "description": "Another User and what they are reading.",
+        "required": [
+          "user",
+          "library_id",
+          "books"
+        ],
+        "properties": {
+          "books": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookBeingRead"
+            },
+            "description": "The most recently active first."
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Their Library, to open it at one of these books."
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserName"
+          }
+        }
+      },
       "Poster": {
         "type": "object",
         "description": "A Post's headline image, as readers get it.",
@@ -19796,6 +19924,31 @@
           "year": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ReadingPosition": {
+        "type": "object",
+        "description": "Where someone stands in a book, without the day they logged it.",
+        "required": [
+          "unit",
+          "position"
+        ],
+        "properties": {
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0 to 100, rounded down; null when the Edition's Length is unknown."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ProgressUnit"
           }
         }
       },
