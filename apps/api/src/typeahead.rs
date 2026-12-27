@@ -1,4 +1,4 @@
-//! The one rule by which a typed name suggests Authors and Series: the
+//! The one rule by which a typed name suggests Authors, Series and members: the
 //! database's `match_key` of the query is found anywhere in the name's, names
 //! starting with it come first, then alphabetically, up to 20.
 
@@ -36,6 +36,34 @@ pub(crate) async fn keys(db: &PgPool, names: &[String]) -> Result<Vec<String>, s
     )
     .fetch_all(db)
     .await
+}
+
+/// The positions in `names` of those `typed` suggests, in the order they are
+/// suggested. Unlike a search of the catalogue, nothing typed suggests from
+/// all of them.
+pub(crate) async fn among(
+    db: &PgPool,
+    names: &[String],
+    typed: &str,
+) -> Result<Vec<usize>, sqlx::Error> {
+    let found = sqlx::query_scalar!(
+        r#"SELECT n.position AS "position!"
+           FROM unnest($1::text[]) WITH ORDINALITY AS n(name, position),
+                LATERAL (SELECT match_key(n.name) AS key) AS held,
+                (SELECT match_key($2) AS key) AS asked
+           WHERE $2 = '' OR (asked.key <> '' AND strpos(held.key, asked.key) > 0)
+           ORDER BY starts_with(held.key, asked.key) DESC, held.key, n.name, n.position
+           LIMIT 20"#,
+        names,
+        typed,
+    )
+    .fetch_all(db)
+    .await?;
+    // Positions count from 1.
+    Ok(found
+        .into_iter()
+        .filter_map(|at| usize::try_from(at - 1).ok())
+        .collect())
 }
 
 /// `query_as!($out, ..)` of the `id` and `name` that `$key` suggests from

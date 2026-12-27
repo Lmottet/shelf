@@ -290,20 +290,18 @@ async fn asked_for(
     Ok(all.swap_remove(found))
 }
 
-/// Someone a caller may ask about.
-struct Member {
-    user: UserId,
-    name: String,
-    /// The name as names are matched (`typeahead`).
-    key: String,
+/// The members a caller may ask about, and when they were read.
+#[derive(Default)]
+pub(super) struct Members(Mutex<Option<(OffsetDateTime, Arc<Named>)>>);
+
+/// Each member, and their names in the same order.
+struct Named {
+    users: Vec<UserId>,
+    names: Vec<String>,
 }
 
-/// The members suggested, and when they were read.
-#[derive(Default)]
-pub(super) struct Members(Mutex<Option<(OffsetDateTime, Arc<[Member]>)>>);
-
 impl Members {
-    async fn of(&self, state: &AppState, viewer: UserId) -> Result<Arc<[Member]>, ApiError> {
+    async fn of(&self, state: &AppState, viewer: UserId) -> Result<Arc<Named>, ApiError> {
         let mut held = self.0.lock().await;
         let now = state.clock.now();
         if let Some((at, members)) = &*held
@@ -311,51 +309,30 @@ impl Members {
         {
             return Ok(members.clone());
         }
-        let found: Vec<(UserId, String)> = libraries::read(&state.db, viewer, Scope::Directory)
+        let (users, names) = libraries::read(&state.db, viewer, Scope::Directory)
             .await?
             .iter()
             .filter_map(|l| Some((l.owner_id(), l.owner().display_name()?.to_owned())))
-            .collect();
-        let names: Vec<String> = found.iter().map(|(_, name)| name.clone()).collect();
-        let keys = typeahead::keys(&state.db, &names).await?;
-        let mut members: Vec<Member> = found
-            .into_iter()
-            .zip(keys)
-            .map(|((user, name), key)| Member { user, name, key })
-            .collect();
-        members.sort_by(|a, b| (&a.key, &a.name).cmp(&(&b.key, &b.name)));
-        let members: Arc<[Member]> = members.into();
+            .unzip();
+        let members = Arc::new(Named { users, names });
         *held = Some((now, members.clone()));
         Ok(members)
     }
 }
 
-/// The members whose name holds what is typed, those starting with it first.
+/// The members what is typed suggests (`typeahead`).
 async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiError> {
     let state = &used.state;
     let viewer = used.user.ok_or(ApiError::NotFound)?;
     let members = state.discord.members.of(state, viewer).await?;
     let typed = typed(&used.data, "member").unwrap_or_default().trim();
-    let key = if typed.is_empty() {
-        String::new()
-    } else {
-        let typed = [typed.to_owned()];
-        let key = typeahead::keys(&state.db, &typed).await?.pop();
-        // What nothing is left of would suggest everyone.
-        match key.filter(|key| !key.is_empty()) {
-            Some(key) => key,
-            None => return Ok(Vec::new()),
-        }
-    };
-    let mut matching: Vec<&Member> = members.iter().filter(|m| m.key.contains(&key)).collect();
-    // Stable: alphabetical within each.
-    matching.sort_by_key(|m| !m.key.starts_with(&key));
-    Ok(matching
+    let found = typeahead::among(&state.db, &members.names, typed).await?;
+    Ok(found
         .into_iter()
-        .map(|m| CommandOptionChoice {
-            name: m.name.clone(),
+        .map(|at| CommandOptionChoice {
+            name: members.names[at].clone(),
             name_localizations: None,
-            value: CommandOptionChoiceValue::String(m.user.get().to_string()),
+            value: CommandOptionChoiceValue::String(members.users[at].get().to_string()),
         })
         .collect())
 }
