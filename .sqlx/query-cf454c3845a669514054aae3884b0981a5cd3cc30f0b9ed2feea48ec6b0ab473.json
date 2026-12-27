@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM timed_posts\n             WHERE guild_id = $1 AND kind = 'birthday' AND date = $2 AND birthday_id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cf454c3845a669514054aae3884b0981a5cd3cc30f0b9ed2feea48ec6b0ab473"
+}

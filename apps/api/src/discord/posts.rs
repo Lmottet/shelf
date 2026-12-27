@@ -43,10 +43,33 @@ pub(crate) fn nonce(parts: &[&[u8]]) -> u64 {
     u64::from_be_bytes(first)
 }
 
+impl NotPosted {
+    /// Whether Discord may have the message all the same: it was not heard
+    /// from, or said it failed after it may have taken it.
+    pub(crate) fn may_have_arrived(&self) -> bool {
+        matches!(self, Self::Unanswered | Self::Refused(500..))
+    }
+
+    /// Whether nothing was posted and it may be later: the only case where a
+    /// claim is given back without risking a second message. A refusal of the
+    /// channel is not tried again.
+    pub(crate) fn can_be_sent_later(&self) -> bool {
+        matches!(
+            self,
+            Self::NoBot | Self::Settings(_) | Self::Refused(401 | 429)
+        )
+    }
+}
+
 /// Post `text` once in the Guild's channel for timed posts, notifying nobody.
 ///
-/// Discord drops a second message with the `nonce` of one it has just taken.
-/// Nonces are the bot's across all Guilds, so one must tell the Guilds apart.
+/// Discord drops a second message with the `nonce` of one it has taken in the
+/// past few minutes. So a send that may or may not have arrived is sent again
+/// at once, with the same nonce, and never later: it cannot post twice. Nonces
+/// are the bot's across all Guilds, so one must tell the Guilds apart.
+///
+/// The error is [`may_have_arrived`](NotPosted::may_have_arrived) if any try
+/// was, whatever the last one got.
 pub(crate) async fn to_post_channel(
     state: &AppState,
     guild: Id<GuildMarker>,
@@ -56,7 +79,22 @@ pub(crate) async fn to_post_channel(
     let channel = settings::post_channel(state, guild)
         .await?
         .ok_or(NotPosted::NoChannel)?;
-    to_channel(state, channel, text, nonce).await
+    let mut doubt = None;
+    // Within seconds of each other, so well within what Discord remembers.
+    let wait = state.config.provider_timeout;
+    for pause in [Some(wait / 8), Some(wait / 2), None] {
+        let error = match to_channel(state, channel, text, nonce).await {
+            Ok(()) => return Ok(()),
+            Err(error) => error,
+        };
+        if !error.may_have_arrived() {
+            return Err(doubt.unwrap_or(error));
+        }
+        doubt = Some(error);
+        let Some(pause) = pause else { break };
+        tokio::time::sleep(pause).await;
+    }
+    Err(doubt.unwrap_or(NotPosted::Unanswered))
 }
 
 /// Post `text` once in this channel, notifying nobody: the one place a message
@@ -102,6 +140,8 @@ async fn taken<T>(
         Ok(Ok(_)) => Ok(()),
         Ok(Err(error)) => Err(match error.kind() {
             ErrorType::Response { status, .. } => NotPosted::Refused(status.get()),
+            // After one 401 the client sends nothing more.
+            ErrorType::Unauthorized => NotPosted::Refused(401),
             _ => NotPosted::Unanswered,
         }),
         Err(_) => Err(NotPosted::Unanswered),

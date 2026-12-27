@@ -26,6 +26,8 @@ const SONG_DAYS: u64 = 8;
 const SONG_DAYS_SPREAD: u64 = 5;
 /// A Song missed by more is skipped.
 const SONG_LATEST: Duration = Duration::hours(2);
+/// How long after giving a claim back the post is tried again.
+const RETRY_AFTER: Duration = Duration::minutes(3);
 
 /// Post what is due now. The next instant something is due, always after now.
 pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
@@ -48,6 +50,7 @@ async fn birthdays_due(state: &AppState) -> Option<OffsetDateTime> {
     let now = state.clock.now();
     let paris = in_paris(now);
     let today = paris.date();
+    let mut again = false;
     if paris.hour() >= BIRTHDAY_HOUR {
         for birthday in &content.birthdays {
             if day_in(birthday, today.year()) != Some(today) {
@@ -55,13 +58,21 @@ async fn birthdays_due(state: &AppState) -> Option<OffsetDateTime> {
             }
             for &guild in &birthday.guilds {
                 if let Err(error) = post_birthday(state, birthday, guild, today).await {
+                    again |= error.can_be_sent_later();
                     let birthday = birthday.id;
                     tracing::warn!(%guild, %birthday, %error, "Birthday not posted");
                 }
             }
         }
     }
-    next_birthday(&content.birthdays, now)
+    let next = next_birthday(&content.birthdays, now);
+    next.into_iter().chain(again.then(|| retry_at(state))).min()
+}
+
+/// When a post whose claim was given back is tried again, counted from now:
+/// sending may have been slow.
+fn retry_at(state: &AppState) -> OffsetDateTime {
+    state.clock.now() + RETRY_AFTER
 }
 
 /// The day a Birthday is posted on in `year`: 29 February is the 28th in a year
@@ -89,7 +100,9 @@ fn next_birthday(birthdays: &[birthdays::Cached], now: OffsetDateTime) -> Option
 
 /// Claim one Birthday of `date` in one Guild, and post it if this call is the
 /// one that claimed it. Nothing is claimed while the Guild has no channel, so
-/// that choosing one the same day still posts.
+/// that choosing one the same day still posts. The claim is given back when
+/// nothing was posted and it can be later, and kept when the message may have
+/// arrived: a Birthday missed is better than one posted twice.
 async fn post_birthday(
     state: &AppState,
     birthday: &birthdays::Cached,
@@ -137,7 +150,22 @@ async fn post_birthday(
         &date.to_julian_day().to_be_bytes(),
         birthday.id.as_bytes(),
     ]);
-    posts::to_post_channel(state, guild, &claimed.body, nonce).await
+    let posted = posts::to_post_channel(state, guild, &claimed.body, nonce).await;
+    if posted
+        .as_ref()
+        .is_err_and(posts::NotPosted::can_be_sent_later)
+    {
+        sqlx::query!(
+            "DELETE FROM timed_posts
+             WHERE guild_id = $1 AND kind = 'birthday' AND date = $2 AND birthday_id = $3",
+            claimed.guild_id,
+            date,
+            birthday.id,
+        )
+        .execute(&state.db)
+        .await?;
+    }
+    posted
 }
 
 /// When a random Song picked at `now` is due: 8 to 12 days later in Paris, at
@@ -164,12 +192,14 @@ async fn songs_due(state: &AppState) -> Option<OffsetDateTime> {
     let guilds = read_song_times(state).await?;
     let now = state.clock.now();
     let mut swapped = false;
+    let mut again = false;
     for (guild, due) in guilds {
         if due.is_some_and(|due| due > now) {
             continue;
         }
         swapped = true;
         if let Err(error) = song(state, guild, due).await {
+            again |= error.can_be_sent_later();
             tracing::warn!(%guild, %error, "Song not posted");
         }
     }
@@ -181,6 +211,7 @@ async fn songs_due(state: &AppState) -> Option<OffsetDateTime> {
     (guilds.into_iter())
         .filter_map(|(_, due)| due)
         .filter(|&due| due > now)
+        .chain(again.then(|| retry_at(state)))
         .min()
 }
 
@@ -195,7 +226,8 @@ async fn read_song_times(
 
 /// Swap the Guild's `due` time for the next one, and post a Song if this call is
 /// the one that did and the Song is neither late nor silenced. With no time yet,
-/// one is only picked.
+/// one is only picked. When nothing was posted and it can be later, `due` is
+/// put back.
 async fn song(
     state: &AppState,
     guild: Id<GuildMarker>,
@@ -204,6 +236,7 @@ async fn song(
     // Read first: a failure here must not use the time up.
     let content = content::content(state).await?;
     let now = state.clock.now();
+    let next = song_time(now);
     let claimed = sqlx::query!(
         "UPDATE guilds SET next_song_at = $3
          WHERE discord_id = $1 AND next_song_at IS NOT DISTINCT FROM $2
@@ -211,7 +244,7 @@ async fn song(
          RETURNING id, silenced_until",
         guild.get().cast_signed(),
         due,
-        song_time(now),
+        next,
     )
     .fetch_optional(&state.db)
     .await?;
@@ -238,5 +271,21 @@ async fn song(
         &instant,
         claimed.id.as_bytes(),
     ]);
-    posts::to_post_channel(state, guild, &song.body, nonce).await
+    let posted = posts::to_post_channel(state, guild, &song.body, nonce).await;
+    if posted
+        .as_ref()
+        .is_err_and(posts::NotPosted::can_be_sent_later)
+    {
+        // Unless another time was chosen meanwhile.
+        sqlx::query!(
+            "UPDATE guilds SET next_song_at = $2 WHERE id = $1 AND next_song_at = $3",
+            claimed.id,
+            due,
+            next,
+        )
+        .execute(&state.db)
+        .await?;
+        state.discord.settings.changed().await;
+    }
+    posted
 }
