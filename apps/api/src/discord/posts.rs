@@ -3,10 +3,10 @@
 //! calls [`to_post_channel`]; a Reaction answers where it was, with [`to_channel`].
 
 use serde_json::json;
-use twilight_http::error::ErrorType;
+use twilight_http::{error::ErrorType, request::channel::reaction::RequestReactionType};
 use twilight_model::id::{
     Id,
-    marker::{ChannelMarker, GuildMarker},
+    marker::{ChannelMarker, GuildMarker, MessageMarker},
 };
 
 use super::settings;
@@ -63,7 +63,27 @@ pub(super) async fn to_channel(
     })
     .to_string();
     let sending = http.create_message(channel).payload_json(body.as_bytes());
-    match tokio::time::timeout(state.config.provider_timeout, sending).await {
+    taken(state, sending).await
+}
+
+/// Add this emoji to a message, as the bot. Adding it again changes nothing.
+pub(super) async fn react(
+    state: &AppState,
+    channel: Id<ChannelMarker>,
+    message: Id<MessageMarker>,
+    emoji: &str,
+) -> Result<(), NotPosted> {
+    let http = state.discord.http().ok_or(NotPosted::NoBot)?;
+    let emoji = RequestReactionType::Unicode { name: emoji };
+    taken(state, http.create_reaction(channel, message, &emoji)).await
+}
+
+/// Whether Discord takes this request in time.
+async fn taken<T>(
+    state: &AppState,
+    request: impl IntoFuture<Output = Result<T, twilight_http::Error>>,
+) -> Result<(), NotPosted> {
+    match tokio::time::timeout(state.config.provider_timeout, request).await {
         Ok(Ok(_)) => Ok(()),
         Ok(Err(error)) => Err(match error.kind() {
             ErrorType::Response { status, .. } => NotPosted::Refused(status.get()),

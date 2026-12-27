@@ -6,6 +6,7 @@
 mod greeting;
 mod links;
 mod pick;
+mod repeater;
 mod trigger;
 
 use std::sync::Arc;
@@ -36,6 +37,8 @@ struct Heard {
 
 /// What a Reaction does.
 enum Action {
+    /// Add 👀 to the message.
+    Eyes,
     /// Post this in the channel.
     Reply(String),
 }
@@ -44,19 +47,14 @@ enum Action {
 type Reaction = fn(&Heard) -> Option<Action>;
 
 /// The first that applies wins.
-const IN_ORDER: [Reaction; 2] = [greeting::greeting, trigger::trigger];
+const IN_ORDER: [Reaction; 3] = [greeting::greeting, trigger::trigger, repeater::repeater];
 
 /// React to a new message: in a Guild with Reactions on, to a person's own
 /// words only.
 pub(super) async fn react(state: AppState, message: Message) {
-    let Some(guild) = message.guild_id else {
+    let Some(guild) = persons_guild(&message) else {
         return;
     };
-    // Discord writes messages of its own, naming a thread for one.
-    let written = matches!(message.kind, MessageType::Regular | MessageType::Reply);
-    if !written || message.author.bot || message.webhook_id.is_some() {
-        return;
-    }
     if !may_react(&state, guild).await {
         return;
     }
@@ -75,6 +73,30 @@ pub(super) async fn react(state: AppState, message: Message) {
     }
 }
 
+/// React to an update of a message: a person changing its text gets 👀. Discord
+/// sends updates for much else, a link preview appearing for one, and dates only
+/// an edit. Later updates of an edited message keep the date: adding the same
+/// reaction again changes nothing.
+pub(super) async fn edited(state: AppState, message: Message) {
+    let Some(guild) = persons_guild(&message) else {
+        return;
+    };
+    if message.edited_timestamp.is_none() || !may_react(&state, guild).await {
+        return;
+    }
+    let (channel, id) = (message.channel_id, message.id.get());
+    carry_out(&state, channel, id, Action::Eyes).await;
+}
+
+/// The Guild of a message a person wrote there themselves; `None` in a direct
+/// message, for a bot or a webhook, and for what Discord writes of its own,
+/// naming a thread for one.
+fn persons_guild(message: &Message) -> Option<Id<GuildMarker>> {
+    let written = matches!(message.kind, MessageType::Regular | MessageType::Reply);
+    let own = written && !message.author.bot && message.webhook_id.is_none();
+    message.guild_id.filter(|_| own)
+}
+
 /// The one gate of everything the bot does on its own in a Guild: its switch.
 /// Closed when the switch cannot be read.
 async fn may_react(state: &AppState, guild: Id<GuildMarker>) -> bool {
@@ -90,6 +112,10 @@ async fn may_react(state: &AppState, guild: Id<GuildMarker>) -> bool {
 /// Do what a Reaction decided about the message with this id.
 async fn carry_out(state: &AppState, channel: Id<ChannelMarker>, message: u64, action: Action) {
     let (what, done) = match action {
+        Action::Eyes => (
+            "eyes",
+            posts::react(state, channel, Id::new(message), "👀").await,
+        ),
         Action::Reply(text) => (
             "reply",
             posts::to_channel(state, channel, &text, message).await,
