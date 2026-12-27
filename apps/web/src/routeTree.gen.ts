@@ -19,6 +19,9 @@ import { Route as AuthenticatedFrameAdminRouteImport } from './routes/_authentic
 import { Route as AuthenticatedFrameAdminIndexRouteImport } from './routes/_authenticated/_frame/admin/index'
 import { Route as AuthenticatedFrameAdminDiscordRouteImport } from './routes/_authenticated/_frame/admin/discord'
 import { Route as AuthenticatedFrameAdminDiscordIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/index'
+import { Route as AuthenticatedFrameAdminDiscordBirthdaysIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/birthdays/index'
+import { Route as AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRouteImport } from './routes/_authenticated/_frame/admin/discord/birthdays/$birthdayId'
+import { Route as AuthenticatedFrameAdminDiscordBirthdaysNewRouteImport } from './routes/_authenticated/_frame/admin/discord/birthdays/new'
 import { Route as AuthenticatedFrameAdminDiscordSongsIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/index'
 import { Route as AuthenticatedFrameAdminDiscordSongsSongIdRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/$songId'
 import { Route as AuthenticatedFrameAdminDiscordSongsNewRouteImport } from './routes/_authenticated/_frame/admin/discord/songs/new'
@@ -75,6 +78,24 @@ const AuthenticatedFrameAdminDiscordIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
   } as any)
+const AuthenticatedFrameAdminDiscordBirthdaysIndexRoute =
+  AuthenticatedFrameAdminDiscordBirthdaysIndexRouteImport.update({
+    id: '/birthdays/',
+    path: '/birthdays/',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
+const AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute =
+  AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRouteImport.update({
+    id: '/birthdays/$birthdayId',
+    path: '/birthdays/$birthdayId',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
+const AuthenticatedFrameAdminDiscordBirthdaysNewRoute =
+  AuthenticatedFrameAdminDiscordBirthdaysNewRouteImport.update({
+    id: '/birthdays/new',
+    path: '/birthdays/new',
+    getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
+  } as any)
 const AuthenticatedFrameAdminDiscordSongsIndexRoute =
   AuthenticatedFrameAdminDiscordSongsIndexRouteImport.update({
     id: '/songs/',
@@ -103,8 +124,11 @@ export interface FileRoutesByFullPath {
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/admin/': typeof AuthenticatedFrameAdminIndexRoute
   '/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
+  '/admin/discord/birthdays/$birthdayId': typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute
+  '/admin/discord/birthdays/new': typeof AuthenticatedFrameAdminDiscordBirthdaysNewRoute
   '/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
+  '/admin/discord/birthdays/': typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRoute
   '/admin/discord/songs/': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -114,8 +138,11 @@ export interface FileRoutesByTo {
   '/display-name': typeof AuthenticatedDisplayNameRoute
   '/admin': typeof AuthenticatedFrameAdminIndexRoute
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordIndexRoute
+  '/admin/discord/birthdays/$birthdayId': typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute
+  '/admin/discord/birthdays/new': typeof AuthenticatedFrameAdminDiscordBirthdaysNewRoute
   '/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
+  '/admin/discord/birthdays': typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRoute
   '/admin/discord/songs': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
 }
 export interface FileRoutesById {
@@ -130,8 +157,11 @@ export interface FileRoutesById {
   '/_authenticated/_frame/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/_authenticated/_frame/admin/': typeof AuthenticatedFrameAdminIndexRoute
   '/_authenticated/_frame/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
+  '/_authenticated/_frame/admin/discord/birthdays/$birthdayId': typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute
+  '/_authenticated/_frame/admin/discord/birthdays/new': typeof AuthenticatedFrameAdminDiscordBirthdaysNewRoute
   '/_authenticated/_frame/admin/discord/songs/$songId': typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   '/_authenticated/_frame/admin/discord/songs/new': typeof AuthenticatedFrameAdminDiscordSongsNewRoute
+  '/_authenticated/_frame/admin/discord/birthdays/': typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRoute
   '/_authenticated/_frame/admin/discord/songs/': typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
 }
 export interface FileRouteTypes {
@@ -145,8 +175,11 @@ export interface FileRouteTypes {
     | '/admin/discord'
     | '/admin/'
     | '/admin/discord/'
+    | '/admin/discord/birthdays/$birthdayId'
+    | '/admin/discord/birthdays/new'
     | '/admin/discord/songs/$songId'
     | '/admin/discord/songs/new'
+    | '/admin/discord/birthdays/'
     | '/admin/discord/songs/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -156,8 +189,11 @@ export interface FileRouteTypes {
     | '/display-name'
     | '/admin'
     | '/admin/discord'
+    | '/admin/discord/birthdays/$birthdayId'
+    | '/admin/discord/birthdays/new'
     | '/admin/discord/songs/$songId'
     | '/admin/discord/songs/new'
+    | '/admin/discord/birthdays'
     | '/admin/discord/songs'
   id:
     | '__root__'
@@ -171,8 +207,11 @@ export interface FileRouteTypes {
     | '/_authenticated/_frame/admin/discord'
     | '/_authenticated/_frame/admin/'
     | '/_authenticated/_frame/admin/discord/'
+    | '/_authenticated/_frame/admin/discord/birthdays/$birthdayId'
+    | '/_authenticated/_frame/admin/discord/birthdays/new'
     | '/_authenticated/_frame/admin/discord/songs/$songId'
     | '/_authenticated/_frame/admin/discord/songs/new'
+    | '/_authenticated/_frame/admin/discord/birthdays/'
     | '/_authenticated/_frame/admin/discord/songs/'
   fileRoutesById: FileRoutesById
 }
@@ -254,6 +293,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameAdminDiscordIndexRouteImport
       parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
     }
+    '/_authenticated/_frame/admin/discord/birthdays/': {
+      id: '/_authenticated/_frame/admin/discord/birthdays/'
+      path: '/birthdays'
+      fullPath: '/admin/discord/birthdays/'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
+    '/_authenticated/_frame/admin/discord/birthdays/$birthdayId': {
+      id: '/_authenticated/_frame/admin/discord/birthdays/$birthdayId'
+      path: '/birthdays/$birthdayId'
+      fullPath: '/admin/discord/birthdays/$birthdayId'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
+    '/_authenticated/_frame/admin/discord/birthdays/new': {
+      id: '/_authenticated/_frame/admin/discord/birthdays/new'
+      path: '/birthdays/new'
+      fullPath: '/admin/discord/birthdays/new'
+      preLoaderRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysNewRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
+    }
     '/_authenticated/_frame/admin/discord/songs/': {
       id: '/_authenticated/_frame/admin/discord/songs/'
       path: '/songs'
@@ -280,8 +340,11 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedFrameAdminDiscordRouteChildren {
   AuthenticatedFrameAdminDiscordIndexRoute: typeof AuthenticatedFrameAdminDiscordIndexRoute
+  AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute
+  AuthenticatedFrameAdminDiscordBirthdaysNewRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysNewRoute
   AuthenticatedFrameAdminDiscordSongsSongIdRoute: typeof AuthenticatedFrameAdminDiscordSongsSongIdRoute
   AuthenticatedFrameAdminDiscordSongsNewRoute: typeof AuthenticatedFrameAdminDiscordSongsNewRoute
+  AuthenticatedFrameAdminDiscordBirthdaysIndexRoute: typeof AuthenticatedFrameAdminDiscordBirthdaysIndexRoute
   AuthenticatedFrameAdminDiscordSongsIndexRoute: typeof AuthenticatedFrameAdminDiscordSongsIndexRoute
 }
 
@@ -289,10 +352,16 @@ const AuthenticatedFrameAdminDiscordRouteChildren: AuthenticatedFrameAdminDiscor
   {
     AuthenticatedFrameAdminDiscordIndexRoute:
       AuthenticatedFrameAdminDiscordIndexRoute,
+    AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute:
+      AuthenticatedFrameAdminDiscordBirthdaysBirthdayIdRoute,
+    AuthenticatedFrameAdminDiscordBirthdaysNewRoute:
+      AuthenticatedFrameAdminDiscordBirthdaysNewRoute,
     AuthenticatedFrameAdminDiscordSongsSongIdRoute:
       AuthenticatedFrameAdminDiscordSongsSongIdRoute,
     AuthenticatedFrameAdminDiscordSongsNewRoute:
       AuthenticatedFrameAdminDiscordSongsNewRoute,
+    AuthenticatedFrameAdminDiscordBirthdaysIndexRoute:
+      AuthenticatedFrameAdminDiscordBirthdaysIndexRoute,
     AuthenticatedFrameAdminDiscordSongsIndexRoute:
       AuthenticatedFrameAdminDiscordSongsIndexRoute,
   }

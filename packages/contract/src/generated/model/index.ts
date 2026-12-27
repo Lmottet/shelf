@@ -17,6 +17,8 @@ export * from './authorPage';
 export * from './authorRef';
 export * from './badge';
 export * from './badgeKey';
+export * from './birthday';
+export * from './birthdayInput';
 export * from './blogImage';
 export * from './blogImageUpload';
 export * from './blogImageUploadHeaders';

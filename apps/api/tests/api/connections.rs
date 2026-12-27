@@ -194,4 +194,21 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     let songs = format!("{songs}/{song_id}");
     call("PUT", songs.clone(), &u.admin, song, 200).await;
     call("DELETE", songs, &u.admin, Value::Null, 204).await;
+
+    let guild = "01936f7e-0000-7000-8000-000000000001";
+    sqlx::query(
+        "INSERT INTO guilds (id, discord_id, name, created_at, updated_at)
+         VALUES ($1::uuid, 1, 'A club', now(), now())",
+    )
+    .bind(guild)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let birthday =
+        json!({ "name": "Plum", "month": 3, "day": 10, "body": "Cake", "guild_ids": [guild] });
+    let birthdays = "/discord/birthdays".to_string();
+    let birthday_id = id(&call("POST", birthdays.clone(), &u.admin, birthday.clone(), 201).await);
+    let birthdays = format!("{birthdays}/{birthday_id}");
+    call("PUT", birthdays.clone(), &u.admin, birthday, 200).await;
+    call("DELETE", birthdays, &u.admin, Value::Null, 204).await;
 }

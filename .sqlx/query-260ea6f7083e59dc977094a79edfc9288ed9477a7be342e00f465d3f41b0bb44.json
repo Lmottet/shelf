@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM birthday_guilds WHERE birthday_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "260ea6f7083e59dc977094a79edfc9288ed9477a7be342e00f465d3f41b0bb44"
+}

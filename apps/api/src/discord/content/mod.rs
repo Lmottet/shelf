@@ -4,6 +4,7 @@
 
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
+pub(crate) mod birthdays;
 mod cache;
 pub(crate) mod scope;
 pub(super) mod song_commands;

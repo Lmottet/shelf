@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO birthday_guilds (birthday_id, guild_id)\n                 SELECT $1, unnest($2::uuid[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e4c03b87fdae5fba0fb16a3520572236a11bb918c3bc4859065054b4decc1e5a"
+}

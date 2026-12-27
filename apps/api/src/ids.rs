@@ -76,4 +76,6 @@ id! {
     pub(crate) GuildId,
     /// A Song the bot can sing.
     pub(crate) SongId,
+    /// A Birthday the bot posts.
+    pub(crate) BirthdayId,
 }
