@@ -49,6 +49,8 @@ pub enum ProblemCode {
     AuthorListed,
     /// The bot is still in the Guild.
     GuildJoined,
+    /// The User or the Discord identity already has a Discord link.
+    DiscordAlreadyLinked,
     /// The Discord bot has been disconnected for several minutes.
     BotDisconnected,
     /// The User wrote Blog Posts, which keep their byline.
@@ -151,6 +153,8 @@ pub enum ApiError {
     AuthorListed,
     #[error("the bot is still in the Guild")]
     GuildJoined,
+    #[error("already linked to Discord")]
+    DiscordAlreadyLinked,
     #[error("the Discord bot is disconnected")]
     BotDisconnected,
     #[error("the User wrote Blog Posts")]
@@ -208,9 +212,17 @@ pub(crate) fn on_constraint(
     constraint: &'static str,
     refusal: ApiError,
 ) -> impl FnOnce(sqlx::Error) -> ApiError {
+    move |e| on_constraints([constraint], refusal)(e)
+}
+
+/// [`on_constraint`] where the statement can break any of `constraints`.
+pub(crate) fn on_constraints<const N: usize>(
+    constraints: [&'static str; N],
+    refusal: ApiError,
+) -> impl FnOnce(sqlx::Error) -> ApiError {
     move |e| {
         let broken = e.as_database_error().and_then(|d| d.constraint());
-        if broken == Some(constraint) {
+        if broken.is_some_and(|broken| constraints.contains(&broken)) {
             refusal
         } else {
             e.into()
@@ -368,6 +380,10 @@ impl IntoResponse for ApiError {
             ApiError::GuildJoined => {
                 conflict(ProblemCode::GuildJoined, "The bot is still in this Guild.")
             }
+            ApiError::DiscordAlreadyLinked => conflict(
+                ProblemCode::DiscordAlreadyLinked,
+                "The User or the Discord identity already has a Discord link.",
+            ),
             // Not logged: a monitor asks every few minutes, and the gateway
             // already logs why the connection dropped.
             ApiError::BotDisconnected => unavailable(

@@ -34,6 +34,8 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("meetings", "place"),
     ("meetings", "link"),
     ("meetings", "description"),
+    ("discord_links", "discord_name"),
+    ("discord_link_requests", "discord_name"),
 ];
 
 /// Kept as it is in production, with why that is safe.
@@ -272,7 +274,12 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
             updated_at)
          VALUES ('00000000-0000-7000-8000-00000000000b', now(), 'REAL address',
                  'https://example.test/REAL', 'REAL plans',
-                 '00000000-0000-7000-8000-000000000001', now(), now(), now());",
+                 '00000000-0000-7000-8000-000000000001', now(), now(), now());
+         INSERT INTO discord_links (user_id, discord_id, discord_name, created_at)
+         VALUES ('00000000-0000-7000-8000-000000000002', 2, 'REAL handle', now()),
+                ('00000000-0000-7000-8000-000000000001', 3, 'Kept handle', now());
+         INSERT INTO discord_link_requests (token_hash, discord_id, discord_name, expires_at)
+         VALUES ('\\x01', 4, 'REAL asker', now());",
     )
     .execute(&pool)
     .await
@@ -318,6 +325,11 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(kept, ("Kept tag".into(), "Kept why".into()));
+    let links: Vec<String> = sqlx::query_scalar("SELECT discord_name FROM discord_links")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(links, ["Kept handle"]);
 }
 
 async fn count_real(pool: &PgPool, table: &str, column: &str) -> i64 {

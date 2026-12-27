@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Birthday, CommandReplyList, Guild, GuildChannel, Me, RandomReply, Song, Trigger } from '@shelf/contract/model';
+import type { Birthday, CommandReplyList, DiscordLink, Guild, GuildChannel, Me, RandomReply, Song, Trigger } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -58,6 +58,23 @@ export function guildsQueryOptions(fetchGuilds: (signal: AbortSignal) => Promise
   } satisfies QueryObserverOptions<Guild[], ApiError, Guild[], Guild[], GuildListKey>;
 }
 
+type OwnDiscordLinkKey = DataTag<readonly ['discord-link', 'own'], DiscordLink | null, ApiError>;
+
+/** Cache keys for Discord links. */
+export const discordLinkKeys = {
+  /** The signed-in User's own link (`GET /me/discord-link`), `null` when there is none. */
+  own: () => ['discord-link', 'own'] as const as OwnDiscordLinkKey,
+  /** What a Link request would link (`POST /discord/link-requests/preview`). */
+  request: (token: string) => ['discord-link', 'request', token] as const,
+};
+
+/** Query options for the User's own Discord link. `fetchLink` answers `null` for none, otherwise as for {@link meQueryOptions}. */
+export function ownDiscordLinkQueryOptions(fetchLink: (signal: AbortSignal) => Promise<DiscordLink | null>) {
+  return {
+    queryKey: discordLinkKeys.own(),
+    queryFn: ({ signal }: QueryFunctionContext<OwnDiscordLinkKey>) => fetchLink(signal),
+  } satisfies QueryObserverOptions<DiscordLink | null, ApiError, DiscordLink | null, DiscordLink | null, OwnDiscordLinkKey>;
+}
 /** Cache keys for what Admins write for the Discord bot, one list per kind. */
 export const discordContentKeys = {
   /** Prefix of every list: invalidate it when a Guild is deleted, which changes where entries show. */

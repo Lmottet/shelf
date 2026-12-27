@@ -26,6 +26,7 @@ import type {
   ConfirmedBlogImage,
   CorrectEdition,
   CreateManualEdition,
+  DiscordLink,
   Edition,
   EditionHolders,
   GetLibraryStatsParams,
@@ -41,6 +42,8 @@ import type {
   LibraryBadges,
   LibraryStats,
   LibraryView,
+  LinkRequestPreview,
+  LinkRequestToken,
   ListBlogPostsParams,
   LookupRequest,
   LookupResult,
@@ -2770,6 +2773,273 @@ export const endSilence = async (id: string, options?: Parameters<typeof kyFetch
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export type cancelDiscordLinkResponse204 = {
+  data: void
+  status: 204
+}
+
+export type cancelDiscordLinkResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type cancelDiscordLinkResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type cancelDiscordLinkResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type cancelDiscordLinkResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type cancelDiscordLinkResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type cancelDiscordLinkResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type cancelDiscordLinkResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type cancelDiscordLinkResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type cancelDiscordLinkResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type cancelDiscordLinkResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type cancelDiscordLinkResponseSuccess = (cancelDiscordLinkResponse204) & {
+  headers: Headers;
+};
+export type cancelDiscordLinkResponseError = (cancelDiscordLinkResponse400 | cancelDiscordLinkResponse401 | cancelDiscordLinkResponse403 | cancelDiscordLinkResponse404 | cancelDiscordLinkResponse413 | cancelDiscordLinkResponse415 | cancelDiscordLinkResponse422 | cancelDiscordLinkResponse429 | cancelDiscordLinkResponse500 | cancelDiscordLinkResponse503) & {
+  headers: Headers;
+};
+
+export type cancelDiscordLinkResponse = (cancelDiscordLinkResponseSuccess | cancelDiscordLinkResponseError)
+
+export const getCancelDiscordLinkUrl = () => {
+
+
+
+
+  return `/discord/link-requests/cancel`
+}
+
+/**
+ * Its address works no more.
+ * @summary Cancel a Link request.
+ */
+export const cancelDiscordLink = async (linkRequestToken: LinkRequestToken, options?: Parameters<typeof kyFetch>[1]): Promise<cancelDiscordLinkResponse> => {
+
+  return kyFetch<cancelDiscordLinkResponse>(getCancelDiscordLinkUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', linkRequestToken, options?.headers)
+  }
+);}
+
+
+
+export type confirmDiscordLinkResponse204 = {
+  data: void
+  status: 204
+}
+
+export type confirmDiscordLinkResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type confirmDiscordLinkResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type confirmDiscordLinkResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type confirmDiscordLinkResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type confirmDiscordLinkResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type confirmDiscordLinkResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type confirmDiscordLinkResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type confirmDiscordLinkResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type confirmDiscordLinkResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type confirmDiscordLinkResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type confirmDiscordLinkResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type confirmDiscordLinkResponseSuccess = (confirmDiscordLinkResponse204) & {
+  headers: Headers;
+};
+export type confirmDiscordLinkResponseError = (confirmDiscordLinkResponse400 | confirmDiscordLinkResponse401 | confirmDiscordLinkResponse403 | confirmDiscordLinkResponse404 | confirmDiscordLinkResponse409 | confirmDiscordLinkResponse413 | confirmDiscordLinkResponse415 | confirmDiscordLinkResponse422 | confirmDiscordLinkResponse429 | confirmDiscordLinkResponse500 | confirmDiscordLinkResponse503) & {
+  headers: Headers;
+};
+
+export type confirmDiscordLinkResponse = (confirmDiscordLinkResponseSuccess | confirmDiscordLinkResponseError)
+
+export const getConfirmDiscordLinkUrl = () => {
+
+
+
+
+  return `/discord/link-requests/confirm`
+}
+
+/**
+ * The request is used up. One User has one Discord identity and the other way
+ * round.
+ * @summary Link the signed-in User to the Discord identity that asked.
+ */
+export const confirmDiscordLink = async (linkRequestToken: LinkRequestToken, options?: Parameters<typeof kyFetch>[1]): Promise<confirmDiscordLinkResponse> => {
+
+  return kyFetch<confirmDiscordLinkResponse>(getConfirmDiscordLinkUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', linkRequestToken, options?.headers)
+  }
+);}
+
+
+
+export type previewDiscordLinkResponse200 = {
+  data: LinkRequestPreview
+  status: 200
+}
+
+export type previewDiscordLinkResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type previewDiscordLinkResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type previewDiscordLinkResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type previewDiscordLinkResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type previewDiscordLinkResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type previewDiscordLinkResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type previewDiscordLinkResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type previewDiscordLinkResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type previewDiscordLinkResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type previewDiscordLinkResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type previewDiscordLinkResponseSuccess = (previewDiscordLinkResponse200) & {
+  headers: Headers;
+};
+export type previewDiscordLinkResponseError = (previewDiscordLinkResponse400 | previewDiscordLinkResponse401 | previewDiscordLinkResponse403 | previewDiscordLinkResponse404 | previewDiscordLinkResponse413 | previewDiscordLinkResponse415 | previewDiscordLinkResponse422 | previewDiscordLinkResponse429 | previewDiscordLinkResponse500 | previewDiscordLinkResponse503) & {
+  headers: Headers;
+};
+
+export type previewDiscordLinkResponse = (previewDiscordLinkResponseSuccess | previewDiscordLinkResponseError)
+
+export const getPreviewDiscordLinkUrl = () => {
+
+
+
+
+  return `/discord/link-requests/preview`
+}
+
+/**
+ * Also whether either side is already linked. The request stays as it is.
+ * @summary Say who a Link request is from.
+ */
+export const previewDiscordLink = async (linkRequestToken: LinkRequestToken, options?: Parameters<typeof kyFetch>[1]): Promise<previewDiscordLinkResponse> => {
+
+  return kyFetch<previewDiscordLinkResponse>(getPreviewDiscordLinkUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', linkRequestToken, options?.headers)
   }
 );}
 
@@ -5512,6 +5782,139 @@ export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<type
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateMeBody, options?.headers)
+  }
+);}
+
+
+
+export type getOwnDiscordLinkResponse200 = {
+  data: DiscordLink
+  status: 200
+}
+
+export type getOwnDiscordLinkResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getOwnDiscordLinkResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getOwnDiscordLinkResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getOwnDiscordLinkResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getOwnDiscordLinkResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getOwnDiscordLinkResponseSuccess = (getOwnDiscordLinkResponse200) & {
+  headers: Headers;
+};
+export type getOwnDiscordLinkResponseError = (getOwnDiscordLinkResponse401 | getOwnDiscordLinkResponse404 | getOwnDiscordLinkResponse429 | getOwnDiscordLinkResponse500 | getOwnDiscordLinkResponse503) & {
+  headers: Headers;
+};
+
+export type getOwnDiscordLinkResponse = (getOwnDiscordLinkResponseSuccess | getOwnDiscordLinkResponseError)
+
+export const getGetOwnDiscordLinkUrl = () => {
+
+
+
+
+  return `/me/discord-link`
+}
+
+/**
+ * Only its name, as it was when the link was confirmed.
+ * @summary The signed-in User's Discord link.
+ */
+export const getOwnDiscordLink = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getOwnDiscordLinkResponse> => {
+
+  return kyFetch<getOwnDiscordLinkResponse>(getGetOwnDiscordLinkUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteOwnDiscordLinkResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteOwnDiscordLinkResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteOwnDiscordLinkResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteOwnDiscordLinkResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteOwnDiscordLinkResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteOwnDiscordLinkResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteOwnDiscordLinkResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteOwnDiscordLinkResponseSuccess = (deleteOwnDiscordLinkResponse204) & {
+  headers: Headers;
+};
+export type deleteOwnDiscordLinkResponseError = (deleteOwnDiscordLinkResponse401 | deleteOwnDiscordLinkResponse403 | deleteOwnDiscordLinkResponse404 | deleteOwnDiscordLinkResponse429 | deleteOwnDiscordLinkResponse500 | deleteOwnDiscordLinkResponse503) & {
+  headers: Headers;
+};
+
+export type deleteOwnDiscordLinkResponse = (deleteOwnDiscordLinkResponseSuccess | deleteOwnDiscordLinkResponseError)
+
+export const getDeleteOwnDiscordLinkUrl = () => {
+
+
+
+
+  return `/me/discord-link`
+}
+
+/**
+ * Both sides may then be linked again.
+ * @summary Remove the signed-in User's Discord link.
+ */
+export const deleteOwnDiscordLink = async ( options?: Parameters<typeof kyFetch>[1]): Promise<deleteOwnDiscordLinkResponse> => {
+
+  return kyFetch<deleteOwnDiscordLinkResponse>(getDeleteOwnDiscordLinkUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

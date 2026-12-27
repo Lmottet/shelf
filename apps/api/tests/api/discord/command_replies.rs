@@ -202,7 +202,10 @@ async fn cry_meow_and_fart_are_registered_in_guilds_only(pool: PgPool) {
     discord_takes_registrations(&u).await;
     connect(&u).await;
 
-    assert_eq!(registered(&u, GLOBAL).await, [json!([])]);
+    let global = registered(&u, GLOBAL).await[0].to_string();
+    for name in ["cry", "meow", "fart"] {
+        assert!(!global.contains(&format!("\"{name}\"")), "{global}");
+    }
     let menu = &registered(&u, &guild_menu(BOOK_GUILD)).await[0];
     let commands = menu.as_array().unwrap();
     for (name, en, fr) in [

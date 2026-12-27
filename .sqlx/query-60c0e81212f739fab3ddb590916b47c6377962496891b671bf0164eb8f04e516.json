@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT discord_name FROM discord_links WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "discord_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "discord_links",
+            "name": "discord_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "60c0e81212f739fab3ddb590916b47c6377962496891b671bf0164eb8f04e516"
+}

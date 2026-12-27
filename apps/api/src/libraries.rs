@@ -31,6 +31,10 @@ impl Owner {
     pub(crate) fn id(&self) -> UserId {
         UserId::from(self.id)
     }
+
+    pub(crate) fn display_name(&self) -> Option<&str> {
+        self.display_name.as_deref()
+    }
 }
 
 /// A Library's header: who owns it.
@@ -45,6 +49,14 @@ pub(crate) struct Library {
 }
 
 impl Library {
+    pub(crate) fn id(&self) -> LibraryId {
+        LibraryId::from(self.id)
+    }
+
+    pub(crate) fn owner(&self) -> &Owner {
+        &self.owner
+    }
+
     pub(crate) fn owner_id(&self) -> UserId {
         UserId::from(self.owner.id)
     }

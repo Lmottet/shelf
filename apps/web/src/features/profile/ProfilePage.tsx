@@ -1,0 +1,13 @@
+import { useTranslation } from 'react-i18next';
+
+import { DiscordSection } from './DiscordSection';
+
+export function ProfilePage() {
+  const { t } = useTranslation('profile');
+  return (
+    <div className='flex max-w-md flex-col gap-6'>
+      <h1 className='text-2xl font-semibold'>{t('title')}</h1>
+      <DiscordSection />
+    </div>
+  );
+}

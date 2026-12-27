@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT match_key(n.name) AS \"key!\"\n           FROM unnest($1::text[]) WITH ORDINALITY AS n(name, position)\n           ORDER BY n.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "55a9b8de82e21d4452132df6d1ed45cd36794d12f3b1b1368f1a9f4e3241d517"
+}
