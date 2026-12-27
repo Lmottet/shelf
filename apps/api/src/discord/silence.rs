@@ -8,6 +8,7 @@ use twilight_interactions::command::CreateCommand;
 
 use super::{
     Audience, Descriptions, Invocation, Menu, SlashCommand, commands, guilds, guilds::DiscordId,
+    reply,
 };
 use crate::{
     auth::AdminUser,
@@ -39,7 +40,7 @@ pub(super) fn all() -> Vec<SlashCommand> {
 /// Start the 8 hours, again if they are running.
 fn shh(used: Invocation) -> BoxFuture<'static, String> {
     Box::pin(async move {
-        let french = used.locale.as_deref() == Some("fr");
+        let french = reply::french(used.locale.as_deref());
         let silenced = match used.guild {
             Some(guild) => {
                 let now = used.state.clock.now();

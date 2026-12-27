@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT n.position AS \"position!\"\n           FROM unnest($1::text[]) WITH ORDINALITY AS n(name, position),\n                LATERAL (SELECT match_key(n.name) AS key) AS held,\n                (SELECT match_key($2) AS key) AS asked\n           WHERE $2 = '' OR (asked.key <> '' AND strpos(held.key, asked.key) > 0)\n           ORDER BY starts_with(held.key, asked.key) DESC, held.key, n.name, n.position\n           LIMIT 25",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "position!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0df5887ba3419fe4db48a80bb1b75f1ba2fe08783b993decd219bb18af95216b"
+}
