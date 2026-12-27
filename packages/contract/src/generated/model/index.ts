@@ -69,6 +69,7 @@ export * from './libraryView';
 export * from './linkRequestPreview';
 export * from './linkRequestToken';
 export * from './listBlogPostsParams';
+export * from './listedTag';
 export * from './loanDirection';
 export * from './loanUser';
 export * from './lookupRequest';

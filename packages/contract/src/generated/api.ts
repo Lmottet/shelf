@@ -45,6 +45,7 @@ import type {
   LinkRequestPreview,
   LinkRequestToken,
   ListBlogPostsParams,
+  ListedTag,
   LookupRequest,
   LookupResult,
   Me,
@@ -10489,7 +10490,7 @@ export const rejectSuggestion = async (id: string, options?: Parameters<typeof k
 
 
 export type listTagsResponse200 = {
-  data: Tag[]
+  data: ListedTag[]
   status: 200
 }
 
@@ -10531,7 +10532,7 @@ export const getListTagsUrl = () => {
 }
 
 /**
- * Every signed-in User, alphabetical.
+ * Every signed-in User, alphabetical. Each Tag says whether it is in use.
  * @summary List the Tags.
  */
 export const listTags = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listTagsResponse> => {

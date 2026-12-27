@@ -15617,7 +15617,7 @@
           "tags"
         ],
         "summary": "List the Tags.",
-        "description": "Every signed-in User, alphabetical.",
+        "description": "Every signed-in User, alphabetical. Each Tag says whether it is in use.",
         "operationId": "list_tags",
         "responses": {
           "200": {
@@ -15627,7 +15627,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Tag"
+                    "$ref": "#/components/schemas/ListedTag"
                   }
                 }
               }
@@ -18351,6 +18351,43 @@
           }
         },
         "additionalProperties": false
+      },
+      "ListedTag": {
+        "type": "object",
+        "description": "A Tag as the global list shows it.",
+        "required": [
+          "id",
+          "name",
+          "is_spoiler",
+          "is_mood",
+          "color",
+          "in_use"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "description": "`#rrggbb`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "in_use": {
+            "type": "boolean",
+            "description": "Whether at least one Library Item has the Tag, anyone's, Wishlist included."
+          },
+          "is_mood": {
+            "type": "boolean",
+            "description": "A Mood says how a book feels; clients show Moods apart."
+          },
+          "is_spoiler": {
+            "type": "boolean",
+            "description": "Clients blur spoiler Tags when other Users browse."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "LoanDirection": {
         "type": "string",
