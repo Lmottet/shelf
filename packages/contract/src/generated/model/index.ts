@@ -101,6 +101,7 @@ export * from './newQuote';
 export * from './newReading';
 export * from './newSuggestion';
 export * from './newTag';
+export * from './otherHolder';
 export * from './outcome';
 export * from './ownedEdition';
 export * from './ownedEditions';
