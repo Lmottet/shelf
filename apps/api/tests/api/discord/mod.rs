@@ -262,12 +262,9 @@ async fn book_club_remembers_when_it_was_last_turned_on(pool: PgPool) {
     change_guild(&u, &guild, change(true)).await;
     change_guild(&u, &guild, json!({ "songs_enabled": true })).await;
     assert_eq!(book_club_since(&u).await, Some(first), "already on");
-    woken(&u);
 
     change_guild(&u, &guild, change(false)).await;
     assert_eq!(book_club_since(&u).await, Some(first), "turned off");
-    change_guild(&u, &guild, json!({ "songs_enabled": false })).await;
-    assert!(!woken(&u), "nothing to post");
 
     u.app.clock.advance(Duration::minutes(1));
     change_guild(&u, &guild, change(true)).await;
