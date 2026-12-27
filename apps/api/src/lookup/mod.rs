@@ -2,7 +2,7 @@
 //! candidate the User must confirm first.
 //!
 //! [`IsbnLookup`] owns everything in between: the order of the sources (shared
-//! Edition, the User's own manual Edition, the miss table, Open Library, Google
+//! Edition, the miss table, Open Library, Google
 //! Books), the per-User limit, the overall deadline, the spacing of outbound
 //! calls and what is held in memory. The handlers in `routes` only translate.
 //! Nothing here ever changes anyone's Library.
@@ -19,7 +19,7 @@ use tokio::time::{Instant, timeout_at};
 use crate::{
     clock::Clock,
     config::Config,
-    editions::{Edition, insert_shared, manual_by_isbn, shared_by_isbn},
+    editions::{Edition, by_isbn, insert_shared},
     error::ApiError,
     ids::UserId,
     isbn::Isbn13,
@@ -105,7 +105,7 @@ impl IsbnLookup {
         retry_miss: bool,
     ) -> Result<Resolved, ApiError> {
         let isbn = self.admit(user, raw)?;
-        if let Some(known) = self.known(user, &isbn, retry_miss).await? {
+        if let Some(known) = self.known(&isbn, retry_miss).await? {
             return Ok(known);
         }
         let start = Instant::now();
@@ -117,7 +117,7 @@ impl IsbnLookup {
             return Ok(Resolved::Unavailable);
         };
         // Whoever held the turn before may have found it.
-        if let Some(known) = self.known(user, &isbn, retry_miss).await? {
+        if let Some(known) = self.known(&isbn, retry_miss).await? {
             return Ok(known);
         }
 
@@ -147,7 +147,7 @@ impl IsbnLookup {
     /// if it is no longer held. An existing shared Edition wins.
     pub async fn confirm(&self, user: UserId, raw: &str) -> Result<Edition, ApiError> {
         let isbn = self.admit(user, raw)?;
-        if let Some(edition) = shared_by_isbn(&mut *self.db.acquire().await?, &isbn).await? {
+        if let Some(edition) = by_isbn(&mut *self.db.acquire().await?, &isbn).await? {
             self.to_confirm.remove(&isbn);
             return Ok(edition);
         }
@@ -179,16 +179,8 @@ impl IsbnLookup {
     }
 
     /// The answer, if it takes no provider to give it.
-    async fn known(
-        &self,
-        user: UserId,
-        isbn: &Isbn13,
-        retry_miss: bool,
-    ) -> Result<Option<Resolved>, ApiError> {
-        if let Some(edition) = shared_by_isbn(&mut *self.db.acquire().await?, isbn).await? {
-            return Ok(Some(Resolved::Found(edition)));
-        }
-        if let Some(edition) = manual_by_isbn(&mut *self.db.acquire().await?, user, isbn).await? {
+    async fn known(&self, isbn: &Isbn13, retry_miss: bool) -> Result<Option<Resolved>, ApiError> {
+        if let Some(edition) = by_isbn(&mut *self.db.acquire().await?, isbn).await? {
             return Ok(Some(Resolved::Found(edition)));
         }
         if !retry_miss && self.recently_missed(isbn).await? {

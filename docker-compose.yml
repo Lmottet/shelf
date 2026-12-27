@@ -1,15 +1,16 @@
 # Local Postgres for development and tests. `docker compose up -d db`.
-# Neon's major version is 18 (verified on the first real project, 2026-12-20; if it changes,
-# move this, CI and the backup client by hand). Renovate moves this image and CI's together.
+# Production runs Postgres 19 on Neon, chosen over Neon's default (infra/SETUP.md). To change
+# major, move this, CI, .squawk.toml, the backup client and infra/pull-prod.sh by hand. Renovate moves this image and CI's together.
 services:
   db:
-    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    image: postgres:19.0@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
     environment:
       POSTGRES_USER: shelf
       POSTGRES_PASSWORD: shelf
       POSTGRES_DB: shelf
     ports:
-      - "5432:5432"
+      # Loopback only: the password is public, and a restored copy of production can live here.
+      - "127.0.0.1:5432:5432"
     volumes:
       - shelf-pgdata:/var/lib/postgresql # postgres 18+ image layout
     healthcheck:

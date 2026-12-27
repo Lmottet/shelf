@@ -5,10 +5,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Owner } from './owner';
-import type { Visibility } from './visibility';
 
 /**
- * A Library's header: who owns it and who can see it.
+ * A Library's header: who owns it.
  */
 export interface Library {
   created_at: string;
@@ -16,5 +15,4 @@ export interface Library {
   /** Whether the requesting User owns this Library. */
   is_own: boolean;
   owner: Owner;
-  visibility: Visibility;
 }

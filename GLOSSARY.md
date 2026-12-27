@@ -31,11 +31,11 @@ _Avoid_: Invite code, signup
 ## Library
 
 **Library**:
-The one collection of Library Items that belongs to a User. It is either `private` or `visible to other logged-in Users`.
+The one collection of Library Items that belongs to a User. Every User can see it, with everything in it.
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
-A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition is made by one User, who alone can find, change and add it, and delete it while no Library Item uses it. It is outside the shared catalogue: an ISBN given to it stays with it and is shown to nobody else.
+A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition is one a User typed in, for a book no provider knows. It differs from the others only in that: everyone finds and adds it, an Admin corrects it, and only its ISBN can be set or changed by an Admin.
 _Avoid_: Book (too vague), title, ISBN record
 
 **Author**:
@@ -81,7 +81,7 @@ Where a User stood in a Reading on a given day: the page reached (physical), the
 _Avoid_: Bookmark, checkpoint, update
 
 **Quote**:
-A passage a User copies from a book into one of their Library Items, with an optional location (a page or a chapter), an optional private comment and a spoiler flag. Visible with the Library, except the comment, which no one else ever sees.
+A passage a User copies from a book into one of their Library Items, with an optional location (a page or a chapter), an optional comment and a spoiler flag. Visible with the Library, comment included.
 _Avoid_: Citation, excerpt, highlight
 
 **Reading status**:
@@ -190,5 +190,5 @@ A `/link` that has been asked for and not yet confirmed. Carries a one-time web 
 _Avoid_: Link token, pairing code
 
 **Library command**:
-A slash command that answers a question about Libraries (who owns a book, what a member is reading, what is on their Wishlist), for a User with a Discord link. Answers in the channel, except about your own private Library, which only you see.
+A slash command that answers a question about Libraries (who owns a book, what a member is reading, what is on their Wishlist), for a User with a Discord link. Answers in the channel.
 _Avoid_: Query, lookup

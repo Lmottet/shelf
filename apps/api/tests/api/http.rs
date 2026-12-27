@@ -195,7 +195,7 @@ async fn unreadable_input_says_what_is_wrong(pool: sqlx::PgPool) {
     let app = TestApp::new(pool).await;
     let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
     let patch = async |content_type: &str, body: &str| {
-        let req = Request::patch("/me/library")
+        let req = Request::patch("/me")
             .header("authorization", format!("Bearer {ann}"))
             .header("content-type", content_type)
             .body(Body::from(body.to_string()))
@@ -206,10 +206,10 @@ async fn unreadable_input_says_what_is_wrong(pool: sqlx::PgPool) {
     };
 
     // Well-formed JSON of the wrong shape is a validation error like any other.
-    let body = patch("application/json", r#"{"visibility": 7}"#).await;
+    let body = patch("application/json", r#"{"display_name": 7}"#).await;
     assert_problem(&body, 422, "validation");
     let detail = body["detail"].as_str().unwrap();
-    assert!(detail.contains("visibility"), "{detail}");
+    assert!(detail.contains("display_name"), "{detail}");
 
     let body = patch("application/json", "{").await;
     assert_problem(&body, 400, "malformed_json");
@@ -342,6 +342,24 @@ async fn a_global_per_ip_limit_answers_429_but_spares_healthz() {
     assert_eq!(res.status(), 404);
 }
 
+#[tokio::test]
+async fn visitors_behind_one_proxy_hop_are_limited_apart() {
+    let mut state = unreachable_state();
+    state.ip_limiter = std::sync::Arc::new(RateLimiter::new(1, Duration::from_secs(60)));
+    let router = shelf_api::router::build_router(state);
+    let from = |ip: &str| {
+        Request::get("/nope")
+            .header("cf-connecting-ip", ip)
+            .header("x-forwarded-for", format!("{ip}, 9.9.9.9"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    for (ip, status) in [("1.1.1.1", 404), ("2.2.2.2", 404), ("1.1.1.1", 429)] {
+        let res = send_unchecked(router.clone(), from(ip)).await;
+        assert_eq!(res.status(), status, "{ip}");
+    }
+}
+
 /// Their values are pinned beside the limiter; this pins which one goes where.
 #[tokio::test]
 async fn the_app_is_built_with_the_production_rate_limiters() {
@@ -442,9 +460,9 @@ async fn a_nul_character_is_refused_wherever_it_is_sent(pool: sqlx::PgPool) {
             Some(json!({ "title": nul })),
         ),
         (
-            "PUT",
-            format!("{mine}/authors"),
-            &u.ann,
+            "PATCH",
+            mine.clone(),
+            &u.admin,
             Some(json!({ "authors": typed })),
         ),
         (

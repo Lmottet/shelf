@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM editions WHERE manual_isbn13 = $1 AND created_by = $2\n         ORDER BY created_at DESC LIMIT 1",
+  "query": "SELECT id FROM editions WHERE id = ANY($1)\n         ORDER BY publication_year NULLS LAST, match_key(title), title, id",
   "describe": {
     "columns": [
       {
@@ -17,13 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "8a6e14633394daa4af94677046de4e6849136cf5930b365ffc7b39f63c4ce602"
+  "hash": "0d95285b03b18c11902d704ee16c4676f972d19af91d2823ddb637134abf4823"
 }

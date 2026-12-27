@@ -1,0 +1,79 @@
+# Behaviour shared by every page
+
+Page files in this folder rely on these rules and don't restate them. A page file says only where
+it needs something else. They describe behaviour, not layout or styling. Principle numbers are the
+"UX Principles" in [`PRODUCT.md`](../../PRODUCT.md).
+
+## Page, dialog, or in place
+
+- Anything worth linking to or coming back to is a **page**.
+- A **dialog** is only for a short task: a few fields (lending a book) or a confirmation.
+- A single value (a rating, a Tag, a Format) changes **in place**.
+- There are no drawers.
+- Long input is a page: adding a book by hand, writing a Blog Post.
+
+## Beside a list
+
+On desktop, from about 1024 px wide, opening a book or a Meeting from a list keeps that list
+beside it, and "Full view" goes back to the list at full width.
+
+- The side list keeps the scroll position, search and filters you left.
+- It is not part of the address: a reload or a direct link shows the page alone.
+- On Loans and Quotes it shows the same entries in a compact form, and choosing one opens its book.
+- On The group, choosing a book opens it beside the list. Choosing a person goes to their Library
+  as a full page.
+- Narrower than that, the detail is a full page with "Back".
+
+## Saving
+
+- A **single choice** saves at once: a switch, a rating, a Tag, an Answer, the language.
+- **Anything typed** (text, a date, a number, a whole form) saves with a button. There is no
+  autosave.
+- Leaving a page with unsaved changes asks first.
+
+## Confirming
+
+There is no undo. A confirmation is asked only when something typed or recorded would be lost for
+good, and it names what goes.
+
+- Asks: removing a book (its Readings, progress, Quotes, Tags and Loans go with it), a Reading, a
+  Quote.
+- Doesn't ask: detaching a Tag, changing an Answer, removing a Wishlist entry with nothing
+  recorded on it.
+
+## Errors and failed saves
+
+Errors appear where the action was. There are no toasts.
+
+- A field's error sits under the field.
+- Any other failed save shows its message by the button and keeps what was typed.
+- A choice that saves at once flips back and says why.
+- A part of a page that fails to load offers "Try again", and the rest of the page keeps working.
+- A failed refresh leaves what was already shown on screen.
+
+## Not found
+
+A deleted thing and a wrong address show the same "we can't find this" page, with a link to
+Home. A non-Admin opening `/admin/...` sees it too. Beside a list, it fills only the detail side.
+
+## Loading
+
+A plain loading indicator, with no message about the server waking up: in production an uptime
+ping keeps the API awake (`infra/SETUP.md`, "Domain and uptime"). Data already seen stays on screen
+while it refreshes.
+
+## Can't reach Shelf
+
+Only a real sign-out leads to sign-in. When finding out who is signed in fails for any other
+reason (an outage, a failing deploy, no network), a "can't reach Shelf" screen offers "Try again".
+
+While that screen is up, the app asks `GET /healthz` again at intervals, and when it answers,
+retries by itself. `/healthz` doesn't look at the database, so it only says the API is there: if
+the retry still fails, the screen stays. No health check runs while pages are working.
+
+## Filtering and sorting
+
+- Search text, filters and sort are in the address.
+- Each list also remembers its last sort order in this browser. A sort in the address wins.
+- Opening a list from the navigation starts with no search or filter, in the remembered order.
+- Lists filter as you type. No "load more", except on the blog.
