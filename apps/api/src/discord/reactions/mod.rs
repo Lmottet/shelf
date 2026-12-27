@@ -97,6 +97,6 @@ async fn carry_out(state: &AppState, channel: Id<ChannelMarker>, message: u64, a
     };
     if let Err(error) = done {
         // The error holds neither the text nor Discord's answer.
-        tracing::warn!(what, %error, %channel, message, "Discord Reaction not carried out");
+        tracing::warn!(what, %error, %channel, message_id = message, "Discord Reaction not carried out");
     }
 }
