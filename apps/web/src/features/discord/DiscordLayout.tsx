@@ -18,6 +18,9 @@ export function DiscordLayout() {
         <Link to='/admin/discord/command-replies' className='text-muted-foreground [&.active]:text-foreground font-medium'>
           {t('commandReplies.title')}
         </Link>
+        <Link to='/admin/discord/birthdays' className='text-muted-foreground [&.active]:text-foreground font-medium'>
+          {t('birthdays.title')}
+        </Link>
       </nav>
       <Outlet />
     </div>

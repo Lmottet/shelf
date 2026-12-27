@@ -215,6 +215,8 @@ async fn apply(state: &AppState, register: Option<DiscordId>) {
     let state = state.clone();
     let applying = tokio::spawn(async move {
         state.discord.settings.changed().await;
+        // A switch or a channel changes which timed posts are due.
+        state.timer_wake.notify_one();
         if let Some(guild) = register.and_then(DiscordId::id) {
             commands::register_guild(state, guild).await;
         }
@@ -284,8 +286,10 @@ pub(super) async fn joined(
     )
     .execute(&state.db)
     .await?;
-    // A new Guild has settings at once. A rename or a removal changes none.
+    // A new Guild has settings at once. A rename changes none.
     state.discord.settings.changed().await;
+    // One that comes back may have a timed post due.
+    state.timer_wake.notify_one();
     Ok(())
 }
 
@@ -315,6 +319,7 @@ pub(super) async fn left(state: &AppState, discord_id: Id<GuildMarker>) -> Resul
     )
     .execute(&state.db)
     .await?;
+    state.discord.settings.changed().await;
     Ok(())
 }
 
@@ -332,5 +337,6 @@ pub(super) async fn left_all_but(
     )
     .execute(&state.db)
     .await?;
+    state.discord.settings.changed().await;
     Ok(())
 }

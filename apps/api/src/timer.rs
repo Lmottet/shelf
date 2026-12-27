@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 
-use crate::{meetings, push, state::AppState};
+use crate::{discord, meetings, push, state::AppState};
 
 /// The longest sleep: what recovers a lost wake or a failed send.
 const SAFETY_TICK: Duration = Duration::from_hours(1);
@@ -24,10 +24,13 @@ const SAFETY_TICK: Duration = Duration::from_hours(1);
 /// to in the same run. They name no instant, so they never wake the database.
 pub async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     push::read_receipts(state).await;
-    [meetings::notifications::run_due(state).await]
-        .into_iter()
-        .flatten()
-        .min()
+    [
+        meetings::notifications::run_due(state).await,
+        discord::timed_posts::run_due(state).await,
+    ]
+    .into_iter()
+    .flatten()
+    .min()
 }
 
 /// Run the jobs for as long as the process lives. Never awaited: what is being

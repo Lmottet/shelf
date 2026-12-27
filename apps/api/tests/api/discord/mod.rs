@@ -5,6 +5,7 @@
 //! invented, and the channel and role lists are cut to one of each kind. Only
 //! what cannot be made to happen, an outage, is written by hand.
 
+mod birthdays;
 mod command_replies;
 mod commands;
 mod songs;

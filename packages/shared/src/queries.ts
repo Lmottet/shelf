@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { CommandReplyList, Guild, GuildChannel, Me, Song } from '@shelf/contract/model';
+import type { Birthday, CommandReplyList, Guild, GuildChannel, Me, Song } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -92,3 +92,6 @@ export const songList = contentList<Song>('songs');
 
 /** Every Command reply and the commands that can have them (`GET /discord/command-replies`). */
 export const commandReplyList = contentAnswer<CommandReplyList>('command-replies');
+
+/** Every Birthday (`GET /discord/birthdays`). */
+export const birthdayList = contentList<Birthday>('birthdays');

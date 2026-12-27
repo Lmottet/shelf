@@ -11,6 +11,8 @@ import type {
   AnswerInput,
   AuthorPage,
   AuthorRef,
+  Birthday,
+  BirthdayInput,
   BlogImageUpload,
   BlogPostChanges,
   BlogPostPage,
@@ -1687,6 +1689,315 @@ export const getBlogPost = async (slug: string, options?: Parameters<typeof kyFe
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listBirthdaysResponse200 = {
+  data: Birthday[]
+  status: 200
+}
+
+export type listBirthdaysResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listBirthdaysResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listBirthdaysResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listBirthdaysResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listBirthdaysResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listBirthdaysResponseSuccess = (listBirthdaysResponse200) & {
+  headers: Headers;
+};
+export type listBirthdaysResponseError = (listBirthdaysResponse401 | listBirthdaysResponse403 | listBirthdaysResponse429 | listBirthdaysResponse500 | listBirthdaysResponse503) & {
+  headers: Headers;
+};
+
+export type listBirthdaysResponse = (listBirthdaysResponseSuccess | listBirthdaysResponseError)
+
+export const getListBirthdaysUrl = () => {
+
+
+
+
+  return `/discord/birthdays`
+}
+
+/**
+ * Admin only. Through the year, those of one day by name.
+ * @summary List every Birthday.
+ */
+export const listBirthdays = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listBirthdaysResponse> => {
+
+  return kyFetch<listBirthdaysResponse>(getListBirthdaysUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createBirthdayResponse201 = {
+  data: Birthday
+  status: 201
+}
+
+export type createBirthdayResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createBirthdayResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createBirthdayResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createBirthdayResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createBirthdayResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createBirthdayResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createBirthdayResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createBirthdayResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createBirthdayResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createBirthdayResponseSuccess = (createBirthdayResponse201) & {
+  headers: Headers;
+};
+export type createBirthdayResponseError = (createBirthdayResponse400 | createBirthdayResponse401 | createBirthdayResponse403 | createBirthdayResponse413 | createBirthdayResponse415 | createBirthdayResponse422 | createBirthdayResponse429 | createBirthdayResponse500 | createBirthdayResponse503) & {
+  headers: Headers;
+};
+
+export type createBirthdayResponse = (createBirthdayResponseSuccess | createBirthdayResponseError)
+
+export const getCreateBirthdayUrl = () => {
+
+
+
+
+  return `/discord/birthdays`
+}
+
+/**
+ * Admin only. One dated today, written after 08:00 in Paris, is posted at once.
+ * @summary Create a Birthday.
+ */
+export const createBirthday = async (birthdayInput: BirthdayInput, options?: Parameters<typeof kyFetch>[1]): Promise<createBirthdayResponse> => {
+
+  return kyFetch<createBirthdayResponse>(getCreateBirthdayUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', birthdayInput, options?.headers)
+  }
+);}
+
+
+
+export type replaceBirthdayResponse200 = {
+  data: Birthday
+  status: 200
+}
+
+export type replaceBirthdayResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type replaceBirthdayResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type replaceBirthdayResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type replaceBirthdayResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type replaceBirthdayResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceBirthdayResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type replaceBirthdayResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceBirthdayResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type replaceBirthdayResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type replaceBirthdayResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceBirthdayResponseSuccess = (replaceBirthdayResponse200) & {
+  headers: Headers;
+};
+export type replaceBirthdayResponseError = (replaceBirthdayResponse400 | replaceBirthdayResponse401 | replaceBirthdayResponse403 | replaceBirthdayResponse404 | replaceBirthdayResponse413 | replaceBirthdayResponse415 | replaceBirthdayResponse422 | replaceBirthdayResponse429 | replaceBirthdayResponse500 | replaceBirthdayResponse503) & {
+  headers: Headers;
+};
+
+export type replaceBirthdayResponse = (replaceBirthdayResponseSuccess | replaceBirthdayResponseError)
+
+export const getReplaceBirthdayUrl = (id: string,) => {
+
+
+
+
+  return `/discord/birthdays/${id}`
+}
+
+/**
+ * Admin only. Every field is taken from the body. A Guild it was already
+ * posted in today does not get it again.
+ * @summary Replace a Birthday.
+ */
+export const replaceBirthday = async (id: string,
+    birthdayInput: BirthdayInput, options?: Parameters<typeof kyFetch>[1]): Promise<replaceBirthdayResponse> => {
+
+  return kyFetch<replaceBirthdayResponse>(getReplaceBirthdayUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', birthdayInput, options?.headers)
+  }
+);}
+
+
+
+export type deleteBirthdayResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteBirthdayResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteBirthdayResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteBirthdayResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteBirthdayResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteBirthdayResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteBirthdayResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteBirthdayResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteBirthdayResponseSuccess = (deleteBirthdayResponse204) & {
+  headers: Headers;
+};
+export type deleteBirthdayResponseError = (deleteBirthdayResponse400 | deleteBirthdayResponse401 | deleteBirthdayResponse403 | deleteBirthdayResponse404 | deleteBirthdayResponse429 | deleteBirthdayResponse500 | deleteBirthdayResponse503) & {
+  headers: Headers;
+};
+
+export type deleteBirthdayResponse = (deleteBirthdayResponseSuccess | deleteBirthdayResponseError)
+
+export const getDeleteBirthdayUrl = (id: string,) => {
+
+
+
+
+  return `/discord/birthdays/${id}`
+}
+
+/**
+ * Admin only.
+ * @summary Delete a Birthday for good.
+ */
+export const deleteBirthday = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteBirthdayResponse> => {
+
+  return kyFetch<deleteBirthdayResponse>(getDeleteBirthdayUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }
