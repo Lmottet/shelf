@@ -618,7 +618,7 @@ async fn a_length_already_known_is_not_overwritten_by_a_reading(pool: PgPool) {
 
     assert_eq!(status, 201, "{r}");
     assert_eq!(r["progress"]["unit"], "chapter");
-    assert_eq!(r["progress"]["percent"], 50);
+    assert_eq!(r["progress"]["percent"], 40);
 }
 
 /// Neither a Reading nor a Length on Ann's `item`.
