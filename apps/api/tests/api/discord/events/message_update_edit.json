@@ -11,9 +11,7 @@
     "mention_roles": [],
     "mention_everyone": false,
     "member": {
-      "roles": [
-        "500000000000000002"
-      ],
+      "roles": ["500000000000000002"],
       "premium_since": null,
       "pending": false,
       "nick": "Nickname",

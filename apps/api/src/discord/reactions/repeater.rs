@@ -37,21 +37,18 @@ fn after_word(word: &str, rest_of_phrase: &[String]) -> Option<String> {
         .find_map(|at| {
             let lower = word.to_lowercase();
             if SAY_THE_PHRASE.contains(&lower.as_str()) {
-                return reply(phrase_said(rest_of_phrase));
+                return reply(&phrase_said(rest_of_phrase));
             }
             if SILENT_ENDINGS.contains(&lower.as_str()) {
-                return reply(rest_of_phrase.first()?.clone());
+                return reply(rest_of_phrase.first()?);
             }
             let end = silent_end(&letters, at + 2);
             if end == letters.len() {
                 // Not past punctuation, where nothing follows the word.
-                return reply(rest_of_phrase.first()?.clone());
+                return reply(rest_of_phrase.first()?);
             }
             let rest: String = letters[end..].iter().collect();
-            reply(
-                rest.trim_start_matches(|c: char| !c.is_alphanumeric())
-                    .to_owned(),
-            )
+            reply(rest.trim_start_matches(|c: char| !c.is_alphanumeric()))
         })
 }
 
@@ -65,10 +62,9 @@ fn phrase_said(words: &[String]) -> String {
 }
 
 /// What is posted for these words, if they are worth saying.
-fn reply(words: String) -> Option<String> {
-    if words.chars().filter(|c| c.is_alphabetic()).nth(1).is_none() {
-        return None;
-    }
+fn reply(words: &str) -> Option<String> {
+    // Two letters at least.
+    words.chars().filter(|c| c.is_alphabetic()).nth(1)?;
     let reply = format!("{} !", words.to_uppercase());
     (reply.chars().count() <= POST_CHARS).then_some(reply)
 }
