@@ -220,7 +220,7 @@ async fn borrowed_loans(
         .map(|r| {
             Ok(BorrowedLoan {
                 id: r.id,
-                edition: edition_of(&editions, r.edition_id)?.for_viewer(),
+                edition: edition_of(&editions, r.edition_id)?,
                 lender: Lender {
                     id: r.lender_id,
                     display_name: r.lender_name,
@@ -879,7 +879,7 @@ pub(crate) async fn leave_loan(
         (status = 201, description = "The new borrowed Library Item", body = OwnLibraryItem),
         (status = 200, description = "Your Library Item, now linked or already so", body = OwnLibraryItem),
         (status = 404, description = "No such Loan to you", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "You own the Edition (`already_owned`), it is a manual one (`manual_edition`), or the Loan is open and your borrowed item is already in another open one (`loan_open`)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "You own the Edition (`already_owned`), or the Loan is open and your borrowed item is already in another open one (`loan_open`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn add_borrowed_item(
@@ -902,13 +902,6 @@ pub(crate) async fn add_borrowed_item(
         return already_linked(&state, user.id, linked.into()).await;
     }
     let edition = EditionId::from(seen.edition_id);
-    // Not theirs to hold: the lender's own manual Edition.
-    editions::require_visible(&state.db, user.id, edition)
-        .await
-        .map_err(|e| match e {
-            ApiError::NotFound => ApiError::ManualEdition,
-            e => e,
-        })?;
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     // Held first, as the lock order asks: the Loan names them.

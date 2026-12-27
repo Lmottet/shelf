@@ -530,12 +530,7 @@ async fn a_duration_corrected_below_the_remaining_time_shows_zero(pool: PgPool) 
     let book = book(pool, "audio", [None, None, Some(100)]).await;
     book.added(json!({ "position": 80 })).await;
 
-    // Ann's own manual Edition: her fill overwrites.
-    let path = format!("/editions/{}/length", book.edition);
-    let (status, body) = book
-        .call("POST", &path, Some(json!({ "duration_minutes": 50 })))
-        .await;
-    assert_eq!(status, 200, "{body}");
+    correct_edition(&book.u, &book.edition, json!({ "duration_minutes": 50 })).await;
 
     assert_eq!(book.list().await[0]["percent"], 0);
     assert_eq!(book.read().await["progress"]["percent"], 0);

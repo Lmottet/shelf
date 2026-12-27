@@ -179,8 +179,6 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(authors::get))
         .routes(routes!(editions::manual::create_manual))
         .routes(routes!(editions::get))
-        .routes(routes!(editions::manual::set_authors))
-        .routes(routes!(editions::manual::update, editions::manual::delete))
         .routes(routes!(editions::fill))
         .routes(routes!(holders::get))
         .routes(routes!(meetings::list))

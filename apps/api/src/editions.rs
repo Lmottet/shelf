@@ -1,10 +1,8 @@
 //! Editions: a specific published version of a book.
 //!
-//! Shared Editions (from a provider, later) are visible to every User and only
-//! an Admin can correct them. Manual Editions belong to the User who created
-//! them: nobody else can find or add them, viewers of their Library see
-//! them without their ISBN, and that ISBN lives in `manual_isbn13` so it
-//! never occupies the shared ISBN slot.
+//! Every User sees every Edition (ADR 0014). Most come from a provider; a
+//! manual one is typed in by a User, for a book no provider knows, and differs
+//! only in that: an Admin corrects it, and may set its ISBN.
 
 pub(crate) mod manual;
 
@@ -23,7 +21,7 @@ use uuid::Uuid;
 use crate::{
     auth::{AdminUser, AuthUser},
     authors::links::{self, AuthorIdentity, AuthorInput, AuthorRef},
-    error::{ApiError, Problem},
+    error::{ApiError, Problem, taken},
     extract::{Json, Patch, Path},
     ids::{EditionId, UserId},
     isbn::Isbn13,
@@ -78,12 +76,10 @@ pub struct Edition {
     chapter_count: Option<i32>,
     /// The Length in minutes of audio at 1x speed, when known.
     duration_minutes: Option<i32>,
-    /// The ISBN-13: the shared one, or a manual Edition's own (shown to its
-    /// creator only; null in another User's view of a Library).
+    /// The ISBN-13, if it has one.
     isbn13: Option<String>,
     source: Source,
-    /// Created by one User. Others never find or add it; they only see it
-    /// inside that User's Library, without its ISBN.
+    /// Typed in by a User rather than supplied by a provider.
     is_manual: bool,
     /// An Admin corrected this shared Edition; refreshes must keep it.
     admin_locked: bool,
@@ -91,16 +87,7 @@ pub struct Edition {
     fetched_at: Option<OffsetDateTime>,
 }
 
-impl Edition {
-    /// The Edition as a viewer of its owner's Library sees it: a manual
-    /// Edition's ISBN is its creator's private data.
-    pub(crate) fn for_viewer(mut self) -> Self {
-        if self.is_manual {
-            self.isbn13 = None;
-        }
-        self
-    }
-}
+impl Edition {}
 
 /// An Edition as its table holds it. Only [`by_ids`] turns one into an [`Edition`].
 struct EditionRow {
@@ -131,7 +118,7 @@ macro_rules! edition_query {
                       page_count, chapter_count, duration_minutes,
                       COALESCE(isbn13, manual_isbn13) AS isbn13,
                       source AS "source: Source",
-                      created_by IS NOT NULL AS "is_manual!",
+                      source = 'manual' AS "is_manual!",
                       admin_locked, fetched_at
                FROM editions "#
                 + $filter,
@@ -193,7 +180,7 @@ pub(crate) async fn insert_shared(
         links::set_by_identity(&mut tx, id, &c.authors, now).await?;
         seed::apply(&mut tx, id, &c.series, added_by, now).await?;
     }
-    let edition = shared_by_isbn(&mut tx, isbn)
+    let edition = by_isbn(&mut tx, isbn)
         .await?
         .ok_or_else(|| anyhow::anyhow!("shared edition missing after upsert"))?;
     tx.commit().await?;
@@ -202,9 +189,7 @@ pub(crate) async fn insert_shared(
 
 /// Every one of these Editions, by id: the one place an [`Edition`] is built,
 /// so what it carries beyond its row is fetched here, for all ids at once. It
-/// reads from the pool: a writer commits before loading. Who may see them is
-/// the caller's call; for another User's eyes, pass each through
-/// [`Edition::for_viewer`].
+/// reads from the pool: a writer commits before loading.
 pub(crate) async fn by_ids(
     db: &mut sqlx::PgConnection,
     ids: &[Uuid],
@@ -266,31 +251,20 @@ async fn by_found_id(
     by_id(db, id).await
 }
 
-/// The shared Edition for an ISBN-13.
-pub(crate) async fn shared_by_isbn(
-    db: &mut sqlx::PgConnection,
-    isbn: &Isbn13,
-) -> Result<Option<Edition>, ApiError> {
-    let id = sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE isbn13 = $1 AND created_by IS NULL",
-        isbn as &Isbn13
-    )
-    .fetch_optional(&mut *db)
-    .await?;
-    by_found_id(db, id).await
-}
+/// An ISBN names one Edition.
+const ISBN_KEY: &str = "editions_isbn13_key";
+const ISBN_TAKEN: &str = "another Edition already has this ISBN";
 
-/// This User's newest manual Edition for an ISBN-13.
-pub(crate) async fn manual_by_isbn(
+/// The Edition of an ISBN-13. `manual_isbn13` holds what the previous release
+/// wrote, and what lost a collision (#350).
+pub(crate) async fn by_isbn(
     db: &mut sqlx::PgConnection,
-    user: UserId,
     isbn: &Isbn13,
 ) -> Result<Option<Edition>, ApiError> {
     let id = sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE manual_isbn13 = $1 AND created_by = $2
-         ORDER BY created_at DESC LIMIT 1",
-        isbn as &Isbn13,
-        user.get()
+        "SELECT id FROM editions WHERE isbn13 = $1 OR manual_isbn13 = $1
+         ORDER BY isbn13 IS NULL, created_at, id LIMIT 1",
+        isbn as &Isbn13
     )
     .fetch_optional(&mut *db)
     .await?;
@@ -463,36 +437,27 @@ pub(crate) struct LengthChange {
     duration_minutes: Patch<DurationMinutes>,
 }
 
-/// Fill the Length of an Edition `user` may see, inside the caller's
-/// transaction; 404 for any other. A shared Edition only takes what it lacks:
-/// a field already set keeps its value, and of two fills at once the first
-/// wins. The User's own manual Edition takes every field named, `null`
-/// clearing it. Not a correction, so `admin_locked` stays.
+/// Fill the Length of an Edition, inside the caller's transaction; 404 if there
+/// is none. It only takes what it lacks: a field already set keeps its value,
+/// and of two fills at once the first wins. Not a correction, so
+/// `admin_locked` stays.
 pub(crate) async fn fill_length(
     conn: &mut PgConnection,
-    user: UserId,
     id: EditionId,
     change: &LengthChange,
     now: OffsetDateTime,
 ) -> Result<(), ApiError> {
     let done = sqlx::query!(
         "UPDATE editions SET
-             page_count = CASE WHEN created_by IS NULL THEN COALESCE(page_count, $3)
-                               WHEN $4 THEN $3 ELSE page_count END,
-             chapter_count = CASE WHEN created_by IS NULL THEN COALESCE(chapter_count, $5)
-                                  WHEN $6 THEN $5 ELSE chapter_count END,
-             duration_minutes = CASE WHEN created_by IS NULL THEN COALESCE(duration_minutes, $7)
-                                     WHEN $8 THEN $7 ELSE duration_minutes END,
-             updated_at = $9
-         WHERE id = $1 AND (created_by IS NULL OR created_by = $2)",
+             page_count = COALESCE(page_count, $2),
+             chapter_count = COALESCE(chapter_count, $3),
+             duration_minutes = COALESCE(duration_minutes, $4),
+             updated_at = $5
+         WHERE id = $1",
         id.get(),
-        user.get(),
         change.page_count.as_value().map(|v| v.0),
-        change.page_count.is_given(),
         change.chapter_count.as_value().map(|v| v.0),
-        change.chapter_count.is_given(),
         change.duration_minutes.as_value().map(|v| v.0),
-        change.duration_minutes.is_given(),
         now,
     )
     .execute(conn)
@@ -505,10 +470,9 @@ pub(crate) async fn fill_length(
 
 /// Fill in an Edition's Length.
 ///
-/// On a shared Edition each field is written only while it is unknown: one
-/// already set keeps its value, with no error, and only an Admin changes it
-/// (through the correction). On your own manual Edition the fields overwrite,
-/// and `null` clears one. Absent fields stay.
+/// Each field is written only while it is unknown: one already set keeps its
+/// value, with no error, and only an Admin changes it (through the
+/// correction). Absent fields stay.
 #[utoipa::path(
     post,
     operation_id = "fill_edition_length",
@@ -518,19 +482,19 @@ pub(crate) async fn fill_length(
     request_body = LengthChange,
     responses(
         (status = 200, description = "The Edition with the Length it now holds", body = Edition),
-        (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Edition", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "A value that is not a whole number within its bound", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn fill(
-    user: AuthUser,
+    _user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<EditionId>,
     Json(input): Json<LengthChange>,
 ) -> Result<Json<Edition>, ApiError> {
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
-    fill_length(&mut tx, user.id, id, &input, now).await?;
+    fill_length(&mut tx, id, &input, now).await?;
     let edition = stored(&mut tx, id).await?;
     tx.commit().await?;
     Ok(Json(edition))
@@ -574,79 +538,30 @@ fn year(raw: Option<i32>) -> Result<Option<Year>, ApiError> {
     .transpose()
 }
 
-/// What [`visible`] says of an Edition the viewer may see.
-pub(crate) struct Visible {
-    /// The viewer's own manual Edition, which nobody else can hold.
-    pub(crate) is_manual: bool,
-}
-
-/// The usual 404 unless `viewer` may see this Edition: any shared one, or their
-/// own manual one.
-pub(crate) async fn visible(
-    db: &sqlx::PgPool,
-    viewer: UserId,
-    id: EditionId,
-) -> Result<Visible, ApiError> {
-    seen_by(db, viewer, &[id.get()])
+/// The usual 404 unless there is such an Edition.
+pub(crate) async fn require(db: &sqlx::PgPool, id: EditionId) -> Result<(), ApiError> {
+    sqlx::query_scalar!("SELECT id FROM editions WHERE id = $1", id.get())
+        .fetch_optional(db)
         .await?
-        .pop()
-        .map(|(_, visible)| visible)
+        .map(|_| ())
         .ok_or(ApiError::NotFound)
 }
 
-/// [`visible`] for a caller that only needs the check.
-pub(crate) async fn require_visible(
-    db: &sqlx::PgPool,
-    viewer: UserId,
-    id: EditionId,
-) -> Result<(), ApiError> {
-    visible(db, viewer, id).await.map(|_| ())
-}
-
-/// [`visible`] for many: those of `ids` the viewer may see, by publication year
-/// (unknown last), then title, then id.
-pub(crate) async fn visible_in_order(
-    db: &sqlx::PgPool,
-    viewer: UserId,
-    ids: &[Uuid],
-) -> Result<Vec<Uuid>, ApiError> {
-    let seen = seen_by(db, viewer, ids).await?;
-    Ok(seen.into_iter().map(|(id, _)| id).collect())
-}
-
-/// The one rule behind [`visible`] and [`visible_in_order`], in the latter's
-/// order.
-async fn seen_by(
-    db: &sqlx::PgPool,
-    viewer: UserId,
-    ids: &[Uuid],
-) -> Result<Vec<(Uuid, Visible)>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT id, created_by IS NOT NULL AS "is_manual!" FROM editions
-           WHERE id = ANY($1) AND (created_by IS NULL OR created_by = $2)
-           ORDER BY publication_year NULLS LAST, match_key(title), title, id"#,
-        ids,
-        viewer.get()
+/// Those of `ids` that are Editions, by publication year (unknown last), then
+/// title, then id.
+pub(crate) async fn in_order(db: &sqlx::PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>, ApiError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT id FROM editions WHERE id = ANY($1)
+         ORDER BY publication_year NULLS LAST, match_key(title), title, id",
+        ids
     )
     .fetch_all(db)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|r| {
-            (
-                r.id,
-                Visible {
-                    is_manual: r.is_manual,
-                },
-            )
-        })
-        .collect())
+    .await?)
 }
 
 /// Get an Edition.
 ///
-/// Shared Editions and your own manual Editions. Another User's manual
-/// Edition answers 404, for Admins too.
+/// Any Edition, one a User typed in included.
 #[utoipa::path(
     get,
     operation_id = "get_edition",
@@ -655,15 +570,14 @@ async fn seen_by(
     params(("id" = Uuid, Path, description = "Edition id")),
     responses(
         (status = 200, description = "The Edition", body = Edition),
-        (status = 404, description = "No such Edition, or it is another User's manual Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Edition", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn get(
-    user: AuthUser,
+    _user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<EditionId>,
 ) -> Result<Json<Edition>, ApiError> {
-    require_visible(&state.db, user.id, id).await?;
     by_id(&mut *state.db.acquire().await?, id.get())
         .await?
         .map(Json)
@@ -691,6 +605,11 @@ pub(crate) struct CorrectEdition {
     #[schema(value_type = Option<String>)]
     language: Patch<String>,
     format: Option<Format>,
+    /// ISBN-13 or ISBN-10 (hyphens allowed), stored as ISBN-13. A manual
+    /// Edition only: a provider's is identified by its own.
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    isbn13: Patch<String>,
     #[serde(default)]
     #[schema(value_type = Option<i32>, minimum = 1, maximum = 100_000)]
     page_count: Patch<PageCount>,
@@ -702,11 +621,10 @@ pub(crate) struct CorrectEdition {
     duration_minutes: Patch<DurationMinutes>,
 }
 
-/// Correct a shared Edition (Admin).
+/// Correct an Edition (Admin).
 ///
 /// Fixes metadata for everyone and sets `admin_locked`, so a later refresh
-/// keeps the correction. Users cannot edit shared Editions, and manual
-/// Editions are not an Admin's to edit (404).
+/// keeps the correction. Users cannot edit Editions.
 #[utoipa::path(
     patch,
     operation_id = "correct_edition",
@@ -716,8 +634,9 @@ pub(crate) struct CorrectEdition {
     request_body = CorrectEdition,
     responses(
         (status = 200, description = "The corrected Edition", body = Edition),
-        (status = 404, description = "No such shared Edition", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Invalid field, more than 50 Authors, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Another Edition has this ISBN", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Invalid field, the ISBN of a provider's Edition, more than 50 Authors, a blank or over-long Author name or an unknown Author id", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn correct(
@@ -734,10 +653,29 @@ pub(crate) async fn correct(
     let new_cover = cover_url(input.cover_url.as_value().map(String::as_str))?;
     let new_year = year(input.publication_year.as_value().copied())?;
     let new_language = language(input.language.as_value().map(String::as_str))?;
+    let new_isbn = field(
+        input.isbn13.as_value().map(String::as_str),
+        Isbn13::parse,
+        &format!("isbn13 must be {}", Isbn13::EXPECTED),
+    )?;
     let now = state.clock.now();
     let mut tx = state.db.begin().await?;
     if input.authors.is_some() {
         links::lock(&mut tx).await?;
+    }
+    if input.isbn13.is_given() {
+        let manual = sqlx::query_scalar!(
+            r#"SELECT source = 'manual' AS "manual!" FROM editions WHERE id = $1"#,
+            id.get()
+        )
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+        if !manual {
+            return Err(ApiError::Validation(
+                "only a manual Edition's isbn13 can be changed".into(),
+            ));
+        }
     }
     let done = sqlx::query!(
         r#"UPDATE editions SET
@@ -750,8 +688,10 @@ pub(crate) async fn correct(
                updated_at = $10,
                page_count = CASE WHEN $11 THEN $12 ELSE page_count END,
                chapter_count = CASE WHEN $13 THEN $14 ELSE chapter_count END,
-               duration_minutes = CASE WHEN $15 THEN $16 ELSE duration_minutes END
-           WHERE id = $1 AND created_by IS NULL"#,
+               duration_minutes = CASE WHEN $15 THEN $16 ELSE duration_minutes END,
+               isbn13 = CASE WHEN $17 THEN $18 ELSE isbn13 END,
+               manual_isbn13 = CASE WHEN $17 THEN NULL ELSE manual_isbn13 END
+           WHERE id = $1"#,
         id.get(),
         new_title as Option<Title>,
         input.cover_url.is_given(),
@@ -768,9 +708,12 @@ pub(crate) async fn correct(
         input.chapter_count.as_value().map(|v| v.0),
         input.duration_minutes.is_given(),
         input.duration_minutes.as_value().map(|v| v.0),
+        input.isbn13.is_given(),
+        new_isbn as Option<Isbn13>,
     )
     .execute(&mut *tx)
-    .await?;
+    .await
+    .map_err(taken(ISBN_KEY, ISBN_TAKEN))?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }

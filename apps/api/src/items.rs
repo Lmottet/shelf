@@ -221,8 +221,7 @@ pub(crate) async fn holdings(
         .collect())
 }
 
-/// The items of a Library as anyone else reads them: manual Editions without
-/// their ISBN.
+/// The items of a Library as anyone else reads them.
 async fn view_items(
     db: &sqlx::PgPool,
     library: LibraryId,
@@ -241,7 +240,7 @@ async fn view_items(
         },
         |r, edition, tags, progress| LibraryItemView {
             id: r.id,
-            edition: edition.for_viewer(),
+            edition,
             ownership: r.ownership,
             reading_status: r.reading_status,
             rating: r.rating,
@@ -441,7 +440,7 @@ pub(crate) async fn add(
     State(state): State<AppState>,
     Json(input): Json<AddItem>,
 ) -> Result<(StatusCode, Json<OwnLibraryItem>), ApiError> {
-    editions::require_visible(&state.db, user.id, input.edition_id).await?;
+    editions::require(&state.db, input.edition_id).await?;
     let mut tx = state.db.begin().await?;
     let id = LibraryItemId::new();
     let now = state.clock.now();

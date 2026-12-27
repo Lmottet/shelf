@@ -1677,7 +1677,7 @@
           "authors"
         ],
         "summary": "Get an Author.",
-        "description": "The Author with every shared Edition that lists them, and your own manual\nones. Another User's manual Editions are never shown, to Admins either.",
+        "description": "The Author with every Edition that lists them.",
         "operationId": "get_author",
         "parameters": [
           {
@@ -2832,7 +2832,7 @@
           "editions"
         ],
         "summary": "Create a manual Edition.",
-        "description": "For ebooks, audiobooks and books no provider knows. Only you can find and\nadd it; other Users see it only inside your Library,\nand never its ISBN. A given ISBN-13 is stored on the manual Edition only and never\nblocks anyone else's lookup of that ISBN.",
+        "description": "For ebooks, audiobooks and books no provider knows. Everyone can find and\nadd it.",
         "operationId": "create_edition",
         "requestBody": {
           "content": {
@@ -2877,6 +2877,16 @@
           },
           "403": {
             "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Edition has this ISBN",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2962,7 +2972,7 @@
           "editions"
         ],
         "summary": "Look up an ISBN.",
-        "description": "Checks the shared Editions, then your own manual Edition, then the 7-day\nmiss cache, then the providers, all within about 8 seconds. A hit from a\nprovider is saved as a shared Edition for everyone. Never changes your\nLibrary: adding the Edition is a separate step.\n\nRepeating a lookup of the same ISBN is safe, for instance when the answer\nwas lost. One that found an Edition is answered with that same Edition,\nwithout asking the providers again.\n\nRate limited per User, repeats included: on a 429, wait the seconds given\nin `Retry-After` before trying again.",
+        "description": "Checks the shared Editions, then the 7-day\nmiss cache, then the providers, all within about 8 seconds. A hit from a\nprovider is saved as a shared Edition for everyone. Never changes your\nLibrary: adding the Edition is a separate step.\n\nRepeating a lookup of the same ISBN is safe, for instance when the answer\nwas lost. One that found an Edition is answered with that same Edition,\nwithout asking the providers again.\n\nRate limited per User, repeats included: on a 429, wait the seconds given\nin `Retry-After` before trying again.",
         "operationId": "lookup_isbn",
         "requestBody": {
           "content": {
@@ -3242,7 +3252,7 @@
           "editions"
         ],
         "summary": "Get an Edition.",
-        "description": "Shared Editions and your own manual Editions. Another User's manual\nEdition answers 404, for Admins too.",
+        "description": "Any Edition, one a User typed in included.",
         "operationId": "get_edition",
         "parameters": [
           {
@@ -3288,7 +3298,7 @@
             }
           },
           "404": {
-            "description": "No such Edition, or it is another User's manual Edition",
+            "description": "No such Edition",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3341,8 +3351,8 @@
         "tags": [
           "editions"
         ],
-        "summary": "Correct a shared Edition (Admin).",
-        "description": "Fixes metadata for everyone and sets `admin_locked`, so a later refresh\nkeeps the correction. Users cannot edit shared Editions, and manual\nEditions are not an Admin's to edit (404).",
+        "summary": "Correct an Edition (Admin).",
+        "description": "Fixes metadata for everyone and sets `admin_locked`, so a later refresh\nkeeps the correction. Users cannot edit Editions.",
         "operationId": "correct_edition",
         "parameters": [
           {
@@ -3408,7 +3418,17 @@
             }
           },
           "404": {
-            "description": "No such shared Edition",
+            "description": "No such Edition",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Edition has this ISBN",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3438,159 +3458,7 @@
             }
           },
           "422": {
-            "description": "Invalid field, more than 50 Authors, a blank or over-long Author name or an unknown Author id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this IP; see Retry-After",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected failure",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      }
-    },
-    "/editions/{id}/authors": {
-      "put": {
-        "tags": [
-          "editions"
-        ],
-        "summary": "Set the Authors of your manual Edition.",
-        "description": "Replaces them all. Only for your own manual Editions: the Authors of a\nshared Edition change through the Admin correction.",
-        "operationId": "set_edition_authors",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Edition id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EditionAuthors"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "The Edition with its new Authors",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Edition"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body is not valid JSON",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A cookie-authenticated call without the web Origin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such Edition, or not your own manual Edition",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "The body is too large",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "The body is not sent as application/json",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "More than 50 Authors, a blank or over-long Author name or an unknown Author id",
+            "description": "Invalid field, the ISBN of a provider's Edition, more than 50 Authors, a blank or over-long Author name or an unknown Author id",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3646,7 +3514,7 @@
           "editions"
         ],
         "summary": "Who owns this Edition?",
-        "description": "Your own item for it, whatever its ownership, and the other Users who own it\nin their Library, each with whether their item is lent out.\nBorrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position\nin a Series, each with your item and its owners under the same rules. Your\nown manual Edition answers your item only.",
+        "description": "Your own item for it, whatever its ownership, and the other Users who own it\nin their Library, each with whether their item is lent out.\nBorrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position\nin a Series, each with your item and its owners under the same rules.",
         "operationId": "get_edition_holders",
         "parameters": [
           {
@@ -3692,7 +3560,7 @@
             }
           },
           "404": {
-            "description": "No such Edition, or it is another User's manual Edition",
+            "description": "No such Edition",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3748,7 +3616,7 @@
           "editions"
         ],
         "summary": "Fill in an Edition's Length.",
-        "description": "On a shared Edition each field is written only while it is unknown: one\nalready set keeps its value, with no error, and only an Admin changes it\n(through the correction). On your own manual Edition the fields overwrite,\nand `null` clears one. Absent fields stay.",
+        "description": "Each field is written only while it is unknown: one already set keeps its\nvalue, with no error, and only an Admin changes it (through the\ncorrection). Absent fields stay.",
         "operationId": "fill_edition_length",
         "parameters": [
           {
@@ -3814,7 +3682,7 @@
             }
           },
           "404": {
-            "description": "No such Edition, or it is another User's manual Edition",
+            "description": "No such Edition",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3900,7 +3768,7 @@
           "series"
         ],
         "summary": "Put an Edition in a Series, or change where it sits.",
-        "description": "Any User may do this on a shared Edition; on a manual Edition only its\ncreator may.",
+        "description": "Any User may, on any Edition.",
         "operationId": "set_edition_series",
         "parameters": [
           {
@@ -3976,7 +3844,7 @@
             }
           },
           "404": {
-            "description": "No such Series or Edition, or another User's manual Edition",
+            "description": "No such Series or Edition",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4060,7 +3928,7 @@
           "series"
         ],
         "summary": "Take an Edition out of a Series.",
-        "description": "Any User may do this on a shared Edition; on a manual Edition only its\ncreator may.",
+        "description": "Any User may, on any Edition.",
         "operationId": "remove_edition_series",
         "parameters": [
           {
@@ -4119,7 +3987,7 @@
             }
           },
           "404": {
-            "description": "The Edition is not in this Series, or it is another User's manual Edition",
+            "description": "The Edition is not in this Series",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5242,271 +5110,6 @@
           },
           "422": {
             "description": "Neither field, `null`, an unknown language, or a name that is empty, too long or containing control characters",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this IP; see Retry-After",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected failure",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      }
-    },
-    "/me/editions/{id}": {
-      "delete": {
-        "tags": [
-          "editions"
-        ],
-        "summary": "Delete your manual Edition.",
-        "description": "Only while no Library Item uses it, your Wishlist included: remove those\nfirst. Its Authors and Series memberships go with it.",
-        "operationId": "delete_manual_edition",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Edition id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Deleted"
-          },
-          "400": {
-            "description": "A parameter could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A cookie-authenticated call without the web Origin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such Edition, or not your own manual Edition",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A Library Item uses it (`edition_in_use`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this IP; see Retry-After",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected failure",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      },
-      "patch": {
-        "tags": [
-          "editions"
-        ],
-        "summary": "Edit your manual Edition.",
-        "description": "Its Authors and Length have their own routes. Only for your own manual\nEditions.",
-        "operationId": "update_manual_edition",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Edition id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ManualEditionChanges"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "The Edition as it now is",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Edition"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body is not valid JSON",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A cookie-authenticated call without the web Origin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such Edition, or not your own manual Edition",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "The body is too large",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "The body is not sent as application/json",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid title, year, language or ISBN, or a null title or format",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8990,7 +8593,7 @@
             }
           },
           "409": {
-            "description": "You own the Edition (`already_owned`), it is a manual one (`manual_edition`), or the Loan is open and your borrowed item is already in another open one (`loan_open`)",
+            "description": "You own the Edition (`already_owned`), or the Loan is open and your borrowed item is already in another open one (`loan_open`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11326,7 +10929,7 @@
           "series"
         ],
         "summary": "Get a Series.",
-        "description": "The Series with every shared Edition in it, and your own manual ones, one\nrow per position. Another User's manual Editions are never shown, to Admins\neither.",
+        "description": "The Series with every Edition in it, one row per position.",
         "operationId": "get_series",
         "parameters": [
           {
@@ -12986,7 +12589,7 @@
           "users"
         ],
         "summary": "Remove a User.",
-        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions\nare deleted and their Invitation is revoked; shared Editions and the\nMeetings they announced stay. A Loan another User made to them stays, naming\nthem by their last display name. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
+        "description": "Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,\nQuotes, Reading goals, Meeting Answers and Tag Suggestions are deleted and\ntheir Invitation is revoked; Editions, those they typed in included, and the\nMeetings they announced stay. A Loan another User made to them stays, naming\nthem by their last display name. It cannot be undone. A User who wrote Blog\nPosts (an Admin since demoted) is kept until those are deleted.",
         "operationId": "remove_user",
         "parameters": [
           {
@@ -13378,7 +12981,7 @@
             "items": {
               "$ref": "#/components/schemas/Edition"
             },
-            "description": "Shared Editions and your own manual ones, by publication year (unknown\nlast), then title."
+            "description": "By publication year (unknown\nlast), then title."
           },
           "id": {
             "type": "string",
@@ -13974,6 +13577,13 @@
               }
             ]
           },
+          "isbn13": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISBN-13 or ISBN-10 (hyphens allowed), stored as ISBN-13. A manual\nEdition only: a provider's is identified by its own."
+          },
           "language": {
             "type": [
               "string",
@@ -14008,7 +13618,7 @@
       },
       "CreateManualEdition": {
         "type": "object",
-        "description": "A manual Edition, private to you.",
+        "description": "A manual Edition.",
         "required": [
           "title",
           "format"
@@ -14056,7 +13666,7 @@
               "string",
               "null"
             ],
-            "description": "Optional ISBN you know, as ISBN-13 or ISBN-10 (hyphens allowed); stored\nas ISBN-13, kept apart from the shared catalogue."
+            "description": "Optional ISBN you know, as ISBN-13 or ISBN-10 (hyphens allowed); stored\nas ISBN-13."
           },
           "language": {
             "type": [
@@ -14152,14 +13762,14 @@
           },
           "is_manual": {
             "type": "boolean",
-            "description": "Created by one User. Others never find or add it; they only see it\ninside that User's Library, without its ISBN."
+            "description": "Typed in by a User rather than supplied by a provider."
           },
           "isbn13": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The ISBN-13: the shared one, or a manual Edition's own (shown to its\ncreator only; null in another User's view of a Library)."
+            "description": "The ISBN-13, if it has one."
           },
           "language": {
             "type": [
@@ -14197,24 +13807,6 @@
             "type": "string"
           }
         }
-      },
-      "EditionAuthors": {
-        "type": "object",
-        "description": "The Authors of a manual Edition.",
-        "required": [
-          "authors"
-        ],
-        "properties": {
-          "authors": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AuthorInput"
-            },
-            "description": "All of them, in the order the book lists them; a repeated Author keeps\ntheir first place. At most 50.",
-            "maxItems": 50
-          }
-        },
-        "additionalProperties": false
       },
       "EditionHolders": {
         "type": "object",
@@ -14854,58 +14446,6 @@
           }
         ],
         "description": "The outcome of a lookup. Always a 200; check `status`."
-      },
-      "ManualEditionChanges": {
-        "type": "object",
-        "description": "Your changes to your manual Edition. Absent fields stay; `null` clears the\noptional ones.",
-        "properties": {
-          "cover_url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "format": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Format",
-                "description": "Cannot be cleared: an explicit null is a 422."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "isbn13": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "ISBN-13 or ISBN-10 (hyphens allowed); stored as ISBN-13."
-          },
-          "language": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "3-letter language code, e.g. `eng`."
-          },
-          "publication_year": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "At most 500 characters. Cannot be cleared: an explicit null is a 422."
-          }
-        },
-        "additionalProperties": false
       },
       "Me": {
         "type": "object",
@@ -15872,7 +15412,6 @@
           "guild_joined",
           "bot_disconnected",
           "user_has_blog_posts",
-          "edition_in_use",
           "reading_closed",
           "progress_out_of_bounds",
           "entry_date_out_of_range",
@@ -15895,7 +15434,6 @@
           "loan_needs_ownership",
           "loan_returned",
           "already_owned",
-          "manual_edition",
           "rate_limited",
           "upstream",
           "internal"

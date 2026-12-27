@@ -279,8 +279,8 @@ pub(crate) async fn list_names(
 /// Remove a User.
 ///
 /// Admin only, and Admins cannot be removed. Their Sessions, Library, Readings,
-/// Quotes, Reading goals, Meeting Answers, Tag Suggestions and manual Editions
-/// are deleted and their Invitation is revoked; shared Editions and the
+/// Quotes, Reading goals, Meeting Answers and Tag Suggestions are deleted and
+/// their Invitation is revoked; Editions, those they typed in included, and the
 /// Meetings they announced stay. A Loan another User made to them stays, naming
 /// them by their last display name. It cannot be undone. A User who wrote Blog
 /// Posts (an Admin since demoted) is kept until those are deleted.

@@ -596,7 +596,7 @@ async fn a_length_someone_else_filled_wins(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn the_length_of_your_own_manual_edition_is_overwritten(pool: PgPool) {
+async fn a_length_already_known_is_not_overwritten_by_a_reading(pool: PgPool) {
     let u = users(pool).await;
     let body = json!({ "title": "Mine", "format": "ebook", "chapter_count": 10 });
     let (status, edition) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
@@ -613,12 +613,12 @@ async fn the_length_of_your_own_manual_edition_is_overwritten(pool: PgPool) {
     assert_eq!(status, 201, "{item}");
     let item = item["id"].as_str().unwrap();
 
-    let body = json!({ "position": 16, "length": { "chapter_count": 20 } });
+    let body = json!({ "position": 5, "length": { "chapter_count": 20 } });
     let (status, r) = log(&u, Some(&u.ann), item, body).await;
 
     assert_eq!(status, 201, "{r}");
     assert_eq!(r["progress"]["unit"], "chapter");
-    assert_eq!(r["progress"]["percent"], 75);
+    assert_eq!(r["progress"]["percent"], 40);
 }
 
 /// Neither a Reading nor a Length on Ann's `item`.
