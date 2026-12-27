@@ -222,9 +222,9 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     .unwrap();
     let birthday =
         json!({ "name": "Plum", "month": 3, "day": 10, "body": "Cake", "guild_ids": [guild] });
-    let birthdays = "/discord/birthdays".to_string();
-    let birthday_id = id(&call("POST", birthdays.clone(), &u.admin, birthday.clone(), 201).await);
-    let birthdays = format!("{birthdays}/{birthday_id}");
-    call("PUT", birthdays.clone(), &u.admin, birthday, 200).await;
-    call("DELETE", birthdays, &u.admin, Value::Null, 204).await;
+    let kind = "/discord/birthdays".to_string();
+    let entry = id(&call("POST", kind.clone(), &u.admin, birthday.clone(), 201).await);
+    let one = format!("{kind}/{entry}");
+    call("PUT", one.clone(), &u.admin, birthday, 200).await;
+    call("DELETE", one, &u.admin, Value::Null, 204).await;
 }
