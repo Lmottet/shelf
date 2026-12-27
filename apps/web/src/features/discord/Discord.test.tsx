@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getDeleteGuildUrl,
+  getEndSilenceUrl,
   getListGuildChannelsUrl,
   getListGuildsUrl,
   getUpdateGuildUrl,
@@ -28,6 +29,7 @@ function aGuild(overrides: Partial<Guild> = {}): Guild {
     songs_enabled: false,
     post_channel_id: null,
     left_at: null,
+    silenced_until: null,
     ...overrides,
   };
 }
@@ -223,6 +225,51 @@ describe('the settings on a Guild card', () => {
 
     expect(await guild.findByRole('alert')).toBeInTheDocument();
     expect(guild.getByRole('switch', { name: 'Reactions' })).not.toBeChecked();
+  });
+});
+
+describe('a silence on a Guild card', () => {
+  // 22:00 on a Sunday in Paris.
+  const silent = aGuild({ silenced_until: '2026-12-27T21:00:00Z' });
+
+  it('shows until when, and ends it', async () => {
+    let ended = 0;
+    const end = http.delete(apiUrl(getEndSilenceUrl(silent.id)), () => {
+      ended += 1;
+      return new HttpResponse(null, { status: 204 });
+    });
+    server.use(admin(), guildsHandler([silent]), channelsHandler(silent), end);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+    expect(guild.getByText('Silent until Sunday 10:00 PM')).toBeInTheDocument();
+
+    await user.click(guild.getByRole('button', { name: 'End the silence' }));
+
+    await waitFor(() => {
+      expect(guild.queryByText(/Silent until/)).not.toBeInTheDocument();
+    });
+    expect(guild.queryByRole('button', { name: 'End the silence' })).not.toBeInTheDocument();
+    expect(ended).toBe(1);
+  });
+
+  it('says in French when the silence could not be ended, and keeps it', async () => {
+    const refused = http.delete(apiUrl(getEndSilenceUrl(silent.id)), () => problemResponse(aProblem(500, 'internal')));
+    server.use(admin('fr'), guildsHandler([silent]), channelsHandler(silent), refused);
+    const { user } = renderApp('/admin/discord');
+    const guild = await card('Book Club');
+
+    await user.click(guild.getByRole('button', { name: 'Mettre fin au silence' }));
+
+    expect(await guild.findByRole('alert')).toBeInTheDocument();
+    expect(guild.getByText('Silence jusqu’à dimanche 22:00')).toBeInTheDocument();
+  });
+
+  it('is not mentioned on a Guild that is not silent', async () => {
+    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()));
+    renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+
+    expect(guild.queryByRole('button', { name: 'End the silence' })).not.toBeInTheDocument();
   });
 });
 

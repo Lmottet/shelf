@@ -4,8 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
-import { deleteGuild, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
-import { discordContentKeys, errorMessageKey, guildKeys } from '@shelf/shared';
+import { deleteGuild, endSilence, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
+import { CLUB_TIME_ZONE, discordContentKeys, errorMessageKey, guildKeys } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
 import {
@@ -35,9 +35,14 @@ const SWITCHES = [
   ['songs_enabled', 'songsEnabled'],
 ] as const;
 
+/** A silence lasts hours: its day of the week and time say when it ends. */
+function dayAndTime(at: string, language: string) {
+  return new Intl.DateTimeFormat(language, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: CLUB_TIME_ZONE }).format(new Date(at));
+}
+
 /** One Guild: its settings while the bot is in it, its deletion once the bot has left. */
 export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
-  const { t } = useTranslation(['discord', 'errors']);
+  const { t, i18n } = useTranslation(['discord', 'errors']);
   const queryClient = useQueryClient();
   const id = useId();
 
@@ -67,7 +72,22 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
     // Refused: the bot may be back in the Guild.
     onError: () => queryClient.invalidateQueries({ queryKey: guildKeys.list() }),
   });
-  const error = update.error ?? removal.error;
+  const silenceEnd = useMutation({
+    mutationFn: () => unwrap(endSilence(guild.id)),
+    onSuccess: async () => {
+      // As above: a late list must not bring the silence back.
+      await queryClient.cancelQueries({ queryKey: guildKeys.list() });
+      queryClient.setQueryData(guildKeys.list(), (guilds) =>
+        guilds?.map((other) => (other.id === guild.id ? { ...other, silenced_until: null } : other)),
+      );
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
+    },
+  });
+  // A save answers with the whole Guild: not while the silence is being ended.
+  const saving = update.isPending || silenceEnd.isPending;
+  const error = update.error ?? removal.error ?? silenceEnd.error;
 
   return (
     <Card>
@@ -103,13 +123,27 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
           </AlertDialog>
         ) : (
           <>
+            {guild.silenced_until ? (
+              <div className='flex flex-wrap items-center justify-between gap-3'>
+                <p>{t('silentUntil', { when: dayAndTime(guild.silenced_until, i18n.language) })}</p>
+                <Button
+                  variant='outline'
+                  disabled={saving}
+                  onClick={() => {
+                    silenceEnd.mutate();
+                  }}
+                >
+                  {t('endSilence')}
+                </Button>
+              </div>
+            ) : null}
             {SWITCHES.map(([field, label]) => (
               <div key={field} className='flex items-center justify-between gap-3'>
                 <Label htmlFor={`${id}-${field}`}>{t(label)}</Label>
                 <Switch
                   id={`${id}-${field}`}
                   checked={guild[field]}
-                  disabled={update.isPending}
+                  disabled={saving}
                   onCheckedChange={(checked) => {
                     update.mutate({ [field]: checked });
                   }}
@@ -118,7 +152,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
             ))}
             <ChannelPicker
               guild={guild}
-              disabled={update.isPending}
+              disabled={saving}
               onPick={(channel) => {
                 update.mutate({ post_channel_id: channel });
               }}

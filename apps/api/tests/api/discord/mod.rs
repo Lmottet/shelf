@@ -9,6 +9,7 @@ mod birthdays;
 mod command_replies;
 mod commands;
 mod reactions;
+mod silence;
 mod songs;
 
 use time::Duration;

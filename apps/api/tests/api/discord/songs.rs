@@ -214,7 +214,7 @@ async fn a_song_whose_guilds_were_all_deleted_shows_nowhere(pool: PgPool) {
 
 // ---- /sing and /songs ---------------------------------------------------------
 
-const CONFUSED: &str = "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUyZDRwN2V5aTgxYTB1bnNtMXAycXM1MjI2MDRreW8zeGNlZGZiOWwwbCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/xT0xeuOy2Fcl9vDGiA/giphy.gif";
+pub(super) const CONFUSED: &str = "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUyZDRwN2V5aTgxYTB1bnNtMXAycXM1MjI2MDRreW8zeGNlZGZiOWwwbCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/xT0xeuOy2Fcl9vDGiA/giphy.gif";
 
 /// An Admin and a bot that has joined the Book Club.
 async fn a_guild_with_the_bot(pool: PgPool) -> Users {
