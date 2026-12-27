@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { CancelledError, type QueryClient } from '@tanstack/react-query';
 import { redirect, type AnyRouter, type ParsedLocation } from '@tanstack/react-router';
 
 import type { i18n } from 'i18next';
@@ -13,8 +13,32 @@ import { rememberReturnPath, takeReturnPath } from './return-path';
 // The Session: who is signed in, what a signed-in page needs first, and how the Session ends.
 // The cookie itself is the API's; this module decides what the app does about it.
 
-/** The signed-in User (`GET /me`), the one query every screen shares for it. */
-export const meQuery = meQueryOptions((signal) => unwrap(getMe({ signal })));
+/**
+ * The signed-in User (`GET /me`), the one query every screen shares for it. Asked even when the
+ * browser says it is offline: paused, the query would never fail and the page would load for ever.
+ */
+export const meQuery = { ...meQueryOptions((signal) => unwrap(getMe({ signal }))), networkMode: 'always' as const };
+
+/** Finding out who is signed in failed for another reason than "nobody": an outage, no network. */
+export class ShelfUnreachableError extends Error {
+  constructor(cause: unknown) {
+    super('could not find out who is signed in', { cause });
+    this.name = 'ShelfUnreachableError';
+  }
+}
+
+/**
+ * Asks `GET /me` once more, leaving the screen as it is. True once the API has said who is signed
+ * in, or that nobody is: the guard can then run again.
+ */
+export async function canTellWhoIsSignedIn(queryClient: QueryClient): Promise<boolean> {
+  try {
+    await queryClient.query({ ...meQuery, staleTime: 0, retry: false });
+    return true;
+  } catch (error) {
+    return isUnauthorized(error);
+  }
+}
 
 /**
  * Ends the Session in this app: forgets every cached answer (the next person on this browser sees
@@ -52,7 +76,8 @@ interface GuardContext {
 /**
  * The signed-in User for a page under `/_authenticated`, or a redirect: to /login without a
  * Session, to the display-name step until the User has a display name, then once to the page
- * they were going to before signing in.
+ * they were going to before signing in. When the API cannot say who is signed in, throws a
+ * `ShelfUnreachableError`, which the route shows as "can't reach Shelf".
  *
  * Also puts Me's language on screen, over the browser's. Not before the User has a display name:
  * until then it is only the API's default, and the step saves the one on screen.
@@ -63,8 +88,10 @@ export async function requireSignedIn({ queryClient, i18n, location, preload }: 
     // From the cache once loaded, so navigating costs no request; what `PATCH /me` answers goes
     // into the cache.
     signedIn = await queryClient.query({ ...meQuery, staleTime: Infinity });
-  } catch {
-    // No Session, or no API: the User signs in again, then comes back here.
+  } catch (error) {
+    // Cancelled: a 401 ended the Session meanwhile and cleared the cache under this query.
+    if (!isUnauthorized(error) && !(error instanceof CancelledError)) throw new ShelfUnreachableError(error);
+    // No Session: the User signs in, then comes back here.
     throw redirect({ to: '/login', search: { redirect: location.href }, replace: true });
   }
 

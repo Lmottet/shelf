@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
+import { GuardError } from '@/components/CantReachShelf';
 import { requireSignedIn } from '@/lib/session';
 
 /**
@@ -8,5 +9,8 @@ import { requireSignedIn } from '@/lib/session';
  */
 export const Route = createFileRoute('/_authenticated')({
   beforeLoad: async ({ context, location, preload }) => ({ me: await requireSignedIn({ ...context, location, preload }) }),
+  errorComponent: GuardError,
+  // In the main bundle with the route: with no network, its own chunk could not be fetched.
+  codeSplitGroupings: [['component']],
   component: Outlet,
 });
