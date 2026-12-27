@@ -12,8 +12,8 @@ One page per book, whether or not it is in your Library.
 ## How people reach it
 
 Choosing a book anywhere: [Home](home.md), [My library](library.md), [Wishlist](wishlist.md),
-[adding a book](add-book.md), [Loans](loans.md), [Quotes](quotes.md), The group, a member's Library, a Series, an Author, a
-Meeting. From a list, on desktop, it opens beside the list.
+[adding a book](add-book.md), [Loans](loans.md), [Quotes](quotes.md), [The group](group.md), [a member's Library](member-library.md), [a Series](series.md),
+[an Author](author.md), a Meeting. From a list, on desktop, it opens beside the list.
 
 ## Data, ranked
 
@@ -139,7 +139,7 @@ listed under "Who has it". If their Library doesn't have the book, it is ignored
   `POST /me/loans/{id}/borrowed-item`.
 - `POST /editions/{id}/length`.
 - `GET /series`, `POST /series`, `PUT` and `DELETE /editions/{id}/series/{series_id}`.
-- Someone else's copy: `GET /libraries/{id}` (the name), `GET /libraries/{id}/items`, and its
+- Someone else's copy: `GET /libraries/{id}` (the name and the books), and its
   `.../items/{item_id}/readings`, `.../readings/{reading_id}/progress`, `.../quotes` and
   `.../loans`.
 
