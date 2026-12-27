@@ -67,7 +67,7 @@ The search text.
 - `GET /me/library/items`: the books offered by "Lend a book", and whether you already have one.
 - `POST /me/library/items/{id}/loans` to lend.
 
-## API gaps
+## API needed first
 
-- A loan a member recorded to you can be returned but not corrected or deleted. What changes is
-  open in [borrower-started Loans](https://github.com/Lmottet/shelf/issues/388).
+[Borrower-started Loans](https://github.com/Lmottet/shelf/issues/388). It may change what you can do on a
+loan a member recorded to you, which here is only returning it.

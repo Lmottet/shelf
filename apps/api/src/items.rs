@@ -31,6 +31,7 @@ use crate::{
     progress::{self, Progress},
     state::AppState,
     tags::{self, Tag},
+    users::UserName,
 };
 
 const MAX_NOTES_CHARS: usize = 20_000;
@@ -268,6 +269,54 @@ pub(crate) async fn holdings(
             ownership: r.ownership,
             reading_status: r.reading_status,
             lent: r.lent,
+        })
+        .collect())
+}
+
+/// An item being read, and whose it is.
+pub(crate) struct BeingRead {
+    pub(crate) item_id: Uuid,
+    pub(crate) edition_id: Uuid,
+    pub(crate) library_id: Uuid,
+    pub(crate) owner: UserName,
+    /// The current Reading.
+    pub(crate) reading_id: Uuid,
+}
+
+/// The items whose Reading status is `reading`, whatever their ownership, in
+/// every Library but `viewer`'s and those of Users without a display name. By
+/// display name, then User; each User's items oldest first.
+pub(crate) async fn being_read(
+    db: impl sqlx::PgExecutor<'_>,
+    viewer: UserId,
+) -> Result<Vec<BeingRead>, ApiError> {
+    let rows = item_query!(
+        r#", i.library_id, i.user_id,
+           (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS "display_name?""#,
+        "s.status = 'reading' AND i.user_id <> $1
+         AND EXISTS (SELECT 1 FROM users u
+                     WHERE u.id = i.user_id AND u.display_name IS NOT NULL)",
+        order_by "(SELECT u.display_name FROM users u WHERE u.id = i.user_id),
+                  i.user_id, i.created_at, i.id",
+        viewer.get(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|r| {
+            // Both are there: the filter asks for a name, and `reading` means
+            // the current Reading is open.
+            Some(BeingRead {
+                item_id: r.id,
+                edition_id: r.edition_id,
+                library_id: r.library_id,
+                owner: UserName {
+                    id: r.user_id,
+                    display_name: r.display_name?,
+                },
+                reading_id: r.open_reading?,
+            })
         })
         .collect())
 }

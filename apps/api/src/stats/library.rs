@@ -2,14 +2,14 @@
 //! per year or all time.
 
 use axum::extract::State;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sqlx::PgPool;
-use time::{Date, Month};
+use time::Date;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{
-    Subject, check_year,
+    Period, StatsQuery, Subject,
     goals::{self, GoalUnit},
     loans_given,
     pages::{self, Gain},
@@ -95,44 +95,6 @@ pub(crate) struct YearGoal {
     /// The day progress first reached the target; null until it does.
     #[schema(value_type = Option<String>, format = Date)]
     reached_on: Option<Day>,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct StatsQuery {
-    year: Option<i64>,
-}
-
-/// The dates stats are asked for: one calendar year, or all of them.
-#[derive(Clone, Copy)]
-struct Period {
-    year: Option<i32>,
-    from: Option<Date>,
-    to: Option<Date>,
-}
-
-impl Period {
-    fn holds(&self, day: Date) -> bool {
-        self.from.is_none_or(|from| from <= day) && self.to.is_none_or(|to| day <= to)
-    }
-
-    fn of(asked: Option<i64>) -> Result<Self, ApiError> {
-        let Some(asked) = asked else {
-            return Ok(Self {
-                year: None,
-                from: None,
-                to: None,
-            });
-        };
-        let year = check_year(asked)?;
-        let day = |month, day| {
-            Date::from_calendar_date(year, month, day).map_err(|e| ApiError::Internal(e.into()))
-        };
-        Ok(Self {
-            year: Some(year),
-            from: Some(day(Month::January, 1)?),
-            to: Some(day(Month::December, 31)?),
-        })
-    }
 }
 
 /// The finished and abandoned Readings of a period, added up.

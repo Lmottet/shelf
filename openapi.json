@@ -6585,7 +6585,7 @@
           "editions"
         ],
         "summary": "Who owns this Edition?",
-        "description": "Your own item for it, whatever its ownership, and the other Users who own it\nin their Library, each with whether their item is lent out.\nBorrowed items and Wishlists never appear among the owners. The same tome lists the other Editions at exactly the same position\nin a Series, each with your item and its owners under the same rules.",
+        "description": "Your own item for it, whatever its ownership, the other Users who own it,\neach with whether their item is lent out, and, apart from the owners, the\nother Users who have it as borrowed (given back or not) or on their Wishlist.\nThe same tome lists the other Editions at exactly the same position in a\nSeries, each with your item, its owners and those others under the same rules.",
         "operationId": "get_edition_holders",
         "parameters": [
           {
@@ -6601,7 +6601,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Your item and the other owners, for this Edition and the others of the same tome",
+            "description": "Your item, the other owners, and the Users with it as borrowed or on their Wishlist, for this Edition and the others of the same tome",
             "content": {
               "application/json": {
                 "schema": {
@@ -7581,6 +7581,79 @@
         ]
       }
     },
+    "/libraries/reading": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "List what the others are reading now.",
+        "description": "Every other User with a display name who has a book whose Reading status is\n`reading`, owned or not. A person was last active on the latest day one of\ntheir open Readings was started or logged on; people, and each person's\nbooks, come most recently active first, those with no such day last. No time\nlimit applies, and no dates are answered.",
+        "operationId": "list_reading_now",
+        "responses": {
+          "200": {
+            "description": "The others who are reading, with their books; empty when nobody is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonReading"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/libraries/{id}": {
       "get": {
         "tags": [
@@ -7736,6 +7809,131 @@
           },
           "404": {
             "description": "No such Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/libraries/{id}/finished-readings": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "List the books a Library's owner finished.",
+        "description": "One entry per finished Reading, so a re-read appears again, in a year or\nover all time when none is asked for. Newest finish date first; on one day,\nthe last recorded first.",
+        "operationId": "list_library_finished_readings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "description": "A year, 1 to 9999; all time when left out",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Library's finished Readings, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FinishedReading"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is not 1 to 9999",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8837,6 +9035,111 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/finished-readings": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "List the books you finished.",
+        "description": "One entry per finished Reading, so a re-read appears again, in a year or\nover all time when none is asked for. Newest finish date first; on one day,\nthe last recorded first.",
+        "operationId": "list_own_finished_readings",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "description": "A year, 1 to 9999; all time when left out",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your finished Readings, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FinishedReading"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year is not 1 to 9999",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15544,7 +15847,7 @@
           "tags"
         ],
         "summary": "List the Tags.",
-        "description": "Every signed-in User, alphabetical.",
+        "description": "Every signed-in User, alphabetical. Each Tag says whether it is in use.",
         "operationId": "list_tags",
         "responses": {
           "200": {
@@ -15554,7 +15857,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Tag"
+                    "$ref": "#/components/schemas/ListedTag"
                   }
                 }
               }
@@ -17060,6 +17363,35 @@
           }
         }
       },
+      "BookBeingRead": {
+        "type": "object",
+        "description": "A book someone is reading.",
+        "required": [
+          "edition",
+          "item_id"
+        ],
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Their Library Item."
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadingPosition",
+                "description": "The latest Progress entry of the current Reading, or null when nothing is\nlogged."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "BorrowedLoan": {
         "type": "object",
         "description": "A Loan another User made to you. Nothing of their Library comes with it but\nthe Edition.",
@@ -17628,6 +17960,7 @@
         "type": "object",
         "required": [
           "owners",
+          "others",
           "same_tome"
         ],
         "properties": {
@@ -17641,6 +17974,13 @@
                 "type": "null"
               }
             ]
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherHolder"
+            },
+            "description": "The other Users with it as borrowed (given back or not) or on their\nWishlist, ordered as the owners are."
           },
           "owners": {
             "type": "array",
@@ -17683,6 +18023,42 @@
           },
           "user": {
             "$ref": "#/components/schemas/Owner"
+          }
+        }
+      },
+      "FinishedReading": {
+        "type": "object",
+        "description": "One finished Reading, with the book it was of.",
+        "required": [
+          "reading_id",
+          "library_item_id",
+          "edition",
+          "finished_on"
+        ],
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/Edition",
+            "description": "The Edition of the Reading's Library Item."
+          },
+          "finished_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "library_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The Library Item's rating, 1 to 5, or null when unrated."
+          },
+          "reading_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -18249,6 +18625,43 @@
           }
         },
         "additionalProperties": false
+      },
+      "ListedTag": {
+        "type": "object",
+        "description": "A Tag as the global list shows it.",
+        "required": [
+          "id",
+          "name",
+          "is_spoiler",
+          "is_mood",
+          "color",
+          "in_use"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "description": "`#rrggbb`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "in_use": {
+            "type": "boolean",
+            "description": "Whether at least one Library Item has the Tag, anyone's, Wishlist included."
+          },
+          "is_mood": {
+            "type": "boolean",
+            "description": "A Mood says how a book feels; clients show Moods apart."
+          },
+          "is_spoiler": {
+            "type": "boolean",
+            "description": "Clients blur spoiler Tags when other Users browse."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "LoanDirection": {
         "type": "string",
@@ -19075,6 +19488,34 @@
         },
         "additionalProperties": false
       },
+      "OtherHolder": {
+        "type": "object",
+        "description": "A User who has the Edition in their Library without owning it.",
+        "required": [
+          "user",
+          "library_id",
+          "item_id",
+          "ownership"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Their Library, to open it at this Library Item."
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership",
+            "description": "`borrowed` (they may have given it back) or `wishlist`, never `owned`."
+          },
+          "user": {
+            "$ref": "#/components/schemas/Owner"
+          }
+        }
+      },
       "Outcome": {
         "type": "string",
         "enum": [
@@ -19293,6 +19734,32 @@
           "borrowed",
           "wishlist"
         ]
+      },
+      "PersonReading": {
+        "type": "object",
+        "description": "Another User and what they are reading.",
+        "required": [
+          "user",
+          "library_id",
+          "books"
+        ],
+        "properties": {
+          "books": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookBeingRead"
+            },
+            "description": "The most recently active first."
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Their Library, to open it at one of these books."
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserName"
+          }
+        }
       },
       "Poster": {
         "type": "object",
@@ -19762,6 +20229,31 @@
           }
         }
       },
+      "ReadingPosition": {
+        "type": "object",
+        "description": "Where someone stands in a book, without the day they logged it.",
+        "required": [
+          "unit",
+          "position"
+        ],
+        "properties": {
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0 to 100, rounded down; null when the Edition's Length is unknown."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ProgressUnit"
+          }
+        }
+      },
       "ReadingStatus": {
         "type": "string",
         "enum": [
@@ -19857,7 +20349,8 @@
         "description": "Another Edition of the same tome, with who holds it.",
         "required": [
           "edition",
-          "owners"
+          "owners",
+          "others"
         ],
         "properties": {
           "edition": {
@@ -19872,6 +20365,13 @@
                 "type": "null"
               }
             ]
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherHolder"
+            },
+            "description": "The other Users with it as borrowed (given back or not) or on their\nWishlist, ordered as the owners are."
           },
           "owners": {
             "type": "array",

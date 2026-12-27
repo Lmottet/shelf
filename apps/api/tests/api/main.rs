@@ -28,6 +28,7 @@ mod prod_copy;
 mod progress;
 mod push;
 mod quotes;
+mod reading_now;
 mod readings;
 mod reports;
 mod rule_examples;

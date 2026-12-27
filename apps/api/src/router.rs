@@ -27,7 +27,7 @@ use crate::{
     extract::Json,
     holders, invitations, items, libraries, loans, lookup, meetings, middleware,
     openapi::ApiDoc,
-    progress, push, quotes, readings, series,
+    progress, push, quotes, reading_now, readings, series,
     state::AppState,
     stats, tags, users,
 };
@@ -154,9 +154,12 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(push::register_push_token))
         .routes(routes!(libraries::get_own))
         .routes(routes!(libraries::directory))
+        .routes(routes!(reading_now::list))
         .routes(routes!(items::view))
         .routes(routes!(stats::library::get_own))
         .routes(routes!(stats::library::get_of_library))
+        .routes(routes!(stats::finished::list_own))
+        .routes(routes!(stats::finished::list_of_library))
         .routes(routes!(items::add, items::list_own))
         .routes(routes!(items::update, items::remove))
         .routes(routes!(loans::start_loan, loans::list_item_loans))

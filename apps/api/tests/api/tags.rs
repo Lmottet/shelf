@@ -125,6 +125,27 @@ async fn listing_tags_needs_a_login(pool: PgPool) {
     assert_eq!(status, 401);
 }
 
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_list_says_whether_a_tag_is_on_any_library_item(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let angst = create_tag(&u, "Angst", false, false).await;
+    create_tag(&u, "Zen", false, false).await;
+    let edition = shared_edition(&pool, "9780140328721", "Book").await;
+    // Someone else's item, on the Wishlist: it counts too.
+    let item = add_to_library(&u, &u.bob, edition, "wishlist").await;
+    let path = format!("/me/library/items/{item}/tags/{angst}");
+    let in_use = async || {
+        let (status, list) = call(&u, "GET", "/tags", Some(&u.admin), None).await;
+        assert_eq!(status, 200, "{list}");
+        [list[0]["in_use"].clone(), list[1]["in_use"].clone()]
+    };
+    assert_eq!(in_use().await, [json!(false), json!(false)]);
+    assert_eq!(call(&u, "PUT", &path, Some(&u.bob), None).await.0, 200);
+    assert_eq!(in_use().await, [json!(true), json!(false)]);
+    assert_eq!(call(&u, "DELETE", &path, Some(&u.bob), None).await.0, 204);
+    assert_eq!(in_use().await, [json!(false), json!(false)]);
+}
+
 // ---- PATCH /tags/{id} ----------------------------------------------------------
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

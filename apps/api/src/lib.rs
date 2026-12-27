@@ -30,6 +30,7 @@ pub(crate) mod progress;
 pub mod push;
 pub(crate) mod quotes;
 pub mod ratelimit;
+pub(crate) mod reading_now;
 pub(crate) mod readings;
 pub mod report;
 pub mod router;
