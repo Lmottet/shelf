@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT key AS \"key!\" FROM unnest($1::text[]) AS asked (key)\n         WHERE NOT EXISTS (SELECT 1 FROM series WHERE ol_series_key = key)\n           AND NOT EXISTS (SELECT 1 FROM series_former_keys WHERE ol_series_key = key)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "46acf17ca30346033bcb1158d9004a73c2c3363803ac61e944cabb3f2d208f24"
+}

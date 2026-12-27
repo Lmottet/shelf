@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (p.reading_id)\n                  p.reading_id, p.unit AS \"unit: ProgressUnit\", p.position,\n                  p.logged_on AS \"logged_on: Day\",\n                  e.page_count, e.chapter_count, e.duration_minutes\n           FROM progress_entries p\n           JOIN readings r ON r.id = p.reading_id\n           JOIN library_items i ON i.id = r.library_item_id\n           JOIN editions e ON e.id = i.edition_id\n           WHERE p.reading_id = ANY($1)\n           ORDER BY p.reading_id, p.logged_on DESC, p.created_at DESC, p.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reading_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "reading_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "unit: ProgressUnit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "unit"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "position",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "logged_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "progress_entries",
+            "name": "logged_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "page_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "page_count"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "chapter_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "chapter_count"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "duration_minutes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "duration_minutes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b579347b195c3af3af797a19e49b86826ba2393714591c31bdaabc52de2b6912"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT min(q.created_at)\n         FROM library_items i\n         JOIN quotes q ON q.library_item_id = i.id\n         WHERE i.user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "min",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "610491e1bf06ebecee0e8d7139a1b83800b74a3974a3cf2c9991966b806e23dd"
+}

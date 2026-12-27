@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT other.edition_id\n         FROM edition_series own\n         JOIN edition_series other\n           ON other.series_id = own.series_id\n          AND other.position_hundredths = own.position_hundredths\n         WHERE own.edition_id = $1 AND other.edition_id <> $1\n           AND other.position_hundredths IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "edition_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "edition_series",
+            "name": "edition_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bb8b92f1c3860874b542bb9c22ac06ab0fab9c4d367cff37778054eeed0b1cf8"
+}

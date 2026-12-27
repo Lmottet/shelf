@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT round(avg(i.rating), 1)::float8 AS average\n           FROM library_items i\n           WHERE i.user_id = $1 AND i.id = ANY($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "average",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7dd9a0ce7719998bca0bb3854506bd312548e1ff035d47379c074bd1f7033658"
+}

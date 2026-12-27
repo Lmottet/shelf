@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.library_item_id, r.started_on AS \"started_on: Day\",\n                      r.finished_on AS \"finished_on: Day\",\n                      r.outcome AS \"outcome: Outcome\", r.created_at FROM readings r\n         JOIN library_items i ON i.id = r.library_item_id\n         WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3\n         FOR UPDATE OF r",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "library_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "library_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "started_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "started_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "finished_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "finished_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "outcome: Outcome",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "readings",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "31b28626fbc638aa12a37d035245a49baa23650b45d8859a81b55598e3ae7f41"
+}

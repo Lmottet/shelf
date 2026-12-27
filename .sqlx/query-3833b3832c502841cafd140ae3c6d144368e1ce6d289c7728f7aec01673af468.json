@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.meeting_id, r.edition_id, s.id AS \"series_id?\", s.name AS \"series_name?\"\n           FROM meeting_references r\n           LEFT JOIN series s ON s.id = r.series_id\n           WHERE r.meeting_id = ANY($1)\n           ORDER BY r.meeting_id, r.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "meeting_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "meeting_references",
+            "name": "meeting_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "edition_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "meeting_references",
+            "name": "edition_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "series_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "series_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "3833b3832c502841cafd140ae3c6d144368e1ce6d289c7728f7aec01673af468"
+}

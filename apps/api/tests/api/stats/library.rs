@@ -161,27 +161,21 @@ async fn the_top_ten_tags_count_each_finished_book_once(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn spoiler_tags_are_only_for_the_owner(pool: PgPool) {
+async fn viewers_get_spoiler_tags_flagged_as_spoilers(pool: PgPool) {
     let u = users(pool).await;
     let book = item(&u, &u.ann, "physical", "owned").await;
     finished(&u, &u.ann, &book, "2026-01-01").await;
-    // Ten spoilers sorting first: a viewer's cut is taken after they are gone.
     for n in 0..10 {
         let id = create_tag(&u, &format!("a{n}"), true, false).await;
         apply(&u, &u.ann, &book, &id).await;
     }
-    let cozy = create_tag(&u, "cozy", false, false).await;
-    apply(&u, &u.ann, &book, &cozy).await;
-    set_library_visibility(&u, &u.ann, "visible").await;
     let viewed = library_path(&u, &u.ann, "stats").await;
 
-    for path in [OWN, viewed.as_str()] {
-        let own = stats(&u, &u.ann, path).await;
-        assert_eq!(top(&own).len(), 10, "{path}");
-        assert_eq!(top(&own)[0], ("a0", 1), "{path}");
-    }
-    for viewer in [&u.bob, &u.admin] {
-        assert_eq!(top(&stats(&u, viewer, &viewed).await), [("cozy", 1)]);
+    for viewer in [&u.ann, &u.bob] {
+        let seen = stats(&u, viewer, &viewed).await;
+        assert_eq!(top(&seen).len(), 10);
+        assert_eq!(top(&seen)[0], ("a0", 1));
+        assert_eq!(seen["top_tags"][0]["tag"]["is_spoiler"], true);
     }
 }
 
@@ -231,7 +225,7 @@ async fn active_years_hold_a_start_a_finish_or_a_progress_entry(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn others_cannot_tell_a_private_library_from_none(pool: PgPool) {
+async fn an_unknown_library_has_no_stats(pool: PgPool) {
     let u = users(pool).await;
     let book = item(&u, &u.ann, "physical", "owned").await;
     finished(&u, &u.ann, &book, "2026-01-01").await;
@@ -240,15 +234,10 @@ async fn others_cannot_tell_a_private_library_from_none(pool: PgPool) {
     for path in [OWN, viewed.as_str()] {
         assert_eq!(stats(&u, &u.ann, path).await["books_finished"], 1);
     }
-    let unknown = format!("/libraries/{}/stats", uuid::Uuid::now_v7());
-    for viewer in [&u.bob, &u.admin] {
-        for path in [&viewed, &unknown] {
-            let (status, problem) = api(&u.app, "GET", path, Some(viewer), None).await;
-            assert_eq!((status, &problem["code"]), (404, &json!("not_found")));
-        }
-    }
-    set_library_visibility(&u, &u.ann, "visible").await;
     assert_eq!(stats(&u, &u.bob, &viewed).await["books_finished"], 1);
+    let unknown = format!("/libraries/{}/stats", uuid::Uuid::now_v7());
+    let (status, problem) = api(&u.app, "GET", &unknown, Some(&u.bob), None).await;
+    assert_eq!((status, &problem["code"]), (404, &json!("not_found")));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -470,16 +459,13 @@ async fn a_pages_goal_is_reached_the_first_day_the_total_gets_there(pool: PgPool
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_goal_shows_to_those_who_may_see_the_library(pool: PgPool) {
+async fn a_goal_shows_to_every_viewer(pool: PgPool) {
     let u = users(pool).await;
     let (item, _) = book(&u, &u.ann, "physical", PAPER_300).await;
     finished(&u, &u.ann, &item, "2026-01-01").await;
     set_goal(&u, &u.ann, 2026, "pages", 300).await;
     let viewed = format!("{}?year=2026", library_path(&u, &u.ann, "stats").await);
 
-    let (status, _) = api(&u.app, "GET", &viewed, Some(&u.bob), None).await;
-    assert_eq!(status, 404);
-    set_library_visibility(&u, &u.ann, "visible").await;
     let seen = stats(&u, &u.bob, &viewed).await;
     assert_eq!(seen["goal"], goal("pages", 300, 300, Some("2026-01-01")));
     assert_eq!(seen["pages_read"], 300);

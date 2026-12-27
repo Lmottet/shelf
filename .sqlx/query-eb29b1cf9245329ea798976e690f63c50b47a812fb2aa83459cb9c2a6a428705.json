@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM meeting_push_claims\n         WHERE meeting_id = $1 AND kind = $2 AND planned_at = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eb29b1cf9245329ea798976e690f63c50b47a812fb2aa83459cb9c2a6a428705"
+}

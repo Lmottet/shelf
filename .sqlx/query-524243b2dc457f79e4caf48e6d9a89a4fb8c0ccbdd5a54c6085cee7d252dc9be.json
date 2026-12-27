@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO series (id, name, ol_series_key, created_at, updated_at)\n                 VALUES ($1, $2, $3, $4, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "524243b2dc457f79e4caf48e6d9a89a4fb8c0ccbdd5a54c6085cee7d252dc9be"
+}

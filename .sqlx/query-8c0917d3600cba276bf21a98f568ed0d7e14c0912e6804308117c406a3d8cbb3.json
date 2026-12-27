@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM push_tokens p\n         USING UNNEST($1::text[], $2::timestamptz[]) AS gone (token, updated_at)\n         WHERE p.token = gone.token AND p.updated_at = gone.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8c0917d3600cba276bf21a98f568ed0d7e14c0912e6804308117c406a3d8cbb3"
+}

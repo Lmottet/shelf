@@ -218,7 +218,7 @@ pub(super) struct PlacedEdition {
     pub(super) in_my_library: bool,
 }
 
-/// Every Edition in the Series, whether or not the viewer may see it, in
+/// Every Edition in the Series, in
 /// reading order: by position (none last), publication year (unknown last), then title.
 pub(super) async fn of_series(
     db: &PgPool,

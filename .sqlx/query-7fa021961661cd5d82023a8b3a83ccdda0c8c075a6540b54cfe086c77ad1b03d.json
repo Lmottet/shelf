@@ -1,0 +1,122 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE quotes q SET\n             text = COALESCE($4, text),\n             location_kind = CASE WHEN $5 THEN $6 ELSE location_kind END,\n             location_number = CASE WHEN $5 THEN $7 ELSE location_number END,\n             comment = CASE WHEN $8 THEN $9 ELSE comment END,\n             spoiler = COALESCE($10, spoiler),\n             updated_at = $11\n         FROM library_items i\n         WHERE q.id = $1 AND q.library_item_id = $2\n           AND i.id = q.library_item_id AND i.user_id = $3\n         RETURNING q.id, q.library_item_id, q.text,\n                      q.location_kind AS \"location_kind: QuoteLocationKind\",\n                      q.location_number, q.comment, q.spoiler, q.created_at ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "library_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "library_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "text"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "location_kind: QuoteLocationKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "location_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "location_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "location_number"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "comment",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "comment"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "spoiler",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "spoiler"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bool",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "7fa021961661cd5d82023a8b3a83ccdda0c8c075a6540b54cfe086c77ad1b03d"
+}

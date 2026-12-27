@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE blog_post_references\n         SET series_id = CASE WHEN series_id = $1 THEN $2 ELSE series_id END,\n             author_id = CASE WHEN author_id = $1 THEN $2 ELSE author_id END\n         WHERE series_id = $1 OR author_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "34f335e88ce24073ce24959178945277394ee74b89ce1ef2779f52d3e4fc192e"
+}

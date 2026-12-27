@@ -494,7 +494,7 @@ async fn deleting_a_reading_recomputes_the_status_and_removing_the_item_removes_
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn viewers_see_reading_status_but_never_notes_or_readings(pool: PgPool) {
+async fn viewers_see_reading_status_and_notes_but_not_readings(pool: PgPool) {
     let u = users(pool).await;
     let item = add_item(&u, &u.ann, BOOK, "owned").await;
     api(
@@ -512,14 +512,6 @@ async fn viewers_see_reading_status_but_never_notes_or_readings(pool: PgPool) {
         json!({ "started_on": "2026-01-05" }),
     )
     .await;
-    api(
-        &u.app,
-        "PATCH",
-        "/me/library",
-        Some(&u.ann),
-        Some(json!({ "visibility": "visible" })),
-    )
-    .await;
     let (_, lib) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
     let (status, view) = api(
         &u.app,
@@ -532,10 +524,7 @@ async fn viewers_see_reading_status_but_never_notes_or_readings(pool: PgPool) {
     assert_eq!(status, 200);
     assert_eq!(view["items"][0]["reading_status"], "reading");
     let text = view.to_string();
-    assert!(
-        !text.contains("notes") && !text.contains("secret thoughts"),
-        "{text}"
-    );
+    assert_eq!(view["items"][0]["notes"], "secret thoughts");
     assert!(
         !text.contains("2026-01-05"),
         "viewers get the status, not the Readings: {text}"
@@ -607,7 +596,7 @@ async fn a_length_someone_else_filled_wins(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn the_length_of_your_own_manual_edition_is_overwritten(pool: PgPool) {
+async fn a_length_already_known_is_not_overwritten_by_a_reading(pool: PgPool) {
     let u = users(pool).await;
     let body = json!({ "title": "Mine", "format": "ebook", "chapter_count": 10 });
     let (status, edition) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
@@ -624,12 +613,12 @@ async fn the_length_of_your_own_manual_edition_is_overwritten(pool: PgPool) {
     assert_eq!(status, 201, "{item}");
     let item = item["id"].as_str().unwrap();
 
-    let body = json!({ "position": 16, "length": { "chapter_count": 20 } });
+    let body = json!({ "position": 5, "length": { "chapter_count": 20 } });
     let (status, r) = log(&u, Some(&u.ann), item, body).await;
 
     assert_eq!(status, 201, "{r}");
     assert_eq!(r["progress"]["unit"], "chapter");
-    assert_eq!(r["progress"]["percent"], 75);
+    assert_eq!(r["progress"]["percent"], 40);
 }
 
 /// Neither a Reading nor a Length on Ann's `item`.

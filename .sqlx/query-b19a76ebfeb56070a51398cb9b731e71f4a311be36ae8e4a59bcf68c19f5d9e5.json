@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.name, s.body, s.all_guilds,\n                      ARRAY(SELECT l.guild_id FROM song_guilds l WHERE l.song_id = s.id\n                            ORDER BY l.guild_id) AS \"guild_ids!\"\n               FROM songs s WHERE s.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "songs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "songs",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "songs",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "all_guilds",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "songs",
+            "name": "all_guilds"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "guild_ids!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b19a76ebfeb56070a51398cb9b731e71f4a311be36ae8e4a59bcf68c19f5d9e5"
+}

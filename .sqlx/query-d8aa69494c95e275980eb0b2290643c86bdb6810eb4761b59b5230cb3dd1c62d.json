@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM isbn_lookup_miss WHERE isbn13 = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d8aa69494c95e275980eb0b2290643c86bdb6810eb4761b59b5230cb3dd1c62d"
+}

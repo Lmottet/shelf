@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE guilds SET left_at = $2, updated_at = $2\n         WHERE discord_id = $1 AND left_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "646bede93f3a82578b9d17a595ba6ec39de8b2d35b01136edf9b2610950c6503"
+}

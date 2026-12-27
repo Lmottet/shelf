@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO blog_images (id, post_id, object_key, content_type, declared_bytes, created_at)\n         SELECT $1, p.id, $3, $4, $5, $6 FROM blog_posts p WHERE p.id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "34c0477aad272c254ed3f72f62f6fa8342c9639faeb4b30ee21e6e77d7f09d9d"
+}

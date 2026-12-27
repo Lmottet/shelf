@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE blog_post_references r SET position = n.place\n         FROM (SELECT post_id, position,\n                      row_number() OVER (PARTITION BY post_id ORDER BY position)::int AS place\n               FROM blog_post_references WHERE post_id = ANY($1)) n\n         WHERE r.post_id = n.post_id AND r.position = n.position AND r.position <> n.place",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "844f69c177fb9c8fd3d2215942c55cca9f85ea087359c9f8167e44c4bbd0e16f"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM edition_series WHERE edition_id = $1 AND series_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae66c500085e1a1f9337dccf88695127ba0ae554528b03a6ef8870853b03ca73"
+}

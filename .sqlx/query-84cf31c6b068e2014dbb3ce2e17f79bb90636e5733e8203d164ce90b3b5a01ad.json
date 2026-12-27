@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE blog_posts SET status = $2, published_at = COALESCE(published_at, $3)\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "84cf31c6b068e2014dbb3ce2e17f79bb90636e5733e8203d164ce90b3b5a01ad"
+}

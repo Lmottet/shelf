@@ -278,15 +278,7 @@ async fn items_say_they_are_lent_and_a_viewer_learns_nothing_else(pool: PgPool) 
     let u = users(pool).await;
     let owned = add_new_to_library(&u, &u.ann, "9780140328721", "owned").await;
     let borrowed = add_new_to_library(&u, &u.ann, "9780306406157", "borrowed").await;
-    let (status, library) = api(
-        &u.app,
-        "PATCH",
-        "/me/library",
-        Some(&u.ann),
-        Some(json!({ "visibility": "visible" })),
-    )
-    .await;
-    assert_eq!(status, 200, "{library}");
+    let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
     let path = format!("/libraries/{}", library["id"].as_str().unwrap());
 
     let lent = |items: &Value| -> Vec<bool> {
@@ -464,7 +456,7 @@ async fn a_lender_without_a_display_name_and_a_manual_edition(pool: PgPool) {
 
     let list = borrowed(&u, &u.bob).await;
     assert_eq!(list[0]["edition"]["title"], "Home made");
-    assert_eq!(list[0]["edition"]["isbn13"], Value::Null);
+    assert_eq!(list[0]["edition"]["isbn13"], "9780140328721");
     assert_eq!(list[0]["lender"]["display_name"], Value::Null);
 }
 
@@ -763,7 +755,7 @@ async fn a_wishlist_item_turns_borrowed_and_keeps_what_was_written(pool: PgPool)
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn an_owned_copy_a_manual_edition_or_a_book_from_elsewhere_refuses_the_add(pool: PgPool) {
+async fn an_owned_copy_or_a_book_from_elsewhere_refuses_the_add_of_any_edition(pool: PgPool) {
     let u = users(pool).await;
     set_display_name(&u, &u.ann, "Ann").await;
     let bob = set_display_name(&u, &u.bob, "Bob").await;
@@ -813,7 +805,7 @@ async fn an_owned_copy_a_manual_edition_or_a_book_from_elsewhere_refuses_the_add
     let homemade = homemade["id"].as_str().unwrap();
     let loan = lend(&u, &u.ann, homemade, json!({ "borrower_id": bob })).await;
     let (status, problem) = add_borrowed(&u, Some(&u.bob), &loan).await;
-    assert_eq!((status, &problem["code"]), (409, &json!("manual_edition")));
+    assert_eq!(status, 201, "{problem}");
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM item_tags it USING library_items i\n         WHERE it.library_item_id = $1 AND it.tag_id = $2\n           AND i.id = it.library_item_id AND i.user_id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0c46ed08db5aaa2f0c23c006db676329cd9032bfd835ff4ddb94bc6317d6974c"
+}

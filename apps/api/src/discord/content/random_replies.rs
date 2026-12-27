@@ -168,7 +168,14 @@ pub(crate) async fn create(
     )
     .execute(&mut *tx)
     .await?;
-    replace_links!(tx, "random_reply_guilds", "random_reply_id", id, &new.scope.guild_ids).await?;
+    replace_links!(
+        tx,
+        "random_reply_guilds",
+        "random_reply_id",
+        id,
+        &new.scope.guild_ids
+    )
+    .await?;
     let reply = random_reply_query!("WHERE r.id = $1", id)
         .fetch_one(&mut *tx)
         .await?;
@@ -216,7 +223,14 @@ pub(crate) async fn replace(
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    replace_links!(tx, "random_reply_guilds", "random_reply_id", id, &new.scope.guild_ids).await?;
+    replace_links!(
+        tx,
+        "random_reply_guilds",
+        "random_reply_id",
+        id,
+        &new.scope.guild_ids
+    )
+    .await?;
     let reply = random_reply_query!("WHERE r.id = $1", id)
         .fetch_one(&mut *tx)
         .await?;

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO edition_authors (edition_id, author_id, position)\n         SELECT $1, author_id, position::int\n         FROM unnest($2::uuid[]) WITH ORDINALITY AS a (author_id, position)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3ee5034fc64eea2227c49074f8ee2ea5ccd8bc2debb34a670d84b3f1e9627162"
+}

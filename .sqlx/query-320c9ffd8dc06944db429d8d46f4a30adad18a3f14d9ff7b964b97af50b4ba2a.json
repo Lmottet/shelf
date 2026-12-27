@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE editions SET\n             page_count = COALESCE(page_count, $2),\n             chapter_count = COALESCE(chapter_count, $3),\n             duration_minutes = COALESCE(duration_minutes, $4),\n             updated_at = $5\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "320c9ffd8dc06944db429d8d46f4a30adad18a3f14d9ff7b964b97af50b4ba2a"
+}

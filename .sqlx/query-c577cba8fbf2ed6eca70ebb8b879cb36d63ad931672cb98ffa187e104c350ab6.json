@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM blog_post_references r USING blog_post_references other\n         WHERE r.post_id = ANY($3) AND other.post_id = r.post_id\n           AND (r.series_id IN ($1, $2) OR r.author_id IN ($1, $2))\n           AND (other.series_id IN ($1, $2) OR other.author_id IN ($1, $2))\n           AND r.position > other.position",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c577cba8fbf2ed6eca70ebb8b879cb36d63ad931672cb98ffa187e104c350ab6"
+}

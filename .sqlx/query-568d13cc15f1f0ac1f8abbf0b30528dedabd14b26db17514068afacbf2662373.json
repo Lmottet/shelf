@@ -1,0 +1,69 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.name, s.body, s.all_guilds,\n                  ARRAY(SELECT g.discord_id FROM song_guilds l\n                        JOIN guilds g ON g.id = l.guild_id\n                        WHERE l.song_id = s.id) AS \"discord_ids!\"\n           FROM songs s ORDER BY lower(s.name), s.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "songs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "songs",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "songs",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "all_guilds",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "songs",
+            "name": "all_guilds"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "discord_ids!",
+        "type_info": "Int8Array",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "568d13cc15f1f0ac1f8abbf0b30528dedabd14b26db17514068afacbf2662373"
+}

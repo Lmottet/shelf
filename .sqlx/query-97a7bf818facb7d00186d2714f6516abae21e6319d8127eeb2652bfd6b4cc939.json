@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH taken AS (\n             INSERT INTO meeting_push_claims (meeting_id, kind, planned_at, claimed_at)\n             SELECT id, $2, $3, $4 FROM meetings\n             WHERE id = $1 AND starts_at > $4 AND (cancelled_at IS NULL OR $2 = 'cancelled')\n               AND (NOT $5 OR schedule_set_at = $6)\n             ON CONFLICT DO NOTHING\n             RETURNING meeting_id\n         )\n         SELECT m.starts_at, m.place, m.link\n         FROM meetings m JOIN taken t ON t.meeting_id = m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "starts_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "place",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "place"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "link",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "link"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "97a7bf818facb7d00186d2714f6516abae21e6319d8127eeb2652bfd6b4cc939"
+}

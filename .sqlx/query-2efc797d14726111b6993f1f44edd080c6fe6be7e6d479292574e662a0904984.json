@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO blog_post_references (post_id, position, edition_id, series_id, author_id)\n             SELECT $1, position::int, edition_id, series_id, author_id\n             FROM unnest($2::uuid[], $3::uuid[], $4::uuid[])\n                  WITH ORDINALITY AS t (edition_id, series_id, author_id, position)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2efc797d14726111b6993f1f44edd080c6fe6be7e6d479292574e662a0904984"
+}

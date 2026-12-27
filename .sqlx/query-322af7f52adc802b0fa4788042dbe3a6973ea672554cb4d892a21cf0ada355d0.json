@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE library_items i SET\n             ownership = COALESCE($3, ownership),\n             rating = CASE WHEN $4 THEN $5 ELSE rating END,\n             notes = CASE WHEN $6 THEN $7 ELSE notes END,\n             updated_at = $8\n         WHERE i.id = $1 AND i.user_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bool",
+        "Int2",
+        "Bool",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "322af7f52adc802b0fa4788042dbe3a6973ea672554cb4d892a21cf0ada355d0"
+}

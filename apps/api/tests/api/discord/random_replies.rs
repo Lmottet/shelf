@@ -57,7 +57,14 @@ async fn any_other_reaction_comes_first(pool: PgPool) {
     let trigger = json!({
         "keywords": ["teapot"], "reply": "Milk first", "all_guilds": true, "guild_ids": [],
     });
-    let (status, body) = api(&u.app, "POST", "/discord/triggers", Some(&u.admin), Some(trigger)).await;
+    let (status, body) = api(
+        &u.app,
+        "POST",
+        "/discord/triggers",
+        Some(&u.admin),
+        Some(trigger),
+    )
+    .await;
     assert_eq!(status, 201, "{body}");
 
     hears(&u, DRAWS, "coucou").await;

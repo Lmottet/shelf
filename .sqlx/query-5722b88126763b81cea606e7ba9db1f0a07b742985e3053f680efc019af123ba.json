@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE authors\n         SET ol_author_id = COALESCE(ol_author_id, $2),\n             wikidata_id = COALESCE(wikidata_id, $3),\n             updated_at = $4\n         WHERE id = $1\n           AND (ol_author_id IS NULL AND $2::text IS NOT NULL\n                OR wikidata_id IS NULL AND $3::text IS NOT NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5722b88126763b81cea606e7ba9db1f0a07b742985e3053f680efc019af123ba"
+}

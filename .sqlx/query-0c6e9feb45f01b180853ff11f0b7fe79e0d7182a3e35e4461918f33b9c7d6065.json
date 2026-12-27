@@ -1,0 +1,120 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO quotes AS q\n             (id, library_item_id, text, location_kind, location_number, comment, spoiler,\n              created_at, updated_at)\n         SELECT $1, i.id, $4, $5, $6, $7, $8, $9, $9\n         FROM library_items i\n         WHERE i.id = $2 AND i.user_id = $3\n         RETURNING q.id, q.library_item_id, q.text,\n                      q.location_kind AS \"location_kind: QuoteLocationKind\",\n                      q.location_number, q.comment, q.spoiler, q.created_at ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "library_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "library_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "text"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "location_kind: QuoteLocationKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "location_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "location_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "location_number"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "comment",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "comment"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "spoiler",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "spoiler"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "quotes",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "0c6e9feb45f01b180853ff11f0b7fe79e0d7182a3e35e4461918f33b9c7d6065"
+}

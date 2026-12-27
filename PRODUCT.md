@@ -32,7 +32,6 @@ Shelf is a closed, invite-only space for one reading group, not a public social 
 - Reading status (not started, reading, finished, abandoned) is derived from the Readings, never set by hand.
 - Spoiler Tags are blurred for viewers.
 - A Library command answers in the channel, so people there who are not Users can read what it shows about Libraries. This is chosen knowingly. Notes and Quote comments are never posted.
-- Libraries have no privacy setting. The API still has one until #346 ships.
 - Covers are third-party URLs and are often missing, so a placeholder cover is a normal case, not an edge case. Shelf hosts no images, except the images Admins upload for Blog Posts (ADR 0005).
 - The backend is a Rust API with a generated TS client, `@shelf/contract`. It runs on free tiers ($0/month), so cold starts and slow first responses happen.
 - Undecided: the product name. "shelf" is a placeholder.

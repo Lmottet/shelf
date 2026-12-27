@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM author_former_ids f\n         USING authors merged, authors survivor\n         WHERE merged.id = $1 AND survivor.id = $2\n           AND f.external_id IN (COALESCE(survivor.ol_author_id, merged.ol_author_id),\n                                 COALESCE(survivor.wikidata_id, merged.wikidata_id))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "62d7d94a254f79e04589596a0dd3b81cb737e28d4dd156fc461d68a75038bbe3"
+}

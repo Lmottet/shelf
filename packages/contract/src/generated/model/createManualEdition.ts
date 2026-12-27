@@ -8,7 +8,7 @@ import type { AuthorInput } from './authorInput';
 import type { Format } from './format';
 
 /**
- * A manual Edition, private to you.
+ * A manual Edition.
  */
 export interface CreateManualEdition {
   /**
@@ -36,7 +36,7 @@ export interface CreateManualEdition {
   format: Format;
   /**
      * Optional ISBN you know, as ISBN-13 or ISBN-10 (hyphens allowed); stored
-     * as ISBN-13, kept apart from the shared catalogue.
+     * as ISBN-13.
      * @nullable
      */
   isbn13?: string | null;

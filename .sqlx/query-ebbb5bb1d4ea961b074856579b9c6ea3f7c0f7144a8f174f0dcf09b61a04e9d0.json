@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE blog_images SET confirmed_at = COALESCE(confirmed_at, $2) WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ebbb5bb1d4ea961b074856579b9c6ea3f7c0f7144a8f174f0dcf09b61a04e9d0"
+}
