@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id, count(*) AS \"books!\"\n           FROM library_items i\n           JOIN item_tags it ON it.library_item_id = i.id\n           JOIN tags t ON t.id = it.tag_id\n           WHERE i.user_id = $1 AND i.id = ANY($2)\n             AND ($3 OR NOT t.is_spoiler)\n           GROUP BY t.id\n           ORDER BY count(*) DESC, t.name, t.id\n           LIMIT $4",
+  "query": "SELECT t.id, count(*) AS \"books!\"\n           FROM library_items i\n           JOIN item_tags it ON it.library_item_id = i.id\n           JOIN tags t ON t.id = it.tag_id\n           WHERE i.user_id = $1 AND i.id = ANY($2)\n           GROUP BY t.id\n           ORDER BY count(*) DESC, t.name, t.id\n           LIMIT $3",
   "describe": {
     "columns": [
       {
@@ -25,7 +25,6 @@
       "Left": [
         "Uuid",
         "UuidArray",
-        "Bool",
         "Int8"
       ]
     },
@@ -34,5 +33,5 @@
       null
     ]
   },
-  "hash": "82622e36a83b0e3bae9d92357ebfd06974b03c1fd7b057626f6e46beff633f32"
+  "hash": "0b92aae70593a2a06e129a83a4fc78f7c8cbdac8b994b2e9bc7f97540375ff37"
 }

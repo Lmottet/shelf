@@ -84,23 +84,14 @@ async fn a_collectors_and_a_standard_edition_coexist(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn adding_needs_an_edition_you_can_see(pool: PgPool) {
+async fn any_user_adds_a_manual_edition_but_not_an_unknown_one(pool: PgPool) {
     let u = users(pool.clone()).await;
-    let (_, mine) = api(
-        &u.app,
-        "POST",
-        "/editions",
-        Some(&u.ann),
-        Some(json!({ "title": "Mine", "format": "ebook" })),
-    )
-    .await;
-    let mine = mine["id"].as_str().unwrap();
-    add_to_library(&u, &u.ann, mine, "owned").await;
-    // Bob cannot use Ann's manual Edition, and cannot tell it exists.
-    let (status, a) = add(&u, &u.bob, mine, "owned").await;
-    let (status2, b) = add(&u, &u.bob, uuid::Uuid::now_v7(), "owned").await;
-    assert_eq!((status, status2), (404, 404));
-    assert_eq!(a["detail"], b["detail"]);
+    let body = json!({ "title": "Mine", "format": "ebook" });
+    let (_, manual) = api(&u.app, "POST", "/editions", Some(&u.ann), Some(body)).await;
+    let manual = manual["id"].as_str().unwrap();
+    assert_eq!(add(&u, &u.bob, manual, "owned").await.0, 201);
+    let unknown = uuid::Uuid::now_v7();
+    assert_eq!(add(&u, &u.bob, unknown, "owned").await.0, 404);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -145,17 +136,12 @@ async fn the_item_endpoints_require_login(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_viewer_sees_borrowed_only_in_a_visible_library(pool: PgPool) {
+async fn a_viewer_sees_a_borrowed_item(pool: PgPool) {
     let u = users(pool.clone()).await;
     let a = shared_edition(&pool, "9780140328721", "Book").await;
     add_to_library(&u, &u.ann, a, "borrowed").await;
     let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
     let path = format!("/libraries/{}", library["id"].as_str().unwrap());
-    let (status, _) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
-    assert_eq!(status, 404, "private");
-    let visible = Some(json!({ "visibility": "visible" }));
-    let (status, got) = api(&u.app, "PATCH", "/me/library", Some(&u.ann), visible).await;
-    assert_eq!(status, 200, "{got}");
     let (status, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
     assert_eq!(status, 200, "{view}");
     assert_eq!(view["items"][0]["ownership"], "borrowed");
@@ -522,16 +508,6 @@ async fn a_visible_library_shows_the_current_position_and_a_private_one_nothing(
     let (_, library) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
     let path = format!("/libraries/{}", library["id"].as_str().unwrap());
 
-    let (status, private) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
-    let unknown = format!("/libraries/{}", uuid::Uuid::now_v7());
-    let (_, missing) = api(&u.app, "GET", &unknown, Some(&u.bob), None).await;
-    assert_eq!(status, 404);
-    assert_eq!(private["detail"], missing["detail"]);
-    assert!(private.get("items").is_none(), "{private}");
-
-    let body = Some(json!({ "visibility": "visible" }));
-    let (status, _) = api(&u.app, "PATCH", "/me/library", Some(&u.ann), body).await;
-    assert_eq!(status, 200);
     let (status, view) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
     assert_eq!(status, 200, "{view}");
     assert_eq!(progress_by_title(&view["items"]), expected_progress());

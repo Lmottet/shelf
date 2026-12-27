@@ -67,16 +67,14 @@ impl References {
         of_kind.map(|r| r.id).collect()
     }
 
-    /// Refuse a target that is not in the shared catalogue, and hold the others
-    /// until commit, so that none is deleted or merged away under the write. A
-    /// manual Edition is refused like an unknown id: it stays private.
+    /// Refuse a target that does not exist, and hold the others until commit,
+    /// so that none is deleted or merged away under the write.
     ///
     /// Ask before locking the Meeting: targets are locked first, in id order, as
     /// a merge locks its pair.
     pub(super) async fn hold_targets(&self, tx: &mut PgConnection) -> Result<(), ApiError> {
         let editions = sqlx::query_scalar!(
-            "SELECT id FROM editions WHERE id = ANY($1) AND created_by IS NULL
-             ORDER BY id FOR KEY SHARE",
+            "SELECT id FROM editions WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
             &self.ids(MeetingReferenceKind::Edition),
         )
         .fetch_all(&mut *tx)

@@ -149,15 +149,10 @@ async fn others_see_loans_given_and_the_badge_of_a_visible_library_only(pool: Pg
     let stats = library_path(&u, &u.ann, "stats").await;
     let viewed = library_path(&u, &u.ann, "badges").await;
     for path in [&stats, &viewed] {
-        for bearer in [&u.bob, &u.admin] {
-            let (status, body) = api(&u.app, "GET", path, Some(bearer), None).await;
-            assert_eq!(status, 404, "{body}");
-        }
         let (status, _) = api(&u.app, "GET", path, None, None).await;
         assert_eq!(status, 401, "{path}");
     }
 
-    set_library_visibility(&u, &u.ann, "visible").await;
     let (status, seen) = api(&u.app, "GET", &stats, Some(&u.bob), None).await;
     assert_eq!(status, 200, "{seen}");
     assert_eq!(seen["loans_given"], 5);

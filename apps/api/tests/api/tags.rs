@@ -321,17 +321,7 @@ async fn viewers_see_a_spoiler_mood_with_both_markers(pool: PgPool) {
         None,
     )
     .await;
-    let (status, _) = call(
-        &u,
-        "PATCH",
-        "/me/library",
-        Some(&u.ann),
-        Some(json!({ "visibility": "visible" })),
-    )
-    .await;
-    assert_eq!(status, 200);
-    let (_, dir) = call(&u, "GET", "/libraries", Some(&u.bob), None).await;
-    let lib = dir[0]["id"].as_str().unwrap().to_string();
+    let lib = library_id(&u, &u.ann).await;
     let (status, view) = call(&u, "GET", &format!("/libraries/{lib}"), Some(&u.bob), None).await;
     assert_eq!(status, 200, "{view}");
     let tags = &view["items"][0]["tags"];

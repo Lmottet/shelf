@@ -11,7 +11,7 @@ import type { ReadingStatus } from './readingStatus';
 import type { Tag } from './tag';
 
 /**
- * One of your own Library Items, with your private notes.
+ * One of your own Library Items, with your notes.
  */
 export interface OwnLibraryItem {
   created_at: string;
@@ -19,10 +19,7 @@ export interface OwnLibraryItem {
   id: string;
   /** Whether a lent Loan is open on it. */
   lent: boolean;
-  /**
-     * Only ever returned to you.
-     * @nullable
-     */
+  /** @nullable */
   notes?: string | null;
   ownership: Ownership;
   progress?: Progress | null;

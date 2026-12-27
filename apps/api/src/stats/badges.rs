@@ -276,8 +276,7 @@ pub(crate) async fn get_own(
 
 /// Get the Streak and Badges of a Library.
 ///
-/// Open to everyone who may view the Library. Another User's private Library,
-/// for Admins too, answers 404 exactly like a Library that does not exist.
+/// Open to every User.
 #[utoipa::path(
     get,
     operation_id = "get_library_badges",
@@ -286,7 +285,7 @@ pub(crate) async fn get_own(
     params(("id" = Uuid, Path, description = "Library id")),
     responses(
         (status = 200, description = "The owner's Streak and Badges", body = LibraryBadges),
-        (status = 404, description = "No such Library, or it is private and not yours", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Library", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn get_of_library(
