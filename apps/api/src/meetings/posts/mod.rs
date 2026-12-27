@@ -10,11 +10,12 @@ use std::collections::HashSet;
 
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
+use twilight_model::id::{Id, marker::GuildMarker};
 use uuid::Uuid;
 
 use super::references;
 use crate::{
-    discord::post::{self, Posted},
+    discord::posts::{self, NotPosted},
     error::ApiError,
     state::AppState,
 };
@@ -45,6 +46,8 @@ struct Scheduled {
 /// A Guild with book club on.
 struct Guild {
     id: Uuid,
+    /// Discord's id of the server.
+    discord_id: i64,
     /// When book club was last turned on.
     since: OffsetDateTime,
 }
@@ -116,7 +119,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
             for guild in guilds {
                 if planned.at > now {
                     next = Some(next.map_or(planned.at, |next| next.min(planned.at)));
-                } else if let Err(error) = deliver(state, meeting.id, guild.id, planned).await {
+                } else if let Err(error) = deliver(state, meeting.id, guild, planned).await {
                     tracing::error!(
                         %error, meeting_id = %meeting.id, guild_id = %guild.id,
                         kind = planned.kind.as_str(), "Meeting post failed"
@@ -142,7 +145,7 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
     // they are not replayed once it can be posted in.
     let guilds = sqlx::query_as!(
         Guild,
-        r#"SELECT id, book_club_enabled_at AS "since!" FROM guilds
+        r#"SELECT id, discord_id, book_club_enabled_at AS "since!" FROM guilds
            WHERE book_club_enabled AND book_club_enabled_at IS NOT NULL"#,
     )
     .fetch_all(&state.db)
@@ -178,49 +181,60 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
 }
 
 /// Claim, then send: only who takes the claim sends, and no transaction is held
-/// meanwhile. The claim is given back when Discord certainly did not take the
-/// post, and kept otherwise.
+/// meanwhile. The claim is given back when the post may be taken later, and
+/// kept when the Guild cannot be posted in.
 async fn deliver(
     state: &AppState,
     meeting: Uuid,
-    guild: Uuid,
+    guild: &Guild,
     planned: Planned,
 ) -> Result<(), ApiError> {
-    let Some(claimed) = claim(state, meeting, guild, planned).await? else {
+    let Some(claimed) = claim(state, meeting, guild.id, planned).await? else {
         return Ok(());
     };
     let kind = planned.kind.as_str();
-    let posted: Result<Posted, ApiError> = async {
+    let posted = async {
         let books = references::subjects(&state.db, meeting).await?;
         let text = wording::message(planned.kind, &claimed, &books);
-        let nonce = nonce(meeting, guild, planned);
-        Ok(post::post_in_guild(state, guild, &text, &nonce).await?)
+        let discord_id: Option<Id<GuildMarker>> = Id::new_checked(guild.discord_id.cast_unsigned());
+        let discord_id =
+            discord_id.ok_or_else(|| anyhow::anyhow!("a Guild is stored with id 0"))?;
+        let nonce = nonce(meeting, guild.id, planned);
+        Ok::<_, ApiError>(posts::to_post_channel(state, discord_id, &text, nonce).await)
     }
     .await;
-    match &posted {
-        Ok(Posted::Sent) => {}
-        Ok(Posted::Nowhere) => tracing::warn!(
-            meeting_id = %meeting, guild_id = %guild, kind,
-            "Meeting post skipped: the Guild is left or has no channel"
-        ),
-        Ok(Posted::Refused(status)) => tracing::warn!(
-            meeting_id = %meeting, guild_id = %guild, kind, status,
-            "Meeting post skipped: Discord refused it"
-        ),
-        Ok(Posted::Unknown) => tracing::warn!(
-            meeting_id = %meeting, guild_id = %guild, kind,
-            "no answer from Discord: the Meeting post is not tried again"
-        ),
-        Ok(Posted::NotTaken) => tracing::warn!(
-            meeting_id = %meeting, guild_id = %guild, kind,
-            "Discord did not take the Meeting post: it will be tried again"
-        ),
-        Err(_) => {}
-    }
-    if matches!(posted, Ok(Posted::NotTaken) | Err(_)) {
+    let guild = guild.id;
+    let again = match &posted {
+        Ok(Ok(())) => false,
+        Ok(Err(error)) => {
+            // `NotPosted` never carries what Discord answered.
+            tracing::warn!(
+                meeting_id = %meeting, guild_id = %guild, kind, %error,
+                "Meeting post not sent"
+            );
+            may_be_taken_later(error)
+        }
+        // Nothing was sent.
+        Err(_) => true,
+    };
+    if again {
         release(state, meeting, guild, planned).await?;
     }
     posted.map(|_| ())
+}
+
+/// Whether a post that failed this way is tried again: Discord could not be
+/// reached, answered a server error or refused the token. Any other refusal is
+/// of the channel, which is skipped for good.
+///
+/// `Unanswered` also covers an answer lost once Discord had the message, which
+/// then is posted twice: the sender cannot tell the two apart.
+fn may_be_taken_later(error: &NotPosted) -> bool {
+    match error {
+        NotPosted::NoChannel => false,
+        NotPosted::Refused(status) => *status == 401 || *status >= 500,
+        NotPosted::NoBot | NotPosted::Settings(_) | NotPosted::Unanswered => true,
+    }
 }
 
 /// Take the claim; None when this process did not. The Meeting and the switch
@@ -274,13 +288,14 @@ async fn release(
     Ok(())
 }
 
-/// The claim key as Discord's nonce, which takes 25 characters.
-fn nonce(meeting: Uuid, guild: Uuid, planned: Planned) -> String {
-    let key = format!(
-        "{meeting}/{}/{guild}/{}",
-        planned.kind.as_str(),
-        planned.at.unix_timestamp_nanos()
-    );
-    let digest = Sha256::digest(key.as_bytes());
-    digest.iter().take(12).map(|b| format!("{b:02x}")).collect()
+/// The claim key as Discord's nonce.
+fn nonce(meeting: Uuid, guild: Uuid, planned: Planned) -> u64 {
+    let mut hash = Sha256::new();
+    hash.update(meeting.as_bytes());
+    hash.update(planned.kind.as_str());
+    hash.update(guild.as_bytes());
+    hash.update(planned.at.unix_timestamp_nanos().to_be_bytes());
+    let mut first = [0; 8];
+    first.copy_from_slice(&hash.finalize()[..8]);
+    u64::from_be_bytes(first)
 }

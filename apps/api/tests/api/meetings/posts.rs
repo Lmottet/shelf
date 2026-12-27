@@ -2,9 +2,13 @@
 //! and read the requests the mock server got.
 
 use serde_json::{Value, json};
-use shelf_api::{discord::handle_event, timer};
+use shelf_api::{
+    discord::{guild_settings, handle_event},
+    timer,
+};
 use sqlx::PgPool;
-use time::macros::datetime;
+use time::{OffsetDateTime, macros::datetime};
+use twilight_model::id::Id;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{method, path as at},
@@ -13,6 +17,8 @@ use wiremock::{
 use super::{create, path, pushes::NOW};
 use crate::support::*;
 
+/// After anything a test does at [`NOW`].
+const LATER: OffsetDateTime = datetime!(2030-03-01 13:00 UTC);
 const BOT: (&str, &str) = ("DISCORD_BOT_TOKEN", "test-token");
 const BOOK_GUILD: &str = "100000000000000001";
 const CHESS_GUILD: &str = "100000000000000003";
@@ -116,9 +122,9 @@ async fn post_claims(u: &Users) -> i64 {
         .unwrap()
 }
 
-/// A Meeting announced at [`NOW`], on Thursday 14 March at 19:00 Paris.
+/// A Meeting announced now, on Thursday 14 March at 19:00 Paris. The clock has
+/// run on since [`NOW`]: what is planned before the switch was on is skipped.
 async fn announced(u: &Users) -> Value {
-    u.app.clock.set(NOW);
     create(u, json!({ "starts_at": "2030-03-14T18:00:00Z" })).await
 }
 
@@ -203,7 +209,8 @@ async fn two_processes_running_at_once_post_it_once(pool: PgPool) {
     let other = TestApp::with_env(pool, &[BOT]).await;
     answering(&other.mock, BOOK_CHANNEL, taken()).await;
     announced(&u).await;
-    other.clock.set(NOW);
+    u.app.clock.set(LATER);
+    other.clock.set(LATER);
 
     tokio::join!(timer::run_due(&u.app.state), timer::run_due(&other.state));
 
@@ -277,6 +284,9 @@ async fn a_guild_that_cannot_be_posted_in_is_skipped_for_good(pool: PgPool) {
     let no_channel = joined(&u, BOOK_GUILD).await;
     change(&u, &no_channel, json!({ "book_club_enabled": true })).await;
     let left = reading_guild(&u, CHESS_GUILD, CHESS_CHANNEL).await;
+    // Held in memory when the removal comes.
+    let held = guild_settings(&u.app.state, Id::new(CHESS_GUILD.parse().unwrap())).await;
+    assert!(held.unwrap().is_some());
     removed(&u, CHESS_GUILD).await;
     let unusable = reading_guild(&u, "100000000000000005", BOOK_CHANNEL).await;
     let missing = json!({ "message": "Missing Permissions", "code": 50013 });
@@ -339,7 +349,7 @@ async fn a_discord_that_cannot_be_reached_is_tried_again(pool: PgPool) {
     assert_eq!(post_claims(&u).await, 0);
 
     let back = TestApp::with_env(pool, &[BOT]).await;
-    back.clock.set(NOW);
+    back.clock.set(LATER);
     answering(&back.mock, BOOK_CHANNEL, taken()).await;
     timer::run_due(&back.state).await;
     assert_eq!(posted(&back.mock, BOOK_CHANNEL).await.len(), 1);

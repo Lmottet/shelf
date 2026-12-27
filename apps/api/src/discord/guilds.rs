@@ -298,7 +298,7 @@ pub(super) async fn joined(
     )
     .execute(&state.db)
     .await?;
-    // A new Guild has settings at once. A rename or a removal changes none.
+    // A new Guild has settings at once. A rename changes none.
     state.discord.settings.changed().await;
     Ok(())
 }
@@ -329,6 +329,7 @@ pub(super) async fn left(state: &AppState, discord_id: Id<GuildMarker>) -> Resul
     )
     .execute(&state.db)
     .await?;
+    state.discord.settings.changed().await;
     Ok(())
 }
 
@@ -346,5 +347,6 @@ pub(super) async fn left_all_but(
     )
     .execute(&state.db)
     .await?;
+    state.discord.settings.changed().await;
     Ok(())
 }

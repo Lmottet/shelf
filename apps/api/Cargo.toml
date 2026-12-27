@@ -23,8 +23,6 @@ base64 = "0.23"
 dotenvy = "0.15"
 futures-util = "0.3"
 getrandom = "0.4"
-# Only to tell a failed connection from twilight-http's client errors.
-hyper-util = { version = "0.1", features = ["client-legacy"] }
 jiff = { version = "1.0", default-features = false, features = ["static"] }
 jsonwebtoken = { version = "12.0", features = ["aws_lc_rs"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
