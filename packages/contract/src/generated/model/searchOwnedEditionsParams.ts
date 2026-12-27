@@ -5,7 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type SearchGroupBooksParams = {
+export type SearchOwnedEditionsParams = {
   /** Title, Author or ISBN */
   q: string;
 };

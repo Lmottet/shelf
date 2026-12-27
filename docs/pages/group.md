@@ -48,7 +48,7 @@ The search text.
 ## Endpoints
 
 - `GET /libraries`: the members and their names.
-- `GET /group/books?q=`: the search, at most 50 books, saying whether there are more.
+- `GET /editions/owned?q=`: the search, at most 50 books, saying whether there are more.
 - [What the group is reading now](https://github.com/Lmottet/shelf/issues/315), which does not exist
   yet.
 

@@ -32,7 +32,6 @@ import type {
   GetLibraryStatsParams,
   GetOwnLibraryStatsParams,
   GetSeriesParams,
-  GroupBooks,
   Guild,
   GuildChannel,
   Health,
@@ -68,6 +67,7 @@ import type {
   NewTag,
   OwnLibraryItem,
   OwnLoan,
+  OwnedEditions,
   Problem,
   ProgressEntry,
   PublicBlogPost,
@@ -82,7 +82,7 @@ import type {
   ReturnLoan,
   ReturnedLoan,
   SearchAuthorsParams,
-  SearchGroupBooksParams,
+  SearchOwnedEditionsParams,
   SearchSeriesParams,
   Series,
   SeriesName,
@@ -4257,6 +4257,81 @@ export const confirmLookup = async (confirmRequest: ConfirmRequest, options?: Pa
 
 
 
+export type searchOwnedEditionsResponse200 = {
+  data: OwnedEditions
+  status: 200
+}
+
+export type searchOwnedEditionsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type searchOwnedEditionsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type searchOwnedEditionsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type searchOwnedEditionsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type searchOwnedEditionsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchOwnedEditionsResponseSuccess = (searchOwnedEditionsResponse200) & {
+  headers: Headers;
+};
+export type searchOwnedEditionsResponseError = (searchOwnedEditionsResponse400 | searchOwnedEditionsResponse401 | searchOwnedEditionsResponse429 | searchOwnedEditionsResponse500 | searchOwnedEditionsResponse503) & {
+  headers: Headers;
+};
+
+export type searchOwnedEditionsResponse = (searchOwnedEditionsResponseSuccess | searchOwnedEditionsResponseError)
+
+export const getSearchOwnedEditionsUrl = (params: SearchOwnedEditionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/editions/owned?${stringifiedParams}` : `/editions/owned`
+}
+
+/**
+ * The Editions the text finds that at least one User owns, each with its
+ * owners, you included. An ISBN-10 or ISBN-13 finds that Edition; other text
+ * finds those whose title and Author names hold every word, ignoring case and
+ * accents. Borrowed items and Wishlists neither list an Edition nor appear among
+ * its owners. At most 50 Editions; blank text finds none.
+ * @summary Search the Editions someone owns.
+ */
+export const searchOwnedEditions = async (params: SearchOwnedEditionsParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchOwnedEditionsResponse> => {
+
+  return kyFetch<searchOwnedEditionsResponse>(getSearchOwnedEditionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type getEditionResponse200 = {
   data: Edition
   status: 200
@@ -4741,81 +4816,6 @@ export const removeEditionSeries = async (id: string,
   {
     ...options,
     method: 'DELETE'
-
-
-  }
-);}
-
-
-
-export type searchGroupBooksResponse200 = {
-  data: GroupBooks
-  status: 200
-}
-
-export type searchGroupBooksResponse400 = {
-  data: Problem
-  status: 400
-}
-
-export type searchGroupBooksResponse401 = {
-  data: Problem
-  status: 401
-}
-
-export type searchGroupBooksResponse429 = {
-  data: Problem
-  status: 429
-}
-
-export type searchGroupBooksResponse500 = {
-  data: Problem
-  status: 500
-}
-
-export type searchGroupBooksResponse503 = {
-  data: Problem
-  status: 503
-}
-
-export type searchGroupBooksResponseSuccess = (searchGroupBooksResponse200) & {
-  headers: Headers;
-};
-export type searchGroupBooksResponseError = (searchGroupBooksResponse400 | searchGroupBooksResponse401 | searchGroupBooksResponse429 | searchGroupBooksResponse500 | searchGroupBooksResponse503) & {
-  headers: Headers;
-};
-
-export type searchGroupBooksResponse = (searchGroupBooksResponseSuccess | searchGroupBooksResponseError)
-
-export const getSearchGroupBooksUrl = (params: SearchGroupBooksParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/group/books?${stringifiedParams}` : `/group/books`
-}
-
-/**
- * The Editions the text finds that at least one User owns, each with its
- * owners, you included. An ISBN-10 or ISBN-13 finds that book; other text
- * finds those whose title and Author names hold every word, ignoring case and
- * accents. Borrowed items and Wishlists neither list a book nor appear among
- * its owners. At most 50 books; blank text finds none.
- * @summary Search the books of the group.
- */
-export const searchGroupBooks = async (params: SearchGroupBooksParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchGroupBooksResponse> => {
-
-  return kyFetch<searchGroupBooksResponse>(getSearchGroupBooksUrl(params),
-  {
-    ...options,
-    method: 'GET'
 
 
   }

@@ -337,7 +337,7 @@ async fn same_tome_has_manual_editions_for_everyone(pool: PgPool) {
 }
 
 async fn search(u: &Users, bearer: Option<&str>, q: &str) -> (u16, Value) {
-    let path = format!("/group/books?q={q}");
+    let path = format!("/editions/owned?q={q}");
     api(&u.app, "GET", &path, bearer, None).await
 }
 
@@ -348,7 +348,7 @@ async fn found(u: &Users, bearer: &str, q: &str) -> Value {
 }
 
 fn titles(answer: &Value) -> Vec<&str> {
-    let books = answer["books"].as_array().unwrap();
+    let books = answer["editions"].as_array().unwrap();
     books
         .iter()
         .map(|b| b["edition"]["title"].as_str().unwrap())
@@ -392,7 +392,7 @@ async fn a_search_needs_a_login_and_blank_text_finds_nothing(pool: PgPool) {
     for q in ["", "%20%20", "%3F%21", "zebra"] {
         assert_eq!(
             found(&u, &u.bob, q).await,
-            json!({ "books": [], "more": false }),
+            json!({ "editions": [], "more": false }),
             "{q}"
         );
     }
@@ -415,7 +415,7 @@ async fn a_book_is_found_with_every_owner_the_caller_included(pool: PgPool) {
     let loan = lend(&u, &u.ann, &anns, json!({ "name": "Aunt Jo" })).await;
 
     let answer = found(&u, &u.bob, "book").await;
-    let book = &answer["books"][0];
+    let book = &answer["editions"][0];
     assert_eq!(book["edition"]["id"], json!(edition));
     assert_eq!(owner_items(book), [&anns, &bobs, &nameless]);
     assert_eq!(
@@ -431,7 +431,7 @@ async fn a_book_is_found_with_every_owner_the_caller_included(pool: PgPool) {
 
     return_loan(&u, &u.ann, &loan).await;
     let answer = found(&u, &u.bob, "book").await;
-    assert_eq!(answer["books"][0]["owners"][0]["lent"], false);
+    assert_eq!(answer["editions"][0]["owners"][0]["lent"], false);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -443,7 +443,7 @@ async fn a_book_only_borrowed_or_wished_for_is_not_found(pool: PgPool) {
     }
     shared_edition(&u.pool, "9780131103627", "A Book nobody has").await;
 
-    assert_eq!(found(&u, &u.ann, "book").await["books"], json!([]));
+    assert_eq!(found(&u, &u.ann, "book").await["editions"], json!([]));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -465,7 +465,7 @@ async fn books_are_sorted_by_title_ignoring_case_and_accents_then_id(pool: PgPoo
     }
 
     let answer = found(&u, &u.bob, "saga").await;
-    let seen: Vec<&str> = answer["books"]
+    let seen: Vec<&str> = answer["editions"]
         .as_array()
         .unwrap()
         .iter()

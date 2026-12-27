@@ -152,8 +152,8 @@ pub(crate) async fn get(
     }))
 }
 
-/// The most books a search answers with.
-const MOST_BOOKS: usize = 50;
+/// The most Editions a search answers with.
+const MOST_FOUND: usize = 50;
 
 #[derive(Deserialize)]
 pub(crate) struct Search {
@@ -162,7 +162,7 @@ pub(crate) struct Search {
 
 /// An Edition someone owns.
 #[derive(Serialize, ToSchema)]
-pub(crate) struct GroupBook {
+pub(crate) struct OwnedEdition {
     edition: Edition,
     /// Everyone who owns it, you included. By display name, those without one
     /// last.
@@ -170,35 +170,35 @@ pub(crate) struct GroupBook {
 }
 
 #[derive(Serialize, ToSchema)]
-pub(crate) struct GroupBooks {
+pub(crate) struct OwnedEditions {
     /// By title, ignoring case and accents.
-    books: Vec<GroupBook>,
-    /// Whether more books match than are listed.
+    editions: Vec<OwnedEdition>,
+    /// Whether more owned Editions match than are listed.
     more: bool,
 }
 
-/// Search the books of the group.
+/// Search the Editions someone owns.
 ///
 /// The Editions the text finds that at least one User owns, each with its
-/// owners, you included. An ISBN-10 or ISBN-13 finds that book; other text
+/// owners, you included. An ISBN-10 or ISBN-13 finds that Edition; other text
 /// finds those whose title and Author names hold every word, ignoring case and
-/// accents. Borrowed items and Wishlists neither list a book nor appear among
-/// its owners. At most 50 books; blank text finds none.
+/// accents. Borrowed items and Wishlists neither list an Edition nor appear among
+/// its owners. At most 50 Editions; blank text finds none.
 #[utoipa::path(
     get,
-    operation_id = "search_group_books",
-    path = "/group/books",
+    operation_id = "search_owned_editions",
+    path = "/editions/owned",
     tag = "editions",
     params(("q" = String, Query, description = "Title, Author or ISBN")),
     responses(
-        (status = 200, description = "The owned books found, and whether there are more", body = GroupBooks),
+        (status = 200, description = "The owned Editions found, and whether there are more", body = OwnedEditions),
     )
 )]
 pub(crate) async fn search(
     _user: AuthUser,
     State(state): State<AppState>,
     Query(Search { q }): Query<Search>,
-) -> Result<Json<GroupBooks>, ApiError> {
+) -> Result<Json<OwnedEditions>, ApiError> {
     let found = editions::search(&state.db, &q).await?;
     let mut owned: HashMap<Uuid, Vec<EditionOwner>> = HashMap::new();
     for h in items::holdings(&state.db, &found).await? {
@@ -206,18 +206,21 @@ pub(crate) async fn search(
             owned.entry(h.edition_id).or_default().push(h.into());
         }
     }
-    let more = owned.len() > MOST_BOOKS;
+    let more = owned.len() > MOST_FOUND;
     let ids: Vec<Uuid> = owned.keys().copied().collect();
-    let ids = editions::by_title(&state.db, &ids, MOST_BOOKS).await?;
+    let ids = editions::by_title(&state.db, &ids, MOST_FOUND).await?;
     let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
-    let books = ids
+    let listed = ids
         .iter()
         .filter_map(|id| {
-            Some(GroupBook {
+            Some(OwnedEdition {
                 edition: editions.remove(id)?,
                 owners: owned.remove(id)?,
             })
         })
         .collect();
-    Ok(Json(GroupBooks { books, more }))
+    Ok(Json(OwnedEditions {
+        editions: listed,
+        more,
+    }))
 }

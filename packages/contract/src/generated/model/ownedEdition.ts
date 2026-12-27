@@ -10,7 +10,7 @@ import type { EditionOwner } from './editionOwner';
 /**
  * An Edition someone owns.
  */
-export interface GroupBook {
+export interface OwnedEdition {
   edition: Edition;
   /**
      * Everyone who owns it, you included. By display name, those without one
