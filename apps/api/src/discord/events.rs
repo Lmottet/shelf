@@ -28,7 +28,8 @@ const WANTED: EventTypeFlags = EventTypeFlags::READY
     .union(EventTypeFlags::GUILD_UPDATE)
     .union(EventTypeFlags::GUILD_DELETE)
     .union(EventTypeFlags::INTERACTION_CREATE)
-    .union(EventTypeFlags::MESSAGE_CREATE);
+    .union(EventTypeFlags::MESSAGE_CREATE)
+    .union(EventTypeFlags::MESSAGE_UPDATE);
 
 /// The wait before storing is first tried again; it doubles up to the longest.
 const FIRST_RETRY: Duration = Duration::from_millis(500);
@@ -135,6 +136,10 @@ impl Intake {
                     .spawn(commands::dispatch(state.clone(), created.0));
             }
             // Not behind the writes: a reply does not wait for them.
+            Event::MessageUpdate(updated) => {
+                self.replies
+                    .spawn(reactions::edited(state.clone(), updated.0));
+            }
             Event::MessageCreate(created) => {
                 self.replies
                     .spawn(reactions::react(state.clone(), created.message));

@@ -20,6 +20,22 @@ use crate::support::{Users, api, users_with_env};
 
 const MESSAGES: &str = "/discord/api/v10/channels/400000000000000001/messages";
 
+/// Whether a message edited now gets the eyes.
+async fn watches(u: &Users) -> bool {
+    let before = eyes(u).await;
+    let event = include_str!("events/message_update_edit.json");
+    hear(u, event.to_owned()).await;
+    eyes(u).await > before
+}
+
+async fn eyes(u: &Users) -> usize {
+    let requests = u.app.mock.received_requests().await.unwrap();
+    requests
+        .iter()
+        .filter(|request| request.url.path().contains("/reactions/"))
+        .count()
+}
+
 /// The bot in one Guild with Reactions on, Discord taking what it posts.
 async fn reacting(pool: PgPool) -> Users {
     let u = users_with_env(pool, &[TOKEN]).await;
@@ -101,6 +117,7 @@ async fn menu(u: &Users) -> Vec<String> {
 async fn shh_stops_reactions_for_eight_hours_and_not_the_commands(pool: PgPool) {
     let u = reacting(pool).await;
     assert!(reacts(&u).await);
+    assert!(watches(&u).await);
 
     let used_at = u.app.clock.now();
     shh(&u, "en-US").await;
@@ -109,6 +126,7 @@ async fn shh_stops_reactions_for_eight_hours_and_not_the_commands(pool: PgPool) 
     assert!((until - used_at - Duration::hours(8)).abs() < Duration::seconds(1));
 
     assert!(!reacts(&u).await);
+    assert!(!watches(&u).await);
     hear(&u, runs("songs", "en-US")).await;
     assert_eq!(answer(&u).await, super::songs::CONFUSED);
 
@@ -118,6 +136,7 @@ async fn shh_stops_reactions_for_eight_hours_and_not_the_commands(pool: PgPool) 
     assert!(!reacts(&u).await);
     u.app.clock.advance(Duration::seconds(1));
     assert!(reacts(&u).await);
+    assert!(watches(&u).await);
     assert_eq!(silenced_until(&u).await, None);
 }
 
