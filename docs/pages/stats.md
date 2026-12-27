@@ -2,8 +2,6 @@
 
 Shared rules are in [`shared.md`](shared.md).
 
-The page is built once [the API can list the books finished](https://github.com/Lmottet/shelf/issues/406).
-
 ## Purpose
 
 See how your reading year is going, remember what you read, and set yourself a Reading goal.
@@ -32,9 +30,7 @@ whole history, whatever is chosen.
    says how many are left out, because it explains why the figure looks short (principle 5).
 3. **The books you finished:** cover, title, Authors, finish date and your rating, newest first,
    grouped by month, or by year for "all time". There is one entry per Reading, so a re-read appears
-   again. A Reading finished with no date, once
-   [one can be recorded](https://github.com/Lmottet/shelf/issues/396), shows only under "all time",
-   in a last group. Choosing a month in the chart does not filter the list.
+   again. A Reading finished with no date shows only under "all time", in a last group. Choosing a month in the chart does not filter the list.
 4. **The Streak:** the current one, only while it is alive, and your longest one as a record.
    A broken Streak is never mentioned.
 5. **Badges** you have earned, newest first, each with its name, what earned it and its date. There
@@ -82,3 +78,8 @@ The year, or "all time". No year means the current one, and so does one that isn
 - `GET /me/library/badges`: the Streak and Badges.
 - `PUT /me/reading-goals/{year}` and `DELETE /me/reading-goals/{year}`.
 - The finished books: [to build](https://github.com/Lmottet/shelf/issues/406).
+
+## API needed first
+
+- [List the books finished in a year](https://github.com/Lmottet/shelf/issues/406).
+- [A finished or stopped Reading with no date](https://github.com/Lmottet/shelf/issues/396).
