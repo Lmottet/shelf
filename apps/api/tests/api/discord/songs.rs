@@ -351,14 +351,14 @@ async fn a_list_too_long_for_one_message_says_how_many_are_left_out(pool: PgPool
 async fn sing_suggests_the_names_shown_here_those_starting_with_what_is_typed_first(pool: PgPool) {
     let u = a_guild_with_the_bot(pool).await;
     song(&u, "Apple été", "1").await;
-    song(&u, "Été indien", "2").await;
+    song(&u, "Été sec", "2").await;
     song(&u, "Pear polka", "3").await;
     song_of_elsewhere(&u, "Été ailleurs").await;
 
-    assert_eq!(suggested(&u, "ete").await, ["Été indien", "Apple été"]);
+    assert_eq!(suggested(&u, "ete").await, ["Été sec", "Apple été"]);
     assert_eq!(
         suggested(&u, "").await,
-        ["Apple été", "Été indien", "Pear polka"]
+        ["Apple été", "Été sec", "Pear polka"]
     );
 }
 
