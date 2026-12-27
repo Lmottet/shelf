@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
-import { deleteGuild, endSilence, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
+import { deleteGuild, endSilence, resetNextSong, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
 import { CLUB_TIME_ZONE, discordContentKeys, errorMessageKey, guildKeys } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
@@ -40,21 +40,34 @@ function dayAndTime(at: string, language: string) {
   return new Intl.DateTimeFormat(language, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: CLUB_TIME_ZONE }).format(new Date(at));
 }
 
+/** A Song is days away: its date says which. */
+function dateAndTime(at: string, language: string) {
+  return new Intl.DateTimeFormat(language, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: CLUB_TIME_ZONE,
+  }).format(new Date(at));
+}
+
 /** One Guild: its settings while the bot is in it, its deletion once the bot has left. */
 export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
   const { t, i18n } = useTranslation(['discord', 'errors']);
   const queryClient = useQueryClient();
   const id = useId();
 
+  const showSaved = async (saved: Guild) => {
+    // A refetch begun while saving could answer later, with the old settings.
+    await queryClient.cancelQueries({ queryKey: guildKeys.list() });
+    queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.map((other) => (other.id === saved.id ? saved : other)));
+  };
   // Saved at once. One change at a time, so that a late answer cannot undo a newer one.
   const update = useMutation({
     mutationFn: (change: UpdateGuild) => unwrap(updateGuild(guild.id, change)),
     onMutate: () => queryClient.cancelQueries({ queryKey: guildKeys.list() }),
-    onSuccess: async (saved) => {
-      // A refetch begun while saving could answer later, with the old settings.
-      await queryClient.cancelQueries({ queryKey: guildKeys.list() });
-      queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.map((other) => (other.id === saved.id ? saved : other)));
-    },
+    onSuccess: showSaved,
     // The Guild may be gone. Not awaited: the message must not wait for the list.
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
@@ -85,9 +98,17 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
       void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
     },
   });
-  // A save answers with the whole Guild: not while the silence is being ended.
-  const isSaving = update.isPending || silenceEnd.isPending;
-  const error = update.error ?? removal.error ?? silenceEnd.error;
+  const songReset = useMutation({
+    mutationFn: () => unwrap(resetNextSong(guild.id)),
+    onMutate: () => queryClient.cancelQueries({ queryKey: guildKeys.list() }),
+    onSuccess: showSaved,
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
+    },
+  });
+  // These answer with the whole Guild: one at a time, the silence's end included.
+  const isSaving = update.isPending || silenceEnd.isPending || songReset.isPending;
+  const error = update.error ?? removal.error ?? silenceEnd.error ?? songReset.error;
 
   return (
     <Card>
@@ -150,6 +171,20 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
                 />
               </div>
             ))}
+            {guild.songs_enabled && guild.next_song_at ? (
+              <div className='flex flex-wrap items-center justify-between gap-3'>
+                <p>{t('nextSong', { when: dateAndTime(guild.next_song_at, i18n.language) })}</p>
+                <Button
+                  variant='outline'
+                  disabled={isSaving}
+                  onClick={() => {
+                    songReset.mutate();
+                  }}
+                >
+                  {t('resetNextSong')}
+                </Button>
+              </div>
+            ) : null}
             <ChannelPicker
               guild={guild}
               disabled={isSaving}

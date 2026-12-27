@@ -32,6 +32,7 @@ function aGuild(id: string, name: string, left_at: string | null = null): Guild 
     post_channel_id: null,
     left_at,
     silenced_until: null,
+    next_song_at: null,
   };
 }
 

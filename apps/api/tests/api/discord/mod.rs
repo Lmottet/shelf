@@ -9,6 +9,7 @@ mod birthdays;
 mod command_replies;
 mod commands;
 mod random_replies;
+mod random_songs;
 mod reactions;
 mod silence;
 mod songs;
@@ -443,6 +444,7 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
             songs_enabled: false,
             post_channel_id: None,
             silenced_until: None,
+            next_song_at: None,
         })
     );
 

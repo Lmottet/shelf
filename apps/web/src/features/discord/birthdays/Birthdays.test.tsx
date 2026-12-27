@@ -30,6 +30,7 @@ const book: Guild = {
   post_channel_id: null,
   left_at: null,
   silenced_until: null,
+  next_song_at: null,
 };
 
 function aBirthday(overrides: Partial<Birthday> = {}): Birthday {

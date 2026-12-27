@@ -2625,6 +2625,81 @@ export const listGuildChannels = async (id: string, options?: Parameters<typeof 
 
 
 
+export type resetNextSongResponse200 = {
+  data: Guild
+  status: 200
+}
+
+export type resetNextSongResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type resetNextSongResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type resetNextSongResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type resetNextSongResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type resetNextSongResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type resetNextSongResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type resetNextSongResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type resetNextSongResponseSuccess = (resetNextSongResponse200) & {
+  headers: Headers;
+};
+export type resetNextSongResponseError = (resetNextSongResponse400 | resetNextSongResponse401 | resetNextSongResponse403 | resetNextSongResponse404 | resetNextSongResponse429 | resetNextSongResponse500 | resetNextSongResponse503) & {
+  headers: Headers;
+};
+
+export type resetNextSongResponse = (resetNextSongResponseSuccess | resetNextSongResponseError)
+
+export const getResetNextSongUrl = (id: string,) => {
+
+
+
+
+  return `/discord/guilds/${id}/next-song`
+}
+
+/**
+ * Admin only. 8 to 12 days from now, between 12:00 and 20:00 in Paris. A Guild
+ * with random Songs off is left without one.
+ * @summary Pick another time for a Guild's next random Song.
+ */
+export const resetNextSong = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<resetNextSongResponse> => {
+
+  return kyFetch<resetNextSongResponse>(getResetNextSongUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type endSilenceResponse204 = {
   data: void
   status: 204

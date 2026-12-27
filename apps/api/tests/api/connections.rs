@@ -235,6 +235,8 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     call("PUT", one.clone(), &u.admin, birthday, 200).await;
     call("DELETE", one, &u.admin, Value::Null, 204).await;
 
+    let next_song = format!("/discord/guilds/{guild}/next-song");
+    call("POST", next_song, &u.admin, Value::Null, 200).await;
     let silence = format!("/discord/guilds/{guild}/silence");
     call("DELETE", silence, &u.admin, Value::Null, 204).await;
 }

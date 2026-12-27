@@ -22,6 +22,12 @@ export interface Guild {
   left_at?: string | null;
   name: string;
   /**
+     * When the next random Song is due; null when they are off, and until a
+     * time is picked.
+     * @nullable
+     */
+  next_song_at?: string | null;
+  /**
      * Discord's id of the channel for timed posts, if one is chosen.
      * @nullable
      */

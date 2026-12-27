@@ -225,6 +225,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(discord::guilds::update, discord::guilds::delete))
         .routes(routes!(discord::channels::list))
         .routes(routes!(discord::silence::end))
+        .routes(routes!(discord::guilds::reset_next_song))
         .routes(routes!(
             discord::content::songs::list,
             discord::content::songs::create

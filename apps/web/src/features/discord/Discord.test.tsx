@@ -7,6 +7,7 @@ import {
   getEndSilenceUrl,
   getListGuildChannelsUrl,
   getListGuildsUrl,
+  getResetNextSongUrl,
   getUpdateGuildUrl,
   type Guild,
   type GuildChannel,
@@ -30,6 +31,7 @@ function aGuild(overrides: Partial<Guild> = {}): Guild {
     post_channel_id: null,
     left_at: null,
     silenced_until: null,
+    next_song_at: null,
     ...overrides,
   };
 }
@@ -270,6 +272,43 @@ describe('a silence on a Guild card', () => {
     const guild = await card('Book Club');
 
     expect(guild.queryByRole('button', { name: 'End the silence' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the next random song on a Guild card', () => {
+  // 14:30 on a Tuesday in Paris.
+  const singing = aGuild({ songs_enabled: true, next_song_at: '2027-01-05T13:30:00Z' });
+
+  it('shows when it is, and picks another time', async () => {
+    const reset = http.post(apiUrl(getResetNextSongUrl(singing.id)), () => HttpResponse.json({ ...singing, next_song_at: '2027-01-08T17:05:00Z' }));
+    server.use(admin(), guildsHandler([singing]), channelsHandler(singing), reset);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+    expect(guild.getByText('Next random song: Tuesday, January 5 at 2:30 PM')).toBeInTheDocument();
+
+    await user.click(guild.getByRole('button', { name: 'Pick another time' }));
+
+    expect(await guild.findByText('Next random song: Friday, January 8 at 6:05 PM')).toBeInTheDocument();
+  });
+
+  it('says in French when another time could not be picked, and keeps this one', async () => {
+    const refused = http.post(apiUrl(getResetNextSongUrl(singing.id)), () => problemResponse(aProblem(500, 'internal')));
+    server.use(admin('fr'), guildsHandler([singing]), channelsHandler(singing), refused);
+    const { user } = renderApp('/admin/discord');
+    const guild = await card('Book Club');
+
+    await user.click(guild.getByRole('button', { name: 'Choisir un autre moment' }));
+
+    expect(await guild.findByRole('alert')).toBeInTheDocument();
+    expect(guild.getByText(/Prochaine chanson au hasard.: mardi 5 janvier à 14:30/)).toBeInTheDocument();
+  });
+
+  it('is not mentioned on a Guild with random songs off', async () => {
+    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()));
+    renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+
+    expect(guild.queryByRole('button', { name: 'Pick another time' })).not.toBeInTheDocument();
   });
 });
 

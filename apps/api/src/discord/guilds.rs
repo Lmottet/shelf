@@ -8,7 +8,7 @@ use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{commands, content};
+use super::{commands, content, timed_posts};
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -50,7 +50,8 @@ macro_rules! guild_query {
             $head
                 + r#" id, discord_id AS "discord_id: DiscordId", name, commands_enabled,
                       reactions_enabled, birthdays_enabled, songs_enabled,
-                      post_channel_id::text AS post_channel_id, left_at, silenced_until "#
+                      post_channel_id::text AS post_channel_id, left_at, silenced_until,
+                      next_song_at "#
                 + $tail,
             $($arg),*
         )
@@ -82,12 +83,17 @@ pub(crate) struct Guild {
     /// Until when `/shh` silences the bot's Reactions; null when it does not.
     #[serde(with = "time::serde::rfc3339::option")]
     silenced_until: Option<OffsetDateTime>,
+    /// When the next random Song is due; null when they are off, and until a
+    /// time is picked.
+    #[serde(with = "time::serde::rfc3339::option")]
+    next_song_at: Option<OffsetDateTime>,
 }
 
 impl Guild {
     /// As it is at `now`: a silence that has ended is none.
     fn at(mut self, now: OffsetDateTime) -> Self {
         self.silenced_until = self.silenced_until.filter(|&until| now < until);
+        self.next_song_at = self.next_song_at.filter(|_| self.songs_enabled);
         self
     }
 }
@@ -196,6 +202,10 @@ pub(crate) async fn update(
                birthdays_enabled = COALESCE($4, birthdays_enabled),
                songs_enabled = COALESCE($5, songs_enabled),
                post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,
+               -- Turning Songs on picks a time, saying so again keeps it.
+               next_song_at = CASE WHEN $5 AND NOT songs_enabled THEN $9
+                                   WHEN NOT $5 THEN NULL
+                                   ELSE next_song_at END,
                updated_at = $8
            WHERE id = $1
            RETURNING"#,
@@ -208,6 +218,7 @@ pub(crate) async fn update(
         sets_channel,
         channel,
         state.clock.now(),
+        timed_posts::song_time(state.clock.now()),
     )
     .fetch_optional(&state.db)
     .await?
@@ -217,6 +228,44 @@ pub(crate) async fn update(
         .any(Option::is_some);
     let register = (switched && guild.left_at.is_none()).then_some(guild.discord_id);
     apply(&state, register).await;
+    Ok(Json(guild.at(state.clock.now())))
+}
+
+/// Pick another time for a Guild's next random Song.
+///
+/// Admin only. 8 to 12 days from now, between 12:00 and 20:00 in Paris. A Guild
+/// with random Songs off is left without one.
+#[utoipa::path(
+    post,
+    operation_id = "reset_next_song",
+    path = "/discord/guilds/{id}/next-song",
+    tag = "discord",
+    params(("id" = Uuid, Path, description = "Guild id")),
+    responses(
+        (status = 200, description = "The Guild with its new time", body = Guild),
+        (status = 404, description = "No Guild with this id", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn reset_next_song(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    Path(id): Path<GuildId>,
+) -> Result<Json<Guild>, ApiError> {
+    let now = state.clock.now();
+    let guild = guild_query!(
+        "UPDATE guilds
+         SET next_song_at = CASE WHEN songs_enabled THEN $2::timestamptz END, updated_at = $3
+         WHERE id = $1
+         RETURNING",
+        "",
+        id.get(),
+        timed_posts::song_time(now),
+        now,
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    apply(&state, None).await;
     Ok(Json(guild.at(state.clock.now())))
 }
 
