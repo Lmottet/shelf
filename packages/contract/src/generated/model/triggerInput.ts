@@ -13,7 +13,8 @@ export interface TriggerInput {
   /** At least one when `all_guilds` is false; ignored when it is true. */
   guild_ids: string[];
   /**
-     * 1 to 20 words or phrases of 2 to 100 characters each, on one line.
+     * 1 to 20 words or phrases of 2 to 100 characters each, on one line,
+     * without a link or a custom emoji, which no message is read for.
      * Trimmed; one given twice is kept once.
      */
   keywords: string[];

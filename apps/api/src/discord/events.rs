@@ -34,6 +34,8 @@ const WANTED: EventTypeFlags = EventTypeFlags::READY
 /// The wait before storing is first tried again; it doubles up to the longest.
 const FIRST_RETRY: Duration = Duration::from_millis(500);
 const LONGEST_RETRY: Duration = Duration::from_secs(30);
+/// How often a write may fail with the database there before it is given up.
+const MOST_FAILURES: u32 = 5;
 
 /// Why an event was not taken. Never carries the event: it holds names.
 #[derive(Debug, thiserror::Error)]
@@ -196,10 +198,14 @@ async fn store_in_order(state: AppState, mut queued: mpsc::UnboundedReceiver<Wri
     let mut registrations = JoinSet::new();
     while let Some(write) = queued.recv().await {
         let mut wait = FIRST_RETRY;
+        let mut failures = 0;
         while let Err(error) = write.store(&state).await {
-            if is_rejected(&error) {
+            // A database that is away is waited for; anything else holds the
+            // later writes back only so long.
+            failures += u32::from(!is_away(&error));
+            if is_rejected(&error) || failures >= MOST_FAILURES {
                 // The message names no value, so no name is logged.
-                tracing::error!(%error, "Discord event rejected, given up");
+                tracing::error!(%error, "Discord event not stored, given up");
                 break;
             }
             tracing::warn!(%error, ?wait, "Discord event not stored, trying again");
@@ -218,6 +224,27 @@ async fn store_in_order(state: AppState, mut queued: mpsc::UnboundedReceiver<Wri
         if error.is_panic() {
             panic::resume_unwind(error.into_panic());
         }
+    }
+}
+
+/// Whether the database could not be reached, or asks to be tried again: the
+/// connection, a restart, a lack of resources or a transaction to run again.
+fn is_away(error: &sqlx::Error) -> bool {
+    match error {
+        sqlx::Error::Io(_)
+        | sqlx::Error::Tls(_)
+        | sqlx::Error::Protocol(_)
+        | sqlx::Error::PoolTimedOut
+        | sqlx::Error::PoolClosed
+        | sqlx::Error::WorkerCrashed => true,
+        error => error
+            .as_database_error()
+            .and_then(sqlx::error::DatabaseError::code)
+            .is_some_and(|code| {
+                ["08", "40", "53", "57"]
+                    .iter()
+                    .any(|class| code.starts_with(class))
+            }),
     }
 }
 

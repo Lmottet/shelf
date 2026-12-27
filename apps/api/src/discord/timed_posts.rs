@@ -104,18 +104,27 @@ async fn post_birthday(
         return Err(posts::NotPosted::NoChannel);
     }
     // The database has the last word on what memory may hold too long.
-    let claimed = sqlx::query_scalar!(
-        "INSERT INTO timed_posts (guild_id, kind, date, birthday_id, claimed_at)
-         SELECT g.id, 'birthday', $3, l.birthday_id, $4
-         FROM birthday_guilds l JOIN guilds g ON g.id = l.guild_id
-         WHERE l.birthday_id = $1 AND g.discord_id = $2
-           AND g.birthdays_enabled AND g.left_at IS NULL
-         ON CONFLICT DO NOTHING
-         RETURNING guild_id",
+    // It gives the text as it is now; a Birthday moved meanwhile is not claimed.
+    let claimed = sqlx::query!(
+        r#"WITH claim AS (
+             INSERT INTO timed_posts (guild_id, kind, date, birthday_id, claimed_at)
+             SELECT g.id, 'birthday', $3, b.id, $4
+             FROM birthdays b
+             JOIN birthday_guilds l ON l.birthday_id = b.id
+             JOIN guilds g ON g.id = l.guild_id
+             WHERE b.id = $1 AND g.discord_id = $2 AND b.month = $5 AND b.day = $6
+               AND g.birthdays_enabled AND g.left_at IS NULL
+             ON CONFLICT DO NOTHING
+             RETURNING guild_id, birthday_id
+           )
+           SELECT c.guild_id AS "guild_id!", b.body
+           FROM claim c JOIN birthdays b ON b.id = c.birthday_id"#,
         birthday.id,
         guild.get().cast_signed(),
         date,
         state.clock.now(),
+        birthday.month,
+        birthday.day,
     )
     .fetch_optional(&state.db)
     .await?;
@@ -123,12 +132,12 @@ async fn post_birthday(
         return Ok(());
     };
     let nonce = posts::nonce(&[
-        claimed.as_bytes(),
+        claimed.guild_id.as_bytes(),
         b"birthday",
         &date.to_julian_day().to_be_bytes(),
         birthday.id.as_bytes(),
     ]);
-    posts::to_post_channel(state, guild, &birthday.body, nonce).await
+    posts::to_post_channel(state, guild, &claimed.body, nonce).await
 }
 
 /// When a random Song picked at `now` is due: 8 to 12 days later in Paris, at
