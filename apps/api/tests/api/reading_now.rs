@@ -201,3 +201,19 @@ async fn a_book_read_twice_at_once_is_listed_once_and_counts_both_readings(pool:
     assert_eq!(titles(&answer, 0), ["Twice"]);
     assert_eq!(answer[0]["books"][0]["progress"], Value::Null);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_ended_reading_of_a_book_being_read_again_does_not_count(pool: PgPool) {
+    let u = users(pool).await;
+    set_display_name(&u, &u.ann, "Ann").await;
+    set_display_name(&u, &u.bob, "Bob").await;
+    let (item, _) = start(&u, &u.ann, "Again", None, Some("2026-01-02")).await;
+    for outcome in ["finished", "abandoned"] {
+        let body =
+            json!({ "started_on": "2026-01-25", "finished_on": "2026-01-28", "outcome": outcome });
+        create_reading(&u, &u.ann, &item, body).await;
+    }
+    start(&u, &u.bob, "Since", None, Some("2026-01-10")).await;
+
+    assert_eq!(names(&reading_now(&u, &u.admin).await), ["Bob", "Ann"]);
+}
