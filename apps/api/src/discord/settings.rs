@@ -1,20 +1,20 @@
-//! The Guild settings the bot acts on, held in memory so that a message or a
-//! command does not cost a query. Read again after a change, before a Meeting post
-//! and once they are 5 minutes old; nothing reloads them while nothing asks.
+//! The Guild settings the bot acts on, held in memory (`reload`). Read again
+//! after a change, before a Meeting post and once they are old. After a change
+//! the old ones serve no more: a `/shh` or a switch turned off must hold.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
-use time::{Duration, OffsetDateTime};
-use tokio::sync::Mutex;
+use time::OffsetDateTime;
 use twilight_model::id::{
     Id,
     marker::{ChannelMarker, GuildMarker},
 };
 
-use super::guilds::DiscordId;
+use super::{guilds::DiscordId, reload::Reloading};
 use crate::state::AppState;
-
-const RELOAD_AFTER: Duration = Duration::minutes(5);
 
 /// What an Admin chose for one Guild.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,7 +50,6 @@ impl GuildSettings {
 
 #[derive(Debug)]
 struct Loaded {
-    at: OffsetDateTime,
     guilds: HashMap<u64, GuildSettings>,
     /// The Guilds the bot has left.
     left: HashSet<u64>,
@@ -67,15 +66,13 @@ impl Loaded {
     }
 }
 
-/// Locked while loading, so that a load started before a change cannot store
-/// what it read after the change was announced.
 #[derive(Debug, Default)]
-pub(super) struct Cache(Mutex<Option<Loaded>>);
+pub(super) struct Cache(Reloading<Loaded>);
 
 impl Cache {
     /// What is held no longer matches the database.
     pub(super) async fn changed(&self) {
-        *self.0.lock().await = None;
+        self.0.forget().await;
     }
 }
 
@@ -86,21 +83,15 @@ pub(crate) async fn reload_settings(state: &AppState) {
 }
 
 /// What is held, read again first when it is due.
-async fn read<T>(state: &AppState, from: impl FnOnce(&Loaded) -> T) -> Result<T, sqlx::Error> {
-    let mut cache = state.discord.settings.0.lock().await;
-    let now = state.clock.now();
-    let loaded = match &mut *cache {
-        Some(loaded) if now - loaded.at < RELOAD_AFTER => loaded,
-        slot => {
-            let fresh = load(state, now).await?;
-            // Another process, or a script, changed when a Song is due.
-            if (slot.as_ref()).is_some_and(|held| held.song_times() != fresh.song_times()) {
-                state.timer_wake.notify_one();
-            }
-            slot.insert(fresh)
+async fn read(state: &AppState) -> Result<Arc<Loaded>, sqlx::Error> {
+    let compare = |held: &Loaded, fresh: &Loaded| {
+        // Another process, or a script, changed when a Song is due.
+        if held.song_times() != fresh.song_times() {
+            state.timer_wake.notify_one();
         }
     };
-    Ok(from(loaded))
+    let cache = &state.discord.settings.0;
+    cache.get(&state.clock, || load(state), compare).await
 }
 
 /// Where timed posts go in a Guild; `None` when no channel is chosen or the bot
@@ -109,25 +100,22 @@ pub(super) async fn post_channel(
     state: &AppState,
     guild: Id<GuildMarker>,
 ) -> Result<Option<Id<ChannelMarker>>, sqlx::Error> {
-    read(state, |loaded| {
-        let settings = loaded.guilds.get(&guild.get())?;
+    let loaded = read(state).await?;
+    Ok(loaded.guilds.get(&guild.get()).and_then(|settings| {
         settings
             .post_channel_id
             .filter(|_| !loaded.left.contains(&guild.get()))
-    })
-    .await
+    }))
 }
 
 /// The Guilds the bot is in with random Songs on, and when each is due.
 pub(super) async fn song_times(
     state: &AppState,
 ) -> Result<Vec<(Id<GuildMarker>, Option<OffsetDateTime>)>, sqlx::Error> {
-    read(state, |loaded| {
-        (loaded.song_times().into_iter())
-            .filter_map(|(guild, at)| Some((Id::new_checked(guild)?, at)))
-            .collect()
-    })
-    .await
+    let loaded = read(state).await?;
+    Ok((loaded.song_times().into_iter())
+        .filter_map(|(guild, at)| Some((Id::new_checked(guild)?, at)))
+        .collect())
 }
 
 /// The settings of a Guild; `None` when the bot has never been in it.
@@ -135,10 +123,10 @@ pub async fn guild_settings(
     state: &AppState,
     guild: Id<GuildMarker>,
 ) -> Result<Option<GuildSettings>, sqlx::Error> {
-    read(state, |loaded| loaded.guilds.get(&guild.get()).cloned()).await
+    Ok(read(state).await?.guilds.get(&guild.get()).cloned())
 }
 
-async fn load(state: &AppState, now: OffsetDateTime) -> Result<Loaded, sqlx::Error> {
+async fn load(state: &AppState) -> Result<Loaded, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT discord_id AS "discord_id: DiscordId", commands_enabled, reactions_enabled,
                   birthdays_enabled, songs_enabled, book_club_enabled, silenced_until,
@@ -149,7 +137,6 @@ async fn load(state: &AppState, now: OffsetDateTime) -> Result<Loaded, sqlx::Err
     .fetch_all(&state.db)
     .await?;
     let mut loaded = Loaded {
-        at: now,
         guilds: HashMap::new(),
         left: HashSet::new(),
     };
