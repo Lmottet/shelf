@@ -3,7 +3,7 @@ import { useRef, type ReactNode } from 'react';
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useBlocker, useNavigate, type LinkProps } from '@tanstack/react-router';
 
-import type { FieldValues, UseFormReturn } from 'react-hook-form';
+import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { errorMessageKey } from '@shelf/shared';
@@ -32,8 +32,11 @@ interface EntryEditorProps<Values extends FieldValues, Entry extends { id: strin
   listKey: QueryKey;
   listTo: NonNullable<LinkProps['to']>;
   save: (values: Values) => Promise<Entry>;
-  /** Show on its field what is wrong there; false to say it by the button. */
-  refused?: (error: Error) => boolean;
+  /**
+   * The field a refusal of the API belongs under, with its message's key; `undefined` to say it by
+   * the button. Called while rendering: it only answers.
+   */
+  refused?: (error: Error) => { field: Path<Values>; message: string } | undefined;
   /** Absent while the entry does not exist yet. */
   removal?: {
     remove: () => Promise<unknown>;
@@ -82,7 +85,8 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
     mutationFn: save,
     onSuccess: (saved) => done((entries) => [...entries.filter((entry) => entry.id !== saved.id), saved]),
     onError: (error) => {
-      refused?.(error);
+      const refusal = refused?.(error);
+      if (refusal) form.setError(refusal.field, { message: refusal.message }, { shouldFocus: true });
     },
   });
   const deleting = useMutation({

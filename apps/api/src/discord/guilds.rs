@@ -259,8 +259,8 @@ pub(crate) async fn delete(
         });
     }
     // A Guild that comes back must not find the content it was listed in.
-    content::changed(&state).await;
-    apply(&state, None).await;
+    // Together, so that a request dropped during one does not skip the other.
+    tokio::join!(content::changed(&state), apply(&state, None));
     Ok(StatusCode::NO_CONTENT)
 }
 

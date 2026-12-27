@@ -4,13 +4,10 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
-import { errorMessageKey } from '@shelf/shared';
-
-import { ErrorAlert } from '@/components/ErrorAlert';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+import { LoadFailure } from './LoadFailure';
 import { hasText } from './match-text';
 
 interface ContentListProps<Entry> {
@@ -39,21 +36,13 @@ export function ContentList<Entry extends { id: string }>({
   filter,
   onFilter,
 }: Readonly<ContentListProps<Entry>>) {
-  const { t } = useTranslation(['discord', 'errors']);
+  const { t } = useTranslation('discord');
   const id = useId();
   const shown = query.data?.filter((entry) => hasText(filter, texts(entry))) ?? [];
 
   let body: ReactNode;
   if (query.isPending) body = <p className='text-muted-foreground'>{t('loading')}</p>;
-  else if (query.isLoadingError)
-    body = (
-      <>
-        <ErrorAlert>{t(errorMessageKey(query.error))}</ErrorAlert>
-        <Button variant='outline' className='self-start' onClick={() => void query.refetch()}>
-          {t('content.retry')}
-        </Button>
-      </>
-    );
+  else if (query.isLoadingError) body = <LoadFailure error={query.error} onRetry={() => void query.refetch()} />;
   else if (query.data.length === 0) body = <p className='text-muted-foreground'>{empty}</p>;
   else
     body = (

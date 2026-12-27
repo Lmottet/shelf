@@ -136,7 +136,16 @@ describe('the list of Songs', () => {
     expect(await screen.findByText('Nothing matches.')).toBeInTheDocument();
   });
 
-  it('starts filtered from the address, and says in French that there is nothing', async () => {
+  it('starts filtered from the address', async () => {
+    api([aSong(), pear]);
+    renderApp('/admin/discord/songs?q=ete', { languages: ['en'] });
+
+    expect(await screen.findByRole('link', { name: 'Pear polka' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Filter' })).toHaveValue('ete');
+    expect(screen.queryByRole('link', { name: 'Apple waltz' })).not.toBeInTheDocument();
+  });
+
+  it('says in French that there is nothing', async () => {
     api([], 'fr');
     renderApp('/admin/discord/songs');
 
@@ -206,6 +215,40 @@ describe('writing a Song', () => {
 
     expect(await screen.findByText('A song already has this name.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('Core');
+  });
+
+  it('drops the refusal of a name once it is changed', async () => {
+    const state = api([]);
+    const taken = aProblem(409, 'conflict');
+    const url = apiUrl(getCreateSongUrl());
+    server.use(http.post(url, () => problemResponse(taken), { once: true }));
+    const { router, user } = renderApp('/admin/discord/songs/new', { languages: ['en'] });
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Apple');
+    await user.type(screen.getByRole('textbox', { name: 'Text' }), 'Core');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('A song already has this name.')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), ' 2');
+    await user.type(screen.getByRole('textbox', { name: 'Text' }), '!');
+    expect(screen.queryByText('A song already has this name.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/admin/discord/songs');
+    });
+    expect(state.sent).toEqual([{ name: 'Apple 2', body: 'Core!', all_guilds: true, guild_ids: [] }]);
+  });
+
+  it('offers to try again when the Songs could not be read', async () => {
+    api([aSong()]);
+    const refusal = aProblem(403, 'forbidden');
+    const url = apiUrl(getListSongsUrl());
+    server.use(http.get(url, () => problemResponse(refusal), { once: true }));
+    const { user } = renderApp('/admin/discord/songs/song-apple', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Apple waltz');
   });
 
   it('asks before leaving with unsaved changes', async () => {

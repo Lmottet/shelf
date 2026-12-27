@@ -4,9 +4,8 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { createSong, deleteSong, replaceSong, type Song } from '@shelf/contract';
-import { ApiError, errorMessageKey, songList } from '@shelf/shared';
+import { ApiError, songList } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
 import { NotFound } from '@/components/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -14,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { unwrap } from '@/lib/api';
 
 import { EntryEditor } from '../content/EntryEditor';
+import { LoadFailure } from '../content/LoadFailure';
 import { sentScope, sortedIds, useGuilds, type Scope } from '../content/scope';
 import { ScopeField } from '../content/ScopeField';
 import { textRule } from '../content/text-rule';
@@ -37,11 +37,11 @@ const route = getRouteApi('/_authenticated/_frame/admin/discord/songs/$songId');
 
 /** The page of one Song, found in the list: the API has no single read. */
 export function EditSong() {
-  const { t } = useTranslation(['discord', 'errors']);
+  const { t } = useTranslation('discord');
   const { songId } = route.useParams();
   const songs = useSongs();
   if (songs.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (songs.isLoadingError) return <ErrorAlert>{t(errorMessageKey(songs.error))}</ErrorAlert>;
+  if (songs.isLoadingError) return <LoadFailure error={songs.error} onRetry={() => void songs.refetch()} />;
   const song = songs.data.find((other) => other.id === songId);
   return song ? <SongForm key={song.id} song={song} /> : <NotFound />;
 }
@@ -71,13 +71,7 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
         const input = { name, body, ...sentScope(scope, guilds.data) };
         return song ? unwrap(replaceSong(song.id, input)) : unwrap(createSong(input));
       }}
-      refused={(error) => {
-        if (!(error instanceof ApiError && error.code === 'conflict')) return false;
-        if (form.getFieldState('name').error?.message !== 'songs.nameTaken') {
-          form.setError('name', { message: 'songs.nameTaken' }, { shouldFocus: true });
-        }
-        return true;
-      }}
+      refused={(error) => (error instanceof ApiError && error.code === 'conflict' ? { field: 'name', message: 'songs.nameTaken' } : undefined)}
       {...(song ? { removal: { id: song.id, title: t('songs.deleteTitle', { name: song.name }), remove: () => unwrap(deleteSong(song.id)) } } : {})}
     >
       <FormField
