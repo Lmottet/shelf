@@ -38,6 +38,7 @@ Adding a book you found is done on its page.
 - **Nobody is reading:** reading now is not shown.
 - **No other member:** one line.
 - **Nothing found:** says so and offers to clear the search.
+- **More than 50 books found:** the first 50, and a line saying there are more.
 - **Search, reading now and the members** load and fail on their own.
 
 ## In the address
@@ -47,12 +48,11 @@ The search text.
 ## Endpoints
 
 - `GET /libraries`: the members and their names.
-- [Search the books of the group](https://github.com/Lmottet/shelf/issues/314) and
-  [what the group is reading now](https://github.com/Lmottet/shelf/issues/315), which do not exist
+- `GET /editions/owned?q=`: the search, at most 50 books, saying whether there are more.
+- [What the group is reading now](https://github.com/Lmottet/shelf/issues/315), which does not exist
   yet.
 
 ## API gaps
 
-Search and reading now have no endpoint. Both should be built before this page. Without them, the
-page is the members alone, with no search field: the browser does not imitate either by reading
-every Library.
+Reading now has no endpoint. It should be built before this page. Without it, the page is the
+search and the members: the browser does not imitate it by reading every Library.

@@ -67,6 +67,7 @@ import type {
   NewTag,
   OwnLibraryItem,
   OwnLoan,
+  OwnedEditions,
   Problem,
   ProgressEntry,
   PublicBlogPost,
@@ -81,6 +82,7 @@ import type {
   ReturnLoan,
   ReturnedLoan,
   SearchAuthorsParams,
+  SearchOwnedEditionsParams,
   SearchSeriesParams,
   Series,
   SeriesName,
@@ -4250,6 +4252,81 @@ export const confirmLookup = async (confirmRequest: ConfirmRequest, options?: Pa
   {
     ...options,
     ...jsonRequestOptions('POST', confirmRequest, options?.headers)
+  }
+);}
+
+
+
+export type searchOwnedEditionsResponse200 = {
+  data: OwnedEditions
+  status: 200
+}
+
+export type searchOwnedEditionsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type searchOwnedEditionsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type searchOwnedEditionsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type searchOwnedEditionsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type searchOwnedEditionsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchOwnedEditionsResponseSuccess = (searchOwnedEditionsResponse200) & {
+  headers: Headers;
+};
+export type searchOwnedEditionsResponseError = (searchOwnedEditionsResponse400 | searchOwnedEditionsResponse401 | searchOwnedEditionsResponse429 | searchOwnedEditionsResponse500 | searchOwnedEditionsResponse503) & {
+  headers: Headers;
+};
+
+export type searchOwnedEditionsResponse = (searchOwnedEditionsResponseSuccess | searchOwnedEditionsResponseError)
+
+export const getSearchOwnedEditionsUrl = (params: SearchOwnedEditionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/editions/owned?${stringifiedParams}` : `/editions/owned`
+}
+
+/**
+ * The Editions the text finds that at least one User owns, each with its
+ * owners, you included. An ISBN-10 or ISBN-13 finds that Edition; other text
+ * finds those whose title and Author names hold every word, ignoring case and
+ * accents. Borrowed items and Wishlists neither list an Edition nor appear among
+ * its owners. At most 50 Editions; blank text finds none.
+ * @summary Search the Editions someone owns.
+ */
+export const searchOwnedEditions = async (params: SearchOwnedEditionsParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchOwnedEditionsResponse> => {
+
+  return kyFetch<searchOwnedEditionsResponse>(getSearchOwnedEditionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

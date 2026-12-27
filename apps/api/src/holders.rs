@@ -1,15 +1,14 @@
-//! "Who owns this?": the caller's own Library Item for an Edition and the
-//! Users who own it.
+//! "Who owns this?": for one Edition, the caller's own Library Item and the
+//! Users who own it; for typed text, the owned Editions it finds.
 //!
-//! It only composes what other modules let the caller see: `editions` decides
-//! which Editions are theirs to ask about or be shown, `series` which are the
-//! same tome, `libraries` which Libraries are theirs to read, and `items` reads
-//! inside those. Nothing depends on this module.
+//! It only composes other modules' reads: `editions` finds and orders
+//! Editions, `series` says which are the same tome, and `items` who holds
+//! them. Nothing depends on this module.
 
 use std::collections::HashMap;
 
 use axum::extract::State;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -17,7 +16,7 @@ use crate::{
     auth::AuthUser,
     editions::{self, Edition},
     error::{ApiError, Problem},
-    extract::{Json, Path},
+    extract::{Json, Path, Query},
     ids::{EditionId, UserId},
     items::{self, Holding, Ownership},
     libraries,
@@ -34,7 +33,7 @@ pub(crate) struct HeldItem {
     lent: bool,
 }
 
-/// Another User who owns the Edition, in a Library you may see.
+/// A User who owns the Edition.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct EditionOwner {
     user: libraries::Owner,
@@ -64,6 +63,17 @@ pub(crate) struct EditionHolders {
     same_tome: Vec<SameTomeEdition>,
 }
 
+impl From<Holding> for EditionOwner {
+    fn from(held: Holding) -> Self {
+        Self {
+            user: held.owner,
+            library_id: held.library_id,
+            item_id: held.item_id,
+            lent: held.lent,
+        }
+    }
+}
+
 /// Split what is held of one Edition into the viewer's own item and the other
 /// owners, keeping their order.
 fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOwner>) {
@@ -77,12 +87,7 @@ fn split(held: Vec<Holding>, viewer: UserId) -> (Option<HeldItem>, Vec<EditionOw
                 lent: h.lent,
             });
         } else if h.ownership == Ownership::Owned {
-            owners.push(EditionOwner {
-                user: h.owner,
-                library_id: h.library_id,
-                item_id: h.item_id,
-                lent: h.lent,
-            });
+            owners.push(h.into());
         }
     }
     (mine, owners)
@@ -144,5 +149,78 @@ pub(crate) async fn get(
         mine,
         owners,
         same_tome,
+    }))
+}
+
+/// The most Editions a search answers with.
+const MOST_FOUND: usize = 50;
+
+#[derive(Deserialize)]
+pub(crate) struct Search {
+    q: String,
+}
+
+/// An Edition someone owns.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct OwnedEdition {
+    edition: Edition,
+    /// Everyone who owns it, you included. By display name, those without one
+    /// last.
+    owners: Vec<EditionOwner>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct OwnedEditions {
+    /// By title, ignoring case and accents.
+    editions: Vec<OwnedEdition>,
+    /// Whether more owned Editions match than are listed.
+    more: bool,
+}
+
+/// Search the Editions someone owns.
+///
+/// The Editions the text finds that at least one User owns, each with its
+/// owners, you included. An ISBN-10 or ISBN-13 finds that Edition; other text
+/// finds those whose title and Author names hold every word, ignoring case and
+/// accents. Borrowed items and Wishlists neither list an Edition nor appear among
+/// its owners. At most 50 Editions; blank text finds none.
+#[utoipa::path(
+    get,
+    operation_id = "search_owned_editions",
+    path = "/editions/owned",
+    tag = "editions",
+    params(("q" = String, Query, description = "Title, Author or ISBN")),
+    responses(
+        (status = 200, description = "The owned Editions found, and whether there are more", body = OwnedEditions),
+    )
+)]
+pub(crate) async fn search(
+    _user: AuthUser,
+    State(state): State<AppState>,
+    Query(Search { q }): Query<Search>,
+) -> Result<Json<OwnedEditions>, ApiError> {
+    let found = editions::search(&state.db, &q).await?;
+    let mut owned: HashMap<Uuid, Vec<EditionOwner>> = HashMap::new();
+    for h in items::holdings(&state.db, &found).await? {
+        if h.ownership == Ownership::Owned {
+            owned.entry(h.edition_id).or_default().push(h.into());
+        }
+    }
+    let more = owned.len() > MOST_FOUND;
+    let ids: Vec<Uuid> = owned.keys().copied().collect();
+    let ids = editions::by_title(&state.db, &ids, MOST_FOUND).await?;
+    let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
+    let listed = ids
+        .iter()
+        .filter_map(|id| {
+            Some(OwnedEdition {
+                edition: editions.remove(id)?,
+                owners: owned.remove(id)?,
+            })
+        })
+        .collect();
+    Ok(Json(OwnedEditions {
+        editions: listed,
+        more,
     }))
 }

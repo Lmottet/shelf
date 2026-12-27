@@ -6226,6 +6226,97 @@
         ]
       }
     },
+    "/editions/owned": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Search the Editions someone owns.",
+        "description": "The Editions the text finds that at least one User owns, each with its\nowners, you included. An ISBN-10 or ISBN-13 finds that Edition; other text\nfinds those whose title and Author names hold every word, ignoring case and\naccents. Borrowed items and Wishlists neither list an Edition nor appear among\nits owners. At most 50 Editions; blank text finds none.",
+        "operationId": "search_owned_editions",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Title, Author or ISBN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The owned Editions found, and whether there are more",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedEditions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/editions/{id}": {
       "get": {
         "tags": [
@@ -17569,7 +17660,7 @@
       },
       "EditionOwner": {
         "type": "object",
-        "description": "Another User who owns the Edition, in a Library you may see.",
+        "description": "A User who owns the Edition.",
         "required": [
           "user",
           "library_id",
@@ -19132,6 +19223,46 @@
             ],
             "format": "date",
             "description": "`YYYY-MM-DD`, or null when unknown."
+          }
+        }
+      },
+      "OwnedEdition": {
+        "type": "object",
+        "description": "An Edition someone owns.",
+        "required": [
+          "edition",
+          "owners"
+        ],
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditionOwner"
+            },
+            "description": "Everyone who owns it, you included. By display name, those without one\nlast."
+          }
+        }
+      },
+      "OwnedEditions": {
+        "type": "object",
+        "required": [
+          "editions",
+          "more"
+        ],
+        "properties": {
+          "editions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnedEdition"
+            },
+            "description": "By title, ignoring case and accents."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Whether more owned Editions match than are listed."
           }
         }
       },
