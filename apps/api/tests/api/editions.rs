@@ -572,6 +572,9 @@ async fn an_admin_correction_lists_at_most_50_authors(pool: PgPool) {
 
 // ---- Editing and deleting your manual Edition ----------------------------------
 
+/// Title, ISBN, the ISBN set aside, creator.
+type Migrated = (String, Option<String>, Option<String>, Option<uuid::Uuid>);
+
 /// Manual Editions written before they were like any other take their ISBN and
 /// lose their creator. Of two with one ISBN the older takes it, and none takes
 /// one a provider's Edition holds.
@@ -613,7 +616,7 @@ async fn the_migration_shares_manual_editions(pool: PgPool) {
 
     migrations::rest(&pool).await;
 
-    let rows: Vec<(String, Option<String>, Option<String>, Option<uuid::Uuid>)> = sqlx::query_as(
+    let rows: Vec<Migrated> = sqlx::query_as(
         "SELECT title, isbn13, manual_isbn13, created_by FROM editions ORDER BY title",
     )
     .fetch_all(&pool)
