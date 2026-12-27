@@ -45,6 +45,14 @@ pub(crate) struct PersonReading {
     books: Vec<BookBeingRead>,
 }
 
+/// A person while their books are gathered, each with the day it was last
+/// active.
+struct Gathered {
+    user: UserName,
+    library_id: Uuid,
+    books: Vec<(Option<Day>, BookBeingRead)>,
+}
+
 /// List what the others are reading now.
 ///
 /// Every other User with a display name who has a book whose Reading status is
@@ -75,7 +83,7 @@ pub(crate) async fn list(
     let editions = editions::by_ids(&mut db, &edition_ids).await?;
 
     // Each person with their books and the day of each, in the order ties keep.
-    let mut people: Vec<(UserName, Uuid, Vec<(Option<Day>, BookBeingRead)>)> = Vec::new();
+    let mut people: Vec<Gathered> = Vec::new();
     for read in being_read {
         // Cloned: two people may be reading one Edition.
         let edition = editions
@@ -91,22 +99,26 @@ pub(crate) async fn list(
             },
         );
         match people.last_mut() {
-            Some((person, _, books)) if person.id == read.owner.id => books.push(book),
-            _ => people.push((read.owner, read.library_id, vec![book])),
+            Some(person) if person.user.id == read.owner.id => person.books.push(book),
+            _ => people.push(Gathered {
+                user: read.owner,
+                library_id: read.library_id,
+                books: vec![book],
+            }),
         }
     }
     // Stable sorts: newest first, `None` last, ties as they were read.
-    for (_, _, books) in &mut people {
-        books.sort_by_key(|(day, _)| Reverse(*day));
+    for person in &mut people {
+        person.books.sort_by_key(|(day, _)| Reverse(*day));
     }
-    people.sort_by_key(|(_, _, books)| Reverse(books.first().and_then(|(day, _)| *day)));
+    people.sort_by_key(|person| Reverse(person.books.first().and_then(|(day, _)| *day)));
     Ok(Json(
         people
             .into_iter()
-            .map(|(user, library_id, books)| PersonReading {
-                user,
-                library_id,
-                books: books.into_iter().map(|(_, book)| book).collect(),
+            .map(|person| PersonReading {
+                user: person.user,
+                library_id: person.library_id,
+                books: person.books.into_iter().map(|(_, book)| book).collect(),
             })
             .collect(),
     ))
