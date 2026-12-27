@@ -18,6 +18,7 @@ mod library_commands;
 pub(crate) mod links;
 pub(crate) mod posts;
 mod reactions;
+mod reload;
 mod reply;
 mod settings;
 pub(crate) mod silence;
