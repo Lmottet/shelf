@@ -28,18 +28,10 @@ use crate::{
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
     ids::{EditionId, LibraryId, LibraryItemId, ReadingId},
-    items::{require_item_in, require_own_item},
+    items::{Outcome, require_item_in, require_own_item},
     progress::{self, Progress},
     state::AppState,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "lowercase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-pub(crate) enum Outcome {
-    Finished,
-    Abandoned,
-}
 
 /// One pass through a Library Item.
 #[derive(Serialize, ToSchema)]

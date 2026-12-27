@@ -25,7 +25,8 @@ use crate::{
     error::{ApiError, Problem},
     extract::{Json, Path},
     ids::{LibraryId, UserId},
-    readings::{Outcome, history},
+    items::Outcome,
+    readings::history,
     state::AppState,
 };
 

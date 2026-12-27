@@ -2,7 +2,8 @@
 //! the owner's rating and notes.
 //!
 //! Two shapes leave this module. [`LibraryItemView`] is an item of a viewed
-//! Library; [`OwnLibraryItem`] adds when it was added and is only built for the
+//! Library; [`OwnLibraryItem`] adds the current Reading and when the item was
+//! added, and is only built for the
 //! owner, whom every write names in its own WHERE clause. Every User may read
 //! every Library, notes included (ADR 0014).
 //!
@@ -20,6 +21,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
+    day::Day,
     editions::{self, Edition},
     error::{ApiError, Problem, on_constraint},
     extract::{Json, Patch, Path},
@@ -58,6 +60,14 @@ pub(crate) enum ReadingStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
+pub(crate) enum Outcome {
+    Finished,
+    Abandoned,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
 // The doc comment is the contract's description.
 /// Whether the Edition is owned, borrowed or on the Wishlist.
 pub(crate) enum Ownership {
@@ -88,6 +98,20 @@ pub(crate) struct LibraryItemView {
     progress: Option<Progress>,
 }
 
+/// The Reading that decides a Library Item's `reading_status`.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct CurrentReading {
+    id: Uuid,
+    /// `YYYY-MM-DD`, or null when unknown.
+    #[schema(value_type = Option<String>, format = Date)]
+    started_on: Option<Day>,
+    /// `YYYY-MM-DD`; null means the Reading is in progress.
+    #[schema(value_type = Option<String>, format = Date)]
+    finished_on: Option<Day>,
+    /// Set exactly when `finished_on` is.
+    outcome: Option<Outcome>,
+}
+
 /// One of your own Library Items, with your notes.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct OwnLibraryItem {
@@ -105,6 +129,8 @@ pub(crate) struct OwnLibraryItem {
     /// The latest Progress entry of the current Reading while `reading_status`
     /// is `reading`, or null.
     progress: Option<Progress>,
+    /// The Reading that decides `reading_status`, or null when there is none.
+    current_reading: Option<CurrentReading>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
 }
@@ -174,23 +200,26 @@ async fn assemble<R, T>(
 
 /// `query!(..)` for item rows: what every reader takes, then `$columns`, for the
 /// items `$filter` picks, oldest first unless `order_by` says otherwise.
-/// `open_reading` is the current Reading while it is in progress. The one place
-/// an item's `lent` is selected.
+/// `c` is the current Reading, all null without one, and `open_reading` its id
+/// while it is in progress. The one place an item's `lent` is selected.
 macro_rules! item_query {
     ($columns:tt, $filter:tt, order_by $order:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query!(
             r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
                       s.status AS "reading_status!: ReadingStatus",
-                      CASE WHEN s.status = 'reading' THEN
-                          (SELECT k.id FROM reading_rank k
-                           WHERE k.library_item_id = i.id AND k.rank = 1)
-                      END AS "open_reading?",
+                      CASE WHEN s.status = 'reading' THEN c.id END AS "open_reading?",
                       EXISTS (SELECT 1 FROM loans o
                               WHERE o.library_item_id = i.id AND o.returned_on IS NULL
                                 AND o.direction = 'lent') AS "lent!" "#
                 + $columns
                 + " FROM library_items i
                     JOIN library_item_reading_status s ON s.library_item_id = i.id
+                    LEFT JOIN LATERAL (
+                        SELECT x.id, x.started_on, x.finished_on, x.outcome
+                        FROM reading_rank k
+                        JOIN readings x ON x.id = k.id
+                        WHERE k.library_item_id = i.id AND k.rank = 1
+                    ) c ON true
                     WHERE "
                 + $filter
                 + " ORDER BY "
@@ -382,7 +411,9 @@ async fn own_items(
     item: Option<LibraryItemId>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
     let rows = item_query!(
-        ", i.notes, i.created_at",
+        r#", i.notes, i.created_at, c.id AS "current_id?",
+           c.started_on AS "started_on?: Day", c.finished_on AS "finished_on?: Day",
+           c.outcome AS "outcome?: Outcome" "#,
         "i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)",
         user.get(),
         item.map(LibraryItemId::get),
@@ -407,6 +438,12 @@ async fn own_items(
             lent: r.lent,
             tags,
             progress,
+            current_reading: r.current_id.map(|id| CurrentReading {
+                id,
+                started_on: r.started_on,
+                finished_on: r.finished_on,
+                outcome: r.outcome,
+            }),
             created_at: r.created_at,
         },
     )

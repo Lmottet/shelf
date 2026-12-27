@@ -33,8 +33,9 @@ Nothing flags missing data (principle 4).
 - **Search** matches title, Author and Series names, ignoring case and accents. It does not match
   notes or the ISBN.
 - **Sorts:** recently added (the default), title, Author (each Series in position order), your
-  rating. The API gives each Author one name, so the Author sort goes by the last word of the first
-  Author's name, which gets surnames of several words wrong.
+  rating, finish date (that of the current Reading, so a book being re-read has none). The API
+  gives each Author one name, so the Author sort goes by the last word of the first Author's name,
+  which gets surnames of several words wrong.
 - **Filters:**
   - Reading status: not started, reading, finished, stopped;
   - owned or borrowed;
@@ -73,12 +74,5 @@ The search text, the filters and the sort.
 
 - `GET /me/library/items`: everything shown. Search, sorts and filters run in the browser.
 - `POST /me/library/items/{id}/readings` to start, with today's date and the Length if given.
-- `GET /me/library/items/{id}/readings` to find the Reading to finish, then
-  `PATCH /me/library/items/{id}/readings/{reading_id}`.
+- `PATCH /me/library/items/{id}/readings/{reading_id}` to finish.
 - `PATCH /me/library/items/{id}` (rating).
-
-## API gaps
-
-Sorting by when you finished a book needs the Reading's dates, which the items don't carry
-([The current Reading on your own Library Items](https://github.com/Lmottet/shelf/issues/382)). The
-sort is left out until then.
