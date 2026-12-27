@@ -13,7 +13,7 @@ mod handle;
 pub(crate) mod health;
 mod settings;
 
-pub use commands::{Audience, Descriptions, Menu, Run, SlashCommand};
+pub use commands::{Audience, Complete, Descriptions, Invocation, Menu, Run, SlashCommand};
 pub use events::{EventError, Intake, handle_event};
 pub use gateway::{Bot, start};
 pub use handle::Discord;
