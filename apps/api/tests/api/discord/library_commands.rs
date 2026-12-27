@@ -86,7 +86,9 @@ async fn a_member_is_asked_about_by_suggestion_or_by_their_whole_name(pool: PgPo
         assert_eq!(reply, "Bob is reading:\nDune", "{member}");
         assert!(!private);
     }
-    for member in ["Bo", "01936f7e-0000-7000-8000-000000000999"] {
+    // The Admin has no display name: nothing to answer under.
+    let admin = user_id(&u, &u.admin).await;
+    for member in ["Bo", "01936f7e-0000-7000-8000-000000000999", &admin] {
         let (reply, _) = answer(&u, about("reading", member)).await;
         assert_eq!(reply, "I can’t find that member. Pick one from the list.");
     }

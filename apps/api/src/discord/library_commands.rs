@@ -184,7 +184,11 @@ async fn asked_for(
     let mut all = libraries::read(&state.db, viewer, Scope::Directory).await?;
     let found = all
         .iter()
-        .position(|l| l.owner_id().get().to_string() == member)
+        .position(|l| {
+            // Who has no name is never suggested, and has none to answer under.
+            (l.owner_id() == viewer || l.owner().display_name().is_some())
+                && l.owner_id().get().to_string() == member
+        })
         .or_else(|| {
             all.iter().position(|l| {
                 l.owner()
