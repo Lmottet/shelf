@@ -92,6 +92,15 @@ pub struct Edition {
 }
 
 impl Edition {
+    pub(crate) fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// In the order the book lists them.
+    pub(crate) fn author_names(&self) -> impl Iterator<Item = &str> {
+        self.authors.iter().map(AuthorRef::name)
+    }
+
     /// The Edition as a viewer of its owner's Library sees it: a manual
     /// Edition's ISBN is its creator's private data.
     pub(crate) fn for_viewer(mut self) -> Self {

@@ -118,6 +118,26 @@ pub(crate) struct LibraryView {
     items: Vec<crate::items::LibraryItemView>,
 }
 
+impl LibraryView {
+    pub(crate) fn items(&self) -> &[LibraryItemView] {
+        &self.items
+    }
+}
+
+impl LibraryItemView {
+    pub(crate) fn edition(&self) -> &Edition {
+        &self.edition
+    }
+
+    pub(crate) fn ownership(&self) -> Ownership {
+        self.ownership
+    }
+
+    pub(crate) fn reading_status(&self) -> ReadingStatus {
+        self.reading_status
+    }
+}
+
 /// What `assemble` fetches for one item row.
 struct ItemIds {
     item: Uuid,
@@ -640,9 +660,18 @@ pub(crate) async fn view(
     State(state): State<AppState>,
     Path(id): Path<LibraryId>,
 ) -> Result<Json<LibraryView>, ApiError> {
-    let (library, readable) = libraries::read_one(&state.db, user.id, id).await?;
-    let items = view_items(&state.db, readable).await?;
-    Ok(Json(LibraryView { library, items }))
+    Ok(Json(viewed(&state.db, user.id, id).await?))
+}
+
+/// A Library as `viewer` reads it, for the API and the bot alike.
+pub(crate) async fn viewed(
+    db: &sqlx::PgPool,
+    viewer: UserId,
+    id: LibraryId,
+) -> Result<LibraryView, ApiError> {
+    let (library, readable) = libraries::read_one(db, viewer, id).await?;
+    let items = view_items(db, readable).await?;
+    Ok(LibraryView { library, items })
 }
 
 /// Apply a Tag to one of your Library Items.

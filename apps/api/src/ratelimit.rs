@@ -56,6 +56,12 @@ impl RateLimiter {
         Self::new(30, Duration::from_secs(2))
     }
 
+    /// 10 Library commands of burst, then one every 6 s (10 per minute) per
+    /// User.
+    pub fn library_commands_default() -> Self {
+        Self::new(10, Duration::from_secs(6))
+    }
+
     /// Spend a token, or refuse and say when to retry.
     pub fn check(&self, key: &str) -> Result<(), ApiError> {
         let now = Instant::now();
@@ -140,6 +146,7 @@ mod tests {
             (RateLimiter::auth_default(), 10.0, 1.0 / 6.0),
             (RateLimiter::ip_default(), 50.0, 10.0),
             (RateLimiter::lookup_default(), 30.0, 0.5),
+            (RateLimiter::library_commands_default(), 10.0, 1.0 / 6.0),
         ] {
             assert_eq!(limiter.burst, burst);
             assert!((limiter.refill_per_sec - per_sec).abs() < 1e-9);

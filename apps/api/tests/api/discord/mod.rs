@@ -6,6 +6,7 @@
 //! what cannot be made to happen, an outage, is written by hand.
 
 mod commands;
+mod library_commands;
 mod links;
 
 use time::Duration;

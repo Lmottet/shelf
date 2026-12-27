@@ -17,18 +17,18 @@ use super::{
 use crate::support::{Users, api, users_with_env};
 
 /// The Discord identity in the captured interaction.
-const SOMEONE: &str = "200000000000000002";
-const ANOTHER: &str = "200000000000000009";
+pub(super) const SOMEONE: &str = "200000000000000002";
+pub(super) const ANOTHER: &str = "200000000000000009";
 
 /// `event`, from another Discord identity.
-fn from(identity: &str, event: &str) -> String {
+pub(super) fn from(identity: &str, event: &str) -> String {
     let mut event: Value = serde_json::from_str(event).unwrap();
     event["d"]["member"]["user"]["id"] = identity.into();
     event.to_string()
 }
 
 /// What the bot answered `event` with, and whether the answer was private.
-async fn answer(u: &Users, event: String) -> (String, bool) {
+pub(super) async fn answer(u: &Users, event: String) -> (String, bool) {
     u.app.mock.reset().await;
     discord_hears_back(u, accepted()).await;
     hear(u, event).await;
@@ -64,7 +64,7 @@ async fn preview(u: &Users, token: &str, bearer: &str) -> Value {
 }
 
 /// Link `identity` to the User signed in with `bearer`.
-async fn link(u: &Users, identity: &str, bearer: &str) {
+pub(super) async fn link(u: &Users, identity: &str, bearer: &str) {
     let token = asks_to_link(u, identity).await;
     let (status, body) = request(u, "confirm", &token, Some(bearer)).await;
     assert_eq!(status, 204, "{body}");

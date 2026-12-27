@@ -28,7 +28,7 @@ use twilight_model::{
     },
 };
 
-use super::{guild_settings, links};
+use super::{guild_settings, library_commands, links, reply};
 use crate::{auth::Role, ids::UserId, state::AppState};
 
 /// Discord's refusal of a second acknowledgement.
@@ -112,6 +112,8 @@ pub struct SlashCommand {
     complete: Option<Complete>,
     /// Whether its reply is shown to its caller alone.
     private: bool,
+    /// Whether it counts against its caller's Library command limit.
+    limited: bool,
 }
 
 impl SlashCommand {
@@ -134,6 +136,7 @@ impl SlashCommand {
             run,
             complete: None,
             private: false,
+            limited: false,
         }
     }
 
@@ -141,6 +144,14 @@ impl SlashCommand {
     #[must_use]
     pub fn autocomplete(mut self, complete: Complete) -> Self {
         self.complete = Some(complete);
+        self
+    }
+
+    /// Count each run, not the suggestions, against the caller's limit on
+    /// Library commands. For a command for a linked User.
+    #[must_use]
+    pub(super) fn limited(mut self) -> Self {
+        self.limited = true;
         self
     }
 
@@ -154,7 +165,12 @@ impl SlashCommand {
 
 /// Every slash command of the bot.
 pub(crate) fn all() -> Vec<SlashCommand> {
-    vec![links::command(), links::unlink_command()]
+    vec![
+        links::command(),
+        links::unlink_command(),
+        library_commands::reading_command(),
+        library_commands::wishlist_command(),
+    ]
 }
 
 fn definitions(state: &AppState, menu: Menu) -> Vec<Command> {
@@ -338,6 +354,15 @@ pub(super) async fn dispatch(state: AppState, interaction: Interaction) {
     let deadline = Instant::now() + ANSWER_WITHIN;
     // Read before the acknowledgement, which fixes who sees the reply.
     let admitted = admit(&state, command, interaction.guild_id, caller, deadline).await;
+    // Decided before the acknowledgement too: it is told privately.
+    let admitted = admitted.and_then(|user| {
+        match user.filter(|_| command.limited && !completing) {
+            Some(user) if state.discord.library_limiter.check(&user.get().to_string()).is_err() => {
+                Err(Refusal::SlowDown)
+            }
+            _ => Ok(user),
+        }
+    });
     let (user, refused) = match admitted {
         Ok(user) => (user, None),
         Err(refusal) => (None, Some(refusal)),
@@ -477,13 +502,15 @@ enum Refusal {
     SwitchedOff,
     /// Whether it is switched off cannot be told.
     Unreadable,
+    /// Over the limit on Library commands.
+    SlowDown,
     Failed,
 }
 
 impl Refusal {
     /// In the apps' voice (`PRODUCT.md`, "UX Principles").
     fn text(self, locale: Option<&str>) -> &'static str {
-        let french = locale == Some("fr");
+        let french = reply::french(locale);
         match self {
             Self::NoAccess if french => "Tu n’as pas accès à cette commande.",
             Self::NoAccess => "You don’t have access to this command.",
@@ -497,6 +524,8 @@ impl Refusal {
                 "On n’arrive pas à lire les réglages pour le moment. Réessaie."
             }
             Self::Unreadable => "The settings can’t be read right now. Try again.",
+            Self::SlowDown if french => "Doucement, réessaie dans une minute.",
+            Self::SlowDown => "Slow down. Try again in a minute.",
             Self::Failed if french => "La commande n’a pas marché. Réessaie.",
             Self::Failed => "The command failed. Try again.",
         }

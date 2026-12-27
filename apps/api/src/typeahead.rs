@@ -25,6 +25,19 @@ pub(crate) async fn key(db: &PgPool, typed: &Typed) -> Result<String, ApiError> 
     Ok(key)
 }
 
+/// The match keys of names already at hand, in their order, for suggesting
+/// among them.
+pub(crate) async fn keys(db: &PgPool, names: &[String]) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT match_key(n.name) AS "key!"
+           FROM unnest($1::text[]) WITH ORDINALITY AS n(name, position)
+           ORDER BY n.position"#,
+        names,
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// `query_as!($out, ..)` of the `id` and `name` that `$key` suggests from
 /// `$table`, which has a `match_key` column. `strpos`, so `%` and `_` are only
 /// themselves.
