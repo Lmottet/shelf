@@ -1,15 +1,17 @@
 //! "Who owns this?": for one Edition, the caller's own Library Item, the Users
 //! who own it and those who have it as borrowed or on their Wishlist; for typed
-//! text, the owned Editions it finds.
+//! text, the owned Editions it finds ([`owned`], which the web and the bot's
+//! `/owns` share).
 //!
 //! It only composes other modules' reads: `editions` finds and orders
 //! Editions, `series` says which are the same tome, and `items` who holds
-//! them. Nothing depends on this module.
+//! them. Only `discord` depends on this module.
 
 use std::collections::HashMap;
 
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -220,6 +222,36 @@ pub(crate) struct OwnedEditions {
     more: bool,
 }
 
+/// An Edition someone owns, and the items that make it so.
+pub(crate) struct Owned {
+    pub(crate) edition_id: Uuid,
+    /// Never empty. By display name, those without one last.
+    pub(crate) holdings: Vec<Holding>,
+}
+
+/// Every Edition `typed` finds that someone owns, by title. Which are shown, and
+/// how many, is the caller's to choose, and only those need to be built.
+pub(crate) async fn owned(db: &PgPool, typed: &str) -> Result<Vec<Owned>, ApiError> {
+    let found = editions::search(db, typed).await?;
+    let mut held: HashMap<Uuid, Vec<Holding>> = HashMap::new();
+    for h in items::holdings(db, &found).await? {
+        if h.ownership == Ownership::Owned {
+            held.entry(h.edition_id).or_default().push(h);
+        }
+    }
+    let ids: Vec<Uuid> = held.keys().copied().collect();
+    let ids = editions::by_title(db, &ids, ids.len()).await?;
+    Ok((ids.into_iter())
+        .filter_map(|edition_id| {
+            let holdings = held.remove(&edition_id)?;
+            Some(Owned {
+                edition_id,
+                holdings,
+            })
+        })
+        .collect())
+}
+
 /// Search the Editions someone owns.
 ///
 /// The Editions the text finds that at least one User owns, each with its
@@ -242,23 +274,17 @@ pub(crate) async fn search(
     State(state): State<AppState>,
     Query(Search { q }): Query<Search>,
 ) -> Result<Json<OwnedEditions>, ApiError> {
-    let found = editions::search(&state.db, &q).await?;
-    let mut owned: HashMap<Uuid, Vec<EditionOwner>> = HashMap::new();
-    for h in items::holdings(&state.db, &found).await? {
-        if h.ownership == Ownership::Owned {
-            owned.entry(h.edition_id).or_default().push(h.into());
-        }
-    }
-    let more = owned.len() > MOST_FOUND;
-    let ids: Vec<Uuid> = owned.keys().copied().collect();
-    let ids = editions::by_title(&state.db, &ids, MOST_FOUND).await?;
+    let mut found = owned(&state.db, &q).await?;
+    let more = found.len() > MOST_FOUND;
+    found.truncate(MOST_FOUND);
+    let ids: Vec<Uuid> = found.iter().map(|owned| owned.edition_id).collect();
     let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
-    let listed = ids
-        .iter()
-        .filter_map(|id| {
+    let listed = found
+        .into_iter()
+        .filter_map(|owned| {
             Some(OwnedEdition {
-                edition: editions.remove(id)?,
-                owners: owned.remove(id)?,
+                edition: editions.remove(&owned.edition_id)?,
+                owners: owned.holdings.into_iter().map(EditionOwner::from).collect(),
             })
         })
         .collect();
