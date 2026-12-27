@@ -1,6 +1,6 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { CommandReply, CommandReplyList, Guild, GuildChannel, Me, Song } from '@shelf/contract/model';
+import type { CommandReplyList, Guild, GuildChannel, Me, Song } from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -65,11 +65,10 @@ export const discordContentKeys = {
 };
 
 /**
- * The list of one kind of content: its key and its query options. `fetchList` is the app's
- * configured call, as for {@link meQueryOptions}. `List` is what the API answers, when it is more
- * than the entries.
+ * What the API answers for one kind of content: its key and its query options. `fetchList` is the app's
+ * configured call, as for {@link meQueryOptions}.
  */
-function contentList<Entry, List = Entry[]>(kind: string) {
+function contentAnswer<List>(kind: string) {
   type Key = DataTag<readonly ['discord-content', string], List, ApiError>;
   const key = () => [...discordContentKeys.all, kind] as const as Key;
   return {
@@ -83,8 +82,13 @@ function contentList<Entry, List = Entry[]>(kind: string) {
   };
 }
 
+/** A kind whose answer is its entries. */
+function contentList<Entry>(kind: string) {
+  return contentAnswer<Entry[]>(kind);
+}
+
 /** Every Song (`GET /discord/songs`). */
 export const songList = contentList<Song>('songs');
 
 /** Every Command reply and the commands that can have them (`GET /discord/command-replies`). */
-export const commandReplyList = contentList<CommandReply, CommandReplyList>('command-replies');
+export const commandReplyList = contentAnswer<CommandReplyList>('command-replies');
