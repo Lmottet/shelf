@@ -39,6 +39,7 @@ extend-glob = [
     # The Discord Library commands and their tests.
     "library_commands.rs",
     "reply.rs",
+    "commands.rs",
 ]
 
 [type.french.extend-words]
@@ -55,6 +56,7 @@ futur = "futur"
 groupe = "groupe"
 pris = "pris"
 reste = "reste"
+seconde = "seconde"
 sur = "sur"
 toi = "toi"
 valide = "valide"
