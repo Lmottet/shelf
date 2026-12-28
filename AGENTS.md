@@ -53,7 +53,7 @@ Every transaction locks in this order. A step may be skipped, never taken after 
 3. Posts, then their Reference rows.
 4. Meetings, then their Reference and Answer rows (and the User a new Answer names).
 
-Loans and Discord content have their own orders: `docs/agents/api-modules.md`, "Lock order". Read it before writing a transaction that locks rows.
+Loans and Discord content have their own orders: `docs/agents/api-modules.md`, "Lock order". Read it before writing a transaction that touches Loans, an item's ownership or Discord content, or that locks rows.
 
 ## Rules
 

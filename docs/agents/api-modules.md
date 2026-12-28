@@ -37,7 +37,7 @@ Each only composes other modules' reads.
 `loans` owns the `loans` table and every Loan handler. It uses `items` (`Ownership`, the owner's item check and row lock, the item-in-Library check, `borrow` for "add as borrowed", the owner's item shape), `editions` and `users` (`UserName`). No module but `items` uses it, and only `loans::open`.
 
 - One Library Item is in one open Loan at most, its own or one linked to it: `loans::open` is the one place that asks, for `items` (which refuses an ownership change meanwhile) and for every Loan write, with the item locked. It never calls `items`.
-- `items` reads the `loans` table itself only for `lent`, and `readings` only for your own items' `current_reading`.
+- `items` reads the `loans` table itself only for `lent`.
 - The one read that answers with Loans and names neither side is a viewed item's (`list_library_item_loans`): the item's own Loans and another User's linked to it.
 
 ## Lock order
@@ -76,4 +76,7 @@ The Author and Series merges call `blog::references::repoint` in their transacti
 - `discord::links` owns the `discord_links` and `discord_link_requests` tables: `/link`, the endpoints that preview, confirm and cancel a Link request (its token only in the body), and whose User a Discord identity is, which dispatch reads before acknowledging a command for a linked User or an Admin, under the one deadline shared by everything read before answering. The web page keeps the token from the address's fragment in the tab, out of every URL.
 - `discord::library_commands` answers `/owns`, `/reading` and `/wishlist`. `/owns` reads `holders::owned` (ISBN, or every word in title or Authors, matched by `typeahead::keys`), lists them with `editions::listed` and only shapes the answer. The other two read one member's Library through `libraries::of_owner`, with the caller's User as viewer, and the Editions they list through `items::editions_on`, and write no SQL of their own against them. Who can be named, and whom a typed name means, are `users::names` and `users::named`.
 - `discord::reply` is the language and the 10-line, 2,000-character shape such an answer has; `ForLinked::limited` puts a command under the per-User limit, decided before it is acknowledged. A command is declared with `SlashCommand::anyone`, `linked` or `admin`; the handlers of the last two receive the `UserId` they were admitted as, so no handler looks one up or finds it missing.
+
+## Lookup
+
 - `lookup/` is one deep module: `IsbnLookup` owns the source order, limits, deadline, provider clients and what is held in memory, and its handlers only translate.

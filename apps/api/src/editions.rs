@@ -1,8 +1,8 @@
 //! Editions: a specific published version of a book.
 //!
 //! Every User sees every Edition (ADR 0014). Most come from a provider; a
-//! manual one is typed in by a User, for a book no provider knows, and differs
-//! only in that: an Admin corrects it, and may set its ISBN.
+//! manual one is typed in by a User, for a book no provider knows. It behaves
+//! like any other, except that its ISBN is optional and an Admin may change it.
 
 pub(crate) mod manual;
 
