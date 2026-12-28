@@ -1,7 +1,8 @@
 # Behaviour shared by every page
 
 Page files in this folder rely on these rules and don't restate them. A page file says only where
-it needs something else. They describe behaviour, not layout or styling. Principle numbers are the
+it needs something else. They describe behaviour, not layout or styling. A page file states intended behaviour; its `Web:` issue
+says whether it is built. Once built, code and tests win on detail. Principle numbers are the
 "UX Principles" in [`PRODUCT.md`](../../PRODUCT.md).
 
 ## Page, dialog, or in place

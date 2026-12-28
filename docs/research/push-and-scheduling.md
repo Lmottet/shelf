@@ -1,5 +1,7 @@
 # Push notifications & scheduled jobs on a $0 stack
 
+Outcome: a dated record. Reminders are sent by the API, not scheduled on the phone as recommended below, and Hexbound now has a domain.
+
 Research for #76 (map #69), feeding the grilling ticket #77 "Notifications & reminders".
 Sources were read on 2026-12-21. Free tiers change, so re-check the linked pages before building.
 

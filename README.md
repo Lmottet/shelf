@@ -47,7 +47,7 @@ Claude Code runs `scripts/dev-db.mjs` when a session starts, so the dev database
 
 ## Checks
 
-Rust builds and tests need the migrated database above.
+These are for a person checking the whole repo; agents follow `AGENTS.md`, "Local checks and CI". Rust tests need the Postgres server above.
 
 ```sh
 pnpm check                        # formatting, then lint, type-check and tests in every TS package
@@ -60,4 +60,4 @@ After changing an API handler or type, regenerate the contract and commit `opena
 cargo xtask contract
 ```
 
-CI runs the same, plus the generated-files checks and a lint of the workflows, behind one required `ci-ok` job. On a pull request it skips the areas the change does not touch.
+CI (`.github/workflows/ci.yml`) is the full list of checks, behind one required `ci-ok` job. On a pull request it skips the areas the change does not touch.

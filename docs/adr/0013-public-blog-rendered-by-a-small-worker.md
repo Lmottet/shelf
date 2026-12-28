@@ -9,6 +9,9 @@ need full HTML. The rest of the web app is a signed-in single-page app served as
 server code (ADR 0009). Issues #1 and #31 assumed TanStack Start would render the blog. Workers Free
 allows 10 ms of CPU per request.
 
+**Not built yet** (#427): the web app is still static assets deployed with Wrangler, as ADR 0009 and
+`infra/SETUP.md`, "Web app", describe.
+
 **Decision**:
 
 - **One Worker in `apps/web`, same deploy.** It answers `/`, `/blog`, `/blog/{slug}`,

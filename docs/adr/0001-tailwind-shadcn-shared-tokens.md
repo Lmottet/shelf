@@ -24,6 +24,11 @@ and shadcn's token names are also used by react-native-reusables, its React Nati
 file of variables is the smallest thing both build tools can read as is. Owning the shadcn components
 means a design pass changes tokens, then components where needed, with no library upgrade in the way.
 
+**Amendment**: the variables are written as `@layer theme { :root { … } :root:where(.dark) { … } }`,
+not as bare `:root` and `.dark` rules. Uniwind only reads a theme written that way, and takes a bare
+`.dark` for a utility class, leaving the phone light. See the comment in
+`packages/shared/src/tokens.css`.
+
 ## Considered Options
 
 - **Keep Mantine on the web, tokens duplicated for mobile.** Rejected: two token sources drift, and

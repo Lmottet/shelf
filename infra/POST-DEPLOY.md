@@ -18,7 +18,7 @@ Below, `API` is `https://api.<your-domain>` and `APP` is `https://<your-domain>`
 ## In a browser already signed in to Google
 
 1. Sign in on `$APP` with an Admin's account: "Web sign-in end to end" in [`SETUP.md`](SETUP.md).
-2. In the browser's console on `$APP`, look up one real ISBN. The web app has no lookup screen yet, so call the API:
+2. In the browser's console on `$APP`, look up one real ISBN that is in no Library yet (a known one is answered from the database without calling any provider). The web app has no lookup screen yet, so call the API:
 
    ```js
    await (
@@ -34,7 +34,7 @@ Below, `API` is `https://api.<your-domain>` and `APP` is `https://<your-domain>`
    Expected: `found` or `candidate`. `unavailable` means a provider did not answer: check `GOOGLE_BOOKS_API_KEY` and `OPEN_LIBRARY_CONTACT_EMAIL`.
 
 3. `GET /users` the same way (`fetch(url, { credentials: 'include' })`): your role is `admin`.
-4. Removal, with a throwaway account that is **not** an Admin: invite it, sign in with it once, then as an Admin `DELETE /users/{id}` (`method: 'DELETE'`). Expected `204`, the User gone from `GET /users`, and their next sign-in refused. It cannot be undone.
+4. Removal, with a throwaway account that is **not** an Admin: invite it, sign in with it once, then as an Admin, once a person has confirmed the id belongs to the throwaway account, `DELETE /users/{id}` (`method: 'DELETE'`). Expected `204`, the User gone from `GET /users`, and their next sign-in refused. It cannot be undone.
 
 ## Backups
 
@@ -44,5 +44,5 @@ Restore the latest backup into a local Postgres: [`BACKUPS.md`](BACKUPS.md), "Re
 
 | Date       | Commit  | Result                                                                                                                                                                                                   |
 | ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-23 | ff11d34 | Command-line rows 1 to 6 passed. Web sign-in passed. ISBN lookup, user list and restore rehearsal not run. Removal skipped: covered by the API tests only.                                               |
+| 2026-12-23 | ff11d34 | Command-line rows 1 to 6 passed. Web sign-in step 1 passed (2 to 5 not run). ISBN lookup, user list and restore rehearsal not run. Removal skipped: covered by the API tests only.                       |
 | 2026-12-23 | 49a5234 | From the signed-in browser: ISBN lookup found (Open Library); user list answered 200 with the role admin. Backup decryption and restore: success, confirmed by the maintainer (rehearsal in BACKUPS.md). |
