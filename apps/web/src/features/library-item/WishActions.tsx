@@ -7,17 +7,8 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { findLosses, useGotIt, useRemoveItem } from '@/domain/library-item/queries';
 import { shownLanguage } from '@/libs/i18n';
@@ -85,33 +76,22 @@ export function WishActions({ item, onGot, onRemoved }: Readonly<{ item: OwnLibr
         </Button>
       </div>
       {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent
-          onCloseAutoFocus={(event) => {
-            // No trigger opens this one: back to Remove, if it is still there.
-            event.preventDefault();
-            buttonRef.current?.focus();
-          }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('removal.title', { title })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('removal.description', { losses: new Intl.ListFormat(shownLanguage(i18n)).format(losses) })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('removal.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              onClick={() => {
-                remove.mutate();
-              }}
-            >
-              {t('removal.confirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        isOpen={asking}
+        onOpenChange={setAsking}
+        title={t('removal.title', { title })}
+        description={t('removal.description', { losses: new Intl.ListFormat(shownLanguage(i18n)).format(losses) })}
+        cancel={t('removal.cancel')}
+        confirm={t('removal.confirm')}
+        onConfirm={() => {
+          remove.mutate();
+        }}
+        onCloseAutoFocus={(event) => {
+          // No trigger opens this one: back to Remove, if it is still there.
+          event.preventDefault();
+          buttonRef.current?.focus();
+        }}
+      />
     </div>
   );
 }

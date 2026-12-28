@@ -5,24 +5,14 @@ import { useTranslation } from 'react-i18next';
 import type { Guild } from '@shelf/contract/model';
 import { CLUB_TIME_ZONE, errorMessageKey } from '@shelf/shared';
 
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { useEndSilence, useRemoveGuild, useResetNextSong, useUpdateGuild } from '@/domain/guild/queries';
+import { useChosenGuild, useEndSilence, useRemoveGuild, useResetNextSong, useUpdateGuild } from '@/domain/guild/queries';
 
 import { ChannelPicker } from './ChannelPicker';
 
@@ -55,13 +45,12 @@ function dateAndTime(at: string, language: string) {
 export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
   const { t, i18n } = useTranslation(['discord', 'errors']);
   const id = useId();
-  // Saved at once.
+  // Switches and the channel save at once, and stay usable meanwhile.
+  const chosen = useChosenGuild(guild);
   const update = useUpdateGuild(guild.id);
   const removal = useRemoveGuild(guild.id);
   const silenceEnd = useEndSilence(guild.id);
   const songReset = useResetNextSong(guild.id);
-  // These answer with the whole Guild: one at a time, the silence's end included.
-  const isSaving = update.isPending || silenceEnd.isPending || songReset.isPending;
   // Only the last action tried has something to say: an older refusal is past.
   const { error } = [removal, silenceEnd, songReset].reduce<{ submittedAt: number; error: Error | null }>(
     (last, next) => (next.submittedAt > last.submittedAt ? next : last),
@@ -76,30 +65,20 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
       </CardHeader>
       <CardContent className='flex flex-col gap-3'>
         {guild.left_at ? (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
+          <ConfirmDialog
+            trigger={
               <Button variant='outline' className='self-start' disabled={removal.isPending}>
                 {t('delete')}
               </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t('deleteTitle', { name: guild.name })}</AlertDialogTitle>
-                <AlertDialogDescription>{t('deleteWarning')}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
-                <AlertDialogAction
-                  variant='destructive'
-                  onClick={() => {
-                    removal.mutate();
-                  }}
-                >
-                  {t('deleteConfirm')}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+            }
+            title={t('deleteTitle', { name: guild.name })}
+            description={t('deleteWarning')}
+            cancel={t('cancel')}
+            confirm={t('deleteConfirm')}
+            onConfirm={() => {
+              removal.mutate();
+            }}
+          />
         ) : (
           <>
             {guild.silenced_until ? (
@@ -107,7 +86,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
                 <p>{t('silentUntil', { when: dayAndTime(guild.silenced_until, i18n.language) })}</p>
                 <Button
                   variant='outline'
-                  disabled={isSaving}
+                  disabled={silenceEnd.isPending}
                   onClick={() => {
                     silenceEnd.mutate();
                   }}
@@ -121,8 +100,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
                 <Label htmlFor={`${id}-${field}`}>{t(label)}</Label>
                 <Switch
                   id={`${id}-${field}`}
-                  checked={guild[field]}
-                  disabled={isSaving}
+                  checked={chosen[field]}
                   onCheckedChange={(checked) => {
                     update.mutate({ [field]: checked });
                   }}
@@ -134,7 +112,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
                 <p>{t('nextSong', { when: dateAndTime(guild.next_song_at, i18n.language) })}</p>
                 <Button
                   variant='outline'
-                  disabled={isSaving}
+                  disabled={songReset.isPending}
                   onClick={() => {
                     songReset.mutate();
                   }}
@@ -144,8 +122,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
               </div>
             ) : null}
             <ChannelPicker
-              guild={guild}
-              disabled={isSaving}
+              guild={chosen}
               onPick={(channel) => {
                 update.mutate({ post_channel_id: channel });
               }}

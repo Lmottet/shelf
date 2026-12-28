@@ -1,25 +1,16 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useBlocker, useNavigate, type LinkProps } from '@tanstack/react-router';
+import { useNavigate, type LinkProps } from '@tanstack/react-router';
 
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { errorMessageKey } from '@shelf/shared';
 
+import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 
@@ -75,11 +66,6 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
     };
   }, []);
   const { isDirty } = form.formState;
-  const blocker = useBlocker({
-    shouldBlockFn: () => isDirty && !leavingRef.current,
-    enableBeforeUnload: () => isDirty && !leavingRef.current,
-    withResolver: true,
-  });
 
   // To the list first: this page would not find a deleted entry in a list already without it.
   const done = async (change: (entries: Entry[]) => Entry[]) => {
@@ -126,49 +112,26 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
               {t('content.save')}
             </Button>
             {removal ? (
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
+              <ConfirmDialog
+                trigger={
                   <Button type='button' variant='outline' disabled={isBusy}>
                     {t('delete')}
                   </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle className='wrap-break-word'>{removal.title}</AlertDialogTitle>
-                    <AlertDialogDescription>{t('content.deleteWarning')}</AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
-                    <AlertDialogAction
-                      variant='destructive'
-                      onClick={() => {
-                        saving.reset();
-                        deleting.mutate();
-                      }}
-                    >
-                      {t('deleteConfirm')}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                }
+                title={removal.title}
+                description={t('content.deleteWarning')}
+                cancel={t('cancel')}
+                confirm={t('deleteConfirm')}
+                onConfirm={() => {
+                  saving.reset();
+                  deleting.mutate();
+                }}
+              />
             ) : null}
           </div>
         </form>
       </Form>
-      <AlertDialog open={blocker.status === 'blocked'}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('content.leaveTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('content.leaveWarning')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.reset?.()}>{t('content.stay')}</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={() => blocker.proceed?.()}>
-              {t('content.leave')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <UnsavedChangesGuard unsaved={() => isDirty && !leavingRef.current} />
     </section>
   );
 }

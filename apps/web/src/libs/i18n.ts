@@ -4,6 +4,7 @@ import { initReactI18next } from 'react-i18next';
 
 import { isLanguage, languages, resources as sharedResources, type Language } from '@shelf/shared';
 
+import * as unsavedChanges from '@/capabilities/unsaved-changes/strings';
 import * as app from '@/components/strings';
 import * as admin from '@/features/admin/strings';
 import * as login from '@/features/auth/strings';
@@ -62,6 +63,7 @@ export const resources = {
     discordLink: discordLink.fr,
     profile: profile.fr,
     library: library.fr,
+    unsavedChanges: unsavedChanges.fr,
     libraryItem: libraryItem.fr,
     book: book.fr,
     author: author.fr,
@@ -83,6 +85,7 @@ export const resources = {
     discordLink: discordLink.en,
     profile: profile.en,
     library: library.en,
+    unsavedChanges: unsavedChanges.en,
     libraryItem: libraryItem.en,
     book: book.en,
     author: author.en,

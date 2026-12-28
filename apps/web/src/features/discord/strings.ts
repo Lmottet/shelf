@@ -41,10 +41,6 @@ export const fr = {
     guildsError: 'On n’arrive pas à lire les $t(domain:guild, lowercase)s.',
     save: 'Enregistrer',
     deleteWarning: 'C’est définitif.',
-    leaveTitle: `Quitter sans enregistrer${NNBSP}?`,
-    leaveWarning: 'Tes changements seront perdus.',
-    stay: 'Rester',
-    leave: 'Quitter',
   },
   songs: {
     title: 'Chansons',
@@ -158,10 +154,6 @@ export const en = {
     guildsError: 'The $t(domain:guild, lowercase)s could not be read.',
     save: 'Save',
     deleteWarning: 'This is for good.',
-    leaveTitle: 'Leave without saving?',
-    leaveWarning: 'Your changes will be lost.',
-    stay: 'Stay',
-    leave: 'Leave',
   },
   songs: {
     title: 'Songs',
