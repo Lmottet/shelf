@@ -45,7 +45,7 @@ function LengthForm({ format, error, isBusy, onStart }: Readonly<Omit<LengthDial
     <FormField
       control={form.control}
       name={name}
-      rules={{ validate: (typed) => (Number(typed) >= 0 && Number(typed) <= max) || t('length.range', { max }) }}
+      rules={{ validate: (typed) => (Number.isInteger(Number(typed)) && Number(typed) >= 0 && Number(typed) <= max) || t('length.range', { max }) }}
       render={({ field: input }) => (
         <FormItem className='flex-1 content-start'>
           <FormLabel>{label}</FormLabel>
@@ -73,7 +73,7 @@ function LengthForm({ format, error, isBusy, onStart }: Readonly<Omit<LengthDial
         {error ? <ErrorAlert>{error}</ErrorAlert> : null}
         <DialogFooter>
           <DialogClose asChild>
-            <Button type='button' variant='outline'>
+            <Button type='button' variant='outline' disabled={isBusy}>
               {t('length.cancel')}
             </Button>
           </DialogClose>

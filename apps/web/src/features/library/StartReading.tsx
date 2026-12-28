@@ -54,6 +54,8 @@ export function StartReading({ item, onAct }: Readonly<{ item: OwnLibraryItem; o
     <Dialog
       open={asking}
       onOpenChange={(open) => {
+        // Kept open while saving: closing would free Start for a second press.
+        if (!open && start.isPending) return;
         if (!open) start.reset();
         setAsking(open);
       }}

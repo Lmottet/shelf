@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -293,7 +293,41 @@ describe('My library', () => {
     await user.type(await screen.findByLabelText('Page count'), '100001');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
 
-    expect(await screen.findByText('From 0 to 100000.')).toBeVisible();
+    expect(await screen.findByText('A whole number from 0 to 100000.')).toBeVisible();
+  });
+
+  it('stays open while a start is being saved, so that it cannot be started twice', async () => {
+    const book = anItem('Kindred', { pages: null });
+    library(book);
+    let posts = 0;
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
+    server.use(
+      http.post(startUrl, async () => {
+        posts += 1;
+        await delay('infinite');
+        return HttpResponse.json(aReading(book), { status: 201 });
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }));
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(posts).toBe(1);
+  });
+
+  it('refuses a Length that is not a whole number', async () => {
+    library(anItem('Kindred', { pages: null }));
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.type(await screen.findByLabelText('Page count'), '12.5');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+
+    expect(await screen.findByText('A whole number from 0 to 100000.')).toBeVisible();
   });
 
   it('gives focus back to Start when the Length is not given after all', async () => {

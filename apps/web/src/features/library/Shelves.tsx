@@ -82,7 +82,9 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
             to='/library/add'
             ref={(link) => {
               // The last book was just removed: focus would be lost.
-              if (emptiedRef.current) link?.focus();
+              if (!link || !emptiedRef.current) return;
+              emptiedRef.current = false;
+              link.focus();
             }}
           >
             <Plus aria-hidden />
