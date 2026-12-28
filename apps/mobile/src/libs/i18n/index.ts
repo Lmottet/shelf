@@ -6,7 +6,7 @@ import { initReactI18next } from 'react-i18next';
 
 import { sharedNamespaces, resources as sharedResources } from '@shelf/shared';
 
-import { useSession } from '@/session';
+import { useSession } from '@/libs/session';
 
 import { deviceLanguage, languageToShow } from './language';
 import { appNamespaces, appStrings } from './strings';

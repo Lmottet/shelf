@@ -6,7 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Pressable } from 'react-native';
 
 import { TextClassContext } from '@/components/ui/text';
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 const buttonVariants = cva('shrink-0 flex-row items-center justify-center gap-2 rounded-lg', {
   variants: {

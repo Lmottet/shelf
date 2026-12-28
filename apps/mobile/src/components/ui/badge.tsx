@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { View } from 'react-native';
 
 import { TextClassContext } from '@/components/ui/text';
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 /**
  * The pill for Tags, Formats and Reading status, the web app's `Badge` for the phone. `neutral`

@@ -17,7 +17,7 @@ import {
   type Language,
 } from '@shelf/shared';
 
-import type { Reporting } from '@/report/report';
+import type { Reporting } from '@/libs/report/report';
 
 import type { GoogleSignInPort, SecureStore } from './types';
 

@@ -14,7 +14,7 @@ import {
 } from '@sentry/react-native';
 import Constants from 'expo-constants';
 
-import { env } from '@/config';
+import { env } from '@/libs/config';
 
 import { createReporting } from './report';
 

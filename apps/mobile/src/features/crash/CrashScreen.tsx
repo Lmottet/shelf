@@ -3,11 +3,11 @@ import { useEffect } from 'react';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
-import { Screen } from '@/components/Screen';
+import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { queryClient } from '@/lib/query-client';
-import { reporting } from '@/report';
+import { queryClient } from '@/libs/query-client';
+import { reporting } from '@/libs/report';
 
 /**
  * A screen that crashed while drawing: it says so, offers to try again, and reports it. React Native

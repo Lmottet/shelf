@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { healthz, type Me } from '@shelf/contract';
 import { ApiError } from '@shelf/shared';
 
-import { connectApi, connection, unwrap } from '@/api';
+import { connectApi, connection, unwrap } from '@/libs/api';
 import { deferred, fakeGoogle, memoryStore } from '@/test/fakes';
 
 import { createSession } from './session';

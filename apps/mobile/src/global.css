@@ -49,7 +49,7 @@
 }
 
 /* React Native picks a font file by family name, never by weight: each weight is its own family,
-   loaded in app/_layout.tsx. Use these classes, not `font-medium` / `font-semibold`, which would
+   loaded in src/app/_layout.tsx. Use these classes, not `font-medium` / `font-semibold`, which would
    set fontWeight on a custom face and make Android fall back to a synthetic bold. */
 @theme {
   --font-sans: 'Inter_400Regular';

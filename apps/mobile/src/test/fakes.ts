@@ -1,4 +1,4 @@
-import type { GoogleSignInPort, GoogleSignInResult, SecureStore } from '@/session/types';
+import type { GoogleSignInPort, GoogleSignInResult, SecureStore } from '@/libs/session/types';
 
 /** In-memory stand-in for the platform secure store; `data` shows what is stored. */
 export function memoryStore(initial: Record<string, string> = {}): SecureStore & { data: Map<string, string> } {
