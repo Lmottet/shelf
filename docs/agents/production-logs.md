@@ -4,7 +4,7 @@ Start from the Sentry issue when there is one, then read the log lines around it
 
 ## Sentry issues
 
-Sentry holds the errors and panics of the production API (ADR 0015): org `lmottet` (EU), project `shelf-api`, 30 days. The `sentry` CLI is signed in on the maintainer's machine (`~/.local/bin/sentry.exe`; on another one, `sentry auth login --read-only`).
+Sentry holds what production reports (ADR 0015): org `lmottet` (EU), projects `shelf-api`, `shelf-web` and `shelf-mobile`, 30 days. The commands below name `shelf-api`; for the apps, name their project. The `sentry` CLI is signed in on the maintainer's machine (`~/.local/bin/sentry.exe`; on another one, `sentry auth login --read-only`).
 
 ```bash
 sentry issue list lmottet/shelf-api                  # unresolved issues
@@ -32,6 +32,13 @@ Project `shelf-web` holds what the web app reports from production: crashes, and
 
 - An API answer is grouped by operation, status and code (its title is only `<status> <code>`). Its tag **`request_id`** is the API's: search Render for it.
 - tag **`route`**: the router's route id, never the address. **release**: the deployed commit. **user**: the User's UUID, when signed in.
+
+### The mobile app
+
+Project `shelf-mobile` holds what the Android production build reports: crashes, and API answers that are not part of normal use.
+
+- A JavaScript event reads as the web's: the same grouping and **`request_id`**. tag **`route`**: the screen's file path (`/(app)/editions/[id]`). tag **`expo.updates.update_id`**: the update that ran, since an update keeps the APK's **release**.
+- A native (Java) crash does not pass the app's allow-list: expect the native SDK's own fields, and no `request_id`.
 
 ## Render logs
 

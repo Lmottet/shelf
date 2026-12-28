@@ -10,13 +10,31 @@ const unwrap = createUnwrap({ onUnauthorized: () => undefined });
 /** The error `unwrap` throws for this answer of the API. */
 async function errorOf(status: number, code: string | undefined, method = 'GET', path = '/editions'): Promise<ApiError> {
   const data = code === undefined ? '<html>' : { code, status, title: code, detail: 'the note “Ursule” is refused', request_id: 'req-1' };
-  const failed: unknown = await unwrap(Promise.resolve({ status, data, request: { method, path } })).catch((error: unknown) => error);
+  const failed = await thrownBy(Promise.resolve({ status, data, request: { method, path } }));
   if (!(failed instanceof ApiError)) throw new Error('unwrap did not throw an ApiError');
   return failed;
 }
 
+/** What `unwrap` throws for this call. */
+async function thrownBy(call: Parameters<typeof unwrap>[0]): Promise<unknown> {
+  try {
+    return await unwrap(call);
+  } catch (error) {
+    return error;
+  }
+}
+
 async function networkError(cause: unknown): Promise<unknown> {
-  return unwrap(Promise.reject(cause as Error)).catch((error: unknown) => error);
+  return thrownBy(Promise.reject(cause as Error));
+}
+
+function errorNamed(name: string, message: string): Error {
+  const error = new Error(message);
+  return Object.defineProperty(error, 'name', { value: name });
+}
+
+async function expectExpected(error: Promise<unknown>) {
+  expect(isExpected(await error)).toBe(true);
 }
 
 describe('which failures are expected, and so never reported', () => {
@@ -55,12 +73,15 @@ describe('which failures are expected, and so never reported', () => {
   });
 
   it('expects no answer at all: offline, or a timeout while the API wakes', async () => {
-    expect(isExpected(await networkError(new TypeError('Failed to fetch')))).toBe(true);
-    expect(isExpected(await networkError(Object.assign(new Error('Request timed out'), { name: 'TimeoutError' })))).toBe(true);
+    const timedOut = errorNamed('TimeoutError', 'Request timed out');
+    await expectExpected(networkError(new TypeError('Failed to fetch')));
+    await expectExpected(networkError(timedOut));
   });
 
   it('reports an answer that could not be read', async () => {
-    expect(isExpected(await networkError(new SyntaxError('Unexpected token')))).toBe(false);
+    const unreadable = new SyntaxError('Unexpected token');
+    const thrown = await networkError(unreadable);
+    expect(isExpected(thrown)).toBe(false);
   });
 
   it.each([
@@ -75,7 +96,8 @@ describe('which failures are expected, and so never reported', () => {
   });
 
   it('expects a cancelled request, and reports a crash', () => {
-    expect(isExpected(Object.assign(new Error('cancelled'), { name: 'AbortError' }))).toBe(true);
+    const cancelled = errorNamed('AbortError', 'cancelled');
+    expect(isExpected(cancelled)).toBe(true);
     expect(isExpected(new TypeError('x.map is not a function'))).toBe(false);
     expect(isExpected('thrown text')).toBe(false);
   });
@@ -104,10 +126,9 @@ describe('how API errors are grouped', () => {
     const samples: Record<string, string> = { slug: 'ursule-s-shelf', year: '2026' };
     for (const template of Object.keys(openapi.paths)) {
       const path = template.replaceAll(/\{(\w+)\}/g, (_, name: string) => samples[name] ?? '01936f7e-0000-7000-8000-000000000001');
-      const operation = (await errorOf(500, 'internal', 'GET', path)).operation;
-      expect(operation).toBe(
-        `GET ${template.replaceAll(/\{(\w+)\}/g, (_, name: string) => (name === 'slug' || name === 'year' ? `{${name}}` : '{id}'))}`,
-      );
+      const { operation } = await errorOf(500, 'internal', 'GET', path);
+      const expected = template.replaceAll(/\{(\w+)\}/g, (whole, name: string) => (name === 'slug' || name === 'year' ? whole : '{id}'));
+      expect(operation).toBe(`GET ${expected}`);
     }
   });
 });

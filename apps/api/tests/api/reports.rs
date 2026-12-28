@@ -316,6 +316,16 @@ fn a_panic_is_reported_once_whichever_thread_logs_it() {
 }
 
 #[tokio::test]
+async fn an_error_outside_a_request_names_the_user_it_says() {
+    let (_reporter, sent) = reporting();
+    tracing::error!(target: "server", user_id = %"0190-bo", "a push was refused");
+
+    let events = sent.events();
+    let user = events[0].user.as_ref().expect("a User");
+    assert_eq!(user.id.as_deref(), Some("0190-bo"));
+}
+
+#[tokio::test]
 async fn only_our_errors_are_reported() {
     let (_reporter, sent) = reporting();
     tracing::warn!(target: "shelf_api::here", "expected now and then");

@@ -96,10 +96,14 @@ impl TransportFactory for Https {
     fn create_transport_with_options(&self, options: TransportOptions) -> Arc<dyn Transport> {
         let builder = reqwest::Client::builder().timeout(SEND_TIMEOUT);
         let options = ReqwestHttpTransportOptions::from(options);
-        // Failing to build leaves the SDK's own client, which has no timeout.
         let options = match builder.build() {
             Ok(client) => options.with_client(client),
-            Err(_) => options,
+            // Leaves the SDK's own client, which has no timeout. Printed, since
+            // this runs before `tracing` is set up.
+            Err(error) => {
+                eprintln!("error reports are sent with no timeout: {error}");
+                options
+            }
         };
         Arc::new(options.build())
     }
@@ -189,7 +193,11 @@ fn scrub(text: &str) -> String {
             Cow::Owned(format!("{}?{after}", &text[..first]))
         }
     };
-    let words = unquoted.split(' ').map(|word| {
+    // The apps split on `\s` and U+0085, which is this set.
+    let is_space = |c: char| c.is_whitespace() || c == '\u{feff}';
+    let mut scrubbed = String::with_capacity(unquoted.len());
+    for piece in unquoted.split_inclusive(is_space) {
+        let word = piece.trim_end_matches(is_space);
         // Not the leading colons of `::1`.
         let bare = word
             .trim_start_matches(['(', '<'])
@@ -198,9 +206,10 @@ fn scrub(text: &str) -> String {
             || bare.contains("://")
             || bare.parse::<IpAddr>().is_ok()
             || bare.parse::<SocketAddr>().is_ok();
-        if address { "?" } else { word }
-    });
-    words.collect::<Vec<_>>().join(" ")
+        scrubbed.push_str(if address { "?" } else { word });
+        scrubbed.push_str(&piece[word.len()..]);
+    }
+    scrubbed
 }
 
 /// Where a panic was, kept until it is logged.
@@ -285,6 +294,20 @@ fn before_the_panic(mut stacktrace: Stacktrace) -> Stacktrace {
         frames.pop();
     }
     stacktrace
+}
+
+/// The innermost function of ours on a panic's stack, which tells apart two
+/// panics of one file without the line.
+fn our_function(stacktrace: &Stacktrace) -> Option<String> {
+    let is_ours = |name: &&str| {
+        let name = name.trim_start_matches('<');
+        OUR_CRATES.iter().any(|ours| {
+            name.strip_prefix(ours)
+                .is_some_and(|rest| rest.starts_with("::"))
+        })
+    };
+    let mut names = stacktrace.frames.iter().rev().map(function);
+    names.find(is_ours).map(str::to_owned)
 }
 
 /// Drop the frames of `tracing` and of this module.
@@ -432,6 +455,10 @@ fn report_of(said: Fields, request: Fields, panicked: Option<Panicked>) -> Event
     let message = said.message.unwrap_or_default();
     let kind = said.error_kind.map(|kind| scrub(&kind));
     let file = panicked.as_ref().and_then(|panicked| panicked.file.clone());
+    let thrown_in = panicked
+        .as_ref()
+        .and_then(|panicked| panicked.stacktrace.as_ref())
+        .and_then(our_function);
     // The same template answers several methods, each its own handler.
     let route = request
         .method
@@ -443,6 +470,7 @@ fn report_of(said: Fields, request: Fields, panicked: Option<Panicked>) -> Event
         Some(route.clone().unwrap_or_default()),
         Some(kind.clone().unwrap_or_default()),
         file,
+        thrown_in,
     ]
     .into_iter()
     .flatten()
@@ -476,7 +504,8 @@ fn report_of(said: Fields, request: Fields, panicked: Option<Panicked>) -> Event
             .into_iter()
             .filter_map(|(name, value)| Some((name.to_owned(), value?)))
             .collect(),
-        user: request.user_id.map(|id| User {
+        // A push names whose it was, outside any request.
+        user: request.user_id.or(said.user_id).map(|id| User {
             id: Some(id),
             ..User::default()
         }),
@@ -486,7 +515,9 @@ fn report_of(said: Fields, request: Fields, panicked: Option<Panicked>) -> Event
 
 #[cfg(test)]
 mod tests {
-    use super::{Frame, Stacktrace, before_the_panic, function, scrub};
+    use super::{
+        Fields, Frame, Panicked, Stacktrace, before_the_panic, function, report_of, scrub,
+    };
 
     /// As Linux names them, outermost first. Tests elsewhere see only the
     /// names of the platform they run on.
@@ -519,6 +550,41 @@ mod tests {
         });
         let left: Vec<&str> = trimmed.frames.iter().map(function).collect();
         assert_eq!(left, names[..3]);
+    }
+
+    #[test]
+    fn two_panics_of_one_file_are_two_issues() {
+        let panicked_in = |name: &str| {
+            let frame = |name: &str| Frame {
+                function: Some(name.to_owned()),
+                ..Frame::default()
+            };
+            let said = Fields {
+                message: Some("a task panicked".to_owned()),
+                ..Fields::default()
+            };
+            let panicked = Panicked {
+                said: "kaboom".to_owned(),
+                stacktrace: Some(Stacktrace {
+                    frames: vec![
+                        frame("shelf_api::timer::supervise::{{closure}}"),
+                        frame(name),
+                        frame("serde_json::from_str"),
+                    ],
+                    ..Stacktrace::default()
+                }),
+                file: Some("src/stats.rs".to_owned()),
+            };
+            report_of(said, Fields::default(), Some(panicked)).fingerprint
+        };
+        assert_eq!(
+            panicked_in("shelf_api::stats::sum"),
+            panicked_in("shelf_api::stats::sum")
+        );
+        assert_ne!(
+            panicked_in("shelf_api::stats::sum"),
+            panicked_in("<shelf_api::stats::Goal>::left")
+        );
     }
 
     /// The apps scrub by the same rule: the examples are shared with them.

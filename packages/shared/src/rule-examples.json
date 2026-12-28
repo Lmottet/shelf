@@ -28,12 +28,12 @@
         "value": "📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚"
       },
       {
-        "input": "Ada",
+        "input": "Ada\u0085",
         "value": "Ada"
       },
       {
-        "input": "﻿Ada",
-        "value": "﻿Ada"
+        "input": "\ufeffAda",
+        "value": "\ufeffAda"
       }
     ],
     "refused": [
@@ -66,11 +66,11 @@
         "reason": "control_characters"
       },
       {
-        "input": "Ada",
+        "input": "Ada\u007f",
         "reason": "control_characters"
       },
       {
-        "input": "Ada",
+        "input": "A\u0085da",
         "reason": "control_characters"
       }
     ]
@@ -118,7 +118,7 @@
       "97801403287",
       "978014032872X",
       "abcdefghij",
-      "01403287２6",
+      "01403287\uff126",
       "978020000000X",
       "000000000;"
     ]
@@ -159,6 +159,14 @@
     {
       "input": "peer ::1 closed",
       "value": "peer ? closed"
+    },
+    {
+      "input": "first\nbo@example.com\tlast",
+      "value": "first\n?\tlast"
+    },
+    {
+      "input": "from\u00a0203.0.113.7\r\n::1\u0085bo@example.com\ufeffend",
+      "value": "from\u00a0?\r\n?\u0085?\ufeffend"
     }
   ]
 }

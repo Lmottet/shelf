@@ -128,6 +128,12 @@ describe('what leaves', () => {
     });
   });
 
+  it('keeps a message-only event’s message, scrubbed', async () => {
+    const { send } = started();
+
+    expect(await send({ message: 'no such user bo@example.com' }, undefined)).toMatchObject({ message: 'no such user ?' });
+  });
+
   it('drops expected failures: a refusal, something not found, no network', async () => {
     const { send } = started();
     const notFound = new ApiError({ kind: 'problem', status: 404, code: 'not_found', title: 't', detail: 'd', requestId: 'r' });

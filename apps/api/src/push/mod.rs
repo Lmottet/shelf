@@ -10,7 +10,7 @@ mod receipts;
 pub(crate) use expo::Expo;
 pub(crate) use receipts::read_receipts;
 
-use crate::error::Cause;
+use crate::error::log_failure;
 use axum::{extract::State, http::StatusCode};
 use serde::Deserialize;
 use time::OffsetDateTime;
@@ -275,10 +275,6 @@ async fn forget(state: &AppState, gone: &[Recipient]) {
     .execute(&state.db)
     .await;
     if let Err(error) = deleted {
-        tracing::error!(
-            error_kind = %error.kind(),
-            %error,
-            "cannot forget the phones that are gone"
-        );
+        log_failure!(&error, "cannot forget the phones that are gone");
     }
 }

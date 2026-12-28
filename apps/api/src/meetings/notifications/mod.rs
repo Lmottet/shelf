@@ -7,8 +7,6 @@
 
 mod wording;
 
-use crate::error::Cause;
-use crate::error::log_failure;
 use std::collections::HashSet;
 
 use serde::Serialize;
@@ -16,6 +14,7 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use super::{answers, references, schedule};
+use crate::error::log_failure;
 use crate::{error::ApiError, ids::UserId, push, state::AppState};
 
 /// How many days before the start, in Paris, those yet to answer are asked.
@@ -136,7 +135,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     let (meetings, claimed) = match read(state, now).await {
         Ok(read) => read,
         Err(error) => {
-            tracing::error!(error_kind = %error.kind(), %error, "cannot read the Meetings to push");
+            log_failure!(&error, "cannot read the Meetings to push");
             return None;
         }
     };
@@ -162,9 +161,8 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
                 deliver(state, meeting, push).await
             };
             if let Err(error) = done {
-                tracing::error!(
-                    error_kind = %error.kind(),
-                    %error,
+                log_failure!(
+                    &error,
                     meeting_id = %meeting.id,
                     kind = ?push.kind,
                     "push failed"

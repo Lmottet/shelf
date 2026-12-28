@@ -19,10 +19,10 @@ import { allowedEvent, meKeys } from '@shelf/shared';
 // or a global handler. One error object is one event: the SDK skips one it has already captured.
 
 /** The app being reported on: where it is, and who is signed in. */
-let app: { router: AnyRouter; queryClient: QueryClient } | undefined;
+const reported: { app?: { router: AnyRouter; queryClient: QueryClient } } = {};
 
 export function reportsAbout(router: AnyRouter, queryClient: QueryClient): void {
-  app = { router, queryClient };
+  reported.app = { router, queryClient };
 }
 
 /** Hands a failure to Sentry, if reporting is on: `allowed` decides whether it is worth sending. */
@@ -69,13 +69,14 @@ export function startReporting({ dsn, release, transport }: ReportingOptions): v
 
 /** What leaves is the list both apps share; here, who is signed in and where they are. */
 function allowed(event: ErrorEvent, { originalException }: EventHint): ErrorEvent | null {
-  const userId = app?.queryClient.getQueryData(meKeys.detail())?.id;
+  const userId = reported.app?.queryClient.getQueryData(meKeys.detail())?.id;
   return allowedEvent(event, originalException, { userId, tags: { route: currentRoute() } });
 }
 
 /** The route's id (`/_authenticated/_frame/profile`): a template, never the address. */
 function currentRoute(): string | undefined {
+  const { app } = reported;
   if (!app) return undefined;
-  const [, , route] = app.router.getMatchedRoutes(app.router.latestLocation.pathname);
+  const route = app.router.getMatchedRoutes(app.router.latestLocation.pathname).at(2) as { id: string } | undefined;
   return route?.id;
 }

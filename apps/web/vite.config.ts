@@ -8,9 +8,10 @@ import { defineConfig } from 'vitest/config';
 
 import { parseEnv } from './src/lib/env-schema.ts';
 import { securityHeaders } from './src/lib/security-headers.ts';
+import { warnOfFailedUpload } from './src/lib/source-map-warning.ts';
 
-/** Writes `dist/_headers`, from the API this build calls and the page it ships. */
-function headersFile(apiUrl: string): Plugin {
+/** Writes `dist/_headers`, from what this build calls and the page it ships. */
+function headersFile(apiUrl: string, sentryDsn: string | undefined): Plugin {
   return {
     name: 'shelf:headers-file',
     apply: 'build',
@@ -18,7 +19,7 @@ function headersFile(apiUrl: string): Plugin {
     generateBundle(_, bundle) {
       const page = bundle['index.html'];
       if (page?.type !== 'asset') this.error('no index.html to write _headers for');
-      this.emitFile({ type: 'asset', fileName: '_headers', source: securityHeaders(apiUrl, String(page.source)) });
+      this.emitFile({ type: 'asset', fileName: '_headers', source: securityHeaders(apiUrl, String(page.source), sentryDsn) });
     },
   };
 }
@@ -26,7 +27,7 @@ function headersFile(apiUrl: string): Plugin {
 /**
  * Uploads this build's source maps to Sentry, then deletes them: hidden maps, so no script names
  * one, and none is served. Only with the upload token, which deploy.yml alone holds; a failed
- * upload fails the build.
+ * upload only warns, and deploy.yml removes the maps it may leave.
  */
 function sourceMapUpload(authToken: string) {
   return sentryVitePlugin({
@@ -35,12 +36,10 @@ function sourceMapUpload(authToken: string) {
     authToken,
     telemetry: false,
     // Not injected: `init` is given it, and in the chunks it would rename every one at each deploy.
-    release: { name: process.env.VITE_GIT_SHA, setCommits: false, inject: false },
+    release: { name: process.env['VITE_GIT_SHA'], setCommits: false, inject: false },
     // Written for the upload alone, and never left in `dist`.
     sourcemaps: { delete: true },
-    errorHandler: (error) => {
-      throw error;
-    },
+    errorHandler: warnOfFailedUpload,
   });
 }
 
@@ -49,7 +48,7 @@ export default defineConfig(({ mode }) => {
   // Tests get their own value below.
   const env = mode === 'test' ? undefined : parseEnv(loadEnv(mode, import.meta.dirname, 'VITE_'));
 
-  const uploadToken = process.env.SENTRY_AUTH_TOKEN;
+  const uploadToken = process.env['SENTRY_AUTH_TOKEN'];
 
   return {
     server: { port: 5173, strictPort: true },
@@ -76,8 +75,8 @@ export default defineConfig(({ mode }) => {
       tanstackRouter({ autoCodeSplitting: true, target: 'react', routeFileIgnorePattern: String.raw`\.(test|spec)\.tsx?$` }),
       react(),
       tailwindcss(),
-      env && headersFile(env.VITE_API_URL),
-      env && uploadToken && sourceMapUpload(uploadToken),
+      env && headersFile(env.VITE_API_URL, env.VITE_SENTRY_DSN),
+      env && uploadToken ? sourceMapUpload(uploadToken) : undefined,
     ],
     resolve: { tsconfigPaths: true },
     test: {

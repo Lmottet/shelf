@@ -29,6 +29,13 @@ const nonsense = () => HttpResponse.json({ note: 'Ursule’s' });
 const failing = (status: number, code: Parameters<typeof aProblem>[1]) => () =>
   problemResponse(aProblem(status, code, { detail: `bo@example.com wrote "my private note"`, request_id: 'req-500' }));
 
+/** An answer that is no Problem. */
+const htmlFailure = () => new HttpResponse('<html>', { status: 500 });
+
+function throwAtTop(error: unknown) {
+  globalThis.onerror?.('boom', 'https://shelf.test/assets/a.js', 1, 1, error as Error);
+}
+
 /** Lets whatever else was going to report do it: the absence of an event needs a moment. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -60,15 +67,16 @@ describe('a screen that crashes', () => {
 
   it('stays on the page when trying again while the API is away', async () => {
     let answer = nonsense;
-    let away = false;
+    let isAway = false;
+    const meUrl = apiUrl(getGetMeUrl());
     server.use(
-      http.get(apiUrl(getGetMeUrl()), () => (away ? HttpResponse.error() : HttpResponse.json(me))),
+      http.get(meUrl, () => (isAway ? HttpResponse.error() : HttpResponse.json(me))),
       guilds(() => answer()),
     );
 
     const { user, router } = renderApp(guildsPath, { languages: ['en'] });
     await screen.findByRole('alert');
-    away = true;
+    isAway = true;
     answer = noGuilds;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
@@ -124,7 +132,9 @@ describe('what the API answers', () => {
 
     renderApp(guildsPath, { languages: ['en'] });
 
-    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    await waitFor(() => {
+      expect(asked.length).toBeGreaterThan(0);
+    });
     await new Promise((resolve) => setTimeout(resolve, 1500));
     expect(await reports.sent()).toEqual([]);
   });
@@ -145,15 +155,19 @@ describe('what the API answers', () => {
 
   it('reports a failed change once', async () => {
     const reports = startTestReporting();
-    server.use(admin(), guilds(noGuilds), http.patch(apiUrl(getUpdateMeUrl()), failing(500, 'internal')));
+    const updateUrl = apiUrl(getUpdateMeUrl());
+    server.use(admin(), guilds(noGuilds), http.patch(updateUrl, failing(500, 'internal')));
 
     const { user } = renderApp(guildsPath, { languages: ['en'] });
     await user.click(await screen.findByRole('button', { name: /Language/ }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
 
-    await waitFor(async () => expect(await reports.sent()).toHaveLength(1));
+    await waitFor(async () => {
+      expect(await reports.sent()).toHaveLength(1);
+    });
     await settle();
-    expect((await reports.sent()).map((event) => event.fingerprint)).toEqual([['api', 'PATCH /me', '500', 'internal']]);
+    const events = await reports.sent();
+    expect(events.map((event) => event.fingerprint)).toEqual([['api', 'PATCH /me', '500', 'internal']]);
   });
 
   it('reports a failed GET /me once, though the guard and the sign-in page both ask', async () => {
@@ -169,20 +183,23 @@ describe('what the API answers', () => {
 
   it('reports two operations that fail alike, with no Problem body, as two', async () => {
     const reports = startTestReporting();
-    const html = () => new HttpResponse('<html>', { status: 500 });
-    server.use(admin(), guilds(html), http.patch(apiUrl(getUpdateMeUrl()), html));
+    const updateUrl = apiUrl(getUpdateMeUrl());
+    server.use(admin(), guilds(htmlFailure), http.patch(updateUrl, htmlFailure));
 
     const { user } = renderApp(guildsPath, { languages: ['en'] });
     await screen.findByRole('alert');
     await user.click(screen.getByRole('button', { name: /Language/ }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
 
-    await waitFor(async () => expect(await reports.sent()).toHaveLength(2));
+    await waitFor(async () => {
+      expect(await reports.sent()).toHaveLength(2);
+    });
   });
 
   it('never sends the token of a Link request', async () => {
     const reports = startTestReporting();
-    server.use(admin(), http.post(apiUrl(getPreviewDiscordLinkUrl()), failing(500, 'internal')));
+    const previewUrl = apiUrl(getPreviewDiscordLinkUrl());
+    server.use(admin(), http.post(previewUrl, failing(500, 'internal')));
 
     renderApp('/link-discord#s3cr3t-token', { languages: ['en'] });
 
@@ -194,10 +211,6 @@ describe('what the API answers', () => {
 });
 
 describe('what nothing else caught', () => {
-  const throwAtTop = (error: unknown) => {
-    globalThis.onerror?.('boom', 'https://shelf.test/assets/a.js', 1, 1, error as Error);
-  };
-
   it('is reported once, however many ways it arrives', async () => {
     const reports = startTestReporting();
     const bug = new RangeError('cannot read "my private note" for bo@example.com');

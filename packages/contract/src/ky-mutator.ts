@@ -1,7 +1,7 @@
 import ky from 'ky';
 
 // Minimal glue: the generated code calls kyFetch(url, init) and expects the
-// { data, status, headers } shape for every response (including errors).
+// { data, status, headers, request } shape for every response (including errors).
 let baseUrl = '';
 let credentials: RequestCredentials = 'include';
 let bearer: (() => string | undefined) | undefined;

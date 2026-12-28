@@ -54,9 +54,27 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # What the web app's deploy needs, checked before the API is released: they go out together.
+  settings:
+    name: Release settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      # A web build without them would pass and report nothing, or unreadable stacks.
+      - name: Require the error reporting settings
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DSN: ${{ vars.SENTRY_WEB_DSN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$SENTRY_DSN" ]; then
+            echo "::error::Set the SENTRY_AUTH_TOKEN secret and the SENTRY_WEB_DSN variable of the production environment (infra/SETUP.md, \"Web app\")." >&2
+            exit 1
+          fi
+
   release:
-    needs: image
-    if: ${{ !cancelled() && needs.image.result == 'success' }}
+    needs: [image, settings]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.settings.result == 'success' }}
     # release.yml moves `:latest`; a called workflow can't grant itself more than its caller does.
     permissions:
       contents: read
@@ -83,16 +101,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/node-setup
-      # A build without them would pass and report nothing, or unreadable stacks.
-      - name: Require the error reporting settings
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_DSN: ${{ vars.SENTRY_WEB_DSN }}
-        run: |
-          if [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$SENTRY_DSN" ]; then
-            echo "::error::Set the SENTRY_AUTH_TOKEN secret and the SENTRY_WEB_DSN variable of the production environment (infra/SETUP.md, \"Web app\")." >&2
-            exit 1
-          fi
       - name: Build
         env:
           VITE_API_URL: ${{ vars.API_BASE_URL }}
@@ -101,13 +109,9 @@ jobs:
           # Uploads the source maps, then deletes them (apps/web/vite.config.ts).
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: pnpm --filter @shelf/web build
-      # What is in dist is served to anyone.
+      # What is in dist is served to anyone, and a failed upload may leave maps there.
       - name: No source map left to publish
-        run: |
-          if [ -n "$(find apps/web/dist -name '*.map')" ]; then
-            echo "::error::a source map is left in apps/web/dist." >&2
-            exit 1
-          fi
+        run: find apps/web/dist -name '*.map' -print -delete
       - name: Deploy to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

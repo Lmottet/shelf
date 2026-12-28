@@ -536,9 +536,39 @@ impl IntoResponse for ApiError {
                 )
             }
             ApiError::Internal(_) => {
-                tracing::error!(error_kind = %self.kind(), error = %self, "internal error");
+                log_failure!(&self, "internal error");
                 problem_for_status(StatusCode::INTERNAL_SERVER_ERROR)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use axum::response::IntoResponse;
+    use tracing_subscriber::{Layer, layer::Context, layer::SubscriberExt};
+
+    use super::ApiError;
+
+    #[derive(Clone, Default)]
+    struct Levels(Arc<Mutex<Vec<tracing::Level>>>);
+
+    impl<S: tracing::Subscriber> Layer<S> for Levels {
+        fn on_event(&self, event: &tracing::Event<'_>, _: Context<'_, S>) {
+            self.0.lock().unwrap().push(*event.metadata().level());
+        }
+    }
+
+    #[test]
+    fn a_database_that_goes_away_mid_request_is_only_a_warning() {
+        let levels = Levels::default();
+        let subscriber = tracing_subscriber::registry().with(levels.clone());
+        tracing::subscriber::with_default(subscriber, || {
+            let gone = sqlx::Error::Io(std::io::ErrorKind::ConnectionReset.into());
+            assert_eq!(ApiError::from(gone).into_response().status(), 500);
+        });
+        assert_eq!(*levels.0.lock().unwrap(), [tracing::Level::WARN]);
     }
 }

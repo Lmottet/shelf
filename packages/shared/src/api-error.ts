@@ -108,7 +108,7 @@ export function createUnwrap({ onUnauthorized }: UnwrapOptions): Unwrap {
 
 /** The method and the path's template: the ids, years and slugs of the contract's paths stand for themselves. */
 function operationOf({ method, path }: NonNullable<ContractResult['request']>): string {
-  const template = (path.split('?')[0] ?? '')
+  const template = (path.split('?', 1)[0] ?? '')
     .replaceAll(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi, '{id}')
     .replace(/^\/blog\/posts\/[^/]+/, '/blog/posts/{slug}')
     .replace(/^\/me\/reading-goals\/\d+/, '/me/reading-goals/{year}');

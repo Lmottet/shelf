@@ -36,8 +36,9 @@ function isExpectedAnswer({ kind, status = 0, code = '', cause }: ApiError): boo
  * `unwrap` for every one of them. `undefined` for anything else, which keeps the default grouping.
  */
 export function apiErrorFingerprint(error: unknown): string[] | undefined {
-  if (!(error instanceof ApiError) || error.status === undefined) return undefined;
-  return ['api', error.operation ?? 'unknown', String(error.status), error.code ?? 'no-problem'];
+  return !(error instanceof ApiError) || error.status === undefined
+    ? undefined
+    : ['api', error.operation ?? 'unknown', String(error.status), error.code ?? 'no-problem'];
 }
 
 const quote = /["'`]/;
@@ -48,10 +49,13 @@ const quote = /["'`]/;
  * since what is inside may hold quotes of its own: everything from the first one to the last goes.
  */
 export function scrubText(text: string): string {
-  return unquote(text)
-    .split(/(\s+)/)
-    .map((word) => (isAddress(word) ? '?' : word))
-    .join('');
+  return (
+    unquote(text)
+      // Rust's `char::is_whitespace` and `\s` differ by these two, so both sides name them.
+      .split(/((?:\s|\u{85})+)/u)
+      .map((word) => (isAddress(word) ? '?' : word))
+      .join('')
+  );
 }
 
 function unquote(text: string): string {
@@ -76,9 +80,8 @@ function isIpv4(text: string): boolean {
 
 function isIpv6(text: string): boolean {
   const address = /^\[(.*)\](?::\d{1,5})?$/.exec(text)?.[1] ?? text;
-  if (!/^[\da-f:.]+$/i.test(address)) return false;
   // `::` stands for the zeros left out; a time of day has neither it nor eight groups.
-  return address.includes('::') || address.split(':').length === 8;
+  return /^[\da-f:.]+$/i.test(address) && (address.includes('::') || address.split(':').length === 8);
 }
 
 /** The parts of a Sentry event the apps read, whichever SDK made it. */
@@ -89,6 +92,7 @@ export interface ReportEvent {
   platform?: string;
   sdk?: unknown;
   release?: string;
+  message?: string;
   dist?: string;
   environment?: string;
   fingerprint?: string[];
@@ -139,6 +143,7 @@ export function allowedEvent<E extends ReportEvent>(
     dist: event.dist,
     environment: event.environment,
     fingerprint: apiErrorFingerprint(error),
+    message: event.exception?.values?.length ? undefined : safeMessage(error, event.message),
     exception: {
       values: event.exception?.values?.map(({ type, value, mechanism, stacktrace }) => ({
         ...safeText(error, type, value),
@@ -155,6 +160,13 @@ export function allowedEvent<E extends ReportEvent>(
     tags: Object.fromEntries(tags),
     user: about.userId === undefined ? undefined : { id: about.userId },
   } as unknown as E;
+}
+
+/** The message of an event that holds nothing else. */
+function safeMessage(error: unknown, message: string | undefined): string | undefined {
+  if (!message) return undefined;
+  // As below: a thrown string is its own message.
+  return error === undefined || error instanceof Error ? scrubText(message) : 'thrown value that is no Error';
 }
 
 /** The type and message of one error of the chain, without what may be somebody's. */

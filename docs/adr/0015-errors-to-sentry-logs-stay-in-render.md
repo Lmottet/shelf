@@ -29,7 +29,9 @@ investigation to Claude, at no cost (ADR 0009). The spec is issue #365.
 **Consequences**: Error data goes to a third party, which the privacy page has to say. Logs older
 than 7 days are gone. An investigation reads two places, joined by the request id. The free plan has
 one seat, email alerts only and 5,000 errors a month, after which errors are dropped until the next
-month.
+month. The mobile app's native crashes do not pass the JavaScript allow-list: what they carry is
+limited by the native SDK's options and Sentry's server-side rules, and may include an SDK
+installation id.
 
 **Exit**: the logs depend on nothing new. Leaving Sentry means removing its SDKs; its history is
 not worth moving.
