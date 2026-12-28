@@ -431,6 +431,25 @@ async fn lock_if_there(
     }
 }
 
+/// Lock the item a write is about and the other side's, if it has one, in id
+/// order. The other may have been removed meanwhile.
+async fn lock_items(
+    db: &mut PgConnection,
+    (owner, item): (UserId, LibraryItemId),
+    other: Option<(UserId, LibraryItemId)>,
+) -> Result<(Ownership, Option<Ownership>), ApiError> {
+    let first = other.filter(|(_, other)| other.get() < item.get());
+    let mut theirs = None;
+    if let Some((owner, other)) = first {
+        theirs = lock_if_there(db, owner, other).await?;
+    }
+    let ownership = lock_own_item(db, owner, item).await?;
+    if let Some((owner, other)) = other.filter(|_| first.is_none()) {
+        theirs = lock_if_there(db, owner, other).await?;
+    }
+    Ok((ownership, theirs))
+}
+
 fn typed_name(raw: &str) -> Result<String, ApiError> {
     text::typed(raw, MAX_NAME_CHARS)
         .filter(|name| !name.chars().any(char::is_control))
@@ -610,12 +629,9 @@ async fn start_received(
     .fetch_optional(&mut *tx)
     .await?
     .map(LibraryItemId::from);
-    let lent_first = lent.filter(|lent| lent.get() < item.get());
-    let mut lenders = None;
-    if let Some(lent) = lent_first {
-        lenders = lock_if_there(&mut tx, lender, lent).await?;
-    }
-    match lock_own_item(&mut tx, user, item).await? {
+    let other = lent.map(|lent| (lender, lent));
+    let (mine, lenders) = lock_items(&mut tx, (user, item), other).await?;
+    match mine {
         Ownership::Borrowed => {}
         Ownership::Wishlist => return Err(ApiError::LoanNeedsOwnership),
         Ownership::Owned => {
@@ -623,11 +639,6 @@ async fn start_received(
                 "lender_id is only for a borrowed item".into(),
             ));
         }
-    }
-    if let Some(lent) = lent
-        && lent_first.is_none()
-    {
-        lenders = lock_if_there(&mut tx, lender, lent).await?;
     }
     let lent = lent
         .filter(|_| lenders == Some(Ownership::Owned))
@@ -799,6 +810,29 @@ pub(crate) struct UpdateLoan {
     returned_on: Patch<Day>,
 }
 
+/// The start and return dates a change leaves the Loan with, if they fit.
+fn changed_dates(
+    started_on: Patch<Day>,
+    returned_on: Patch<Day>,
+    current: &Stored,
+    today: Day,
+) -> Result<(Option<Day>, Option<Day>), ApiError> {
+    check_start(started_on.as_value().copied(), today)?;
+    let given_return = returned_on.as_value().copied();
+    let started = started_on.or(current.started_on);
+    let returned = returned_on.or(current.returned_on);
+    if let Some(given) = given_return {
+        check_return(started, given, today)?;
+    } else if let (Some(s), Some(r)) = (started, returned)
+        && r < s
+    {
+        return Err(ApiError::Validation(
+            "started_on cannot be after returned_on".into(),
+        ));
+    }
+    Ok((started, returned))
+}
+
 /// Edit a Loan you lent or were lent.
 ///
 /// Its direction and item never change. Either of its two Users corrects its
@@ -871,30 +905,11 @@ pub(crate) async fn update_loan(
         .zip(seen.borrower_item_id.map(LibraryItemId::from))
         .filter(|_| reopening);
     let item = LibraryItemId::from(seen.library_item_id);
-    let theirs_first = linked.filter(|(_, theirs)| theirs.get() < item.get());
-    if let Some((borrower, theirs)) = theirs_first {
-        lock_if_there(&mut tx, borrower, theirs).await?;
-    }
-    let ownership = lock_own_item(&mut tx, lender, item).await?;
-    if let Some((borrower, theirs)) = linked.filter(|_| theirs_first.is_none()) {
-        lock_if_there(&mut tx, borrower, theirs).await?;
-    }
+    let (ownership, _) = lock_items(&mut tx, (lender, item), linked).await?;
     let current = lock_loan(&mut tx, user.id, id).await?;
 
     let today = Day(state.clock.today_in_paris());
-    check_start(input.started_on.as_value().copied(), today)?;
-    let given_return = input.returned_on.as_value().copied();
-    let started = input.started_on.or(current.started_on);
-    let returned = input.returned_on.or(current.returned_on);
-    if let Some(given) = given_return {
-        check_return(started, given, today)?;
-    } else if let (Some(s), Some(r)) = (started, returned)
-        && r < s
-    {
-        return Err(ApiError::Validation(
-            "started_on cannot be after returned_on".into(),
-        ));
-    }
+    let (started, returned) = changed_dates(input.started_on, input.returned_on, &current, today)?;
     let reopens = current.returned_on.is_some() && returned.is_none();
     if reopens && LoanDirection::of(ownership) != Some(current.direction) {
         return Err(ApiError::LoanNeedsOwnership);
