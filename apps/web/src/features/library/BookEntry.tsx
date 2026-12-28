@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
@@ -112,7 +112,22 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
             {edition.title}
           </Link>
         </h2>
-        {authors ? <p className='text-muted-foreground -mt-1 max-w-full text-sm wrap-anywhere'>{authors}</p> : null}
+        {edition.authors.length > 0 ? (
+          <p className='text-muted-foreground -mt-1 max-w-full text-sm wrap-anywhere'>
+            {edition.authors.map((author, index) => (
+              <Fragment key={author.id}>
+                {index > 0 ? ', ' : null}
+                <Link
+                  to='/authors/$authorId'
+                  params={{ authorId: author.id }}
+                  className='focus-visible:ring-ring rounded-sm outline-none hover:underline focus-visible:ring-2'
+                >
+                  {author.name}
+                </Link>
+              </Fragment>
+            ))}
+          </p>
+        ) : null}
         <SeriesLinks series={edition.series} />
         <Marks item={item} isRatingShown={!finished} isGot={isGot} />
         {finishDay ? (

@@ -68,7 +68,7 @@ function Cover({ title, author, src, seed = title, size = 'md', className }: Rea
   const isShown = hasImage && loaded === src;
 
   return (
-    <div data-slot='cover' className={cn(coverVariants({ size }), !isShown && TONE[coverTone(seed)], className)}>
+    <div data-slot='cover' className={cn(coverVariants({ size }), TONE[coverTone(seed)], className)}>
       {hasImage ? (
         <img
           src={src}
@@ -81,7 +81,7 @@ function Cover({ title, author, src, seed = title, size = 'md', className }: Rea
           onError={() => {
             setFailed(src);
           }}
-          className={cn('size-full object-cover', !isShown && 'absolute inset-0 opacity-0')}
+          className={cn('size-full object-contain object-bottom', !isShown && 'absolute inset-0 opacity-0')}
         />
       ) : null}
       {isShown ? null : (

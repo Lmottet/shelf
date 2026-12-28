@@ -55,7 +55,7 @@ While a book is being read, one press shows only those (the "reading" status fil
 
 ## Actions
 
-- **Open** a book or a Series. "Add" is in the navigation.
+- **Open** a book, a Series or an Author. "Add" is in the navigation.
 - **Start** a book not started yet, in one press, dated today. When the Edition's Length is
   unknown, it first asks for the page count, chapter count or duration in a small dialog that can
   be skipped (principles 4 and 8).
