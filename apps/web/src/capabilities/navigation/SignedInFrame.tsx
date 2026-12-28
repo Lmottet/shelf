@@ -1,15 +1,29 @@
 import { Outlet } from '@tanstack/react-router';
 
+import { useTranslation } from 'react-i18next';
+
 import { BesideProvider } from '@/capabilities/navigation/beside/Beside';
 
 import { AppHeader } from './AppHeader';
 
 /** The frame around signed-in pages: the header, then the page. Below 1024 px the navigation is over the bottom of the screen, so the page keeps clear of it. */
 export function SignedInFrame() {
+  const { t } = useTranslation();
   return (
     <div className='flex min-h-svh flex-col'>
+      <a
+        href='#main'
+        onClick={(event) => {
+          // Following the address would add a history entry, one more "Back" from here.
+          event.preventDefault();
+          document.querySelector<HTMLElement>('#main')?.focus();
+        }}
+        className='bg-card focus-visible:ring-ring sr-only rounded-lg text-sm font-medium outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus-visible:ring-2'
+      >
+        {t('frame.skip')}
+      </a>
       <AppHeader />
-      <main id='main' className='mx-auto w-full max-w-5xl flex-1 p-4 max-lg:pb-24 sm:p-6 sm:max-lg:pb-24'>
+      <main id='main' tabIndex={-1} className='outline-none mx-auto w-full max-w-5xl flex-1 p-4 max-lg:pb-24 sm:p-6 sm:max-lg:pb-24'>
         <BesideProvider>
           <Outlet />
         </BesideProvider>

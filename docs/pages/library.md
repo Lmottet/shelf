@@ -30,12 +30,13 @@ Nothing flags missing data (principle 4).
 
 ## Search, sort and filters
 
-- **Search** matches title, Author and Series names, ignoring case and accents. It does not match
-  notes or the ISBN.
+- **Search** matches title, Author and Series names, ignoring case, accents, apostrophes and the
+  dots of initials. It does not match notes or the ISBN.
 - **Sorts:** recently added (the default), title, Author (each Series in position order), your
   rating, finish date (that of the current Reading, so a book being re-read has none). The API
   gives each Author one name, so the Author sort goes by the last word of the first Author's name,
-  which gets surnames of several words wrong.
+  which gets surnames of several words wrong. A Series stays together, under the first Author most
+  of its books name.
 - **Filters:**
   - Reading status: not started, reading, finished, stopped;
   - owned or borrowed;

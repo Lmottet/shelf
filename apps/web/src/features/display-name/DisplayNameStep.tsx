@@ -8,6 +8,7 @@ import { displayNameRefusal, displayNameRefusalMessageKey, meKeys, validateDispl
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { CenteredPage } from '@/components/layout/CenteredPage';
+import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -36,6 +37,7 @@ function checkDisplayName(value: string): true | MessageKey {
  */
 export function DisplayNameStep() {
   const { t, i18n } = useTranslation(['displayName', 'errors']);
+  useDocumentTitle(t('title'));
   const { me } = route.useRouteContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();

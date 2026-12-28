@@ -96,15 +96,17 @@ export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Reado
         <div className='from-shelf to-shelf-edge absolute inset-y-0 left-full hidden w-screen bg-linear-to-b group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
       </div>
       <div className='flex flex-col items-start gap-1 px-2 pt-2.5'>
-        <Link
-          id={bookTitleId(item.id)}
-          to='/books/$editionId'
-          params={{ editionId: edition.id }}
-          onClick={onOpen}
-          className='focus-visible:ring-ring max-w-full rounded-sm font-serif text-lg leading-snug font-semibold wrap-anywhere hyphens-auto outline-none hover:underline focus-visible:ring-2'
-        >
-          {edition.title}
-        </Link>
+        <h2 className='max-w-full font-serif text-lg leading-snug font-semibold wrap-anywhere hyphens-auto'>
+          <Link
+            id={bookTitleId(item.id)}
+            to='/books/$editionId'
+            params={{ editionId: edition.id }}
+            onClick={onOpen}
+            className='focus-visible:ring-ring rounded-sm outline-none hover:underline focus-visible:ring-2'
+          >
+            {edition.title}
+          </Link>
+        </h2>
         {authors ? <p className='text-muted-foreground -mt-1 max-w-full text-sm wrap-anywhere'>{authors}</p> : null}
         <SeriesLinks series={edition.series} />
         <Marks item={item} isRatingShown={!finished} isGot={isGot} />

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 import { ChevronDown, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 import { formats, noFilters, ownerships, statuses, type Criteria, type Sort } from './criteria';
+
+const searchId = 'list-search';
+
+/** Before the button pressed from the keyboard goes: a pointer would only get a phone's keyboard up. */
+export function refocusSearch(event: MouseEvent) {
+  if (event.detail === 0) document.querySelector<HTMLElement>(`#${searchId}`)?.focus();
+}
 
 function Menu({ label, children }: Readonly<{ label: ReactNode; children: ReactNode }>) {
   return (
@@ -63,12 +70,14 @@ interface ToolbarProps {
   sorts: readonly Sort[];
   onChange: (change: Criteria) => void;
   onSort: (sort: Sort) => void;
+  /** Nothing matches: the list itself offers to clear. */
+  isEmpty: boolean;
   /** The Tags on your books. Left out, the list has no filters. */
   tags?: Tag[];
 }
 
 /** Search, sort and, on My library, the filters, with those in use listed under them. */
-export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Readonly<ToolbarProps>) {
+export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, tags }: Readonly<ToolbarProps>) {
   const { t } = useTranslation(['library', 'domain']);
 
   const active: { key: string; name: string; without: Criteria }[] = [
@@ -112,6 +121,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
     <div className='flex flex-col gap-3'>
       <div className='flex flex-wrap gap-1.5 sm:gap-2'>
         <AddressInput
+          id={searchId}
           type='search'
           aria-label={t('toolbar.search')}
           placeholder={t('toolbar.searchHint')}
@@ -213,7 +223,8 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
               size='sm'
               className='rounded-full'
               aria-label={t('toolbar.remove', { name })}
-              onClick={() => {
+              onClick={(event) => {
+                refocusSearch(event);
                 onChange(without);
               }}
             >
@@ -221,15 +232,18 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
               <X aria-hidden />
             </Button>
           ))}
-          <Button
-            variant='link'
-            size='sm'
-            onClick={() => {
-              onChange(noFilters);
-            }}
-          >
-            {t('toolbar.clear')}
-          </Button>
+          {isEmpty ? null : (
+            <Button
+              variant='link'
+              size='sm'
+              onClick={(event) => {
+                refocusSearch(event);
+                onChange({ ...noFilters, q: undefined });
+              }}
+            >
+              {t('toolbar.clear')}
+            </Button>
+          )}
         </div>
       ) : null}
     </div>

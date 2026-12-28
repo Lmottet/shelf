@@ -1,6 +1,6 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -13,14 +13,17 @@ import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
-import { focusBook } from '@/features/library-item/focus';
+import { bookTitleId, focusBook } from '@/features/library-item/focus';
 import { shownLanguage } from '@/libs/i18n';
 
 import { BookEntry } from './BookEntry';
 import { isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
 import { LibraryBeside } from './LibraryBeside';
-import { Toolbar } from './Toolbar';
+import { refocusSearch, Toolbar } from './Toolbar';
 import { useShelved } from './use-shelved';
+
+/** The book opened from each history entry, to give focus back to on return to it. */
+const openedFrom = new Map<string, string>();
 
 const sortKey = (list: string) => `shelf.sort.${list}`;
 
@@ -65,6 +68,16 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
 
   const { listed, shown, hold, keepGot } = useShelved(items.data ?? [], list, criteria, sort, language);
   const emptiedRef = useRef(false);
+  const router = useRouter();
+  const historyKey = () => router.state.location.state.__TSR_key ?? '';
+  const [returnedTo] = useState(() => openedFrom.get(historyKey()));
+  const isLoaded = items.data !== undefined;
+
+  useEffect(() => {
+    if (!isLoaded || !returnedTo) return;
+    // The router restores the scroll position: focus must not move it.
+    document.querySelector<HTMLElement>(`#${bookTitleId(returnedTo)}`)?.focus({ preventScroll: true });
+  }, [isLoaded, returnedTo]);
 
   if (items.isPending) return <Loading />;
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
@@ -109,6 +122,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
         criteria={criteria}
         sort={sort}
         sorts={sorts}
+        isEmpty={shown.length === 0}
         tags={list === 'library' ? tagsOn(listed, language) : undefined}
         onChange={onSearch}
         onSort={(picked) => {
@@ -121,7 +135,8 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
           <p>{t('noMatch')}</p>
           <Button
             variant='outline'
-            onClick={() => {
+            onClick={(event) => {
+              refocusSearch(event);
               onSearch({ ...noFilters, q: undefined });
             }}
           >
@@ -136,6 +151,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
               item={item}
               list={list}
               onOpen={() => {
+                openedFrom.set(historyKey(), item.id);
                 keep(<LibraryBeside ids={shown.map((one) => one.id)} />, '/books/');
               }}
               onAct={() => {

@@ -5,11 +5,13 @@ import { useTranslation } from 'react-i18next';
 
 import { meKeys } from '@shelf/shared';
 
+import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Button } from '@/components/ui/button';
 
 /** A screen that crashed, where it would have been: it says so and offers to try again. */
 export function ErrorScreen({ reset }: Readonly<ErrorComponentProps>) {
   const { t } = useTranslation();
+  useDocumentTitle(t('crash.title'));
   const router = useRouter();
   const queryClient = useQueryClient();
 
