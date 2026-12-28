@@ -237,7 +237,7 @@ Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the 
 
 ## Rollback
 
-Actions > **Rollback** > Run workflow with the 40-character SHA of an older commit. It redeploys the already-published image (no rebuild, no migration), waits for `/healthz` to report that SHA, then points `:latest` at it (the same last step as a Deploy). It refuses a commit that is not on `main` or has no image, before touching Render. Only SHAs that passed through `Deploy` have an image.
+Actions > **Rollback** > Run workflow with the 40-character SHA of an older commit. It redeploys the already-published image (no rebuild, no migration), waits for `/healthz` to report that SHA, then points `:latest` at it (the same last step as a Deploy). It refuses a commit that is not on `main` or has no image, before touching Render. Only SHAs that passed through `Deploy` have an image, and only the newest ones keep it: the weekly `Clean up images` workflow keeps `:latest` and the 20 newest others (it is a dry run until `dry-run` is removed from it). To go further back, revert on `main` and deploy.
 
 ### Deploy and Rollback can race
 
