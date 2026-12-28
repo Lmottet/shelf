@@ -237,7 +237,7 @@ pub(super) async fn of_series(
            WHERE m.series_id = $1
              AND ($3::text IS NULL OR e.language = $3)
            ORDER BY m.position_hundredths NULLS LAST, e.publication_year NULLS LAST,
-                    match_key(e.title), e.title, e.id"#,
+                    e.match_key, e.title, e.id"#,
         series.get(),
         viewer.get(),
         language,

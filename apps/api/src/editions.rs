@@ -583,7 +583,7 @@ pub(crate) async fn listed(
     let sorted = sqlx::query_scalar!(
         "SELECT id FROM editions WHERE id = ANY($1)
          ORDER BY CASE WHEN $2 THEN publication_year END NULLS LAST,
-                  match_key(title), title, id
+                  match_key, title, id
          LIMIT $3",
         ids,
         order == Order::Year,
@@ -621,7 +621,7 @@ pub(crate) async fn search(db: &sqlx::PgPool, typed: &str) -> Result<Vec<Uuid>, 
         "SELECT e.id FROM editions e
          WHERE NOT EXISTS (
            SELECT 1 FROM unnest($1::text[]) AS word
-           WHERE strpos(match_key(e.title), word) = 0
+           WHERE strpos(e.match_key, word) = 0
              AND NOT EXISTS (
                SELECT 1 FROM edition_authors ea JOIN authors a ON a.id = ea.author_id
                WHERE ea.edition_id = e.id AND strpos(a.match_key, word) > 0))",
