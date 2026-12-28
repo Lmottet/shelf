@@ -13,6 +13,7 @@
       main { max-width: 980px; margin: 0 auto; padding: 20px 16px 130px; display: flex; flex-wrap: wrap; gap: 24px 56px; align-items: end; justify-content: center; }
       .cat { position: relative; isolation: isolate; width: var(--w); cursor: pointer; }
       .cat::before { content: ''; position: absolute; z-index: -1; inset: -8% -14% 8%; background: radial-gradient(closest-side, var(--glow), var(--glow2) 60%, transparent); }
+      .black .cat, .cat.black { --wi: #0f0d0c; --wo: #0f0d0c; }
       .cat svg { display: block; width: 100%; overflow: visible; will-change: transform; }
       figure { margin: 0; } figcaption { font-size: 12px; opacity: 0.7; margin-top: 6px; }
       figure img { width: 200px; border-radius: 8px; display: block; }
@@ -30,9 +31,9 @@
       <figure class="extra"><img src="illustrated/e-cartoon.webp" alt="" /><figcaption>The picture you chose</figcaption></figure>
     </main>
     <div class="bar">
-      <button data-face="traced">Face as chosen</button><button data-face="soft">Softer</button><button data-face="friendly">Friendliest</button>
+      <button id="whiskers" aria-pressed="false">Black whiskers</button>
       <button id="still" aria-pressed="false">Still</button>
-      <button data-do="blink">Blink</button><button data-do="slow">Slow blink</button><button data-do="ear">Ear flick</button><button data-do="tail">Tail</button><button data-do="greet">Head up</button>
+      <button data-do="yawn">Yawn</button><button data-do="slow">Blink</button><button data-do="ear">Ear flick</button><button data-do="tail">Tail</button><button data-do="greet">Head up</button>
       <button id="theme">Light / dark</button>
     </div>
     <script>
@@ -48,6 +49,12 @@
         r: 'M673 100C678 101 681 110 682 122C683 145 678 168 671 188C667 199 662 204 662 208C666 214 666 222 662 230C658 238 653 241 648 242L643 235L638 231L636 224L630 221L628 212L620 210L618 201L611 200L609 192L600 186C605 168 620 144 637 126C649 113 663 101 673 100Z',
       };
       const SKULL = 'M458 168Q512 152 563 168C612 180 646 218 660 262C668 278 672 292 672 308C671 332 664 352 652 372C642 388 630 399 614 407C585 420 556 433 530 440C520 442.500 510 442.500 500 440C470 432 440 424 413 412C392 401 374 382 364 364C354 345 349 328 349 309C349 290 354 278 360 264C374 218 408 180 458 168Z';
+      const JAW = [[[642, 388], [630, 399], [614, 407], [585, 420], [556, 433], [530, 440], [520, 442.5], [510, 442.5], [500, 440], [470, 432], [440, 424], [413, 412], [392, 401], [374, 382], [364, 364]],
+        [[643, 398], [631, 416], [614, 434], [596, 458], [574, 492], [545, 506], [530, 513], [502, 513], [487, 506], [458, 492], [436, 458], [418, 434], [401, 416], [380, 396], [366, 374]]];
+      const MOUTH = [[[484, 405], [486, 409], [492, 412], [500, 411], [507, 410], [513, 406], [516, 400], [519, 406], [525, 410], [532, 411], [540, 412], [546, 409], [548, 405], [546, 409.5], [540, 412.5], [532, 411.5], [525, 410.5], [519, 406.5], [516, 400.5], [513, 406.5], [507, 410.5], [500, 411.5], [492, 412.5], [486, 409.5], [484, 405]],
+        [[450, 416], [446, 394], [468, 382], [490, 386], [502, 388], [510, 392], [516, 397], [522, 392], [530, 388], [542, 386], [564, 382], [586, 394], [582, 416], [580, 446], [566, 478], [546, 490], [536, 496], [526, 497], [516, 497], [506, 497], [496, 496], [486, 490], [466, 478], [452, 446], [450, 416]]];
+      const morph = (m, o) => m[0].map((p, i) => [p[0] + (m[1][i][0] - p[0]) * o, p[1] + (m[1][i][1] - p[1]) * o]);
+      const curve = (pts) => { let d = ''; for (let i = 0; i < pts.length; i += 3) d += 'C' + pts.slice(i, i + 3).map((p) => p.map((n) => n.toFixed(2)).join(' ')).join(' '); return d; };
       const TORSO = 'M420 370L388 393C376 415 364 455 360 500C360 540 365 575 370 602C377 645 393 685 407 717C417 738 424 757 423 776C422 787 415 795 415 808C416 823 426 831 440 829C448 836 460 837 468 831C486 834 499 822 500 803L500 792L530 792L529 803C529 820 537 832 555 831C563 837 580 837 589 829C605 829 615 819 615 804C615 793 607 786 607 772C607 757 616 735 623 714C636 680 645 645 649 605C653 570 656 535 655 500C653 460 642 425 627 400L600 370Z';
       const BACK = 'M364 470C352 520 342 560 338 598L330 700L700 700L686 588C680 555 668 515 653 474Z';
       const HL = 'M354 603C345 597 330 596 318 606C302 622 294 645 294 668C295 700 312 733 332 752C340 760 346 765 352 770', HR = 'M665 599C672 591 684 586 696 590C716 600 731 632 731 662C731 695 717 728 702 748C694 759 688 765 681 771';
@@ -68,7 +75,7 @@
         const ink = `stroke="${INK}" stroke-width="${small ? 8 : 6.4}" stroke-linejoin="round" stroke-linecap="round"`;
         const rim = (d, w = 1) => `<g fill="none" stroke-linecap="round"><path d="${d}" stroke="#4d3527" stroke-width="${29 * w}"/><path d="${d}" stroke="#7a4d2b" stroke-width="${24 * w}"/><path d="${d}" stroke="#a5682f" stroke-width="${19 * w}"/><path d="${d}" stroke="#c4873f" stroke-width="${12.5 * w}"/></g>`;
         const clip = (n, d) => `<clipPath id="${u}${n}"><path d="${d}"/></clipPath>`;
-        const wh = WHISKERS.filter((w) => !small || !w[1]).map((w) => `<path d="${w[0]}"/>`).join('');
+        const wh = WHISKERS.filter((w) => !small || !w[1]).map((w) => `<path d="${w[0]}"/>`); const half = Math.floor(wh.length / 2), fan = `<g data-p="fanL">${wh.slice(0, half).join('')}</g><g data-p="fanR">${wh.slice(half).join('')}</g>`;
         const ww = small ? 6 : 3.1;
         const ear = (s) => `<g data-p="ear${s}">`;
         const hairs = { l: 'M368 145Q385 142 400 151M368 152Q385 146 392 148M370 171Q388 167 411 173M370 171Q380 160 395 158M376 192Q388 181 408 180M381 207Q392 198 406 202', r: 'M658 145Q642 141 625 157M654 168Q634 164 616 172M648 190Q632 187 614 190M643 203Q632 194 622 195' };
@@ -77,8 +84,8 @@
           <ellipse data-p="pupil${s}" rx="8.6" ry="17" fill="${INK}"/><ellipse data-p="shine${s}" fill="#fffdf6"/></g>
           <path data-p="low${s}" fill="none" ${ink}/><path data-p="lid${s}" fill="none" stroke="${INK}" stroke-width="${small ? 9 : 7.4}" stroke-linejoin="round" stroke-linecap="round"/></g>`; };
         host.innerHTML = `<svg viewBox="${q.has('trace') ? '0 0 1024 1024' : '150 66 730 912'}" aria-hidden="true">
-        <defs>${clip('skull', SKULL)}${clip('torso', TORSO)}${clip('back', BACK)}${clip('hl', HL + 'L424 770L400 620Z')}${clip('hr', HR + 'L607 771L625 620Z')}
-          <clipPath id="${u}furw"><path d="${SKULL}"/><path d="${TORSO}"/></clipPath><clipPath id="${u}earl"><path d="${EAR.l}"/></clipPath><clipPath id="${u}earr"><path d="${EAR.r}"/></clipPath>
+        <defs><clipPath id="${u}skull"><path data-p="skull"/></clipPath><clipPath id="${u}mouth"><path data-p="mouth"/></clipPath>${clip('torso', TORSO)}${clip('back', BACK)}${clip('hl', HL + 'L424 770L400 620Z')}${clip('hr', HR + 'L607 771L625 620Z')}
+          <clipPath id="${u}furw"><path data-p="skull"/><path d="${TORSO}"/></clipPath><clipPath id="${u}earl"><path d="${EAR.l}"/></clipPath><clipPath id="${u}earr"><path d="${EAR.r}"/></clipPath>
           <clipPath id="${u}face"><path d="M160 846H870V888H160Z"/></clipPath><clipPath id="${u}top"><path d="M192 776H838L870 846H160Z"/></clipPath>
           <linearGradient id="${u}wood" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--wood-hi)"/><stop offset="1" stop-color="var(--wood-lo)"/></linearGradient>
           <linearGradient id="${u}cl" x1="0" x2="1" y1=".6" y2=".2"><stop stop-color="#c97349"/><stop offset=".55" stop-color="#a85d41"/><stop offset="1" stop-color="#85493a"/></linearGradient>
@@ -86,26 +93,29 @@
         <g class="shelf"><path d="M192 776H838L870 847H160Z" fill="var(--wood-top)"/><path d="M160 845H870V880Q870 888 862 888H168Q160 888 160 880Z" fill="url(#${u}wood)"/><path d="M160 846.500H870" stroke="#fff" stroke-opacity=".16" stroke-width="3"/>
           <g clip-path="url(#${u}top)" fill="#160d08" opacity=".42"><ellipse cx="520" cy="806" rx="200" ry="20"/><ellipse cx="460" cy="832" rx="47" ry="6"/><ellipse cx="575" cy="832" rx="47" ry="6"/><path data-p="shadeTop" fill="none" stroke="#160d08" stroke-width="58" transform="translate(7 11)"/></g>
           <g clip-path="url(#${u}face)"><path data-p="shadeFace" fill="none" stroke="#160d08" stroke-opacity=".45" stroke-width="60" stroke-linecap="round" transform="translate(15 7)"/></g></g>
-        <g data-p="whisk"><g fill="none" stroke="var(--whisker-out)" stroke-width="${ww}" stroke-linecap="round">${wh}</g></g>
+        <g data-p="whisk"><g fill="none" stroke="var(--wo, var(--whisker-out))" stroke-width="${ww}" stroke-linecap="round">${fan}</g></g>
         <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path data-p="tailInk" stroke="${INK}" stroke-width="${small ? 67 : 64}"/><path data-p="tailRim" stroke="#a5682f" stroke-width="51"/><path data-p="tailLow" stroke="${DEEP}" stroke-width="47" transform="translate(3 -.5)"/><path data-p="tailFur" stroke="${FUR}" stroke-width="35" transform="translate(7 -6)"/></g>
         <g data-p="trunk"><path d="${BACK}" fill="${FUR}" ${ink}/><g clip-path="url(#${u}back)">${rim('M364 470C352 520 342 560 338 598', 0.8)}${rim('M653 474C668 515 680 555 686 588')}</g><path d="M361 498C350 530 342 565 338 596M654 480C668 515 680 555 686 586" fill="none" ${ink}/></g>
         <g><path d="${HL}L424 770L400 620Z" fill="${FUR}"/><g clip-path="url(#${u}hl)"><path d="M364 590C368 640 374 680 384 716C360 722 336 720 318 712L330 780H430L400 690Z" fill="${DEEP}"/>${rim('M356 580C338 588 326 598 318 606C302 622 294 645 294 668C294 692 298 716 296 752', 0.95)}</g><path d="${HL}" fill="none" ${ink}/>
           <path d="${HR}L607 771L625 620Z" fill="${FUR}"/><g clip-path="url(#${u}hr)"><path d="M654 590C656 640 658 680 650 706C680 706 706 700 728 684L700 780H600L630 690Z" fill="${DEEP}"/>${rim('M664 572C678 580 688 586 696 590C716 600 731 632 731 662C731 695 724 730 722 776')}</g><path d="${HR}" fill="none" ${ink}/>
           <path d="${PAWL}" fill="#26282a" ${ink}/><path d="${PAWR}" fill="#26282a" ${ink}/><path d="M380 770C373 778 373 792 379 801M406 774C398 782 397 792 400 801M633 769C641 778 645 790 640 801M658 768C666 777 668 789 662 800" fill="none" ${ink} stroke-width="5"/></g>
-        <g data-p="chest"><path d="${TORSO}" fill="${FUR}" ${ink}/><g clip-path="url(#${u}torso)"><path d="M444 600Q478 638 512 646Q548 638 580 600L550 636C547 680 540 735 531 794H500C492 735 480 680 474 637Z" fill="${DEEP}"/><path data-p="chin" d="M360 380H660V424C640 456 580 478 512 478C446 478 392 460 364 426Z" fill="#1b1b1d"/>${rim('M388 393C376 415 364 455 360 500C359 545 356 580 346 628', 0.95)}${rim('M627 400C642 425 653 460 655 500C657 530 662 562 672 600', 0.9)}</g>
+        <g data-p="chest"><path d="${TORSO}" fill="${FUR}" ${ink}/><g clip-path="url(#${u}torso)"><path d="M444 600Q478 638 512 646Q548 638 580 600L550 636C547 680 540 735 531 794H500C492 735 480 680 474 637Z" fill="${DEEP}"/><path data-p="chin" d="M360 300H660V424C640 456 580 478 512 478C446 478 392 460 364 426Z" fill="#1b1b1d"/>${rim('M388 393C376 415 364 455 360 500C359 545 356 580 346 628', 0.95)}${rim('M627 400C642 425 653 460 655 500C657 530 662 562 672 600', 0.9)}</g>
           <path d="${TORSO}" fill="none" ${ink}/><path d="M454 610C462 620 471 627 474 637C480 680 492 735 499 780L500 803M566 612C558 622 552 626 550 636C547 680 540 735 531 778L529 803" fill="none" ${ink}/><path d="M438 796C432 808 433 820 440 829M461 797C457 810 460 824 468 831M559 795C561 808 561 820 556 831M586 795C592 806 593 818 589 829" fill="none" ${ink} stroke-width="5"/>
           <path d="M512 467C518 476 528 482 543 485C536 487 534 489 533 491C536 494 539 497 539 501C536 500 535 500 534 502C535 508 536 513 534 517C531 514 530 512 528 512C528 517 527 521 525 524C523 521 522 520 521 520C520 527 518 533 514 538C511 533 509 527 508 522C507 524 506 526 507 529C503 526 501 521 500 515C498 517 497 518 496 520C493 514 493 508 495 502C493 502 492 502 491 503C491 499 493 496 495 493C492 493 489 493 487 494C496 486 506 479 512 467Z" fill="#fbfaf6"/></g>
         <g data-p="head">
           ${ear('L')}<path d="${EAR.l}" fill="${FUR}" ${ink}/></g>${ear('R')}<path d="${EAR.r}" fill="${FUR}" ${ink}/></g>
-          <path d="${SKULL}" fill="${FUR}" ${ink}/><path d="M386 393C420 418 470 432 500 440C510 442.500 520 442.500 530 440C556 433 590 420 628 400" fill="none" ${ink} stroke-width="8"/>
+          <path data-p="skull" fill="${FUR}" ${ink}/>
           ${ear('L')}<path d="${EAR.l}" fill="${FUR}"/><g clip-path="url(#${u}earl)">${rim('M408 88C420 122 440 150 458 168', 0.55)}</g><path d="${COPPER.l}" fill="url(#${u}cl)" stroke="${INK}" stroke-width="4.500" stroke-linejoin="round"/><path d="${hairs.l}" fill="none" stroke="${INK}" stroke-width="2.600" stroke-linecap="round"/></g>
           ${ear('R')}<path d="${EAR.r}" fill="${FUR}"/><g clip-path="url(#${u}earr)">${rim('M563 168C582 150 602 128 614 88', 0.55)}</g><path d="${COPPER.r}" fill="url(#${u}cr)" stroke="${INK}" stroke-width="4.500" stroke-linejoin="round"/><path d="${hairs.r}" fill="none" stroke="${INK}" stroke-width="2.600" stroke-linecap="round"/></g>
           <g clip-path="url(#${u}skull)">${rim('M458 168Q512 152 563 168', 0.85)}${rim('M686 240C676 262 672 285 672 308C671 332 664 352 654 372C648 386 644 400 646 424')}</g>
-          <path d="M458 168Q512 152 563 168M660 262C668 278 672 292 672 308C671 332 664 352 652 372C642 388 630 399 614 407" fill="none" ${ink}/>
-          ${eye('l')}${eye('r')}
-          <path d="M494 364Q516 360 538 364C540 373 534 377 529 379C524 387 520 389 516 389C512 389 508 387 503 379C498 377 492 373 494 364Z" fill="#6a474d"/><path d="M498 372q9 -1 11 9q-7 -1 -11 -9zM534 372q-9 -1 -11 9q7 -1 11 -9z" fill="${INK}"/>
-          <path d="M492 352C490 362 491 372 498 377C504 380 509 388 516 389C523 388 528 380 534 377C541 372 542 362 540 352M494 364Q516 360 538 364" fill="none" ${ink} stroke-width="${small ? 6 : 4.6}"/><path data-p="mouth" fill="none" ${ink} stroke-width="${small ? 6 : 4.6}"/>
-          <g clip-path="url(#${u}furw)" fill="none" stroke="#f7f3ea" stroke-width="${ww}" stroke-linecap="round">${wh}</g>${small ? '' : `<path d="${BROWS.join('')}" fill="none" stroke="#f7f3ea" stroke-width="2.800" stroke-linecap="round"/>`}
+          <path d="M458 168Q512 152 563 168M660 262C668 278 672 292 672 308C671 332 664 352 652 372" fill="none" ${ink}/><path data-p="jaw" fill="none" ${ink} stroke-width="${small ? 8.5 : 7.4}"/>
+          <g data-p="eyes">${eye('l')}${eye('r')}</g>
+          <g clip-path="url(#${u}mouth)"><path data-p="mouth" fill="#3b1518" stroke="#74343a" stroke-width="15"/>
+            <g data-p="jawset"><path d="M497 420C497 408 535 408 535 420L540 474C541 490 529 493 516 493C503 493 491 490 492 474Z" fill="#c4666b"/><path d="M516 424V476" stroke="#a04b52" stroke-width="4" stroke-linecap="round" fill="none"/></g><g data-p="lowfangs"><path d="M481 492Q482 474 487 466Q493 476 494 494ZM551 492Q550 474 545 466Q539 476 538 494Z" fill="#fbf7ec"/></g>
+            <g data-p="fangs" fill="#fbf7ec"><path d="M477 378H497Q495 404 488 416Q479 404 477 378ZM555 378H535Q537 404 544 416Q553 404 555 378Z"/></g></g>
+          <g data-p="nose"><path d="M494 364Q516 360 538 364C540 373 534 377 529 379C524 387 520 389 516 389C512 389 508 387 503 379C498 377 492 373 494 364Z" fill="#6a474d"/><path d="M498 372q9 -1 11 9q-7 -1 -11 -9zM534 372q-9 -1 -11 9q7 -1 11 -9z" fill="${INK}"/>
+          <path d="M492 352C490 362 491 372 498 377C504 380 509 388 516 389C523 388 528 380 534 377C541 372 542 362 540 352M494 364Q516 360 538 364" fill="none" ${ink} stroke-width="${small ? 6 : 4.6}"/></g><path data-p="lip" fill="none" ${ink} stroke-width="${small ? 6 : 4.6}"/><path data-p="mouth" fill="none" ${ink} stroke-width="${small ? 6 : 4.6}"/>
+          <g clip-path="url(#${u}furw)" fill="none" stroke="var(--wi, #f7f3ea)" stroke-width="${ww}" stroke-linecap="round">${fan}</g>${small ? '' : `<path data-p="eyes" d="${BROWS.join('')}" fill="none" stroke="var(--wi, #f7f3ea)" stroke-width="2.800" stroke-linecap="round"/>`}
         </g></svg>`;
         const parts = {};
         host.querySelectorAll('[data-p]').forEach((n) => (parts[n.dataset.p] ??= []).push(n));
@@ -113,7 +123,7 @@
       }
 
       const mix = (a, b, t) => a + (b - a) * t, pt = (p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
-      const REST = { breath: 0, blink: 0, earL: 0, earR: 0, tail: 0, tip: 0, lift: 0, wide: 0 };
+      const REST = { breath: 0, blink: 0, earL: 0, earR: 0, tail: 0, tip: 0, lift: 0, wide: 0, yawn: 0 };
       /* the tail lies on the shelf, folds over its front edge at HINGE, and only what hangs below moves */
       const HINGE = [234, 868], LYING = 'M410 784C350 782 300 780 268 802C244 818 233 840 234 868';
       const HANG = (() => { const cubic = (p, t) => [0, 1].map((i) => (1 - t) ** 3 * p[0][i] + 3 * (1 - t) ** 2 * t * p[1][i] + 3 * (1 - t) * t * t * p[2][i] + t ** 3 * p[3][i]); const A = [HINGE, [235, 905], [258, 940], [300, 940]], B = [[300, 940], [321, 940], [338, 936], [350, 927]], out = []; for (let i = 0; i <= 18; i++) out.push(cubic(A, i / 18)); for (let i = 1; i <= 9; i++) out.push(cubic(B, i / 9)); return out; })();
@@ -126,11 +136,17 @@
         const s = 1 + 0.011 * p.breath;
         set('chest', 'transform', `translate(515 834) scale(${1 + 0.004 * p.breath} ${s}) translate(-515 -834)`);
         set('trunk', 'transform', `translate(515 834) scale(${1 + 0.008 * p.breath} ${s}) translate(-515 -834)`);
-        const [lx, ly] = cat.look, y = -4.6 * p.breath - 11 * p.lift + ly * 2;
-        const head = `translate(${lx * 3} ${y}) rotate(${lx * 1.6 - 2.2 * p.lift} 515 420)`;
-        set('head', 'transform', head); set('whisk', 'transform', head); set('chin', 'transform', `translate(${lx * 2} ${y * 0.6})`);
-        set('earL', 'transform', `rotate(${p.earL - 3 * p.lift} 408 226)`); set('earR', 'transform', `rotate(${p.earR + 3 * p.lift} 616 226)`);
-        const F = FACES[cat.face ?? face]; set('mouth', 'd', F.mouth);
+        const [lx, ly] = cat.look, y = -4.6 * p.breath - 11 * p.lift - 17 * p.yawn + ly * 2 * (1 - p.yawn);
+        const head = `translate(${lx * 3} ${y}) rotate(${lx * 1.6 - 2.2 * p.lift - 3.5 * p.yawn} 515 420)`;
+        set('head', 'transform', head); set('whisk', 'transform', head); set('chin', 'transform', `translate(${lx * 2} ${y * 0.6 + 58 * p.yawn})`);
+        set('earL', 'transform', `rotate(${p.earL - 3 * p.lift - 15 * p.yawn} 446 186)`); set('earR', 'transform', `rotate(${p.earR + 3 * p.lift + 15 * p.yawn} 577 186)`);
+        const F = FACES[cat.face ?? face]; const o = p.yawn, m = morph(MOUTH, o), j = morph(JAW, o);
+        set('mouth', 'd', `M${pt(m[0])}${curve(m.slice(1))}Z`); set('lip', 'd', `M516 ${389 - 13 * o}V${mix(400, 397, o)}`);
+        set('jaw', 'd', `M652 372${curve(j)}`);
+        set('skull', 'd', `M458 168Q512 152 563 168C612 180 646 218 660 262C668 278 672 292 672 308C671 332 664 352 652 372${curve(j)}C354 345 349 328 349 309C349 290 354 278 360 264C374 218 408 180 458 168Z`);
+        set('eyes', 'transform', `translate(0 ${-9 * o})`); set('nose', 'transform', `translate(0 ${-13 * o})`);
+        set('jawset', 'transform', `translate(0 ${-84 * (1 - o)})`); set('fangs', 'transform', `translate(0 ${378 + 22 * (1 - o)}) scale(1 ${Math.min(1, 1.25 * o)}) translate(0 -378)`); set('lowfangs', 'transform', `translate(0 ${496 - 84 * (1 - o)}) scale(1 ${Math.min(1, 1.25 * o)}) translate(0 -496)`);
+        set('fanL', 'transform', `translate(0 ${-10 * o}) rotate(${9 * o} 455 383)`); set('fanR', 'transform', `translate(0 ${-10 * o}) rotate(${-9 * o} 577 383)`);
         for (const k of ['l', 'r']) {
           const e = (k === 'l' ? left : right)(F.eye), shut = Math.max(0, p.blink), level = (e.a[1] + e.b[1]) / 2 + 1; for (const c of ['a', 'b']) e[c] = [e[c][0], mix(e[c][1], level, Math.min(1, shut * 1.5))]; e.wing = [e.wing[0], mix(e.wing[1], level - 3, Math.min(1, shut * 1.5))]; e.tear = [e.tear[0], mix(e.tear[1], level + 1, Math.min(1, shut * 1.5))]; const meet = [0, 1].map((i) => [mix(e.up[i][0], e.lo[i][0], 0.7), mix(e.up[i][1], e.lo[i][1], 0.93)]), c = [0, 1].map((i) => [mix(e.up[i][0], meet[i][0], shut), mix(e.up[i][1] - 3 * p.wide, meet[i][1], shut ** 1.35)]), low = [0, 1].map((i) => [mix(e.lo[i][0], meet[i][0], shut), mix(e.lo[i][1], meet[i][1], shut)]);
           const lid = `C${pt(c[0])} ${pt(c[1])} ${pt(e.b)}`;
@@ -147,7 +163,7 @@
       const cats = [...document.querySelectorAll('.cat')].map(draw);
       let dark = q.get('theme') !== 'light', still = false, now = 0, last = 0, pointer = null, pointerAt = -99;
       document.body.classList.toggle('dark', dark && !q.has('trace')); document.body.classList.toggle('trace', q.has('trace'));
-      const on = {}, next = { blink: 2.2, ear: 4, tail: 3 };
+      const on = {}, next = { yawn: 24, blink: 2.2, ear: 4, tail: 3 };
       const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
       const bump = (t, up, hold, down) => (t < up ? ease(t / up) : t < up + hold ? 1 : 1 - ease((t - up - hold) / down));
       const start = (n) => (on[n] = now);
@@ -156,15 +172,24 @@
         const dt = Math.min(0.05, ms / 1000 - last); last = ms / 1000;
         if (!still) {
           now += dt;
-          if (now > next.blink) { start('blink'); next.blink = now + 3 + Math.random() * 4.5; }
+          if (now > next.blink) { if (since('yawn') > 5) start('slow'); next.blink = now + 5.5 + Math.random() * 5.5; }
+          if (now > next.yawn) { start('yawn'); next.yawn = now + 40 + Math.random() * 40; }
           if (now > next.ear) { start('ear'); on.earSide = Math.random() < 0.5 ? 'earL' : 'earR'; next.ear = now + 6 + Math.random() * 8; }
           if (now > next.tail) { start('tail'); next.tail = now + 5 + Math.random() * 6; }
           const p = { ...REST };
           p.breath = 0.5 - 0.5 * Math.cos((now * 2 * Math.PI) / 4.4);
-          p.blink = Math.max(bump(since('blink'), 0.09, 0.04, 0.17), 0.97 * bump(since('slow'), 0.6, 0.45, 0.85));
+          p.blink = 0.97 * bump(since('slow'), 0.6, 0.45, 0.85);
+          /* yawn: a breath in while the mouth slowly opens, a held stretch, a quicker close, eyes last */
+          const Y = since('yawn');
+          if (Y < 5) {
+            p.yawn = Y < 0.25 ? 0 : Y < 0.75 ? 0.16 * ease((Y - 0.25) / 0.5) : Y < 1.75 ? 0.16 + 0.84 * ease((Y - 0.75) / 1) : Y < 2.55 ? 1 + 0.035 * Math.sin((Y - 1.75) * 3.9) : 1 - ease((Y - 2.55) / 0.62);
+            p.blink = Math.max(p.blink, Y < 2.9 ? ease((Y - 0.2) / 0.85) : 1 - ease((Y - 3.15) / 0.95));
+            p.breath = mix(p.breath, Y < 2.5 ? 2.3 * ease((Y - 0.3) / 1.6) : 2.3 * (1 - ease((Y - 2.5) / 1.1)), Y < 4 ? ease(Y / 0.5) : 1 - ease((Y - 4) / 1));
+          }
           const f = since('ear'); if (f < 0.7) p[on.earSide ?? 'earL'] = (on.earSide === 'earR' ? 1 : -1) * 15 * Math.exp(-4.5 * f) * Math.sin(f * 21);
           const w = since('tail'); p.tail = 3.2 * Math.sin(now * 0.8) + (w < 2.2 ? 9 * Math.sin((w * 2 * Math.PI) / 2.2) * ease(w / 0.3) * (1 - ease((w - 1.4) / 0.8)) : 0);
           p.tip = 5 * Math.sin(now * 0.8 - 0.9) + (w < 2.4 ? 15 * Math.sin((Math.max(0, w - 0.18) * 2 * Math.PI) / 2.2) * (1 - ease((w - 1.6) / 0.8)) : 0);
+          if (Y < 5) p.tip += 16 * bump(Y - 0.8, 0.9, 0.9, 0.9);
           p.lift = bump(since('greet'), 0.38, 1.3, 0.9); p.wide = bump(since('greet'), 0.22, 1.5, 1);
           for (const c of cats) {
             let t = [0, 0];
@@ -174,7 +199,7 @@
         }
         requestAnimationFrame(frame);
       }
-      if (q.has('poses')) JSON.parse(q.get('poses')).forEach((p, i) => { cats[i].look = p.look ?? [0, 0]; cats[i].face = p.face; show(cats[i], { ...REST, ...p }); });
+      if (q.has('poses')) JSON.parse(q.get('poses')).forEach((p, i) => { cats[i].look = p.look ?? [0, 0]; cats[i].face = p.face; cats[i].host.classList.toggle('black', !!p.black); show(cats[i], { ...REST, ...p }); });
       else if (q.has('pose') || q.has('trace')) { const p = { ...REST, ...JSON.parse(q.get('pose') || '{}') }; cats.forEach((c) => { if (p.look) c.look = p.look; show(c, p); }); }
       else requestAnimationFrame(frame);
       addEventListener('pointermove', (e) => { pointer = [e.clientX, e.clientY]; pointerAt = now; });
@@ -182,6 +207,7 @@
       document.querySelectorAll('[data-face]').forEach((b) => { const sync = () => document.querySelectorAll('[data-face]').forEach((o) => o.setAttribute('aria-pressed', o.dataset.face === face)); b.onclick = () => { face = b.dataset.face; sync(); if (still) cats.forEach((c) => show(c, REST)); }; sync(); });
       if (!q.has('poses')) document.querySelectorAll('[data-do]').forEach((b) => (b.onclick = () => { still = false; stillButton(); start(b.dataset.do); }));
       const stillButton = () => document.getElementById('still').setAttribute('aria-pressed', still);
+      if (!q.has('poses')) document.getElementById('whiskers').onclick = (e) => e.currentTarget.setAttribute('aria-pressed', document.body.classList.toggle('black'));
       if (!q.has('poses')) document.getElementById('still').onclick = () => { still = !still; if (still) cats.forEach((c) => { c.look = [0, 0]; show(c, REST); }); stillButton(); };
       if (!q.has('poses')) document.getElementById('theme').onclick = () => document.body.classList.toggle('dark', (dark = !dark));
     </script>
