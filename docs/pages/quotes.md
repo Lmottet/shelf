@@ -19,7 +19,7 @@ Your own Quotes, as a flat list. For each:
 3. The book (title, Authors, cover) and the page or chapter.
 
 Your spoiler Quotes are never blurred. Other members' Quotes are not here: they show on
-[the book](book.md) and in their Library.
+[the book](book.md) page, with their copy.
 
 ## Sort and search
 

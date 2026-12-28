@@ -14,9 +14,7 @@ Choosing an Author's name on [the book](book.md). There is no list of Authors.
 
 1. The Author's name.
 2. **Their books**, by publication year (unknown last), then title: cover, title, year, language.
-3. **Yours**, on each book you have: "you have it" (owned or borrowed) or "on your Wishlist", and
-   finished, being read or stopped, in the words of [My library](library.md). Other books show
-   nothing.
+3. **Yours**: the marks of [shared](shared.md), "'Yours' marks".
 
 Nothing says who else has a book: that is on its page.
 

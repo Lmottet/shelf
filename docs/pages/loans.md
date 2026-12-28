@@ -31,8 +31,8 @@ A borrowed book with no loan recorded is not here; [My library](library.md) filt
 - **Returned** (lent) or **I gave it back** (borrowed), in one press, dated today. The row stays where
   it is until you leave the page or change the search.
 - **Lend a book:** a dialog in which you pick one of your owned books that isn't lent, then who to
-  and a date, today unless you change or clear it. You pick a member by default; an option for
-  someone outside the group lets you type a name instead.
+  and a date, today unless you change or clear it. Who to is chosen as in "Choosing a member"
+  ([shared](shared.md)).
 - **Add to my books:** on a loan a member recorded to you, while you don't have the book as borrowed.
   A Wishlist copy turns borrowed. When you own the book, it is not offered.
 

@@ -2,11 +2,11 @@
 
 Placeholders only. Real values live in the Render dashboard and GitHub secrets, never in this repo.
 
-Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](POST-DEPLOY.md).
+Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](POST-DEPLOY.md). The one-off checks and their results are in [`CHECKS.md`](CHECKS.md).
 
 ## Pipeline
 
-1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
+1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. Before releasing, `deploy.yml`'s `settings` job checks that the web app's Sentry secret and variable are set. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
 2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which tries the pending migrations on a Neon branch (see "Trying migrations first"), migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image. After that, `deploy.yml` builds the web app and uploads it to Cloudflare (see "Web app").
 3. A failing migration stops the job before the hook, so the previous version keeps serving.
 4. `Rollback` calls the same `release.yml` without migrating, so `:latest` moves to the rolled-back image. Deploy passes it `NEON_DIRECT_URL`, `NEON_API_KEY` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
@@ -26,7 +26,7 @@ Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](
 
 - Environment `production` (Settings > Environments), limited to the `main` branch, holding the variable `SENTRY_WEB_DSN` and the secrets `SENTRY_AUTH_TOKEN` (both under "Web app"), `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`), `CLOUDFLARE_API_TOKEN` (see "Web app").
 - Actions variables: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash) `NEON_PROJECT_ID` (Neon > Project settings) and `CLOUDFLARE_ACCOUNT_ID`.
-- After the first push, set the `shelf-api` package on ghcr.io to **public** so Render can pull it without a registry credential (the repo is public and the image holds no secrets).
+- The `shelf-api` package on ghcr.io is **public**, so Render pulls it without a registry credential (the repo is public and the image holds no secrets). A fork sets this after its first push.
 
 ### Trying migrations first
 
@@ -76,7 +76,7 @@ Until this is done, put any non-empty placeholder in the four Google variables: 
 
 1. In the Google Cloud console, create a project (e.g. `shelf`).
 2. **Google Auth Platform** > Get started (the OAuth consent screen): app name `Hexbound` (what people signing in read; the project itself is named `shelf`), your support email, audience **External**. Under Data access the app needs only `openid`, `email` and `profile`, which are not sensitive scopes, so Google does not review the app.
-3. **Audience**: while the app is in **Testing**, only the listed test users can sign in. Add yourself, then **Publish app** before inviting other Users.
+3. **Audience**: while the app is in **Testing**, only the listed test users can sign in. Add yourself, then **Publish app** before inviting other Users ("Privacy policy", below, comes first).
 4. **Clients** > Create client > **Web application**:
    - Authorized redirect URI: `<PUBLIC_API_URL>/auth/google/callback`. Add one per address the API answers on (the `onrender.com` one and, later, `https://api.<your-domain>`). Google requires an exact match.
    - No JavaScript origins are needed: the browser never talks to Google directly.
@@ -95,9 +95,10 @@ Until this is done, put any non-empty placeholder in the four Google variables: 
 
 No iOS client: the app is Android only for now.
 
-8. **Privacy policy**, before publishing the app:
-   - Cloudflare > the domain > **Email** > **Email Routing**: route `privacy@<your-domain>` to the Admins' mailbox and send it a test message. The web app's `/privacy` page shows this address.
-   - **Google Auth Platform** > **Branding**: set the privacy policy link to `https://<your-domain>/privacy`, once that page is deployed.
+#### Privacy policy (before "Publish app" in step 3)
+
+- Cloudflare > the domain > **Email** > **Email Routing**: route `privacy@<your-domain>` to the Admins' mailbox and send it a test message. The web app's `/privacy` page shows this address.
+- **Google Auth Platform** > **Branding**: set the privacy policy link to `https://<your-domain>/privacy`, once that page is deployed.
 
 ### Google Cloud: production Android client (mobile release)
 
@@ -119,10 +120,10 @@ The API reports every `error!` and panic to Sentry (ADR 0015), only when `SENTRY
 
 Done once (2026-12-27): the organization `lmottet` in the **EU** region, fixed from then on; the project `shelf-api`, with IP storage off, a `[Remove] [Anything] from [$user.geo.**]` data scrubbing rule, and one email alert on a new issue or a regression. The free plan takes 5,000 errors a month, then drops them.
 
-By hand, once the release that reads it is deployed:
+`SENTRY_DSN` is set. To set it again, or on a new service:
 
 1. Copy the DSN from Sentry > `shelf-api` > Settings > Client Keys into `SENTRY_DSN` in Render > Environment (a Blueprint sync adds no `sync: false` value). Saving restarts the API.
-2. Check the rest at the first error: see "Error reports" under "Checks to record".
+2. Check the rest at the first error: see "Error reports" in [`CHECKS.md`](CHECKS.md).
 
 The mobile app reports to the project `shelf-mobile`: its DSN is in `apps/mobile/eas.json`, and the upload token is an EAS environment variable (`apps/mobile/README.md`, "Source map token").
 
@@ -220,6 +221,8 @@ Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the 
 
 ### Domain and uptime
 
+Adding or changing the `api.` address also means: `PUBLIC_API_URL` and `WEB_ORIGIN` on Render, the `API_BASE_URL` variable in GitHub and in `shelf-ops`, the Google redirect URI ("Google Cloud"), and `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json`.
+
 - `img.<your-domain>`: connected from R2, not by a CNAME (see "Cloudflare R2").
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
 - `EXPO_PUBLIC_API_URL` in the production profile of `apps/mobile/eas.json` is the `api.` address.
@@ -246,87 +249,3 @@ So, in order:
 1. Before starting a Rollback, look in Actions for a running or queued **Deploy**, and cancel it (not while its release job is migrating; let that finish).
 2. **Do not merge** while a Rollback is queued or running.
 3. After the Rollback, check the run is green (not cancelled), then **revert the bad commit on `main` before merging anything else**. If that commit added a migration, keep the migration file and revert the rest: CI refuses a removed migration, and sqlx refuses to run when an applied one is missing.
-
-## Checks to record after the first real deploy
-
-- [x] Render sets `X-Forwarded-For` as expected (one test request; used by rate limiting).
-- [ ] Rate limiting tells visitors apart by `CF-Connecting-IP`. After the deploy:
-  1. On one network, call `GET <PUBLIC_API_URL>/auth/google/start` in a loop, about twice a second, until it answers `429`, and keep it running. Meanwhile, call it 5 times from a device on another network (a phone on mobile data): none of the 5 may get `429`.
-  2. From one network, call it 30 times with a different forged `CF-Connecting-IP` each time, on `<PUBLIC_API_URL>` and again on the `onrender.com` address: each time it must still be limited, or refused before reaching the API.
-- [x] Neon's Postgres major (19) matches CI and docker-compose. Keep the backup client on 19 too.
-- [x] Image size fits the free instance. Memory use could not be measured (see the table).
-- [x] A failing migration leaves the old version serving (by test and step order, not run against production).
-- [x] Rollback to an older SHA works without a rebuild.
-- [ ] Web sign-in end to end, once the web app is deployed on `<your-domain>` (`WEB_ORIGIN` = `https://<your-domain>`, `PUBLIC_API_URL` = `https://api.<your-domain>`). In a private window:
-  1. Open `https://<your-domain>/` signed out: the app shows `/login`. "Sign in with Google" goes to `https://api.<your-domain>/auth/google/start?redirect=/`, then Google, and comes back signed in on the home page with your display name in the header.
-  2. In the browser's dev tools, `shelf_session` is set on `api.<your-domain>` only (no `Domain` attribute), with `HttpOnly`, `Secure` and `SameSite=Lax`. `GET /me` from the web app carries it, and its CORS preflight succeeds (no CORS error in the console).
-  3. Signed out, open a deeper address (e.g. `https://<your-domain>/?check=1`), sign in: you land back on it, not on home.
-  4. Sign out from the user menu: `POST /auth/logout` returns 204, the cookie is gone, and reloading `/` shows `/login`.
-  5. With an account that has no Invitation, sign-in ends on `/login` with the neutral "couldn't sign you in" message.
-
-- [ ] Error reports (#373), after `SENTRY_DSN` is set. They need one real error: wait for the first.
-  1. `SENTRY_DSN` is set on the API service in Render.
-  2. The email arrives for the new issue.
-  3. Its stack names functions with their file and line (this is the first proof that the release image keeps them), its release is the SHA `/healthz` reports, and it holds nothing beyond ADR 0015's list.
-  4. Claude reads it with the `sentry` CLI and finds its log lines ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
-- [ ] Web error reports (#374), after the first Deploy with `SENTRY_WEB_DSN` and `SENTRY_AUTH_TOKEN` set:
-  1. The Deploy's web job is green, and `curl -s $APP/assets/<a script of the page>.js.map` answers the app's page, not a map.
-  2. On `$APP`, in the browser's console: `setTimeout(() => { throw new Error('check by hand') })`. No Content Security Policy violation appears, and an issue shows up in `shelf-web`.
-  3. The email arrives.
-  4. The issue names the release (the commit of the Deploy) and the route, and its stack is readable (function, file, line) for a real crash. The console error of step 2 has no app frame: check the stack on the first real one.
-  5. The event holds the User UUID, and no address, IP, header or breadcrumb.
-  6. Claude reads it with the `sentry` CLI ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
-- [ ] Mobile error reports (#375), with the first APK that carries Sentry. Set the token first (`apps/mobile/README.md`, "Source map token"), and check that the Sentry project `shelf-mobile` has IP storage off, the `$user.geo.**` removal rule and the email alert (done 2026-12-27).
-  1. The released app has nothing that crashes on demand. On a throwaway branch, never merged and **never published as an update**, add three buttons to the home screen: one `onPress={() => nativeCrash()}` (from `@sentry/react-native`), one `onPress={() => { throw new Error('check by hand'); }}`, and one that sets a state that makes the screen throw while it draws (`if (broken) throw new Error('check the screen');`: React takes this another way than the second). Build it with `eas build --platform android --profile production` and install it on your phone only. Each build gets a higher `versionCode`, so Android will not install the released APK over it: uninstall it first (step 7).
-  2. Signed in, press each once, and open the app again after each (a native crash is sent at the next start). The third shows the "Something went wrong" screen.
-  3. Each of the three makes an issue in `shelf-mobile` and an email. The JavaScript stacks show function, file and line of this repo, not of a bundle; the native one shows its Java or C++ frames. The release is `dev.lmottet.shelf@<version>+<build>`.
-  4. Open the **raw JSON** of the native event (the event's "JSON" link), since our code did not strip it. Read every field: `user` holds the UUID only, with no email, name or IP; no `breadcrumbs`; no attachment (screenshot, view hierarchy); no geo; nothing in `contexts`, `tags`, `extra` or `threads` that names you or the phone's owner, or holds typed text; read the exception's message, which is not scrubbed.
-  5. Sign out and press the native button again: `user` may then hold an identifier the SDK made for this installation, and nothing else.
-  6. The JavaScript event's `user` is the UUID, and it has the tags `route` (file names, never an address) and no breadcrumbs.
-  7. Publish nothing from the branch. Uninstall the throwaway app, then install the released APK and sign in.
-  8. After the first over-the-air update from the released APK, check that an error from it has a readable stack and the tag `expo.updates.update_id`.
-     Anything unwanted in a native event is removed by a data scrubbing rule in the Sentry project, then recorded here.
-
-Results go here, with the date:
-
-| Check                       | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Date       |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `X-Forwarded-For`           | Rate-limit bucket follows the entry Render appends, not a client-supplied one. `GET /auth/google/start` (auth limiter, burst 10) was called 30 times per run: with no header, one forged value repeated, and a different forged leftmost value each time, all gave ~11 allowed and ~19 `429`. One early run with varying values gave 22/8 and did not reproduce (cause unknown; a limiter reset from an instance restart is the likely one). The raw header was not observed, so which hop Render appends is inferred, not seen. Unknown routes (the 404 fallback) did not get a `429` in 200 parallel requests, so the global limiter may not cover them. Superseded: the API now keys on `CF-Connecting-IP` (#301), whose check above is still to run. | 2026-12-20 |
-| Image size                  | 16.0 MB compressed, linux/amd64 (sum of the layers in the ghcr manifest). Anonymous pull works, so the package is public.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 2026-12-20 |
-| Memory                      | Not measured: Render shows memory and CPU only on paid plans. No crash or out-of-memory restart in the 12 hours of the service's event timeline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 2026-12-20 |
-| Rollback                    | Ran **Rollback** to the previous image `sha-b05745a` while `ccc56ee` was live: 27 s, no rebuild, no migration, `/healthz` reported `b05745a`. Rolled forward to `ccc56ee` the same way (27 s, `/healthz` reported `ccc56ee`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 2026-12-20 |
-| Rollback after #25          | Ran **Rollback** to `40e0fc8` while `eba92ec` was live, then rolled forward the same way. Both green (55 s and 81 s), `/healthz` reported each SHA, and `:latest` had the digest of that image after each. A SHA that is not on `main`, and a commit on `main` with no image, were both refused in the check job with the release skipped.                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-22 |
-| Failing migration           | Accepted on evidence, not run on production. `release.yml` tries pending migrations on a Neon branch, then migrates, and only then calls the Render hook, so a failure in either step stops the job first. The test "a failing migration stops the deploy, deletes the branch and prints no data" (`infra/try-migrations.test.mjs`) covers the branch check, with Neon stubbed.                                                                                                                                                                                                                                                                                                                                                                          | 2026-12-23 |
-| Web sign-in end to end      | Step 1 (sign in) passed, reported by the maintainer, and in regular use since. Steps 2 to 5 not run.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-23 |
-| API error reports (#373)    | Not run: no real API error had happened. `SENTRY_DSN` is set on the service (step 1). Since the deploy of `da349b0` the logs held no `error` line, and signed-in request lines named the User. #373 was closed on the assumption that the rest works: run steps 2 to 4 at the first error.                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-28 |
-| Web error reports (#374)    | Steps 1, 2, 3, 5 and 6 passed on `da349b0`: a `.map` address answered the app's page; the console error made `SHELF-WEB-1` with no CSP violation; the email arrived; the event held the User UUID, release and route, with no address, IP, header or breadcrumb; the `sentry` CLI read it. Step 4's readable stack waits for a real crash.                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-28 |
-| Mobile error reports (#375) | Not run: no APK with Sentry built yet (the 2026-12-24 build predates it). `SENTRY_AUTH_TOKEN` is set on EAS (`@lmottet/shelf`, production). #375 was closed on the assumption that it works: run the steps with the first APK, the raw native event above all.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2026-12-28 |
-
-### R2 checks
-
-Run on `shelf-blog-dev` on 2026-12-23 (UTC) through the API's own routes, except the browser one. Run that once something on the web origin uploads.
-
-- [x] A presigned `PUT` with signed `Content-Type` and `Content-Length` is accepted.
-- [x] The same URL refuses another `Content-Type`.
-- [x] The same URL refuses a body of another size.
-- [x] The API's signer works against R2 with region `auto`.
-- [ ] A browser on the web origin can `PUT` to a presigned URL with no CORS error (repeat on `shelf-blog` in production).
-- [x] The scoped token can HEAD, LIST and DELETE.
-- [x] A real ListObjectsV2 response is the shape of `apps/api/tests/api/blog/list_objects_v2.xml`.
-
-| Check                            | Result                                                                                     | Date       |
-| -------------------------------- | ------------------------------------------------------------------------------------------ | ---------- |
-| Signed `PUT` accepted            | 200                                                                                        | 2026-12-23 |
-| Wrong type refused               | 403                                                                                        | 2026-12-23 |
-| Wrong size refused               | 403 for one byte too many                                                                  | 2026-12-23 |
-| Region `auto`                    | Accepted                                                                                   | 2026-12-23 |
-| CORS preflight                   | Allowed from `http://localhost:5173` (dev) and `https://hexbound.page` (production)        | 2026-12-23 |
-| Browser `PUT` (CORS)             | Not run                                                                                    | not done   |
-| Token: HEAD, LIST, DELETE        | All work; deleting a Post emptied its prefix                                               | 2026-12-23 |
-| ListObjectsV2 and `LastModified` | Keys percent-encoded (`encoding-type=url`), `LastModified` like `2026-12-23T23:51:16.796Z` | 2026-12-23 |
-
-## Google mobile sign-in (spike outcome, #10)
-
-Question: can the OIDC crate verify a raw mobile ID token? Settled pragmatically: #8 already verifies web ID tokens with `jsonwebtoken` and a cached JWKS (`apps/api/src/auth/google.rs`), not `openidconnect`, because that needs no discovery round trip and handles a token we did not request ourselves. Mobile tokens are plain Google RS256 ID tokens, so `POST /auth/google/mobile` reuses the same verification (`GoogleSignIn`), checking `iss`, `exp` (against the app `Clock`), `email_verified` and the signature, with the audience allow-list `[GOOGLE_MOBILE_AUD]`. Set `GOOGLE_MOBILE_AUD` to the web client ID, and have the app request its ID token with that web client ID as server client ID. The `nonce` field is optional; when sent it must match the token's `nonce` claim.
-
-Mobile app (#55): `@react-native-google-signin/google-signin` 17.0.0, free "original" API, `webClientId` = the web client ID. That API **cannot send a nonce**: `configure()` and `signIn()` take no nonce, and on Android it builds the legacy `GoogleSignInOptions` with only `requestIdToken(webClientId)`. A nonce needs the paid Universal module (Credential Manager), so the app sends `{ id_token }` alone. Expo SDK 58 (React Native 0.88) builds for **Android 7.0, API 24** and up (`minSdk` in React Native's `libs.versions.toml`, unchanged by Expo).

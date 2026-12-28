@@ -15,6 +15,6 @@ Create a throwaway database on the same server (`shelf_<branch>`), point `DATABA
 - `#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]` gives a fresh database per test; `TestApp::new(pool)` (in `tests/api/support`) gives the Router, pool, `Clock` (adjustable) and a wiremock `mock` server whose URL fills `config`'s external base URLs.
 - `TestApp::new` uses generous limiters; `TestApp::strict` restores the real auth limiter.
 - `FakeGoogle` (`tests/api/support/google.rs`) signs ID tokens with a throwaway RSA key kept in `tests/api/support/` (not a secret) and plays JWKS and the token endpoint, PKCE check included.
-- `users(pool)` gives an app with an Admin and two Users signed in; `bearer_for` adds more.
+- `users(pool)` returns a `Users`: the app, the pool and the tokens of a signed-in Admin and two Users; `bearer_for` adds more.
 - The `users` trigger blocks deleting or demoting an Admin; a manual SQL demote must disable it first.
 - A test that asserts real elapsed time is named `timing_…`, and `.config/nextest.toml` runs it alone.

@@ -1,5 +1,7 @@
 # Rust libraries for the Discord bot
 
+Outcome: a dated record. The recommendation was followed (ADR 0006).
+
 Research for [#83](https://github.com/Lmottet/shelf/issues/83), part of the map [#82](https://github.com/Lmottet/shelf/issues/82). Checked 2026-12-21 against crates.io, the repositories and the Discord developer docs.
 
 ## Recommendation

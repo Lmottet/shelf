@@ -5,6 +5,28 @@ it needs something else. They describe behaviour, not layout or styling. A page 
 says whether it is built. Once built, code and tests win on detail. Principle numbers are the
 "UX Principles" in [`PRODUCT.md`](../../PRODUCT.md).
 
+## Choosing a member
+
+Wherever you say who lent you a book or who you lend to, you pick a member by default; an option for
+someone outside the group lets you type a name instead.
+
+## "Yours" marks
+
+A list of books that is not your own Library marks each book you have: "you have it" (owned or
+borrowed) or "on your Wishlist", and finished, being read or stopped, in the words of
+[My library](library.md). Other books show nothing.
+
+## Quiet lines
+
+A quiet line (principle 3) is for something dated today or yesterday, shown once beside what it is
+about. This browser remembers which it has shown, on any page, so another device shows them once
+more. A reached Reading goal's Badge adds no second line.
+
+## Endpoints
+
+A page's "Endpoints" section lists what to build against. Once the page is built, only the calls that
+are not obvious stay.
+
 ## Page, dialog, or in place
 
 - Anything worth linking to or coming back to is a **page**.
@@ -38,7 +60,7 @@ On desktop, from about 1024 px wide, opening a book or a Meeting from a list kee
 There is no undo. A confirmation is asked only when something typed or recorded would be lost for
 good, and it names what goes.
 
-- Asks: removing a book (its Readings, progress, Quotes, Tags and Loans go with it), a Reading, a
+- Asks: removing a book (its rating, notes, Readings, progress, Quotes, Tags and Loans go with it), a Reading, a
   Quote.
 - Doesn't ask: detaching a Tag, changing an Answer, removing a Wishlist entry with nothing
   recorded on it.
@@ -79,4 +101,4 @@ the retry still fails, the screen stays. No health check runs while pages are wo
 - Each list also remembers its last sort order in this browser. A sort in the address wins.
   A remembered order applies without being written to the address.
 - Opening a list from the navigation starts with no search or filter, in the remembered order.
-- Lists filter as you type. No "load more", except on the blog.
+- Lists filter as you type. Lists are never paged, except the blog's, through its "Older posts" link.

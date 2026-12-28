@@ -89,6 +89,8 @@ hardware acceleration". A real phone over USB (developer options, USB debugging)
 
 ## Development client
 
+Expo SDK 58 builds for Android 7.0 (API 24) and up.
+
 There is no Expo Go: the app runs in its own development client, rebuilt only when native
 dependencies or `app.config.ts` change. JavaScript reloads through Metro.
 
@@ -136,7 +138,7 @@ and updated over the air with `expo-updates`. No store, no CI. Why: `docs/adr/00
 ### Production values
 
 `eas.json`'s `production` profile is the only place they live: `APP_VARIANT=production`,
-`EXPO_PUBLIC_API_URL` (the API's `api.` address, see
+`EXPO_PUBLIC_SENTRY_DSN` ("Error reports"), `EXPO_PUBLIC_API_URL` (the API's `api.` address, see
 `infra/SETUP.md`, "Domain and uptime") and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (the web
 client ID; public, it ends up in the APK anyway). EAS applies that `env` to builds only:
 `eas update` bundles on your machine and would take `EXPO_PUBLIC_*` from your shell or `.env`,
@@ -179,8 +181,7 @@ eas build --platform android --profile production
 # 3. Download the APK, install it on a phone, sign in, check the home screen.
 curl -L -o hexbound-<version>.apk <APK URL>
 # 4. Publish it, tagged at the commit that was built.
-gh release create mobile-v<version> hexbound-<version>.apk --repo Lmottet/shelf --target <commit sha> \
-  --title "Hexbound mobile <version>" --notes "What changed for Users."
+gh release create mobile-v<version> hexbound-<version>.apk --repo Lmottet/shelf --target <commit sha> --title "Hexbound mobile <version>" --notes "What changed for Users."
 ```
 
 Users install from the release page (Android asks once to allow installs from the browser).
@@ -223,6 +224,8 @@ applies: take `apps/mobile` out of the workspace with its own lockfile, `@shelf/
 `@shelf/contract` copied in or packed, and record it in the ADR.
 
 ## Checks
+
+Agents: see the root `AGENTS.md`, "Local checks and CI". A person checking the whole package:
 
 ```sh
 pnpm --filter @shelf/mobile typecheck   # starts Metro briefly to generate the typed-routes types

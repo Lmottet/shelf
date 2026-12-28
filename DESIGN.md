@@ -148,9 +148,7 @@ components:
 
 Hexbound should feel like a friend's front room with a full bookcase: warm paper, walnut ink, cloth bindings faded to sage, one lamp of terracotta. It is a room for a small group that knows each other, not a shop and not a feed. The books are the colour in the room; the interface around them stays quiet, legible and familiar, so members can catalogue a pile of books in a few minutes and then browse each other's shelves at leisure.
 
-The baseline comes from the first mockup's "cozy" world (public shelf and the three phone screens). Its other look, the slate-and-indigo "command center", was rejected: Hexbound is one product with one palette, and work-heavy screens (Admin, tables, the ISBN queue) get density, not a different skin. Dark mode is the same room by lamplight, derived rather than inverted: walnut grounds, softened inks, never pure black or pure white.
-
-The mockup's other habits were left behind on purpose: tiny uppercase tracked labels above headings, emoji and glyphs standing in for icons, and decorative motion.
+There is one palette: work-heavy screens (Admin, tables, the ISBN queue) get density, not a different skin. Dark mode is the same room by lamplight, derived rather than inverted: walnut grounds, softened inks. No tracked uppercase labels, no emoji or glyphs as icons, no decorative motion.
 
 **Key Characteristics:**
 
@@ -166,13 +164,13 @@ A reading-room palette: paper and linen grounds, walnut ink, one cloth-binding g
 
 ### Primary
 
-- **Binding Sage** (#55705a) [`primary`, `ring`]: primary actions, the current selection, focus rings, links. A shade deeper than the mockup's #5F7A61 so it also passes as text on paper, card and linen. Lamplight: #8fb092 with walnut-ink text on it.
+- **Binding Sage** (#55705a) [`primary`, `ring`]: primary actions, the current selection, focus rings, links. Deep enough to pass as text on paper, card and linen. Lamplight: #8fb092 with walnut-ink text on it.
 - **Pressed Sage** (#48604a; lamplight #a6c3a8) [`primary-hover`]: hover and press on sage fills. Darker in light mode, lighter by lamplight, so the label keeps its contrast; a translucent `/90` sage would drop white text below 4.5:1.
 - **Sage Wash** (#e4e7dc, ink #48604a) [`primary-soft`]: positive or current states in pills (Reading, Owned).
 
 ### Secondary
 
-- **Terracotta** (#a04d35) [`highlight`]: the one warm note in a view, such as the Wishlist or a call to scan a book. Deeper than the mockup's #C86D51, which failed AA under white text. Lamplight: #e0896b with walnut-ink text.
+- **Terracotta** (#a04d35) [`highlight`]: the one warm note in a view, such as the Wishlist or a call to scan a book. Deep enough to pass AA under white text. Lamplight: #e0896b with walnut-ink text.
 - **Terracotta Wash** (#f3e0d5, ink #8e4430) [`highlight-soft`]: the same note as a pill.
 
 ### Neutral
@@ -203,7 +201,7 @@ Web loads both as self-hosted variable fonts (Fontsource). Mobile loads one file
 
 ### Hierarchy
 
-- **Page heading** (Playfair 600, 2.25rem, 1.15, -0.025em): one per page (`h1`, which defaults to the serif on the web).
+- **Page heading** (Playfair 600, 2.25rem, 1.15, -0.025em): one per page (`h1`, which defaults to the serif on the web). Narrow single-task pages (sign-in, display name, profile, not found) use `text-2xl`.
 - **Section heading** (Playfair 600, 1.5rem, 1.25): a page's sections; add `font-serif` to the `h2` (it is not the default, so dialog titles stay in Inter).
 - **Book title** (Playfair 600, 1.125rem, 1.375): a book's title wherever it is listed, except in the list beside a page, where the narrow column takes 0.875rem.
 - **Title** (Inter 600, 1rem): card and dialog titles that are not books.
@@ -226,14 +224,14 @@ Lifted, gently: surfaces are tonal first (paper, linen, card stock) and shadows 
 - `shadow-xs` (`0 1px 2px rgb(44 34 30 / .06)`): buttons, inputs.
 - `shadow-sm` (adds `0 2px 6px -2px / .08`): cards.
 - `shadow-md` (`0 8px 20px -6px / .14`): raised menus.
-- `shadow-lg` (`0 24px 48px -12px / .24`): dialogs and sheets.
+- `shadow-lg` (`0 24px 48px -12px / .24`): dialogs.
 - `shadow-cover`: a book standing on a shelf, cast left and down, with an inset light along the spine.
 
 Mobile approximates these with `shadow-sm`/`shadow-md` in black at low opacity (Android elevation takes no tint). Small black and white overlays are allowed where they model light on an object: the cover's spine crease and inset lights, a hairline ring on covers in dark mode.
 
 ## Shapes
 
-Softly bound: 12px is the base radius (`--radius`), with 8px and 10px for small controls, 16px for cards and sheets, and full pills for badges. Covers are 2:3 with a tighter spine-side corner (3px) than the fore-edge (6px). Borders are 1px.
+Softly bound: 12px is the base radius (`--radius`), with 8px and 10px for small controls, 16px for cards, and full pills for badges. Covers are 2:3 with a tighter spine-side corner (3px) than the fore-edge (6px). Borders are 1px.
 
 ## Components
 
@@ -264,9 +262,9 @@ The web specimen at `/specimen` (development builds only) shows every token and 
 
 ### Don't:
 
-- **Don't** add uppercase tracked labels above headings (the mockup's "CURRENTLY READING"); the heading carries the section.
+- **Don't** add uppercase tracked labels above headings; the heading carries the section.
 - **Don't** use emoji or glyphs (✕, ✓) as icons.
 - **Don't** bring back the slate/indigo admin look; Admin screens use this palette at higher density.
 - **Don't** use the serif for buttons, labels, inputs, numbers or table cells.
-- **Don't** use pure black, pure white or grey for surfaces or text; shadows are ink-tinted on the web, and black or white appears only as low-opacity light on an object (cover crease, mobile elevation).
-- **Don't** animate for decoration: transitions are 150ms ease-out and describe a state change.
+- **Don't** use pure black, pure white or grey for surfaces or text; shadows are ink-tinted on the web, and black or white appears only as low-opacity light on an object (cover crease, mobile elevation) or as the scrim behind a dialog.
+- **Don't** animate for decoration: transitions are 150ms ease-out (dialogs 200ms) and describe a state change.

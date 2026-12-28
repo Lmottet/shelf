@@ -1,15 +1,15 @@
 # shelf
 
-Track the books you own, want and read, in shared Libraries. A Rust API with a web app and an Android app.
+Shelf is the technical name of **Hexbound**: track the books you own, want and read, in shared Libraries. A Rust API with a web app and an Android app.
 
-| Folder              | What                                                 | Docs                                 |
-| ------------------- | ---------------------------------------------------- | ------------------------------------ |
-| `apps/api`          | Rust API (axum, sqlx, Postgres)                      | `AGENTS.md`                          |
-| `apps/web`          | Web app for Users and Admins (Vite, React, TanStack) | `apps/web/AGENTS.md`                 |
-| `apps/mobile`       | Android app (Expo)                                   | `apps/mobile/README.md`              |
-| `packages/contract` | TypeScript client generated from the API's OpenAPI   | `AGENTS.md`, "Contract"              |
-| `packages/shared`   | Platform-neutral TypeScript for both apps            | `docs/adr/0002-…`                    |
-| `infra`             | Deploys, backups, one-time setup                     | `infra/SETUP.md`, `infra/BACKUPS.md` |
+| Folder              | What                                                 | Docs                                                         |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------ |
+| `apps/api`          | Rust API (axum, sqlx, Postgres)                      | `AGENTS.md`                                                  |
+| `apps/web`          | Web app for Users and Admins (Vite, React, TanStack) | `apps/web/AGENTS.md`                                         |
+| `apps/mobile`       | Android app (Expo)                                   | `apps/mobile/README.md`                                      |
+| `packages/contract` | TypeScript client generated from the API's OpenAPI   | `AGENTS.md`, "Contract"                                      |
+| `packages/shared`   | Platform-neutral TypeScript for both apps            | `docs/adr/0002-one-web-app-and-shared-package.md`            |
+| `infra`             | Deploys, backups, one-time setup                     | `infra/SETUP.md`, `infra/BACKUPS.md`, `infra/POST-DEPLOY.md` |
 
 Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 

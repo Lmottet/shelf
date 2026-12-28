@@ -15,9 +15,8 @@ From [Book club](meetings.md), [Home](home.md), a notification or a Meeting post
 1. Date, start time and end time if there is one, in Paris time. A cancelled Meeting says so here.
 2. Place, link, or both.
 3. Your Answer.
-4. **The books and Series it discusses,** in order. For each book: cover, title and Authors, and on
-   one you have, what the [Series page](series.md) shows: "you have it" or "on your Wishlist", and
-   finished, being read or stopped. A Series shows its name only.
+4. **The books and Series it discusses,** in order. For each book: cover, title and Authors, and the
+   "Yours" marks of [shared](shared.md). A Series shows its name only.
 5. The description.
 6. **Who is going and who is not,** by name, and how many haven't answered. An Answer an Admin set
    says so.

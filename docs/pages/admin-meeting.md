@@ -23,6 +23,8 @@ From [Admin Meetings](admin-meetings.md): "New Meeting", or choosing one.
   then shows its page. A past date is accepted, to record a gathering after the fact.
 - **Books and Series:** search books by title, Author or ISBN, those added by hand included, and
   Series by name. Up to 10 in all, in the order the Admin puts them.
+- The search only covers books Hexbound already has. One it doesn't is looked up by ISBN on
+  [Add](add-book.md), which saves it without adding it to anyone's Library.
 - **Set a member's Answer,** saved at once, also after the start, to record who came. Nobody is
   notified, and nothing asks for confirmation.
 - **Cancel the Meeting,** offered while it is upcoming. The confirmation says it is final, that the
@@ -30,8 +32,6 @@ From [Admin Meetings](admin-meetings.md): "New Meeting", or choosing one.
 - **Delete** it. The confirmation names the Meeting by its date and says it goes for good, with
   everyone's Answers, and that nobody is told. On a Meeting still to start and not cancelled, it
   also says to cancel instead if the Meeting is off.
-- The search only covers books Hexbound already has. One it doesn't is looked up by ISBN on
-  [Add](add-book.md), which saves it without adding it to anyone's Library.
 
 ## What the form says by its button
 

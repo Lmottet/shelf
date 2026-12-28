@@ -10,4 +10,4 @@ status: accepted
 
 **Why**: Members already curate Series; deriving "same tome" from it adds no second structure to keep consistent. A curated Work would mean merging many orphan French Works by hand, for a group of 10 to 50 people.
 
-**Consequences**: A collector's and a standard Edition each carry their own membership (a little duplication). Standalone books outside any Series have no translation link, and a split is not linked to its original. If Stats or "who owns this?" needs either, an explicit Work is the way back in (tracked as fog on the backend-features map, #69).
+**Consequences**: A collector's and a standard Edition each carry their own membership (a little duplication). Standalone books outside any Series have no translation link, and a split is not linked to its original. If Stats or "who owns this?" needs either, an explicit Work is the way back in. Both were since built without one.

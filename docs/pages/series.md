@@ -16,9 +16,7 @@ Choosing a Series on a book, wherever it is shown. There is no list of Series.
 2. **Its books**, by Series position, the ones without a position last. Books at the same position
    are one tome and stay together. For each: the position (its printed label when there is one),
    cover, title, Authors, year, language and Format.
-3. **Yours**, on each book you have: "you have it" (owned or borrowed) or "on your Wishlist", and
-   finished, being read or stopped, in the words of [My library](library.md). Other books show
-   nothing.
+3. **Yours**: the marks of [shared](shared.md), "'Yours' marks".
 
 There is no count of the tomes you have: Hexbound only knows the books someone has looked up, so the
 total would often be wrong. Nothing says who else has a book: that is on its page.

@@ -38,7 +38,7 @@ Project `shelf-web` holds what the web app reports from production: crashes, and
 
 Project `shelf-mobile` holds what the Android production build reports: crashes, and API answers that are not part of normal use.
 
-- A JavaScript event reads as the web's: the same grouping and **`request_id`**. tag **`route`**: the screen's file path (`/(app)/editions/[id]`). tag **`expo.updates.update_id`**: the update that ran, since an update keeps the APK's **release**.
+- A JavaScript event reads as the web's: the same grouping and **`request_id`**. tag **`route`**: the screen's file path (`/(app)`). tag **`expo.updates.update_id`**: the update that ran, since an update keeps the APK's **release**.
 - A native (Java) crash does not pass the app's allow-list: expect the native SDK's own fields, and no `request_id`.
 
 ## Render logs
@@ -62,9 +62,9 @@ $h = @{ Authorization = "Bearer $([Environment]::GetEnvironmentVariable('RENDER_
 $q = @{
   ownerId   = 'tea-d1cmv1vgi27c73et70kg'   # workspace
   resource  = 'srv-dck3n16q1p3s738ti6ug'   # shelf-api
-  startTime = '2026-12-27T00:00:00Z'       # UTC; without it, only the last hour
+  startTime = (Get-Date).ToUniversalTime().AddHours(-24).ToString('yyyy-MM-ddTHH:mm:ssZ')   # without it, only the last hour
   limit     = 100                          # the maximum
-  # endTime = '2026-12-27T01:00:00Z'
+  # endTime = 'yyyy-MM-ddTHH:mm:ssZ'     # UTC
   # text    = 'a request_id, or any text of the line'
   # level   = 'error'                      # error, warning (not warn) or info
 }

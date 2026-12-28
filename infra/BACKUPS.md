@@ -7,7 +7,7 @@ Neon's own history is short on the free plan, so a nightly encrypted dump is the
 - A **private** repo `<owner>/shelf-ops` holds one workflow, a copy of `infra/backup/backup.yml`. It runs nightly (03:17 UTC), dumps Neon with `pg_dump --format=custom` (client 19, matching Neon), fails if the dump exceeds 50 MB, encrypts it with `age` to a public key, and keeps the `.age` file as a 30-day artifact.
 - The file is named `shelf-<date>-<commit>.dump.age`, the commit being what the API's `/healthz` reported just before the dump (`unknown` if it did not answer; the backup still runs). To use a restored dump, check out that commit and run the API from source: its image may have been cleaned up since. A dump taken during a release can have a newer schema than that commit; `_sqlx_migrations` in the dump gives the exact one.
 - The **private age key** lives only in your password manager (plus one offline copy). GitHub holds the public key (`AGE_PUBLIC_KEY`) and the Neon direct URL (`NEON_DIRECT_URL`), so a leaked ops repo yields ciphertext, never data.
-- GitHub pauses scheduled workflows in a repo with no activity for 60 days. Re-enable it from the Actions tab if you get that notice; failure emails go to the repo owner.
+- Failure emails go to the repo owner. A schedule that stops sends nothing, so check monthly that a recent artifact exists.
 
 ## One-time setup (human)
 
@@ -89,10 +89,11 @@ If EAS ever loses the key, decrypt the archive in `apps/mobile` and use `eas cre
 - if it stops before the scrub has committed (an error, a typo in `KEEP_EMAILS`, Ctrl-C), it drops `shelf_prod_copy`, so no unscrubbed copy stays behind. A process killed outright (`kill -9`, power loss) cannot clean up: drop the database by hand.
 
 ```bash
-NEON_DIRECT_URL='postgres://…' KEEP_EMAILS='you@example.com' infra/pull-prod.sh
+read -rs NEON_DIRECT_URL && export NEON_DIRECT_URL   # paste the direct URL; it stays out of shell history
+KEEP_EMAILS='you@example.com' infra/pull-prod.sh
 ```
 
-Tested end to end against a local stand-in for Neon (2026-12-20): sessions and invitations stayed behind, every other User was anonymised, notes were blanked. The first pull from the real Neon needs at least one User there (your Admin row), because the scrub refuses to run when `KEEP_EMAILS` matches nobody.
+Tested end to end against a local stand-in for Neon (2026-12-20): sessions and invitations stayed behind, every other User was anonymised, notes were blanked.
 
 Needs PostgreSQL 19 (client tools and a local server). Sign in locally with a separate dev OAuth client; your kept row keeps your real `google_sub`.
 

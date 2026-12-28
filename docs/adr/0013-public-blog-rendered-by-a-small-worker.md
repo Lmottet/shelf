@@ -61,6 +61,7 @@ framework.
 
 ## How to evaluate this yourself
 
+- The measurements are on the `research/blog-rendering` branch, `docs/research/blog-rendering.md`.
 - The CPU figures come from Cloudflare's local runtime, not from Cloudflare. After the first deploy,
   read the Worker's CPU time in the dashboard for a long Post that is not cached.
 - `cf deploy` has only been tried as a dry run. Check that the existing API token is enough, and that

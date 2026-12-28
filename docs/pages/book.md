@@ -77,8 +77,8 @@ Allowed on any book in your Library, the Wishlist included.
 
 ### Ownership and Loans
 
-- **Owned:** "Lend" (who to and a date), then "Returned". You pick a member by default; an option
-  for someone outside the group lets you type a name instead.
+- **Owned:** "Lend" (who to and a date), then "Returned". Who to is chosen as in "Choosing a member"
+  ([shared](shared.md)).
 - **Borrowed:** "I gave it back" when there is an open Loan, and "I own it now". With no Loan
   recorded, "Who from?" is offered, never insisted on: a member who owns it and has not lent it out,
   or, for someone outside the group, a typed name.
@@ -132,8 +132,8 @@ their Library doesn't have it, it is ignored.
 - `GET /editions/{id}`: the book. `GET /editions/{id}/holders`: who has it, and your item's id.
 - `GET /me/library/items`: your copy (status, rating, notes, Tags, progress).
 - `GET`, `POST /me/library/items/{id}/readings`, `PATCH` and `DELETE .../readings/{reading_id}`,
-  and `GET`, `POST`, `PATCH`, `DELETE .../readings/{reading_id}/progress`.
-- `GET`, `POST`, `PATCH`, `DELETE /me/library/items/{id}/quotes`.
+  `GET` and `POST .../readings/{reading_id}/progress`, and `PATCH` and `DELETE .../progress/{entry_id}`.
+- `GET` and `POST /me/library/items/{id}/quotes`, and `PATCH` and `DELETE .../quotes/{quote_id}`.
 - `POST /me/library/items` to add, `PATCH` (rating, notes, ownership) and
   `DELETE /me/library/items/{id}`.
 - `GET /tags`, `PUT` and `DELETE /me/library/items/{id}/tags/{tag_id}`, `POST /tag-suggestions`,
