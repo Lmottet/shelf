@@ -1,0 +1,5 @@
+#!/bin/sh
+# A push with unformatted files fails CI: refuse it here, in seconds. Set up by `pnpm install`.
+# A checkout without its dependencies has nothing to check with, so it pushes.
+[ -d node_modules ] || exit 0
+exec pnpm format:check
