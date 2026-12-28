@@ -1,0 +1,33 @@
+# Weekly: prune the API images on ghcr.io, which keeps everything otherwise.
+# Kept: `:latest` (the last image released) and the 20 newest others, which is how
+# far back `Rollback` reaches. Not in the deploy concurrency group on purpose: a
+# pending run there cancels the one already waiting.
+name: Clean up images
+
+on:
+  schedule:
+    - cron: "43 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cleanup-images
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Clean up images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      packages: write
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: shelf-api
+          exclude-tags: latest
+          keep-n-tagged: 20
+          delete-untagged: true
+          # Lists what would go and deletes nothing, until that list has been read once.
+          dry-run: true

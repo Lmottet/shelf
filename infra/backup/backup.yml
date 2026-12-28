@@ -4,6 +4,8 @@
 # Secrets needed in the ops repo (Settings > Secrets and variables > Actions):
 #   NEON_DIRECT_URL  the Neon DIRECT (non-pooled) connection string
 #   AGE_PUBLIC_KEY   the age PUBLIC key (starts with "age1"); the private key is never in GitHub
+# Variable needed (same page, Variables tab):
+#   API_BASE_URL     the production API's URL, without a trailing slash
 name: Backup
 
 on:
@@ -49,6 +51,20 @@ jobs:
           rm age.tgz
           age --version
 
+      # Names the code that was serving, to run a restored dump against. The dump matters
+      # more than the name: no answer never fails the backup. The wait covers a sleeping API.
+      - name: Running API commit
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          set -uo pipefail
+          sha="$(curl -fsS --retry 3 --retry-all-errors --max-time 90 "$API_BASE_URL/healthz" | jq -r '.sha // empty')" || sha=""
+          if [[ ! $sha =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::warning::/healthz gave no commit SHA (check the API_BASE_URL variable); the backup is named 'unknown'."
+            sha=unknown
+          fi
+          echo "API_SHA=$sha" >> "$GITHUB_ENV"
+
       - name: Dump
         env:
           NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
@@ -68,7 +84,7 @@ jobs:
           AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
         run: |
           set -euo pipefail
-          age -r "$AGE_PUBLIC_KEY" -o "shelf-$(date -u +%F).dump.age" shelf.dump
+          age -r "$AGE_PUBLIC_KEY" -o "shelf-$(date -u +%F)-$API_SHA.dump.age" shelf.dump
           rm -f shelf.dump
           ls -l
 
