@@ -143,7 +143,7 @@ export function allowedEvent<E extends ReportEvent>(
     dist: event.dist,
     environment: event.environment,
     fingerprint: apiErrorFingerprint(error),
-    message: event.exception?.values?.length ? undefined : safeMessage(error, event.message),
+    message: safeMessage(error, event),
     exception: {
       values: event.exception?.values?.map(({ type, value, mechanism, stacktrace }) => ({
         ...safeText(error, type, value),
@@ -162,11 +162,16 @@ export function allowedEvent<E extends ReportEvent>(
   } as unknown as E;
 }
 
-/** The message of an event that holds nothing else. */
-function safeMessage(error: unknown, message: string | undefined): string | undefined {
+/** The event's own message: a captured one, or all that an event without an exception says. */
+function safeMessage(error: unknown, { message, level, exception }: ReportEvent): string | undefined {
   if (!message) return undefined;
-  // As below: a thrown string is its own message.
-  return error === undefined || error instanceof Error ? scrubText(message) : 'thrown value that is no Error';
+  const hasException = (exception?.values?.length ?? 0) > 0;
+  if (error === undefined || error instanceof Error) return hasException ? undefined : scrubText(message);
+  // `captureMessage` hands its text in as the original exception, as a thrown string arrives: the
+  // level tells them apart.
+  if (typeof error === 'string' && level !== 'error' && level !== 'fatal') return scrubText(message);
+  // A thrown string or object is its own message: nothing says what is in it.
+  return hasException ? undefined : 'thrown value that is no Error';
 }
 
 /** The type and message of one error of the chain, without what may be somebody's. */

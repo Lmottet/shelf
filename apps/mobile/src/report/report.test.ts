@@ -128,10 +128,20 @@ describe('what leaves', () => {
     });
   });
 
-  it('keeps a message-only event’s message, scrubbed', async () => {
+  it('keeps a captured message, scrubbed, as the SDK makes it: its own original exception, with a stack', async () => {
     const { send } = started();
+    const said = 'no such user bo@example.com';
 
-    expect(await send({ message: 'no such user bo@example.com' }, undefined)).toMatchObject({ message: 'no such user ?' });
+    expect(await send({ level: 'info', message: said, exception: { values: [{ value: said }] } }, said)).toMatchObject({
+      message: 'no such user ?',
+    });
+  });
+
+  it('keeps nothing of a thrown string', async () => {
+    const { send } = started();
+    const thrown = 'my private note';
+
+    expect(JSON.stringify(await send({ level: 'error', message: thrown }, thrown))).not.toContain(thrown);
   });
 
   it('drops expected failures: a refusal, something not found, no network', async () => {

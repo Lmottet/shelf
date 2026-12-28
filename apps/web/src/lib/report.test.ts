@@ -1,4 +1,4 @@
-import { captureException } from '@sentry/react';
+import { captureException, captureMessage } from '@sentry/react';
 import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -239,6 +239,14 @@ describe('what nothing else caught', () => {
 
     expect(await reports.sent()).not.toEqual([]);
     expect(await reports.payload()).not.toContain('private note');
+  });
+
+  it('keeps a captured message, scrubbed', async () => {
+    const reports = startTestReporting();
+
+    captureMessage('no user bo@example.com');
+
+    expect(await reports.sent()).toMatchObject([{ message: 'no user ?' }]);
   });
 
   it('scrubs the cause too', async () => {
