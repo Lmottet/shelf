@@ -1,0 +1,60 @@
+import { http, HttpResponse } from 'msw';
+
+import { getListLibraryItemsUrl, type Format, type Ownership, type OwnLibraryItem, type SeriesMembership } from '@shelf/contract';
+
+import { apiUrl } from './api';
+
+interface ItemOptions {
+  author?: string;
+  series?: SeriesMembership[];
+  tags?: string[];
+  format?: Format;
+  ownership?: Ownership;
+  rating?: number | null;
+  /** The day its Reading was finished. */
+  finished?: string;
+  reading?: boolean;
+  lent?: boolean;
+  pages?: number | null;
+}
+
+let made = 0;
+
+/** One of your Library Items as the API returns it, each added after the one before. */
+export function anItem(title: string, options: ItemOptions = {}): OwnLibraryItem {
+  made += 1;
+  const id = `01936f7e-0000-7000-8000-${String(made).padStart(12, '0')}`;
+  const { finished, reading } = options;
+  let current: OwnLibraryItem['current_reading'] = null;
+  if (finished) current = { id: `${id}-r`, outcome: 'finished', finished_on: finished };
+  else if (reading) current = { id: `${id}-r` };
+  let status: OwnLibraryItem['reading_status'] = 'not_started';
+  if (current) status = finished ? 'finished' : 'reading';
+  return {
+    id,
+    created_at: new Date(Date.UTC(2026, 0, 1, 0, made)).toISOString(),
+    ownership: options.ownership ?? 'owned',
+    lent: options.lent ?? false,
+    rating: options.rating ?? null,
+    notes: null,
+    tags: (options.tags ?? []).map((name) => ({ id: name, name, color: '#000000', is_mood: false, is_spoiler: false })),
+    reading_status: status,
+    current_reading: current,
+    edition: {
+      id: `edition-${id}`,
+      title,
+      authors: options.author ? [{ id: options.author, name: options.author }] : [],
+      series: options.series ?? [],
+      format: options.format ?? 'physical',
+      page_count: options.pages === undefined ? 300 : options.pages,
+      admin_locked: false,
+      is_manual: false,
+      source: 'manual',
+    },
+  };
+}
+
+/** `GET /me/library/items` answers with what `items` holds when it is asked. */
+export function itemsHandler(items: () => OwnLibraryItem[] = () => []) {
+  return http.get(apiUrl(getListLibraryItemsUrl()), () => HttpResponse.json(items()));
+}

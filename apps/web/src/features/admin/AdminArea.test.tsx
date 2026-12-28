@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { adminPages } from '@/test/admin-pages';
 import { aMe, aProblem, meHandler } from '@/test/api';
+import { itemsHandler } from '@/test/library';
 import { memberPages, noDiscordLink } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -69,7 +70,7 @@ describe('entering and leaving Admin mode', () => {
   });
 
   it.each(memberPages)('leaves no Admin link on $path, even for an Admin', async ({ path, en: title }) => {
-    server.use(asAdmin());
+    server.use(asAdmin(), itemsHandler());
     renderApp(path, en);
 
     await screen.findByRole('heading', { level: 1, name: title });

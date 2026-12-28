@@ -1,0 +1,248 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import {
+  getCreateReadingUrl,
+  getListItemLoansUrl,
+  getListItemQuotesUrl,
+  getRemoveLibraryItemUrl,
+  getUpdateLibraryItemUrl,
+  getUpdateReadingUrl,
+  type OwnLibraryItem,
+} from '@shelf/contract';
+
+import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { anItem, itemsHandler } from '@/test/library';
+import { renderApp } from '@/test/render-app';
+import { server } from '@/test/server';
+
+const en = { languages: ['en'] };
+
+function library(...items: OwnLibraryItem[]) {
+  const held = { items };
+  server.use(
+    meHandler(aMe({ language: 'en' })),
+    itemsHandler(() => held.items),
+  );
+  return held;
+}
+
+const titles = () => screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('link')[0]?.textContent);
+
+describe('My library', () => {
+  it('lists owned and borrowed books, newest first, with their count', async () => {
+    library(anItem('Kindred', { ownership: 'borrowed' }), anItem('Piranesi', { lent: true, rating: 5 }), anItem('Wished', { ownership: 'wishlist' }));
+    renderApp('/library', en);
+
+    expect(await screen.findByText('2 books')).toBeVisible();
+    expect(titles()).toEqual(['Piranesi', 'Kindred']);
+    expect(screen.getByText('Borrowed')).toBeVisible();
+    expect(screen.getByText('Lent')).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Your rating: 5 out of 5' })).toBeVisible();
+  });
+
+  it('invites to add a first book', async () => {
+    library();
+    renderApp('/library', en);
+    expect(await screen.findByText('Your shelves are waiting for their first book.')).toBeVisible();
+    expect(screen.getAllByRole('link', { name: 'Add a book' }).length).toBeGreaterThan(0);
+  });
+
+  it('searches as you type, keeps it in the address, and offers to clear when nothing matches', async () => {
+    library(anItem('Kindred'), anItem('Piranesi'));
+    const { user, router } = renderApp('/library', en);
+
+    await user.type(await screen.findByRole('searchbox'), 'pira');
+    expect(await screen.findByText('1 of 2')).toBeVisible();
+    expect(router.state.location.search).toEqual({ q: 'pira' });
+
+    await user.type(screen.getByRole('searchbox'), 'zzz');
+    expect(await screen.findByText('No book matches.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(await screen.findByText('2 books')).toBeVisible();
+  });
+
+  it('remembers the sort picked, and lets the address win', async () => {
+    library(anItem('Beloved'), anItem('Atonement'));
+    const first = renderApp('/library', en);
+    await first.user.click(await screen.findByRole('button', { name: /Recently added/ }));
+    await first.user.click(await screen.findByRole('menuitemradio', { name: 'Title' }));
+    await waitFor(() => {
+      expect(titles()).toEqual(['Atonement', 'Beloved']);
+    });
+    first.unmount();
+
+    library(anItem('Beloved'), anItem('Atonement'));
+    const second = renderApp('/library', en);
+    expect(await screen.findByRole('button', { name: /Title/ })).toBeVisible();
+    second.unmount();
+
+    library(anItem('Beloved'), anItem('Atonement'));
+    renderApp('/library?sort=added', en);
+    expect(await screen.findByRole('button', { name: /Recently added/ })).toBeVisible();
+  });
+
+  it('filters by Reading status and lists the filter in use', async () => {
+    library(anItem('Kindred'), anItem('Piranesi', { finished: '2026-05-01' }));
+    const { user } = renderApp('/library', en);
+    await user.click(await screen.findByRole('button', { name: 'Reading status' }));
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Finished' }));
+    await user.keyboard('{Escape}');
+    expect(titles()).toEqual(['Piranesi']);
+    await user.click(screen.getByRole('button', { name: 'Remove the Finished filter' }));
+    expect(await screen.findByText('2 books')).toBeVisible();
+  });
+
+  it('starts a book in one press and keeps it there though it no longer matches', async () => {
+    const book = anItem('Kindred');
+    const held = library(book);
+    let sent: unknown;
+    server.use(
+      http.post(apiUrl(getCreateReadingUrl(book.id)), async ({ request }) => {
+        sent = await request.json();
+        held.items = [{ ...book, reading_status: 'reading', current_reading: { id: 'r1' } }];
+        return HttpResponse.json({ id: 'r1' }, { status: 201 });
+      }),
+    );
+    const { user } = renderApp('/library?status=%5B%22not_started%22%5D', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+
+    expect(await screen.findByRole('button', { name: 'Finish Kindred' })).toBeVisible();
+    expect(sent).toEqual({ started_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string });
+  });
+
+  it('asks for an unknown Length, which can be given', async () => {
+    const book = anItem('Kindred', { pages: null });
+    library(book);
+    let sent: unknown;
+    server.use(
+      http.post(apiUrl(getCreateReadingUrl(book.id)), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ id: 'r1' }, { status: 201 });
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.type(await screen.findByLabelText('Page count'), '264');
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Start' }));
+
+    await waitFor(() => {
+      expect(sent).toMatchObject({ length: { page_count: 264 } });
+    });
+  });
+
+  it('finishes a book, then offers the rating', async () => {
+    const book = anItem('Kindred', { reading: true });
+    const held = library(book);
+    let rated: unknown;
+    server.use(
+      http.patch(apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`)), () => {
+        held.items = [{ ...book, reading_status: 'finished' }];
+        return HttpResponse.json({ id: `${book.id}-r` });
+      }),
+      http.patch(apiUrl(getUpdateLibraryItemUrl(book.id)), async ({ request }) => {
+        rated = await request.json();
+        held.items = [{ ...book, reading_status: 'finished', rating: 4 }];
+        return HttpResponse.json(held.items[0]);
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+    await user.click(await screen.findByRole('button', { name: '4 stars' }));
+
+    expect(await screen.findByRole('img', { name: 'Your rating: 4 out of 5' })).toBeVisible();
+    expect(rated).toEqual({ rating: 4 });
+  });
+
+  it('says why a start failed, beside the button', async () => {
+    const book = anItem('Kindred');
+    library(book);
+    server.use(http.post(apiUrl(getCreateReadingUrl(book.id)), () => problemResponse(aProblem(404, 'not_found'))));
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Start Kindred' })).toBeEnabled();
+  });
+
+  it('keeps the list beside a book opened from it, not beside one opened by its address', async () => {
+    const book = anItem('Kindred');
+    library(book, anItem('Piranesi'));
+    const { user, router } = renderApp('/library?q=i', en);
+
+    await user.click(await screen.findByRole('link', { name: 'Kindred' }));
+    const list = await screen.findByRole('navigation', { name: 'Your list' });
+    expect(within(list).getAllByRole('link')).toHaveLength(2);
+
+    await user.click(within(list).getByRole('link', { name: /Piranesi/ }));
+    await user.click(screen.getByRole('button', { name: /Full view/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/library');
+    });
+    expect(router.state.location.search).toEqual({ q: 'i' });
+  });
+
+  it('shows a book alone at its address', async () => {
+    library(anItem('Kindred'));
+    renderApp('/books/abc', en);
+    expect(await screen.findByRole('heading', { name: 'Book' })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Your list' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Wishlist', () => {
+  it('marks a book as yours and keeps it there', async () => {
+    const book = anItem('Kindred', { ownership: 'wishlist' });
+    const held = library(book);
+    server.use(
+      http.patch(apiUrl(getUpdateLibraryItemUrl(book.id)), () => {
+        held.items = [{ ...book, ownership: 'owned' }];
+        return HttpResponse.json(held.items[0]);
+      }),
+    );
+    const { user } = renderApp('/library/wishlist', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Got Kindred' }));
+
+    expect(await screen.findByText('Now in your books')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Got Kindred' })).not.toBeInTheDocument();
+  });
+
+  const nothing = (book: OwnLibraryItem, quotes: unknown[] = []) => [
+    http.get(apiUrl(getListItemQuotesUrl(book.id)), () => HttpResponse.json(quotes)),
+    http.get(apiUrl(getListItemLoansUrl(book.id)), () => HttpResponse.json([])),
+  ];
+
+  it('removes a book with nothing recorded without asking', async () => {
+    const book = anItem('Kindred', { ownership: 'wishlist' });
+    const held = library(book);
+    server.use(
+      ...nothing(book),
+      http.delete(apiUrl(getRemoveLibraryItemUrl(book.id)), () => {
+        held.items = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp('/library/wishlist', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Remove Kindred' }));
+
+    expect(await screen.findByText('Keep the books you’d love to have here.')).toBeVisible();
+  });
+
+  it('asks first, naming what would be lost', async () => {
+    const book = anItem('Kindred', { ownership: 'wishlist', rating: 4 });
+    library(book);
+    server.use(...nothing(book, [{ id: 'q1' }]));
+    const { user } = renderApp('/library/wishlist', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Remove Kindred' }));
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('This will be lost for good: your rating and your quotes.');
+  });
+});
