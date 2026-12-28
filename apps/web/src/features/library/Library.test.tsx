@@ -308,6 +308,19 @@ describe('My library', () => {
     expect(cover?.textContent).toBe('');
   });
 
+  it('shows only the books being read in one press', async () => {
+    library(anItem('Kindred', { reading: true }), anItem('Piranesi'));
+    const { user, router } = renderApp('/library', en);
+
+    const reading = await screen.findByRole('button', { name: 'Reading' });
+    await user.click(reading);
+    expect(await screen.findByText('1 of 2')).toBeVisible();
+    expect(router.state.location.search).toEqual({ status: ['reading'] });
+
+    await user.click(screen.getByRole('button', { name: 'Reading', pressed: true }));
+    expect(await screen.findByText('2 books')).toBeVisible();
+  });
+
   it('keeps what was typed when a start fails', async () => {
     const book = anItem('Kindred', { pages: null });
     library(book);

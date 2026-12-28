@@ -87,6 +87,9 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
   /** How many books on the list each choice would show on its own. */
   const countOf = (matches: (item: OwnLibraryItem) => boolean) => items?.filter(matches).length;
 
+  const readingCount = countOf((item) => item.reading_status === 'reading');
+  const isOnlyReading = criteria.status?.length === 1 && criteria.status[0] === 'reading';
+
   const tagGroup = (label: string, group: Tag[]) =>
     group.length > 0 ? (
       <>
@@ -148,6 +151,21 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           </Menu>
           {tags ? (
             <>
+              {readingCount ? (
+                <Button
+                  variant={isOnlyReading ? 'secondary' : 'outline'}
+                  aria-pressed={isOnlyReading}
+                  className='max-sm:h-11 max-sm:gap-1'
+                  onClick={() => {
+                    onChange({ status: isOnlyReading ? undefined : ['reading'] });
+                  }}
+                >
+                  {t('domain:readingStatus.reading')}
+                  <span aria-hidden className='text-muted-foreground tabular'>
+                    {readingCount}
+                  </span>
+                </Button>
+              ) : null}
               <Menu label={t('toolbar.status')}>
                 {statuses.map((status) => (
                   <Choice

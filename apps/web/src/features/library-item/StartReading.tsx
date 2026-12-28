@@ -37,9 +37,9 @@ export function StartReading({ item, onAct }: Readonly<{ item: OwnLibraryItem; o
 
   const button = (
     <Button
-      variant='outline'
+      variant='ghost'
       size='sm'
-      className='max-sm:h-11'
+      className='text-primary -ml-2.5 max-sm:h-11'
       disabled={start.isPending}
       aria-label={t('actions.startBook', { title: item.edition.title })}
       onClick={() => {

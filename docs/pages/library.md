@@ -51,6 +51,8 @@ There is no filter by rating, Author, Series or language.
 The finish date shows on the books while they are sorted by it. A sort with nothing to go by (no
 rating, no finished book) says so.
 
+While a book is being read, one press shows only those (the "reading" status filter).
+
 ## Actions
 
 - **Open** a book or a Series. "Add" is in the navigation.
