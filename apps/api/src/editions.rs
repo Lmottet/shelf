@@ -92,6 +92,10 @@ impl Edition {
         &self.title
     }
 
+    pub(crate) fn id(&self) -> Uuid {
+        self.id
+    }
+
     pub(crate) fn publication_year(&self) -> Option<i32> {
         self.publication_year
     }
@@ -555,34 +559,40 @@ pub(crate) async fn require(db: &sqlx::PgPool, id: EditionId) -> Result<(), ApiE
         .ok_or(ApiError::NotFound)
 }
 
-/// Those of `ids` that are Editions, by publication year (unknown last), then
-/// title, then id.
-pub(crate) async fn in_order(db: &sqlx::PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>, ApiError> {
-    Ok(sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE id = ANY($1)
-         ORDER BY publication_year NULLS LAST, match_key(title), title, id",
-        ids
-    )
-    .fetch_all(db)
-    .await?)
+/// What [`listed`] sorts by, before the title ignoring case and accents, then
+/// the title, then the id.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Order {
+    /// The publication year, unknown last.
+    Year,
+    /// Nothing more.
+    Title,
 }
 
-/// The first `limit` of those of `ids` that are Editions, by title ignoring
-/// case and accents, then title, then id.
-pub(crate) async fn by_title(
-    db: &sqlx::PgPool,
+/// Those of `ids` that are Editions, in `order`, the first `most` of them when
+/// given: what an answer that lists Editions reads.
+pub(crate) async fn listed(
+    db: &mut sqlx::PgConnection,
     ids: &[Uuid],
-    limit: usize,
-) -> Result<Vec<Uuid>, ApiError> {
-    Ok(sqlx::query_scalar!(
+    order: Order,
+    most: Option<usize>,
+) -> Result<Vec<Edition>, ApiError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sorted = sqlx::query_scalar!(
         "SELECT id FROM editions WHERE id = ANY($1)
-         ORDER BY match_key(title), title, id
-         LIMIT $2",
+         ORDER BY CASE WHEN $2 THEN publication_year END NULLS LAST,
+                  match_key(title), title, id
+         LIMIT $3",
         ids,
-        i64::try_from(limit).unwrap_or(i64::MAX)
+        order == Order::Year,
+        most.map(|most| i64::try_from(most).unwrap_or(i64::MAX))
     )
-    .fetch_all(db)
-    .await?)
+    .fetch_all(&mut *db)
+    .await?;
+    let mut editions = by_ids(db, &sorted).await?;
+    Ok(sorted.iter().filter_map(|id| editions.remove(id)).collect())
 }
 
 /// The Editions a typed search finds, in no order: those of an ISBN-10 or
@@ -661,12 +671,14 @@ pub(crate) async fn search_editions(
 ) -> Result<Json<FoundEditions>, ApiError> {
     let found = search(&state.db, &q).await?;
     let more = found.len() > MOST_FOUND;
-    let ids = by_title(&state.db, &found, MOST_FOUND).await?;
-    let mut editions = by_ids(&mut *state.db.acquire().await?, &ids).await?;
-    Ok(Json(FoundEditions {
-        editions: ids.iter().filter_map(|id| editions.remove(id)).collect(),
-        more,
-    }))
+    let editions = listed(
+        &mut *state.db.acquire().await?,
+        &found,
+        Order::Title,
+        Some(MOST_FOUND),
+    )
+    .await?;
+    Ok(Json(FoundEditions { editions, more }))
 }
 
 /// Get an Edition.

@@ -203,8 +203,7 @@ pub(crate) async fn get(
     .ok_or(ApiError::NotFound)?;
     let placed = memberships::of_series(&state.db, id, user.id, language.as_deref()).await?;
     let all: Vec<Uuid> = placed.iter().map(|p| p.edition).collect();
-    let ids = editions::in_order(&state.db, &all).await?;
-    let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
+    let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &all).await?;
 
     let rows = placed
         .chunk_by(|a, b| a.position.is_some() && a.position == b.position)

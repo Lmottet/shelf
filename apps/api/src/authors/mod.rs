@@ -96,14 +96,19 @@ pub(crate) async fn get(
     )
     .fetch_all(&state.db)
     .await?;
-    let ids = editions::in_order(&state.db, &linked).await?;
-    let mut found = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
+    let editions = editions::listed(
+        &mut *state.db.acquire().await?,
+        &linked,
+        editions::Order::Year,
+        None,
+    )
+    .await?;
     Ok(Json(AuthorPage {
         id: author.id,
         name: author.name,
         ol_author_id: author.ol_author_id,
         wikidata_id: author.wikidata_id,
-        editions: ids.iter().filter_map(|id| found.remove(id)).collect(),
+        editions,
     }))
 }
 

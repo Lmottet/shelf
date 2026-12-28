@@ -201,26 +201,21 @@ async fn assemble<R, T>(
 
 /// `query!(..)` for item rows: what every reader takes, then `$columns`, for the
 /// items `$filter` picks, oldest first unless `order_by` says otherwise.
-/// `c` is the current Reading, all null without one, and `open_reading` its id
-/// while it is in progress. The one place an item's `lent` is selected.
+/// `s` is the status view, whose `reading_id` and dates are the current
+/// Reading, all null without one; `open_reading` is its id while it is in
+/// progress. The one place an item's `lent` is selected.
 macro_rules! item_query {
     ($columns:tt, $filter:tt, order_by $order:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query!(
             r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
                       s.status AS "reading_status!: ReadingStatus",
-                      CASE WHEN s.status = 'reading' THEN c.id END AS "open_reading?",
+                      CASE WHEN s.status = 'reading' THEN s.reading_id END AS "open_reading?",
                       EXISTS (SELECT 1 FROM loans o
                               WHERE o.library_item_id = i.id AND o.returned_on IS NULL
                                 AND o.direction = 'lent') AS "lent!" "#
                 + $columns
                 + " FROM library_items i
                     JOIN library_item_reading_status s ON s.library_item_id = i.id
-                    LEFT JOIN LATERAL (
-                        SELECT x.id, x.started_on, x.finished_on, x.outcome
-                        FROM reading_rank k
-                        JOIN readings x ON x.id = k.id
-                        WHERE k.library_item_id = i.id AND k.rank = 1
-                    ) c ON true
                     WHERE "
                 + $filter
                 + " ORDER BY "
@@ -460,9 +455,9 @@ async fn own_items(
     item: Option<LibraryItemId>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
     let rows = item_query!(
-        r#", i.notes, i.created_at, c.id AS "current_id?",
-           c.started_on AS "started_on?: Day", c.finished_on AS "finished_on?: Day",
-           c.outcome AS "outcome?: Outcome" "#,
+        r#", i.notes, i.created_at, s.reading_id AS "current_id?",
+           s.started_on AS "started_on?: Day", s.finished_on AS "finished_on?: Day",
+           s.outcome AS "outcome?: Outcome" "#,
         "i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)",
         user.get(),
         item.map(LibraryItemId::get),
