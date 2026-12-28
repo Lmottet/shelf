@@ -18,8 +18,8 @@ contributor's role, so a translator can be told from a writer.
   from its answer, with source `open_library` or `bnf`. Google Books is asked only when neither
   has the book.
 - Combined, the title and page count are the BnF's (the page count Open Library's when the BnF has
-  none), as are the publication year and language when it has them. The cover and the series are
-  Open Library's, and the source is `open_library`.
+  none), as are the publication year and language when it has them. The cover is Open Library's,
+  and the source is `open_library`.
 - Lookup waits for both until the 8 s deadline, less the time to save. The BnF, often slower, does
   not share the other providers' per-call timeout. When Open Library has not the book, the BnF only
   has until three quarters of the deadline, which leaves time to ask Google Books. A source that
@@ -44,6 +44,17 @@ Jane), so it never picks one of several: several matching Authors give a new one
 A lookup without BnF data (non-French ISBNs, Google Books, Open Library answering alone) matches
 Authors by id and exact name only, as before. So a later English scan can duplicate an Author the
 BnF spelled in full; an Admin merges the two.
+
+**Series**: Open Library's come first, so that French and English Editions share a Series. When
+it gives none, the BnF's link to a series record (field 461) places the Edition, its number as the
+Series position. The collection fields (225, 410), which mix publisher collections with series,
+are never read. A Series Open Library names but whose name cannot be had still counts as given,
+and the Edition is left in no Series.
+
+A BnF series has no Open Library key, so it joins the one Series bearing its name, ignoring case,
+accents and spaces. With none, one is created; with several, none is picked and one more is
+created, as for Authors. Open Library's series are still matched by key alone, so a later English
+scan can duplicate a Series the BnF's link created; an Admin merges the two.
 
 **Licence**: the BnF publishes its catalogue data under the
 [Licence Ouverte](https://www.bnf.fr/fr/conditions-de-reutilisations-des-donnees-de-la-bnf), so

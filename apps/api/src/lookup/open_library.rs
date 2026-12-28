@@ -242,17 +242,17 @@ impl OpenLibrary {
         if seeds.is_empty() {
             return seeds;
         }
-        let keys: Vec<String> = seeds.iter().map(|s| s.ol_key.clone()).collect();
+        let keys: Vec<String> = seeds.iter().filter_map(|s| s.ol_key.clone()).collect();
         // Not knowing only costs a call: seeds are matched by key on save.
         let unknown = seed::unknown_keys(db, &keys).await.unwrap_or_else(|e| {
             log_failure!(&e, "known series unreadable");
             keys
         });
         let named = seeds.into_iter().map(|mut seed| {
-            let ask = unknown.contains(&seed.ol_key);
+            let key = seed.ol_key.clone().filter(|key| unknown.contains(key));
             async move {
-                if ask {
-                    let name = self.series_name(&seed.ol_key);
+                if let Some(key) = key {
+                    let name = self.series_name(&key);
                     seed.name = timeout_at(by, name).await.unwrap_or_else(|_| {
                         tracing::warn!("series name not read in time");
                         None
@@ -336,10 +336,10 @@ fn usable_seeds(entries: &[SeriesEntry]) -> Vec<SeriesSeed> {
         let Some(ol_key) = series_id(&entry.key) else {
             continue;
         };
-        if seeds.len() == MAX_SERIES || seeds.iter().any(|s| s.ol_key == ol_key) {
+        if seeds.len() == MAX_SERIES || seeds.iter().any(|s| s.ol_key.as_deref() == Some(ol_key)) {
             continue;
         }
-        seeds.push(SeriesSeed::new(ol_key, entry.position.as_deref()));
+        seeds.push(SeriesSeed::keyed(ol_key, entry.position.as_deref()));
     }
     seeds
 }
@@ -423,7 +423,7 @@ mod tests {
         assert_eq!(
             seeds,
             [("OL1L", Some("1")), ("OL2L", None), ("OL3L", None)]
-                .map(|(key, position)| SeriesSeed::new(key, position))
+                .map(|(key, position)| SeriesSeed::keyed(key, position))
         );
         assert_eq!(series_entries(&serde_json::json!("odd")).len(), 0);
     }

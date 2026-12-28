@@ -1,5 +1,6 @@
-//! The memberships Open Library suggests for an Edition a scan creates, matched
-//! to Series by `ol_series_key`, or by one a merge dropped. Like
+//! The memberships a provider suggests for an Edition a scan creates. Open
+//! Library's are matched to Series by `ol_series_key`, or by one a merge
+//! dropped; the BnF's, which have no key, by name. Like
 //! [`super::memberships`], it knows nothing of [`crate::editions`], which
 //! builds on it.
 
@@ -15,35 +16,50 @@ use crate::{
     text::{self, Name},
 };
 
-/// Where Open Library says a book sits in one of its series.
+/// Where a provider says a book sits in one of its series.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SeriesSeed {
-    /// Open Library's id of the series, `OL…L`.
-    pub(crate) ol_key: String,
-    /// The name to create the Series with, if Shelf has none under this key.
-    /// `None` when it did not need asking for, or could not be had.
+    /// Open Library's id of the series, `OL…L`; `None` for a series only its
+    /// name identifies.
+    pub(crate) ol_key: Option<String>,
+    /// The name to create the Series with, if Shelf has none for it. With a
+    /// key, `None` when it did not need asking for, or could not be had.
     pub(crate) name: Option<Name>,
     place: Place,
 }
 
 impl SeriesSeed {
-    /// A plain number with at most two decimals is the Series position, and
-    /// nothing is kept as printed: Open Library counts in publication order.
-    /// Anything else is the label only, cut to what a label holds.
-    pub(crate) fn new(ol_key: &str, printed: Option<&str>) -> Self {
-        let printed = printed.map(text::without_nuls);
-        let printed = printed.as_deref().map(str::trim);
-        let position = printed.and_then(plain_number);
-        let label = match printed {
-            Some(printed) if position.is_none() => Label::truncated(printed),
-            _ => None,
-        };
+    /// A series Open Library has under `ol_key`, its name not yet read.
+    pub(crate) fn keyed(ol_key: &str, printed: Option<&str>) -> Self {
         Self {
-            ol_key: ol_key.to_string(),
+            ol_key: Some(ol_key.to_string()),
             name: None,
-            place: Place { position, label },
+            place: place(printed),
         }
     }
+
+    /// A series known by its name alone.
+    pub(crate) fn named(name: Name, printed: Option<&str>) -> Self {
+        Self {
+            ol_key: None,
+            name: Some(name),
+            place: place(printed),
+        }
+    }
+}
+
+/// A plain number with at most two decimals is the Series position, and
+/// nothing is kept as printed: providers count in publication order. Anything
+/// else is the label only, cut to what a label holds.
+fn place(printed: Option<&str>) -> Place {
+    let printed = printed.map(text::without_nuls);
+    let printed = printed.as_deref().map(str::trim);
+    let position = printed.and_then(plain_number);
+    let label = match printed {
+        Some(printed) if position.is_none() => Label::truncated(printed),
+        _ => None,
+    };
+    Place { position, label }
 }
 
 /// Digits, with at most two more after a point.
@@ -84,29 +100,40 @@ pub(crate) async fn apply(
     if seeds.is_empty() {
         return Ok(());
     }
-    let keys: Vec<String> = seeds.iter().map(|s| s.ol_key.clone()).collect();
+    let keys: Vec<String> = seeds.iter().filter_map(|s| s.ol_key.clone()).collect();
     let known = lock_by_key(tx, &keys).await?;
     // Two keys lead to one Series after a merge: as in the merge, the place
     // under the key it has wins.
     let mut seeds: Vec<&SeriesSeed> = seeds.iter().collect();
-    seeds.sort_by_key(|s| known.get(&s.ol_key).is_some_and(|k| k.by_former_key));
+    let found = |s: &SeriesSeed| s.ol_key.as_ref().and_then(|key| known.get(key));
+    seeds.sort_by_key(|s| found(s).is_some_and(|k| k.by_former_key));
     let mut placed = HashSet::new();
     for seed in seeds {
-        let series = if let Some(found) = known.get(&seed.ol_key) {
+        let series = if let Some(found) = found(seed) {
             found.id
         } else if let Some(name) = &seed.name {
-            let id = SeriesId::new();
-            sqlx::query!(
-                "INSERT INTO series (id, name, ol_series_key, created_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $4)",
-                id.get(),
-                name.as_str(),
-                seed.ol_key,
-                now,
-            )
-            .execute(&mut *tx)
-            .await?;
-            id
+            // One Series of the name is that series. Of several, none is
+            // picked: a new one is made, which an Admin can merge.
+            let namesakes = match seed.ol_key {
+                Some(_) => Vec::new(),
+                None => lock_by_name(tx, name).await?,
+            };
+            if let [only] = namesakes[..] {
+                only
+            } else {
+                let id = SeriesId::new();
+                sqlx::query!(
+                    "INSERT INTO series (id, name, ol_series_key, created_at, updated_at)
+                     VALUES ($1, $2, $3, $4, $4)",
+                    id.get(),
+                    name.as_str(),
+                    seed.ol_key,
+                    now,
+                )
+                .execute(&mut *tx)
+                .await?;
+                id
+            }
         } else {
             continue;
         };
@@ -217,13 +244,38 @@ async fn lock_by_key(
     }
 }
 
+/// The Series bearing this name (the database's `match_key`), locked and
+/// waited for as in [`lock_by_key`].
+async fn lock_by_name(tx: &mut PgConnection, name: &Name) -> Result<Vec<SeriesId>, ApiError> {
+    loop {
+        let mut attempt = tx.begin().await?;
+        let held = sqlx::query_scalar!(
+            "SELECT id FROM series WHERE match_key = match_key($1) ORDER BY id FOR KEY SHARE",
+            name.as_str(),
+        )
+        .fetch_all(&mut *attempt)
+        .await?;
+        let there = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "n!" FROM series WHERE match_key = match_key($1)"#,
+            name.as_str(),
+        )
+        .fetch_one(&mut *attempt)
+        .await?;
+        if usize::try_from(there).is_ok_and(|there| there == held.len()) {
+            attempt.commit().await?;
+            return Ok(held.into_iter().map(SeriesId::from).collect());
+        }
+        attempt.rollback().await?;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// The position and label a printed position is kept as.
     fn kept(printed: Option<&str>) -> (Option<Position>, Option<String>) {
-        let seed = SeriesSeed::new("OL1L", printed);
+        let seed = SeriesSeed::keyed("OL1L", printed);
         let label = seed.place.label.map(|l| format!("{l:?}"));
         (seed.place.position, label)
     }

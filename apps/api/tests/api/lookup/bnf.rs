@@ -101,7 +101,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             &["Didier Alcante", "Ken Follett"],
             100,
         ),
-        // Two writers, in the record's order; a series link not read yet.
+        // Two writers, in the record's order.
         (
             "9782012101333",
             include_str!("../fixtures/bnf/series-link-control-chars.xml"),
@@ -154,7 +154,6 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
         assert_eq!(edition["title"], title, "{isbn}");
         assert_eq!(author_names(&edition), json!(authors), "{isbn}");
         assert_eq!(edition["page_count"], pages, "{isbn}");
-        assert_eq!(edition["series"], json!([]), "{isbn}");
     }
 }
 
@@ -738,4 +737,163 @@ async fn timing_a_hanging_bnf_leaves_the_open_library_book_to_be_saved(pool: PgP
     assert_eq!(edition["bnf_retrieved_on"], Value::Null);
     let logged = logged(&logs);
     assert!(logged.contains("BnF ran out of time"), "{logged}");
+}
+
+/// Tome 1 of "The Lord of the Rings", linked to its series and in two
+/// collections.
+const RING: &str = "9782266282390";
+const RING_RECORD: &str = include_str!("../fixtures/bnf/series-link.xml");
+
+/// The Series an Edition is in: name, position and label.
+fn placed(edition: &Value) -> Value {
+    let series = edition["series"].as_array().unwrap();
+    series
+        .iter()
+        .map(|s| json!([s["name"], s["position"], s["label"]]))
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_bnfs_series_link_places_the_book(pool: PgPool) {
+    let w = users(pool).await;
+
+    let edition = scan_bnf_only(&w, RING, RING_RECORD).await;
+
+    let expected = json!([["Le seigneur des anneaux", 1.0, null]]);
+    assert_eq!(placed(&edition), expected);
+    assert!(edition["bnf_retrieved_on"].is_string(), "{edition}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_unnumbered_book_has_no_position_and_a_collection_is_no_series(pool: PgPool) {
+    let w = users(pool).await;
+    for (isbn, record, expected) in [
+        (
+            "9782330167660",
+            include_str!("../fixtures/bnf/series-unnumbered.xml"),
+            json!([["Crocolou", null, null]]),
+        ),
+        // Sorting marks, and a second title naming the writer.
+        (
+            "9782012101333",
+            include_str!("../fixtures/bnf/series-link-control-chars.xml"),
+            json!([["Une aventure d'Astérix", 1.0, null]]),
+        ),
+        // A trailing full stop.
+        (
+            RING,
+            &RING_RECORD.replace(
+                ">Le seigneur des anneaux</mxc:subfield>",
+                ">Terre du Milieu.</mxc:subfield>",
+            ),
+            json!([["Terre du Milieu", 1.0, null]]),
+        ),
+        // A technical grouping, and a number that is not one.
+        (
+            "9782070612369",
+            &POTTER_RECORD
+                .replace("978-2-07-064302-8", "9782070612369")
+                .replace(
+                    "</mxc:record>",
+                    "<mxc:datafield tag=\"461\">\
+                 <mxc:subfield code=\"t\">[Recueil. Albums]</mxc:subfield>\
+                 </mxc:datafield></mxc:record>",
+                ),
+            json!([]),
+        ),
+        (
+            "9782070518425",
+            &POTTER_RECORD
+                .replace("978-2-07-064302-8", "9782070518425")
+                .replace(
+                    "</mxc:record>",
+                    "<mxc:datafield tag=\"461\">\
+                 <mxc:subfield code=\"t\">Cycle</mxc:subfield>\
+                 <mxc:subfield code=\"v\">1-3</mxc:subfield>\
+                 </mxc:datafield></mxc:record>",
+                ),
+            json!([["Cycle", null, "1-3"]]),
+        ),
+        (
+            "9782070360024",
+            include_str!("../fixtures/bnf/collection-no-series-isbn10.xml"),
+            json!([]),
+        ),
+    ] {
+        let edition = scan_bnf_only(&w, isbn, record).await;
+        assert_eq!(placed(&edition), expected, "{isbn}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_bnfs_series_joins_the_series_of_that_name(pool: PgPool) {
+    let w = users(pool).await;
+    let known = create_series(&w, &w.ann, "le  SEIGNEUR des Anneaux").await;
+
+    let edition = scan_bnf_only(&w, RING, RING_RECORD).await;
+
+    assert_eq!(edition["series"][0]["series_id"], known);
+    assert_eq!(edition["series"][0]["position"], 1.0);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_name_two_series_bear_picks_neither(pool: PgPool) {
+    let w = users(pool).await;
+    let first = create_series(&w, &w.ann, "Le seigneur des anneaux").await;
+    let second = create_series(&w, &w.ann, "Le seigneur des anneaux").await;
+
+    let edition = scan_bnf_only(&w, RING, RING_RECORD).await;
+
+    let id = &edition["series"][0]["series_id"];
+    assert_ne!(*id, json!(first));
+    assert_ne!(*id, json!(second));
+}
+
+/// The Palais' record, linked to a series.
+fn palais_in_a_series() -> String {
+    palais_record().replace(
+        "</mxc:record>",
+        "<mxc:datafield tag=\"461\">\
+         <mxc:subfield code=\"t\">Keleana</mxc:subfield>\
+         <mxc:subfield code=\"v\">7</mxc:subfield>\
+         </mxc:datafield></mxc:record>",
+    )
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_book_both_know_takes_the_bnfs_series_when_open_library_has_none(pool: PgPool) {
+    let w = users(pool).await;
+    mount_palais_edition(&w.app).await;
+    mount_acotar_work(&w.app, ResponseTemplate::new(500)).await;
+    mount_bnf(&w.app, PALAIS, bnf_response(&palais_in_a_series())).await;
+
+    let edition = scan(&w, &w.ann, PALAIS).await;
+
+    assert_eq!(edition["source"], "open_library");
+    assert_eq!(placed(&edition), json!([["Keleana", 7.0, null]]));
+    assert!(edition["bnf_retrieved_on"].is_string(), "{edition}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn open_librarys_series_wins(pool: PgPool) {
+    let w = users(pool).await;
+    Mock::given(method("GET"))
+        .and(path("/openlibrary/series/OL327003L.json"))
+        .respond_with(json_response(include_str!(
+            "../fixtures/open_library/series_a_court_of_thorns_and_roses.json"
+        )))
+        .mount(&w.app.mock)
+        .await;
+
+    mount_palais_edition(&w.app).await;
+    let mut work: Value = serde_json::from_str(ACOTAR_WORK_FIXTURE).unwrap();
+    work["series"] = json!([{ "series": { "key": "/series/OL327003L" }, "position": "1" }]);
+    mount_acotar_work(&w.app, json_response(&work.to_string())).await;
+    mount_bnf(&w.app, PALAIS, bnf_response(&palais_in_a_series())).await;
+
+    let edition = scan(&w, &w.ann, PALAIS).await;
+
+    let series = edition["series"].as_array().unwrap();
+    assert_eq!(series.len(), 1, "{edition}");
+    assert_ne!(series[0]["name"], "Keleana");
 }

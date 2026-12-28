@@ -22,6 +22,7 @@ use crate::{
     day::Day,
     editions::{Format, Language, PageCount, Source, Title, Year},
     isbn::Isbn13,
+    series::seed::SeriesSeed,
     text::Name,
 };
 
@@ -103,7 +104,7 @@ impl Bnf {
             source: Source::Bnf,
             title,
             authors,
-            series: Vec::new(),
+            series: record.series().into_iter().collect(),
             cover_url: None,
             publication_year: record.year(),
             language: record.first("101", "a").and_then(|l| Language::parse(&l)),
@@ -130,9 +131,9 @@ impl Book {
     }
 
     /// The book both have: the BnF's record, which Open Library completes and
-    /// gives its cover, its series and its Authors, less those the record
-    /// names only as not being one. With none left, the record's stand, and
-    /// with none there either, Open Library's all stay.
+    /// gives its cover, its series (else the record's) and its Authors, less
+    /// those the record names only as not being one. With none left, the
+    /// record's stand, and with none there either, Open Library's all stay.
     pub(super) fn combined_with(self, open_library: Candidate) -> Candidate {
         let ours = self.candidate;
         let may_be_an_author = |author: &AuthorIdentity| {
@@ -152,9 +153,16 @@ impl Book {
         if authors.is_empty() {
             authors = open_library.authors;
         }
+        // Open Library's, so that French and English Editions share a Series.
+        let series = if open_library.series.is_empty() {
+            ours.series
+        } else {
+            open_library.series
+        };
         Candidate {
             title: ours.title,
             authors,
+            series,
             publication_year: ours.publication_year.or(open_library.publication_year),
             language: ours.language.or(open_library.language),
             page_count: ours.page_count.or(open_library.page_count),
@@ -268,7 +276,7 @@ impl<'a, 'input> Record<'a, 'input> {
         (
             printed,
             coded,
-            self.fields("461").next().is_some(),
+            self.series().is_some(),
             self.year().map(Year::get),
             self.0.attribute("id").unwrap_or_default(),
         )
@@ -278,6 +286,25 @@ impl<'a, 'input> Record<'a, 'input> {
     fn year(self) -> Option<Year> {
         let coded = self.first("100", "a")?;
         coded.get(9..13)?.parse().ok().and_then(Year::new)
+    }
+
+    /// The series the record links to (461) and its number there. The
+    /// collection (225 and 410) is often a publisher's and is never read, nor
+    /// is a technical grouping, titled in brackets.
+    fn series(self) -> Option<SeriesSeed> {
+        self.fields("461").find_map(|field| {
+            // A second title is the volume's or the writer's.
+            let title = field.first("t")?;
+            let title = match title.strip_suffix('.') {
+                Some(cut) if !cut.ends_with('.') => cut,
+                _ => &title,
+            };
+            if title.starts_with('[') {
+                return None;
+            }
+            let name = Name::provided(title)?;
+            Some(SeriesSeed::named(name, field.first("v").as_deref()))
+        })
     }
 
     /// The title, with the volume when there is one: a volume's main title is
