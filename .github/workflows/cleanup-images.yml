@@ -29,5 +29,3 @@ jobs:
           exclude-tags: latest
           keep-n-tagged: 20
           delete-untagged: true
-          # Lists what would go and deletes nothing, until that list has been read once.
-          dry-run: true
