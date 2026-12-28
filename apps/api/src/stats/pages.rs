@@ -4,14 +4,12 @@
 
 use std::collections::BTreeMap;
 
-use sqlx::PgPool;
 use time::Date;
 
 use crate::{
     editions::Length,
-    ids::UserId,
     progress::ProgressUnit,
-    readings::history::{self, ReadingEntries},
+    readings::history::{Entry, History},
 };
 
 /// The pages one Reading gained on one day, never zero.
@@ -21,14 +19,17 @@ pub(super) struct Gain {
     pub(super) pages: i64,
 }
 
-/// Everything `owner` ever gained, oldest day first: one Gain per Reading per
-/// day, future dates included. A period is cut out of the result, never out of
-/// the entries, since each gain depends on the ones before it.
-pub(super) async fn gains(db: &PgPool, owner: UserId) -> Result<Vec<Gain>, sqlx::Error> {
-    let readings = history::logged(db, owner).await?;
-    let mut gains: Vec<Gain> = readings.iter().flat_map(daily_gains).collect();
+/// Everything ever gained in `history`, oldest day first: one Gain per Reading
+/// per day, future dates included. A period is cut out of the result, never out
+/// of the entries, since each gain depends on the ones before it.
+pub(super) fn gains(history: &History) -> Vec<Gain> {
+    let mut gains: Vec<Gain> = history
+        .readings
+        .iter()
+        .flat_map(|r| daily_gains(r.length, r.finished(), &r.entries))
+        .collect();
     gains.sort_by_key(|gain| gain.on);
-    Ok(gains)
+    gains
 }
 
 /// How many pages into the book a position is. `None` while the page count or
@@ -40,15 +41,14 @@ fn point(unit: ProgressUnit, position: i32, length: Length) -> Option<i64> {
 
 /// Each entry gains what it goes past the furthest point so far, and a finish
 /// gains the rest of the book. Without a page count there is nothing to gain.
-fn daily_gains(reading: &ReadingEntries) -> Vec<Gain> {
-    let Some(page_count) = reading.length.page_count.map(i64::from) else {
+fn daily_gains(length: Length, finished: Option<Date>, entries: &[Entry]) -> Vec<Gain> {
+    let Some(page_count) = length.page_count.map(i64::from) else {
         return Vec::new();
     };
-    let points = reading
-        .entries
+    let points = entries
         .iter()
-        .filter_map(|e| Some((e.on, point(e.unit, e.position, reading.length)?)));
-    let finish = reading.finished_on.map(|on| (on, page_count));
+        .filter_map(|e| Some((e.on, point(e.unit, e.position, length)?)));
+    let finish = finished.map(|on| (on, page_count));
 
     let mut furthest = 0;
     let mut days = BTreeMap::new();
@@ -79,10 +79,8 @@ pub(super) fn day_reaching(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::readings::history::Entry;
     use ProgressUnit::{Chapter, Page, RemainingMinutes};
     use time::macros::date;
-    use uuid::Uuid;
 
     const LENGTH: Length = Length {
         page_count: Some(100),
@@ -151,26 +149,21 @@ mod tests {
         assert_eq!(point(Chapter, 2, no_page_count), None);
     }
 
-    fn reading(length: Length, finished_on: Option<Date>, pages: &[(i32, Date)]) -> ReadingEntries {
-        ReadingEntries {
-            id: Uuid::nil(),
-            length,
-            finished_on,
-            entries: pages
-                .iter()
-                .map(|&(position, on)| Entry {
-                    unit: Page,
-                    position,
-                    on,
-                })
-                .collect(),
-        }
-    }
-
-    fn gained(reading: &ReadingEntries) -> Vec<(Date, i64)> {
-        daily_gains(reading)
+    fn gained(length: Length, finished: Option<Date>, entries: &[Entry]) -> Vec<(Date, i64)> {
+        daily_gains(length, finished, entries)
             .iter()
             .map(|g| (g.on, g.pages))
+            .collect()
+    }
+
+    fn pages(logged: &[(i32, Date)]) -> Vec<Entry> {
+        logged
+            .iter()
+            .map(|&(position, on)| Entry {
+                unit: Page,
+                position,
+                on,
+            })
             .collect()
     }
 
@@ -180,14 +173,14 @@ mod tests {
     #[test]
     fn gains_of_one_day_are_added_up_with_the_finish() {
         let entries = [(10, FIRST), (30, FIRST), (20, SECOND), (40, SECOND)];
-        let read = reading(LENGTH, Some(SECOND), &entries);
-        assert_eq!(gained(&read), [(FIRST, 30), (SECOND, 70)]);
+        let read = gained(LENGTH, Some(SECOND), &pages(&entries));
+        assert_eq!(read, [(FIRST, 30), (SECOND, 70)]);
     }
 
     #[test]
     fn a_book_without_a_page_count_gains_nothing() {
-        let read = reading(UNKNOWN, Some(SECOND), &[(10, FIRST)]);
-        assert_eq!(gained(&read), []);
+        let read = gained(UNKNOWN, Some(SECOND), &pages(&[(10, FIRST)]));
+        assert_eq!(read, []);
     }
 
     #[test]
@@ -196,15 +189,13 @@ mod tests {
             page_count: Some(100),
             ..UNKNOWN
         };
-        let read = ReadingEntries {
-            entries: vec![Entry {
-                unit: Chapter,
-                position: 2,
-                on: FIRST,
-            }],
-            ..reading(pages_only, Some(SECOND), &[])
+        let chapter = Entry {
+            unit: Chapter,
+            position: 2,
+            on: FIRST,
         };
-        assert_eq!(gained(&read), [(SECOND, 100)]);
+        let read = gained(pages_only, Some(SECOND), &[chapter]);
+        assert_eq!(read, [(SECOND, 100)]);
     }
 
     #[test]
