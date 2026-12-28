@@ -21,6 +21,7 @@ use uuid::Uuid;
 use crate::{
     auth::{AdminUser, AuthUser},
     authors::links::{self, AuthorIdentity, AuthorInput, AuthorRef},
+    day::Day,
     error::{ApiError, Problem, taken},
     extract::{Json, Patch, Path, Query},
     ids::{EditionId, UserId},
@@ -54,6 +55,7 @@ pub enum Source {
     OpenLibrary,
     Google,
     Manual,
+    Bnf,
 }
 
 /// An Edition's descriptive metadata.
@@ -85,6 +87,10 @@ pub struct Edition {
     admin_locked: bool,
     #[serde(with = "time::serde::rfc3339::option")]
     fetched_at: Option<OffsetDateTime>,
+    /// The day data was retrieved from the BnF, `YYYY-MM-DD`; null when none
+    /// of it is from there. It may be set whatever the source.
+    #[schema(value_type = Option<String>, format = Date)]
+    bnf_retrieved_on: Option<Day>,
 }
 
 impl Edition {
@@ -122,6 +128,7 @@ struct EditionRow {
     is_manual: bool,
     admin_locked: bool,
     fetched_at: Option<OffsetDateTime>,
+    bnf_retrieved_on: Option<Day>,
 }
 
 /// `query_as!(EditionRow, ..)` with `$filter` after the table: the one column
@@ -136,7 +143,8 @@ macro_rules! edition_query {
                       isbn13,
                       source AS "source: Source",
                       source = 'manual' AS "is_manual!",
-                      admin_locked, fetched_at
+                      admin_locked, fetched_at,
+                      bnf_retrieved_on AS "bnf_retrieved_on: Day"
                FROM editions "#
                 + $filter,
             $($arg),*
@@ -236,6 +244,7 @@ pub(crate) async fn by_ids(
                 is_manual: row.is_manual,
                 admin_locked: row.admin_locked,
                 fetched_at: row.fetched_at,
+                bnf_retrieved_on: row.bnf_retrieved_on,
             };
             (edition.id, edition)
         })
