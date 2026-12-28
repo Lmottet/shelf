@@ -4,6 +4,7 @@ import { NNBSP, type TranslationsOf } from '@shelf/shared';
 export const fr = {
   appName: 'Shelf',
   loading: 'Chargement…',
+  retry: 'Réessayer',
   frame: {
     navigation: 'Navigation',
     places: { home: 'Accueil', library: 'Ma bibliothèque', group: 'Le groupe', meetings: 'Club de lecture', stats: 'Statistiques' },
@@ -42,6 +43,7 @@ export const fr = {
 export const en = {
   appName: 'Shelf',
   loading: 'Loading…',
+  retry: 'Try again',
   frame: {
     navigation: 'Navigation',
     places: { home: 'Home', library: 'My library', group: 'The group', meetings: 'Book club', stats: 'Stats' },

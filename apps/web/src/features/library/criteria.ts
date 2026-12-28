@@ -1,23 +1,41 @@
 import { z } from 'zod';
 
-import type { OwnLibraryItem } from '@shelf/contract/model';
+import { Format, Ownership, ReadingStatus, type OwnLibraryItem } from '@shelf/contract/model';
 
 import { fold } from '@/lib/fold';
+
+export type ListName = 'library' | 'wishlist';
 
 /** The orders a list offers, the default first. */
 export const librarySorts = ['added', 'title', 'author', 'rating', 'finished'] as const;
 export const wishlistSorts = ['added', 'title'] as const;
 export type Sort = (typeof librarySorts)[number];
 
-export const statuses = ['not_started', 'reading', 'finished', 'abandoned'] as const;
-export const ownerships = ['owned', 'borrowed'] as const;
-export const formats = ['physical', 'ebook', 'audio'] as const;
+export const statuses = Object.values(ReadingStatus);
+export const ownerships = [Ownership.owned, Ownership.borrowed] as const;
+export const formats = Object.values(Format);
 
 // The router reads `?q=1` as a number, and one value of a list may come alone.
 const text = z.coerce.string().optional().catch(undefined);
-function choices<const T extends readonly [string, ...string[]]>(values: T) {
-  return z.array(z.enum(values)).optional().catch(undefined);
+
+/** Those of the values given, one alone or several, that are choices; none is as if left out. */
+function choices<T extends string>(values: readonly T[]) {
+  return z
+    .unknown()
+    .transform((given) => {
+      const picked = values.filter((value) => [given].flat().includes(value));
+      return picked.length > 0 ? picked : undefined;
+    })
+    .optional();
 }
+
+const ids = z
+  .unknown()
+  .transform((given) => {
+    const picked = [given].flat().filter((one) => typeof one === 'string');
+    return picked.length > 0 ? picked : undefined;
+  })
+  .optional();
 
 /** What the address of My library holds. A value that is not one is left out. */
 export const librarySearch = z.object({
@@ -26,7 +44,7 @@ export const librarySearch = z.object({
   status: choices(statuses),
   own: choices(ownerships),
   lent: z.literal(true).optional().catch(undefined),
-  tags: z.array(z.string()).optional().catch(undefined),
+  tags: ids,
   format: choices(formats),
 });
 export type Criteria = z.infer<typeof librarySearch>;
@@ -36,13 +54,16 @@ export const wishlistSearch = z.object({
   sort: z.enum(wishlistSorts).optional().catch(undefined),
 });
 
+/** Every filter left out. The search text is not one. */
+export const noFilters = { status: undefined, own: undefined, lent: undefined, tags: undefined, format: undefined } satisfies Criteria;
+
 function isPicked(values?: readonly unknown[]): boolean {
   return values !== undefined && values.length > 0;
 }
 
 /** Whether anything narrows the list. */
 export function isNarrowed({ q, status, own, lent, tags, format }: Criteria): boolean {
-  return [Boolean(q?.trim()), isPicked(status), isPicked(own), lent === true, isPicked(tags), isPicked(format)].includes(true);
+  return [Boolean(q?.trim()), isPicked(status), isPicked(own), lent === true, isPicked(tags), isPicked(format)].some(Boolean);
 }
 
 /** Every word typed is in the title, an Author's name or a Series' name. */

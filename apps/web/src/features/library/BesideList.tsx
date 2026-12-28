@@ -8,8 +8,7 @@ import { Cover } from '@/components/ui/cover';
 import { cn } from '@/lib/cn';
 
 import type { Beside } from './Beside';
-import { useStatusText } from './BookEntry';
-import { useOwnItems } from './items';
+import { useOwnItems, useStatusText } from './items';
 
 /** The list a book was opened from, kept beside it in a narrow column. */
 export function BesideList({ beside, editionId }: Readonly<{ beside: Beside; editionId: string }>) {

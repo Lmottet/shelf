@@ -23,16 +23,30 @@ import { Button } from '@/components/ui/button';
 import { unwrap } from '@/lib/api';
 import { shownLanguage } from '@/lib/i18n';
 
+import { useItemSaved } from './items';
+
 /** "Got it" and "Remove", for a book on the Wishlist. Removing asks first only when something recorded would go, and names it. */
 export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const { t, i18n } = useTranslation(['library', 'errors']);
   const queryClient = useQueryClient();
-  const [losses, setLosses] = useState<string[] | null>(null);
+  // Kept once the dialog is closed, so that its text stays while it fades out.
+  const [losses, setLosses] = useState<string[]>([]);
+  const [asking, setAsking] = useState(false);
   const { title } = item.edition;
-  const refresh = () => queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+  const saved = useItemSaved(item.id);
+  // A refusal may mean the list is out of date: read it again.
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
 
-  const got = useMutation({ mutationFn: () => unwrap(updateLibraryItem(item.id, { ownership: 'owned' })), onSuccess: refresh });
-  const remove = useMutation({ mutationFn: () => unwrap(removeLibraryItem(item.id)), onSuccess: refresh });
+  const got = useMutation({
+    mutationFn: () => unwrap(updateLibraryItem(item.id, { ownership: 'owned' })),
+    onSuccess: () => saved((held) => ({ ...held, ownership: 'owned' })),
+    onError: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: () => unwrap(removeLibraryItem(item.id)),
+    onSuccess: () => saved(() => null),
+    onError: refresh,
+  });
   // The item itself shows its rating, notes, Tags and Reading status, but not its Quotes or past Loans.
   const check = useMutation({
     mutationFn: async () => {
@@ -47,8 +61,10 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
       ].filter((loss) => loss !== null);
     },
     onSuccess: (found) => {
-      if (found.length > 0) setLosses(found);
-      else remove.mutate();
+      if (found.length > 0) {
+        setLosses(found);
+        setAsking(true);
+      } else remove.mutate();
     },
   });
 
@@ -64,6 +80,8 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
           disabled={isBusy}
           aria-label={t('actions.gotBook', { title })}
           onClick={() => {
+            check.reset();
+            remove.reset();
             got.mutate();
           }}
         >
@@ -75,6 +93,8 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
           disabled={isBusy}
           aria-label={t('actions.removeBook', { title })}
           onClick={() => {
+            got.reset();
+            remove.reset();
             check.mutate();
           }}
         >
@@ -82,17 +102,12 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
         </Button>
       </div>
       {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
-      <AlertDialog
-        open={losses !== null}
-        onOpenChange={(open) => {
-          if (!open) setLosses(null);
-        }}
-      >
+      <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('removal.title', { title })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('removal.description', { losses: new Intl.ListFormat(shownLanguage(i18n)).format(losses ?? []) })}
+              {t('removal.description', { losses: new Intl.ListFormat(shownLanguage(i18n)).format(losses) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -12,13 +12,12 @@ import { ErrorAlert } from '@/components/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { unwrap } from '@/lib/api';
 
-import { today } from './items';
+import { lengthFields, today, useItemSaved } from './items';
 import { LengthDialog } from './LengthDialog';
 import { RatingInput } from './Rating';
 
 function isLengthUnknown({ edition }: OwnLibraryItem): boolean {
-  if (edition.format === 'audio') return edition.duration_minutes == null;
-  return (edition.format === 'ebook' ? edition.chapter_count : edition.page_count) == null;
+  return edition[lengthFields[edition.format]] == null;
 }
 
 /** Start a book not started, finish one being read, then rate it: one press each, dated today. */
@@ -27,23 +26,34 @@ export function ReadingActions({ item, finished, onFinished }: Readonly<{ item: 
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
   const { title } = item.edition;
-  // Awaited, so that the button stays busy until the list shows what was done.
-  const refresh = () => queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+  const saved = useItemSaved(item.id);
+  // A refusal may mean the list is out of date: read it again.
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
 
   const start = useMutation({
     mutationFn: (length?: LengthChange) => unwrap(createReading(item.id, { started_on: today(), length })),
-    onSuccess: refresh,
+    onSuccess: (reading, length) =>
+      saved((held) => ({
+        ...held,
+        reading_status: 'reading',
+        current_reading: reading,
+        progress: null,
+        edition: { ...held.edition, ...length },
+      })),
+    onError: refresh,
   });
   const finish = useMutation({
     mutationFn: (readingId: string) => unwrap(updateReading(item.id, readingId, { finished_on: today(), outcome: 'finished' })),
-    onSuccess: async () => {
+    onSuccess: (reading) => {
       onFinished();
-      await refresh();
+      return saved((held) => ({ ...held, reading_status: 'finished', current_reading: reading, progress: null }));
     },
+    onError: refresh,
   });
   const rate = useMutation({
     mutationFn: (rating: number) => unwrap(updateLibraryItem(item.id, { rating })),
-    onSuccess: refresh,
+    onSuccess: (_, rating) => saved((held) => ({ ...held, rating })),
+    onError: refresh,
   });
 
   const error = start.error ?? finish.error ?? rate.error;
@@ -78,26 +88,30 @@ export function ReadingActions({ item, finished, onFinished }: Readonly<{ item: 
           {t('actions.finish')}
         </Button>
       ) : null}
-      {finished ? (
-        <>
-          {item.rating ? null : (
-            <p role='status' className='text-sm'>
-              {t('actions.finished')}
-            </p>
-          )}
-          <RatingInput title={title} rating={(rate.isPending ? rate.variables : item.rating) ?? 0} onRate={rate.mutate} />
-        </>
+      {reading || finished ? (
+        // There before it says anything, so that what it then says is announced.
+        <p role='status' className='text-sm empty:sr-only'>
+          {finished ? t(item.rating ? 'actions.finishedRated' : 'actions.finished') : null}
+        </p>
       ) : null}
-      {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
+      {finished ? <RatingInput title={title} rating={(rate.isPending ? rate.variables : item.rating) ?? 0} onRate={rate.mutate} /> : null}
+      {error && !asking ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
       {asking ? (
         <LengthDialog
           format={item.edition.format}
+          error={start.error ? t(errorMessageKey(start.error)) : null}
+          isBusy={start.isPending}
           onCancel={() => {
+            start.reset();
             setAsking(false);
           }}
           onStart={(length) => {
-            setAsking(false);
-            start.mutate(length);
+            // Closed once saved: a failure keeps what was typed.
+            start.mutate(length, {
+              onSuccess: () => {
+                setAsking(false);
+              },
+            });
           }}
         />
       ) : null}

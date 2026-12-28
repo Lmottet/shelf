@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 
-import { formats, ownerships, statuses, type Criteria, type Sort } from './criteria';
+import { formats, noFilters, ownerships, statuses, type Criteria, type Sort } from './criteria';
 
 function Menu({ label, children }: Readonly<{ label: ReactNode; children: ReactNode }>) {
   return (
@@ -232,7 +232,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
             variant='link'
             size='sm'
             onClick={() => {
-              onChange({ status: undefined, own: undefined, lent: undefined, tags: undefined, format: undefined });
+              onChange(noFilters);
             }}
           >
             {t('toolbar.clear')}

@@ -4,10 +4,10 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
+import { LoadFailure } from '@/components/LoadFailure';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-import { LoadFailure } from './LoadFailure';
 import { hasText } from './match-text';
 
 interface ContentListProps<Entry> {

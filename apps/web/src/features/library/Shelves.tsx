@@ -6,16 +6,15 @@ import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
-import { errorMessageKey } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { LoadFailure } from '@/components/LoadFailure';
 import { TitleNote } from '@/components/TitleNote';
 import { Button } from '@/components/ui/button';
 import { shownLanguage } from '@/lib/i18n';
 
 import { useBeside } from './Beside';
 import { BookEntry } from './BookEntry';
-import { isNarrowed, select, type Criteria, type Sort } from './criteria';
+import { isNarrowed, noFilters, select, type Criteria, type ListName, type Sort } from './criteria';
 import { useOwnItems } from './items';
 import { Toolbar } from './Toolbar';
 
@@ -51,7 +50,7 @@ function tagsOn(items: readonly OwnLibraryItem[], language: string): Tag[] {
 }
 
 interface ShelvesProps {
-  list: 'library' | 'wishlist';
+  list: ListName;
   criteria: Criteria;
   sorts: readonly Sort[];
   onSearch: (change: Criteria) => void;
@@ -59,7 +58,7 @@ interface ShelvesProps {
 
 /** My library or the Wishlist: the books on their shelves, searched, sorted and filtered in the browser. */
 export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesProps>) {
-  const { t, i18n } = useTranslation(['library', 'errors', 'app']);
+  const { t, i18n } = useTranslation(['library', 'app']);
   const items = useOwnItems();
   const { keep } = useBeside();
   const sort = sorts.find((one) => one === criteria.sort) ?? remembered(list, sorts) ?? 'added';
@@ -92,25 +91,18 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
       </p>
     );
   }
-  if (items.isLoadingError) {
-    return (
-      <div className='flex flex-col items-start gap-3'>
-        <ErrorAlert>{t(errorMessageKey(items.error))}</ErrorAlert>
-        <Button variant='outline' onClick={() => void items.refetch()}>
-          {t('retry')}
-        </Button>
-      </div>
-    );
-  }
+  if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
 
   const byId = new Map(items.data.map((item) => [item.id, item]));
   const shown = (current?.ids ?? []).flatMap((id) => byId.get(id) ?? []);
-  const listed = items.data.filter((item) => inList[list](item));
+  // One just got is still on these shelves, so it counts among them.
+  const onShelves = new Set(shown.map((item) => item.id));
+  const listed = items.data.filter((item) => inList[list](item) || onShelves.has(item.id));
 
-  if (listed.length === 0 && shown.length === 0) {
+  if (listed.length === 0) {
     return (
       <div className='flex flex-col items-center gap-4 py-16 text-center'>
-        <p className='font-serif text-lg'>{t(`empty.${list}`)}</p>
+        <p className='text-lg'>{t(`empty.${list}`)}</p>
         <Button asChild>
           <Link to='/library/add'>
             <Plus aria-hidden />
@@ -145,10 +137,10 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
           <Button
             variant='outline'
             onClick={() => {
-              onSearch({ q: undefined, status: undefined, own: undefined, lent: undefined, tags: undefined, format: undefined });
+              onSearch({ ...noFilters, q: undefined });
             }}
           >
-            {t('toolbar.clear')}
+            {t(`noMatchClear.${list}`)}
           </Button>
         </div>
       ) : (

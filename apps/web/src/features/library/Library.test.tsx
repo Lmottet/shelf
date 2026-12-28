@@ -6,14 +6,16 @@ import {
   getCreateReadingUrl,
   getListItemLoansUrl,
   getListItemQuotesUrl,
+  getListLibraryItemsUrl,
   getRemoveLibraryItemUrl,
   getUpdateLibraryItemUrl,
   getUpdateReadingUrl,
   type OwnLibraryItem,
+  type Quote,
 } from '@shelf/contract';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
-import { anItem, itemsHandler } from '@/test/library';
+import { anItem, aQuote, aReading, itemsHandler } from '@/test/library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -31,7 +33,7 @@ function library(...items: OwnLibraryItem[]) {
 const titles = () => screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('link')[0]?.textContent);
 
 /** No Quote and no Loan, unless some Quotes are given. */
-function nothing(book: OwnLibraryItem, quotes: unknown[] = []) {
+function quotesAndLoans(book: OwnLibraryItem, quotes: Quote[] = []) {
   const quotesUrl = apiUrl(getListItemQuotesUrl(book.id));
   const loansUrl = apiUrl(getListItemLoansUrl(book.id));
   return [http.get(quotesUrl, () => HttpResponse.json(quotes)), http.get(loansUrl, () => HttpResponse.json([]))];
@@ -66,7 +68,7 @@ describe('My library', () => {
 
     await user.type(screen.getByRole('searchbox'), 'zzz');
     expect(await screen.findByText('No book matches.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    await user.click(screen.getByRole('button', { name: 'Clear search and filters' }));
     expect(await screen.findByText('2 books')).toBeVisible();
   });
 
@@ -105,12 +107,12 @@ describe('My library', () => {
     const book = anItem('Kindred');
     const held = library(book);
     let sent: unknown;
-    const url1 = apiUrl(getCreateReadingUrl(book.id));
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(
-      http.post(url1, async ({ request }) => {
+      http.post(startUrl, async ({ request }) => {
         sent = await request.json();
         held.items = [{ ...book, reading_status: 'reading', current_reading: { id: 'r1' } }];
-        return HttpResponse.json({ id: 'r1' }, { status: 201 });
+        return HttpResponse.json(aReading(book), { status: 201 });
       }),
     );
     const { user } = renderApp('/library?status=%5B%22not_started%22%5D', en);
@@ -125,11 +127,11 @@ describe('My library', () => {
     const book = anItem('Kindred', { pages: null });
     library(book);
     let sent: unknown;
-    const url2 = apiUrl(getCreateReadingUrl(book.id));
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(
-      http.post(url2, async ({ request }) => {
+      http.post(startUrl, async ({ request }) => {
         sent = await request.json();
-        return HttpResponse.json({ id: 'r1' }, { status: 201 });
+        return HttpResponse.json(aReading(book), { status: 201 });
       }),
     );
     const { user } = renderApp('/library', en);
@@ -149,14 +151,14 @@ describe('My library', () => {
     const book = anItem('Kindred', { reading: true });
     const held = library(book);
     let rated: unknown;
-    const url3 = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
-    const url4 = apiUrl(getUpdateLibraryItemUrl(book.id));
+    const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
-      http.patch(url3, () => {
+      http.patch(finishUrl, () => {
         held.items = [{ ...book, reading_status: 'finished' }];
-        return HttpResponse.json({ id: `${book.id}-r` });
+        return HttpResponse.json(aReading(book, { outcome: 'finished' }));
       }),
-      http.patch(url4, async ({ request }) => {
+      http.patch(itemUrl, async ({ request }) => {
         rated = await request.json();
         held.items = [{ ...book, reading_status: 'finished', rating: 4 }];
         return HttpResponse.json(held.items[0]);
@@ -178,8 +180,8 @@ describe('My library', () => {
   it('says why a start failed, beside the button', async () => {
     const book = anItem('Kindred');
     library(book);
-    const url5 = apiUrl(getCreateReadingUrl(book.id));
-    server.use(http.post(url5, () => problemResponse(aProblem(404, 'not_found'))));
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
+    server.use(http.post(startUrl, () => problemResponse(aProblem(404, 'not_found'))));
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
@@ -205,6 +207,56 @@ describe('My library', () => {
     expect(router.state.location.search).toEqual({ q: 'i' });
   });
 
+  it('keeps what was typed when a start fails', async () => {
+    const book = anItem('Kindred', { pages: null });
+    library(book);
+    server.use(http.post(apiUrl(getCreateReadingUrl(book.id)), () => problemResponse(aProblem(404, 'not_found'))));
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.type(await screen.findByLabelText('Page count'), '264');
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Start' }));
+
+    expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toBeVisible();
+    expect(screen.getByLabelText('Page count')).toHaveValue(264);
+  });
+
+  it('shows a start that was saved though the list cannot be read again', async () => {
+    const book = anItem('Kindred');
+    library(book);
+    server.use(
+      http.post(apiUrl(getCreateReadingUrl(book.id)), () => {
+        server.use(http.get(apiUrl(getListLibraryItemsUrl()), () => problemResponse(aProblem(404, 'not_found'))));
+        return HttpResponse.json(aReading(book), { status: 201 });
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+
+    expect(await screen.findByRole('button', { name: 'Finish Kindred' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Start Kindred' })).not.toBeInTheDocument();
+  });
+
+  it('takes a single filter value from the address', async () => {
+    library(anItem('Kindred'), anItem('Piranesi', { finished: '2026-05-01' }));
+    renderApp('/library?status=finished', en);
+
+    expect(await screen.findByText('1 of 2')).toBeVisible();
+    expect(titles()).toEqual(['Piranesi']);
+  });
+
+  it('says a book is finished, rated or not', async () => {
+    const book = anItem('Kindred', { reading: true, rating: 3 });
+    library(book);
+    server.use(http.patch(apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`)), () => HttpResponse.json(aReading(book, { outcome: 'finished' }))));
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+
+    expect(await screen.findByText('Finished.')).toBeVisible();
+  });
+
   it('shows a book alone at its address', async () => {
     library(anItem('Kindred'));
     renderApp('/books/abc', en);
@@ -217,9 +269,9 @@ describe('Wishlist', () => {
   it('marks a book as yours and keeps it there', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
     const held = library(book);
-    const url6 = apiUrl(getUpdateLibraryItemUrl(book.id));
+    const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
-      http.patch(url6, () => {
+      http.patch(itemUrl, () => {
         held.items = [{ ...book, ownership: 'owned' }];
         return HttpResponse.json(held.items[0]);
       }),
@@ -232,13 +284,48 @@ describe('Wishlist', () => {
     expect(screen.queryByRole('button', { name: 'Got it: Kindred' })).not.toBeInTheDocument();
   });
 
+  it('counts a book just got among those searched', async () => {
+    const book = anItem('Kindred', { ownership: 'wishlist' });
+    const held = library(book);
+    server.use(
+      http.patch(apiUrl(getUpdateLibraryItemUrl(book.id)), () => {
+        held.items = [{ ...book, ownership: 'owned' }];
+        return HttpResponse.json(held.items[0]);
+      }),
+    );
+    const { user } = renderApp('/library/wishlist?q=kin', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Got it: Kindred' }));
+
+    expect(await screen.findByText('Now in your books')).toBeVisible();
+    expect(screen.getByText('1 of 1')).toBeVisible();
+  });
+
+  it('drops an earlier failure once something else is pressed', async () => {
+    const book = anItem('Kindred', { ownership: 'wishlist', rating: 4 });
+    library(book);
+    server.use(
+      ...quotesAndLoans(book),
+      http.patch(apiUrl(getUpdateLibraryItemUrl(book.id)), () => problemResponse(aProblem(404, 'not_found'))),
+    );
+    const { user } = renderApp('/library/wishlist', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Got it: Kindred' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Remove Kindred' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('removes a book with nothing recorded without asking', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
     const held = library(book);
-    const url7 = apiUrl(getRemoveLibraryItemUrl(book.id));
+    const removeUrl = apiUrl(getRemoveLibraryItemUrl(book.id));
     server.use(
-      ...nothing(book),
-      http.delete(url7, () => {
+      ...quotesAndLoans(book),
+      http.delete(removeUrl, () => {
         held.items = [];
         return new HttpResponse(null, { status: 204 });
       }),
@@ -253,7 +340,7 @@ describe('Wishlist', () => {
   it('asks first, naming what would be lost', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist', rating: 4 });
     library(book);
-    server.use(...nothing(book, [{ id: 'q1' }]));
+    server.use(...quotesAndLoans(book, [aQuote(book)]));
     const { user } = renderApp('/library/wishlist', en);
 
     await user.click(await screen.findByRole('button', { name: 'Remove Kindred' }));

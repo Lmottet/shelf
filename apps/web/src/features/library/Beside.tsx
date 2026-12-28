@@ -2,9 +2,11 @@ import { createContext, use, useMemo, useState, type ReactNode } from 'react';
 
 import { useRouterState } from '@tanstack/react-router';
 
+import type { ListName } from './criteria';
+
 /** The list a book was opened from, to be kept beside it. */
 export interface Beside {
-  list: 'library' | 'wishlist';
+  list: ListName;
   /** The items as the list showed them, in order. */
   ids: string[];
 }

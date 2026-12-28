@@ -18,6 +18,7 @@ function Page() {
       sorts={wishlistSorts}
       onSearch={(change) =>
         void navigate({
+          // `Shelves` speaks of My library's criteria: keep only what the Wishlist's address holds.
           search: (old) => wishlistSearch.parse({ ...old, ...change }),
           replace: true,
           resetScroll: false,

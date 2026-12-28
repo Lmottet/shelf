@@ -1,6 +1,14 @@
 import { http, HttpResponse } from 'msw';
 
-import { getListLibraryItemsUrl, type Format, type Ownership, type OwnLibraryItem, type SeriesMembership } from '@shelf/contract';
+import {
+  getListLibraryItemsUrl,
+  type Format,
+  type Ownership,
+  type OwnLibraryItem,
+  type Quote,
+  type Reading,
+  type SeriesMembership,
+} from '@shelf/contract';
 
 import { apiUrl } from './api';
 
@@ -52,6 +60,16 @@ export function anItem(title: string, options: ItemOptions = {}): OwnLibraryItem
       source: 'manual',
     },
   };
+}
+
+/** A Reading of an item, in progress unless said otherwise. */
+export function aReading(item: OwnLibraryItem, changes: Partial<Reading> = {}): Reading {
+  return { id: `${item.id}-r`, library_item_id: item.id, created_at: item.created_at, ...changes };
+}
+
+/** A Quote copied from an item. */
+export function aQuote(item: OwnLibraryItem): Quote {
+  return { id: `${item.id}-q`, library_item_id: item.id, created_at: item.created_at, spoiler: false, text: 'A passage.' };
 }
 
 /** `GET /me/library/items` answers with what `items` holds when it is asked. */

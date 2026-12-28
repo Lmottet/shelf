@@ -9,21 +9,11 @@ import type { OwnLibraryItem } from '@shelf/contract/model';
 import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
 
-import { position } from './items';
+import type { ListName } from './criteria';
+import { readingPosition } from './items';
 import { Rating } from './Rating';
 import { ReadingActions } from './ReadingActions';
 import { WishActions } from './WishActions';
-
-/** Where you are with a book; nothing for one not started. */
-export function useStatusText() {
-  const { t } = useTranslation(['library', 'domain']);
-  return (item: OwnLibraryItem): string | null => {
-    if (item.reading_status === 'not_started') return null;
-    const status = t(`domain:readingStatus.${item.reading_status}`);
-    const at = item.reading_status === 'reading' ? position(item, t) : null;
-    return at ? `${status} · ${at}` : status;
-  };
-}
 
 const pill = 'text-left whitespace-normal';
 
@@ -48,7 +38,7 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
   const rating = isRatingShown ? item.rating : null;
   const isBorrowed = ownership === 'borrowed';
   const isStarted = status !== 'not_started';
-  if (![isStarted, Boolean(rating), isLent, isBorrowed, isGot].includes(true)) return null;
+  if (![isStarted, Boolean(rating), isLent, isBorrowed, isGot].some(Boolean)) return null;
   return (
     <div className='flex flex-wrap items-center gap-1.5'>
       {isStarted ? (
@@ -69,10 +59,10 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
 }
 
 /** One book standing on its shelf, what you know about it written below. */
-export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryItem; list: 'library' | 'wishlist'; onOpen: () => void }>) {
+export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryItem; list: ListName; onOpen: () => void }>) {
   const { t } = useTranslation(['library', 'domain']);
   const { edition } = item;
-  const at = item.reading_status === 'reading' ? position(item, t) : null;
+  const at = readingPosition(item, t);
   // Just finished here: the stars below take the rating, so none are shown above.
   const [finished, setFinished] = useState(false);
   const authors = edition.authors.map((author) => author.name).join(', ');
