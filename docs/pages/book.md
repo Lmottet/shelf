@@ -74,17 +74,17 @@ Allowed on any book in your Library, the Wishlist included.
 
 ### Ownership and Loans
 
-- **Owned:** "Lend" (who to and a date), then "Returned". You pick a member by default; "Not a
-  platform user" lets you type a name instead.
+- **Owned:** "Lend" (who to and a date), then "Returned". You pick a member by default; an option
+  for someone outside the group lets you type a name instead.
 - **Borrowed:** "I gave it back" when there is an open Loan, and "I own it now". With no Loan
   recorded, "Who from?" is offered, never insisted on: a member who owns it and has not lent it out,
-  or, with "Not a platform user", a typed name.
+  or, for someone outside the group, a typed name.
 - **Wishlist:** "Got it", and "I borrowed it", which asks from whom as on
   [adding a book](add-book.md).
 - **A wrong "Got it":** owned changes back to Wishlist or borrowed, in place.
 - **While a Loan is open,** ownership can't change: the page says why and offers to mark it returned.
 - **Any Loan you are part of,** whoever recorded it, can have its dates corrected or be reopened, or
-  be deleted if recorded by mistake, which asks first. Only the lender changes who it was lent to.
+  be deleted if recorded by mistake, which asks first. Between two members, only the lender changes who it was lent to.
 
 ### The book itself
 

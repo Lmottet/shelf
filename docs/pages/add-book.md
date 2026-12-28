@@ -42,8 +42,8 @@ Adding the book never happens by itself: looking up only shows it.
   - borrowed: "You borrowed it", with "I own it now" and a link to the book.
 - **Borrowed, from whom?** After the press, and optional: who lent it, and the date, today unless
   you change or clear it. You pick a member by default, among those who own the book and have not
-  lent it out, and the Loan shows on their side at once. "Not a platform user" lets you type a name
-  instead.
+  lent it out, and the Loan shows on their side at once. An option for someone outside the group
+  lets you type a name instead.
 - **A member already recorded that they lent it to you:** the borrowed press links to that Loan and
   asks nothing.
 - **Added list:** each entry links to its book, where a mistake is corrected. A trip to adding by
