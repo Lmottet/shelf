@@ -62,3 +62,10 @@ an error, a label or a colour is, without forcing them to share UI code that doe
 - **Shared source imports only types from the contract** (`@shelf/contract/model`), never its client:
   lint enforces it. The fetch types in `types/fetch.d.ts` remain for a query's `AbortSignal` and for
   the tests that hold `unwrap` to the generated responses.
+
+## Amendment (2026-12-28)
+
+- **Query keys and query options land in `@shelf/shared` with the first app that needs them.** The
+  mobile app will read the same data once its screens are built, so a key or an option written for a
+  web screen goes to shared at once, without waiting for mobile to use it. Screen code and app-only
+  strings still wait until both apps need them.

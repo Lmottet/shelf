@@ -12,4 +12,5 @@ export const Source = {
   open_library: 'open_library',
   google: 'google',
   manual: 'manual',
+  bnf: 'bnf',
 } as const;

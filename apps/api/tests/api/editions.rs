@@ -771,3 +771,69 @@ async fn a_search_lists_50_editions_by_title_and_says_there_are_more(pool: PgPoo
     assert_eq!(listed(&answer), first_50);
     assert_eq!(answer["more"], true);
 }
+
+// ---- Data from the BnF -------------------------------------------------------
+
+/// Nothing writes either yet, so the rows are written as a later release will.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edition_from_the_bnf_is_read_with_its_retrieval_date(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let id = shared_edition(&pool, "9782070612758", "Le Petit Prince").await;
+    sqlx::query("UPDATE editions SET source = 'bnf', bnf_retrieved_on = '2026-12-28'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let is_from_the_bnf = |edition: &Value| {
+        assert_eq!(edition["source"], "bnf", "{edition}");
+        assert_eq!(edition["bnf_retrieved_on"], "2026-12-28", "{edition}");
+        assert_eq!(edition["is_manual"], false, "{edition}");
+    };
+
+    let path = format!("/editions/{id}");
+    let (status, edition) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(status, 200, "{edition}");
+    is_from_the_bnf(&edition);
+
+    let (status, answer) = search_editions(&u, Some(&u.ann), "prince").await;
+    assert_eq!(status, 200, "{answer}");
+    is_from_the_bnf(&answer["editions"][0]);
+
+    let add = json!({ "edition_id": id, "ownership": "owned" });
+    let (status, item) = api(&u.app, "POST", "/me/library/items", Some(&u.ann), Some(add)).await;
+    assert_eq!(status, 201, "{item}");
+    is_from_the_bnf(&item["edition"]);
+
+    let scan = json!({ "isbn": "9782070612758" });
+    let (status, found) = api(&u.app, "POST", "/editions/lookup", Some(&u.ann), Some(scan)).await;
+    assert_eq!(status, 200, "{found}");
+    assert_eq!(found["source"], "bnf", "{found}");
+    is_from_the_bnf(&found["edition"]);
+}
+
+/// An Edition Open Library supplied may hold BnF data too.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_bnf_retrieval_date_does_not_depend_on_the_source(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let id = shared_edition(&pool, "9782070612758", "Le Petit Prince").await;
+    let path = format!("/editions/{id}");
+    let (_, before) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(
+        before.get("bnf_retrieved_on"),
+        Some(&json!(null)),
+        "{before}"
+    );
+
+    sqlx::query("UPDATE editions SET bnf_retrieved_on = '2026-12-28'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, after) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+    assert_eq!(after["source"], "open_library", "{after}");
+    assert_eq!(after["bnf_retrieved_on"], "2026-12-28", "{after}");
+
+    let unknown = "UPDATE editions SET source = $1";
+    assert_eq!(
+        refused_by(&pool, unknown, "amazon").await.as_deref(),
+        Some("editions_source_check")
+    );
+}
