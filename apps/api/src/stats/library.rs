@@ -1,6 +1,8 @@
 //! The stats of one Library: counted on every read from its owner's history,
 //! per year or all time.
 
+use std::collections::HashMap;
+
 use axum::extract::State;
 use serde::Serialize;
 use sqlx::PgPool;
@@ -22,7 +24,7 @@ use crate::{
     extract::{Json, Path, Query},
     ids::LibraryId,
     items::Outcome,
-    readings::history::{self, Ended},
+    readings::history::{self, Ended, History},
     state::AppState,
     tags::{self, Tag},
 };
@@ -203,29 +205,28 @@ async fn top_tags(
         .collect())
 }
 
-/// The rating sits on the Library Item, so a re-read does not count it twice.
-async fn average_rating(
-    db: &PgPool,
-    subject: Subject,
-    finished: &[Uuid],
-) -> Result<Option<f64>, ApiError> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT round(avg(i.rating), 1)::float8 AS average
-           FROM library_items i
-           WHERE i.user_id = $1 AND i.id = ANY($2)"#,
-        subject.owner.get(),
-        finished,
-    )
-    .fetch_one(db)
-    .await?)
+/// The average rating of the books finished, to one decimal. The rating sits on
+/// the Library Item, so a re-read does not count it twice.
+fn average_rating(finished: &[Ended]) -> Option<f64> {
+    let rated: HashMap<Uuid, i16> = finished
+        .iter()
+        .filter_map(|reading| Some((reading.item, reading.rating?)))
+        .collect();
+    let count = u32::try_from(rated.len()).ok().filter(|count| *count > 0)?;
+    let sum: u32 = rated.values().map(|r| u32::from(r.unsigned_abs())).sum();
+    // In whole tenths, halves up, so no float rounding decides the digit.
+    Some(f64::from((sum * 20 + count) / (count * 2)) / 10.0)
 }
 
 /// The years holding an activity day, future ones included.
-async fn active_years(db: &PgPool, subject: Subject) -> Result<Vec<i32>, sqlx::Error> {
-    let days = history::activity_days(db, subject.owner).await?;
-    let mut years: Vec<i32> = days.into_iter().map(Date::year).collect();
+fn active_years(history: &History) -> Vec<i32> {
+    let mut years: Vec<i32> = history
+        .activity_days()
+        .into_iter()
+        .map(Date::year)
+        .collect();
     years.dedup();
-    Ok(years)
+    years
 }
 
 async fn stats(
@@ -233,15 +234,13 @@ async fn stats(
     subject: Subject,
     period: Period,
 ) -> Result<Json<LibraryStats>, ApiError> {
-    let mut ended = history::ended(db, subject.owner).await?;
+    let history = history::of(db, subject.owner).await?;
+    let mut ended: Vec<Ended> = history.ended().collect();
     ended.retain(|reading| period.holds(reading.on));
     let counts = counts(&ended);
-    let finished: Vec<Uuid> = ended
-        .iter()
-        .filter(|reading| reading.outcome == Outcome::Finished)
-        .map(|reading| reading.item)
-        .collect();
-    let mut gains = pages::gains(db, subject.owner).await?;
+    ended.retain(|reading| reading.outcome == Outcome::Finished);
+    let finished: Vec<Uuid> = ended.iter().map(|reading| reading.item).collect();
+    let mut gains = pages::gains(&history);
     gains.retain(|gain| period.holds(gain.on));
     let mut monthly_pages = [0; 12];
     for gain in &gains {
@@ -277,8 +276,8 @@ async fn stats(
         goal,
         formats: counts.formats.into(),
         top_tags: top_tags(db, subject, &finished).await?,
-        average_rating: average_rating(db, subject, &finished).await?,
-        active_years: active_years(db, subject).await?,
+        average_rating: average_rating(&ended),
+        active_years: active_years(&history),
     }))
 }
 
@@ -333,4 +332,30 @@ pub(crate) async fn get_of_library(
     let period = Period::of(query.year)?;
     let subject = Subject::of_library(&state.db, user.id, id).await?;
     stats(&state.db, subject, period).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use time::macros::date;
+
+    fn rated(item: u128, rating: Option<i16>) -> Ended {
+        Ended {
+            on: date!(2026 - 01 - 01),
+            outcome: Outcome::Finished,
+            reading: Uuid::nil(),
+            item: Uuid::from_u128(item),
+            rating,
+            edition: Uuid::nil(),
+            format: Format::ALL[0],
+            page_count: None,
+        }
+    }
+
+    #[test]
+    fn the_average_rating_counts_each_item_once_and_rounds_halves_up() {
+        let read = [(1, 2), (2, 2), (3, 2), (4, 3), (4, 3)].map(|(i, r)| rated(i, Some(r)));
+        assert_eq!(average_rating(&read), Some(2.3));
+        assert_eq!(average_rating(&[rated(1, None)]), None);
+    }
 }
