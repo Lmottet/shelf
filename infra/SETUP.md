@@ -95,6 +95,10 @@ Until this is done, put any non-empty placeholder in the four Google variables: 
 
 No iOS client: the app is Android only for now.
 
+8. **Privacy policy**, before publishing the app:
+   - Cloudflare > the domain > **Email** > **Email Routing**: route `privacy@<your-domain>` to the Admins' mailbox and send it a test message. The web app's `/privacy` page shows this address.
+   - **Google Auth Platform** > **Branding**: set the privacy policy link to `https://<your-domain>/privacy`, once that page is deployed.
+
 ### Google Cloud: production Android client (mobile release)
 
 Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in the project names that package and the SHA-1 of the key that signs it, which is the EAS release keystore. Do this once EAS holds that keystore (after the first production build, `apps/mobile/README.md`, "Releases"):
