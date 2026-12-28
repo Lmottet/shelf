@@ -12,7 +12,7 @@ interface LanguageSwitcherProps {
   onChoose?: (language: Language) => void;
 }
 
-/** Lets the User pick French or English: in the header, where it is saved to the User, and on pages outside the frame. */
+/** Lets the User pick French or English: on /profile, where it is saved to the User, and on pages outside the frame. */
 export function LanguageSwitcher({ onChoose }: Readonly<LanguageSwitcherProps>) {
   const { t, i18n } = useTranslation();
   const current = shownLanguage(i18n);

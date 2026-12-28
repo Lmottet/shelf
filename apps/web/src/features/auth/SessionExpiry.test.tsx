@@ -1,8 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getMe } from '@shelf/contract';
 import { meKeys } from '@shelf/shared';
 
+import { unwrap } from '@/lib/api';
 import { meQuery } from '@/lib/session';
 import { aMe, aProblem, meHandler } from '@/test/api';
 import { renderApp } from '@/test/render-app';
@@ -53,5 +55,46 @@ describe('a Session that expires while the User is signed in', () => {
     expect(router.state.location.pathname).toBe('/login');
     expect(calls).toBe(1);
     server.events.removeAllListeners();
+  });
+});
+
+// These wait out the query's one retry: the default 5 s is too tight.
+vi.setConfig({ testTimeout: 20_000 });
+
+async function idleOnHome() {
+  server.use(meHandler(aMe({ language: 'en' })));
+  const app = renderApp('/', { languages: ['en'] });
+  expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+  return app;
+}
+
+describe('a Session left idle for a while', () => {
+  // Installed before the app renders, so the cache's own timers are faked too.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps showing pages when the API then goes down', async () => {
+    const { router } = await idleOnHome();
+
+    server.use(meHandler(aProblem(503, 'unavailable')));
+    await act(() => router.navigate({ to: '/group' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'The group' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Can’t reach Shelf' })).not.toBeInTheDocument();
+  });
+
+  it('still sends the User to /login when a request then gets a 401', async () => {
+    const { router } = await idleOnHome();
+
+    server.use(meHandler(aProblem(401, 'unauthenticated')));
+    await act(() => expect(unwrap(getMe())).rejects.toThrow());
+
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ redirect: '/' });
   });
 });

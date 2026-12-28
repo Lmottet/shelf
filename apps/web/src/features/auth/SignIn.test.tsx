@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { getGetMeUrl } from '@shelf/contract';
 
+import { apiReturnPaths } from '@/lib/return-path';
 import { aMe, apiUrl, aProblem, meHandler } from '@/test/api';
+import { memberPages, noDiscordLink } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -35,6 +37,23 @@ describe('without a Session', () => {
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.href).toBe('/?shelf=2');
+    });
+  });
+
+  it.each([...memberPages, { path: '/profile', en: 'Profile' }])('after Google, the User is back on $path', async ({ path, en }) => {
+    server.use(signedOut());
+    const first = renderApp(path, { languages: ['en'] });
+    await screen.findByRole('link', { name: 'Sign in with Google' });
+    expect(first.router.state.location.search).toEqual({ redirect: path });
+    first.unmount();
+
+    // The API may have returned to `/`, detail addresses not being in its list: the tab remembers.
+    server.use(meHandler(aMe({ language: 'en' })), noDiscordLink());
+    const { router } = renderApp('/', { languages: ['en'] });
+
+    expect(await screen.findByRole('heading', { level: 1, name: en })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.href).toBe(path);
     });
   });
 
@@ -71,6 +90,19 @@ describe('/login', () => {
     renderApp('/login?redirect=/admin', { languages: ['en'] });
 
     expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', googleStart('/admin'));
+  });
+
+  // The API's list: the places a sign-in can return to even if the tab forgot.
+  it.each([...apiReturnPaths])('%s is an address that exists, which the Google button asks for', async (path) => {
+    server.use(signedOut());
+    const first = renderApp(`/login?redirect=${path}`, { languages: ['en'] });
+    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', googleStart(path));
+    first.unmount();
+
+    server.use(meHandler(aMe({ language: 'en', role: 'admin' })), noDiscordLink());
+    renderApp(path, { languages: ['en'] });
+
+    expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Page not found');
   });
 
   it('asks to come back home when there is no path to return to', async () => {

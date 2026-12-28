@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
+import { GuardError } from '@/components/CantReachShelf';
 import { LinkDiscordPage } from '@/features/discord-link/LinkDiscordPage';
 import { rememberedLinkRequest, rememberLinkRequest } from '@/lib/link-request';
 import { requireSignedIn } from '@/lib/session';
@@ -14,5 +15,8 @@ export const Route = createFileRoute('/link-discord')({
     await requireSignedIn({ ...context, location, preload });
     return { token: rememberedLinkRequest() };
   },
+  errorComponent: GuardError,
+  // In the main bundle with the route: with no network, its own chunk could not be fetched.
+  codeSplitGroupings: [['component']],
   component: LinkDiscordPage,
 });

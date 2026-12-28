@@ -6,6 +6,6 @@ import { NotFound } from '@/components/NotFound';
 /** Signed-in pages inside the frame (header with the user menu). Steps outside it sit next to this route. */
 export const Route = createFileRoute('/_authenticated/_frame')({
   component: SignedInFrame,
-  // An unknown path under a framed page (`/admin/nope`) shows in the frame's <main>.
+  // An unknown path under a framed page (`/library/nope`) shows in the frame's <main>.
   notFoundComponent: NotFound,
 });
