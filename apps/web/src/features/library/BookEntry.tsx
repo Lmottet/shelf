@@ -85,11 +85,12 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
   const isGot = list === 'wishlist' && item.ownership !== 'wishlist';
 
   return (
-    <li className='group/entry relative flex min-w-0 flex-col'>
+    // What takes focus stays clear of the toolbar stuck above.
+    <li className='group/entry relative flex min-w-0 flex-col [&_a]:scroll-mt-40 [&_button]:scroll-mt-40'>
       <div className='flex justify-center px-2'>
         {/* The title below is the link to announce; the cover is the same one for a pointer. */}
         <Link to='/books/$editionId' params={{ editionId: edition.id }} onClick={onOpen} tabIndex={-1} aria-hidden>
-          <Cover size='lg' title={edition.title} author={authors} src={edition.cover_url} seed={edition.id} className='max-[22rem]:w-32' />
+          <Cover size='shelf' title={edition.title} author={authors} src={edition.cover_url} seed={edition.id} />
         </Link>
       </div>
       {/* The ledge: each book draws its part, and the last one runs it to the end of the shelf. */}
@@ -99,8 +100,8 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
       >
         <div className='from-shelf to-shelf-edge absolute inset-y-0 left-full hidden w-screen bg-linear-to-b group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
       </div>
-      <div className='flex flex-col items-start gap-1 px-2 pt-2.5'>
-        <h2 className='max-w-full font-serif text-lg leading-snug font-semibold wrap-anywhere'>
+      <div className='flex flex-1 flex-col items-start gap-1 px-2 pt-2.5'>
+        <h2 className='line-clamp-3 max-w-full font-serif text-sm leading-snug font-semibold wrap-anywhere sm:text-lg'>
           <Link
             id={bookTitleId(item.id)}
             to='/books/$editionId'
@@ -123,7 +124,7 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
         ) : null}
         {at ? <p className='tabular max-w-full text-xs wrap-anywhere'>{at}</p> : null}
         <p className='text-muted-foreground max-w-full text-xs wrap-anywhere'>{details}</p>
-        <div className='mt-1'>
+        <div className='mt-auto pt-1'>
           {list === 'library' ? (
             <ReadingActions
               item={item}

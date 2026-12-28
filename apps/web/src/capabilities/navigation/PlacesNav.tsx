@@ -3,6 +3,8 @@ import { Link, linkOptions } from '@tanstack/react-router';
 import { BookOpen, ChartColumn, House, Library, LibraryBig, LogOut, MessageCircle, Newspaper, UserCog, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { useBeside } from './beside/Beside';
+
 /** A member's five places. */
 export const memberPlaces = [
   // Exact: every address starts with `/`.
@@ -30,13 +32,16 @@ export const adminPlaces = [
  */
 export function PlacesNav({ places }: Readonly<{ places: readonly ((typeof memberPlaces)[number] | (typeof adminPlaces)[number])[] }>) {
   const { t } = useTranslation();
+  // A page opened from a list stays part of the place the list is in.
+  const { from } = useBeside();
   return (
     <nav aria-label={t('frame.navigation')} className='bg-background fixed inset-x-0 bottom-0 z-10 flex border-t lg:static lg:gap-1 lg:border-t-0'>
       {places.map(({ label, icon: Icon, link }) => (
         <Link
           key={link.to}
           {...link}
-          className='text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:bg-accent focus-visible:ring-ring flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-center text-[0.6875rem] leading-tight tracking-tight font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset lg:flex-none lg:rounded-lg lg:px-3 lg:text-sm lg:tracking-normal lg:whitespace-nowrap'
+          {...(link.to !== '/' && from?.startsWith(link.to) ? { 'aria-current': 'true' as const } : {})}
+          className='text-muted-foreground aria-[current]:text-foreground aria-[current]:bg-accent focus-visible:ring-ring flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-center text-[0.6875rem] leading-tight tracking-tight font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset lg:flex-none lg:rounded-lg lg:px-3 lg:text-sm lg:tracking-normal lg:whitespace-nowrap'
         >
           <Icon aria-hidden className='size-5 lg:hidden' />
           {t(label)}

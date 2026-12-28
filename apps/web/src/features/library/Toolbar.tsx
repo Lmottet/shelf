@@ -108,7 +108,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
     ) : null;
 
   return (
-    <div className='flex flex-col gap-3'>
+    <div className='bg-background sticky top-0 z-20 -my-2 flex flex-col gap-2 py-2'>
       <div className='flex flex-wrap gap-1.5 sm:gap-2'>
         <AddressInput
           id={searchId}
@@ -121,98 +121,101 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           }}
           className='w-full sm:w-80'
         />
-        <Menu
-          label={
-            <>
-              {/* Out of sight on a phone, where the row has no room for it. */}
-              <span className='text-muted-foreground max-sm:sr-only'>{t('toolbar.sort')}</span>
-              {t(`toolbar.sorts.${sort}`)}
-            </>
-          }
-        >
-          <DropdownMenuRadioGroup
-            value={sort}
-            onValueChange={(value) => {
-              const picked = sorts.find((one) => one === value);
-              if (picked) onSort(picked);
-            }}
+        {/* One scrolling row on a phone, part of the row above from 640 px; the padding keeps focus rings whole. */}
+        <div className='-m-1 flex max-w-[calc(100%+0.5rem)] gap-1.5 overflow-x-auto p-1 sm:contents'>
+          <Menu
+            label={
+              <>
+                {/* Out of sight on a phone, where the row has no room for it. */}
+                <span className='text-muted-foreground max-sm:sr-only'>{t('toolbar.sort')}</span>
+                {t(`toolbar.sorts.${sort}`)}
+              </>
+            }
           >
-            {sorts.map((one) => (
-              <DropdownMenuRadioItem key={one} value={one}>
-                {t(`toolbar.sorts.${one}`)}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </Menu>
-        {tags ? (
-          <>
-            <Menu label={t('toolbar.status')}>
-              {statuses.map((status) => (
+            <DropdownMenuRadioGroup
+              value={sort}
+              onValueChange={(value) => {
+                const picked = sorts.find((one) => one === value);
+                if (picked) onSort(picked);
+              }}
+            >
+              {sorts.map((one) => (
+                <DropdownMenuRadioItem key={one} value={one}>
+                  {t(`toolbar.sorts.${one}`)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </Menu>
+          {tags ? (
+            <>
+              <Menu label={t('toolbar.status')}>
+                {statuses.map((status) => (
+                  <Choice
+                    key={status}
+                    checked={criteria.status?.includes(status) ?? false}
+                    count={countOf((item) => item.reading_status === status)}
+                    onToggle={() => {
+                      onChange({ status: toggled(criteria.status, status) });
+                    }}
+                  >
+                    {t(`domain:readingStatus.${status}`)}
+                  </Choice>
+                ))}
+              </Menu>
+              <Menu label={t('toolbar.filters')}>
+                <DropdownMenuLabel>{t('toolbar.ownership')}</DropdownMenuLabel>
+                {ownerships.map((own) => (
+                  <Choice
+                    key={own}
+                    checked={criteria.own?.includes(own) ?? false}
+                    count={countOf((item) => item.ownership === own)}
+                    onToggle={() => {
+                      onChange({ own: toggled(criteria.own, own) });
+                    }}
+                  >
+                    {t(`toolbar.${own}`)}
+                  </Choice>
+                ))}
+                {/* Apart from the two above: it narrows them, where they widen each other. */}
+                <DropdownMenuSeparator />
                 <Choice
-                  key={status}
-                  checked={criteria.status?.includes(status) ?? false}
-                  count={countOf((item) => item.reading_status === status)}
+                  checked={criteria.lent ?? false}
+                  count={countOf((item) => item.lent)}
                   onToggle={() => {
-                    onChange({ status: toggled(criteria.status, status) });
+                    onChange({ lent: criteria.lent ? undefined : true });
                   }}
                 >
-                  {t(`domain:readingStatus.${status}`)}
+                  {t('toolbar.lentOnly')}
                 </Choice>
-              ))}
-            </Menu>
-            <Menu label={t('toolbar.filters')}>
-              <DropdownMenuLabel>{t('toolbar.ownership')}</DropdownMenuLabel>
-              {ownerships.map((own) => (
-                <Choice
-                  key={own}
-                  checked={criteria.own?.includes(own) ?? false}
-                  count={countOf((item) => item.ownership === own)}
-                  onToggle={() => {
-                    onChange({ own: toggled(criteria.own, own) });
-                  }}
-                >
-                  {t(`toolbar.${own}`)}
-                </Choice>
-              ))}
-              {/* Apart from the two above: it narrows them, where they widen each other. */}
-              <DropdownMenuSeparator />
-              <Choice
-                checked={criteria.lent ?? false}
-                count={countOf((item) => item.lent)}
-                onToggle={() => {
-                  onChange({ lent: criteria.lent ? undefined : true });
-                }}
-              >
-                {t('toolbar.lentOnly')}
-              </Choice>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>{t('toolbar.format')}</DropdownMenuLabel>
-              {formats.map((format) => (
-                <Choice
-                  key={format}
-                  checked={criteria.format?.includes(format) ?? false}
-                  count={countOf((item) => item.edition.format === format)}
-                  onToggle={() => {
-                    onChange({ format: toggled(criteria.format, format) });
-                  }}
-                >
-                  {t(`domain:format.${format}`)}
-                </Choice>
-              ))}
-              {tagGroup(
-                t('toolbar.tags'),
-                tags.filter((tag) => !tag.is_mood),
-              )}
-              {tagGroup(
-                t('toolbar.moods'),
-                tags.filter((tag) => tag.is_mood),
-              )}
-            </Menu>
-          </>
-        ) : null}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t('toolbar.format')}</DropdownMenuLabel>
+                {formats.map((format) => (
+                  <Choice
+                    key={format}
+                    checked={criteria.format?.includes(format) ?? false}
+                    count={countOf((item) => item.edition.format === format)}
+                    onToggle={() => {
+                      onChange({ format: toggled(criteria.format, format) });
+                    }}
+                  >
+                    {t(`domain:format.${format}`)}
+                  </Choice>
+                ))}
+                {tagGroup(
+                  t('toolbar.tags'),
+                  tags.filter((tag) => !tag.is_mood),
+                )}
+                {tagGroup(
+                  t('toolbar.moods'),
+                  tags.filter((tag) => tag.is_mood),
+                )}
+              </Menu>
+            </>
+          ) : null}
+        </div>
       </div>
       {active.length > 0 ? (
-        <div className='flex flex-wrap items-center gap-2'>
+        <div className='-m-1 flex items-center gap-2 overflow-x-auto p-1 sm:flex-wrap'>
           {active.map(({ key, name, without }) => (
             <Button
               key={key}

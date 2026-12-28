@@ -234,6 +234,9 @@ describe('My library', () => {
     await user.click(await screen.findByRole('link', { name: 'Kindred' }));
     const list = await screen.findByRole('navigation', { name: 'Your list' });
     expect(within(list).getAllByRole('link')).toHaveLength(2);
+    expect(list).toHaveTextContent('2 of 2 · “i”');
+    const places = screen.getByRole('navigation', { name: 'Navigation' });
+    expect(within(places).getByRole('link', { name: 'My library' })).toHaveAttribute('aria-current', 'true');
 
     await user.click(within(list).getByRole('link', { name: /Piranesi/ }));
     await user.click(screen.getByRole('button', { name: /Full view/ }));

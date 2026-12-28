@@ -17,9 +17,10 @@ import { bookTitleId, focusBook } from '@/features/library-item/focus';
 import { shownLanguage } from '@/libs/i18n';
 
 import { BookEntry } from './BookEntry';
-import { finishedOn, isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
+import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria, type ListName, type Sort } from './criteria';
 import { LibraryBeside } from './LibraryBeside';
 import { refocusSearch, Toolbar } from './Toolbar';
+import { useActiveFilters } from './use-active-filters';
 import { useShelved } from './use-shelved';
 
 /** The book opened from each history entry, to give focus back to on return to it. */
@@ -73,6 +74,10 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
     document.querySelector<HTMLElement>(`#${bookTitleId(returnedTo)}`)?.focus({ preventScroll: true });
   }, [isLoaded, returnedTo]);
 
+  const filters = useActiveFilters(criteria, tagsOn(listed, language));
+  const count = isNarrowed(criteria) ? t('countMatching', { shown: shown.length, count: listed.length }) : t('count', { count: shown.length });
+  const summary = [count, criteria.q?.trim() ? `“${criteria.q.trim()}”` : null, ...filters.map((filter) => filter.name)].filter(Boolean).join(' · ');
+
   if (items.isPending) return <Loading />;
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
 
@@ -108,9 +113,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   return (
     <div className='flex flex-col gap-6'>
       <TitleNote>
-        <span role='status'>
-          {isNarrowed(criteria) ? t('countMatching', { shown: shown.length, count: listed.length }) : t('count', { count: shown.length })}
-        </span>
+        <span role='status'>{count}</span>
       </TitleNote>
       <Toolbar
         criteria={criteria}
@@ -141,7 +144,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
           </Button>
         </div>
       ) : (
-        <ul className='-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(10rem,50%),1fr))] gap-y-10 overflow-x-clip pt-1 pb-2'>
+        <ul className='-mx-2 grid grid-cols-3 gap-y-8 max-[22rem]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] overflow-x-clip pt-1 pb-2'>
           {shown.map((item, index) => (
             <BookEntry
               key={item.id}
@@ -150,7 +153,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
               isFinishDateShown={sort === 'finished'}
               onOpen={() => {
                 openedFrom.set(historyKey(), item.id);
-                keep(<LibraryBeside ids={shown.map((one) => one.id)} />, '/books/');
+                keep(<LibraryBeside ids={shown.map((one) => one.id)} summary={summary} />, '/books/');
               }}
               onAct={() => {
                 hold(item.id, index);

@@ -25,6 +25,8 @@ const coverVariants = cva(
         sm: 'w-16',
         md: 'w-24',
         lg: 'w-36',
+        // A library's shelves: small enough for three across a phone.
+        shelf: 'w-24 sm:w-36',
       },
     },
     defaultVariants: { size: 'md' },
@@ -37,6 +39,11 @@ const TITLE_SIZE = {
   sm: ['text-[11px] leading-tight', 'text-[9.5px] leading-tight', 'text-[8px] leading-tight'],
   md: ['text-[13px] leading-tight', 'text-[11px] leading-tight', 'text-[9.5px] leading-tight'],
   lg: ['text-lg leading-snug', 'text-[15px] leading-snug', 'text-[13px] leading-snug'],
+  shelf: [
+    'text-[13px] leading-tight sm:text-lg sm:leading-snug',
+    'text-[11px] leading-tight sm:text-[15px] sm:leading-snug',
+    'text-[9.5px] leading-tight sm:text-[13px] sm:leading-snug',
+  ],
 } as const;
 
 interface CoverProps {
@@ -85,10 +92,16 @@ function Cover({ title, author, src, seed = title, size = 'md', className }: Rea
           aria-hidden={hasImage || undefined}
           className='flex size-full flex-col justify-between py-[12%] pr-[8%] pl-[15%] text-cover-ink'
         >
-          <span aria-hidden className={cn('line-clamp-5 font-serif font-semibold break-words', TITLE_SIZE[size][coverTitleStep(title, size)])}>
+          <span
+            aria-hidden
+            className={cn(
+              'line-clamp-5 font-serif font-semibold break-words',
+              TITLE_SIZE[size][coverTitleStep(title, size === 'shelf' ? 'md' : size)],
+            )}
+          >
             {title}
           </span>
-          {author && (size === 'md' || size === 'lg') ? (
+          {author && (size === 'md' || size === 'lg' || size === 'shelf') ? (
             <span aria-hidden className='line-clamp-2 text-[0.625rem] leading-tight font-medium opacity-80'>
               {author}
             </span>
