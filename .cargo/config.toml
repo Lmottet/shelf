@@ -1,2 +1,7 @@
 [alias]
 xtask = "run --quiet --locked --package xtask --"
+
+# Windows gives a program's main thread 1 MiB of stack, which the debug `server` overflows while it
+# starts. Linux, where CI and production run, gives 8 MiB.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "link-arg=/STACK:8388608"]
