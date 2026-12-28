@@ -32,6 +32,34 @@ async fn to_name(u: &Users, loan: &str) {
     assert_eq!(status, 200, "{body}");
 }
 
+/// Bob records the Loan instead: the same Loan given.
+async fn from_ann(u: &Users, lent: &str, started_on: &str) -> String {
+    let ann = set_display_name(u, &u.ann, "Ann").await;
+    set_display_name(u, &u.bob, "Bob").await;
+    let (_, mine) = api(&u.app, "GET", "/me/library/items", Some(&u.ann), None).await;
+    let mine = mine
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == lent)
+        .unwrap();
+    let body = json!({ "edition_id": mine["edition"]["id"], "ownership": "borrowed" });
+    let (status, theirs) = api(
+        &u.app,
+        "POST",
+        "/me/library/items",
+        Some(&u.bob),
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 201, "{theirs}");
+    let path = format!("/me/library/items/{}/loans", theirs["id"].as_str().unwrap());
+    let body = json!({ "lender_id": ann, "started_on": started_on });
+    let (status, loan) = api(&u.app, "POST", &path, Some(&u.bob), Some(body)).await;
+    assert_eq!(status, 201, "{loan}");
+    loan["id"].as_str().unwrap().to_string()
+}
+
 async fn loans_given(u: &Users, path: &str) -> Value {
     let (status, body) = api(&u.app, "GET", path, Some(&u.ann), None).await;
     assert_eq!(status, 200, "{body}");
@@ -46,7 +74,7 @@ async fn each_loan_to_a_user_counts_returned_or_not(pool: PgPool) {
     // The same book twice, the first time given back.
     let first = to_bob(&u, &book, "2025-11-01").await;
     return_loan(&u, &u.ann, &first).await;
-    to_bob(&u, &book, "2026-02-01").await;
+    from_ann(&u, &book, "2026-02-01").await;
     // Neither a Loan to a name nor a book received is a Loan given.
     lend(&u, &u.ann, &owned(&u).await, json!({ "name": "Aunt Jo" })).await;
     let borrowed = item(&u, &u.ann, "physical", "borrowed").await;
@@ -112,7 +140,7 @@ async fn the_fifth_loan_by_date_earns_the_lender_badge_until_one_borrower_is_tak
     lend(&u, &u.ann, &owned(&u).await, json!({ "name": "Aunt Jo" })).await;
     assert_eq!(badges(&u, &u.ann).await, json!([]));
 
-    to_bob(&u, &owned(&u).await, "2026-02-03").await;
+    from_ann(&u, &owned(&u).await, "2026-02-03").await;
     assert_eq!(badges(&u, &u.ann).await, lender("2026-02-05"));
 
     to_name(&u, &loans[1]).await;

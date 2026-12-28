@@ -1245,6 +1245,11 @@ async fn a_lender_who_cannot_have_lent_it_is_refused(pool: PgPool) {
         let (status, problem) = start(&u, Some(&u.bob), &theirs, body.clone()).await;
         assert_eq!(status, 422, "{body} {problem}");
     }
+    // A borrower with no display name has nothing to show the lender.
+    let anns = borrow_same(&u, &u.admin, &u.ann, &owned).await;
+    let body = json!({ "lender_id": ann });
+    let (status, problem) = start(&u, Some(&u.admin), &anns, body).await;
+    assert_eq!(status, 422, "{problem}");
     // Only a borrowed book has a lender.
     let cat = bearer_for(&u.app, "sub-cat", "cat@example.com", "member").await;
     let cat_id = set_display_name(&u, &cat, "Cat").await;
@@ -1407,4 +1412,38 @@ async fn a_borrower_is_refused_a_reopen_that_no_longer_holds(pool: PgPool) {
         borrowed(&u, &u.bob).await[0]["borrowed_item_id"],
         theirs.as_str()
     );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn each_side_manages_a_loan_the_other_recorded(pool: PgPool) {
+    let u = users(pool).await;
+    let (ann, bob, owned, theirs) = bob_has_anns_book(&u).await;
+    let reopen = json!({ "returned_on": null });
+    let dated = json!({ "started_on": "2020-01-01" });
+
+    // Bob records it, Ann manages it.
+    let (_, loan) = record(&u, &theirs, &ann).await;
+    let loan = loan["id"].as_str().unwrap();
+    let lender = Some(u.ann.as_str());
+    assert_eq!(edit(&u, lender, loan, dated.clone()).await.0, 200);
+    assert_eq!(give_back(&u, lender, loan, json!({})).await.0, 200);
+    let (status, reopened) = edit(&u, lender, loan, reopen.clone()).await;
+    assert_eq!(status, 200, "{reopened}");
+    assert_eq!(
+        borrowed(&u, &u.bob).await[0]["borrowed_item_id"],
+        theirs.as_str()
+    );
+    assert_eq!(delete(&u, lender, loan).await.0, 204);
+    assert_eq!(borrowed(&u, &u.bob).await, json!([]));
+
+    // Ann records it, Bob manages it.
+    let loan = lend(&u, &u.ann, &owned, json!({ "borrower_id": bob })).await;
+    let borrower = Some(u.bob.as_str());
+    let (status, changed) = edit(&u, borrower, &loan, dated).await;
+    assert_eq!(status, 200, "{changed}");
+    assert_eq!(changed["started_on"], "2020-01-01");
+    assert_eq!(give_back(&u, borrower, &loan, json!({})).await.0, 200);
+    assert_eq!(edit(&u, borrower, &loan, reopen).await.0, 200);
+    assert_eq!(delete(&u, borrower, &loan).await.0, 204);
+    assert_eq!(own_loans(&u, &u.ann).await, json!([]));
 }

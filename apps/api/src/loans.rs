@@ -15,7 +15,8 @@
 //! names the owner, and anyone else gets the same 404 as for a missing item or
 //! Loan.
 //!
-//! Lock order: the Users a Loan names, then item rows in id order, then Loans.
+//! Lock order: the User a Loan names (both, when the borrower records it), then
+//! item rows in id order, then Loans.
 //! Removing a User keeps it: them, then (a trigger) their items and the Loans
 //! on those or naming them, each set in id order.
 
@@ -394,7 +395,7 @@ fn check_direction(direction: LoanDirection, names_a_user: bool) -> Result<(), A
 ///
 /// The Loan is held by now, so this never waits for the item. The reopen has
 /// already locked the item it saw linked; one linked since is free unless its
-/// owner is changing it this instant, and then it does not stay.
+/// owner is changing it this instant, and then it counts as no longer borrowed.
 async fn why_unlink(
     db: &mut PgConnection,
     borrower: UserId,
