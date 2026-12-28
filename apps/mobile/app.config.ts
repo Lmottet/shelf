@@ -1,6 +1,6 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-import { envProblems } from './src/config/env.ts';
+import { envProblems } from './src/libs/config/env.ts';
 
 /**
  * Two variants install side by side because each has its own package id and URL scheme.
@@ -53,7 +53,7 @@ const EAS_PROJECT_ID = 'b3651d2a-4197-46e0-b453-b0e875cff60d' as string | undefi
 /**
  * A production build or update inlines EXPO_PUBLIC_* from eas.json's production profile (README,
  * "Releases"). Refuse to go on without them, so a release can never carry a local API URL or an
- * unset client ID. The rules are the app's own startup check (src/config/env.ts), plus https.
+ * unset client ID. The rules are the app's own startup check (src/libs/config/env.ts), plus https.
  * Development reads .env and is checked at startup instead, so a build needs no .env.
  */
 function assertProductionPublicValues() {

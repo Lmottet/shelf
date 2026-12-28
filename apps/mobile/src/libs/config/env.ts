@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // The one set of rules for the public variables. app.config.ts runs them at build time for a
-// production build (with `production`), and the app runs them at startup (src/config/index.ts).
+// production build (with `production`), and the app runs them at startup (src/libs/config/index.ts).
 // Keep this module free of React Native imports: Node loads it through app.config.ts.
 
 const required = (name: string) => z.string({ error: `${name} is required` }).min(1, `${name} is required`);

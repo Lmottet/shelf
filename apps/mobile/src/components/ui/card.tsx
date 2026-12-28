@@ -3,7 +3,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 
 import { Text, TextClassContext } from '@/components/ui/text';
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 /**
  * A sheet of card stock on the paper ground, the web app's `Card` for the phone. One level only:

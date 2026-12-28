@@ -6,9 +6,9 @@ import { View } from 'react-native';
 import { healthz } from '@shelf/contract';
 import { errorMessageKey } from '@shelf/shared';
 
-import { unwrap } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { unwrap } from '@/libs/api';
 
 /** Whether the API answers `/healthz`: tells an outage from an app problem. */
 export function ApiStatus() {

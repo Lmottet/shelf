@@ -26,7 +26,7 @@ plugin only sets up Firebase or the iOS URL scheme, neither used here.
 
 ## Session at launch
 
-`src/session/session.ts` decides what a launch shows from what secure storage holds:
+`src/libs/session/session.ts` decides what a launch shows from what secure storage holds:
 
 - No token: sign-in.
 - A token and a cached Me: that User at once, then `/me` re-read in the background (a 401 there
@@ -36,7 +36,7 @@ plugin only sets up Firebase or the iOS URL scheme, neither used here.
   the next launch tries again. It is no longer sent, though: signing in from that screen starts a
   fresh Session.
 
-`createSession` takes the API connection (`connection` in `src/api`) and attaches its token and
+`createSession` takes the API connection (`connection` in `src/libs/api`) and attaches its token and
 401 handler to it, so the last Session created wins. The app creates one; tests create one per
 harness, after `connectApi`. The Session is Me's one owner on this app: screens read `me` from
 `useSession`, never from the query cache.
@@ -44,19 +44,19 @@ harness, after `connectApi`. The Session is Me's one owner on this app: screens 
 ## Language
 
 The app speaks Me's language once the User has a display name, whatever the phone's or Android's
-per-app language (`src/i18n/language.ts`). Signed out, and on the display-name step, it follows the
+per-app language (`src/libs/i18n/language.ts`). Signed out, and on the display-name step, it follows the
 phone. Switching on Home goes through the Session (`switchLanguage`), which saves it to the User.
 
 ## Error reports
 
 A production build reports crashes and unexpected API answers to Sentry, project `shelf-mobile`
-(ADR 0015). Development builds, local ones included, send nothing. `src/report/` is all of it, but for
+(ADR 0015). Development builds, local ones included, send nothing. `src/libs/report/` is all of it, but for
 the screen shown when one crashes while drawing (`src/features/crash/`), which reports it itself.
 
 - The DSN is public and lives in `eas.json`'s production profile (`EXPO_PUBLIC_SENTRY_DSN`).
   Without it nothing is initialised.
 - A JavaScript failure is stripped to an allow-list before it leaves. A **native** crash is sent by
-  the native SDK, which never calls into JavaScript: only the options in `src/report/report.ts`
+  the native SDK, which never calls into JavaScript: only the options in `src/libs/report/report.ts`
   limit it, and the text of its message is not scrubbed. The native SDK starts with the JavaScript,
   so a crash before that is not reported.
 - Stacks are readable only with source maps: a build uploads them itself and an update through

@@ -6,7 +6,7 @@ import * as Slot from '@rn-primitives/slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Text as RNText, type Role } from 'react-native';
 
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 // Faces by family, never by weight (see src/global.css): Playfair for page headings and book
 // titles (h1-h3), Inter for everything else.

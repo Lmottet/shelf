@@ -2,10 +2,10 @@ import { useStore } from 'zustand';
 
 import type { Language } from '@shelf/shared';
 
-import { connection } from '@/api';
-import { env } from '@/config';
-import { queryClient } from '@/lib/query-client';
-import { reporting } from '@/report';
+import { connection } from '@/libs/api';
+import { env } from '@/libs/config';
+import { queryClient } from '@/libs/query-client';
+import { reporting } from '@/libs/report';
 
 import { createGoogleSignIn } from './google';
 import { secureStore } from './secure-store';

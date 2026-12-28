@@ -5,11 +5,11 @@ import { View } from 'react-native';
 
 import { displayNameRefusalMessageKey, isLanguage, type DisplayNameRefusal } from '@shelf/shared';
 
-import { Screen } from '@/components/Screen';
+import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { chooseDisplayName, signOut, useSession } from '@/session';
+import { chooseDisplayName, signOut, useSession } from '@/libs/session';
 
 /**
  * The display-name step: a User without one stays here until they choose one. Pre-filled with the

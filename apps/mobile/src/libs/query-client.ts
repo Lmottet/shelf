@@ -2,7 +2,7 @@ import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { queryDefaults } from '@shelf/shared';
 
-import { reporting } from '@/report';
+import { reporting } from '@/libs/report';
 
 const report = (error: unknown) => {
   reporting.reportError(error);

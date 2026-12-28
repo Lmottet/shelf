@@ -1,7 +1,7 @@
 {
   "extends": ["expo/tsconfig.base", "../../tsconfig.base.json"],
   "compilerOptions": {
-    // app.config.ts imports src/config/env.ts with its extension: Node loads it by stripping types.
+    // app.config.ts imports src/libs/config/env.ts with its extension: Node loads it by stripping types.
     "allowImportingTsExtensions": true,
     "noEmit": true,
     // Expo inlines EXPO_PUBLIC_* only when read as `process.env.EXPO_PUBLIC_X`; the bracket form

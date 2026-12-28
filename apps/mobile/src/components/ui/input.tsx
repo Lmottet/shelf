@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import { TextInput } from 'react-native';
 
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 function Input({ className, ...props }: React.ComponentProps<typeof TextInput>) {
   return (

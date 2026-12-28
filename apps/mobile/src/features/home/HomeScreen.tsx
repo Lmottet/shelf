@@ -3,13 +3,13 @@ import { View } from 'react-native';
 
 import { isAdmin, nameToShow } from '@shelf/shared';
 
-import { Screen } from '@/components/Screen';
+import { Screen } from '@/components/layout/Screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ApiStatus } from '@/features/home/ApiStatus';
 import { LanguageSwitcher } from '@/features/home/LanguageSwitcher';
-import { signOut, useSession } from '@/session';
+import { signOut, useSession } from '@/libs/session';
 
 /** Placeholder home: who is signed in, the language, whether the API answers, and sign-out. */
 export function HomeScreen() {

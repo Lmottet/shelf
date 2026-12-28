@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import createConfig from '../../app.config';
+import createConfig from '../../../app.config';
 
 /** What the production EAS profile (eas.json) provides; production refuses to build without it. */
 const PRODUCTION_ENV = {
