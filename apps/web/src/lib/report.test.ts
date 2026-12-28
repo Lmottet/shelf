@@ -178,7 +178,7 @@ describe('what the API answers', () => {
 
     renderApp(guildsPath, { languages: ['en'] });
 
-    await screen.findByRole('heading', { name: 'Can’t reach Shelf' }, { timeout: 4000 });
+    await screen.findByRole('heading', { name: 'Can’t reach Hexbound' }, { timeout: 4000 });
     await settle();
     expect(await reports.sent()).toMatchObject([{ fingerprint: ['api', 'GET /me', '500', 'internal'] }]);
   });
@@ -193,7 +193,7 @@ describe('what the API answers', () => {
 
     renderApp(guildsPath, { languages: ['en'] });
 
-    await screen.findByRole('heading', { name: 'Can’t reach Shelf' }, { timeout: 4000 });
+    await screen.findByRole('heading', { name: 'Can’t reach Hexbound' }, { timeout: 4000 });
     await settle();
     expect(await reports.sent()).toEqual([]);
   });

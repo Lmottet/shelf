@@ -63,10 +63,10 @@ A plain loading indicator, with no message about the server waking up: in produc
 ping keeps the API awake (`infra/SETUP.md`, "Domain and uptime"). Data already seen stays on screen
 while it refreshes.
 
-## Can't reach Shelf
+## Can't reach Hexbound
 
 Only a real sign-out leads to sign-in. When finding out who is signed in fails for any other
-reason (an outage, a failing deploy, no network), a "can't reach Shelf" screen offers "Try again".
+reason (an outage, a failing deploy, no network), a "can't reach Hexbound" screen offers "Try again".
 
 While that screen is up, the app asks `GET /healthz` again at intervals, and when it answers,
 retries by itself. `/healthz` doesn't look at the database, so it only says the API is there: if

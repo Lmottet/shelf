@@ -54,7 +54,7 @@ Post. Desktop-first: writing is not designed for phones.
 
 ## Unsaved text
 
-There is still no autosave to Shelf: nothing is sent or published until "Save". This page also
+There is still no autosave to Hexbound: nothing is sent or published until "Save". This page also
 keeps unsaved text in this browser, so that a crash or a lost Session doesn't lose an evening's
 writing. Coming back offers it again, to restore or discard.
 

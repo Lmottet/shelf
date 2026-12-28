@@ -2,10 +2,20 @@
 
 A site where invited people catalogue the books they own in a personal library, and where the admin publishes a public blog.
 
+## The product
+
+**Hexbound**:
+The product's name wherever a person reads it.
+_Avoid_: Shelf in anything a person reads (it is the technical name only)
+
+**Shelf**:
+The technical name of the same product: its repository, code and technical resources, including ones created later.
+_Avoid_: Hexbound for a technical resource
+
 ## People
 
 **User**:
-A person who has signed in with Google after being invited. Every User has exactly one Library. Has a language (French or English) used for the apps and everything Shelf sends them.
+A person who has signed in with Google after being invited. Every User has exactly one Library. Has a language (French or English) used for the apps and everything Hexbound sends them.
 _Avoid_: Account, member, customer
 
 **Admin**:
@@ -146,7 +156,7 @@ _Avoid_: Cover (that belongs to an Edition), banner
 ## Discord
 
 **Guild**:
-A Discord server that the Shelf bot is in, or has been in. Its settings are its own: which fun features and book club posts are on, and the channel for its timed posts.
+A Discord server that the Hexbound bot is in, or has been in. Its settings are its own: which fun features and book club posts are on, and the channel for its timed posts.
 _Avoid_: Server, Discord server
 
 **Reaction**:

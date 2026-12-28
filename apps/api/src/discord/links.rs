@@ -50,8 +50,8 @@ struct Link;
 
 pub(super) fn command() -> SlashCommand {
     let descriptions = Descriptions {
-        fr: "Lier Discord à ton compte Shelf",
-        en: "Link Discord to your Shelf account",
+        fr: "Lier Discord à ton compte Hexbound",
+        en: "Link Discord to your Hexbound account",
     };
     SlashCommand::anyone::<Link>(Menu::Global, descriptions, link)
         .private()
@@ -63,11 +63,11 @@ fn link(used: Invocation) -> BoxFuture<'static, String> {
         match new_request(&used).await {
             // Between angle brackets, Discord shows no preview of it.
             Ok(address) if reply::french(used.locale.as_deref()) => format!(
-                "Ouvre ce lien pour lier Discord à ton compte Shelf. Il marche une \
+                "Ouvre ce lien pour lier Discord à ton compte Hexbound. Il marche une \
                  seule fois, pendant 10 minutes. Ne le partage pas.\n<{address}>"
             ),
             Ok(address) => format!(
-                "Open this address to link Discord to your Shelf account. It works once, for \
+                "Open this address to link Discord to your Hexbound account. It works once, for \
                  10 minutes. Don’t share it.\n<{address}>"
             ),
             Err(error) => {
@@ -119,8 +119,8 @@ struct Unlink;
 
 pub(super) fn unlink_command() -> SlashCommand {
     let descriptions = Descriptions {
-        fr: "Délier Discord de ton compte Shelf",
-        en: "Unlink Discord from your Shelf account",
+        fr: "Délier Discord de ton compte Hexbound",
+        en: "Unlink Discord from your Hexbound account",
     };
     SlashCommand::linked::<Unlink>(Menu::Global, descriptions, unlink)
         .private()
@@ -132,8 +132,8 @@ fn unlink(invocation: Invocation, user: UserId) -> BoxFuture<'static, String> {
         let french = reply::french(invocation.locale.as_deref());
         // Removed meanwhile, the link is gone all the same.
         match remove(&invocation.state, user).await {
-            Ok(_) if french => "Ton compte Discord n’est plus lié à Shelf.".to_owned(),
-            Ok(_) => "Your Discord account is no longer linked to Shelf.".to_owned(),
+            Ok(_) if french => "Ton compte Discord n’est plus lié à Hexbound.".to_owned(),
+            Ok(_) => "Your Discord account is no longer linked to Hexbound.".to_owned(),
             Err(error) => {
                 log_failure!(&error, "Discord link not removed");
                 commands::failure_reply(invocation.locale.as_deref()).to_owned()

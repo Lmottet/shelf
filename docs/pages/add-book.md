@@ -55,7 +55,7 @@ One form, saved by the same three choices as above: one press creates the book, 
 to the ISBN field of `/library/add`, where the book joins the added list, with "from whom" offered
 if it was borrowed.
 
-1. Title (required), with [the books Shelf already has](#books-shelf-already-has) under it.
+1. Title (required), with [the books Hexbound already has](#books-shelf-already-has) under it.
 2. Authors, suggested as you type so that the same one isn't created twice. A new name can be added.
 3. Format, physical unless changed.
 4. ISBN, if you know it. It comes filled in when a lookup led here.
@@ -64,7 +64,7 @@ if it was borrowed.
 
 Series is not on this form: it is set on the book page.
 
-### Books Shelf already has
+### Books Hexbound already has
 
 So that a book without an ISBN is not typed in twice. There is no separate search step: as you
 type the title, the first few matching books appear under the field, each with cover, title,
@@ -90,7 +90,7 @@ without one. Picking one does not give it that ISBN: only an Admin corrects a bo
 - **Too many lookups:** says how long to wait, and keeps the ISBN.
 - **The book was created but adding it failed:** trying again only adds it, without creating it
   twice.
-- **By hand, with an ISBN Shelf already has:** says so and offers that book.
+- **By hand, with an ISBN Hexbound already has:** says so and offers that book.
 
 ## In the address
 
@@ -108,5 +108,5 @@ was opened with, and nothing else typed.
   the Loan.
 - `POST /me/library/items/{id}/loans` for "from whom", with `started_on` unless the date was cleared.
 - `GET /editions/{id}/holders` for the members who own it.
-- `GET /editions?q=` for the books Shelf already has, `GET /authors` for Author suggestions,
+- `GET /editions?q=` for the books Hexbound already has, `GET /authors` for Author suggestions,
   `POST /editions` to create the book.

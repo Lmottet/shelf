@@ -85,7 +85,7 @@ describe('a Session left idle for a while', () => {
     await act(() => router.navigate({ to: '/group' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'The group' }, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Can’t reach Shelf' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Can’t reach Hexbound' })).not.toBeInTheDocument();
   });
 
   it('still sends the User to /login when a request then gets a 401', async () => {

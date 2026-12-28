@@ -163,7 +163,7 @@ async fn an_unlinked_caller_of_a_library_command_is_told_privately(pool: PgPool)
         let (reply, private) = answer(&u, runs(command, "fr")).await;
         assert_eq!(
             reply,
-            "Ton compte Discord n’est pas encore lié à Shelf. Tape /link."
+            "Ton compte Discord n’est pas encore lié à Hexbound. Tape /link."
         );
         assert!(private);
     }

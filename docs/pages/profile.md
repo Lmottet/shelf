@@ -22,7 +22,7 @@ The user menu.
 5. The Discord link, by name. When there is none: how to make one, with `/link` on Discord.
 6. A link to the privacy policy.
 
-The page has no sharing setting (principle 7) and nothing about leaving Shelf, which the privacy
+The page has no sharing setting (principle 7) and nothing about leaving Hexbound, which the privacy
 policy covers.
 
 ## Actions

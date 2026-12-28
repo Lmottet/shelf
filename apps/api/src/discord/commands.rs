@@ -729,9 +729,9 @@ impl Refusal {
             Self::NoAccess if french => "Tu n’as pas accès à cette commande.",
             Self::NoAccess => "You don’t have access to this command.",
             Self::Unlinked if french => {
-                "Ton compte Discord n’est pas encore lié à Shelf. Tape /link."
+                "Ton compte Discord n’est pas encore lié à Hexbound. Tape /link."
             }
-            Self::Unlinked => "Your Discord account isn’t linked to Shelf yet. Run /link.",
+            Self::Unlinked => "Your Discord account isn’t linked to Hexbound yet. Run /link.",
             Self::SwitchedOff if french => "Cette commande est désactivée dans cette guilde.",
             Self::SwitchedOff => "This command is switched off in this guild.",
             Self::Unreadable if french => {

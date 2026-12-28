@@ -75,7 +75,7 @@ Set by hand, not by code (ADR 0009). Compare with this list to spot drift:
 Until this is done, put any non-empty placeholder in the four Google variables: the API starts, but Google sign-in and the Google Books fallback fail.
 
 1. In the Google Cloud console, create a project (e.g. `shelf`).
-2. **Google Auth Platform** > Get started (the OAuth consent screen): app name, your support email, audience **External**. Under Data access the app needs only `openid`, `email` and `profile`, which are not sensitive scopes, so Google does not review the app.
+2. **Google Auth Platform** > Get started (the OAuth consent screen): app name `Hexbound` (what people signing in read; the project itself is named `shelf`), your support email, audience **External**. Under Data access the app needs only `openid`, `email` and `profile`, which are not sensitive scopes, so Google does not review the app.
 3. **Audience**: while the app is in **Testing**, only the listed test users can sign in. Add yourself, then **Publish app** before inviting other Users.
 4. **Clients** > Create client > **Web application**:
    - Authorized redirect URI: `<PUBLIC_API_URL>/auth/google/callback`. Add one per address the API answers on (the `onrender.com` one and, later, `https://api.<your-domain>`). Google requires an exact match.
