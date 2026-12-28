@@ -5,6 +5,8 @@
 ALTER TABLE readings
     ADD CONSTRAINT finish_date_needs_outcome
     CHECK (finished_on IS NULL OR outcome IS NOT NULL) NOT VALID;
+-- Relaxed, not lost: the constraint above allows everything this one did.
+-- squawk-ignore ban-drop-constraint
 ALTER TABLE readings DROP CONSTRAINT outcome_iff_finish_date;
 
 -- Open Readings first, then ended ones by newest start or finish date. An open
