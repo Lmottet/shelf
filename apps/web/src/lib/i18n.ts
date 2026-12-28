@@ -17,6 +17,7 @@ import * as home from '@/features/home/strings';
 import * as library from '@/features/library/strings';
 import * as meetings from '@/features/meetings/strings';
 import * as memberLibrary from '@/features/member-library/strings';
+import * as privacy from '@/features/privacy/strings';
 import * as profile from '@/features/profile/strings';
 import * as series from '@/features/series/strings';
 import * as stats from '@/features/stats/strings';
@@ -52,6 +53,7 @@ export const resources = {
     ...sharedResources.fr,
     app: app.fr,
     login: login.fr,
+    privacy: privacy.fr,
     displayName: displayName.fr,
     home: home.fr,
     admin: admin.fr,
@@ -71,6 +73,7 @@ export const resources = {
     ...sharedResources.en,
     app: app.en,
     login: login.en,
+    privacy: privacy.en,
     displayName: displayName.en,
     home: home.en,
     admin: admin.en,
