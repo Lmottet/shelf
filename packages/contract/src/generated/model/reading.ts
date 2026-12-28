@@ -13,7 +13,8 @@ import type { Progress } from './progress';
 export interface Reading {
   created_at: string;
   /**
-     * `YYYY-MM-DD`; null means the Reading is in progress.
+     * `YYYY-MM-DD`; null while in progress, and when the date the Reading
+     * ended is unknown.
      * @nullable
      */
   finished_on?: string | null;

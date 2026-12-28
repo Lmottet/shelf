@@ -1,10 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.started_on AS \"started_on: Day\",\n                      r.finished_on AS \"finished_on: Day\",\n                      e.format AS \"format: Format\",\n                      e.page_count, e.chapter_count, e.duration_minutes\n               FROM readings r\n               JOIN library_items i ON i.id = r.library_item_id\n               JOIN editions e ON e.id = i.edition_id\n               WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3 ",
+  "query": "SELECT r.outcome IS NOT NULL AS \"ended!\",\n                      r.started_on AS \"started_on: Day\",\n                      r.finished_on AS \"finished_on: Day\",\n                      e.format AS \"format: Format\",\n                      e.page_count, e.chapter_count, e.duration_minutes\n               FROM readings r\n               JOIN library_items i ON i.id = r.library_item_id\n               JOIN editions e ON e.id = i.edition_id\n               WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3 ",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "ended!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
         "name": "started_on: Day",
         "type_info": "Date",
         "origin": {
@@ -15,7 +21,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "finished_on: Day",
         "type_info": "Date",
         "origin": {
@@ -26,7 +32,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "format: Format",
         "type_info": "Text",
         "origin": {
@@ -37,7 +43,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "page_count",
         "type_info": "Int4",
         "origin": {
@@ -48,7 +54,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "chapter_count",
         "type_info": "Int4",
         "origin": {
@@ -59,7 +65,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "duration_minutes",
         "type_info": "Int4",
         "origin": {
@@ -78,6 +84,7 @@
       ]
     },
     "nullable": [
+      null,
       true,
       true,
       false,
@@ -86,5 +93,5 @@
       true
     ]
   },
-  "hash": "efe9d63d5b207f3be78b5f5bd537abe44b16aa5a8e43666c6b2b5fee42ec005a"
+  "hash": "0dc59fdc4eea25b5523b4041d67abbc3312b9797b5477baad4bb10a9aeed66fb"
 }

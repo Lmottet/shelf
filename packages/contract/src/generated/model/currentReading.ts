@@ -11,7 +11,8 @@ import type { Outcome } from './outcome';
  */
 export interface CurrentReading {
   /**
-     * `YYYY-MM-DD`; null means the Reading is in progress.
+     * `YYYY-MM-DD`; null while in progress, and when the date the Reading
+     * ended is unknown.
      * @nullable
      */
   finished_on?: string | null;

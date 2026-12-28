@@ -12,7 +12,11 @@ import type { Edition } from './edition';
 export interface FinishedReading {
   /** The Edition of the Reading's Library Item. */
   edition: Edition;
-  finished_on: string;
+  /**
+     * Null when the date is unknown.
+     * @nullable
+     */
+  finished_on?: string | null;
   library_item_id: string;
   /**
      * The Library Item's rating, 1 to 5, or null when unrated.
