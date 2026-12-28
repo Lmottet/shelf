@@ -145,11 +145,11 @@ async fn a_failing_request_reports_the_allowed_fields_and_nothing_else(pool: PgP
     assert_eq!(call("POST", "/tags", "typed").await, 500);
 
     let events = sent.events();
-    assert_eq!(events.len(), 4, "{events:?}");
-    let [column, again, table, typed] = &events[..] else {
+    // `again` is `column` repeated, which is not sent twice.
+    assert_eq!(events.len(), 3, "{events:?}");
+    let [column, table, typed] = &events[..] else {
         unreachable!()
     };
-    assert_eq!(column.fingerprint, again.fingerprint);
     assert_ne!(column.fingerprint, table.fingerprint);
     // The same failure of the same path, by another method.
     assert_ne!(table.fingerprint, typed.fingerprint);
@@ -244,21 +244,24 @@ async fn what_a_panic_quotes_stays_here_and_the_route_is_the_template() {
     }
 
     let events = sent.events();
-    assert_eq!(events.len(), 2, "{events:?}");
-    assert_eq!(events[0].fingerprint, events[1].fingerprint);
+    // Two values, one issue: the second is a repeat.
+    assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(tag(&events[0], "route"), "GET /boom/{said}");
     let text = serde_json::to_string(&events).unwrap();
     assert!(!text.contains("Ursule"), "{text}");
 }
 
 #[tokio::test(start_paused = true)]
-async fn each_panic_of_the_timer_is_one_report_of_one_issue() {
+async fn a_timer_that_keeps_panicking_is_reported_once_an_hour() {
     let (_reporter, sent) = reporting();
     let runs = AtomicUsize::new(0);
     timer::supervise(|| async {
-        assert!(runs.fetch_add(1, Ordering::SeqCst) >= 2, "the job broke");
+        // Restarted every 15 minutes: at 0, 15, 30, 45, 60 and 75.
+        assert!(runs.fetch_add(1, Ordering::SeqCst) >= 6, "the job broke");
     })
     .await;
+    // Nothing is left of the panics held back: this line has no stack to take.
+    tracing::error!(target: "server", panic = "the job broke", "joined");
 
     let events = sent.events();
     assert_eq!(events.len(), 2, "{events:?}");
@@ -323,6 +326,17 @@ async fn an_error_outside_a_request_names_the_user_it_says() {
     let events = sent.events();
     let user = events[0].user.as_ref().expect("a User");
     assert_eq!(user.id.as_deref(), Some("0190-bo"));
+}
+
+#[tokio::test]
+async fn a_repeat_is_held_back_for_its_user_and_issue_alone() {
+    let (_reporter, sent) = reporting();
+    for user in ["0190-bo", "0190-bo", "0190-al"] {
+        tracing::error!(target: "server", user_id = %user, "a push was refused");
+    }
+    assert_eq!(sent.events().len(), 2);
+    tracing::error!(target: "server", user_id = %"0190-bo", "a Song was not posted");
+    assert_eq!(sent.events().len(), 3);
 }
 
 #[tokio::test]

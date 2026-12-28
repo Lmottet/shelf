@@ -14,7 +14,7 @@
 
 use std::{
     borrow::Cow,
-    collections::VecDeque,
+    collections::{HashMap, VecDeque, hash_map::Entry},
     fmt,
     net::{IpAddr, SocketAddr},
     panic,
@@ -28,6 +28,7 @@ use sentry::{
     protocol::{Event, Exception, Frame, Level, Stacktrace, Thread, User},
     transports::ReqwestHttpTransportOptions,
 };
+use tokio::time::Instant;
 use tracing::{
     Subscriber,
     field::{Field, Visit},
@@ -371,14 +372,45 @@ impl Visit for Fields {
     }
 }
 
-/// The layer that reports, to the client `client` answers.
+/// How long after an event the same one, for the same User, is not sent again:
+/// what is retried every few minutes would use up the month's quota.
+const SENT_AGAIN_AFTER: Duration = Duration::from_hours(1);
+
+/// An issue's fingerprint and the User it happened to.
+type Key = (Vec<Cow<'static, str>>, Option<String>);
+
+/// The layer that reports, to the client `client` answers. It holds back
+/// repeats; the log has every line.
 pub struct Reports<C> {
     client: C,
+    /// When each event of the last hour was sent.
+    sent: Mutex<HashMap<Key, Instant>>,
 }
 
 impl<C: Fn() -> Option<Arc<Client>>> Reports<C> {
     pub fn to(client: C) -> Self {
-        Self { client }
+        Self {
+            client,
+            sent: Mutex::default(),
+        }
+    }
+
+    /// Whether `event` was not sent in the last hour, noting that it is now.
+    fn due(&self, event: &Event<'static>) -> bool {
+        let key = (
+            event.fingerprint.to_vec(),
+            event.user.as_ref().and_then(|user| user.id.clone()),
+        );
+        let now = Instant::now();
+        let mut sent = self.sent.lock().unwrap_or_else(PoisonError::into_inner);
+        sent.retain(|_, at| now.duration_since(*at) < SENT_AGAIN_AFTER);
+        match sent.entry(key) {
+            Entry::Occupied(_) => false,
+            Entry::Vacant(entry) => {
+                entry.insert(now);
+                true
+            }
+        }
     }
 }
 
@@ -445,7 +477,10 @@ where
             }
         }
 
-        client.capture_event(report_of(said, request, panicked), None);
+        let report = report_of(said, request, panicked);
+        if self.due(&report) {
+            client.capture_event(report, None);
+        }
     }
 }
 

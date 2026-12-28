@@ -19,6 +19,7 @@ What an event says:
 
 - **title and value**: the fixed message of the `error!`, then its cause, with whatever was quoted or looked like an address replaced by `?`.
 - tags **`request_id`** and **`route`** (method and path template): absent for a timed job or the Discord bot. **`error_kind`**: what tells two causes apart (`database:<SQLSTATE>`, `panic`, `panic:<task>`).
+- **count**: the API sends at most one event per issue, per User, per hour (and again after a restart), so an issue's event count is not how often it happened; the log has every line.
 - **release**: the commit that ran, to read the code at (`git show <sha>:<path>`).
 - **user**: the User's UUID. **level** `fatal`: a panic, and its stack is where it panicked; otherwise where it was logged.
 
