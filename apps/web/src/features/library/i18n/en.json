@@ -32,7 +32,7 @@
       "rating": "My rating",
       "finished": "Finish date"
     },
-    "status": "Status",
+    "status": "Reading status",
     "filters": "Filters",
     "ownership": "Copy",
     "owned": "Owned",

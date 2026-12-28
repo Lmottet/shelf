@@ -85,7 +85,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
 
   const active = useActiveFilters(criteria, tags ?? []);
   /** How many books on the list each choice would show on its own. */
-  const countOf = (matches: (item: OwnLibraryItem) => boolean) => items?.filter(matches).length;
+  const countOf = (isCounted: (item: OwnLibraryItem) => boolean) => items?.filter((item) => isCounted(item)).length;
 
   const readingCount = countOf((item) => item.reading_status === 'reading');
   const isOnlyReading = criteria.status?.length === 1 && criteria.status[0] === 'reading';

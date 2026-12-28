@@ -5,8 +5,6 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { OwnLibraryItem } from '@shelf/contract/model';
-
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
@@ -75,8 +73,6 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   }, [isLoaded, returnedTo]);
 
   const filters = useActiveFilters(criteria, tagsOn(listed, language));
-  const count = isNarrowed(criteria) ? t('countMatching', { shown: shown.length, count: listed.length }) : t('count', { count: shown.length });
-  const summary = [count, criteria.q?.trim() ? `“${criteria.q.trim()}”` : null, ...filters.map((filter) => filter.name)].filter(Boolean).join(' · ');
 
   if (items.isPending) return <Loading />;
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
@@ -110,6 +106,9 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
     else emptiedRef.current = true;
   };
 
+  const count = isNarrowed(criteria) ? t('countMatching', { shown: shown.length, count: listed.length }) : t('count', { count: shown.length });
+  const summary = [count, criteria.q?.trim() ? `“${criteria.q.trim()}”` : null, ...filters.map((filter) => filter.name)].filter(Boolean).join(' · ');
+
   return (
     <div className='flex flex-col gap-6'>
       <TitleNote>
@@ -128,8 +127,8 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
         }}
       />
       {/* A sort that has nothing to go by leaves the order as it was: said, not left to guess. */}
-      {sort === 'rating' && !listed.some((item) => item.rating) ? <p className='text-muted-foreground text-sm'>{t('noRatings')}</p> : null}
-      {sort === 'finished' && !listed.some(finishedOn) ? <p className='text-muted-foreground text-sm'>{t('noFinished')}</p> : null}
+      {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-muted-foreground text-sm'>{t('noRatings')}</p> : null}
+      {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? <p className='text-muted-foreground text-sm'>{t('noFinished')}</p> : null}
       {shown.length === 0 ? (
         <div className='flex flex-col items-center gap-4 py-16 text-center'>
           <p>{t('noMatch')}</p>

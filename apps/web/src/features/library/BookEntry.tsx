@@ -18,6 +18,9 @@ import { shownLanguage } from '@/libs/i18n';
 import { finishedOn, type ListName } from './criteria';
 
 const pill = 'text-left whitespace-normal';
+/** Non-breaking, so that a Series position never wraps alone. */
+const nbsp = '\u{A0}';
+const separator = `${nbsp}·${nbsp}`;
 
 /** The Series a book is in, each leading to it. */
 function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['series'] }>) {
@@ -28,7 +31,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
       params={{ seriesId: entry.series_id }}
       className='text-primary focus-visible:ring-ring max-w-full rounded-sm text-sm max-sm:py-2 wrap-anywhere outline-none hover:underline focus-visible:ring-2'
     >
-      {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join('\u00a0·\u00a0')}
+      {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(separator)}
     </Link>
   ));
 }
