@@ -30,7 +30,8 @@ contributor's role, so a translator can be told from a writer.
   by name. A contributor whose role is not said (common in recent records) counts as a writer.
 - When Open Library has the book too, its Authors are kept, so that they keep matching by their
   Open Library ids, less those the BnF names only as something else (a translator, say). With none
-  left, or none named by Open Library, the BnF's are used. A contributor whose role is not said
+  left, or none named by Open Library, the BnF's are used; when it has none either, Open Library's
+  are all kept. A contributor whose role is not said
   never removes anyone.
 
 **One rule for names**: the BnF writes first names in full where others write initials. Two names

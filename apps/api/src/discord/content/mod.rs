@@ -12,7 +12,6 @@ pub(super) mod song_commands;
 pub(crate) mod songs;
 pub(crate) mod triggers;
 
-pub(crate) use crate::text::fold;
 pub(super) use cache::Cache;
 pub(crate) use cache::{Content, changed, content};
 

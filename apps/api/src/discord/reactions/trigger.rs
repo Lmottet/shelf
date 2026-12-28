@@ -1,7 +1,7 @@
 //! A message holding a Trigger's keyword gets that Trigger's reply.
 
 use super::{Action, Heard, links::without_links, markup::without_tags, pick::pick};
-use crate::discord::content::fold;
+use crate::text::fold;
 
 /// Its own draw among those made about one message.
 const STREAM: u64 = 1;

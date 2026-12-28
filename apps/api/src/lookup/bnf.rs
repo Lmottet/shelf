@@ -131,20 +131,26 @@ impl Book {
 
     /// The book both have: the BnF's record, which Open Library completes and
     /// gives its cover, its series and its Authors, less those the record
-    /// names only as not being one. With none left, the record's stand.
+    /// names only as not being one. With none left, the record's stand, and
+    /// with none there either, Open Library's all stay.
     pub(super) fn combined_with(self, open_library: Candidate) -> Candidate {
         let ours = self.candidate;
-        let mut authors = open_library.authors;
-        authors.retain(|author| {
+        let may_be_an_author = |author: &AuthorIdentity| {
             let mut listed = self
                 .people
                 .iter()
                 .filter(|(name, _)| may_be_one_person(author.name(), name.as_str()))
                 .peekable();
             listed.peek().is_none() || listed.any(|(_, is_author)| *is_author)
-        });
+        };
+        let mut authors = open_library.authors.clone();
+        authors.retain(may_be_an_author);
         if authors.is_empty() {
             authors = ours.authors;
+        }
+        // Someone, rather than a book with no Author.
+        if authors.is_empty() {
+            authors = open_library.authors;
         }
         Candidate {
             title: ours.title,

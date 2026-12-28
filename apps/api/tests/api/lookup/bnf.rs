@@ -461,8 +461,11 @@ async fn a_role_not_said_leaves_the_author_in(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_name_that_may_be_a_writers_is_left_in(pool: PgPool) {
-    // "Lindsey Leavitt" could be either "L. Leavitt".
-    let people = [("Laura", "Leavitt", TRANSLATOR), ("L.", "Leavitt", WRITER)];
+    // "Lindsey Leavitt" may be either of these.
+    let people = [
+        ("L.", "Leavitt", TRANSLATOR),
+        ("Lindsey", "Leavitt", WRITER),
+    ];
     let authors = palais_authors(pool, &people).await;
     assert_eq!(authors, json!(EDITION_AUTHORS));
 }
@@ -488,6 +491,17 @@ async fn the_bnfs_writers_replace_authors_who_did_not_write(pool: PgPool) {
     ];
     let authors = palais_authors(pool, &people).await;
     assert_eq!(authors, json!(["Joanne Rowling"]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn open_librarys_authors_stay_when_the_bnf_has_none_to_give(pool: PgPool) {
+    let people = [
+        ("Sarah J.", "Maas", TRANSLATOR),
+        ("Lindsey", "Leavitt", TRANSLATOR),
+        ("Robin", "Mellom", TRANSLATOR),
+    ];
+    let authors = palais_authors(pool, &people).await;
+    assert_eq!(authors, json!(EDITION_AUTHORS));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

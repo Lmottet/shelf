@@ -8,10 +8,11 @@ use twilight_model::application::{
     interaction::application_command::CommandOptionValue,
 };
 
-use super::{CONFUSED_GIF, any_of, content, fold, songs::Cached};
+use super::{CONFUSED_GIF, any_of, content, songs::Cached};
 use crate::discord::posts::MESSAGE_CHARS;
 use crate::discord::reply;
 use crate::discord::{Descriptions, Invocation, Menu, SlashCommand};
+use crate::text::fold;
 
 /// Room for the line saying how many names did not fit.
 const LAST_LINE_CHARS: usize = 40;
