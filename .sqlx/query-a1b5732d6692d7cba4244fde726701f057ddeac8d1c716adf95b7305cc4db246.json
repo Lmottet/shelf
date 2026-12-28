@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT reactions_enabled AND (silenced_until IS NULL OR silenced_until <= $2)\n               AS \"may!\"\n           FROM guilds WHERE discord_id = $1 AND left_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "may!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a1b5732d6692d7cba4244fde726701f057ddeac8d1c716adf95b7305cc4db246"
+}

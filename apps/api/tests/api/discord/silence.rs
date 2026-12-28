@@ -212,3 +212,18 @@ async fn an_admin_ends_a_silence(pool: PgPool) {
     let (status, body) = end_silence(&u, Some(&u.admin), unknown).await;
     assert_eq!((status, &body["code"]), (404, &json!("not_found")));
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_silence_taken_by_another_process_stops_reactions_at_once(pool: PgPool) {
+    let u = reacting(pool.clone()).await;
+    assert!(reacts(&u).await && watches(&u).await);
+
+    // Behind what this process holds, as during a deploy.
+    sqlx::query("UPDATE guilds SET silenced_until = 'infinity'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert!(!reacts(&u).await);
+    assert!(!watches(&u).await);
+}

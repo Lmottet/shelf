@@ -20854,7 +20854,7 @@
             "items": {
               "type": "string"
             },
-            "description": "1 to 20 words or phrases of 2 to 100 characters each, on one line.\nTrimmed; one given twice is kept once."
+            "description": "1 to 20 words or phrases of 2 to 100 characters each, on one line,\nwithout a link or a custom emoji, which no message is read for.\nTrimmed; one given twice is kept once."
           },
           "reply": {
             "type": "string",

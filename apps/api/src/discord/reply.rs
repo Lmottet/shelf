@@ -2,7 +2,7 @@
 //! message.
 
 /// The most lines a list shows.
-const MOST_LINES: usize = 10;
+pub(super) const MOST_LINES: usize = 10;
 
 /// Discord takes 2,000 characters. Ten lines of this, a heading and the last
 /// line stay under.
@@ -64,16 +64,17 @@ pub(super) fn list(heading: &str, lines: &[String], french: bool) -> String {
     message(Some(heading), cut_lines, lines.len(), french)
 }
 
-/// A line per book and what is said of it, then how many more there are. A long
-/// book is cut so that what is said of it stays. Both are already [`plain`].
-pub(super) fn entries(entries: &[(String, String)], french: bool) -> String {
+/// A line per book and what is said of it, then how many more of `total` there
+/// are. A long book is cut so that what is said of it stays. Both are already
+/// [`plain`].
+pub(super) fn entries(entries: &[(String, String)], total: usize, french: bool) -> String {
     let colon = if french { "\u{202f}: " } else { ": " };
     let lines = entries.iter().map(|(book, said)| {
         let room = LONGEST_LINE.saturating_sub(said.chars().count() + colon.chars().count());
         let line = format!("{}{colon}{said}", cut(book, room.max(SHORTEST_BOOK)));
         cut(&line, LONGEST_MESSAGE)
     });
-    message(None, lines, entries.len(), french)
+    message(None, lines, total, french)
 }
 
 /// The most lines that fit, of `total`, and how many are left out.

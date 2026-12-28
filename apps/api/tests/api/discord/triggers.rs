@@ -84,6 +84,8 @@ async fn keywords_and_replies_are_held_to_their_limits(pool: PgPool) {
         everywhere(&["a"], "Reply"),
         everywhere(&[&"a".repeat(101)], "Reply"),
         everywhere(&["two\nlines"], "Reply"),
+        everywhere(&["https://example.test"], "Reply"),
+        everywhere(&["<:cat:123>"], "Reply"),
         everywhere(&["teapot"], " "),
         everywhere(&["teapot"], &"a".repeat(2001)),
     ] {

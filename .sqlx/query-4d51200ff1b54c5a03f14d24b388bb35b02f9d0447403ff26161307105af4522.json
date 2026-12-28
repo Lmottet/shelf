@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH claim AS (\n             INSERT INTO timed_posts (guild_id, kind, date, birthday_id, claimed_at)\n             SELECT g.id, 'birthday', $3, b.id, $4\n             FROM birthdays b\n             JOIN birthday_guilds l ON l.birthday_id = b.id\n             JOIN guilds g ON g.id = l.guild_id\n             WHERE b.id = $1 AND g.discord_id = $2 AND b.month = $5 AND b.day = $6\n               AND g.birthdays_enabled AND g.left_at IS NULL\n             ON CONFLICT DO NOTHING\n             RETURNING guild_id, birthday_id\n           )\n           SELECT c.guild_id AS \"guild_id!\", b.body\n           FROM claim c JOIN birthdays b ON b.id = c.birthday_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "guild_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "timed_posts",
+            "name": "guild_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "birthdays",
+            "name": "body"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Date",
+        "Timestamptz",
+        "Int2",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4d51200ff1b54c5a03f14d24b388bb35b02f9d0447403ff26161307105af4522"
+}

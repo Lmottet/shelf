@@ -1,6 +1,6 @@
 //! A message holding a Trigger's keyword gets that Trigger's reply.
 
-use super::{Action, Heard, markup::without_tags, pick::pick};
+use super::{Action, Heard, links::without_links, markup::without_tags, pick::pick};
 use crate::discord::content::fold;
 
 /// Its own draw among those made about one message.
@@ -8,11 +8,7 @@ const STREAM: u64 = 1;
 
 /// One of the matching Triggers of the Guild, each as likely.
 pub(super) fn trigger(heard: &Heard) -> Option<Action> {
-    // The name of a custom emoji is not a word of the message.
-    let words = without_tags(&heard.text, |tag| {
-        tag.starts_with("<:") || tag.starts_with("<a:")
-    });
-    let text = plain(&words);
+    let text = plain(&words(&heard.text));
     let matching: Vec<_> = heard
         .content
         .triggers
@@ -21,6 +17,24 @@ pub(super) fn trigger(heard: &Heard) -> Option<Action> {
         .filter(|trigger| trigger.keywords.iter().any(|k| holds(&text, &plain(k))))
         .collect();
     pick(&matching, heard.message, STREAM).map(|trigger| Action::Reply(trigger.reply.clone()))
+}
+
+/// The words of a message, its links already gone: the name of a custom emoji
+/// is not one of them.
+fn words(text: &str) -> String {
+    without_tags(text, |tag| tag.starts_with("<:") || tag.starts_with("<a:"))
+}
+
+/// Whether some message could hold this keyword: nothing of it is what a
+/// message loses before it is read, and enough of it is left to compare.
+pub(crate) fn can_match(keyword: &str) -> bool {
+    let compared = plain(keyword);
+    plain(&words(&without_links(keyword))) == compared && is_long_enough(&compared)
+}
+
+/// One letter left once accents are gone would match far too much.
+fn is_long_enough(keyword: &str) -> bool {
+    keyword.chars().nth(1).is_some()
 }
 
 /// As keywords are compared: no case, no accents, one kind of apostrophe and
@@ -32,8 +46,7 @@ fn plain(text: &str) -> String {
 
 /// Whether `keyword` is in `text` as whole words.
 fn holds(text: &str, keyword: &str) -> bool {
-    // One letter left once accents are gone would match far too much.
-    if keyword.chars().nth(1).is_none() {
+    if !is_long_enough(keyword) {
         return false;
     }
     let mut from = 0;
@@ -56,7 +69,22 @@ fn holds(text: &str, keyword: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{holds, plain};
+    use super::{can_match, holds, plain};
+
+    #[test]
+    fn a_keyword_a_message_loses_can_never_match() {
+        for keyword in ["chat", "été", ":)", "pain au chocolat", "<@123>"] {
+            assert!(can_match(keyword), "{keyword}");
+        }
+        for keyword in [
+            "https://example.test",
+            "see http://a.test",
+            "<:cat:123>",
+            "e\u{301}",
+        ] {
+            assert!(!can_match(keyword), "{keyword}");
+        }
+    }
 
     #[test]
     fn a_keyword_is_whole_words_ignoring_case_and_accents() {

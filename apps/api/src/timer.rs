@@ -6,13 +6,15 @@
 //! boot, when something is due or to be tried again, after such a write and
 //! once an hour.
 
-use std::time::Duration;
+use std::{panic::AssertUnwindSafe, time::Duration};
 
+use futures_util::FutureExt;
 use time::OffsetDateTime;
 
 use crate::{discord, meetings, push, state::AppState};
 
-/// The longest sleep: what recovers a lost wake or a failed send.
+/// The longest sleep: what recovers a lost wake, a job that panicked and a post
+/// that failed with no claim left taken.
 const SAFETY_TICK: Duration = Duration::from_hours(1);
 
 /// Run every job once at `Clock`'s now. The next instant something is due,
@@ -24,21 +26,33 @@ const SAFETY_TICK: Duration = Duration::from_hours(1);
 /// Push receipts are read first, so that a phone they say is gone is not sent
 /// to in the same run. They name no instant, so they never wake the database.
 pub async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
-    push::read_receipts(state).await;
+    guarded("push receipts", push::read_receipts(state)).await;
     [
-        meetings::notifications::run_due(state).await,
+        guarded("notifications", meetings::notifications::run_due(state)).await,
         // Before the timed posts: it may empty the settings cache, and they
         // must be worked out from what is read after that.
-        meetings::posts::run_due(state).await,
-        discord::timed_posts::run_due(state).await,
+        guarded("Meeting posts", meetings::posts::run_due(state)).await,
+        guarded("timed posts", discord::timed_posts::run_due(state)).await,
     ]
     .into_iter()
     .flatten()
     .min()
 }
 
+/// Run one job. A panic is its own: the others still run, and it is called
+/// again at the next wake. The default answer is "nothing due".
+async fn guarded<T: Default>(job: &'static str, run: impl Future<Output = T>) -> T {
+    // What the jobs share is behind locks that outlive a panic.
+    let caught = AssertUnwindSafe(run).catch_unwind().await;
+    caught.unwrap_or_else(|_| {
+        tracing::error!(job, "timer job panicked");
+        T::default()
+    })
+}
+
 /// Run the jobs for as long as the process lives. Never awaited: what is being
-/// sent when the process exits is lost, its claim already taken.
+/// sent when the process exits is lost, its claim already taken. A job
+/// that sends again waits in between, and so holds the others back that long.
 pub async fn run(state: AppState) {
     loop {
         let next = run_due(&state).await;
@@ -49,5 +63,17 @@ pub async fn run(state: AppState) {
         });
         // `notify_one` keeps a wake sent while the jobs ran.
         let _ = tokio::time::timeout(sleep, state.timer_wake.notified()).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::guarded;
+
+    #[tokio::test]
+    async fn a_job_that_panics_answers_nothing_due() {
+        let answered: Option<u8> = guarded("test", async { panic!("job") }).await;
+        assert_eq!(answered, None);
+        assert_eq!(guarded("test", async { Some(1) }).await, Some(1));
     }
 }

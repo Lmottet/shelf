@@ -247,6 +247,43 @@ pub(crate) struct UserName {
     pub(crate) display_name: String,
 }
 
+/// Every User who can be named, those with a display name, sorted by it.
+pub(crate) async fn names(db: &sqlx::PgPool) -> Result<Vec<UserName>, sqlx::Error> {
+    // citext: sorted without regard to case.
+    sqlx::query_as!(
+        UserName,
+        r#"SELECT u.id, u.display_name::text AS "display_name!"
+           FROM users u
+           WHERE u.display_name IS NOT NULL
+           ORDER BY u.display_name, u.id"#
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The User a typed name means: the one of that whole display name, whatever
+/// its case, else the only one whose name it is by `typeahead`'s rule, accents
+/// aside. None when that rule leaves nothing of it, or fits several.
+pub(crate) async fn named(db: &sqlx::PgPool, typed: &str) -> Result<Option<UserId>, sqlx::Error> {
+    let found = sqlx::query!(
+        r#"SELECT u.id, lower(u.display_name::text) = lower($1) AS "exact!"
+           FROM users u
+           WHERE lower(u.display_name::text) = lower($1)
+              OR (match_key($1) <> '' AND match_key(u.display_name::text) = match_key($1))
+           ORDER BY 2 DESC
+           LIMIT 2"#,
+        typed,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(match found.as_slice() {
+        [one] => Some(one.id),
+        [first, second] if first.exact && !second.exact => Some(first.id),
+        _ => None,
+    }
+    .map(UserId::from))
+}
+
 /// List the Users who can be named.
 ///
 /// Every User with a display name, you included, sorted by name.
@@ -263,17 +300,7 @@ pub(crate) async fn list_names(
     _user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<UserName>>, ApiError> {
-    // citext: sorted without regard to case.
-    let users = sqlx::query_as!(
-        UserName,
-        r#"SELECT u.id, u.display_name::text AS "display_name!"
-           FROM users u
-           WHERE u.display_name IS NOT NULL
-           ORDER BY u.display_name, u.id"#
-    )
-    .fetch_all(&state.db)
-    .await?;
-    Ok(Json(users))
+    Ok(Json(names(&state.db).await?))
 }
 
 /// Remove a User.
