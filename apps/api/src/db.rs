@@ -17,10 +17,19 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
 /// Per-session cap on query run time, in milliseconds.
 const STATEMENT_TIMEOUT_MS: &str = "10000";
 
+/// Per-session cap on how long a transaction may wait for its next statement,
+/// in milliseconds: an abandoned one must not hold its locks and connection.
+const IDLE_IN_TRANSACTION_TIMEOUT_MS: &str = "30000";
+
 /// Build a pool without connecting. Fails only on a malformed URL.
 pub fn connect_lazy(database_url: &str, max_connections: u32) -> Result<PgPool, sqlx::Error> {
-    let options = PgConnectOptions::from_str(database_url)?
-        .options([("statement_timeout", STATEMENT_TIMEOUT_MS)]);
+    let options = PgConnectOptions::from_str(database_url)?.options([
+        ("statement_timeout", STATEMENT_TIMEOUT_MS),
+        (
+            "idle_in_transaction_session_timeout",
+            IDLE_IN_TRANSACTION_TIMEOUT_MS,
+        ),
+    ]);
     Ok(PgPoolOptions::new()
         .max_connections(max_connections)
         .min_connections(0)

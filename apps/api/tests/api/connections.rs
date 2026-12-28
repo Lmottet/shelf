@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::{blog::blog, support::*};
 use serde_json::{Value, json};
-use sqlx::{PgPool, postgres::PgPoolOptions};
+use sqlx::{ConnectOptions, PgPool, postgres::PgPoolOptions};
 
 /// The test's database through a pool that has a single connection.
 async fn single_connection(pool: &PgPool) -> PgPool {
@@ -256,4 +256,17 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     call("POST", next_song, &u.admin, Value::Null, 200).await;
     let silence = format!("/discord/guilds/{guild}/silence");
     call("DELETE", silence, &u.admin, Value::Null, 204).await;
+}
+
+/// Read back from a pool of the server's own making: the one `#[sqlx::test]`
+/// supplies does not go through `connect_lazy`.
+#[sqlx::test(migrations = false)]
+async fn an_idle_transaction_is_cut_after_30_seconds(pool: PgPool) {
+    let url = pool.connect_options().to_url_lossy();
+    let pool = shelf_api::db::connect_lazy(url.as_str(), 1).unwrap();
+    let timeout: String = sqlx::query_scalar("SHOW idle_in_transaction_session_timeout")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(timeout, "30s");
 }
