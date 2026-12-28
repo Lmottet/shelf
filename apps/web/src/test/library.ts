@@ -18,12 +18,12 @@ interface ItemOptions {
   pages?: number | null;
 }
 
-let made = 0;
+const made = { count: 0 };
 
 /** One of your Library Items as the API returns it, each added after the one before. */
 export function anItem(title: string, options: ItemOptions = {}): OwnLibraryItem {
-  made += 1;
-  const id = `01936f7e-0000-7000-8000-${String(made).padStart(12, '0')}`;
+  made.count += 1;
+  const id = `01936f7e-0000-7000-8000-${String(made.count).padStart(12, '0')}`;
   const { finished, reading } = options;
   let current: OwnLibraryItem['current_reading'] = null;
   if (finished) current = { id: `${id}-r`, outcome: 'finished', finished_on: finished };
@@ -32,7 +32,7 @@ export function anItem(title: string, options: ItemOptions = {}): OwnLibraryItem
   if (current) status = finished ? 'finished' : 'reading';
   return {
     id,
-    created_at: new Date(Date.UTC(2026, 0, 1, 0, made)).toISOString(),
+    created_at: new Date(Date.UTC(2026, 0, 1, 0, made.count)).toISOString(),
     ownership: options.ownership ?? 'owned',
     lent: options.lent ?? false,
     rating: options.rating ?? null,

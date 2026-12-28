@@ -16,7 +16,7 @@ import { today } from './items';
 import { LengthDialog } from './LengthDialog';
 import { RatingInput } from './Rating';
 
-function lengthUnknown({ edition }: OwnLibraryItem): boolean {
+function isLengthUnknown({ edition }: OwnLibraryItem): boolean {
   if (edition.format === 'audio') return edition.duration_minutes == null;
   return (edition.format === 'ebook' ? edition.chapter_count : edition.page_count) == null;
 }
@@ -58,7 +58,7 @@ export function ReadingActions({ item, finished, onFinished }: Readonly<{ item: 
           disabled={start.isPending}
           aria-label={t('actions.startBook', { title })}
           onClick={() => {
-            if (lengthUnknown(item)) setAsking(true);
+            if (isLengthUnknown(item)) setAsking(true);
             else start.mutate(undefined);
           }}
         >

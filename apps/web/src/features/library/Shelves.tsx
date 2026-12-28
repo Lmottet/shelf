@@ -9,11 +9,11 @@ import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
-import { TitleNote } from '@/components/title-note';
+import { TitleNote } from '@/components/TitleNote';
 import { Button } from '@/components/ui/button';
 import { shownLanguage } from '@/lib/i18n';
 
-import { useBeside } from './beside';
+import { useBeside } from './Beside';
 import { BookEntry } from './BookEntry';
 import { isNarrowed, select, type Criteria, type Sort } from './criteria';
 import { useOwnItems } from './items';
@@ -46,8 +46,8 @@ function remember(list: string, sort: Sort) {
 
 /** The Tags on these books, each once, by name. */
 function tagsOn(items: readonly OwnLibraryItem[], language: string): Tag[] {
-  const tags = new Map(items.flatMap((item) => item.tags).map((tag) => [tag.id, tag]));
-  return [...tags.values()].toSorted((a, b) => a.name.localeCompare(b.name, language));
+  const tags = Object.fromEntries(items.flatMap((item) => item.tags).map((tag) => [tag.id, tag]));
+  return Object.values(tags).toSorted((a, b) => a.name.localeCompare(b.name, language));
 }
 
 interface ShelvesProps {
@@ -74,7 +74,12 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   if (all && (current?.key !== key || all.some((item) => !current?.known.has(item.id)))) {
     current = {
       key,
-      ids: select(all.filter(inList[list]), criteria, sort, language).map((item) => item.id),
+      ids: select(
+        all.filter((item) => inList[list](item)),
+        criteria,
+        sort,
+        language,
+      ).map((item) => item.id),
       known: new Set(all.map((item) => item.id)),
     };
     setPlaced(current);
@@ -100,7 +105,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
 
   const byId = new Map(items.data.map((item) => [item.id, item]));
   const shown = (current?.ids ?? []).flatMap((id) => byId.get(id) ?? []);
-  const listed = items.data.filter(inList[list]);
+  const listed = items.data.filter((item) => inList[list](item));
 
   if (listed.length === 0 && shown.length === 0) {
     return (

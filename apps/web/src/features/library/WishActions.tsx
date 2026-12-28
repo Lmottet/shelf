@@ -40,20 +40,20 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
       return [
         item.rating ? t('removal.rating') : null,
         item.notes ? t('removal.notes') : null,
-        item.tags.length ? t('removal.tags') : null,
+        item.tags.length > 0 ? t('removal.tags') : null,
         item.reading_status === 'not_started' ? null : t('removal.readings'),
-        quotes.length ? t('removal.quotes') : null,
-        loans.length ? t('removal.loans') : null,
+        quotes.length > 0 ? t('removal.quotes') : null,
+        loans.length > 0 ? t('removal.loans') : null,
       ].filter((loss) => loss !== null);
     },
     onSuccess: (found) => {
-      if (found.length) setLosses(found);
+      if (found.length > 0) setLosses(found);
       else remove.mutate();
     },
   });
 
   const error = got.error ?? check.error ?? remove.error;
-  const busy = got.isPending || check.isPending || remove.isPending;
+  const isBusy = got.isPending || check.isPending || remove.isPending;
 
   return (
     <div className='flex flex-col items-start gap-1'>
@@ -61,7 +61,7 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
         <Button
           variant='outline'
           size='sm'
-          disabled={busy}
+          disabled={isBusy}
           aria-label={t('actions.gotBook', { title })}
           onClick={() => {
             got.mutate();
@@ -72,7 +72,7 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
         <Button
           variant='ghost'
           size='sm'
-          disabled={busy}
+          disabled={isBusy}
           aria-label={t('actions.removeBook', { title })}
           onClick={() => {
             check.mutate();

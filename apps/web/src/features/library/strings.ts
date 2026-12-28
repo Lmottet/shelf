@@ -23,6 +23,7 @@ export const fr = {
   retry: 'Réessayer',
   toolbar: {
     search: 'Chercher un titre, un auteur, une série',
+    searchHint: 'Titre, auteur, série',
     sort: 'Trier',
     sorts: { added: 'Ajoutés récemment', title: 'Titre', author: 'Auteur', rating: 'Ma note', finished: 'Date de fin' },
     status: 'Lecture',
@@ -111,6 +112,7 @@ export const en = {
   retry: 'Try again',
   toolbar: {
     search: 'Search title, author or series',
+    searchHint: 'Title, author, series',
     sort: 'Sort',
     sorts: { added: 'Recently added', title: 'Title', author: 'Author', rating: 'My rating', finished: 'Finish date' },
     status: 'Reading status',

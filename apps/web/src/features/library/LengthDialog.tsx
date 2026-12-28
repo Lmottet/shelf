@@ -26,7 +26,9 @@ export function LengthDialog({
   const { t } = useTranslation('library');
   const [count, setCount] = useState('');
   const [hours, setHours] = useState('');
-  const first = useRef<HTMLInputElement>(null);
+  const firstRef = useRef<HTMLInputElement>(null);
+
+  const unit = format === 'ebook' ? { label: t('length.chapters'), max: 10_000 } : { label: t('length.pages'), max: 100_000 };
 
   const length = (): LengthChange | undefined => {
     if (format === 'audio') {
@@ -37,7 +39,7 @@ export function LengthDialog({
     return format === 'ebook' ? { chapter_count: Number(count) } : { page_count: Number(count) };
   };
 
-  const field = (id: string, label: string, value: string, set: (value: string) => void, max: number, ref?: typeof first) => (
+  const field = (id: string, label: string, value: string, set: (value: string) => void, max: number, ref?: typeof firstRef) => (
     <div className='flex flex-1 flex-col gap-1.5'>
       <Label htmlFor={id}>{label}</Label>
       <Input
@@ -65,7 +67,7 @@ export function LengthDialog({
       <AlertDialogContent
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          first.current?.focus();
+          firstRef.current?.focus();
         }}
       >
         <AlertDialogHeader>
@@ -80,17 +82,14 @@ export function LengthDialog({
           }}
         >
           <div className='flex gap-3'>
-            {format === 'audio' ? field('length-hours', t('length.hours'), hours, setHours, 1666, first) : null}
-            {format === 'audio'
-              ? field('length-count', t('length.minutes'), count, setCount, 59)
-              : field(
-                  'length-count',
-                  format === 'ebook' ? t('length.chapters') : t('length.pages'),
-                  count,
-                  setCount,
-                  format === 'ebook' ? 10000 : 100000,
-                  first,
-                )}
+            {format === 'audio' ? (
+              <>
+                {field('length-hours', t('length.hours'), hours, setHours, 1666, firstRef)}
+                {field('length-count', t('length.minutes'), count, setCount, 59)}
+              </>
+            ) : (
+              field('length-count', unit.label, count, setCount, unit.max, firstRef)
+            )}
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel type='button'>{t('length.cancel')}</AlertDialogCancel>

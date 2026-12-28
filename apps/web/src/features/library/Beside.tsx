@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, use, useMemo, useState, type ReactNode } from 'react';
 
 import { useRouterState } from '@tanstack/react-router';
 
@@ -19,9 +19,12 @@ export function BesideProvider({ children }: Readonly<{ children: ReactNode }>) 
   const [beside, setBeside] = useState<Beside | null>(null);
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
 
-  useEffect(() => {
+  // Adjusted while rendering, on a change of address only: a list sets it just before leaving for a book.
+  const [seenPathname, setSeenPathname] = useState(pathname);
+  if (seenPathname !== pathname) {
+    setSeenPathname(pathname);
     if (!pathname.startsWith('/books/')) setBeside(null);
-  }, [pathname]);
+  }
 
   const value = useMemo(() => ({ beside, keep: setBeside }), [beside]);
   return <BesideContext value={value}>{children}</BesideContext>;

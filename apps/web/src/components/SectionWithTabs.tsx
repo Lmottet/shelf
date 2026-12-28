@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, Outlet, type LinkOptions } from '@tanstack/react-router';
 
 import { PageTitle } from './PageTitle';
-import { TitleNoteSlot } from './title-note';
+import { TitleNoteSlot } from './TitleNote';
 
 /**
  * A section's title and tabs around each of its pages, each tab with its own address. A page may
@@ -22,7 +22,7 @@ export function SectionWithTabs({
           <PageTitle>{title}</PageTitle>
           <div ref={setSlot} className='text-muted-foreground tabular text-sm' />
         </div>
-        <nav aria-label={navLabel} className='mt-3 flex flex-wrap gap-x-6 border-b'>
+        <nav aria-label={navLabel} className='mt-3 flex flex-wrap gap-x-3 border-b sm:gap-x-6'>
           {tabs.map(({ label, link }) => (
             <Link
               key={link.to}

@@ -24,7 +24,7 @@ function Menu({ label, children }: Readonly<{ label: ReactNode; children: ReactN
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant='outline'>
+        <Button variant='outline' className='max-sm:gap-0.5 max-sm:text-[0.8125rem] max-sm:has-[>svg]:px-1.5'>
           {label}
           <ChevronDown aria-hidden />
         </Button>
@@ -54,7 +54,7 @@ function Choice({ checked, onToggle, children }: Readonly<{ checked: boolean; on
 /** The values with `value` added, or taken out; none is left out of the address. */
 function toggled<T>(values: readonly T[] | undefined, value: T): T[] | undefined {
   const next = values?.includes(value) ? values.filter((one) => one !== value) : [...(values ?? []), value];
-  return next.length ? next : undefined;
+  return next.length > 0 ? next : undefined;
 }
 
 interface ToolbarProps {
@@ -93,7 +93,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
   ];
 
   const tagGroup = (label: string, group: Tag[]) =>
-    group.length ? (
+    group.length > 0 ? (
       <>
         <DropdownMenuSeparator />
         <DropdownMenuLabel>{label}</DropdownMenuLabel>
@@ -113,11 +113,11 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
 
   return (
     <div className='flex flex-col gap-3'>
-      <div className='flex flex-wrap gap-2'>
+      <div className='flex flex-wrap gap-1.5 sm:gap-2'>
         <Input
           type='search'
           aria-label={t('toolbar.search')}
-          placeholder={t('toolbar.search')}
+          placeholder={t('toolbar.searchHint')}
           value={draft ?? criteria.q ?? ''}
           onBlur={() => {
             setDraft(null);
@@ -211,7 +211,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
           </>
         ) : null}
       </div>
-      {active.length ? (
+      {active.length > 0 ? (
         <div className='flex flex-wrap items-center gap-2'>
           {active.map(({ key, name, without }) => (
             <Button

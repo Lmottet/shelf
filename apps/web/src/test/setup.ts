@@ -17,6 +17,7 @@ beforeAll(() => {
 beforeEach(() => {
   // jsdom does not scroll; the router's scroll restoration calls this on every navigation.
   vi.spyOn(globalThis, 'scrollTo').mockImplementation(() => undefined);
+  Element.prototype.scrollIntoView = () => undefined;
 });
 
 afterEach(() => {

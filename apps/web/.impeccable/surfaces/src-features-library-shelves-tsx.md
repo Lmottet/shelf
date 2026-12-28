@@ -1,7 +1,7 @@
 ---
 version: 1
-slug: 'src-features-library-libraryshelf-tsx'
-primary_target: 'src/features/library/LibraryShelf.tsx'
+slug: 'src-features-library-shelves-tsx'
+primary_target: 'src/features/library/Shelves.tsx'
 related_targets: []
 ---
 

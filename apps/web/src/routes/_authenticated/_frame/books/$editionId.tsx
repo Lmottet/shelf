@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { PageTitle } from '@/components/PageTitle';
 import { Button } from '@/components/ui/button';
-import { useBeside } from '@/features/library/beside';
+import { useBeside } from '@/features/library/Beside';
 import { BesideList } from '@/features/library/BesideList';
 
 export const Route = createFileRoute('/_authenticated/_frame/books/$editionId')({

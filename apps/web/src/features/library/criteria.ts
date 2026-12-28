@@ -36,13 +36,17 @@ export const wishlistSearch = z.object({
   sort: z.enum(wishlistSorts).optional().catch(undefined),
 });
 
+function isPicked(values?: readonly unknown[]): boolean {
+  return values !== undefined && values.length > 0;
+}
+
 /** Whether anything narrows the list. */
 export function isNarrowed({ q, status, own, lent, tags, format }: Criteria): boolean {
-  return Boolean(q?.trim() || status?.length || own?.length || lent || tags?.length || format?.length);
+  return [Boolean(q?.trim()), isPicked(status), isPicked(own), lent === true, isPicked(tags), isPicked(format)].includes(true);
 }
 
 /** Every word typed is in the title, an Author's name or a Series' name. */
-function matchesText(item: OwnLibraryItem, typed: string): boolean {
+function isTextMatch(item: OwnLibraryItem, typed: string): boolean {
   const { title, authors, series } = item.edition;
   const haystack = fold([title, ...authors.map((author) => author.name), ...series.map((entry) => entry.name)].join('\n'));
   return fold(typed)
@@ -51,9 +55,9 @@ function matchesText(item: OwnLibraryItem, typed: string): boolean {
 }
 
 /** Each filter narrows. Within status, ownership or Format several choices widen; several Tags narrow. */
-function matches(item: OwnLibraryItem, { q, status, own, lent, tags, format }: Criteria): boolean {
+function isMatch(item: OwnLibraryItem, { q, status, own, lent, tags, format }: Criteria): boolean {
   return (
-    (!q?.trim() || matchesText(item, q)) &&
+    (!q?.trim() || isTextMatch(item, q)) &&
     (!status?.length || status.includes(item.reading_status)) &&
     (!own?.length || own.some((ownership) => ownership === item.ownership)) &&
     (!lent || item.lent) &&
@@ -113,6 +117,6 @@ export function select(items: readonly OwnLibraryItem[], criteria: Criteria, sor
   // Newest first before sorting, so that ties keep "recently added".
   return items
     .toReversed()
-    .filter((item) => matches(item, criteria))
+    .filter((item) => isMatch(item, criteria))
     .toSorted(compare(sort, language));
 }

@@ -27,18 +27,58 @@ export function useStatusText() {
 
 const pill = 'text-left whitespace-normal';
 
+/** The Series a book is in, each leading to it. */
+function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['series'] }>) {
+  return series.map((entry) => (
+    <Link
+      key={entry.series_id}
+      to='/series/$seriesId'
+      params={{ seriesId: entry.series_id }}
+      className='text-primary focus-visible:ring-ring max-w-full rounded-sm text-sm wrap-anywhere outline-none hover:underline focus-visible:ring-2'
+    >
+      {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(' · ')}
+    </Link>
+  ));
+}
+
+/** The pills and stars of a book: its status, your rating, who has it. */
+function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; isRatingShown: boolean; isGot: boolean }>) {
+  const { t } = useTranslation(['library', 'domain']);
+  const { reading_status: status, lent: isLent, ownership } = item;
+  const rating = isRatingShown ? item.rating : null;
+  const isBorrowed = ownership === 'borrowed';
+  const isStarted = status !== 'not_started';
+  if (![isStarted, Boolean(rating), isLent, isBorrowed, isGot].includes(true)) return null;
+  return (
+    <div className='flex flex-wrap items-center gap-1.5'>
+      {isStarted ? (
+        <Badge variant={status === 'reading' ? 'primary' : 'neutral'} className={pill}>
+          {t(`domain:readingStatus.${status}`)}
+        </Badge>
+      ) : null}
+      {rating ? <Rating rating={rating} /> : null}
+      {isLent ? <Badge className={pill}>{t('entry.lent')}</Badge> : null}
+      {isBorrowed ? <Badge className={pill}>{t('entry.borrowed')}</Badge> : null}
+      {isGot ? (
+        <Badge variant='primary' className={pill}>
+          {t('entry.inLibrary')}
+        </Badge>
+      ) : null}
+    </div>
+  );
+}
+
 /** One book standing on its shelf, what you know about it written below. */
 export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryItem; list: 'library' | 'wishlist'; onOpen: () => void }>) {
   const { t } = useTranslation(['library', 'domain']);
-  const statusText = useStatusText();
   const { edition } = item;
-  const status = statusText(item);
+  const at = item.reading_status === 'reading' ? position(item, t) : null;
   // Just finished here: the stars below take the rating, so none are shown above.
   const [finished, setFinished] = useState(false);
   const authors = edition.authors.map((author) => author.name).join(', ');
   const details = [...item.tags.map((tag) => tag.name), t(`domain:format.${edition.format}`)].join(' · ');
   // A Wishlist entry marked "Got it" stays where it is, as one of your books.
-  const got = list === 'wishlist' && item.ownership !== 'wishlist';
+  const isGot = list === 'wishlist' && item.ownership !== 'wishlist';
 
   return (
     <li className='group/entry relative flex min-w-0 flex-col'>
@@ -51,9 +91,9 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
       {/* The ledge: each book draws its part, and the last one runs it to the end of the shelf. */}
       <div
         aria-hidden
-        className='from-shelf to-shelf-edge relative -mr-px h-3 bg-linear-to-b after:absolute after:right-px after:left-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-black/15 after:to-transparent'
+        className='from-shelf to-shelf-edge relative -mr-px h-3 bg-linear-to-b after:absolute after:right-px after:left-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent'
       >
-        <div className='from-shelf to-shelf-edge absolute inset-y-0 left-full hidden w-screen bg-linear-to-b group-last/entry:block' />
+        <div className='from-shelf to-shelf-edge absolute inset-y-0 left-full hidden w-screen bg-linear-to-b group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
       </div>
       <div className='flex flex-col items-start gap-1 px-2 pt-2.5'>
         <Link
@@ -65,33 +105,9 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
           {edition.title}
         </Link>
         {authors ? <p className='text-muted-foreground -mt-1 max-w-full text-sm wrap-anywhere'>{authors}</p> : null}
-        {edition.series.map((series) => (
-          <Link
-            key={series.series_id}
-            to='/series/$seriesId'
-            params={{ seriesId: series.series_id }}
-            className='text-primary focus-visible:ring-ring max-w-full rounded-sm text-sm wrap-anywhere outline-none hover:underline focus-visible:ring-2'
-          >
-            {[series.name, series.label ?? series.position].filter((part) => part != null && part !== '').join(' · ')}
-          </Link>
-        ))}
-        {status || item.rating || item.lent || item.ownership === 'borrowed' || got ? (
-          <div className='flex flex-wrap items-center gap-1.5'>
-            {status ? (
-              <Badge variant={item.reading_status === 'reading' ? 'primary' : 'neutral'} className={pill}>
-                {status}
-              </Badge>
-            ) : null}
-            {item.rating && !finished ? <Rating rating={item.rating} /> : null}
-            {item.lent ? <Badge className={pill}>{t('entry.lent')}</Badge> : null}
-            {item.ownership === 'borrowed' ? <Badge className={pill}>{t('entry.borrowed')}</Badge> : null}
-            {got ? (
-              <Badge variant='primary' className={pill}>
-                {t('entry.inLibrary')}
-              </Badge>
-            ) : null}
-          </div>
-        ) : null}
+        <SeriesLinks series={edition.series} />
+        <Marks item={item} isRatingShown={!finished} isGot={isGot} />
+        {at ? <p className='tabular max-w-full text-xs wrap-anywhere'>{at}</p> : null}
         <p className='text-muted-foreground max-w-full text-xs wrap-anywhere'>{details}</p>
         <div className='mt-1'>
           {list === 'library' ? (
@@ -103,7 +119,7 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
               }}
             />
           ) : null}
-          {list === 'wishlist' && !got ? <WishActions item={item} /> : null}
+          {!isGot && list === 'wishlist' ? <WishActions item={item} /> : null}
         </div>
       </div>
     </li>

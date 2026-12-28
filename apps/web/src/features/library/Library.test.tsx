@@ -30,6 +30,13 @@ function library(...items: OwnLibraryItem[]) {
 
 const titles = () => screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('link')[0]?.textContent);
 
+/** No Quote and no Loan, unless some Quotes are given. */
+function nothing(book: OwnLibraryItem, quotes: unknown[] = []) {
+  const quotesUrl = apiUrl(getListItemQuotesUrl(book.id));
+  const loansUrl = apiUrl(getListItemLoansUrl(book.id));
+  return [http.get(quotesUrl, () => HttpResponse.json(quotes)), http.get(loansUrl, () => HttpResponse.json([]))];
+}
+
 describe('My library', () => {
   it('lists owned and borrowed books, newest first, with their count', async () => {
     library(anItem('Kindred', { ownership: 'borrowed' }), anItem('Piranesi', { lent: true, rating: 5 }), anItem('Wished', { ownership: 'wishlist' }));
@@ -98,8 +105,9 @@ describe('My library', () => {
     const book = anItem('Kindred');
     const held = library(book);
     let sent: unknown;
+    const url1 = apiUrl(getCreateReadingUrl(book.id));
     server.use(
-      http.post(apiUrl(getCreateReadingUrl(book.id)), async ({ request }) => {
+      http.post(url1, async ({ request }) => {
         sent = await request.json();
         held.items = [{ ...book, reading_status: 'reading', current_reading: { id: 'r1' } }];
         return HttpResponse.json({ id: 'r1' }, { status: 201 });
@@ -117,8 +125,9 @@ describe('My library', () => {
     const book = anItem('Kindred', { pages: null });
     library(book);
     let sent: unknown;
+    const url2 = apiUrl(getCreateReadingUrl(book.id));
     server.use(
-      http.post(apiUrl(getCreateReadingUrl(book.id)), async ({ request }) => {
+      http.post(url2, async ({ request }) => {
         sent = await request.json();
         return HttpResponse.json({ id: 'r1' }, { status: 201 });
       }),
@@ -140,12 +149,14 @@ describe('My library', () => {
     const book = anItem('Kindred', { reading: true });
     const held = library(book);
     let rated: unknown;
+    const url3 = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    const url4 = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
-      http.patch(apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`)), () => {
+      http.patch(url3, () => {
         held.items = [{ ...book, reading_status: 'finished' }];
         return HttpResponse.json({ id: `${book.id}-r` });
       }),
-      http.patch(apiUrl(getUpdateLibraryItemUrl(book.id)), async ({ request }) => {
+      http.patch(url4, async ({ request }) => {
         rated = await request.json();
         held.items = [{ ...book, reading_status: 'finished', rating: 4 }];
         return HttpResponse.json(held.items[0]);
@@ -167,7 +178,8 @@ describe('My library', () => {
   it('says why a start failed, beside the button', async () => {
     const book = anItem('Kindred');
     library(book);
-    server.use(http.post(apiUrl(getCreateReadingUrl(book.id)), () => problemResponse(aProblem(404, 'not_found'))));
+    const url5 = apiUrl(getCreateReadingUrl(book.id));
+    server.use(http.post(url5, () => problemResponse(aProblem(404, 'not_found'))));
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
@@ -205,8 +217,9 @@ describe('Wishlist', () => {
   it('marks a book as yours and keeps it there', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
     const held = library(book);
+    const url6 = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
-      http.patch(apiUrl(getUpdateLibraryItemUrl(book.id)), () => {
+      http.patch(url6, () => {
         held.items = [{ ...book, ownership: 'owned' }];
         return HttpResponse.json(held.items[0]);
       }),
@@ -219,17 +232,13 @@ describe('Wishlist', () => {
     expect(screen.queryByRole('button', { name: 'Got it: Kindred' })).not.toBeInTheDocument();
   });
 
-  const nothing = (book: OwnLibraryItem, quotes: unknown[] = []) => [
-    http.get(apiUrl(getListItemQuotesUrl(book.id)), () => HttpResponse.json(quotes)),
-    http.get(apiUrl(getListItemLoansUrl(book.id)), () => HttpResponse.json([])),
-  ];
-
   it('removes a book with nothing recorded without asking', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
     const held = library(book);
+    const url7 = apiUrl(getRemoveLibraryItemUrl(book.id));
     server.use(
       ...nothing(book),
-      http.delete(apiUrl(getRemoveLibraryItemUrl(book.id)), () => {
+      http.delete(url7, () => {
         held.items = [];
         return new HttpResponse(null, { status: 204 });
       }),
