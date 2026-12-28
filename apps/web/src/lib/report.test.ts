@@ -1,5 +1,5 @@
 import { captureException, captureMessage } from '@sentry/react';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -156,9 +156,9 @@ describe('what the API answers', () => {
   it('reports a failed change once', async () => {
     const reports = startTestReporting();
     const updateUrl = apiUrl(getUpdateMeUrl());
-    server.use(admin(), guilds(noGuilds), http.patch(updateUrl, failing(500, 'internal')));
+    server.use(admin(), http.patch(updateUrl, failing(500, 'internal')));
 
-    const { user } = renderApp(guildsPath, { languages: ['en'] });
+    const { user } = renderApp('/profile', { languages: ['en'] });
     await user.click(await screen.findByRole('button', { name: /Language/ }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
 
@@ -170,15 +170,29 @@ describe('what the API answers', () => {
     expect(events.map((event) => event.fingerprint)).toEqual([['api', 'PATCH /me', '500', 'internal']]);
   });
 
-  it('reports a failed GET /me once, though the guard and the sign-in page both ask', async () => {
+  it('reports a failed GET /me once, as the API answer it is', async () => {
     const reports = startTestReporting();
     server.use(meHandler(aProblem(500, 'internal')));
 
     renderApp(guildsPath, { languages: ['en'] });
 
-    await screen.findByRole('link', { name: /Google/ });
+    await screen.findByRole('heading', { name: 'Can’t reach Shelf' }, { timeout: 4000 });
     await settle();
-    expect(await reports.sent()).toMatchObject([{ tags: { route: guildsRoute } }]);
+    expect(await reports.sent()).toMatchObject([{ fingerprint: ['api', 'GET /me', '500', 'internal'] }]);
+  });
+
+  it.each([
+    ['the API is unavailable', () => problemResponse(aProblem(503, 'unavailable'))],
+    ['there is no network', () => HttpResponse.error()],
+  ])('does not report that nobody can be told signed in when %s', async (_, answer) => {
+    const reports = startTestReporting();
+    server.use(http.get(apiUrl(getGetMeUrl()), answer));
+
+    renderApp(guildsPath, { languages: ['en'] });
+
+    await screen.findByRole('heading', { name: 'Can’t reach Shelf' }, { timeout: 4000 });
+    await settle();
+    expect(await reports.sent()).toEqual([]);
   });
 
   it('reports two operations that fail alike, with no Problem body, as two', async () => {
@@ -186,9 +200,10 @@ describe('what the API answers', () => {
     const updateUrl = apiUrl(getUpdateMeUrl());
     server.use(admin(), guilds(htmlFailure), http.patch(updateUrl, htmlFailure));
 
-    const { user } = renderApp(guildsPath, { languages: ['en'] });
+    const { user, router } = renderApp(guildsPath, { languages: ['en'] });
     await screen.findByRole('alert');
-    await user.click(screen.getByRole('button', { name: /Language/ }));
+    await act(() => router.navigate({ to: '/profile' }));
+    await user.click(await screen.findByRole('button', { name: /Language/ }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
 
     await waitFor(async () => {

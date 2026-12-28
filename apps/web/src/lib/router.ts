@@ -8,7 +8,7 @@ import { PageLoading } from '@/components/PageLoading';
 import { routeTree } from '@/routeTree.gen';
 
 import { reportError, reportsAbout } from './report';
-import { endSessionOnUnauthorized } from './session';
+import { endSessionOnUnauthorized, ShelfUnreachableError } from './session';
 
 /** What every route's `beforeLoad` and `loader` receive. */
 export interface RouterContext {
@@ -29,7 +29,11 @@ export function createAppRouter({ queryClient, i18n, history }: RouterContext & 
     defaultPreload: 'intent',
     // A screen that crashes: said plainly, and reported.
     defaultErrorComponent: ErrorScreen,
-    defaultOnCatch: reportError,
+    // "Can't reach Shelf" is not one: the query cache has already handed over what `GET /me` answered,
+    // which says whether that is worth a report.
+    defaultOnCatch: (error: Error) => {
+      if (!(error instanceof ShelfUnreachableError)) reportError(error);
+    },
     // Route loaders read through the query cache, which decides freshness.
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
