@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
-import { GuardError } from '@/components/CantReachShelf';
-import { requireSignedIn } from '@/lib/session';
+import { GuardError } from '@/components/feedback/CantReachShelf';
+import { requireSignedIn } from '@/libs/session/session';
 
 /**
  * Every signed-in page sits under this route. It loads the User (`GET /me`) before any child

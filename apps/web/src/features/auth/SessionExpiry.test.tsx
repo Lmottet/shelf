@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMe } from '@shelf/contract';
 import { meKeys } from '@shelf/shared';
 
-import { unwrap } from '@/lib/api';
-import { meQuery } from '@/lib/session';
+import { unwrap } from '@/libs/api';
+import { meQuery } from '@/libs/session/session';
 import { aMe, aProblem, meHandler } from '@/test/api';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';

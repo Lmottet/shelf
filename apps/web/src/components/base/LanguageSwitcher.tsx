@@ -5,7 +5,7 @@ import { isLanguage, languages, type Language } from '@shelf/shared';
 
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { chooseLanguage, shownLanguage } from '@/lib/i18n';
+import { chooseLanguage, shownLanguage } from '@/libs/i18n';
 
 interface LanguageSwitcherProps {
   /** What a pick does; by default it only changes the language on this browser. */

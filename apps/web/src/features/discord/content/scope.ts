@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { listGuilds, type Guild } from '@shelf/contract';
 import { guildsQueryOptions } from '@shelf/shared';
 
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 /** Where an entry shows, as the API reads and writes it. */
 export interface Scope {

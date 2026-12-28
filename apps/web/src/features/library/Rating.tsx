@@ -1,7 +1,7 @@
 import { Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 const stars = [1, 2, 3, 4, 5] as const;
 

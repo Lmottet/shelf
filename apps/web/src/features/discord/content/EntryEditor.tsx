@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { errorMessageKey } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import {
   AlertDialog,
   AlertDialogAction,

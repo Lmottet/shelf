@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { securityHeaders } from './lib/security-headers.ts';
+import { securityHeaders } from './libs/security-headers.ts';
 
 const script = "\n      document.documentElement.classList.add('dark');\n    ";
 const html = `<head><script>${script}</script><script type="module" src="/assets/a.js"></script></head>`;

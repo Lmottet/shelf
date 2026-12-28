@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 
 import { focusBook } from './items';

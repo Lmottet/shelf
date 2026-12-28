@@ -4,7 +4,7 @@ import { createReading, updateLibraryItem, updateReading } from '@shelf/contract
 import type { LengthChange, OwnLibraryItem } from '@shelf/contract/model';
 import { libraryKeys } from '@shelf/shared';
 
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 import { lengthFields, today, useItemSaved } from './items';
 

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { WithBeside } from '@/components/beside/Beside';
-import { PageTitle } from '@/components/PageTitle';
+import { WithBeside } from '@/capabilities/navigation/beside/Beside';
+import { PageTitle } from '@/components/layout/PageTitle';
 
 /** A book's page. */
 export function BookPage() {

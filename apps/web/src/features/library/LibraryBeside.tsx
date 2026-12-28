@@ -1,4 +1,4 @@
-import { BesideEntry } from '@/components/beside/BesideEntry';
+import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
 import { Cover } from '@/components/ui/cover';
 
 import { useOwnItems, useStatusText } from './items';

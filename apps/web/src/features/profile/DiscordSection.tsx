@@ -7,9 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { deleteOwnDiscordLink, getOwnDiscordLink } from '@shelf/contract';
 import { discordLinkKeys, errorMessageKey, isNotFound, ownDiscordLinkQueryOptions } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 const ownLink = ownDiscordLinkQueryOptions(async (signal) => {
   try {

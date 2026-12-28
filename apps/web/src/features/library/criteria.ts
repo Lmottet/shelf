@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { Format, Ownership, ReadingStatus, type OwnLibraryItem } from '@shelf/contract/model';
 
-import { fold } from '@/lib/fold';
+import { fold } from '@/utils/fold';
 
 export type ListName = 'library' | 'wishlist';
 

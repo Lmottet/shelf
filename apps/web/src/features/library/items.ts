@@ -7,7 +7,7 @@ import { listLibraryItems } from '@shelf/contract';
 import type { Format, LengthChange, OwnLibraryItem } from '@shelf/contract/model';
 import { CLUB_TIME_ZONE, libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 /** Every item of your Library, Wishlist included. */
 export function useOwnItems() {

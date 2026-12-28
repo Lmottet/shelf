@@ -8,8 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { updateMe } from '@shelf/contract';
 import { createLanguageSwitch, meKeys, type Language } from '@shelf/shared';
 
-import { unwrap } from '@/lib/api';
-import { chooseLanguage } from '@/lib/i18n';
+import { unwrap } from '@/libs/api';
+import { chooseLanguage } from '@/libs/i18n';
 
 /**
  * Switches the signed-in User's language: on screen at once, then saved to the User. The error is

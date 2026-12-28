@@ -7,10 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { listGuildChannels, type Guild } from '@shelf/contract';
 import { guildChannelsQueryOptions } from '@shelf/shared';
 
-import { LoadFailure } from '@/components/LoadFailure';
+import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 interface ChannelPickerProps {
   guild: Guild;

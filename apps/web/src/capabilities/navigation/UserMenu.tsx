@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { useSignOut } from '@/features/auth/use-sign-out';
+import type { useSignOut } from '@/libs/session/use-sign-out';
 
 /** The signed-in User's name, opening a menu with the profile, the blog and sign-out. The header shows a sign-out failure. */
 export function UserMenu({ signOut }: Readonly<{ signOut: ReturnType<typeof useSignOut> }>) {

@@ -7,10 +7,10 @@ import { useTranslation } from 'react-i18next';
 
 import { healthz } from '@shelf/contract';
 
-import { CenteredPage } from '@/components/CenteredPage';
+import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/lib/api';
-import { canTellWhoIsSignedIn, ShelfUnreachableError } from '@/lib/session';
+import { unwrap } from '@/libs/api';
+import { canTellWhoIsSignedIn, ShelfUnreachableError } from '@/libs/session/session';
 
 const healthCheckEveryMs = 10_000;
 

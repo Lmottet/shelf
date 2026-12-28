@@ -7,14 +7,14 @@ import { useTranslation } from 'react-i18next';
 import { updateMe } from '@shelf/contract';
 import { displayNameRefusal, displayNameRefusalMessageKey, meKeys, validateDisplayName } from '@shelf/shared';
 
-import { CenteredPage } from '@/components/CenteredPage';
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { unwrap } from '@/lib/api';
-import { shownLanguage } from '@/lib/i18n';
-import { takeReturnPath } from '@/lib/return-path';
+import { unwrap } from '@/libs/api';
+import { shownLanguage } from '@/libs/i18n';
+import { takeReturnPath } from '@/utils/return-path';
 
 const route = getRouteApi('/_authenticated/display-name');
 

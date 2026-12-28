@@ -4,8 +4,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
-import { AddressInput } from '@/components/AddressInput';
-import { LoadFailure } from '@/components/LoadFailure';
+import { AddressInput } from '@/components/base/AddressInput';
+import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Label } from '@/components/ui/label';
 
 import { hasText } from './match-text';

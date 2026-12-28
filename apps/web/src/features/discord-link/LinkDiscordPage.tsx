@@ -8,11 +8,11 @@ import { useTranslation } from 'react-i18next';
 import { cancelDiscordLink, confirmDiscordLink, previewDiscordLink } from '@shelf/contract';
 import { discordLinkKeys, errorMessageKey, isNotFound } from '@shelf/shared';
 
-import { CenteredPage } from '@/components/CenteredPage';
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/lib/api';
-import { forgetLinkRequest } from '@/lib/link-request';
+import { unwrap } from '@/libs/api';
+import { forgetLinkRequest } from '@/libs/link-request';
 
 const route = getRouteApi('/link-discord');
 

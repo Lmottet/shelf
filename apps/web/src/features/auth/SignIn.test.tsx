@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { getGetMeUrl } from '@shelf/contract';
 
-import { apiReturnPaths } from '@/lib/return-path';
 import { aMe, apiUrl, aProblem, meHandler } from '@/test/api';
 import { itemsHandler } from '@/test/library';
 import { memberPages, noDiscordLink } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
+import { apiReturnPaths } from '@/utils/return-path';
 
 const signedOut = () => meHandler(aProblem(401, 'unauthenticated'));
 const googleStart = (redirect: string) => apiUrl(`/auth/google/start?redirect=${encodeURIComponent(redirect)}`);

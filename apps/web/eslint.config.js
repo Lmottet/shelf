@@ -55,7 +55,7 @@ export default defineConfig([
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
 
       'unicorn/filename-case': 'off', // per extension below
-      'unicorn/no-top-level-side-effects': 'off', // app entry and lib/api.ts configure on import
+      'unicorn/no-top-level-side-effects': 'off', // app entry and libs/api.ts configure on import
       'sonarjs/function-return-type': 'warn',
     },
   },

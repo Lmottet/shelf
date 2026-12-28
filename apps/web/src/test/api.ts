@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 
 import { getGetMeUrl, type Me, type Problem } from '@shelf/contract';
 
-import { env } from '@/lib/env';
+import { env } from '@/libs/env';
 
 /** The absolute URL the app calls for a contract path, e.g. `apiUrl(getGetMeUrl())`. */
 export function apiUrl(path: string): string {

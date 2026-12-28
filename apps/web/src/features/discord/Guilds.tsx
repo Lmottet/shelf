@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { listGuilds } from '@shelf/contract';
 import { guildsQueryOptions } from '@shelf/shared';
 
-import { LoadFailure } from '@/components/LoadFailure';
-import { unwrap } from '@/lib/api';
+import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { unwrap } from '@/libs/api';
 
 import { GuildCard } from './GuildCard';
 

@@ -3,8 +3,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 
 import { LoginPage } from '@/features/auth/LoginPage';
-import { forgetLinkRequest } from '@/lib/link-request';
-import { forgetReturnPath, rememberReturnPath, safeReturnPath } from '@/lib/return-path';
+import { forgetLinkRequest } from '@/libs/link-request';
+import { forgetReturnPath, rememberReturnPath, safeReturnPath } from '@/utils/return-path';
 
 const loginSearch = z.object({
   /** Where to go once signed in: a path on this origin. Anything else is dropped. */

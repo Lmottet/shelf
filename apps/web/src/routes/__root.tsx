@@ -1,9 +1,9 @@
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 
-import { CenteredPage } from '@/components/CenteredPage';
-import { ErrorScreen } from '@/components/ErrorScreen';
-import { NotFound } from '@/components/NotFound';
-import type { RouterContext } from '@/lib/router';
+import { ErrorScreen } from '@/components/feedback/ErrorScreen';
+import { NotFound } from '@/components/feedback/NotFound';
+import { CenteredPage } from '@/components/layout/CenteredPage';
+import type { RouterContext } from '@/router';
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: Outlet,

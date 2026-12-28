@@ -1,15 +1,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import '@/lib/api'; // validates the environment and configures the API client before anything renders
+import '@/libs/api'; // validates the environment and configures the API client before anything renders
 
-import { App } from '@/components/App';
-import { followColorScheme } from '@/lib/color-scheme';
-import { env } from '@/lib/env';
-import { createI18n } from '@/lib/i18n';
-import { createQueryClient } from '@/lib/query-client';
-import { startReporting } from '@/lib/report';
-import { createAppRouter } from '@/lib/router';
+import { App } from '@/App';
+import { followColorScheme } from '@/libs/color-scheme';
+import { env } from '@/libs/env';
+import { createI18n } from '@/libs/i18n';
+import { createQueryClient } from '@/libs/query-client';
+import { startReporting } from '@/libs/report';
+import { createAppRouter } from '@/router';
 
 import './index.css';
 

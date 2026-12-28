@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // No `import.meta.env` here: vite.config.ts runs this in Node to stop `vite` and `vite build`
-// early, and src/lib/env.ts runs it in the browser.
+// early, and src/libs/env.ts runs it in the browser.
 
 const envSchema = z.object({
   VITE_API_URL: z
