@@ -1,6 +1,6 @@
 # Hexbound mobile app
 
-Expo (SDK 58) app, Android only for now. Conventions for agents: `AGENTS.md`, "Mobile app".
+Expo (SDK 58) app, Android only for now. Conventions for agents: `AGENTS.md` in this folder.
 
 ## Variants
 

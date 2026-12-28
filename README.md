@@ -5,7 +5,7 @@ Track the books you own, want and read, in shared Libraries. A Rust API with a w
 | Folder              | What                                                 | Docs                                 |
 | ------------------- | ---------------------------------------------------- | ------------------------------------ |
 | `apps/api`          | Rust API (axum, sqlx, Postgres)                      | `AGENTS.md`                          |
-| `apps/web`          | Web app for Users and Admins (Vite, React, TanStack) | `AGENTS.md`, "Web app"               |
+| `apps/web`          | Web app for Users and Admins (Vite, React, TanStack) | `apps/web/AGENTS.md`                 |
 | `apps/mobile`       | Android app (Expo)                                   | `apps/mobile/README.md`              |
 | `packages/contract` | TypeScript client generated from the API's OpenAPI   | `AGENTS.md`, "Contract"              |
 | `packages/shared`   | Platform-neutral TypeScript for both apps            | `docs/adr/0002-…`                    |
@@ -43,7 +43,7 @@ cp apps/web/.env.example apps/web/.env.local
 pnpm --filter @shelf/web dev      # http://localhost:5173
 ```
 
-Claude Code runs `scripts/dev-db.mjs` when a session starts, so the dev database follows `origin/main`; on a branch with its own migrations, see `AGENTS.md`, "Database and tests". The API starts with the placeholders in `.env`; Google sign-in and the Google Books fallback need real values (`infra/SETUP.md`, "Google Cloud"). The Android app has its own setup: `apps/mobile/README.md`.
+Claude Code runs `scripts/dev-db.mjs` when a session starts, so the dev database follows `origin/main`; on a branch with its own migrations, see `AGENTS.md`, "Database". The API starts with the placeholders in `.env`; Google sign-in and the Google Books fallback need real values (`infra/SETUP.md`, "Google Cloud"). The Android app has its own setup: `apps/mobile/README.md`.
 
 ## Checks
 

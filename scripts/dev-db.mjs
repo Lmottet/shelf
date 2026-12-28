@@ -1,6 +1,6 @@
 // Brings the local dev database up to the migrations of origin/main, and only those: a branch's
 // migration may still be renumbered or edited, which the database would then refuse. Branch work
-// uses a throwaway database (AGENTS.md, "Database and tests").
+// uses a throwaway database (AGENTS.md, "Database").
 // It does not start Postgres: with a stopped server it says so and does nothing.
 // Run by the SessionStart hook in .claude/settings.json, or by hand: node scripts/dev-db.mjs
 import { execFileSync } from 'node:child_process';
