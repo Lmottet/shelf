@@ -5,7 +5,7 @@ use futures_util::future::BoxFuture;
 use twilight_interactions::command::CreateCommand;
 
 use super::{CONFUSED_GIF, any_of, content};
-use crate::discord::{Audience, Descriptions, Invocation, Menu, SlashCommand};
+use crate::discord::{Descriptions, Invocation, Menu, SlashCommand};
 
 #[derive(CreateCommand)]
 #[command(name = "cry", desc = "replaced by the list")]
@@ -47,9 +47,9 @@ pub(super) const COMMANDS: [(&str, Descriptions); 3] = [
 pub(crate) fn all() -> Vec<SlashCommand> {
     let [cry, meow, fart] = COMMANDS.map(|(_, does)| does);
     vec![
-        SlashCommand::new::<Cry>(Audience::Anyone, Menu::FunCommands, cry, answer),
-        SlashCommand::new::<Meow>(Audience::Anyone, Menu::FunCommands, meow, answer),
-        SlashCommand::new::<Fart>(Audience::Anyone, Menu::FunCommands, fart, answer),
+        SlashCommand::anyone::<Cry>(Menu::FunCommands, cry, answer).into(),
+        SlashCommand::anyone::<Meow>(Menu::FunCommands, meow, answer).into(),
+        SlashCommand::anyone::<Fart>(Menu::FunCommands, fart, answer).into(),
     ]
 }
 

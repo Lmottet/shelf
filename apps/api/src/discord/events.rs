@@ -38,6 +38,8 @@ const WANTED: EventTypeFlags = EventTypeFlags::READY
 /// The wait before storing is first tried again; it doubles up to the longest.
 const FIRST_RETRY: Duration = Duration::from_millis(500);
 const LONGEST_RETRY: Duration = Duration::from_secs(30);
+/// How often a write may fail with the database there before it is given up.
+const MOST_FAILURES: u32 = 5;
 
 /// Why an event was not taken. Never carries the event: it holds names.
 #[derive(Debug, thiserror::Error)]
@@ -208,23 +210,29 @@ async fn store_in_order(state: AppState, mut queued: mpsc::UnboundedReceiver<Wri
     logging_panic("store Discord events", async {
         while let Some(write) = queued.recv().await {
             let mut wait = FIRST_RETRY;
+            let mut failures = 0;
             // A bug that keeps a write failing is reported once, not at every try.
             let mut reported = false;
             while let Err(error) = write.store(&state).await {
-                if is_rejected(&error) {
+                // A database that is away is waited for; anything else holds the
+                // later writes back only so long.
+                let away = is_away(&error);
+                failures += u32::from(!away);
+                if is_rejected(&error) || failures >= MOST_FAILURES {
                     // The message names no value, so no name is logged.
                     tracing::error!(
                         error_kind = %error.kind(),
                         %error,
-                        "Discord event rejected, given up"
+                        "Discord event not stored, given up"
                     );
                     break;
                 }
-                if reported {
-                    tracing::warn!(%error, ?wait, "Discord event not stored, trying again");
-                } else {
+                // What is not the database being away is reported if given up.
+                if away && !reported {
                     log_failure!(&error, ?wait, "Discord event not stored, trying again");
                     reported = !error.expected();
+                } else {
+                    tracing::warn!(%error, ?wait, "Discord event not stored, trying again");
                 }
                 tokio::time::sleep(wait).await;
                 wait = (wait * 2).min(LONGEST_RETRY);
@@ -244,6 +252,27 @@ async fn store_in_order(state: AppState, mut queued: mpsc::UnboundedReceiver<Wri
         if error.is_panic() {
             panic::resume_unwind(error.into_panic());
         }
+    }
+}
+
+/// Whether the database could not be reached, or asks to be tried again: the
+/// connection, a restart, a lack of resources or a transaction to run again.
+fn is_away(error: &sqlx::Error) -> bool {
+    match error {
+        sqlx::Error::Io(_)
+        | sqlx::Error::Tls(_)
+        | sqlx::Error::Protocol(_)
+        | sqlx::Error::PoolTimedOut
+        | sqlx::Error::PoolClosed
+        | sqlx::Error::WorkerCrashed => true,
+        error => error
+            .as_database_error()
+            .and_then(sqlx::error::DatabaseError::code)
+            .is_some_and(|code| {
+                ["08", "40", "53", "57"]
+                    .iter()
+                    .any(|class| code.starts_with(class))
+            }),
     }
 }
 

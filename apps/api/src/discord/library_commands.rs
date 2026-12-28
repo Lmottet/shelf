@@ -16,7 +16,7 @@ use twilight_model::application::{
 };
 
 use super::{
-    commands::{self, Audience, Descriptions, Invocation, Menu, SlashCommand},
+    commands::{self, Descriptions, Invocation, Menu, SlashCommand},
     reply,
 };
 use uuid::Uuid;
@@ -24,11 +24,12 @@ use uuid::Uuid;
 use crate::{
     editions::{self, Edition},
     error::ApiError,
+    holders,
     ids::UserId,
     items::{self, Holding, LibraryItemView, Ownership, ReadingStatus},
     libraries::{self, Library, Scope},
     state::AppState,
-    typeahead,
+    typeahead, users,
 };
 
 /// How long the suggested members are held.
@@ -74,7 +75,9 @@ pub(super) fn owns_command() -> SlashCommand {
         fr: "Qui a ce livre",
         en: "Who owns a book",
     };
-    SlashCommand::new::<Owns>(Audience::LinkedUser, Menu::Global, descriptions, owns).limited()
+    SlashCommand::linked::<Owns>(Menu::Global, descriptions, owns)
+        .limited()
+        .into()
 }
 
 pub(super) fn reading_command() -> SlashCommand {
@@ -82,9 +85,10 @@ pub(super) fn reading_command() -> SlashCommand {
         fr: "Ce qu’un membre lit en ce moment",
         en: "What a member is reading",
     };
-    SlashCommand::new::<Reading>(Audience::LinkedUser, Menu::Global, descriptions, reading)
+    SlashCommand::linked::<Reading>(Menu::Global, descriptions, reading)
         .autocomplete(members)
         .limited()
+        .into()
 }
 
 pub(super) fn wishlist_command() -> SlashCommand {
@@ -92,15 +96,16 @@ pub(super) fn wishlist_command() -> SlashCommand {
         fr: "La liste d’envies d’un membre",
         en: "A member’s wishlist",
     };
-    SlashCommand::new::<Wishlist>(Audience::LinkedUser, Menu::Global, descriptions, wishlist)
+    SlashCommand::linked::<Wishlist>(Menu::Global, descriptions, wishlist)
         .autocomplete(members)
         .limited()
+        .into()
 }
 
-fn owns(used: Invocation) -> BoxFuture<'static, String> {
+fn owns(used: Invocation, caller: UserId) -> BoxFuture<'static, String> {
     Box::pin(async move {
         let french = reply::french(used.locale.as_deref());
-        owners(&used, french).await.unwrap_or_else(|error| {
+        owners(&used, caller, french).await.unwrap_or_else(|error| {
             log_failure!(&error, "owners not read for Discord");
             commands::failure_reply(used.locale.as_deref()).to_owned()
         })
@@ -108,30 +113,31 @@ fn owns(used: Invocation) -> BoxFuture<'static, String> {
 }
 
 /// Who owns each book found, one line per Edition.
-async fn owners(used: &Invocation, french: bool) -> Result<String, ApiError> {
+async fn owners(used: &Invocation, caller: UserId, french: bool) -> Result<String, ApiError> {
     let db = &used.state.db;
     let typed = typed(&used.data, "book").unwrap_or_default();
-    let found = editions::search(db, typed).await?;
-    let mut owned: HashMap<Uuid, Vec<String>> = HashMap::new();
-    for holding in items::holdings(db, &found).await? {
-        if holding.ownership != Ownership::Owned {
-            continue;
-        }
-        if let Some(said) = owner(used, &holding, french) {
-            owned.entry(holding.edition_id).or_default().push(said);
-        }
-    }
-    let ids: Vec<Uuid> = owned.keys().copied().collect();
-    let ids = editions::in_order(db, &ids).await?;
+    // A book none of whose owners can be named is left out, and not counted.
+    let mut said: HashMap<Uuid, String> = (holders::owned(db, typed).await?.into_iter())
+        .filter_map(|(edition, holdings)| {
+            let owners: Vec<String> = (holdings.iter())
+                .filter_map(|holding| owner(used, caller, holding, french))
+                .collect();
+            (!owners.is_empty()).then(|| (edition, owners.join(", ")))
+        })
+        .collect();
+    let total = said.len();
+    let ids: Vec<Uuid> = said.keys().copied().collect();
+    let mut ids = editions::in_order(db, &ids).await?;
+    ids.truncate(reply::MOST_LINES);
     let mut books = editions::by_ids(&mut *db.acquire().await?, &ids).await?;
     let entries: Vec<(String, String)> = ids
         .iter()
-        .filter_map(|id| Some((book(&books.remove(id)?), owned.remove(id)?.join(", "))))
+        .filter_map(|id| Some((book(&books.remove(id)?), said.remove(id)?)))
         .collect();
     Ok(match entries.as_slice() {
         [] if french => "Personne ne l’a.".to_owned(),
         [] => "Nobody has it.".to_owned(),
-        entries => reply::entries(entries, french),
+        entries => reply::entries(entries, total, french),
     })
 }
 
@@ -153,9 +159,9 @@ fn title_and_authors(edition: &Edition) -> String {
 
 /// An owner and where they are in the book. `None` for someone else without a
 /// display name, who is not spoken of.
-fn owner(used: &Invocation, holding: &Holding, french: bool) -> Option<String> {
-    let caller = (used.user == Some(holding.owner.id())).then_some(used.caller_name.as_str());
-    let name = reply::plain(holding.owner.display_name().or(caller)?);
+fn owner(used: &Invocation, caller: UserId, holding: &Holding, french: bool) -> Option<String> {
+    let own_name = (caller == holding.owner.id()).then_some(used.caller_name.as_str());
+    let name = reply::plain(holding.owner.display_name().or(own_name)?);
     let status = match holding.reading_status {
         ReadingStatus::NotStarted if french => "pas commencé",
         ReadingStatus::NotStarted => "not started",
@@ -203,17 +209,17 @@ impl Shelved {
     }
 }
 
-fn reading(used: Invocation) -> BoxFuture<'static, String> {
-    Box::pin(answer(used, Shelved::Reading))
+fn reading(used: Invocation, caller: UserId) -> BoxFuture<'static, String> {
+    Box::pin(answer(used, caller, Shelved::Reading))
 }
 
-fn wishlist(used: Invocation) -> BoxFuture<'static, String> {
-    Box::pin(answer(used, Shelved::Wishlist))
+fn wishlist(used: Invocation, caller: UserId) -> BoxFuture<'static, String> {
+    Box::pin(answer(used, caller, Shelved::Wishlist))
 }
 
-async fn answer(used: Invocation, shelved: Shelved) -> String {
+async fn answer(used: Invocation, caller: UserId, shelved: Shelved) -> String {
     let french = reply::french(used.locale.as_deref());
-    match listed(&used, shelved, french).await {
+    match listed(&used, caller, shelved, french).await {
         Ok(said) => said,
         Err(ApiError::NotFound) if french => {
             "Je ne trouve pas ce membre. Choisis-le dans la liste.".to_owned()
@@ -228,10 +234,13 @@ async fn answer(used: Invocation, shelved: Shelved) -> String {
 
 /// The answer about the member asked for; `NotFound` when the caller may see
 /// no such member.
-async fn listed(used: &Invocation, shelved: Shelved, french: bool) -> Result<String, ApiError> {
+async fn listed(
+    used: &Invocation,
+    viewer: UserId,
+    shelved: Shelved,
+    french: bool,
+) -> Result<String, ApiError> {
     let state = &used.state;
-    // Always there for a command for a linked User.
-    let viewer = used.user.ok_or(ApiError::NotFound)?;
     let library = asked_for(state, viewer, typed(&used.data, "member")).await?;
     let view = items::viewed(&state.db, viewer, library.id()).await?;
     // Only the caller can lack a display name: no one else can be picked.
@@ -260,35 +269,30 @@ fn typed<'a>(data: &'a CommandData, option: &str) -> Option<&'a str> {
 
 /// The Library of the member asked for: the caller's when none is. A
 /// suggestion picked gives a User id; what is typed without picking one is
-/// taken as a whole display name, whatever its case.
+/// taken as a display name (`users::named`).
 async fn asked_for(
     state: &AppState,
     viewer: UserId,
     member: Option<&str>,
 ) -> Result<Library, ApiError> {
     let member = member.map(str::trim).filter(|m| !m.is_empty());
-    let Some(member) = member else {
-        let own = libraries::read(&state.db, viewer, Scope::Own).await?;
-        return own.into_iter().next().ok_or(ApiError::NotFound);
-    };
-    let name = member.to_lowercase();
     let mut all = libraries::read(&state.db, viewer, Scope::Directory).await?;
-    let found = all
-        .iter()
-        .position(|l| {
+    let found = match member {
+        None => all.iter().position(|l| l.owner_id() == viewer),
+        Some(member) => {
             // Who has no name is never suggested, and has none to answer under.
-            (l.owner_id() == viewer || l.owner().display_name().is_some())
-                && l.owner_id().get().to_string() == member
-        })
-        .or_else(|| {
-            all.iter().position(|l| {
-                l.owner()
-                    .display_name()
-                    .is_some_and(|n| n.to_lowercase() == name)
-            })
-        })
-        .ok_or(ApiError::NotFound)?;
-    Ok(all.swap_remove(found))
+            let picked = all.iter().position(|l| {
+                (l.owner_id() == viewer || l.owner().display_name().is_some())
+                    && l.owner_id().get().to_string() == member
+            });
+            match picked {
+                Some(at) => Some(at),
+                None => (users::named(&state.db, member).await?)
+                    .and_then(|user| all.iter().position(|l| l.owner_id() == user)),
+            }
+        }
+    };
+    Ok(all.swap_remove(found.ok_or(ApiError::NotFound)?))
 }
 
 /// The members a caller may ask about, and when they were read.
@@ -302,7 +306,7 @@ struct Named {
 }
 
 impl Members {
-    async fn of(&self, state: &AppState, viewer: UserId) -> Result<Arc<Named>, ApiError> {
+    async fn of(&self, state: &AppState) -> Result<Arc<Named>, ApiError> {
         let mut held = self.0.lock().await;
         let now = state.clock.now();
         if let Some((at, members)) = &*held
@@ -310,10 +314,10 @@ impl Members {
         {
             return Ok(members.clone());
         }
-        let (users, names) = libraries::read(&state.db, viewer, Scope::Directory)
+        let (users, names) = users::names(&state.db)
             .await?
-            .iter()
-            .filter_map(|l| Some((l.owner_id(), l.owner().display_name()?.to_owned())))
+            .into_iter()
+            .map(|user| (UserId::from(user.id), user.display_name))
             .unzip();
         let members = Arc::new(Named { users, names });
         *held = Some((now, members.clone()));
@@ -324,8 +328,7 @@ impl Members {
 /// The members what is typed suggests (`typeahead`).
 async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiError> {
     let state = &used.state;
-    let viewer = used.user.ok_or(ApiError::NotFound)?;
-    let members = state.discord.members.of(state, viewer).await?;
+    let members = state.discord.members.of(state).await?;
     let typed = typed(&used.data, "member").unwrap_or_default().trim();
     let found = typeahead::among(&state.db, &members.names, typed).await?;
     Ok(found
@@ -338,7 +341,7 @@ async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiE
         .collect())
 }
 
-fn members(used: Invocation) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
+fn members(used: Invocation, _caller: UserId) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
     Box::pin(async move {
         suggestions(&used).await.unwrap_or_else(|error| {
             log_failure!(&error, "Discord members not suggested");

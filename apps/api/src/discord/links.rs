@@ -13,7 +13,7 @@ use twilight_model::id::{Id, marker::UserMarker};
 use utoipa::ToSchema;
 
 use super::{
-    commands::{self, Audience, Descriptions, Invocation, Menu, SlashCommand},
+    commands::{self, Descriptions, Invocation, Menu, SlashCommand},
     guilds::DiscordId,
     reply,
 };
@@ -53,7 +53,9 @@ pub(super) fn command() -> SlashCommand {
         fr: "Lier Discord à ton compte Shelf",
         en: "Link Discord to your Shelf account",
     };
-    SlashCommand::new::<Link>(Audience::Anyone, Menu::Global, descriptions, link).private()
+    SlashCommand::anyone::<Link>(Menu::Global, descriptions, link)
+        .private()
+        .into()
 }
 
 fn link(used: Invocation) -> BoxFuture<'static, String> {
@@ -120,19 +122,16 @@ pub(super) fn unlink_command() -> SlashCommand {
         fr: "Délier Discord de ton compte Shelf",
         en: "Unlink Discord from your Shelf account",
     };
-    SlashCommand::new::<Unlink>(Audience::LinkedUser, Menu::Global, descriptions, unlink).private()
+    SlashCommand::linked::<Unlink>(Menu::Global, descriptions, unlink)
+        .private()
+        .into()
 }
 
-fn unlink(invocation: Invocation) -> BoxFuture<'static, String> {
+fn unlink(invocation: Invocation, user: UserId) -> BoxFuture<'static, String> {
     Box::pin(async move {
         let french = reply::french(invocation.locale.as_deref());
-        // Always there for a command for a linked User. Removed meanwhile, the
-        // link is gone all the same.
-        let removed = match invocation.user {
-            Some(user) => remove(&invocation.state, user).await,
-            None => Ok(false),
-        };
-        match removed {
+        // Removed meanwhile, the link is gone all the same.
+        match remove(&invocation.state, user).await {
             Ok(_) if french => "Ton compte Discord n’est plus lié à Shelf.".to_owned(),
             Ok(_) => "Your Discord account is no longer linked to Shelf.".to_owned(),
             Err(error) => {

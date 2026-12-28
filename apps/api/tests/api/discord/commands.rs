@@ -4,7 +4,9 @@
 use crate::logs::{capture, errors};
 use futures_util::future::BoxFuture;
 use serde_json::{Value, json};
-use shelf_api::discord::{Audience, Descriptions, Intake, Invocation, Menu, Run, SlashCommand};
+use shelf_api::discord::{
+    Descriptions, ForAnyone, ForLinked, Intake, Invocation, Menu, Run, RunAs, SlashCommand, UserId,
+};
 use sqlx::PgPool;
 use twilight_interactions::command::CreateCommand;
 use twilight_model::{
@@ -114,12 +116,21 @@ fn must_not_run(_: Invocation) -> BoxFuture<'static, String> {
     panic!("a refused command ran")
 }
 
-pub(super) fn command<T: CreateCommand>(audience: Audience, menu: Menu, run: Run) -> SlashCommand {
-    let descriptions = Descriptions {
-        fr: "En français",
-        en: "In English",
-    };
-    SlashCommand::new::<T>(audience, menu, descriptions, run)
+const DESCRIPTIONS: Descriptions = Descriptions {
+    fr: "En français",
+    en: "In English",
+};
+
+pub(super) fn command<T: CreateCommand>(menu: Menu, run: Run) -> ForAnyone {
+    SlashCommand::anyone::<T>(menu, DESCRIPTIONS, run)
+}
+
+pub(super) fn of_linked<T: CreateCommand>(menu: Menu, run: RunAs) -> ForLinked {
+    SlashCommand::linked::<T>(menu, DESCRIPTIONS, run)
+}
+
+pub(super) fn admins<T: CreateCommand>(menu: Menu, run: RunAs) -> ForLinked {
+    SlashCommand::admin::<T>(menu, DESCRIPTIONS, run)
 }
 
 /// An app whose bot has these commands, its Discord taking registrations.
@@ -132,8 +143,8 @@ async fn with_commands(pool: PgPool, commands: Vec<SlashCommand>, env: &[(&str, 
 
 fn a_menu() -> Vec<SlashCommand> {
     vec![
-        command::<Ping>(Audience::Anyone, Menu::Global, says_pong),
-        command::<Roll>(Audience::Anyone, Menu::FunCommands, says_pong),
+        command::<Ping>(Menu::Global, says_pong).into(),
+        command::<Roll>(Menu::FunCommands, says_pong).into(),
     ]
 }
 
@@ -358,11 +369,7 @@ async fn a_message_the_bot_posts_notifies_no_one(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_command_already_acknowledged_is_left_to_the_other_bot(pool: PgPool) {
-    let commands = vec![command::<Ping>(
-        Audience::Anyone,
-        Menu::Global,
-        must_not_run,
-    )];
+    let commands = vec![command::<Ping>(Menu::Global, must_not_run).into()];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     let taken = ResponseTemplate::new(400).set_body_json(json!({
         "code": 40060, "message": "Interaction has already been acknowledged."
@@ -384,11 +391,7 @@ async fn an_unknown_command_is_ignored(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_switched_off_fun_command_does_not_run(pool: PgPool) {
-    let commands = vec![command::<Roll>(
-        Audience::Anyone,
-        Menu::FunCommands,
-        must_not_run,
-    )];
+    let commands = vec![command::<Roll>(Menu::FunCommands, must_not_run).into()];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     connect(&u).await;
     let guild = guilds(&u).await[0].clone();
@@ -412,11 +415,7 @@ async fn a_switched_off_fun_command_does_not_run(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_fun_command_asks_to_try_again_when_the_switch_cannot_be_read(pool: PgPool) {
-    let commands = vec![command::<Roll>(
-        Audience::Anyone,
-        Menu::FunCommands,
-        must_not_run,
-    )];
+    let commands = vec![command::<Roll>(Menu::FunCommands, must_not_run).into()];
     let u = with_commands(pool.clone(), commands, &[TOKEN]).await;
     discord_hears_back(&u, accepted()).await;
     guilds_table(&pool, false).await;
@@ -440,7 +439,7 @@ fn never_ends(_: Invocation) -> BoxFuture<'static, String> {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_command_that_panics_is_answered_with_a_failure(pool: PgPool) {
-    let commands = vec![command::<Ping>(Audience::Anyone, Menu::Global, panics)];
+    let commands = vec![command::<Ping>(Menu::Global, panics).into()];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     discord_hears_back(&u, accepted()).await;
     let logs = capture();
@@ -463,7 +462,7 @@ async fn a_command_that_panics_is_answered_with_a_failure(pool: PgPool) {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn timing_a_command_that_never_ends_is_answered_with_a_failure(pool: PgPool) {
-    let commands = vec![command::<Ping>(Audience::Anyone, Menu::Global, never_ends)];
+    let commands = vec![command::<Ping>(Menu::Global, never_ends).into()];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     discord_hears_back(&u, accepted()).await;
     hear(&u, runs("ping", "en-US")).await;
@@ -480,7 +479,7 @@ fn says_who(used: Invocation) -> BoxFuture<'static, String> {
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_private_command_is_answered_to_its_caller_alone(pool: PgPool) {
-    let commands = vec![command::<Ping>(Audience::Anyone, Menu::Global, says_who).private()];
+    let commands = vec![command::<Ping>(Menu::Global, says_who).private().into()];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     discord_hears_back(&u, accepted()).await;
     hear(&u, runs("ping", "fr")).await;
@@ -517,7 +516,9 @@ fn suggests_thirty(_: Invocation) -> BoxFuture<'static, Vec<CommandOptionChoice>
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_option_being_typed_is_given_at_most_25_suggestions(pool: PgPool) {
     let commands = vec![
-        command::<Ping>(Audience::Anyone, Menu::Global, must_not_run).autocomplete(suggests_thirty),
+        command::<Ping>(Menu::Global, must_not_run)
+            .autocomplete(suggests_thirty)
+            .into(),
     ];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     discord_hears_back(&u, accepted()).await;
@@ -529,11 +530,20 @@ async fn an_option_being_typed_is_given_at_most_25_suggestions(pool: PgPool) {
     assert_eq!(said[0].2["data"]["choices"].as_array().unwrap().len(), 25);
 }
 
+fn must_not_run_as(_: Invocation, _: UserId) -> BoxFuture<'static, String> {
+    panic!("a refused command ran")
+}
+
+fn suggests_thirty_as(used: Invocation, _: UserId) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
+    suggests_thirty(used)
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn nothing_is_suggested_to_someone_who_may_not_run_the_command(pool: PgPool) {
     let commands = vec![
-        command::<Ping>(Audience::LinkedUser, Menu::Global, must_not_run)
-            .autocomplete(suggests_thirty),
+        of_linked::<Ping>(Menu::Global, must_not_run_as)
+            .autocomplete(suggests_thirty_as)
+            .into(),
     ];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     discord_hears_back(&u, accepted()).await;

@@ -11,6 +11,8 @@ mod random_reply;
 mod repeater;
 mod trigger;
 
+pub(super) use trigger::can_match;
+
 use crate::error::log_failure;
 use std::sync::Arc;
 use time::Duration;
@@ -77,7 +79,9 @@ pub(super) async fn react(state: AppState, message: Message) {
         message: message.id.get(),
         content,
     };
-    if let Some(action) = IN_ORDER.iter().find_map(|reaction| reaction(&heard)) {
+    if let Some(action) = IN_ORDER.iter().find_map(|reaction| reaction(&heard))
+        && still_may_react(&state, guild).await
+    {
         carry_out(&state, message.channel_id, message.id.get(), action).await;
     }
 }
@@ -98,7 +102,7 @@ pub(super) async fn edited(state: AppState, message: Message) {
     let news = message
         .edited_timestamp
         .is_some_and(|at| now - at.as_secs() < EDIT_IS_NEWS.whole_seconds());
-    if !news || !may_react(&state, guild).await {
+    if !news || !may_react(&state, guild).await || !still_may_react(&state, guild).await {
         return;
     }
     let (channel, id) = (message.channel_id, message.id.get());
@@ -124,6 +128,29 @@ async fn may_react(state: &AppState, guild: Id<GuildMarker>) -> bool {
         Err(error) => {
             log_failure!(&error, "Discord settings not read");
             false
+        }
+    }
+}
+
+/// Whether the database still lets the bot react here. Asked once a Reaction
+/// has something to do: during a deploy the other process may have taken a
+/// `/shh` or a switch-off that what is held here does not show. When it cannot
+/// be asked, what [`may_react`] said stands.
+async fn still_may_react(state: &AppState, guild: Id<GuildMarker>) -> bool {
+    let asked = sqlx::query_scalar!(
+        r#"SELECT reactions_enabled AND (silenced_until IS NULL OR silenced_until <= $2)
+               AS "may!"
+           FROM guilds WHERE discord_id = $1 AND left_at IS NULL"#,
+        guild.get().cast_signed(),
+        state.clock.now(),
+    )
+    .fetch_optional(&state.db)
+    .await;
+    match asked {
+        Ok(may) => may.unwrap_or(false),
+        Err(error) => {
+            log_failure!(&error, "Discord silence not checked again");
+            true
         }
     }
 }

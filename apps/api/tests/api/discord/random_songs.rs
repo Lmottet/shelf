@@ -324,3 +324,18 @@ async fn an_admin_picks_another_time(pool: PgPool) {
     let (status, body) = reset(Some(&u.admin), unknown).await;
     assert_eq!((status, &body["code"]), (404, &json!("not_found")));
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_song_surely_not_posted_keeps_its_time(pool: PgPool) {
+    let (u, due) = singing(pool).await;
+    u.app.mock.reset().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(401).set_body_json(json!({ "message": "" })))
+        .mount(&u.app.mock)
+        .await;
+
+    run_at(&u, due).await;
+
+    assert_eq!(posted(&u.app).await.len(), 1);
+    assert_eq!(next_song(&u).await, Some(due));
+}

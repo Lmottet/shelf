@@ -11,7 +11,7 @@ use twilight_model::application::{
 use super::{CONFUSED_GIF, any_of, content, fold, songs::Cached};
 use crate::discord::posts::MESSAGE_CHARS;
 use crate::discord::reply;
-use crate::discord::{Audience, Descriptions, Invocation, Menu, SlashCommand};
+use crate::discord::{Descriptions, Invocation, Menu, SlashCommand};
 
 /// Room for the line saying how many names did not fit.
 const LAST_LINE_CHARS: usize = 40;
@@ -42,9 +42,10 @@ pub(crate) fn all() -> Vec<SlashCommand> {
         en: "Lists the songs",
     };
     vec![
-        SlashCommand::new::<Sing>(Audience::Anyone, Menu::FunCommands, sing, self::sing)
-            .autocomplete(suggest),
-        SlashCommand::new::<Songs>(Audience::Anyone, Menu::FunCommands, songs, list),
+        SlashCommand::anyone::<Sing>(Menu::FunCommands, sing, self::sing)
+            .autocomplete(suggest)
+            .into(),
+        SlashCommand::anyone::<Songs>(Menu::FunCommands, songs, list).into(),
     ]
 }
 
@@ -82,11 +83,15 @@ fn typed(used: &Invocation) -> Option<&str> {
 /// The named Song, or any one when none or an unknown one is named.
 fn sing(used: Invocation) -> BoxFuture<'static, String> {
     Box::pin(async move {
-        let name = typed(&used).map(|name| name.trim().to_lowercase());
+        let name = typed(&used).map(|name| name.trim().to_owned());
         let body = with_shown(&used, |shown| {
-            let named = shown
-                .iter()
-                .find(|song| Some(song.name.to_lowercase()) == name);
+            // As the suggestions match, ignoring case and accents; of two names
+            // apart only by an accent, the one typed with it.
+            let named = name.as_deref().and_then(|name| {
+                let (lower, folded) = (name.to_lowercase(), fold(name));
+                (shown.iter().find(|song| song.name.to_lowercase() == lower))
+                    .or_else(|| shown.iter().find(|song| fold(&song.name) == folded))
+            });
             named
                 .or_else(|| any_of(shown))
                 .map(|song| song.body.clone())
