@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { RandomReply } from '@shelf/contract/model';
 import { randomReplyList } from '@shelf/shared';
 
+import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
@@ -14,7 +15,6 @@ import { removeRandomReply, saveRandomReply, useRandomReplies } from '@/domain/r
 
 import { EntryEditor } from '../content/EntryEditor';
 import { excerpt } from '../content/excerpt';
-import { Loaded } from '../content/Loaded';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';

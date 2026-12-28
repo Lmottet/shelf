@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { Loading } from '@/components/feedback/Loading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useGuilds } from '@/domain/guild/queries';
@@ -65,7 +66,7 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
               {guild.left_at ? <Badge variant='outline'>{t('left')}</Badge> : null}
             </label>
           ))}
-          {guilds.isPending ? <p className='text-muted-foreground text-sm'>{t('loading')}</p> : null}
+          {guilds.isPending ? <Loading className='py-1' /> : null}
           {guilds.data?.length === 0 ? <p className='text-muted-foreground text-sm'>{t('empty')}</p> : null}
           {guilds.isLoadingError ? (
             <>

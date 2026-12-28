@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { Birthday } from '@shelf/contract/model';
 import { birthdayList } from '@shelf/shared';
 
+import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -15,7 +16,6 @@ import { removeBirthday, saveBirthday, useBirthdays } from '@/domain/birthday/qu
 import { useGuilds } from '@/domain/guild/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { Loaded } from '../content/Loaded';
 import { sentScope, sortedIds, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';

@@ -3,7 +3,6 @@ import { NNBSP, type TranslationsOf } from '@shelf/shared';
 /** The page a `/link` address opens (namespace `discordLink`). */
 export const fr = {
   title: 'Lier Discord',
-  loading: 'Chargement…',
   asks: '{{name}}, sur Discord, demande à être lié à ton compte.',
   onlyYours: 'Confirme seulement si c’est toi qui viens de taper /link.',
   userLinked: 'Tu as déjà lié un compte Discord.',
@@ -13,7 +12,6 @@ export const fr = {
   linked: 'C’est lié. Tu peux retourner sur Discord.',
   cancelled: 'Demande annulée. Rien n’a été lié.',
   gone: `Cette adresse ne marche plus. Pour en avoir une nouvelle, tape /link sur Discord.`,
-  retry: 'Réessayer',
   home: 'Aller à l’accueil',
   profile: 'Aller à mon profil',
   question: `Pas toi${NNBSP}? Annule.`,
@@ -21,7 +19,6 @@ export const fr = {
 
 export const en = {
   title: 'Link Discord',
-  loading: 'Loading…',
   asks: '{{name}}, on Discord, asks to be linked to your account.',
   onlyYours: 'Confirm only if you just typed /link yourself.',
   userLinked: 'You have already linked a Discord account.',
@@ -31,7 +28,6 @@ export const en = {
   linked: 'Linked. You can go back to Discord.',
   cancelled: 'Request cancelled. Nothing was linked.',
   gone: 'This address no longer works. To get a new one, type /link on Discord.',
-  retry: 'Try again',
   home: 'Go to Home',
   profile: 'Go to my profile',
   question: 'Not you? Cancel.',
