@@ -1,5 +1,6 @@
-//! What a User has read, over all their Library Items: the Readings that
-//! ended, the days with reading activity, and each Reading's Progress entries.
+//! What a User has read, over all their Library Items, read once: every
+//! Reading with its Progress entries, and from it the Readings that ended and
+//! the days with reading activity.
 //! What counts as a finish or an activity day is decided here; what is made of
 //! it (totals, goals, Badges, the Streak) is `stats`'.
 //!
@@ -34,52 +35,7 @@ pub(crate) struct Ended {
     pub(crate) page_count: Option<i32>,
 }
 
-/// `owner`'s ended Readings, by the day they ended, then in the order they were
-/// recorded.
-pub(crate) async fn ended(db: &PgPool, owner: UserId) -> Result<Vec<Ended>, sqlx::Error> {
-    sqlx::query_as!(
-        Ended,
-        r#"SELECT r.finished_on AS "on!: Date",
-                  r.outcome AS "outcome!: Outcome",
-                  r.id AS reading,
-                  i.id AS item,
-                  i.rating,
-                  e.id AS edition,
-                  e.format AS "format: Format",
-                  e.page_count
-           FROM library_items i
-           JOIN readings r ON r.library_item_id = i.id
-           JOIN editions e ON e.id = i.edition_id
-           WHERE i.user_id = $1 AND r.finished_on IS NOT NULL
-           ORDER BY r.finished_on, r.created_at, r.id"#,
-        owner.get(),
-    )
-    .fetch_all(db)
-    .await
-}
-
-/// `owner`'s activity days, ascending and each once: a Progress entry's date,
-/// and a Reading's start and finish dates, whatever its outcome.
-pub(crate) async fn activity_days(db: &PgPool, owner: UserId) -> Result<Vec<Date>, sqlx::Error> {
-    sqlx::query_scalar!(
-        r#"SELECT d.day AS "day!"
-           FROM library_items i
-           JOIN readings r ON r.library_item_id = i.id
-           CROSS JOIN LATERAL (
-               VALUES (r.started_on), (r.finished_on)
-               UNION ALL
-               SELECT p.logged_on FROM progress_entries p WHERE p.reading_id = r.id
-           ) AS d (day)
-           WHERE i.user_id = $1 AND d.day IS NOT NULL
-           GROUP BY d.day
-           ORDER BY d.day"#,
-        owner.get(),
-    )
-    .fetch_all(db)
-    .await
-}
-
-/// One Progress entry of a logged Reading.
+/// One Progress entry of a Reading.
 pub(crate) struct Entry {
     pub(crate) unit: ProgressUnit,
     pub(crate) position: i32,
@@ -87,23 +43,82 @@ pub(crate) struct Entry {
 }
 
 /// A Reading with everything logged on it.
-pub(crate) struct ReadingEntries {
-    pub(crate) id: Uuid,
+pub(crate) struct Reading {
+    id: Uuid,
+    item: Uuid,
+    rating: Option<i16>,
+    edition: Uuid,
+    format: Format,
     /// The Edition's, as it is now.
     pub(crate) length: Length,
-    /// Set only when the outcome is finished.
-    pub(crate) finished_on: Option<Date>,
+    started_on: Option<Date>,
+    finished_on: Option<Date>,
+    /// Set exactly when `finished_on` is.
+    outcome: Option<Outcome>,
     /// By day, then in the order they were logged.
     pub(crate) entries: Vec<Entry>,
 }
 
-/// Every Reading of `owner`'s with its Progress entries, ended or not.
-pub(crate) async fn logged(db: &PgPool, owner: UserId) -> Result<Vec<ReadingEntries>, sqlx::Error> {
+impl Reading {
+    /// The day it was finished; `None` when open or abandoned.
+    pub(crate) fn finished(&self) -> Option<Date> {
+        self.finished_on
+            .filter(|_| self.outcome == Some(Outcome::Finished))
+    }
+}
+
+/// Every Reading of one User, ended or not: the ended ones by the day they
+/// ended, then in the order they were recorded.
+pub(crate) struct History {
+    pub(crate) readings: Vec<Reading>,
+}
+
+impl History {
+    /// The finished and abandoned Readings, in the order of `readings`.
+    pub(crate) fn ended(&self) -> impl DoubleEndedIterator<Item = Ended> {
+        self.readings.iter().filter_map(|r| {
+            Some(Ended {
+                on: r.finished_on?,
+                outcome: r.outcome?,
+                reading: r.id,
+                item: r.item,
+                rating: r.rating,
+                edition: r.edition,
+                format: r.format,
+                page_count: r.length.page_count,
+            })
+        })
+    }
+
+    /// The activity days, ascending and each once: a Progress entry's date,
+    /// and a Reading's start and finish dates, whatever its outcome.
+    pub(crate) fn activity_days(&self) -> Vec<Date> {
+        let mut days: Vec<Date> = self
+            .readings
+            .iter()
+            .flat_map(|r| {
+                let logged = r.entries.iter().map(|entry| entry.on);
+                r.started_on.into_iter().chain(r.finished_on).chain(logged)
+            })
+            .collect();
+        days.sort_unstable();
+        days.dedup();
+        days
+    }
+}
+
+/// `owner`'s reading history.
+pub(crate) async fn of(db: &PgPool, owner: UserId) -> Result<History, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT r.id,
-                  CASE WHEN r.outcome = 'finished' THEN r.finished_on END
-                      AS "finished_on: Date",
+                  i.id AS item,
+                  i.rating,
+                  e.id AS edition,
+                  e.format AS "format: Format",
                   e.page_count, e.chapter_count, e.duration_minutes,
+                  r.started_on AS "started_on: Date",
+                  r.finished_on AS "finished_on: Date",
+                  r.outcome AS "outcome: Outcome",
                   p.unit AS "unit?: ProgressUnit",
                   p.position AS "position?",
                   p.logged_on AS "logged_on?: Date"
@@ -112,23 +127,29 @@ pub(crate) async fn logged(db: &PgPool, owner: UserId) -> Result<Vec<ReadingEntr
            JOIN editions e ON e.id = i.edition_id
            LEFT JOIN progress_entries p ON p.reading_id = r.id
            WHERE i.user_id = $1
-           ORDER BY r.id, p.logged_on, p.created_at, p.id"#,
+           ORDER BY r.finished_on, r.created_at, r.id, p.logged_on, p.created_at, p.id"#,
         owner.get(),
     )
     .fetch_all(db)
     .await?;
 
-    let mut readings: Vec<ReadingEntries> = Vec::new();
+    let mut readings: Vec<Reading> = Vec::new();
     for row in rows {
         if readings.last().is_none_or(|r| r.id != row.id) {
-            readings.push(ReadingEntries {
+            readings.push(Reading {
                 id: row.id,
+                item: row.item,
+                rating: row.rating,
+                edition: row.edition,
+                format: row.format,
                 length: Length {
                     page_count: row.page_count,
                     chapter_count: row.chapter_count,
                     duration_minutes: row.duration_minutes,
                 },
+                started_on: row.started_on,
                 finished_on: row.finished_on,
+                outcome: row.outcome,
                 entries: Vec::new(),
             });
         }
@@ -139,5 +160,5 @@ pub(crate) async fn logged(db: &PgPool, owner: UserId) -> Result<Vec<ReadingEntr
             reading.entries.push(Entry { unit, position, on });
         }
     }
-    Ok(readings)
+    Ok(History { readings })
 }
