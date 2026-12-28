@@ -41,9 +41,8 @@ Adding the book never happens by itself: looking up only shows it.
   - Wishlist: "Got it", as on the Wishlist, and a link to the book, where borrowing it starts;
   - borrowed: "You borrowed it", with "I own it now" and a link to the book.
 - **Borrowed, from whom?** After the press, and optional: who lent it, and the date, today unless
-  you change or clear it. You pick a member by default, among those who own the book and have not
-  lent it out, and the Loan shows on their side at once. An option for someone outside the group
-  lets you type a name instead.
+  you change or clear it. Members are offered among those who own the book and have not lent it out ("Choosing a member",
+  [shared](shared.md)), and the Loan shows on their side at once.
 - **A member already recorded that they lent it to you:** the borrowed press links to that Loan and
   asks nothing.
 - **Added list:** each entry links to its book, where a mistake is corrected. A trip to adding by
@@ -55,7 +54,7 @@ One form, saved by the same three choices as above: one press creates the book, 
 to the ISBN field of `/library/add`, where the book joins the added list, with "from whom" offered
 if it was borrowed.
 
-1. Title (required), with [the books Hexbound already has](#books-shelf-already-has) under it.
+1. Title (required), with [the books Hexbound already has](#books-hexbound-already-has) under it.
 2. Authors, suggested as you type so that the same one isn't created twice. A new name can be added.
 3. Format, physical unless changed.
 4. ISBN, if you know it. It comes filled in when a lookup led here.

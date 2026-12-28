@@ -51,8 +51,6 @@ The search text and the sort.
 
 ## Endpoints
 
-- `GET /me/library/items`: everything shown. Search and sorts run in the browser.
-- `PATCH /me/library/items/{id}` (ownership) for "Got it".
-- `DELETE /me/library/items/{id}` to remove.
+- Search and sorts run in the browser, over `GET /me/library/items`.
 - Before removing, `GET /me/library/items/{id}/quotes` and `GET /me/library/items/{id}/loans`: the
   item itself shows its rating, notes, Tags and Reading status, but not its Quotes or past Loans.

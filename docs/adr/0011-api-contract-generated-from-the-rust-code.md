@@ -17,7 +17,7 @@ with AI agents, and clunky code generation was a real worry.
   them and fails on a diff.
 - Wire rules: UUID v7 string ids, RFC 3339 UTC timestamps, no number above 2^53, errors as RFC 9457
   `application/problem+json` with a stable `code` and `request_id`. A function returns
-  `{ data, status, headers }`, errors included.
+  `{ data, status, headers, request }`, errors included.
 - The Google redirect and callback are browser navigations and stay outside the contract. The spec
   is not served in production.
 

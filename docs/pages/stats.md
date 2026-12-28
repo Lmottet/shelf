@@ -45,9 +45,7 @@ whole history, whatever is chosen.
 The number of stopped books is not shown. What you logged in one still counts in pages read and the
 Streak.
 
-**Quiet lines** (principle 3), for something dated today or yesterday, each shown once beside what
-it is about: a reached Reading goal and a new Badge. The goal's Badge adds no second line. The
-browser's memory of lines already shown is shared with [Home](home.md).
+**Quiet lines** ([shared](shared.md)), for a reached Reading goal and a new Badge.
 
 ## Actions
 

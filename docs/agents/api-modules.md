@@ -4,7 +4,7 @@ The dependencies between the modules of `apps/api/src`, and the rules that cross
 
 ## Flat shared modules
 
-`config`, `error`, `state`, `router`, `middleware`, `access` (route policies), `extract` (`Json`/`Path`/`Query` that answer `ApiError`), `ratelimit`, `clock` (now, today in Europe/Paris, and a Paris date and hour as an instant), `day` (a calendar date and its `YYYY-MM-DD` wire shape), `language` (`fr | en`: a Post's and a User's), `text` (what strings must fit, and `fold`, which drops case and accents), `capped` (up to 1 MiB of another service's answer: the ISBN providers and Google sign-in), `db`, `openapi`, `shutdown`, `memory` (logs the process's resident memory), `report`, `timer`, `typeahead`, `storage` and `auth/` (Google sign-in, Sessions, extractors).
+`config`, `email`, `ids`, `isbn`, `error`, `state`, `router`, `middleware`, `access` (route policies), `extract` (`Json`/`Path`/`Query` that answer `ApiError`), `ratelimit`, `clock` (now, today in Europe/Paris, and a Paris date and hour as an instant), `day` (a calendar date and its `YYYY-MM-DD` wire shape), `language` (`fr | en`: a Post's and a User's), `text` (what strings must fit, and `fold`, which drops case and accents), `capped` (up to 1 MiB of another service's answer: the ISBN providers and Google sign-in), `db`, `openapi`, `shutdown`, `memory` (logs the process's resident memory), `report`, `timer`, `typeahead`, `storage` and `auth/` (Google sign-in, Sessions, extractors).
 
 ## One module per entity or feature
 

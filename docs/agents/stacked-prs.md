@@ -1,6 +1,6 @@
 # Stacked pull requests
 
-Each branch starts from the one below and its pull request targets that branch. `gh stack link <pr> <pr>...` creates the stack; `gh stack link <stack> <pr>` adds to it.
+Each branch starts from the one below and its pull request targets that branch. `gh stack` is an extension (`gh extension install github/gh-stack`). `gh stack link <pr> <pr>...` creates the stack; `gh stack link <stack> <pr>` adds to it.
 
 ## Catching up with `main`
 

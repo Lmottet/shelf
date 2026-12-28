@@ -2,7 +2,7 @@
 
 Run it after the first full deploy, and again after any change to sign-in or to a provider (Google, Open Library, Google Books, Render, Neon, Cloudflare). Claude can run it; a person signs in. **Claude never handles a Google password or 2FA.** Placeholders only: record results here, never an email, a token or a cookie.
 
-Below, `API` is `https://api.<your-domain>` and `APP` is `https://<your-domain>`.
+Below, `$API` is `https://api.<your-domain>` and `$APP` is `https://<your-domain>`.
 
 ## From the command line
 
@@ -14,10 +14,11 @@ Below, `API` is `https://api.<your-domain>` and `APP` is `https://<your-domain>`
 | 4   | `curl -si $API/me`                                                                      | `401`, `application/problem+json`, code `unauthenticated`                                                                       |
 | 5   | `curl -si -X OPTIONS $API/me -H "Origin: $APP" -H "Access-Control-Request-Method: GET"` | `access-control-allow-origin: $APP` and `access-control-allow-credentials: true`                                                |
 | 6   | `curl -sI $APP/privacy`                                                                 | `200`: an unknown path answers the web app                                                                                      |
+| 7   | `curl -s -o /dev/null -w "%{http_code}" $API/healthz/bot`                               | `200`; `503` means the bot has been disconnected for over 5 minutes                                                             |
 
 ## In a browser already signed in to Google
 
-1. Sign in on `$APP` with an Admin's account: "Web sign-in end to end" in [`SETUP.md`](SETUP.md).
+1. Sign in on `$APP` with an Admin's account: "Web sign-in end to end" in [`CHECKS.md`](CHECKS.md).
 2. In the browser's console on `$APP`, look up one real ISBN that Hexbound has no Edition for yet, in place of `<isbn>` (a known one is answered from the database without calling any provider). The web app has no lookup screen yet, so call the API:
 
    ```js

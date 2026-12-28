@@ -34,9 +34,10 @@ stay cheap.
 **Rate limits**: in memory, one token bucket (`apps/api/src/ratelimit.rs`), refused with 429 and
 `Retry-After`. State is lost on restart, which is accepted at this scale.
 
-- Per client IP, every request except `/healthz` and CORS preflights: burst 50, then 10 a second.
+- Per client IP, every request except `/healthz`, `/healthz/bot` and CORS preflights: burst 50, then 10 a second.
 - Sign-in and sign-out routes, per IP as well: burst 10, then one every 6 s.
 - ISBN lookup and its confirm step, per User: burst 30, then one every 2 s.
+- Discord Library commands, per User: 10 in any minute.
 
 The client IP is `CF-Connecting-IP`, else the rightmost `X-Forwarded-For` entry, else the socket
 peer. Render passes all web service traffic through Cloudflare, which sets that header from the
@@ -77,5 +78,5 @@ Fly.io; the data to Supabase or paid Neon with `pg_restore`.
 - Check the exit path: restore a dump into a local Postgres, and run the image with plain Docker.
 - Client IP: from one address, send requests with a different forged `CF-Connecting-IP` and
   `X-Forwarded-For` each time and see that the limit still applies, then see that a second address
-  is not refused while the first still is. `infra/SETUP.md` records the runs. Never trust a forwarded header without knowing
+  is not refused while the first still is. `infra/CHECKS.md` records what was run; the `CF-Connecting-IP` check is still to run there. Never trust a forwarded header without knowing
   which hop sets it. The limiters are tested with small bursts in `apps/api/tests/api`.

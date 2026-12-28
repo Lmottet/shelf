@@ -1,5 +1,7 @@
 # Running a permanent Discord connection on the free stack
 
+Outcome: a dated record. The bot was built inside the API (ADR 0006).
+
 Research for #84 (map #82), feeding #85 "Bot structure", #86, #87, #88 and #90.
 Sources were read on 2026-12-21. Free tiers and Discord policy change, so re-check before building.
 Nothing was deployed and no Discord application was created: claims about runtime behaviour come
@@ -274,7 +276,7 @@ mean "no bot", so local runs and CI start without Discord.
 - Developing and testing: a second bot application is needed anyway, because a local run on the
   production token would be one more live bot answering.
 
-[sibling]: https://github.com/Lmottet/shelf/blob/research/push-and-scheduling/docs/research/push-and-scheduling.md
+[sibling]: push-and-scheduling.md
 [render-free]: https://render.com/docs/free
 [render-deploys]: https://render.com/docs/deploys
 [render-ws]: https://render.com/docs/websocket

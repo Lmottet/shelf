@@ -9,7 +9,7 @@ const DEVELOPER_ERROR = '10';
 /**
  * The native Google account picker (the library's free "original" API). `webClientId` is the
  * *web* client ID, so the ID token's `aud` is what the API's GOOGLE_MOBILE_AUD expects. The free
- * API takes no nonce (see infra/SETUP.md), so none is sent. Not covered by Vitest: checked by hand.
+ * API takes no nonce (see docs/adr/0010), so none is sent. Not covered by Vitest: checked by hand.
  */
 export function createGoogleSignIn(webClientId: string): GoogleSignInPort {
   GoogleSignin.configure({ webClientId });

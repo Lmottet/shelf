@@ -1,6 +1,6 @@
-# Digital Library and Blog
+# Hexbound
 
-A site where invited people catalogue the books they own in a personal library, and where the admin publishes a public blog.
+A closed space where invited people catalogue the books they own and want and see each other's Libraries, with a book club, a Discord bot and a public blog written by the Admins.
 
 ## The product
 
@@ -38,7 +38,7 @@ A Google sign-in that has started but not finished. Lives for minutes and can be
 _Avoid_: Pre-login session
 
 **Invitation**:
-An email address the Admin has allowed to join.
+An email address an Admin has allowed to join.
 _Avoid_: Invite code, signup
 
 ## Library
@@ -64,7 +64,7 @@ Where an Edition sits in a Series: an optional decimal number that sets the orde
 _Avoid_: Volume, tome, number
 
 **Library Item**:
-One Edition placed in one Library, carrying the owner's personal data. It is owned, borrowed or on the Wishlist. A Library holds at most one Library Item per Edition. A collector's and a standard Edition of the same work are different Editions, so both can be present.
+One Edition placed in one Library, carrying the owner's personal data: among it a rating (the owner's mark for the book) and notes (their free text about it). It is owned, borrowed or on the Wishlist. A Library holds at most one Library Item per Edition. A collector's and a standard Edition of the same work are different Editions, so both can be present.
 _Avoid_: Entry, copy, book
 
 **Wishlist**:
@@ -113,7 +113,7 @@ A mark a User earns once when their reading meets a fixed condition, such as a n
 _Avoid_: Achievement, trophy, success
 
 **Tag**:
-A label defined by the Admin and applied by Users to their Library Items. Carries metadata such as whether it is a spoiler.
+A label defined by an Admin and applied by Users to their Library Items. Carries metadata such as whether it is a spoiler.
 _Avoid_: Category, label, genre
 
 **Mood**:
@@ -121,7 +121,7 @@ A Tag that says how a book feels to read, such as cosy, dark or fast-paced. Appl
 _Avoid_: Vibe, atmosphere, feeling
 
 **Tag Suggestion**:
-A User's request to add a Tag to the Admin's list, reviewed by the Admin on a dedicated page.
+A User's request to add a Tag to the Admins' list, reviewed by an Admin on a dedicated page.
 _Avoid_: Tag request
 
 ## Book club
@@ -159,7 +159,7 @@ _Avoid_: Cover (that belongs to an Edition), banner
 ## Discord
 
 **Guild**:
-A Discord server that the Hexbound bot is in, or has been in. Its settings are its own: which fun features and book club posts are on, and the channel for its timed posts.
+A Discord server that the Hexbound bot is in, or has been in. Its settings are its own: which fun features and book club posts are on, and its post channel, where the bot writes what it posts on its own.
 _Avoid_: Server, Discord server
 
 **Reaction**:

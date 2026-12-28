@@ -4,15 +4,15 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues (`Lmottet/shelf`), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Creating, reading or changing an issue: see `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Default five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+Triaging or labelling an issue: see `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Editing the glossary or an ADR, or naming a domain concept: see `docs/agents/domain.md`.
 
 ### Production errors and logs
 

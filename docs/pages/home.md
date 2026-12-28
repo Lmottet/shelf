@@ -24,15 +24,8 @@ The navigation, signing in, and the link on the "not found" page. Signed out, `/
 3. **At most two numbers** (principle 5): this year's Reading goal progress if a goal is set, and
    the Streak if it is alive.
 
-**Quiet lines** (principle 3), for something dated today or yesterday, each shown once beside what
-it is about:
-
-- a finished book, with its rating;
-- a new Badge;
-- a reached Reading goal. Its Badge adds no second line.
-
-This browser remembers which lines it has shown, on Home or on [Stats](stats.md), so another device
-shows them once more. Home has no "reading now" from the group (that is The group) and no Loans.
+**Quiet lines** ([shared](shared.md)), for a finished book (with its rating), a new Badge and a
+reached Reading goal. Home has no "reading now" from the group (that is The group) and no Loans.
 
 ## Actions
 

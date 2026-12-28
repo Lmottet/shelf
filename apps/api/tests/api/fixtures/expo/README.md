@@ -6,7 +6,7 @@ examples of
 `docs/pages/push-notifications/sending-notifications.mdx` in `expo/expo`), read
 on 2026-12-24.
 
-- `tickets_ok.json`, `tickets_device_not_registered.json`: the answers of
+- `tickets_device_not_registered.json`: the answer of
   `push/send`.
 - `receipts_ok.json`: an answer of `push/getReceipts` (the comment in the
   example removed). An id with no receipt yet is absent.

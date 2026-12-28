@@ -72,7 +72,5 @@ The search text, the filters and the sort.
 
 ## Endpoints
 
-- `GET /me/library/items`: everything shown. Search, sorts and filters run in the browser.
-- `POST /me/library/items/{id}/readings` to start, with today's date and the Length if given.
-- `PATCH /me/library/items/{id}/readings/{reading_id}` to finish.
-- `PATCH /me/library/items/{id}` (rating).
+Search, sorts and filters run in the browser, over `GET /me/library/items`. Starting a Reading sends
+today's date, and the Length if given.
