@@ -5,6 +5,7 @@ Neon's own history is short on the free plan, so a nightly encrypted dump is the
 ## How it works
 
 - A **private** repo `<owner>/shelf-ops` holds one workflow, a copy of `infra/backup/backup.yml`. It runs nightly (03:17 UTC), dumps Neon with `pg_dump --format=custom` (client 19, matching Neon), fails if the dump exceeds 50 MB, encrypts it with `age` to a public key, and keeps the `.age` file as a 30-day artifact.
+- The file is named `shelf-<date>-<commit>.dump.age`, the commit being what the API's `/healthz` reported just before the dump (`unknown` if it did not answer; the backup still runs). To use a restored dump, check out that commit and run the API from source: its image may have been cleaned up since. A dump taken during a release can have a newer schema than that commit; `_sqlx_migrations` in the dump gives the exact one.
 - The **private age key** lives only in your password manager (plus one offline copy). GitHub holds the public key (`AGE_PUBLIC_KEY`) and the Neon direct URL (`NEON_DIRECT_URL`), so a leaked ops repo yields ciphertext, never data.
 - GitHub pauses scheduled workflows in a repo with no activity for 60 days. Re-enable it from the Actions tab if you get that notice; failure emails go to the repo owner.
 
@@ -12,7 +13,7 @@ Neon's own history is short on the free plan, so a nightly encrypted dump is the
 
 1. Install `age` 1.3 or newer (`winget install FiloSottile.age`) and run `age-keygen -pq -o <keyfile>` (a post-quantum `age1pq1…` key; the workflow pins age 1.4.0 because Ubuntu's package is too old for it). It prints the public key (`age1…`). Store the whole file in your password manager and keep a second offline copy; then delete the local file.
 2. Create the private repo `shelf-ops`. Copy `infra/backup/backup.yml` to `.github/workflows/backup.yml` in it.
-3. In `shelf-ops` > Settings > Secrets and variables > Actions, add `NEON_DIRECT_URL` and `AGE_PUBLIC_KEY`.
+3. In `shelf-ops` > Settings > Secrets and variables > Actions, add the secrets `NEON_DIRECT_URL` and `AGE_PUBLIC_KEY`, and the variable `API_BASE_URL` (the production API's URL).
 4. Run the workflow once by hand (Actions > Backup > Run workflow) and check that the artifact appears.
 
 ## Restore (into a local Postgres 19)
@@ -20,7 +21,7 @@ Neon's own history is short on the free plan, so a nightly encrypted dump is the
 ```bash
 # 1. Download the artifact from shelf-ops (Actions > a run > shelf-backup), unzip it.
 # 2. Decrypt with the private key from your password manager (saved to a temp file, deleted after).
-age -d -i <keyfile> -o shelf.dump shelf-YYYY-MM-DD.dump.age
+age -d -i <keyfile> -o shelf.dump shelf-YYYY-MM-DD-<commit>.dump.age
 # 3. Restore into an empty database.
 createdb shelf_restore
 pg_restore --no-owner --no-acl --exit-on-error --dbname shelf_restore shelf.dump
