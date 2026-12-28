@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi, Navigate } from '@tanstack/react-router';
+import { getRouteApi, Link, Navigate } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
@@ -34,6 +34,9 @@ export function LoginPage() {
       <Button asChild size='lg'>
         <a href={googleStart}>{t('signInWithGoogle')}</a>
       </Button>
+      <Link to='/privacy' className='text-muted-foreground self-center text-sm underline underline-offset-4'>
+        {t('privacy')}
+      </Link>
     </CenteredPage>
   );
 }
