@@ -1,6 +1,8 @@
 //! The BnF, asked for French ISBNs next to Open Library. Fixtures are
 //! captured; see `fixtures/bnf/README.md`.
 
+use std::fmt::Write as _;
+
 use super::open_library::{
     ACOTAR_WORK_FIXTURE, EDITION_AUTHORS, PALAIS, mount_acotar_work, mount_palais_edition,
 };
@@ -310,7 +312,7 @@ async fn scan_palais(w: &Users, record: &str) -> Value {
 const PALAIS_COVER: &str = "https://covers.openlibrary.org/b/id/14346854-L.jpg";
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_book_both_know_takes_the_bnfs_record_and_open_librarys_cover(pool: PgPool) {
+async fn a_book_both_know_takes_the_bnfs_record_and_the_open_library_cover(pool: PgPool) {
     let w = users(pool).await;
     let today = w.app.clock.now().date();
     w.app
@@ -410,19 +412,21 @@ fn naming(record: &str, people: &[(&str, &str, &str)]) -> String {
     }
     let subfield =
         |code: &str, value: &str| format!("<mxc:subfield code=\"{code}\">{value}</mxc:subfield>");
-    let fields: String = people
+    let fields = people
         .iter()
-        .map(|(forename, surname, role)| {
+        .fold(String::new(), |mut fields, (forename, surname, role)| {
             let role = role
                 .split_once('=')
                 .map_or(String::new(), |(code, value)| subfield(code, value));
-            format!(
+            write!(
+                fields,
                 "<mxc:datafield tag=\"701\">{}{}{role}</mxc:datafield>",
                 subfield("a", surname),
                 subfield("b", forename),
             )
-        })
-        .collect();
+            .unwrap();
+            fields
+        });
     record.replace("</mxc:record>", &format!("{fields}</mxc:record>"))
 }
 
@@ -494,7 +498,7 @@ async fn the_bnfs_writers_replace_authors_who_did_not_write(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn open_librarys_authors_stay_when_the_bnf_has_none_to_give(pool: PgPool) {
+async fn the_open_library_authors_stay_when_the_bnf_has_none_to_give(pool: PgPool) {
     let people = [
         ("Sarah J.", "Maas", TRANSLATOR),
         ("Lindsey", "Leavitt", TRANSLATOR),
@@ -571,12 +575,35 @@ async fn a_bnf_writer_joins_the_author_whose_first_names_are_written_otherwise(p
 async fn an_open_library_author_joins_the_one_the_bnf_spelt_in_full(pool: PgPool) {
     let w = users(pool).await;
     let first = scan_written_by(&w, "Sarah Janet", "Maas").await;
-    mount_palais_edition(&w.app).await;
-    mount_acotar_work(&w.app, json_response(ACOTAR_WORK_FIXTURE)).await;
 
-    let second = scan(&w, &w.ann, PALAIS).await;
+    let second = scan_palais(&w, &palais_record()).await;
 
     assert_eq!(second["authors"][0]["id"], first["authors"][0]["id"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn without_bnf_data_another_spelling_is_another_author(pool: PgPool) {
+    let w = users(pool).await;
+    let known = known_author(&w, "Sarah Janet Maas").await;
+    // A French book the BnF has no record of, and one it is never asked for.
+    mount_palais_edition(&w.app).await;
+    mount_acotar_work(&w.app, json_response(ACOTAR_WORK_FIXTURE)).await;
+    Mock::given(path(format!("/openlibrary/isbn/{FOX}.json")))
+        .respond_with(json_response(
+            r#"{ "title": "Another", "authors": [{ "key": "/authors/OL1A" }] }"#,
+        ))
+        .mount(&w.app.mock)
+        .await;
+    Mock::given(path("/openlibrary/authors/OL1A.json"))
+        .respond_with(json_response(r#"{ "name": "S. J. Maas" }"#))
+        .mount(&w.app.mock)
+        .await;
+
+    for isbn in [PALAIS, FOX] {
+        let edition = scan(&w, &w.ann, isbn).await;
+        assert_eq!(edition["bnf_retrieved_on"], Value::Null, "{isbn}");
+        assert_ne!(edition["authors"][0]["id"], known, "{isbn}");
+    }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

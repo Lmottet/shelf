@@ -164,8 +164,9 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 }
 
 /// The Author this identity names: by Open Library id, then Wikidata id, then
-/// name (the database's `match_key`), then the one Author whose name
-/// [may be the same person's](may_be_one_person), else a new one. An id a merge dropped
+/// name (the database's `match_key`), then, with `other_spellings`, the one
+/// Author whose name [may be the same person's](may_be_one_person), else a new
+/// one. An id a merge dropped
 /// still names the survivor, unless another Author has it. A namesake with
 /// another Open Library or Wikidata id is someone else. A match by Wikidata id
 /// or name learns the ids the Author lacks. Nobody else can hold one of those,
@@ -176,6 +177,7 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 async fn match_or_create(
     tx: &mut PgConnection,
     who: &AuthorIdentity,
+    other_spellings: bool,
     now: OffsetDateTime,
 ) -> Result<AuthorId, ApiError> {
     let found = sqlx::query!(
@@ -201,7 +203,8 @@ async fn match_or_create(
     .await?;
     let ambiguous = who.sole_namesake_only && found.len() > 1;
     let found = match found.first() {
-        None => sole_other_spelling(tx, who).await?.map(|id| (id, false)),
+        None if other_spellings => sole_other_spelling(tx, who).await?.map(|id| (id, false)),
+        None => None,
         Some(first) => (!ambiguous).then(|| (first.id.into(), first.by_ol_id)),
     };
     let Some((id, by_ol_id)) = found else {
@@ -290,15 +293,18 @@ async fn create(
 
 /// Make these people, matched or created, the Edition's Authors, in order.
 /// Call it in the transaction that writes the Edition, after [`lock`].
+/// `other_spellings` also lets a name join an Author who writes it otherwise,
+/// for a lookup that used BnF data.
 pub(crate) async fn set_by_identity(
     tx: &mut PgConnection,
     edition: EditionId,
     people: &[AuthorIdentity],
+    other_spellings: bool,
     now: OffsetDateTime,
 ) -> Result<(), ApiError> {
     let mut ids = Vec::with_capacity(people.len());
     for who in people {
-        ids.push(match_or_create(tx, who, now).await?);
+        ids.push(match_or_create(tx, who, other_spellings, now).await?);
     }
     set(tx, edition, &ids).await
 }

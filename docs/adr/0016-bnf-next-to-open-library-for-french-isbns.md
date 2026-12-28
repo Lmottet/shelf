@@ -37,10 +37,13 @@ contributor's role, so a translator can be told from a writer.
 **One rule for names**: the BnF writes first names in full where others write initials. Two names
 may be one person's when they end with the same surname and their first names match in order, each
 equal or the initial of the other, ignoring case, accents, dots and hyphens; further initials may
-be left out. It serves both to remove non-writers and, when no id or exact name matches, to find
-the Author a provider names, whichever the provider: the BnF's full spelling must not duplicate an
-Author, nor be duplicated by a later scan. The rule is loose ("J. Smith" may be John or Jane), so
-it never picks one of several: several matching Authors give a new one, which an Admin can merge.
+be left out. It serves to remove non-writers and, when a lookup used BnF data and no id or exact
+name matches, to find the Author already in Shelf. The rule is loose ("J. Smith" may be John or
+Jane), so it never picks one of several: several matching Authors give a new one.
+
+A lookup without BnF data (non-French ISBNs, Google Books, Open Library answering alone) matches
+Authors by id and exact name only, as before. So a later English scan can duplicate an Author the
+BnF spelled in full; an Admin merges the two.
 
 **Licence**: the BnF publishes its catalogue data under the
 [Licence Ouverte](https://www.bnf.fr/fr/conditions-de-reutilisations-des-donnees-de-la-bnf), so

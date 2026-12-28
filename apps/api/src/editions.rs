@@ -205,7 +205,9 @@ pub(crate) async fn insert_shared(
     .await?;
     // Only the scan that creates the Edition writes what hangs off it.
     if inserted.rows_affected() == 1 {
-        links::set_by_identity(&mut tx, id, &c.authors, now).await?;
+        // The BnF writes first names in full where others write initials.
+        let other_spellings = c.bnf_retrieved_on.is_some();
+        links::set_by_identity(&mut tx, id, &c.authors, other_spellings, now).await?;
         seed::apply(&mut tx, id, &c.series, added_by, now).await?;
     }
     let edition = by_isbn(&mut tx, isbn)
