@@ -45,6 +45,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("meeting_post_claims", "kind", "fixed values"),
     ("meeting_push_claims", "kind", "fixed values"),
     ("editions", "title", "book metadata, manual Editions too"),
+    ("editions", "match_key", "the title, folded"),
     ("authors", "name", "book metadata, manual Editions too"),
     ("authors", "match_key", "the name, folded"),
     ("authors", "ol_author_id", "public catalogue id"),
