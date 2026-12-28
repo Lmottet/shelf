@@ -26,7 +26,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
       key={entry.series_id}
       to='/series/$seriesId'
       params={{ seriesId: entry.series_id }}
-      className='text-primary focus-visible:ring-ring max-w-full rounded-sm text-sm wrap-anywhere outline-none hover:underline focus-visible:ring-2'
+      className='text-primary focus-visible:ring-ring max-w-full rounded-sm text-sm max-sm:py-2 wrap-anywhere outline-none hover:underline focus-visible:ring-2'
     >
       {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join('\u00a0·\u00a0')}
     </Link>

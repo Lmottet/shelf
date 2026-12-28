@@ -32,7 +32,7 @@ function Menu({ label, children }: Readonly<{ label: ReactNode; children: ReactN
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant='outline' className='max-sm:gap-0.5 max-sm:text-xs max-sm:has-[>svg]:px-1.5'>
+        <Button variant='outline' className='max-sm:h-11 max-sm:gap-1'>
           {label}
           <ChevronDown aria-hidden />
         </Button>
@@ -119,7 +119,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           onChange={(q) => {
             onChange({ q: q || undefined });
           }}
-          className='w-full sm:w-80'
+          className='w-full max-sm:h-11 sm:w-80'
         />
         {/* One scrolling row on a phone, part of the row above from 640 px; the padding keeps focus rings whole. */}
         <div className='-m-1 flex max-w-[calc(100%+0.5rem)] gap-1.5 overflow-x-auto p-1 sm:contents'>
@@ -221,7 +221,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
               key={key}
               variant='secondary'
               size='sm'
-              className='rounded-full'
+              className='rounded-full max-sm:h-11'
               aria-label={t('toolbar.remove', { name })}
               onClick={(event) => {
                 refocusSearch(event);

@@ -30,7 +30,7 @@ export function SectionWithTabs({
             <Link
               key={link.to}
               {...link}
-              className='text-muted-foreground hover:text-foreground [&.active]:text-foreground [&.active]:border-primary focus-visible:ring-ring -mb-px border-b-2 border-transparent py-2 text-sm font-medium outline-none focus-visible:ring-2'
+              className='text-muted-foreground hover:text-foreground [&.active]:text-foreground [&.active]:border-primary focus-visible:ring-ring -mb-px border-b-2 border-transparent py-2 text-sm max-sm:py-3 font-medium outline-none focus-visible:ring-2'
             >
               {label}
             </Link>
