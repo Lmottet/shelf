@@ -17856,6 +17856,14 @@
             },
             "description": "In the order the book lists them."
           },
+          "bnf_retrieved_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day data was retrieved from the BnF, `YYYY-MM-DD`; null when none\nof it is from there. It may be set whatever the source."
+          },
           "chapter_count": {
             "type": [
               "integer",
@@ -20686,7 +20694,8 @@
         "enum": [
           "open_library",
           "google",
-          "manual"
+          "manual",
+          "bnf"
         ]
       },
       "Streak": {
