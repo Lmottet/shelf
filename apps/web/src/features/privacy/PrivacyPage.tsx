@@ -27,61 +27,29 @@ export function PrivacyPage() {
           </a>
         </p>
       </div>
-      <Section title={t('google.title')}>
-        <List items={[t('google.invitation'), t('google.signIn'), t('google.use'), t('google.email')]} />
-      </Section>
-      <Section title={t('entered.title')}>
-        <List
-          items={[
-            t('entered.profile'),
-            t('entered.books'),
-            t('entered.reading'),
-            t('entered.loans'),
-            t('entered.meetings'),
-            t('entered.discord'),
-            t('entered.admins'),
-          ]}
-        />
+      <Section title={t('stored.title')}>
+        <p>{t('stored.account')}</p>
+        <p>{t('stored.reading')}</p>
+        <p>{t('stored.others')}</p>
       </Section>
       <Section title={t('technical.title')}>
-        <List
-          items={[
-            t('technical.sessions'),
-            t('technical.cookies'),
-            t('technical.browser'),
-            t('technical.ip'),
-            t('technical.push'),
-            t('technical.logs'),
-            t('technical.errors'),
-            t('technical.crashes'),
-            t('technical.tracking'),
-          ]}
-        />
+        <p>{t('technical.signIn')}</p>
+        <p>{t('technical.logs')}</p>
+        <p>{t('technical.errors')}</p>
       </Section>
       <Section title={t('visibility.title')}>
-        <List items={[t('visibility.members'), t('visibility.signedOut'), t('visibility.discord'), t('visibility.bot'), t('visibility.blog')]} />
+        <p>{t('visibility.members')}</p>
+        <p>{t('visibility.discord')}</p>
       </Section>
-      <Section title={t('thirdParties.title')}>
-        <List
-          items={[
-            t('thirdParties.google'),
-            t('thirdParties.openLibrary'),
-            t('thirdParties.covers'),
-            t('thirdParties.hosting'),
-            t('thirdParties.cloudflare'),
-            t('thirdParties.github'),
-            t('thirdParties.anthropic'),
-            t('thirdParties.sentry'),
-            t('thirdParties.discord'),
-            t('thirdParties.expo'),
-          ]}
-        />
+      <Section title={t('services.title')}>
+        <p>{t('services.hosting')}</p>
+        <p>{t('services.books')}</p>
+        <p>{t('services.others')}</p>
       </Section>
       <Section title={t('retention.title')}>
         <p>{t('retention.kept')}</p>
-        <p>{t('retention.request')}</p>
+        <p>{t('retention.deletion')}</p>
         <p>{t('retention.remains')}</p>
-        <List items={[t('retention.books'), t('retention.invitation'), t('retention.loans'), t('retention.posted'), t('retention.backups')]} />
       </Section>
     </main>
   );
@@ -93,15 +61,5 @@ function Section({ title, children }: Readonly<{ title: string; children: ReactN
       <h2 className='text-lg font-semibold'>{title}</h2>
       {children}
     </section>
-  );
-}
-
-function List({ items }: Readonly<{ items: readonly string[] }>) {
-  return (
-    <ul className='flex list-disc flex-col gap-2 pl-5'>
-      {items.map((item) => (
-        <li key={item}>{item}</li>
-      ))}
-    </ul>
   );
 }

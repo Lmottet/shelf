@@ -7,152 +7,91 @@ import { NNBSP, type TranslationsOf } from '@shelf/shared';
 export const fr = {
   title: 'Confidentialité',
   updated: 'Mise à jour le 28 décembre 2026.',
-  intro: 'Shelf est l’espace privé d’un groupe de lecture, sur invitation. Voici ce qu’il enregistre, qui le voit et où ça part.',
-  responsible: `Les administrateurs de Hexbound sont responsables de ces données. Pour toute question, ou pour demander à consulter, corriger ou supprimer les siennes${NNBSP}:`,
-  google: {
-    title: 'Ce que Shelf reçoit de Google',
-    invitation: 'Un admin enregistre l’adresse e-mail d’une personne pour l’inviter, avant sa première connexion.',
-    signIn:
-      'À la connexion, Google transmet l’adresse e-mail, un identifiant du compte Google et le nom du profil, qui est gardé pour proposer un nom à afficher.',
-    use: 'Ces données servent uniquement au compte et à la connexion. Elles ne sont pas vendues et ne servent à aucune publicité. Shelf n’enregistre aucun mot de passe.',
-    email: 'L’adresse e-mail n’est montrée qu’à son propriétaire et aux admins.',
-  },
-  entered: {
-    title: 'Ce qu’on ajoute dans Shelf',
-    profile: 'Le nom affiché et la langue.',
-    books: 'Les livres de la bibliothèque, de la liste d’envies et les emprunts, y compris les livres ajoutés à la main.',
-    reading:
-      'Les livres commencés, terminés ou arrêtés, la progression, les évaluations, les notes privées, les citations et leurs commentaires, les tags, les tags proposés et l’objectif de lecture.',
-    loans: 'Les prêts et les emprunts, avec le nom de l’autre personne, même si elle ne fait pas partie du groupe.',
-    meetings: 'Les réponses aux rencontres du club de lecture.',
-    discord: 'Pour qui utilise la commande /link, l’identifiant et le nom Discord, dès la demande de liaison.',
-    admins:
-      'Les admins écrivent aussi les rencontres, le blog et les textes du bot Discord, dont des anniversaires (un nom et une date), qui peuvent concerner des personnes qui ne sont pas membres.',
+  intro: 'Shelf est l’espace d’un groupe de lecture, sur invitation. Voici ce qu’il enregistre, qui le voit et où ça part.',
+  responsible: `Les administrateurs de Hexbound sont responsables de ces données. Pour toute question, ou pour consulter, corriger ou supprimer les siennes${NNBSP}:`,
+  stored: {
+    title: 'Ce que Shelf enregistre',
+    account: `Pour inviter quelqu’un, un admin enregistre son adresse e-mail. À la connexion, Google transmet cette adresse, un identifiant de compte et le nom du profil, qui sert à proposer un nom à afficher. Tout cela ne sert qu’au compte${NNBSP}: rien n’est vendu, il n’y a pas de publicité et Shelf n’a aucun mot de passe. L’adresse e-mail n’est visible que par la personne concernée et les admins.`,
+    reading: `S’y ajoute ce qu’on fait dans Shelf${NNBSP}: le nom affiché et la langue${NNBSP}; les livres qu’on a, qu’on voudrait ou qu’on a empruntés${NNBSP}; ceux qu’on a commencés, terminés ou arrêtés, avec la progression, les évaluations, les notes, les citations et leurs commentaires${NNBSP}; les tags et ceux qu’on propose${NNBSP}; l’objectif de lecture${NNBSP}; les prêts et emprunts, avec le nom de l’autre personne, même hors du groupe${NNBSP}; les réponses aux rencontres du club.`,
+    others:
+      'La commande /link du bot Discord enregistre l’identifiant et le nom Discord, dès la demande de liaison. Les admins écrivent aussi les rencontres, le blog et les textes du bot, dont des anniversaires (un nom et une date) qui peuvent concerner des personnes hors du groupe.',
   },
   technical: {
-    title: 'Les données techniques',
-    sessions:
-      'Pour chaque connexion, son type (web ou téléphone) et ses dates. Son jeton n’est gardé que sous forme d’empreinte. Elle s’arrête après 30 jours sans activité, et au plus tard après 180 jours.',
-    cookies: `Deux cookies, nécessaires à la connexion${NNBSP}: un pour rester connecté, un autre pendant 10 minutes le temps de passer par Google.`,
-    browser:
-      'Dans le navigateur, la langue choisie et, pendant la connexion, la page où revenir et la liaison Discord en attente. Sur le téléphone, le jeton de connexion et les informations du compte (e-mail, noms, rôle et langue).',
-    ip: 'L’adresse IP est gardée en mémoire pour limiter le nombre de requêtes, sans être enregistrée par Shelf. Les hébergeurs la reçoivent forcément.',
-    push: 'Si les notifications sont activées sur le téléphone, le jeton qui permet de les lui envoyer.',
-    logs: 'Les journaux du serveur notent la page demandée (sans ses valeurs), le résultat, la durée et l’identifiant interne du compte, sans nom, e-mail ni contenu. Ils sont gardés 7 jours.',
-    errors: `Quand quelque chose ne marche pas, un rapport part chez Sentry, dans l’Union européenne${NNBSP}: message et trace de l’erreur, page, numéro de requête, version, identifiant interne du compte et détails du navigateur ou du système. Ni contenu des requêtes, ni en-têtes, ni cookies, ni paramètres d’adresse, ni adresse IP.`,
-    crashes:
-      'Sur Android, un plantage de l’application elle-même peut aussi envoyer des détails sur le téléphone et un identifiant d’installation propre à Sentry.',
-    tracking: 'Pas de publicité, pas de mesure d’audience, pas de pistage.',
+    title: 'Côté technique',
+    signIn:
+      'Pour rester connecté, Shelf utilise un cookie, et un second pendant 10 minutes le temps de passer par Google. Chaque connexion est notée avec ses dates et s’arrête après 30 jours sans activité, ou 180 jours au plus. Le navigateur retient aussi la langue et, le temps de se connecter, où revenir ensuite. Le téléphone garde de quoi rester connecté et les informations du compte, et, si les notifications sont activées, Shelf enregistre de quoi les lui envoyer.',
+    logs: 'L’adresse IP sert à limiter le nombre de requêtes et n’est pas enregistrée par Shelf, même si les hébergeurs la reçoivent. Les journaux du serveur, gardés 7 jours, notent les pages demandées et un identifiant interne du compte, sans nom, e-mail ni contenu.',
+    errors: `Quand quelque chose ne marche pas, un rapport d’erreur part chez Sentry, dans l’Union européenne${NNBSP}: l’erreur, la page, la version, l’identifiant interne et le type de navigateur ou de système, sans le contenu des échanges, les cookies ni l’adresse IP. Si l’application Android plante, le rapport peut aussi décrire le téléphone et contenir un identifiant d’installation. Il n’y a ni mesure d’audience ni pistage.`,
   },
   visibility: {
     title: 'Qui voit quoi',
     members:
-      'Tous les membres connectés voient tout dans chaque bibliothèque, notes privées et commentaires de citations compris, ainsi qu’à qui un livre est prêté ou emprunté, noms de personnes hors du groupe compris. Ils voient aussi les statistiques de chacun et qui vient aux rencontres.',
-    signedOut: 'Sur le web et dans l’application, rien d’une bibliothèque n’est lisible sans connexion.',
-    discord:
-      'En revanche, les commandes /owns, /reading et /wishlist du bot répondent dans un salon Discord, où des personnes qui ne sont pas membres peuvent lire la réponse. Les notes et les commentaires de citations n’y sont jamais publiés.',
-    bot: 'Le bot lit les messages des salons auxquels il a accès pour pouvoir y réagir. Il ne les enregistre pas.',
-    blog: 'Le blog est public, et chaque article porte le nom affiché de son auteur.',
+      'Entre membres, rien n’est privé. Toute personne du groupe connectée voit tout dans chaque bibliothèque, y compris les notes, les commentaires de citations et les prêts avec les noms, ainsi que les statistiques et qui vient aux rencontres. Sans connexion, aucune bibliothèque n’est lisible sur le web ni dans l’application.',
+    discord: `Discord fait exception${NNBSP}: les commandes /owns, /reading et /wishlist répondent dans un salon, que des personnes hors du groupe peuvent lire. Les notes et les commentaires n’y sont jamais publiés. Le bot lit les messages des salons auxquels il a accès pour y réagir, sans les enregistrer. Le blog, lui, est public, et chaque article porte le nom affiché de son auteur.`,
   },
-  thirdParties: {
-    title: 'Les services qui reçoivent des données',
-    google: `Google${NNBSP}: la connexion, et la recherche d’un livre par son ISBN, envoyé seul.`,
-    openLibrary: `Open Library${NNBSP}: la recherche d’un livre par son ISBN, envoyé seul.`,
-    covers: `Les sites qui hébergent les couvertures, dont Google et Open Library${NNBSP}: le navigateur ou l’application les charge directement chez eux, qui reçoivent donc l’adresse IP.`,
-    hosting: `Render et Neon${NNBSP}: le serveur et la base de données, à Francfort.`,
-    cloudflare: `Cloudflare${NNBSP}: le nom de domaine, le site web, les images du blog et la redirection des e-mails envoyés à l’adresse ci-dessus.`,
-    github: `GitHub${NNBSP}: les sauvegardes chiffrées.`,
-    anthropic: `Anthropic${NNBSP}: son assistant Claude aide à chercher la cause des pannes et lit pour cela les journaux et les rapports d’erreur.`,
-    sentry: `Sentry${NNBSP}: les rapports d’erreur, dans l’Union européenne.`,
-    discord: `Discord${NNBSP}: le bot, ses réponses et ses annonces.`,
-    expo: `Expo${NNBSP}: les mises à jour de l’application Android. Ses notifications passent par Expo, puis Google.`,
+  services: {
+    title: 'Les services utilisés',
+    hosting:
+      'Le serveur et la base de données sont chez Render et Neon, à Francfort. Cloudflare gère le nom de domaine, le site, les images du blog et les e-mails envoyés à l’adresse ci-dessus. GitHub conserve les sauvegardes chiffrées.',
+    books:
+      'Google sert à se connecter. Pour trouver un livre, Google et Open Library ne reçoivent que son ISBN. Les couvertures sont chargées directement depuis les sites qui les hébergent, qui voient donc l’adresse IP.',
+    others:
+      'Les rapports d’erreur vont chez Sentry, et l’assistant Claude d’Anthropic les lit, ainsi que les journaux, pour aider à trouver les pannes. Le bot passe par Discord. Expo distribue les mises à jour de l’application Android, et ses notifications passent par Expo puis Google.',
   },
   retention: {
     title: 'Conservation et suppression',
-    kept: 'Les données d’un compte sont gardées tant qu’il existe. Les invitations restent enregistrées avec leur adresse e-mail, même annulées ou jamais utilisées, et les textes des admins, anniversaires compris, jusqu’à ce qu’un admin les supprime. La base est sauvegardée chaque nuit, chiffrée, et chaque sauvegarde est gardée 30 jours.',
-    request: `Sur demande, un admin supprime le compte${NNBSP}: ses connexions, sa bibliothèque, les livres commencés ou terminés, ses citations, ses objectifs, ses réponses aux rencontres, ses étiquettes proposées, sa liaison Discord et les prêts de ses livres. Pour un compte d’admin ou qui a écrit des articles du blog, la suppression demande des étapes en plus.`,
-    remains: `Restent ensuite${NNBSP}:`,
-    books: `les fiches des livres, partagées par le groupe, même celles ajoutées à la main${NNBSP};`,
-    invitation: `l’invitation, annulée, avec l’adresse e-mail${NNBSP};`,
-    loans: `le dernier nom affiché, dans les prêts des autres membres${NNBSP};`,
-    posted: `les rencontres annoncées, et les messages déjà publiés sur Discord${NNBSP};`,
-    backups: 'les sauvegardes et les rapports d’erreur, jusqu’à leur expiration.',
+    kept: 'Les données d’un compte sont gardées tant qu’il existe. Les invitations restent enregistrées avec leur adresse e-mail, même annulées ou jamais utilisées, et les textes des admins jusqu’à ce qu’un admin les supprime. La base est sauvegardée chaque nuit, et chaque sauvegarde est gardée 30 jours.',
+    deletion:
+      'Sur demande, un admin supprime le compte, avec ses connexions, sa bibliothèque et les prêts de ses livres, ses lectures, ses citations, ses objectifs, ses réponses, ses tags proposés et sa liaison Discord. Un compte d’admin, ou qui a écrit des articles du blog, demande des étapes en plus.',
+    remains:
+      'Restent ensuite les fiches des livres, partagées par le groupe, l’invitation annulée avec l’adresse e-mail, le dernier nom affiché dans les prêts des autres, les rencontres annoncées et les messages déjà publiés sur Discord. Les sauvegardes et les rapports d’erreur disparaissent à leur expiration.',
   },
 } as const;
 
 export const en = {
   title: 'Privacy',
   updated: 'Updated on 28 December 2026.',
-  intro: 'Shelf is the private, invite-only space of one reading group. This is what it stores, who sees it and where it goes.',
-  responsible: 'The Hexbound administrators are responsible for this data. For any question, or to ask to see, correct or delete your data:',
-  google: {
-    title: 'What Shelf gets from Google',
-    invitation: 'An admin records a person’s email address to invite them, before they first sign in.',
-    signIn: 'At sign-in, Google gives the email address, a Google account identifier and the profile name, which is kept to suggest a display name.',
-    use: 'This data is only used for the account and signing in. It is not sold and not used for advertising. Shelf stores no password.',
-    email: 'The email address is only shown to its owner and to the admins.',
-  },
-  entered: {
-    title: 'What you add to Shelf',
-    profile: 'Your display name and language.',
-    books: 'The books in your library, on your wishlist and borrowed, including books added by hand.',
+  intro: 'Shelf is the space of one reading group, by invitation only. This is what it stores, who sees it and where it goes.',
+  responsible: 'The Hexbound administrators are responsible for this data. For any question, or to see, correct or delete your data:',
+  stored: {
+    title: 'What Shelf stores',
+    account:
+      'To invite someone, an admin records their email address. At sign-in, Google gives that address, an account identifier and the profile name, which is used to suggest a display name. All of it is only used for the account: nothing is sold, there is no advertising and Shelf has no password. The email address is only visible to its owner and the admins.',
     reading:
-      'The books you started, finished or stopped, your progress, ratings, private notes, quotes and their comments, tags, tag suggestions and your reading goal.',
-    loans: 'Loans, lent and borrowed, with the other person’s name, even if they are not in the group.',
-    meetings: 'Your answers to book club meetings.',
-    discord: 'If you use the /link command, your Discord id and name, from the moment you ask to link.',
-    admins:
-      'Admins also write the meetings, the blog and the Discord bot’s texts, including birthdays (a name and a date), which may be about people who are not members.',
+      'To that is added what you do in Shelf: your display name and language; the books you have, want or have borrowed; those you started, finished or stopped, with your progress, ratings, notes, quotes and their comments; tags and the ones you suggest; your reading goal; loans, with the other person’s name, even outside the group; your answers to club meetings.',
+    others:
+      'The Discord bot’s /link command records your Discord id and name, from the moment you ask to link. Admins also write the meetings, the blog and the bot’s texts, including birthdays (a name and a date), which may be about people outside the group.',
   },
   technical: {
-    title: 'Technical data',
-    sessions:
-      'For each sign-in, its kind (web or phone) and dates. Its token is only kept as a hash. It ends after 30 days without use, and after 180 days at most.',
-    cookies: 'Two cookies, both needed to sign in: one keeps you signed in, another lasts 10 minutes while you go through Google.',
-    browser:
-      'In the browser, the chosen language and, while signing in, the page to return to and a pending Discord link. On the phone, the sign-in token and the account’s details (email, names, role and language).',
-    ip: 'The IP address is held in memory to limit the number of requests, and Shelf does not record it. The hosting services necessarily receive it.',
-    push: 'If notifications are turned on for your phone, the token used to send them to it.',
-    logs: 'Server logs note the page asked for (without its values), the result, the duration and the account’s internal identifier, with no name, email or content. They are kept for 7 days.',
+    title: 'The technical side',
+    signIn:
+      'To keep you signed in, Shelf uses a cookie, and a second one for 10 minutes while you go through Google. Each sign-in is noted with its dates and ends after 30 days without use, or after 180 days at most. The browser also remembers your language and, while you sign in, where to take you next. The phone keeps what it needs to stay signed in and your account’s details, and, if notifications are turned on, Shelf stores what it needs to send them to it.',
+    logs: 'Your IP address is used to limit the number of requests and Shelf does not record it, though the hosting services receive it. Server logs, kept for 7 days, note the pages asked for and an internal account identifier, with no name, email or content.',
     errors:
-      'When something goes wrong, a report goes to Sentry, in the European Union: the error message and stack, page, request number, version, account’s internal identifier and browser or system details. No request content, headers, cookies, query strings or IP address.',
-    crashes: 'On Android, a crash of the app itself can also send details about the phone and an installation identifier of Sentry’s own.',
-    tracking: 'No ads, no analytics, no tracking.',
+      'When something goes wrong, an error report goes to Sentry, in the European Union: the error, the page, the version, the internal identifier and the kind of browser or system, without the content exchanged, cookies or IP address. If the Android app crashes, the report may also describe the phone and hold an installation identifier. There are no analytics and no tracking.',
   },
   visibility: {
     title: 'Who sees what',
     members:
-      'Every signed-in member sees everything in every library, private notes and quote comments included, and who a book is lent to or borrowed from, names of people outside the group included. They also see each other’s stats and who is coming to meetings.',
-    signedOut: 'On the web and in the app, nothing of a library can be read without signing in.',
+      'Between members, nothing is private. Every signed-in person of the group sees everything in every library, including notes, quote comments and loans with their names, as well as stats and who is coming to meetings. Without signing in, no library can be read on the web or in the app.',
     discord:
-      'However, the bot’s /owns, /reading and /wishlist commands answer in a Discord channel, where people who are not members can read the answer. Notes and quote comments are never posted there.',
-    bot: 'The bot reads the messages of the channels it can access, so that it can react to them. It does not store them.',
-    blog: 'The blog is public, and each post carries its author’s display name.',
+      'Discord is the exception: the /owns, /reading and /wishlist commands answer in a channel, which people outside the group may read. Notes and comments are never posted there. The bot reads the messages of the channels it can access so that it can react to them, without storing them. The blog is public, and each post carries its author’s display name.',
   },
-  thirdParties: {
-    title: 'Services that receive data',
-    google: 'Google: sign-in, and looking a book up by its ISBN, sent on its own.',
-    openLibrary: 'Open Library: looking a book up by its ISBN, sent on its own.',
-    covers:
-      'The sites that host book covers, Google and Open Library among them: the browser or the app loads covers straight from them, so they receive the IP address.',
-    hosting: 'Render and Neon: the server and the database, in Frankfurt.',
-    cloudflare: 'Cloudflare: the domain, the website, the blog’s images and forwarding of email sent to the address above.',
-    github: 'GitHub: the encrypted backups.',
-    anthropic: 'Anthropic: its assistant Claude helps find the cause of failures, and reads the logs and error reports to do so.',
-    sentry: 'Sentry: error reports, in the European Union.',
-    discord: 'Discord: the bot, its replies and its announcements.',
-    expo: 'Expo: the Android app’s updates. Its notifications go through Expo, then Google.',
+  services: {
+    title: 'The services used',
+    hosting:
+      'The server and the database are with Render and Neon, in Frankfurt. Cloudflare handles the domain, the website, the blog’s images and email sent to the address above. GitHub keeps the encrypted backups.',
+    books:
+      'Google is used to sign in. To find a book, Google and Open Library only receive its ISBN. Covers are loaded straight from the sites that host them, which therefore see your IP address.',
+    others:
+      'Error reports go to Sentry, and Anthropic’s assistant Claude reads them, along with the logs, to help find failures. The bot goes through Discord. Expo delivers the Android app’s updates, and its notifications go through Expo, then Google.',
   },
   retention: {
     title: 'How long it is kept, and deletion',
-    kept: 'An account’s data is kept as long as the account exists. Invitations stay recorded with their email address, even cancelled or never used, and admins’ texts, birthdays included, until an admin deletes them. The database is backed up every night, encrypted, and each backup is kept for 30 days.',
-    request:
-      'On request, an admin deletes the account: its sign-ins, library, started and finished books, quotes, goals, meeting answers, tag suggestions, Discord link and the loans of its books. An admin account, or one that wrote blog posts, takes extra steps to delete.',
-    remains: 'What stays afterwards:',
-    books: 'book records, shared by the group, including those added by hand;',
-    invitation: 'the invitation, cancelled, with the email address;',
-    loans: 'the last display name, in other members’ loans;',
-    posted: 'announced meetings, and messages already posted on Discord;',
-    backups: 'backups and error reports, until they expire.',
+    kept: 'An account’s data is kept as long as the account exists. Invitations stay recorded with their email address, even cancelled or never used, and admins’ texts until an admin deletes them. The database is backed up every night, and each backup is kept for 30 days.',
+    deletion:
+      'On request, an admin deletes the account, with its sign-ins, its library and the loans of its books, its reading history, quotes, goals, answers, suggested tags and Discord link. An admin account, or one that wrote blog posts, takes extra steps.',
+    remains:
+      'What stays afterwards: book records, shared by the group, the cancelled invitation with its email address, the last display name in other people’s loans, announced meetings and messages already posted on Discord. Backups and error reports go when they expire.',
   },
 } as const satisfies TranslationsOf<typeof fr>;

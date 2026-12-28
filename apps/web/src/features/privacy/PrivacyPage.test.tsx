@@ -22,7 +22,7 @@ describe('the privacy page', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Who sees what' })).toBeInTheDocument();
-    expect(screen.getByText(/private notes and quote comments included/)).toBeInTheDocument();
+    expect(screen.getByText(/including notes, quote comments/)).toBeInTheDocument();
   });
 
   it('is linked from the sign-in screen', async () => {
