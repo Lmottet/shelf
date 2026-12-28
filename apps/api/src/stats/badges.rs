@@ -26,7 +26,7 @@ use crate::{
     extract::{Json, Path},
     ids::{LibraryId, UserId},
     items::Outcome,
-    readings::history,
+    readings::history::{self, History},
     state::AppState,
 };
 
@@ -192,18 +192,17 @@ fn earned(history: &BadgeHistory) -> Vec<Badge> {
     badges
 }
 
-/// `owner`'s finished Readings.
-async fn finishes(db: &PgPool, owner: UserId) -> Result<Vec<Finish>, sqlx::Error> {
-    let ended = history::ended(db, owner).await?;
-    let finished = ended.into_iter().filter(|r| r.outcome == Outcome::Finished);
-    Ok(finished
+/// The finished Readings of `history`.
+fn finishes(history: &History) -> Vec<Finish> {
+    let finished = history.ended().filter(|r| r.outcome == Outcome::Finished);
+    finished
         .map(|r| Finish {
             on: r.on,
             item: r.item,
             format: r.format,
             page_count: r.page_count,
         })
-        .collect())
+        .collect()
 }
 
 /// The day, in Paris, `owner` captured their first Quote.
@@ -232,11 +231,12 @@ pub(crate) struct LibraryBadges {
 async fn badges_of(state: &AppState, subject: Subject) -> Result<Json<LibraryBadges>, ApiError> {
     let today = state.clock.today_in_paris();
     let (db, owner) = (&state.db, subject.owner);
-    let mut gains = pages::gains(db, owner).await?;
+    let read = history::of(db, owner).await?;
+    let mut gains = pages::gains(&read);
     gains.retain(|gain| gain.on <= today);
-    let mut finishes = finishes(db, owner).await?;
+    let mut finishes = finishes(&read);
     finishes.retain(|finish| finish.on <= today);
-    let mut days = history::activity_days(db, owner).await?;
+    let mut days = read.activity_days();
     days.retain(|day| *day <= today);
     let mut given = loans_given::days(db, owner).await?;
     given.retain(|day| *day <= today);

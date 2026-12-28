@@ -38,7 +38,8 @@ async fn finished(
     subject: Subject,
     period: Period,
 ) -> Result<Json<Vec<FinishedReading>>, ApiError> {
-    let mut ended = history::ended(db, subject.owner).await?;
+    let history = history::of(db, subject.owner).await?;
+    let mut ended: Vec<_> = history.ended().collect();
     ended.retain(|r| r.outcome == Outcome::Finished && period.holds(r.on));
     let edition_ids: Vec<Uuid> = ended.iter().map(|r| r.edition).collect();
     let editions = editions::by_ids(&mut *db.acquire().await?, &edition_ids).await?;
