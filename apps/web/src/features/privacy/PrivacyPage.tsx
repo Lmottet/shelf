@@ -29,27 +29,18 @@ export function PrivacyPage() {
       </div>
       <Section title={t('stored.title')}>
         <p>{t('stored.account')}</p>
-        <p>{t('stored.reading')}</p>
-        <p>{t('stored.others')}</p>
-      </Section>
-      <Section title={t('technical.title')}>
-        <p>{t('technical.signIn')}</p>
-        <p>{t('technical.logs')}</p>
-        <p>{t('technical.errors')}</p>
+        <p>{t('stored.technical')}</p>
       </Section>
       <Section title={t('visibility.title')}>
         <p>{t('visibility.members')}</p>
-        <p>{t('visibility.discord')}</p>
+        <p>{t('visibility.outside')}</p>
       </Section>
       <Section title={t('services.title')}>
         <p>{t('services.hosting')}</p>
-        <p>{t('services.books')}</p>
-        <p>{t('services.others')}</p>
       </Section>
       <Section title={t('retention.title')}>
         <p>{t('retention.kept')}</p>
         <p>{t('retention.deletion')}</p>
-        <p>{t('retention.remains')}</p>
       </Section>
     </main>
   );
