@@ -73,6 +73,7 @@ import type {
   OwnLibraryItem,
   OwnLoan,
   OwnedEditions,
+  PartyLoan,
   PersonReading,
   Problem,
   ProgressEntry,
@@ -86,7 +87,6 @@ import type {
   RegisterPushToken,
   RenameAuthor,
   ReturnLoan,
-  ReturnedLoan,
   SearchAuthorsParams,
   SearchEditionsParams,
   SearchOwnedEditionsParams,
@@ -6822,7 +6822,7 @@ export const listItemLoans = async (id: string, options?: Parameters<typeof kyFe
 
 
 export type startLoanResponse201 = {
-  data: OwnLoan
+  data: PartyLoan
   status: 201
 }
 
@@ -6899,8 +6899,9 @@ export const getStartLoanUrl = (id: string,) => {
 }
 
 /**
- * An owned item is lent, to a User or a name; a borrowed one records the name
- * you received it from, unless it is linked to an open Loan made to you.
+ * An owned item is lent, to a User or a name. A borrowed one records who you
+ * received it from: a name, or the User who owns the Edition, and then the Loan
+ * is the one they would have recorded to you, on their item, linked to yours.
  * Another User's item is a 404.
  * @summary Start a Loan on one of your Library Items.
  */
@@ -8307,7 +8308,7 @@ export const getListBorrowedLoansUrl = () => {
 
 /**
  * Open ones first, then by return date, latest first.
- * @summary List the Loans other Users made to you.
+ * @summary List the Loans in which Users lent you a book.
  */
 export const listBorrowedLoans = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listBorrowedLoansResponse> => {
 
@@ -8380,8 +8381,9 @@ export const getDeleteLoanUrl = (id: string,) => {
 }
 
 /**
- * For one recorded by mistake. Another User's Loan is a 404.
- * @summary Remove one of your Loans.
+ * For one recorded by mistake: it goes for both Users, and the borrower's item
+ * stays borrowed. To anyone else it is a 404.
+ * @summary Remove a Loan you lent or were lent.
  */
 export const deleteLoan = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteLoanResponse> => {
 
@@ -8397,7 +8399,7 @@ export const deleteLoan = async (id: string, options?: Parameters<typeof kyFetch
 
 
 export type updateLoanResponse200 = {
-  data: OwnLoan
+  data: PartyLoan
   status: 200
 }
 
@@ -8474,11 +8476,13 @@ export const getUpdateLoanUrl = (id: string,) => {
 }
 
 /**
- * Its direction and item never change. Naming another counterparty unlinks the
- * borrower's item, and so does reopening a Loan whose linked item is no longer
- * borrowed or records another receipt. Only the lender may edit: to anyone
- * else, the borrower included, it is a 404.
- * @summary Edit one of your Loans.
+ * Its direction and item never change. Either of its two Users corrects its
+ * dates or reopens it, but only the lender says who it is with, and a Loan with
+ * a typed name is its item owner's alone. Naming another counterparty unlinks
+ * the borrower's item. So does a lender reopening a Loan whose linked item is no
+ * longer borrowed or records another receipt; its borrower is refused instead.
+ * To anyone else it is a 404.
+ * @summary Edit a Loan you lent or were lent.
  */
 export const updateLoan = async (id: string,
     updateLoanBody: UpdateLoan, options?: Parameters<typeof kyFetch>[1]): Promise<updateLoanResponse> => {
@@ -8579,84 +8583,8 @@ export const addBorrowedItem = async (id: string, options?: Parameters<typeof ky
 
 
 
-export type leaveLoanResponse204 = {
-  data: void
-  status: 204
-}
-
-export type leaveLoanResponse400 = {
-  data: Problem
-  status: 400
-}
-
-export type leaveLoanResponse401 = {
-  data: Problem
-  status: 401
-}
-
-export type leaveLoanResponse403 = {
-  data: Problem
-  status: 403
-}
-
-export type leaveLoanResponse404 = {
-  data: Problem
-  status: 404
-}
-
-export type leaveLoanResponse429 = {
-  data: Problem
-  status: 429
-}
-
-export type leaveLoanResponse500 = {
-  data: Problem
-  status: 500
-}
-
-export type leaveLoanResponse503 = {
-  data: Problem
-  status: 503
-}
-
-export type leaveLoanResponseSuccess = (leaveLoanResponse204) & {
-  headers: Headers;
-};
-export type leaveLoanResponseError = (leaveLoanResponse400 | leaveLoanResponse401 | leaveLoanResponse403 | leaveLoanResponse404 | leaveLoanResponse429 | leaveLoanResponse500 | leaveLoanResponse503) & {
-  headers: Headers;
-};
-
-export type leaveLoanResponse = (leaveLoanResponseSuccess | leaveLoanResponseError)
-
-export const getLeaveLoanUrl = (id: string,) => {
-
-
-
-
-  return `/me/loans/${id}/borrower`
-}
-
-/**
- * The lender keeps it as a Loan to your display name. An item you linked to it
- * stays in your Library, borrowed. Only the borrower may: to anyone else, the
- * lender included, it is a 404.
- * @summary Take your name off a Loan made to you.
- */
-export const leaveLoan = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<leaveLoanResponse> => {
-
-  return kyFetch<leaveLoanResponse>(getLeaveLoanUrl(id),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
 export type returnLoanResponse200 = {
-  data: ReturnedLoan
+  data: PartyLoan
   status: 200
 }
 

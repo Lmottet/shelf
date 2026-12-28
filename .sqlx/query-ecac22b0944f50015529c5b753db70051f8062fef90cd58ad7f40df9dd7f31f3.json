@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM loans WHERE id = $1 AND user_id = $2",
+  "query": "DELETE FROM loans WHERE id = $1 AND (user_id = $2 OR borrower_id = $2)",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "d98514a0c6b47d4cc3f382da8ee9d8ac983666c4b6eea6fccfdafff980ec71a0"
+  "hash": "ecac22b0944f50015529c5b753db70051f8062fef90cd58ad7f40df9dd7f31f3"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT direction AS \"direction: LoanDirection\", borrower_id, borrower_item_id,\n                  counterparty_name, started_on AS \"started_on: Day\",\n                  returned_on AS \"returned_on: Day\"\n           FROM loans WHERE id = $1 AND user_id = $2\n           FOR UPDATE",
+  "query": "SELECT direction AS \"direction: LoanDirection\", borrower_id, borrower_item_id,\n                  counterparty_name, started_on AS \"started_on: Day\",\n                  returned_on AS \"returned_on: Day\"\n           FROM loans WHERE id = $1 AND (user_id = $2 OR borrower_id = $2)\n           FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -85,5 +85,5 @@
       true
     ]
   },
-  "hash": "1c77480f26311609785c232d4a5a7ba5ab3a7cd465e8578e44aff0a2cef98fde"
+  "hash": "1b073533de8ca2c37dc399fdf0e2a4932c17945feede5dd9fd700388262a7b76"
 }

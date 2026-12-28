@@ -61,6 +61,7 @@ export const en = {
     mobile_session_required: 'This is done from the mobile app.',
     loan_open: 'This book is still lent or borrowed.',
     loan_needs_ownership: 'Only a book you own can be lent, and only a borrowed book can have a lender.',
+    lender_not_owner: 'This person doesn’t own this book.',
     loan_returned: 'This book has already been returned.',
     already_owned: 'You already own this book.',
     rate_limited: 'Too many requests. Wait a moment, then try again.',

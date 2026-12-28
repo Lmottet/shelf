@@ -51,6 +51,7 @@ export const ProblemCode = {
   mobile_session_required: 'mobile_session_required',
   loan_open: 'loan_open',
   loan_needs_ownership: 'loan_needs_ownership',
+  lender_not_owner: 'lender_not_owner',
   loan_returned: 'loan_returned',
   already_owned: 'already_owned',
   rate_limited: 'rate_limited',

@@ -10,4 +10,4 @@ import type { OwnLoan } from './ownLoan';
 /**
  * A Loan in the shape of whoever asked: its lender's or its borrower's.
  */
-export type ReturnedLoan = OwnLoan | BorrowedLoan;
+export type PartyLoan = OwnLoan | BorrowedLoan;

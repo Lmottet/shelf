@@ -64,6 +64,7 @@ export const fr = {
     mobile_session_required: 'Ça se fait depuis l’appli mobile.',
     loan_open: 'Ce livre est encore prêté ou emprunté.',
     loan_needs_ownership: 'Tu peux seulement prêter un livre à toi, et noter un prêteur pour un livre emprunté.',
+    lender_not_owner: 'Ce livre n’est pas à cette personne.',
     loan_returned: 'Ce livre a déjà été rendu.',
     already_owned: 'Ce livre est déjà à toi.',
     rate_limited: 'Trop de demandes d’un coup. Il faut patienter un instant avant de réessayer.',

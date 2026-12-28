@@ -8,8 +8,8 @@ import type { Edition } from './edition';
 import type { LoanUser } from './loanUser';
 
 /**
- * A Loan another User made to you. Nothing of their Library comes with it but
- * the Edition.
+ * A Loan in which a User lent you a book, whichever of you recorded it.
+ * Nothing of their Library comes with it but the Edition.
  */
 export interface BorrowedLoan {
   /**
