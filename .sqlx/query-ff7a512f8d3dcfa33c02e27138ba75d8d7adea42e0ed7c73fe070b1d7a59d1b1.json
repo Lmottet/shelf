@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      isbn13,\n                      source AS \"source: Source\",\n                      source = 'manual' AS \"is_manual!\",\n                      admin_locked, fetched_at\n               FROM editions WHERE id = ANY($1)",
+  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      isbn13,\n                      source AS \"source: Source\",\n                      source = 'manual' AS \"is_manual!\",\n                      admin_locked, fetched_at,\n                      bnf_retrieved_on AS \"bnf_retrieved_on: Day\"\n               FROM editions WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -151,6 +151,17 @@
             "name": "fetched_at"
           }
         }
+      },
+      {
+        "ordinal": 14,
+        "name": "bnf_retrieved_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "bnf_retrieved_on"
+          }
+        }
       }
     ],
     "parameters": {
@@ -172,8 +183,9 @@
       false,
       null,
       false,
+      true,
       true
     ]
   },
-  "hash": "6c754c328d047e9e6f9935c0390e6d063e98d439eeec6acb94fe71119bba64da"
+  "hash": "ff7a512f8d3dcfa33c02e27138ba75d8d7adea42e0ed7c73fe070b1d7a59d1b1"
 }

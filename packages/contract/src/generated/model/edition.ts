@@ -18,6 +18,12 @@ export interface Edition {
   /** In the order the book lists them. */
   authors: AuthorRef[];
   /**
+     * The day data was retrieved from the BnF, `YYYY-MM-DD`; null when none
+     * of it is from there. It may be set whatever the source.
+     * @nullable
+     */
+  bnf_retrieved_on?: string | null;
+  /**
      * The Length in chapters, when known.
      * @nullable
      */
