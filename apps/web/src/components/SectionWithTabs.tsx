@@ -1,24 +1,42 @@
+import { useState } from 'react';
+
 import { Link, Outlet, type LinkOptions } from '@tanstack/react-router';
 
 import { PageTitle } from './PageTitle';
+import { TitleNoteSlot } from './TitleNote';
 
-/** A section's title and tabs around each of its pages, each tab with its own address. */
+/**
+ * A section's title and tabs around each of its pages, each tab with its own address. A page may
+ * say something beside the title (a count) with `TitleNote`.
+ */
 export function SectionWithTabs({
   title,
   navLabel,
   tabs,
 }: Readonly<{ title: string; navLabel: string; tabs: readonly { label: string; link: LinkOptions }[] }>) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
-    <div className='flex flex-col gap-4'>
-      <PageTitle>{title}</PageTitle>
-      <nav aria-label={navLabel} className='flex flex-wrap gap-4 border-b pb-2'>
-        {tabs.map(({ label, link }) => (
-          <Link key={link.to} {...link} className='text-muted-foreground [&.active]:text-foreground font-medium'>
-            {label}
-          </Link>
-        ))}
-      </nav>
-      <Outlet />
+    <div className='flex flex-col gap-5'>
+      <div>
+        <div className='flex flex-wrap items-baseline gap-x-4 gap-y-1'>
+          <PageTitle>{title}</PageTitle>
+          <div ref={setSlot} className='text-muted-foreground tabular text-sm' />
+        </div>
+        <nav aria-label={navLabel} className='mt-3 flex flex-wrap gap-x-3 border-b sm:gap-x-6'>
+          {tabs.map(({ label, link }) => (
+            <Link
+              key={link.to}
+              {...link}
+              className='text-muted-foreground hover:text-foreground [&.active]:text-foreground [&.active]:border-primary focus-visible:ring-ring -mb-px border-b-2 border-transparent py-2 text-sm font-medium outline-none focus-visible:ring-2'
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      <TitleNoteSlot value={slot}>
+        <Outlet />
+      </TitleNoteSlot>
     </div>
   );
 }

@@ -1,6 +1,17 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
-import type { Birthday, CommandReplyList, DiscordLink, Guild, GuildChannel, Me, RandomReply, Song, Trigger } from '@shelf/contract/model';
+import type {
+  Birthday,
+  CommandReplyList,
+  DiscordLink,
+  Guild,
+  GuildChannel,
+  Me,
+  OwnLibraryItem,
+  RandomReply,
+  Song,
+  Trigger,
+} from '@shelf/contract/model';
 
 import type { ApiError } from './api-error';
 
@@ -118,3 +129,21 @@ export const commandReplyList = contentAnswer<CommandReplyList>('command-replies
 
 /** Every Birthday (`GET /discord/birthdays`). */
 export const birthdayList = contentList<Birthday>('birthdays');
+
+type OwnItemsKey = DataTag<readonly ['library', 'own-items'], OwnLibraryItem[], ApiError>;
+
+/** Cache keys for the signed-in User's Library. */
+export const libraryKeys = {
+  /** Prefix of every query about your Library: invalidate it after a change to an item or a Reading. */
+  all: ['library'] as const,
+  /** Every item of your Library, Wishlist included, oldest first (`GET /me/library/items`). */
+  ownItems: () => [...libraryKeys.all, 'own-items'] as const as OwnItemsKey,
+};
+
+/** Query options for your Library Items. `fetchItems` is the app's configured call, as for {@link meQueryOptions}. */
+export function ownItemsQueryOptions(fetchItems: (signal: AbortSignal) => Promise<OwnLibraryItem[]>) {
+  return {
+    queryKey: libraryKeys.ownItems(),
+    queryFn: ({ signal }: QueryFunctionContext<OwnItemsKey>) => fetchItems(signal),
+  } satisfies QueryObserverOptions<OwnLibraryItem[], ApiError, OwnLibraryItem[], OwnLibraryItem[], OwnItemsKey>;
+}

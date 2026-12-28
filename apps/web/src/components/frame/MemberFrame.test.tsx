@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { aMe, meHandler } from '@/test/api';
+import { itemsHandler } from '@/test/library';
 import { memberPages } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -32,7 +33,7 @@ const current = (links: HTMLElement[]) => links.filter((link) => link.getAttribu
 
 describe('the member navigation', () => {
   it.each(places)('leads to $name and marks it as the current one', async ({ name, path }) => {
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     const { router, user } = renderApp(path === '/' ? '/stats' : '/', en);
 
     await follow(user, 'Navigation', name);
@@ -43,7 +44,7 @@ describe('the member navigation', () => {
   });
 
   it('holds the five places, once', async () => {
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     renderApp('/', en);
 
     const links = await linksOf('Navigation');
@@ -56,7 +57,7 @@ describe('the member navigation', () => {
     ['/library/wishlist', 'My library'],
     ['/meetings/01936f7e-0000-7000-8000-0000000000c1', 'Book club'],
   ])('marks, at %s, %s', async (path, name) => {
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     renderApp(path, en);
 
     expect(current(await linksOf('Navigation'))).toEqual([name]);
@@ -65,7 +66,7 @@ describe('the member navigation', () => {
 
 describe('“Add”', () => {
   it.each(memberPages)('leads from $path to /library/add', async ({ path, en: title }) => {
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     const { router, user } = renderApp(path, en);
     await screen.findByRole('heading', { level: 1, name: title });
 
@@ -78,13 +79,13 @@ describe('“Add”', () => {
 
 describe('every member address', () => {
   it.each(memberPages)('$path opens a page with its title, in French and in English', async ({ path, fr, en: title }) => {
-    server.use(meHandler(aMe({ language: 'fr' })));
+    server.use(itemsHandler(), meHandler(aMe({ language: 'fr' })));
     const french = renderApp(path);
     expect(await screen.findByRole('heading', { level: 1, name: fr })).toBeInTheDocument();
     french.unmount();
 
     // A reload: the same address, from nothing.
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     const { router } = renderApp(path, en);
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(path);
@@ -99,7 +100,7 @@ describe('the tabs of My library', () => {
     { name: 'Quotes', path: '/library/quotes' },
   ];
   it.each(tabs)('$name has its own address, and is the one marked there', async ({ name, path }) => {
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     const { router, user } = renderApp(path === '/library' ? '/library/quotes' : '/library', en);
 
     await follow(user, 'Library sections', name);
@@ -109,7 +110,7 @@ describe('the tabs of My library', () => {
   });
 
   it('are not on the pages that add a book', async () => {
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     renderApp('/library/add', en);
 
     await screen.findByRole('heading', { level: 1, name: 'Add a book' });
@@ -120,7 +121,7 @@ describe('the tabs of My library', () => {
 
 describe('the user menu', () => {
   it('has Profile, Blog and Sign out, Blog being a plain link to /blog', async () => {
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
@@ -133,7 +134,7 @@ describe('the user menu', () => {
 
 describe('the header', () => {
   it('has no language switcher', async () => {
-    server.use(signedIn());
+    server.use(itemsHandler(), signedIn());
     renderApp('/', en);
 
     const header = await screen.findByRole('banner');

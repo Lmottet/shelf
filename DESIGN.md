@@ -205,7 +205,7 @@ Web loads both as self-hosted variable fonts (Fontsource). Mobile loads one file
 
 - **Page heading** (Playfair 600, 2.25rem, 1.15, -0.025em): one per page (`h1`, which defaults to the serif on the web).
 - **Section heading** (Playfair 600, 1.5rem, 1.25): a page's sections; add `font-serif` to the `h2` (it is not the default, so dialog titles stay in Inter).
-- **Book title** (Playfair 600, 1.125rem, 1.375): a book's title wherever it is listed.
+- **Book title** (Playfair 600, 1.125rem, 1.375): a book's title wherever it is listed, except in the list beside a page, where the narrow column takes 0.875rem.
 - **Title** (Inter 600, 1rem): card and dialog titles that are not books.
 - **Body** (Inter 400, 1rem, 1.5; measure under 75ch): prose and descriptions.
 - **Label** (Inter 500, 0.875rem): buttons, form labels, menu items.
@@ -225,7 +225,7 @@ Lifted, gently: surfaces are tonal first (paper, linen, card stock) and shadows 
 
 - `shadow-xs` (`0 1px 2px rgb(44 34 30 / .06)`): buttons, inputs.
 - `shadow-sm` (adds `0 2px 6px -2px / .08`): cards.
-- `shadow-md` (`0 8px 20px -6px / .14`): the shelf ledge, raised menus.
+- `shadow-md` (`0 8px 20px -6px / .14`): raised menus.
 - `shadow-lg` (`0 24px 48px -12px / .24`): dialogs and sheets.
 - `shadow-cover`: a book standing on a shelf, cast left and down, with an inset light along the spine.
 
@@ -244,7 +244,11 @@ All live as owned code: web in `apps/web/src/components/ui/` (shadcn), mobile in
 - **Badge**: a quiet pill for Tags, Formats and Reading status: `neutral`, `primary`, `highlight`, `outline`, `solid`, `destructive`.
 - **Card**: card stock, rule border, 16px radius, 20px inset, `shadow-sm`. Never nested.
 - **Cover** (signature): a 2:3 book with spine crease and cover shadow, at `xs` (40px), `sm` (64px), `md` (96px) and `lg` (144px). Without a cover, or when the URL fails, a placeholder sets the title in Playfair (and the author from `md`) on a cloth tone chosen by `coverTone(seed)` from `@shelf/shared`, so a book keeps its colour on every screen and both apps. A title whose longest word would not fit a line steps down one or two sizes (`coverTitleStep`, measured for Playfair), so "Middlemarch" never reads "Middlemar / ch"; only a word too long even then wraps.
-- **Shelf ledge**: a 12px walnut gradient under a row of covers (see `/specimen`).
+- **Shelf ledge**: a 12px walnut gradient under a row of covers, with its own short gradient drop below rather than a shadow token, for a visible depth (see `/specimen`).
+- **Section tabs**: under the page heading, a row of label-size links on a rule line; the current one in walnut ink with a 2px sage underline. A count or short note sits beside the heading (`TitleNote`).
+- **Book on a shelf**: a `lg` cover on the ledge, then, left-aligned below, the book title, authors, Series links, pills and stars, progress, Tags and Format, and one or two small buttons. The grid fills as many columns as fit, two on a phone.
+- **List beside a page**: from 1024px, an 18rem sticky column of `sm` covers with title, authors and status; the open one on sage wash. A list draws its own `BesideEntry`s; `WithBeside` lays out the page.
+- **Dialog**: `Dialog` for a short form, `AlertDialog` for a confirmation.
 
 The web specimen at `/specimen` (development builds only) shows every token and component in both modes and languages.
 

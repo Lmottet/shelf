@@ -6,6 +6,7 @@ import { getGetMeUrl } from '@shelf/contract';
 
 import { apiReturnPaths } from '@/lib/return-path';
 import { aMe, apiUrl, aProblem, meHandler } from '@/test/api';
+import { itemsHandler } from '@/test/library';
 import { memberPages, noDiscordLink } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -48,7 +49,7 @@ describe('without a Session', () => {
     first.unmount();
 
     // The API may have returned to `/`, detail addresses not being in its list: the tab remembers.
-    server.use(meHandler(aMe({ language: 'en' })), noDiscordLink());
+    server.use(meHandler(aMe({ language: 'en' })), noDiscordLink(), itemsHandler());
     const { router } = renderApp('/', { languages: ['en'] });
 
     expect(await screen.findByRole('heading', { level: 1, name: en })).toBeInTheDocument();

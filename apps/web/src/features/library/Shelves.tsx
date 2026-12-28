@@ -1,0 +1,160 @@
+import { useRef } from 'react';
+
+import { Link } from '@tanstack/react-router';
+
+import { Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
+import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
+
+import { useBeside } from '@/components/beside/Beside';
+import { LoadFailure } from '@/components/LoadFailure';
+import { TitleNote } from '@/components/TitleNote';
+import { Button } from '@/components/ui/button';
+import { shownLanguage } from '@/lib/i18n';
+
+import { BookEntry } from './BookEntry';
+import { isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
+import { focusBook, useOwnItems } from './items';
+import { LibraryBeside } from './LibraryBeside';
+import { Toolbar } from './Toolbar';
+import { useShelved } from './use-shelved';
+
+const sortKey = (list: string) => `shelf.sort.${list}`;
+
+/** The sort last picked on this list, if this browser kept it. */
+function remembered(list: string, sorts: readonly Sort[]): Sort | undefined {
+  try {
+    const stored = localStorage.getItem(sortKey(list));
+    return sorts.find((sort) => sort === stored);
+  } catch {
+    return undefined;
+  }
+}
+
+function remember(list: string, sort: Sort) {
+  try {
+    localStorage.setItem(sortKey(list), sort);
+  } catch {
+    // Storage refused: the sort lasts as long as the address holds it.
+  }
+}
+
+/** The Tags on these books, each once, by name. */
+function tagsOn(items: readonly OwnLibraryItem[], language: string): Tag[] {
+  const tags = Object.fromEntries(items.flatMap((item) => item.tags).map((tag) => [tag.id, tag]));
+  return Object.values(tags).toSorted((a, b) => a.name.localeCompare(b.name, language));
+}
+
+interface ShelvesProps {
+  list: ListName;
+  criteria: Criteria;
+  sorts: readonly Sort[];
+  onSearch: (change: Criteria) => void;
+}
+
+/** My library or the Wishlist: the books on their shelves, searched, sorted and filtered in the browser. */
+export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesProps>) {
+  const { t, i18n } = useTranslation(['library', 'app']);
+  const items = useOwnItems();
+  const { keep } = useBeside();
+  const sort = sorts.find((one) => one === criteria.sort) ?? remembered(list, sorts) ?? 'added';
+  const language = shownLanguage(i18n);
+
+  const { listed, shown, hold, keepGot } = useShelved(items.data ?? [], list, criteria, sort, language);
+  const emptiedRef = useRef(false);
+
+  if (items.isPending) {
+    return (
+      <p role='status' className='text-muted-foreground'>
+        {t('app:loading')}
+      </p>
+    );
+  }
+  if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
+
+  if (listed.length === 0) {
+    return (
+      <div className='flex flex-col items-center gap-4 py-16 text-center'>
+        <p className='text-lg'>{t(`empty.${list}`)}</p>
+        <Button asChild>
+          <Link
+            to='/library/add'
+            ref={(link) => {
+              // The last book was just removed: focus would be lost.
+              if (!link || !emptiedRef.current) return;
+              emptiedRef.current = false;
+              link.focus();
+            }}
+          >
+            <Plus aria-hidden />
+            {t('add')}
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
+  /** After a removal, on to the book that takes its place. */
+  const focusAfter = (index: number) => {
+    const next = shown[index + 1] ?? shown[index - 1];
+    if (next) focusBook(next.id);
+    else emptiedRef.current = true;
+  };
+
+  return (
+    <div className='flex flex-col gap-6'>
+      <TitleNote>
+        <span role='status'>
+          {isNarrowed(criteria) ? t('countMatching', { shown: shown.length, count: listed.length }) : t('count', { count: shown.length })}
+        </span>
+      </TitleNote>
+      <Toolbar
+        criteria={criteria}
+        sort={sort}
+        sorts={sorts}
+        tags={list === 'library' ? tagsOn(listed, language) : undefined}
+        onChange={onSearch}
+        onSort={(picked) => {
+          remember(list, picked);
+          onSearch({ sort: picked });
+        }}
+      />
+      {shown.length === 0 ? (
+        <div className='flex flex-col items-center gap-4 py-16 text-center'>
+          <p>{t('noMatch')}</p>
+          <Button
+            variant='outline'
+            onClick={() => {
+              onSearch({ ...noFilters, q: undefined });
+            }}
+          >
+            {t(`noMatchClear.${list}`)}
+          </Button>
+        </div>
+      ) : (
+        <ul className='-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(10rem,50%),1fr))] gap-y-10 overflow-x-clip pt-1 pb-2'>
+          {shown.map((item, index) => (
+            <BookEntry
+              key={item.id}
+              item={item}
+              list={list}
+              onOpen={() => {
+                keep(<LibraryBeside ids={shown.map((one) => one.id)} />);
+              }}
+              onAct={() => {
+                hold(item.id, index);
+              }}
+              onGot={() => {
+                keepGot(item.id);
+              }}
+              onRemoved={() => {
+                focusAfter(index);
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

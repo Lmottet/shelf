@@ -1,14 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
-
-import { PageTitle } from '@/components/PageTitle';
+import { BookPage } from '@/features/book/BookPage';
 
 export const Route = createFileRoute('/_authenticated/_frame/books/$editionId')({
-  component: Page,
+  component: BookPage,
 });
-
-function Page() {
-  const { t } = useTranslation('book');
-  return <PageTitle>{t('title')}</PageTitle>;
-}
