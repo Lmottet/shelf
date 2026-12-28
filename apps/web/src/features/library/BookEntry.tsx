@@ -8,12 +8,13 @@ import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
+import { bookTitleId } from '@/features/library-item/focus';
+import { Rating } from '@/features/library-item/Rating';
+import { ReadingActions } from '@/features/library-item/ReadingActions';
+import { WishActions } from '@/features/library-item/WishActions';
+import { readingPosition } from '@/features/library-item/wording';
 
 import type { ListName } from './criteria';
-import { bookTitleId, readingPosition } from './items';
-import { Rating } from './Rating';
-import { ReadingActions } from './ReadingActions';
-import { WishActions } from './WishActions';
 
 const pill = 'text-left whitespace-normal';
 
@@ -33,7 +34,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
 
 /** The pills and stars of a book: its status, your rating, who has it. */
 function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; isRatingShown: boolean; isGot: boolean }>) {
-  const { t } = useTranslation(['library', 'domain']);
+  const { t } = useTranslation(['libraryItem', 'domain']);
   const { reading_status: status, lent: isLent, ownership } = item;
   const rating = isRatingShown ? item.rating : null;
   const isBorrowed = ownership === 'borrowed';
@@ -69,7 +70,7 @@ interface BookEntryProps {
 
 /** One book standing on its shelf, what you know about it written below. */
 export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Readonly<BookEntryProps>) {
-  const { t } = useTranslation(['library', 'domain']);
+  const { t } = useTranslation(['libraryItem', 'domain']);
   const { edition } = item;
   const at = readingPosition(item, t);
   // Just finished here: the stars below take the rating, so none are shown above.

@@ -1,22 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { listRandomReplies } from '@shelf/contract';
-import { randomReplyList } from '@shelf/shared';
-
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
+import { useRandomReplies } from '@/domain/random-reply/queries';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';
 
 const route = getRouteApi('/_authenticated/_frame/admin/discord/random-replies/');
-
-export function useRandomReplies() {
-  return useQuery(randomReplyList.options((signal) => unwrap(listRandomReplies({ signal }))));
-}
 
 /** Every Random reply, by text. */
 export function RandomReplies() {

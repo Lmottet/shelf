@@ -4,7 +4,6 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { updateMe } from '@shelf/contract';
 import { displayNameRefusal, displayNameRefusalMessageKey, meKeys, validateDisplayName } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -12,7 +11,7 @@ import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { unwrap } from '@/libs/api';
+import { saveDisplayName } from '@/domain/me/queries';
 import { shownLanguage } from '@/libs/i18n';
 import { takeReturnPath } from '@/utils/return-path';
 
@@ -43,13 +42,7 @@ export function DisplayNameStep() {
   const form = useForm<Values>({ defaultValues: { displayName: me.google_name ?? '' } });
 
   const save = useMutation({
-    mutationFn: async (displayName: string) => {
-      const language = shownLanguage(i18n);
-      const saved = await unwrap(updateMe({ display_name: displayName, language }));
-      // Switched while the name was being saved.
-      const now = shownLanguage(i18n);
-      return now === language ? saved : unwrap(updateMe({ language: now }));
-    },
+    mutationFn: (displayName: string) => saveDisplayName(displayName, () => shownLanguage(i18n)),
     onSuccess: async (saved) => {
       // The guard reads the User again on the way out, and now lets them through.
       queryClient.setQueryData(meKeys.detail(), saved);

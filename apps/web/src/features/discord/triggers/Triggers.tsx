@@ -1,22 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { listTriggers } from '@shelf/contract';
-import { triggerList } from '@shelf/shared';
-
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
+import { useTriggers } from '@/domain/trigger/queries';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';
 
 const route = getRouteApi('/_authenticated/_frame/admin/discord/triggers/');
-
-export function useTriggers() {
-  return useQuery(triggerList.options((signal) => unwrap(listTriggers({ signal }))));
-}
 
 /** Every Trigger, by first keyword. */
 export function Triggers() {

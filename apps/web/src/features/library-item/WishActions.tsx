@@ -4,7 +4,6 @@ import { useMutation } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
-import { listItemLoans, listItemQuotes, removeLibraryItem, updateLibraryItem } from '@shelf/contract';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
@@ -20,51 +19,27 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
+import { findLosses, useGotIt, useRemoveItem } from '@/domain/library-item/queries';
 import { shownLanguage } from '@/libs/i18n';
 
-import { focusBook, useItemSaved } from './items';
-import { useLibraryRefresh } from './reading';
+import { focusBook } from './focus';
 
 /** "Got it" and "Remove", for a book on the Wishlist. Removing asks first only when something recorded would go, and names it. */
 export function WishActions({ item, onGot, onRemoved }: Readonly<{ item: OwnLibraryItem; onGot: () => void; onRemoved: () => void }>) {
-  const { t, i18n } = useTranslation(['library', 'errors']);
+  const { t, i18n } = useTranslation(['libraryItem', 'errors']);
   const buttonRef = useRef<HTMLButtonElement>(null);
   // Kept once the dialog is closed, so that its text stays while it fades out.
   const [losses, setLosses] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   const { title } = item.edition;
-  const saved = useItemSaved(item.id);
-  const refresh = useLibraryRefresh();
-
-  const got = useMutation({
-    mutationFn: () => unwrap(updateLibraryItem(item.id, { ownership: 'owned' })),
-    onSuccess: async () => {
-      await saved((held) => ({ ...held, ownership: 'owned' }));
-      focusBook(item.id);
-    },
-    onError: refresh,
+  const got = useGotIt(item, () => {
+    focusBook(item.id);
   });
-  const remove = useMutation({
-    mutationFn: () => unwrap(removeLibraryItem(item.id)),
-    onSuccess: async () => {
-      await saved(() => null);
-      onRemoved();
-    },
-    onError: refresh,
-  });
-  // The item itself shows its rating, notes, Tags and Reading status, but not its Quotes or past Loans.
+  const remove = useRemoveItem(item, onRemoved);
   const check = useMutation({
     mutationFn: async () => {
-      const [quotes, loans] = await Promise.all([unwrap(listItemQuotes(item.id)), unwrap(listItemLoans(item.id))]);
-      return [
-        item.rating ? t('removal.rating') : null,
-        item.notes ? t('removal.notes') : null,
-        item.tags.length > 0 ? t('removal.tags') : null,
-        item.reading_status === 'not_started' ? null : t('removal.readings'),
-        quotes.length > 0 ? t('removal.quotes') : null,
-        loans.length > 0 ? t('removal.loans') : null,
-      ].filter((loss) => loss !== null);
+      const losses = await findLosses(item);
+      return losses.map((loss) => t(`removal.${loss}`));
     },
     onSuccess: (found) => {
       if (found.length > 0) {

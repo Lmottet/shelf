@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LanguageSwitcher } from '@/components/base/LanguageSwitcher';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
-
-import { useSwitchLanguage } from './use-switch-language';
+import { useSwitchLanguage } from '@/domain/me/use-switch-language';
 
 /** The User's language, saved at once. A failed save shows here, the previous language back on screen. */
 export function LanguageSection() {

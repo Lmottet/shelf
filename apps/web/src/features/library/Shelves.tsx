@@ -11,11 +11,12 @@ import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
+import { useOwnItems } from '@/domain/library-item/queries';
+import { focusBook } from '@/features/library-item/focus';
 import { shownLanguage } from '@/libs/i18n';
 
 import { BookEntry } from './BookEntry';
 import { isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
-import { focusBook, useOwnItems } from './items';
 import { LibraryBeside } from './LibraryBeside';
 import { Toolbar } from './Toolbar';
 import { useShelved } from './use-shelved';
@@ -140,7 +141,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
               item={item}
               list={list}
               onOpen={() => {
-                keep(<LibraryBeside ids={shown.map((one) => one.id)} />);
+                keep(<LibraryBeside ids={shown.map((one) => one.id)} />, '/books/');
               }}
               onAct={() => {
                 hold(item.id, index);

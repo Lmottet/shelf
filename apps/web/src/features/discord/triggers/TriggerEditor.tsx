@@ -3,20 +3,20 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { createTrigger, deleteTrigger, replaceTrigger, type Trigger } from '@shelf/contract';
+import type { Trigger } from '@shelf/contract/model';
 import { triggerList } from '@shelf/shared';
 
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import { unwrap } from '@/libs/api';
+import { useGuilds } from '@/domain/guild/queries';
+import { removeTrigger, saveTrigger, useTriggers } from '@/domain/trigger/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { Loaded } from '../content/Loaded';
-import { scopeOf, sentScope, useGuilds, type Scope } from '../content/scope';
+import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
-import { useTriggers } from './Triggers';
 
 interface Values {
   /** One keyword a line. */
@@ -90,14 +90,14 @@ function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
       listTo='/admin/discord/triggers'
       save={({ keywords, reply, scope }) => {
         const input = { keywords: typedKeywords(keywords), reply, ...sentScope(scope, guilds.data) };
-        return trigger ? unwrap(replaceTrigger(trigger.id, input)) : unwrap(createTrigger(input));
+        return saveTrigger(trigger?.id, input);
       }}
       {...(trigger
         ? {
             removal: {
               id: trigger.id,
               title: t('triggers.deleteTitle', { keyword: trigger.keywords[0] ?? '' }),
-              remove: () => unwrap(deleteTrigger(trigger.id)),
+              remove: () => removeTrigger(trigger.id),
             },
           }
         : {})}

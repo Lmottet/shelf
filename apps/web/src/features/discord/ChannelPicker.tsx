@@ -1,16 +1,13 @@
 import { useId } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
-
 import { useTranslation } from 'react-i18next';
 
-import { listGuildChannels, type Guild } from '@shelf/contract';
-import { guildChannelsQueryOptions } from '@shelf/shared';
+import type { Guild } from '@shelf/contract/model';
 
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { unwrap } from '@/libs/api';
+import { useGuildChannels } from '@/domain/guild/queries';
 
 interface ChannelPickerProps {
   guild: Guild;
@@ -22,7 +19,7 @@ interface ChannelPickerProps {
 export function ChannelPicker({ guild, disabled, onPick }: Readonly<ChannelPickerProps>) {
   const { t } = useTranslation('discord');
   const id = useId();
-  const channels = useQuery(guildChannelsQueryOptions(guild.id, (signal) => unwrap(listGuildChannels(guild.id, { signal }))));
+  const channels = useGuildChannels(guild.id);
 
   const saved = guild.post_channel_id ?? '';
   const isListed = channels.data?.some((channel) => channel.discord_id === saved) ?? false;

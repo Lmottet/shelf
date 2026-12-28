@@ -1,11 +1,9 @@
 import { useId } from 'react';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-
 import { useTranslation } from 'react-i18next';
 
-import { deleteGuild, endSilence, resetNextSong, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
-import { CLUB_TIME_ZONE, discordContentKeys, errorMessageKey, guildKeys } from '@shelf/shared';
+import type { Guild } from '@shelf/contract/model';
+import { CLUB_TIME_ZONE, errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import {
@@ -24,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { unwrap } from '@/libs/api';
+import { useEndSilence, useRemoveGuild, useResetNextSong, useUpdateGuild } from '@/domain/guild/queries';
 
 import { ChannelPicker } from './ChannelPicker';
 
@@ -56,59 +54,12 @@ function dateAndTime(at: string, language: string) {
 /** One Guild: its settings while the bot is in it, its deletion once the bot has left. */
 export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
   const { t, i18n } = useTranslation(['discord', 'errors']);
-  const queryClient = useQueryClient();
   const id = useId();
-
-  const showSaved = async (saved: Guild) => {
-    // A refetch begun while saving could answer later, with the old settings.
-    await queryClient.cancelQueries({ queryKey: guildKeys.list() });
-    queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.map((other) => (other.id === saved.id ? saved : other)));
-  };
-  // Saved at once. One change at a time, so that a late answer cannot undo a newer one.
-  const update = useMutation({
-    mutationFn: (change: UpdateGuild) => unwrap(updateGuild(guild.id, change)),
-    onMutate: () => queryClient.cancelQueries({ queryKey: guildKeys.list() }),
-    onSuccess: showSaved,
-    // The Guild may be gone. Not awaited: the message must not wait for the list.
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
-    },
-  });
-  const removal = useMutation({
-    mutationFn: () => unwrap(deleteGuild(guild.id)),
-    onSuccess: async () => {
-      // As above: a late list must not bring the card back.
-      await queryClient.cancelQueries({ queryKey: guildKeys.list() });
-      queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.filter((other) => other.id !== guild.id));
-      // Entries shown in it have lost it.
-      void queryClient.invalidateQueries({ queryKey: discordContentKeys.all });
-    },
-    // Refused: the bot may be back in the Guild.
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
-    },
-  });
-  const silenceEnd = useMutation({
-    mutationFn: () => unwrap(endSilence(guild.id)),
-    onSuccess: async () => {
-      // As above: a late list must not bring the silence back.
-      await queryClient.cancelQueries({ queryKey: guildKeys.list() });
-      queryClient.setQueryData(guildKeys.list(), (guilds) =>
-        guilds?.map((other) => (other.id === guild.id ? { ...other, silenced_until: null } : other)),
-      );
-    },
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
-    },
-  });
-  const songReset = useMutation({
-    mutationFn: () => unwrap(resetNextSong(guild.id)),
-    onMutate: () => queryClient.cancelQueries({ queryKey: guildKeys.list() }),
-    onSuccess: showSaved,
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
-    },
-  });
+  // Saved at once.
+  const update = useUpdateGuild(guild.id);
+  const removal = useRemoveGuild(guild.id);
+  const silenceEnd = useEndSilence(guild.id);
+  const songReset = useResetNextSong(guild.id);
   // These answer with the whole Guild: one at a time, the silence's end included.
   const isSaving = update.isPending || silenceEnd.isPending || songReset.isPending;
   // Only the last action tried has something to say: an older refusal is past.

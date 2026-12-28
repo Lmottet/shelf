@@ -3,21 +3,21 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { createRandomReply, deleteRandomReply, replaceRandomReply, type RandomReply } from '@shelf/contract';
+import type { RandomReply } from '@shelf/contract/model';
 import { randomReplyList } from '@shelf/shared';
 
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import { unwrap } from '@/libs/api';
+import { useGuilds } from '@/domain/guild/queries';
+import { removeRandomReply, saveRandomReply, useRandomReplies } from '@/domain/random-reply/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { excerpt } from '../content/excerpt';
 import { Loaded } from '../content/Loaded';
-import { scopeOf, sentScope, useGuilds, type Scope } from '../content/scope';
+import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
-import { useRandomReplies } from './RandomReplies';
 
 interface Values {
   reply: string;
@@ -68,14 +68,14 @@ function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
       listTo='/admin/discord/random-replies'
       save={({ reply, scope }) => {
         const input = { reply, ...sentScope(scope, guilds.data) };
-        return held ? unwrap(replaceRandomReply(held.id, input)) : unwrap(createRandomReply(input));
+        return saveRandomReply(held?.id, input);
       }}
       {...(held
         ? {
             removal: {
               id: held.id,
               title: t('randomReplies.deleteTitle', { reply: excerpt(held.reply) }),
-              remove: () => unwrap(deleteRandomReply(held.id)),
+              remove: () => removeRandomReply(held.id),
             },
           }
         : {})}

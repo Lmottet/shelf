@@ -5,28 +5,22 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import {
-  createCommandReply,
-  deleteCommandReply,
-  replaceCommandReply,
-  type CommandReply,
-  type CommandReplyList,
-  type ReplyCommand,
-} from '@shelf/contract';
+import type { CommandReply, CommandReplyList, ReplyCommand } from '@shelf/contract/model';
 import { commandReplyList } from '@shelf/shared';
 
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import { unwrap } from '@/libs/api';
+import { removeCommandReply, saveCommandReply, useCommandReplies } from '@/domain/command-reply/queries';
+import { useGuilds } from '@/domain/guild/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { excerpt } from '../content/excerpt';
 import { Loaded } from '../content/Loaded';
-import { scopeOf, sentScope, useGuilds, type Scope } from '../content/scope';
+import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
-import { useCommandReplies, useDescription } from './CommandReplies';
+import { useDescription } from './CommandReplies';
 
 interface Values {
   command: string;
@@ -87,14 +81,14 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
       listTo='/admin/discord/command-replies'
       save={({ command, reply: text, scope }) => {
         const input = { command, reply: text, ...sentScope(scope, guilds.data) };
-        return reply ? unwrap(replaceCommandReply(reply.id, input)) : unwrap(createCommandReply(input));
+        return saveCommandReply(reply?.id, input);
       }}
       {...(reply
         ? {
             removal: {
               id: reply.id,
               title: t('commandReplies.deleteTitle', { command: reply.command, reply: excerpt(reply.reply) }),
-              remove: () => unwrap(deleteCommandReply(reply.id)),
+              remove: () => removeCommandReply(reply.id),
             },
           }
         : {})}

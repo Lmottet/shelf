@@ -10,24 +10,38 @@ import { Button } from '@/components/ui/button';
 /** The entries of the list a page was opened from, drawn by that list from live data. */
 type Entries = ReactNode;
 
-const BesideContext = createContext<{ entries: Entries; keep: (entries: Entries) => void }>({ entries: null, keep: () => undefined });
+interface Held {
+  entries: Entries;
+  /** The addresses these entries lead to, by their start: the list is dropped on leaving them. */
+  under: string;
+}
 
-/**
- * Kept in memory alone, so that a reload or a direct link shows a page by itself; dropped on
- * leaving the books.
- */
+const BesideContext = createContext<{ entries: Entries; keep: (entries: Entries, under: string) => void }>({
+  entries: null,
+  keep: () => undefined,
+});
+
+/** Kept in memory alone, so that a reload or a direct link shows a page by itself. */
 export function BesideProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const [entries, setEntries] = useState<Entries>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
 
-  // Adjusted while rendering, on a change of address only: a list sets it just before leaving for a book.
+  // Adjusted while rendering, on a change of address only: a list sets it just before leaving for an entry.
   const [seenPathname, setSeenPathname] = useState(pathname);
   if (seenPathname !== pathname) {
     setSeenPathname(pathname);
-    if (!pathname.startsWith('/books/')) setEntries(null);
+    if (held && !pathname.startsWith(held.under)) setHeld(null);
   }
 
-  const value = useMemo(() => ({ entries, keep: setEntries }), [entries]);
+  const value = useMemo(
+    () => ({
+      entries: held?.entries ?? null,
+      keep: (entries: Entries, under: string) => {
+        setHeld({ entries, under });
+      },
+    }),
+    [held],
+  );
   return <BesideContext value={value}>{children}</BesideContext>;
 }
 

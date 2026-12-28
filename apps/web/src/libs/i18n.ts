@@ -14,6 +14,7 @@ import * as discord from '@/features/discord/strings';
 import * as displayName from '@/features/display-name/strings';
 import * as group from '@/features/group/strings';
 import * as home from '@/features/home/strings';
+import * as libraryItem from '@/features/library-item/strings';
 import * as library from '@/features/library/strings';
 import * as meetings from '@/features/meetings/strings';
 import * as memberLibrary from '@/features/member-library/strings';
@@ -61,6 +62,7 @@ export const resources = {
     discordLink: discordLink.fr,
     profile: profile.fr,
     library: library.fr,
+    libraryItem: libraryItem.fr,
     book: book.fr,
     author: author.fr,
     series: series.fr,
@@ -81,6 +83,7 @@ export const resources = {
     discordLink: discordLink.en,
     profile: profile.en,
     library: library.en,
+    libraryItem: libraryItem.en,
     book: book.en,
     author: author.en,
     series: series.en,

@@ -1,18 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
-
-import { listGuilds, type Guild } from '@shelf/contract';
-import { guildsQueryOptions } from '@shelf/shared';
-
-import { unwrap } from '@/libs/api';
+import type { Guild } from '@shelf/contract/model';
 
 /** Where an entry shows, as the API reads and writes it. */
 export interface Scope {
   all_guilds: boolean;
   guild_ids: string[];
-}
-
-export function useGuilds() {
-  return useQuery(guildsQueryOptions((signal) => unwrap(listGuilds({ signal }))));
 }
 
 /** A form's starting scope: the entry's own, all Guilds for a new one. */

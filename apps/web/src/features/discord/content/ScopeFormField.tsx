@@ -1,7 +1,9 @@
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { sentScope, useGuilds, type Scope } from './scope';
+import { useGuilds } from '@/domain/guild/queries';
+
+import { sentScope, type Scope } from './scope';
 import { ScopeField } from './ScopeField';
 
 /** The `scope` of the form around it, which refuses one that would show nowhere. */

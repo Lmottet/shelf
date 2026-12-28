@@ -1,0 +1,113 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { createReading, listItemLoans, listItemQuotes, listLibraryItems, removeLibraryItem, updateLibraryItem, updateReading } from '@shelf/contract';
+import type { LengthChange, OwnLibraryItem } from '@shelf/contract/model';
+import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
+
+import { unwrap } from '@/libs/api';
+
+import { today } from './item';
+
+/** Every item of your Library, Wishlist included. */
+export function useOwnItems() {
+  return useQuery(ownItemsQueryOptions((signal) => unwrap(listLibraryItems({ signal }))));
+}
+
+/**
+ * Shows a saved change to one item at once (`null`: it is gone), then reads the Library again, so
+ * that a read that fails leaves what was saved on screen.
+ */
+function useItemSaved(id: string) {
+  const queryClient = useQueryClient();
+  return async (change: (item: OwnLibraryItem) => OwnLibraryItem | null) => {
+    await queryClient.cancelQueries({ queryKey: libraryKeys.ownItems() });
+    queryClient.setQueryData(libraryKeys.ownItems(), (held) => held?.flatMap((item) => (item.id === id ? (change(item) ?? []) : item)));
+    void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+  };
+}
+
+/** A refusal may mean the list is out of date: read it again. */
+function useLibraryRefresh() {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+}
+
+/** Starts a Reading dated today, filling the Length if given. */
+export function useStartReading(item: OwnLibraryItem) {
+  const saved = useItemSaved(item.id);
+  return useMutation({
+    mutationFn: (length?: LengthChange) => unwrap(createReading(item.id, { started_on: today(), length })),
+    onSuccess: (reading, length) =>
+      saved((held) => ({
+        ...held,
+        reading_status: 'reading',
+        current_reading: reading,
+        progress: null,
+        edition: { ...held.edition, ...length },
+      })),
+    onError: useLibraryRefresh(),
+  });
+}
+
+/** Finishes the Reading in progress, dated today. */
+export function useFinishReading(item: OwnLibraryItem) {
+  const saved = useItemSaved(item.id);
+  return useMutation({
+    mutationFn: (readingId: string) => unwrap(updateReading(item.id, readingId, { finished_on: today(), outcome: 'finished' })),
+    onSuccess: (reading) => saved((held) => ({ ...held, reading_status: 'finished', current_reading: reading, progress: null })),
+    onError: useLibraryRefresh(),
+  });
+}
+
+export function useRating(item: OwnLibraryItem) {
+  const saved = useItemSaved(item.id);
+  return useMutation({
+    // In the order they were picked: the last one picked is the one kept.
+    scope: { id: `rating-${item.id}` },
+    mutationFn: (rating: number) => unwrap(updateLibraryItem(item.id, { rating })),
+    onSuccess: (_, rating) => saved((held) => ({ ...held, rating })),
+    onError: useLibraryRefresh(),
+  });
+}
+
+/** A Wishlist entry becomes a book you own. `then` runs once it shows as yours. */
+export function useGotIt(item: OwnLibraryItem, then: () => void) {
+  const saved = useItemSaved(item.id);
+  return useMutation({
+    mutationFn: () => unwrap(updateLibraryItem(item.id, { ownership: 'owned' })),
+    onSuccess: async () => {
+      await saved((held) => ({ ...held, ownership: 'owned' }));
+      then();
+    },
+    onError: useLibraryRefresh(),
+  });
+}
+
+/** Takes an item out of your Library. `then` runs once it is gone from the list. */
+export function useRemoveItem(item: OwnLibraryItem, then: () => void) {
+  const saved = useItemSaved(item.id);
+  return useMutation({
+    mutationFn: () => unwrap(removeLibraryItem(item.id)),
+    onSuccess: async () => {
+      await saved(() => null);
+      then();
+    },
+    onError: useLibraryRefresh(),
+  });
+}
+
+/**
+ * What removing an item would lose for good. The item itself shows its rating, notes, Tags and
+ * Reading status, but not its Quotes or past Loans, which are read here.
+ */
+export async function findLosses(item: OwnLibraryItem) {
+  const [quotes, loans] = await Promise.all([unwrap(listItemQuotes(item.id)), unwrap(listItemLoans(item.id))]);
+  return [
+    item.rating ? ('rating' as const) : null,
+    item.notes ? ('notes' as const) : null,
+    item.tags.length > 0 ? ('tags' as const) : null,
+    item.reading_status === 'not_started' ? null : ('readings' as const),
+    quotes.length > 0 ? ('quotes' as const) : null,
+    loans.length > 0 ? ('loans' as const) : null,
+  ].filter((loss) => loss !== null);
+}

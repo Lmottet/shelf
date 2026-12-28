@@ -1,22 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { listSongs } from '@shelf/contract';
-import { songList } from '@shelf/shared';
-
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
+import { useSongs } from '@/domain/song/queries';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';
 
 const route = getRouteApi('/_authenticated/_frame/admin/discord/songs/');
-
-export function useSongs() {
-  return useQuery(songList.options((signal) => unwrap(listSongs({ signal }))));
-}
 
 /** Every Song, by name. */
 export function Songs() {
