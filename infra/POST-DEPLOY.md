@@ -18,7 +18,7 @@ Below, `API` is `https://api.<your-domain>` and `APP` is `https://<your-domain>`
 ## In a browser already signed in to Google
 
 1. Sign in on `$APP` with an Admin's account: "Web sign-in end to end" in [`SETUP.md`](SETUP.md).
-2. In the browser's console on `$APP`, look up one real ISBN that is in no Library yet (a known one is answered from the database without calling any provider). The web app has no lookup screen yet, so call the API:
+2. In the browser's console on `$APP`, look up one real ISBN that Hexbound has no Edition for yet, in place of `<isbn>` (a known one is answered from the database without calling any provider). The web app has no lookup screen yet, so call the API:
 
    ```js
    await (
@@ -26,7 +26,7 @@ Below, `API` is `https://api.<your-domain>` and `APP` is `https://<your-domain>`
        method: 'POST',
        credentials: 'include',
        headers: { 'content-type': 'application/json' },
-       body: JSON.stringify({ isbn: '9780261103573' }),
+       body: JSON.stringify({ isbn: '<isbn>' }),
      })
    ).json();
    ```
