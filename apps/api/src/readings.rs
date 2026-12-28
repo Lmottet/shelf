@@ -258,7 +258,9 @@ pub(crate) async fn list_readings(
 async fn of_item(db: &sqlx::PgPool, item: LibraryItemId) -> Result<Vec<Reading>, ApiError> {
     let readings = reading_query!(
         "SELECT",
-        "FROM readings r JOIN reading_rank k ON k.id = r.id
+        // The view's own column is filtered too: on `r`'s alone, every Reading
+        // there is gets ranked first.
+        "FROM readings r JOIN reading_rank k ON k.id = r.id AND k.library_item_id = $1
          WHERE r.library_item_id = $1
          ORDER BY k.rank",
         item.get()

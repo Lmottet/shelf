@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN c.id END AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.library_id, i.user_id,\n           (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS \"display_name?\" FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    LEFT JOIN LATERAL (\n                        SELECT x.id, x.started_on, x.finished_on, x.outcome\n                        FROM reading_rank k\n                        JOIN readings x ON x.id = k.id\n                        WHERE k.library_item_id = i.id AND k.rank = 1\n                    ) c ON true\n                    WHERE s.status = 'reading' AND i.user_id <> $1\n         AND EXISTS (SELECT 1 FROM users u\n                     WHERE u.id = i.user_id AND u.display_name IS NOT NULL) ORDER BY (SELECT u.display_name FROM users u WHERE u.id = i.user_id),\n                  i.user_id, i.created_at, i.id",
+  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN s.reading_id END AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.library_id, i.user_id,\n           (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS \"display_name?\" FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE s.status = 'reading' AND i.user_id <> $1\n         AND EXISTS (SELECT 1 FROM users u\n                     WHERE u.id = i.user_id AND u.display_name IS NOT NULL) ORDER BY (SELECT u.display_name FROM users u WHERE u.id = i.user_id),\n                  i.user_id, i.created_at, i.id",
   "describe": {
     "columns": [
       {
@@ -117,5 +117,5 @@
       null
     ]
   },
-  "hash": "1eb53d945b7c66850b215684c953b979c619f977fff88e3d5cceb1d703b2acfd"
+  "hash": "eae0e405f76d746eff824e89b45770bf649e1c3fab8bb66b239cf87c722e7b71"
 }
