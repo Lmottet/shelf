@@ -1,6 +1,6 @@
 import { Outlet } from '@tanstack/react-router';
 
-import { BesideProvider } from '@/components/beside/Beside';
+import { BesideProvider } from '@/capabilities/navigation/beside/Beside';
 
 import { AppHeader } from './AppHeader';
 

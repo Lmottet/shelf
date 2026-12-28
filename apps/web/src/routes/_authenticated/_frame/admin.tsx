@@ -2,7 +2,7 @@ import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
 
 import { isAdmin } from '@shelf/shared';
 
-import { NotFound } from '@/components/NotFound';
+import { NotFound } from '@/components/feedback/NotFound';
 
 /**
  * Admin mode: the Admin pages, for Admins only (from `/me`). To everyone else each address under it

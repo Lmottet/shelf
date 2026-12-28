@@ -6,12 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { createBirthday, deleteBirthday, replaceBirthday, type Birthday } from '@shelf/contract';
 import { birthdayList } from '@shelf/shared';
 
-import { NotFound } from '@/components/NotFound';
+import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { Loaded } from '../content/Loaded';

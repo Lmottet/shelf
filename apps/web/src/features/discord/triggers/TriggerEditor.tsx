@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { createTrigger, deleteTrigger, replaceTrigger, type Trigger } from '@shelf/contract';
 import { triggerList } from '@shelf/shared';
 
-import { NotFound } from '@/components/NotFound';
+import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { Loaded } from '../content/Loaded';

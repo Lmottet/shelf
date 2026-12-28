@@ -6,9 +6,9 @@ import react from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-import { parseEnv } from './src/lib/env-schema.ts';
-import { securityHeaders } from './src/lib/security-headers.ts';
-import { warnOfFailedUpload } from './src/lib/source-map-warning.ts';
+import { parseEnv } from './src/libs/env-schema.ts';
+import { securityHeaders } from './src/libs/security-headers.ts';
+import { warnOfFailedUpload } from './src/libs/source-map-warning.ts';
 
 /** Writes `dist/_headers`, from what this build calls and the page it ships. */
 function headersFile(apiUrl: string, sentryDsn: string | undefined): Plugin {

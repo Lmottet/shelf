@@ -7,7 +7,7 @@ import { listTriggers } from '@shelf/contract';
 import { triggerList } from '@shelf/shared';
 
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';

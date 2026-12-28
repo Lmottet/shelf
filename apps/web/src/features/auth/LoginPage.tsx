@@ -3,12 +3,12 @@ import { getRouteApi, Link, Navigate } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { CenteredPage } from '@/components/CenteredPage';
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
-import { env } from '@/lib/env';
-import { apiReturnPath } from '@/lib/return-path';
-import { meQuery } from '@/lib/session';
+import { env } from '@/libs/env';
+import { meQuery } from '@/libs/session/session';
+import { apiReturnPath } from '@/utils/return-path';
 
 const route = getRouteApi('/login');
 

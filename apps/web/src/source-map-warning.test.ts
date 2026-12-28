@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { warnOfFailedUpload } from './lib/source-map-warning.ts';
+import { warnOfFailedUpload } from './libs/source-map-warning.ts';
 
 describe('a source map upload that fails', () => {
   it('is a warning of the deploy, on one line, and does not throw', () => {

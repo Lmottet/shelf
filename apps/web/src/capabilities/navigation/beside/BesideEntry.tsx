@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 
 import { createLink } from '@tanstack/react-router';
 
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 interface EntryProps extends ComponentProps<'a'> {
   /** Decoration: the heading says the same. */

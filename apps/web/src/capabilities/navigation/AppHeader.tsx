@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next';
 
 import { isAdmin } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
-import { useSignOut } from '@/features/auth/use-sign-out';
+import { useSignOut } from '@/libs/session/use-sign-out';
 
 import { adminPlaces, memberPlaces, PlacesNav } from './PlacesNav';
 import { UserMenu } from './UserMenu';

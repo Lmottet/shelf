@@ -1,7 +1,7 @@
 import { flush, getClient, type ErrorEvent } from '@sentry/react';
 import { afterEach } from 'vitest';
 
-import { startReporting } from '@/lib/report';
+import { startReporting } from '@/libs/report';
 
 /**
  * Turns reporting on, as a production build with a DSN does, and keeps what would leave the browser.

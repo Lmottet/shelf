@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { deleteGuild, endSilence, resetNextSong, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
 import { CLUB_TIME_ZONE, discordContentKeys, errorMessageKey, guildKeys } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { unwrap } from '@/lib/api';
+import { unwrap } from '@/libs/api';
 
 import { ChannelPicker } from './ChannelPicker';
 

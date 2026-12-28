@@ -4,7 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
-import { LoadFailure } from '@/components/LoadFailure';
+import { LoadFailure } from '@/components/feedback/LoadFailure';
 
 /** What `children` makes of a list, once it is read. */
 export function Loaded<Data>({ query, children }: Readonly<{ query: UseQueryResult<Data>; children: (data: Data) => ReactNode }>) {

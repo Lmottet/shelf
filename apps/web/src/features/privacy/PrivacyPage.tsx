@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { PageTitle } from '@/components/PageTitle';
+import { LanguageSwitcher } from '@/components/base/LanguageSwitcher';
+import { PageTitle } from '@/components/layout/PageTitle';
 
 const contact = 'privacy@hexbound.page';
 

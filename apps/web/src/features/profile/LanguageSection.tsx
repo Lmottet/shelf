@@ -2,8 +2,8 @@ import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
-import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { LanguageSwitcher } from '@/components/base/LanguageSwitcher';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 
 import { useSwitchLanguage } from './use-switch-language';
 

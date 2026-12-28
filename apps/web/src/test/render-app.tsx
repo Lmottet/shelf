@@ -4,10 +4,10 @@ import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { vi } from 'vitest';
 
-import { App } from '@/components/App';
-import { createI18n } from '@/lib/i18n';
-import { createQueryClient } from '@/lib/query-client';
-import { createAppRouter } from '@/lib/router';
+import { App } from '@/App';
+import { createI18n } from '@/libs/i18n';
+import { createQueryClient } from '@/libs/query-client';
+import { createAppRouter } from '@/router';
 
 export interface RenderAppOptions {
   /** The browser's preferred languages, most preferred first (`navigator.languages`). */

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { Tag } from '@shelf/contract/model';
 
-import { AddressInput } from '@/components/AddressInput';
+import { AddressInput } from '@/components/base/AddressInput';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

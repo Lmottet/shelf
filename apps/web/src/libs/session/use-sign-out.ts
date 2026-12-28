@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 
-import { endSession, revokeSession } from '@/lib/session';
+import { endSession, revokeSession } from '@/libs/session/session';
 
 /** Signs the User out: the API revokes the Session, then the app forgets it and shows /login. */
 export function useSignOut() {

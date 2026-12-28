@@ -2,7 +2,7 @@ import { linkOptions } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { SectionWithTabs } from '@/components/SectionWithTabs';
+import { SectionWithTabs } from '@/components/layout/SectionWithTabs';
 
 const tabs = [
   // Exact: every other tab's address starts with this one.

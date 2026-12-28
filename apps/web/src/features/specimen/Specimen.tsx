@@ -4,8 +4,8 @@ import { BookPlus, Moon, ScanBarcode, Sun, Trash2 } from 'lucide-react';
 
 import { NNBSP } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
-import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { LanguageSwitcher } from '@/components/base/LanguageSwitcher';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';

@@ -3,12 +3,12 @@ import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
 import type { i18n } from 'i18next';
 
-import { ErrorScreen } from '@/components/ErrorScreen';
-import { PageLoading } from '@/components/PageLoading';
+import { ErrorScreen } from '@/components/feedback/ErrorScreen';
+import { PageLoading } from '@/components/feedback/PageLoading';
 import { routeTree } from '@/routeTree.gen';
 
-import { reportError, reportsAbout } from './report';
-import { endSessionOnUnauthorized, ShelfUnreachableError } from './session';
+import { reportError, reportsAbout } from './libs/report';
+import { endSessionOnUnauthorized, ShelfUnreachableError } from './libs/session/session';
 
 /** What every route's `beforeLoad` and `loader` receive. */
 export interface RouterContext {

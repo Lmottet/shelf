@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { LanguageSwitcher } from '@/components/base/LanguageSwitcher';
 
 /**
  * A page outside the signed-in frame (/login, the display-name step, an unknown path): a narrow

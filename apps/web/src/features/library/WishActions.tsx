@@ -8,7 +8,7 @@ import { listItemLoans, listItemQuotes, removeLibraryItem, updateLibraryItem } f
 import type { OwnLibraryItem } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,8 +20,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/lib/api';
-import { shownLanguage } from '@/lib/i18n';
+import { unwrap } from '@/libs/api';
+import { shownLanguage } from '@/libs/i18n';
 
 import { focusBook, useItemSaved } from './items';
 import { useLibraryRefresh } from './reading';

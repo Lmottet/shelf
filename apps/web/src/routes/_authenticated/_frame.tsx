@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { SignedInFrame } from '@/components/frame/SignedInFrame';
-import { NotFound } from '@/components/NotFound';
+import { SignedInFrame } from '@/capabilities/navigation/SignedInFrame';
+import { NotFound } from '@/components/feedback/NotFound';
 
 /** Signed-in pages inside the frame (header with the user menu). Steps outside it sit next to this route. */
 export const Route = createFileRoute('/_authenticated/_frame')({

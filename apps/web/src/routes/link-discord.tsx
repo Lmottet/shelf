@@ -1,9 +1,9 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-import { GuardError } from '@/components/CantReachShelf';
+import { GuardError } from '@/components/feedback/CantReachShelf';
 import { LinkDiscordPage } from '@/features/discord-link/LinkDiscordPage';
-import { rememberedLinkRequest, rememberLinkRequest } from '@/lib/link-request';
-import { requireSignedIn } from '@/lib/session';
+import { rememberedLinkRequest, rememberLinkRequest } from '@/libs/link-request';
+import { requireSignedIn } from '@/libs/session/session';
 
 // Not under `_authenticated`: its guard would send the whole address, token included, to /login.
 export const Route = createFileRoute('/link-discord')({

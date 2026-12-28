@@ -7,11 +7,11 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
 
-import { useBeside } from '@/components/beside/Beside';
-import { LoadFailure } from '@/components/LoadFailure';
-import { TitleNote } from '@/components/TitleNote';
+import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
-import { shownLanguage } from '@/lib/i18n';
+import { shownLanguage } from '@/libs/i18n';
 
 import { BookEntry } from './BookEntry';
 import { isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
