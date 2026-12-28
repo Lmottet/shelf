@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN c.id END AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.notes, i.created_at, c.id AS \"current_id?\",\n           c.started_on AS \"started_on?: Day\", c.finished_on AS \"finished_on?: Day\",\n           c.outcome AS \"outcome?: Outcome\"  FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    LEFT JOIN LATERAL (\n                        SELECT x.id, x.started_on, x.finished_on, x.outcome\n                        FROM reading_rank k\n                        JOIN readings x ON x.id = k.id\n                        WHERE k.library_item_id = i.id AND k.rank = 1\n                    ) c ON true\n                    WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2) ORDER BY i.created_at, i.id",
+  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN s.reading_id END AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.notes, i.created_at, s.reading_id AS \"current_id?\",\n           s.started_on AS \"started_on?: Day\", s.finished_on AS \"finished_on?: Day\",\n           s.outcome AS \"outcome?: Outcome\"  FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2) ORDER BY i.created_at, i.id",
   "describe": {
     "columns": [
       {
@@ -98,8 +98,8 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "readings",
-            "name": "id"
+            "table": "library_item_reading_status",
+            "name": "reading_id"
           }
         }
       },
@@ -109,7 +109,7 @@
         "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "readings",
+            "table": "library_item_reading_status",
             "name": "started_on"
           }
         }
@@ -120,7 +120,7 @@
         "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "readings",
+            "table": "library_item_reading_status",
             "name": "finished_on"
           }
         }
@@ -131,7 +131,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "readings",
+            "table": "library_item_reading_status",
             "name": "outcome"
           }
         }
@@ -153,11 +153,11 @@
       null,
       true,
       false,
-      false,
+      true,
       true,
       true,
       true
     ]
   },
-  "hash": "bfc6f7b533eaa993e01d09e62dcd986054651ba0d58da6a4dd672d7425eb73f2"
+  "hash": "abf3014cd7e0be583f0ced1720cd670d1cfde410b4c7acacf936cef991a50824"
 }
