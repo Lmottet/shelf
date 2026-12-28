@@ -7,11 +7,19 @@ import { isLanguage, languages, resources as sharedResources, type Language } fr
 import * as app from '@/components/strings';
 import * as admin from '@/features/admin/strings';
 import * as login from '@/features/auth/strings';
+import * as author from '@/features/author/strings';
+import * as book from '@/features/book/strings';
 import * as discordLink from '@/features/discord-link/strings';
 import * as discord from '@/features/discord/strings';
 import * as displayName from '@/features/display-name/strings';
+import * as group from '@/features/group/strings';
 import * as home from '@/features/home/strings';
+import * as library from '@/features/library/strings';
+import * as meetings from '@/features/meetings/strings';
+import * as memberLibrary from '@/features/member-library/strings';
 import * as profile from '@/features/profile/strings';
+import * as series from '@/features/series/strings';
+import * as stats from '@/features/stats/strings';
 
 /** Where the User's choice of language is kept on this browser (read by the detector). */
 const choiceKey = 'i18nextLng';
@@ -50,6 +58,14 @@ export const resources = {
     discord: discord.fr,
     discordLink: discordLink.fr,
     profile: profile.fr,
+    library: library.fr,
+    book: book.fr,
+    author: author.fr,
+    series: series.fr,
+    group: group.fr,
+    memberLibrary: memberLibrary.fr,
+    meetings: meetings.fr,
+    stats: stats.fr,
   },
   en: {
     ...sharedResources.en,
@@ -61,6 +77,14 @@ export const resources = {
     discord: discord.en,
     discordLink: discordLink.en,
     profile: profile.en,
+    library: library.en,
+    book: book.en,
+    author: author.en,
+    series: series.en,
+    group: group.en,
+    memberLibrary: memberLibrary.en,
+    meetings: meetings.en,
+    stats: stats.en,
   },
 } as const;
 

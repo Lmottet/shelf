@@ -1,7 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router';
-
-import { AdminHome } from '@/features/admin/AdminHome';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/_authenticated/_frame/admin/')({
-  component: AdminHome,
+  beforeLoad: () => {
+    throw redirect({ to: '/admin/meetings', replace: true });
+  },
 });

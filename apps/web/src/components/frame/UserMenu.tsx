@@ -1,6 +1,6 @@
 import { Link, useRouteContext } from '@tanstack/react-router';
 
-import { ChevronDown, CircleUser, LogOut } from 'lucide-react';
+import { ChevronDown, CircleUser, LogOut, Newspaper } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { nameToShow } from '@shelf/shared';
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { useSignOut } from '@/features/auth/use-sign-out';
 
-/** The signed-in User's name, opening a menu with the profile and sign-out. The header shows a sign-out failure. */
+/** The signed-in User's name, opening a menu with the profile, the blog and sign-out. The header shows a sign-out failure. */
 export function UserMenu({ signOut }: Readonly<{ signOut: ReturnType<typeof useSignOut> }>) {
   const { t } = useTranslation();
   const { me } = useRouteContext({ from: '/_authenticated' });
@@ -42,6 +42,13 @@ export function UserMenu({ signOut }: Readonly<{ signOut: ReturnType<typeof useS
             <CircleUser aria-hidden />
             {t('frame.profile')}
           </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          {/* A plain link: the blog is served outside this app (ADR 0013). */}
+          <a href='/blog'>
+            <Newspaper aria-hidden />
+            {t('frame.blog')}
+          </a>
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={signOut.isPending}

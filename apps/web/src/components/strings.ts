@@ -1,11 +1,15 @@
 import { NNBSP, type TranslationsOf } from '@shelf/shared';
 
-/** The app frame's strings (namespace `app`): header, loading, language switcher, not found. */
+/** The app frame's strings (namespace `app`): header and navigation, loading, language switcher, not found. */
 export const fr = {
   appName: 'Shelf',
   loading: 'Chargement…',
   frame: {
     navigation: 'Navigation',
+    places: { home: 'Accueil', library: 'Ma bibliothèque', group: 'Le groupe', meetings: 'Club de lecture', stats: 'Statistiques' },
+    admin: { meetings: 'Rencontres', blog: 'Blog', catalogue: 'Catalogue', members: 'Membres', discord: 'Discord', leave: 'Quitter' },
+    add: 'Ajouter',
+    blog: 'Blog',
     userMenu: `Menu${NNBSP}: {{name}}`,
     profile: 'Profil',
     signOut: 'Se déconnecter',
@@ -23,6 +27,11 @@ export const fr = {
     description: 'Cette page n’a pas pu s’afficher.',
     retry: 'Réessayer',
   },
+  cantReach: {
+    title: 'Impossible de joindre Shelf',
+    description: 'Vérifie ta connexion, ou patiente un instant.',
+    retry: 'Réessayer',
+  },
   notFound: {
     title: 'Page introuvable',
     description: 'Cette adresse ne mène à aucune page.',
@@ -35,6 +44,10 @@ export const en = {
   loading: 'Loading…',
   frame: {
     navigation: 'Navigation',
+    places: { home: 'Home', library: 'My library', group: 'The group', meetings: 'Book club', stats: 'Stats' },
+    admin: { meetings: 'Meetings', blog: 'Blog', catalogue: 'Catalogue', members: 'Members', discord: 'Discord', leave: 'Leave' },
+    add: 'Add',
+    blog: 'Blog',
     userMenu: 'Menu: {{name}}',
     profile: 'Profile',
     signOut: 'Sign out',
@@ -48,6 +61,11 @@ export const en = {
   crash: {
     title: 'Something went wrong',
     description: 'This page couldn’t be shown.',
+    retry: 'Try again',
+  },
+  cantReach: {
+    title: 'Can’t reach Shelf',
+    description: 'Check your connection, or give it a moment.',
     retry: 'Try again',
   },
   notFound: {
