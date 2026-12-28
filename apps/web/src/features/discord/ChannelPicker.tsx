@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { listGuildChannels, type Guild } from '@shelf/contract';
 import { guildChannelsQueryOptions } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { LoadFailure } from '@/components/LoadFailure';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { unwrap } from '@/lib/api';
@@ -57,7 +57,7 @@ export function ChannelPicker({ guild, disabled, onPick }: Readonly<ChannelPicke
         ))}
       </NativeSelect>
       {isMissing && channels.data ? <p className='text-destructive text-sm'>{t('unavailableChannelHint')}</p> : null}
-      {channels.isLoadingError ? <ErrorAlert>{t('channelsError')}</ErrorAlert> : null}
+      {channels.isLoadingError ? <LoadFailure error={channels.error} message={t('channelsError')} onRetry={() => void channels.refetch()} /> : null}
     </div>
   );
 }

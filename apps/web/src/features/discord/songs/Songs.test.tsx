@@ -16,7 +16,7 @@ import {
 } from '@shelf/contract';
 import { NNBSP } from '@shelf/shared';
 
-import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { aHold, aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -137,6 +137,15 @@ describe('the list of Songs', () => {
 
     await user.type(screen.getByRole('searchbox'), 'zzz');
     expect(await screen.findByText('Nothing matches.')).toBeInTheDocument();
+  });
+
+  it('keeps the cursor where you type in the filter', async () => {
+    api([aSong(), pear]);
+    const { user } = renderApp('/admin/discord/songs?q=ae', { languages: ['en'] });
+
+    await user.type(await screen.findByRole('searchbox', { name: 'Filter' }), 'xy', { initialSelectionStart: 1, initialSelectionEnd: 1 });
+
+    expect(screen.getByRole('searchbox', { name: 'Filter' })).toHaveValue('axye');
   });
 
   it('starts filtered from the address', async () => {
@@ -283,6 +292,51 @@ describe('writing a Song', () => {
     });
     expect(state.sent).toEqual([{ name: 'Apple waltz', body: 'Round the core!', all_guilds: true, guild_ids: [] }]);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('stays where you went when you leave while it is saving', async () => {
+    api([aSong()]);
+    const held = aHold();
+    const url = apiUrl(getReplaceSongUrl('song-apple'));
+    server.use(
+      http.put(url, async () => {
+        await held.released;
+        return HttpResponse.json(aSong({ body: 'Round the core!' }));
+      }),
+    );
+    const { router, user, queryClient } = renderApp('/admin/discord/songs/song-apple', { languages: ['en'] });
+    await user.type(await screen.findByRole('textbox', { name: 'Text' }), '!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await user.click(screen.getByRole('link', { name: 'Guilds' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave' }));
+    await screen.findByRole('list', { name: 'Guilds' });
+    held.release();
+    await waitFor(() => {
+      expect(queryClient.isMutating()).toBe(0);
+    });
+
+    expect(router.state.location.pathname).toBe('/admin/discord');
+  });
+
+  it('says why a deletion failed after a save had failed', async () => {
+    api([aSong()]);
+    const url = apiUrl(getReplaceSongUrl('song-apple'));
+    const goneUrl = apiUrl(getDeleteSongUrl('song-apple'));
+    server.use(
+      http.put(url, () => problemResponse(aProblem(500, 'internal'))),
+      http.delete(goneUrl, () => problemResponse(aProblem(403, 'forbidden'))),
+    );
+    const { user } = renderApp('/admin/discord/songs/song-apple', { languages: ['en'] });
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong on the server.');
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete for good' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('You don’t have access to this.');
+    });
   });
 
   it('confirms a deletion, naming the Song', async () => {

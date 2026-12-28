@@ -48,6 +48,8 @@ export function useFinishReading(item: OwnLibraryItem) {
 export function useRating(item: OwnLibraryItem) {
   const saved = useItemSaved(item.id);
   return useMutation({
+    // In the order they were picked: the last one picked is the one kept.
+    scope: { id: `rating-${item.id}` },
     mutationFn: (rating: number) => unwrap(updateLibraryItem(item.id, { rating })),
     onSuccess: (_, rating) => saved((held) => ({ ...held, rating })),
     onError: useLibraryRefresh(),

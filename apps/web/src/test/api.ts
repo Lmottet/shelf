@@ -9,6 +9,17 @@ export function apiUrl(path: string): string {
   return env.VITE_API_URL + path;
 }
 
+/** Holds a handler's answer until the test releases it. */
+export function aHold() {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return {
+    released: promise,
+    release: () => {
+      resolve(undefined);
+    },
+  };
+}
+
 /** A signed-in User as `GET /me` returns it. */
 export function aMe(overrides: Partial<Me> = {}): Me {
   return {

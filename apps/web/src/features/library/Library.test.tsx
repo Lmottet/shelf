@@ -14,7 +14,7 @@ import {
   type Quote,
 } from '@shelf/contract';
 
-import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { aHold, aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { anItem, aQuote, aReading, itemsHandler } from '@/test/library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -175,6 +175,42 @@ describe('My library', () => {
       expect(screen.queryByText('Finished. Rate it?')).not.toBeInTheDocument();
     });
     expect(rated).toEqual({ rating: 4 });
+  });
+
+  it('saves two quick ratings one after the other', async () => {
+    const book = anItem('Kindred', { reading: true });
+    const held = library(book);
+    const first = aHold();
+    const sent: number[] = [];
+    const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
+    server.use(
+      http.patch(finishUrl, () => {
+        held.items = [{ ...book, reading_status: 'finished' }];
+        return HttpResponse.json(aReading(book, { outcome: 'finished' }));
+      }),
+      http.patch(itemUrl, async ({ request }) => {
+        const { rating } = (await request.json()) as { rating: number };
+        sent.push(rating);
+        if (sent.length === 1) await first.released;
+        held.items = [{ ...book, reading_status: 'finished', rating }];
+        return HttpResponse.json(held.items[0]);
+      }),
+    );
+    const { user } = renderApp('/library', en);
+    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+
+    await user.click(await screen.findByRole('button', { name: '3 stars' }));
+    await user.click(screen.getByRole('button', { name: '5 stars' }));
+    await screen.findByRole('button', { name: '5 stars', pressed: true });
+    // Time for a second request to leave, were it going to.
+    await delay(50);
+    expect(sent).toEqual([3]);
+    first.release();
+
+    await waitFor(() => {
+      expect(sent).toEqual([3, 5]);
+    });
   });
 
   it('says why a start failed, beside the button', async () => {

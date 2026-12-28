@@ -4,8 +4,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
+import { AddressInput } from '@/components/AddressInput';
 import { LoadFailure } from '@/components/LoadFailure';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 import { hasText } from './match-text';
@@ -75,14 +75,7 @@ export function ContentList<Entry extends { id: string }>({
       <>
         <div className='flex flex-col gap-1.5'>
           <Label htmlFor={id}>{t('content.filter')}</Label>
-          <Input
-            id={id}
-            type='search'
-            value={filter}
-            onChange={(event) => {
-              onFilter(event.target.value);
-            }}
-          />
+          <AddressInput id={id} type='search' value={filter} onChange={onFilter} />
         </div>
         {shown.length === 0 ? <p className='text-muted-foreground'>{t('content.noMatch')}</p> : (grouped() ?? lines(shown, `${id}-title`))}
       </>
