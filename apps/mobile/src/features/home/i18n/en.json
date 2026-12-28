@@ -1,0 +1,21 @@
+{
+  "title": "Hexbound",
+  "signedInAs": "Signed in as {{name}}",
+  "signOut": "Sign out",
+  "language": {
+    "label": "Language",
+    "names": {
+      "fr": "Français",
+      "en": "English"
+    },
+    "notSaved": "The language wasn’t saved. Try again."
+  },
+  "api": {
+    "title": "API",
+    "checking": "Checking the API…",
+    "reachable": "API reachable",
+    "unreachable": "API unreachable",
+    "build": "Build {{sha}}",
+    "retry": "Check again"
+  }
+}

@@ -9,23 +9,22 @@ import { sharedNamespaces, resources as sharedResources } from '@shelf/shared';
 import { useSession } from '@/libs/session';
 
 import { deviceLanguage, languageToShow } from './language';
-import { appNamespaces, appStrings } from './strings';
-
-/** Each language holds the shared `domain` and `errors` namespaces plus the app's own. */
-export const resources = {
-  fr: { ...sharedResources.fr, ...appStrings.fr },
-  en: { ...sharedResources.en, ...appStrings.en },
-} as const;
+import { onRegistered, registered } from './registry';
 
 const i18n = createInstance();
 
+// Each language holds the shared `domain` and `errors` namespaces plus what the `i18n` folders registered.
 void i18n.use(initReactI18next).init({
-  resources,
-  ns: [...sharedNamespaces, ...appNamespaces],
+  resources: { fr: { ...sharedResources.fr, ...registered.fr }, en: { ...sharedResources.en, ...registered.en } },
+  ns: [...sharedNamespaces, ...Object.keys(registered.fr)],
   defaultNS: 'home',
   lng: deviceLanguage(getLocales()[0].languageCode),
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
+});
+
+onRegistered((language, namespace, strings) => {
+  i18n.addResourceBundle(language, namespace, strings);
 });
 
 /** Keeps the app in the language `languageToShow` gives, as Me, the phone's or its per-app language changes. */

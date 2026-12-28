@@ -1,0 +1,14 @@
+{
+  "title": "Hexbound",
+  "tagline": "Your library, on your phone.",
+  "signIn": "Sign in with Google",
+  "signingIn": "Signing in…",
+  "error": {
+    "refused": "This Google account has no invitation to Hexbound. Ask an admin to invite it, or pick another account.",
+    "unavailable": "Google or Hexbound can’t be reached right now. Try again later.",
+    "failed": "Sign-in didn’t work. Please try again."
+  },
+  "notice": {
+    "sessionEnded": "Your session has ended. Sign in again to continue."
+  }
+}
