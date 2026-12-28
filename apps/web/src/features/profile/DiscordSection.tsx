@@ -1,25 +1,12 @@
 import { useId } from 'react';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-
 import { useTranslation } from 'react-i18next';
 
-import { deleteOwnDiscordLink, getOwnDiscordLink } from '@shelf/contract';
-import { discordLinkKeys, errorMessageKey, isNotFound, ownDiscordLinkQueryOptions } from '@shelf/shared';
+import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
-
-const ownLink = ownDiscordLinkQueryOptions(async (signal) => {
-  try {
-    return await unwrap(getOwnDiscordLink({ signal }));
-  } catch (error) {
-    // No link: the API answers 404.
-    if (isNotFound(error)) return null;
-    throw error;
-  }
-});
+import { useOwnDiscordLink, useUnlinkDiscord } from '@/domain/discord-link/queries';
 
 /** The Discord link with Unlink, or how to link one. It loads and fails on its own. */
 export function DiscordSection() {
@@ -37,24 +24,8 @@ export function DiscordSection() {
 
 function OwnLink() {
   const { t } = useTranslation(['profile', 'errors']);
-  const queryClient = useQueryClient();
-
-  const link = useQuery(ownLink);
-  const unlink = useMutation({
-    mutationFn: async () => {
-      try {
-        await unwrap(deleteOwnDiscordLink());
-      } catch (error) {
-        // Already gone: /unlink on Discord, or another tab.
-        if (!isNotFound(error)) throw error;
-      }
-    },
-    onSuccess: async () => {
-      // A refetch begun before could answer later, with the old link.
-      await queryClient.cancelQueries({ queryKey: discordLinkKeys.own() });
-      queryClient.setQueryData(discordLinkKeys.own(), null);
-    },
-  });
+  const link = useOwnDiscordLink();
+  const unlink = useUnlinkDiscord();
 
   if (link.data === undefined) {
     if (link.error === null) return <p role='status'>{t('loading')}</p>;

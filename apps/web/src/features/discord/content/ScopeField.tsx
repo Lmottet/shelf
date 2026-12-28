@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useGuilds } from '@/domain/guild/queries';
 
-import { sortedIds, useGuilds, type Scope } from './scope';
+import { sortedIds, type Scope } from './scope';
 
 interface ScopeFieldProps {
   value: Scope;

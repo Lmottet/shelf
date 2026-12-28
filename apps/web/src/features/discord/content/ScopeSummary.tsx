@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
 import { Badge } from '@/components/ui/badge';
+import { useGuilds } from '@/domain/guild/queries';
 
-import { isShownNowhere, useGuilds, type Scope } from './scope';
+import { isShownNowhere, type Scope } from './scope';
 
 /** Where an entry shows, on its line of a list. */
 export function ScopeSummary({ scope }: Readonly<{ scope: Scope }>) {

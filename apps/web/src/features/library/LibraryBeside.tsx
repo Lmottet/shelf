@@ -1,7 +1,7 @@
 import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
 import { Cover } from '@/components/ui/cover';
-
-import { useOwnItems, useStatusText } from './items';
+import { useOwnItems } from '@/domain/library-item/queries';
+import { useStatusText } from '@/features/library-item/wording';
 
 /** Your books as a list showed them, kept beside one of them. */
 export function LibraryBeside({ ids }: Readonly<{ ids: readonly string[] }>) {

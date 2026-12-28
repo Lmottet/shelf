@@ -5,10 +5,10 @@ import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
+import { useFinishReading, useRating } from '@/domain/library-item/queries';
 
-import { focusBook } from './items';
+import { focusBook } from './focus';
 import { RatingInput } from './Rating';
-import { useFinishReading, useRating } from './reading';
 import { StartReading } from './StartReading';
 
 interface ReadingActionsProps {
@@ -21,7 +21,7 @@ interface ReadingActionsProps {
 
 /** Says a book just finished is so, and takes its rating. */
 function AfterFinishing({ item, finished, onAct }: Readonly<Pick<ReadingActionsProps, 'item' | 'finished' | 'onAct'>>) {
-  const { t } = useTranslation(['library', 'errors']);
+  const { t } = useTranslation(['libraryItem', 'errors']);
   const rate = useRating(item);
   const note = item.rating ? 'actions.finishedRated' : 'actions.finished';
   const rating = rate.isPending ? rate.variables : item.rating;
@@ -48,7 +48,7 @@ function AfterFinishing({ item, finished, onAct }: Readonly<Pick<ReadingActionsP
 
 /** Start a book not started, finish one being read, then rate it: one press each, dated today. */
 export function ReadingActions({ item, finished, onFinished, onAct }: Readonly<ReadingActionsProps>) {
-  const { t } = useTranslation(['library', 'errors']);
+  const { t } = useTranslation(['libraryItem', 'errors']);
   const finish = useFinishReading(item);
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
 

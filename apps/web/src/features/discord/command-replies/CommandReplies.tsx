@@ -1,23 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { listCommandReplies, type CommandReply, type CommandReplyList } from '@shelf/contract';
-import { commandReplyList } from '@shelf/shared';
+import type { CommandReply } from '@shelf/contract/model';
 
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
+import { useCommandReplies } from '@/domain/command-reply/queries';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';
 
 const route = getRouteApi('/_authenticated/_frame/admin/discord/command-replies/');
-
-/** What `select` takes from the list: the replies, or the commands that can have them. */
-export function useCommandReplies<Selected>(select: (list: CommandReplyList) => Selected) {
-  return useQuery({ ...commandReplyList.options((signal) => unwrap(listCommandReplies({ signal }))), select });
-}
 
 /** What the API says a command does, in the language shown. */
 export function useDescription() {

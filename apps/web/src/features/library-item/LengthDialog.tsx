@@ -10,8 +10,7 @@ import { Button } from '@/components/ui/button';
 import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-
-import { lengthFields } from './items';
+import { lengthFields } from '@/domain/library-item/item';
 
 /** What is counted for each Format; audio adds hours to its minutes. */
 const counts = {
@@ -38,7 +37,7 @@ interface LengthDialogProps {
 
 /** The form itself, mounted only while the dialog is open, so that each opening starts empty. */
 function LengthForm({ format, error, isBusy, onStart }: Readonly<Omit<LengthDialogProps, 'onCloseAutoFocus'>>) {
-  const { t } = useTranslation('library');
+  const { t } = useTranslation('libraryItem');
   const form = useForm<Values>({ defaultValues: { hours: '', count: '' } });
 
   const field = (name: keyof Values, label: string, max: number) => (
@@ -100,7 +99,7 @@ function LengthForm({ format, error, isBusy, onStart }: Readonly<Omit<LengthDial
 
 /** Asked before a Reading starts on a book of unknown Length, in the unit of its Format. It can be skipped. */
 export function LengthDialog({ onCloseAutoFocus, ...props }: Readonly<LengthDialogProps>) {
-  const { t } = useTranslation('library');
+  const { t } = useTranslation('libraryItem');
   return (
     <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
       <DialogHeader>

@@ -8,14 +8,15 @@ import { errorMessageKey } from '@shelf/shared';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogTrigger } from '@/components/ui/dialog';
+import { isLengthUnknown } from '@/domain/library-item/item';
+import { useStartReading } from '@/domain/library-item/queries';
 
-import { focusBook } from './items';
+import { focusBook } from './focus';
 import { LengthDialog } from './LengthDialog';
-import { isLengthUnknown, useStartReading } from './reading';
 
 /** Start, in one press, or through the dialog that asks for an unknown Length. */
 export function StartReading({ item, onAct }: Readonly<{ item: OwnLibraryItem; onAct: () => void }>) {
-  const { t } = useTranslation(['library', 'errors']);
+  const { t } = useTranslation(['libraryItem', 'errors']);
   const [asking, setAsking] = useState(false);
   const startedRef = useRef(false);
   const start = useStartReading(item);

@@ -3,7 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { createBirthday, deleteBirthday, replaceBirthday, type Birthday } from '@shelf/contract';
+import type { Birthday } from '@shelf/contract/model';
 import { birthdayList } from '@shelf/shared';
 
 import { NotFound } from '@/components/feedback/NotFound';
@@ -11,14 +11,14 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/comp
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { unwrap } from '@/libs/api';
+import { removeBirthday, saveBirthday, useBirthdays } from '@/domain/birthday/queries';
+import { useGuilds } from '@/domain/guild/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { Loaded } from '../content/Loaded';
-import { sentScope, sortedIds, useGuilds, type Scope } from '../content/scope';
+import { sentScope, sortedIds, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
-import { useBirthdays } from './Birthdays';
 import { daysIn, monthName } from './date';
 
 interface Values {
@@ -89,14 +89,14 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
       listTo='/admin/discord/birthdays'
       save={({ name, month, day, body, scope }) => {
         const input = { name, month: Number(month), day: Number(day), body, guild_ids: sentScope(scope, guilds.data).guild_ids };
-        return birthday ? unwrap(replaceBirthday(birthday.id, input)) : unwrap(createBirthday(input));
+        return saveBirthday(birthday?.id, input);
       }}
       {...(birthday
         ? {
             removal: {
               id: birthday.id,
               title: t('birthdays.deleteTitle', { name: birthday.name }),
-              remove: () => unwrap(deleteBirthday(birthday.id)),
+              remove: () => removeBirthday(birthday.id),
             },
           }
         : {})}

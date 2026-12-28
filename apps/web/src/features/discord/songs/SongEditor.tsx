@@ -3,21 +3,21 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { createSong, deleteSong, replaceSong, type Song } from '@shelf/contract';
+import type { Song } from '@shelf/contract/model';
 import { ApiError, songList } from '@shelf/shared';
 
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { unwrap } from '@/libs/api';
+import { useGuilds } from '@/domain/guild/queries';
+import { removeSong, saveSong, useSongs } from '@/domain/song/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { Loaded } from '../content/Loaded';
-import { scopeOf, sentScope, useGuilds, type Scope } from '../content/scope';
+import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
-import { useSongs } from './Songs';
 
 interface Values {
   name: string;
@@ -71,10 +71,10 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
       listTo='/admin/discord/songs'
       save={({ name, body, scope }) => {
         const input = { name, body, ...sentScope(scope, guilds.data) };
-        return song ? unwrap(replaceSong(song.id, input)) : unwrap(createSong(input));
+        return saveSong(song?.id, input);
       }}
       refused={(error) => (error instanceof ApiError && error.code === 'conflict' ? { field: 'name', message: 'songs.nameTaken' } : undefined)}
-      {...(song ? { removal: { id: song.id, title: t('songs.deleteTitle', { name: song.name }), remove: () => unwrap(deleteSong(song.id)) } } : {})}
+      {...(song ? { removal: { id: song.id, title: t('songs.deleteTitle', { name: song.name }), remove: () => removeSong(song.id) } } : {})}
     >
       <FormField
         control={form.control}

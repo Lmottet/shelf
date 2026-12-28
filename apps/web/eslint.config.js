@@ -13,6 +13,28 @@ import tseslint from 'typescript-eslint';
 
 import { styleRules, typescriptRules } from '../../eslint.rules.mjs';
 
+/**
+ * Who may import whom: routes → features → domain → libs → utils; features also use capabilities and
+ * components, which use libs, components and hooks only. Every folder's block holds its whole list:
+ * a later `no-restricted-imports` replaces an earlier one.
+ */
+const layers = (files, forbidden, more = []) => ({
+  files,
+  ignores: ['**/*.test.{ts,tsx}'],
+  rules: {
+    'no-restricted-imports': ['error', { patterns: [...forbidden.map(([regex, message]) => ({ regex, message })), ...more] }],
+  },
+});
+
+const noRoutes = ['^@/routes/', 'Only the router reads the routes.'];
+const noFeatures = ['^@/features/', 'Nothing below features imports one.'];
+const noDomain = ['^@/domain/', 'Capabilities, components, libs and utils know no business entity.'];
+const noCapabilities = ['^@/capabilities/', 'Only features and routes compose capabilities.'];
+const noComponents = ['^@/components/', 'Domain and libs draw nothing.'];
+/** A feature is itself and `library-item`, the one feature others share. */
+const otherFeatures = ['^@/features/(?!library-item/)', 'Features do not import each other. A shared one is named in this rule.'];
+const noApiCalls = { regex: '^@shelf/contract$', allowTypeImports: true, message: 'Features hold no API code: it lives in domain/.' };
+
 export default defineConfig([
   globalIgnores(['dist/**', 'node_modules/**', 'scripts/**', '*.config.*', 'src/routeTree.gen.ts']),
 
@@ -75,6 +97,20 @@ export default defineConfig([
     files: ['src/components/ui/**/*.tsx', 'src/test/**/*.tsx'],
     rules: { 'unicorn/filename-case': ['error', { case: 'kebabCase', checkDirectories: false }] },
   },
+
+  layers(['src/features/*/*.{ts,tsx}'], [noRoutes, otherFeatures, ['^\\.\\./', 'A relative path leaves the feature: import from @/.']], [noApiCalls]),
+  layers(
+    ['src/features/*/*/**/*.{ts,tsx}'],
+    [noRoutes, otherFeatures, ['^\\.\\./\\.\\./', 'A relative path leaves the feature: import from @/.']],
+    [noApiCalls],
+  ),
+  layers(['src/domain/**/*.ts'], [noRoutes, noFeatures, noCapabilities, noComponents]),
+  layers(['src/capabilities/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain]),
+  layers(['src/components/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities]),
+  layers(['src/libs/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities]),
+  // Gathers every feature's strings, and the frame's, into i18next.
+  layers(['src/libs/i18n.ts'], [noRoutes, noDomain, noCapabilities]),
+  layers(['src/utils/**/*.ts'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents, ['^@/libs/', 'Utils import nothing from the app.']]),
 
   prettier,
 ]);

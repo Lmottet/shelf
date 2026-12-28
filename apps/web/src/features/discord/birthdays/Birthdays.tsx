@@ -1,23 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { listBirthdays } from '@shelf/contract';
-import { birthdayList } from '@shelf/shared';
-
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
+import { useBirthdays } from '@/domain/birthday/queries';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';
 import { dayAndMonth } from './date';
 
 const route = getRouteApi('/_authenticated/_frame/admin/discord/birthdays/');
-
-export function useBirthdays() {
-  return useQuery(birthdayList.options((signal) => unwrap(listBirthdays({ signal }))));
-}
 
 /** Every Birthday, through the year. */
 export function Birthdays() {

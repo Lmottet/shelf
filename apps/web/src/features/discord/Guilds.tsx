@@ -1,19 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
-
 import { useTranslation } from 'react-i18next';
 
-import { listGuilds } from '@shelf/contract';
-import { guildsQueryOptions } from '@shelf/shared';
-
 import { LoadFailure } from '@/components/feedback/LoadFailure';
-import { unwrap } from '@/libs/api';
+import { useGuilds } from '@/domain/guild/queries';
 
 import { GuildCard } from './GuildCard';
 
 /** Every Guild the bot is in or has been in, one card each, in the API's order (left ones last). */
 export function Guilds() {
   const { t } = useTranslation('discord');
-  const guilds = useQuery(guildsQueryOptions((signal) => unwrap(listGuilds({ signal }))));
+  const guilds = useGuilds();
 
   if (guilds.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
   if (guilds.isLoadingError) return <LoadFailure error={guilds.error} onRetry={() => void guilds.refetch()} />;

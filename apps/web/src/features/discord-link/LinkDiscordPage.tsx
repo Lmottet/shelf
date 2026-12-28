@@ -1,32 +1,17 @@
 import type { ReactNode } from 'react';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { cancelDiscordLink, confirmDiscordLink, previewDiscordLink } from '@shelf/contract';
-import { discordLinkKeys, errorMessageKey, isNotFound } from '@shelf/shared';
+import { errorMessageKey, isNotFound } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
-import { forgetLinkRequest } from '@/libs/link-request';
+import { useLinkRequest } from '@/domain/discord-link/queries';
 
 const route = getRouteApi('/link-discord');
-
-/** Forgets the request once it is over: expired, used, replaced and cancelled ones all answer 404. */
-async function spending<T>(call: Promise<T>): Promise<T> {
-  try {
-    const answer = await call;
-    forgetLinkRequest();
-    return answer;
-  } catch (error) {
-    if (isNotFound(error)) forgetLinkRequest();
-    throw error;
-  }
-}
 
 /** Where a `/link` address leads: who asks, then Confirm or Cancel. */
 export function LinkDiscordPage() {
@@ -58,32 +43,7 @@ function Ending({ children }: Readonly<{ children: ReactNode }>) {
 function LinkRequest({ token }: Readonly<{ token: string }>) {
   const { t } = useTranslation(['discordLink', 'errors']);
 
-  const queryClient = useQueryClient();
-
-  const preview = useQuery({
-    queryKey: discordLinkKeys.request(token),
-    queryFn: async ({ signal }) => {
-      try {
-        return await unwrap(previewDiscordLink({ token }, { signal }));
-      } catch (error) {
-        if (isNotFound(error)) forgetLinkRequest();
-        throw error;
-      }
-    },
-    staleTime: Infinity,
-    // Back from the profile, where the User may have unlinked.
-    refetchOnMount: 'always',
-  });
-  const confirm = useMutation({
-    mutationFn: () => spending(unwrap(confirmDiscordLink({ token }))),
-    // The profile must not show what it read before.
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: discordLinkKeys.own() });
-    },
-    // Linked meanwhile: show which side.
-    onError: (error) => (isNotFound(error) ? undefined : preview.refetch()),
-  });
-  const cancel = useMutation({ mutationFn: () => spending(unwrap(cancelDiscordLink({ token }))) });
+  const { preview, confirm, cancel } = useLinkRequest(token);
 
   if (confirm.isSuccess) return <Ending>{t('linked')}</Ending>;
   if (cancel.isSuccess) return <Ending>{t('cancelled')}</Ending>;

@@ -11,7 +11,7 @@ function StarShape({ filled }: Readonly<{ filled: boolean }>) {
 
 /** Your rating, as read. */
 export function Rating({ rating }: Readonly<{ rating: number }>) {
-  const { t } = useTranslation('library');
+  const { t } = useTranslation('libraryItem');
   return (
     <span role='img' aria-label={t('entry.rated', { rating })} className='inline-flex'>
       {stars.map((star) => (
@@ -23,7 +23,7 @@ export function Rating({ rating }: Readonly<{ rating: number }>) {
 
 /** Your rating, to give or change in one press. */
 export function RatingInput({ title, rating, onRate }: Readonly<{ title: string; rating: number; onRate: (rating: number) => void }>) {
-  const { t } = useTranslation('library');
+  const { t } = useTranslation('libraryItem');
   return (
     <div role='group' aria-label={t('actions.rate', { title })} className='-ml-1 flex'>
       {stars.map((star) => (
