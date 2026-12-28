@@ -9,9 +9,7 @@ use tokio::{sync::Mutex, time::Instant};
 use url::Url;
 
 use super::Answer;
-
-/// The most read of one provider answer; real ones are a few tens of KiB.
-const MAX_BODY_BYTES: usize = 1024 * 1024;
+use crate::capped::{self, Unread};
 
 /// Hands out call slots at least `interval` apart, first come first served.
 ///
@@ -128,8 +126,16 @@ impl Outbound {
                 .get(reqwest::header::CACHE_CONTROL)
                 .and_then(|v| v.to_str().ok())
                 .and_then(max_age);
-            let Some(body) = read_capped(res).await else {
-                return Answer::Unavailable;
+            let body = match capped::read(res).await {
+                Ok(body) => body,
+                Err(Unread::TooLarge) => {
+                    tracing::warn!("provider body too large");
+                    return Answer::Unavailable;
+                }
+                Err(Unread::Failed(e)) => {
+                    tracing::warn!(error = %e.without_url(), "provider body read failed");
+                    return Answer::Unavailable;
+                }
             };
             return match serde_json::from_slice::<T>(&body) {
                 Ok(body) => Answer::Known((body, max_age)),
@@ -140,28 +146,6 @@ impl Outbound {
             };
         }
         Answer::Unavailable
-    }
-}
-
-/// The body, or `None` (logged) if it cannot be read or passes
-/// [`MAX_BODY_BYTES`]. Counted as it arrives: a chunked answer declares no length.
-async fn read_capped(mut res: reqwest::Response) -> Option<Vec<u8>> {
-    let mut body = Vec::new();
-    loop {
-        match res.chunk().await {
-            Ok(Some(chunk)) if body.len() + chunk.len() <= MAX_BODY_BYTES => {
-                body.extend_from_slice(&chunk);
-            }
-            Ok(Some(_)) => {
-                tracing::warn!("provider body too large");
-                return None;
-            }
-            Ok(None) => return Some(body),
-            Err(e) => {
-                tracing::warn!(error = %e.without_url(), "provider body read failed");
-                return None;
-            }
-        }
     }
 }
 

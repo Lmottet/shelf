@@ -4,6 +4,7 @@ pub mod access;
 pub mod auth;
 pub(crate) mod authors;
 pub(crate) mod blog;
+pub(crate) mod capped;
 pub mod clock;
 pub mod config;
 pub(crate) mod day;

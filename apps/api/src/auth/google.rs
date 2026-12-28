@@ -17,7 +17,11 @@ use time::{Duration, OffsetDateTime};
 use tokio::sync::Mutex;
 use url::Url;
 
-use crate::{clock::Clock, config::Config};
+use crate::{
+    capped::{self, Unread},
+    clock::Clock,
+    config::Config,
+};
 
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const ISSUERS: [&str; 2] = ["https://accounts.google.com", "accounts.google.com"];
@@ -232,9 +236,13 @@ impl GoogleSignIn {
             tracing::warn!(status, "Google refused the signing keys request");
             return Err(Refusal::GoogleUnavailable);
         }
-        res.json::<JwkSet>()
+        let body = capped::read(res)
             .await
-            .map_err(|e| unreachable("signing keys", e))
+            .map_err(|e| unread("signing keys", e))?;
+        serde_json::from_slice(&body).map_err(|error| {
+            tracing::warn!(%error, "Google's signing keys are unreadable");
+            Refusal::GoogleUnavailable
+        })
     }
 
     /// Verify `token` for `audience`. When `nonce` is given the token must
@@ -331,9 +339,11 @@ impl GoogleSignIn {
         if !status.is_success() {
             return Err(Refusal::ExchangeFailed);
         }
-        Ok(res
-            .json::<TokenResponse>()
+        let body = capped::read(res)
             .await
+            .map_err(|e| unread("code exchange", e))?;
+        // The parser's error is not logged: it may quote the tokens.
+        Ok(serde_json::from_slice::<TokenResponse>(&body)
             .map_err(|_| Refusal::ExchangeFailed)?
             .id_token)
     }
@@ -343,6 +353,17 @@ impl GoogleSignIn {
 fn unreachable(call: &'static str, error: reqwest::Error) -> Refusal {
     tracing::warn!(call, error = %error.without_url(), "Google could not be reached");
     Refusal::GoogleUnavailable
+}
+
+/// An answer of Google's that was not read whole.
+fn unread(call: &'static str, why: Unread) -> Refusal {
+    match why {
+        Unread::Failed(error) => unreachable(call, error),
+        Unread::TooLarge => {
+            tracing::warn!(call, "Google's answer is too large");
+            Refusal::GoogleUnavailable
+        }
+    }
 }
 
 fn find(set: Option<&JwkSet>, kid: &str) -> Option<jsonwebtoken::jwk::Jwk> {
