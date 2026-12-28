@@ -70,6 +70,7 @@ export function PrivacyPage() {
             t('thirdParties.hosting'),
             t('thirdParties.cloudflare'),
             t('thirdParties.github'),
+            t('thirdParties.anthropic'),
             t('thirdParties.sentry'),
             t('thirdParties.discord'),
             t('thirdParties.expo'),
