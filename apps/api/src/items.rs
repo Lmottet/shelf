@@ -106,10 +106,12 @@ pub(crate) struct CurrentReading {
     /// `YYYY-MM-DD`, or null when unknown.
     #[schema(value_type = Option<String>, format = Date)]
     started_on: Option<Day>,
-    /// `YYYY-MM-DD`; null means the Reading is in progress.
+    /// `YYYY-MM-DD`; null while in progress, and when the date the Reading
+    /// ended is unknown.
     #[schema(value_type = Option<String>, format = Date)]
     finished_on: Option<Day>,
-    /// Set exactly when `finished_on` is.
+    /// Null exactly while the Reading is in progress; `finished_on` is null
+    /// then, and when the date it ended is unknown.
     outcome: Option<Outcome>,
 }
 

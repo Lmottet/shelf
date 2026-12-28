@@ -470,3 +470,40 @@ async fn a_goal_shows_to_every_viewer(pool: PgPool) {
     assert_eq!(seen["goal"], goal("pages", 300, 300, Some("2026-01-01")));
     assert_eq!(seen["pages_read"], 300);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reading_ended_without_a_date_counts_over_all_time_only(pool: PgPool) {
+    let u = cast(pool).await;
+    let (first, _) = book(&u, &u.ann, "physical", PAPER_300).await;
+    let (second, _) = book(&u, &u.ann, "physical", PAPER_300).await;
+    // 100 pages logged on a known day, then finished on an unknown one.
+    let open = create_reading(&u, &u.ann, &first, json!({})).await;
+    let entries = format!("/me/library/items/{first}/readings/{open}/progress");
+    let body = Some(json!({ "position": 100, "on": "2026-03-01" }));
+    let (status, body) = api(&u.app, "POST", &entries, Some(&u.ann), body).await;
+    assert_eq!(status, 201, "{body}");
+    change_reading(&u, &u.ann, &first, &open, json!({ "outcome": "finished" })).await;
+    finished(&u, &u.ann, &second, "2025-05-05").await;
+    create_reading(&u, &u.ann, &second, json!({ "outcome": "abandoned" })).await;
+    set_goal(&u, &u.ann, 2026, "pages", 150).await;
+
+    let all = stats(&u, &u.ann, OWN).await;
+    assert_eq!(all["books_finished"], 2);
+    assert_eq!(all["abandoned"], 1);
+    assert_eq!(all["formats"], formats(2, 0, 0));
+    // 300 dated, 100 logged, and the 200 left of the undated finish.
+    assert_eq!(all["pages_read"], 600);
+    assert_eq!(all["active_years"], json!([2025, 2026]));
+
+    let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
+    assert_eq!(year["books_finished"], 0);
+    assert_eq!(year["abandoned"], 0);
+    assert_eq!(year["pages_read"], 100);
+    assert_eq!(year["goal"]["progress"], 100);
+
+    let earned = badges(&u, &u.ann).await;
+    assert_eq!(
+        earned,
+        json!([{ "key": "books_finished_1", "earned_on": "2025-05-05", "year": null }])
+    );
+}

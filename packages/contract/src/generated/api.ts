@@ -5554,7 +5554,8 @@ export const getListLibraryFinishedReadingsUrl = (id: string,
 /**
  * One entry per finished Reading, so a re-read appears again, in a year or
  * over all time when none is asked for. Newest finish date first; on one day,
- * the last recorded first.
+ * the last recorded first. Those finished on an unknown date are listed over
+ * all time only, after the others.
  * @summary List the books a Library's owner finished.
  */
 export const listLibraryFinishedReadings = async (id: string,
@@ -6409,7 +6410,8 @@ export const getListOwnFinishedReadingsUrl = (params?: ListOwnFinishedReadingsPa
 /**
  * One entry per finished Reading, so a re-read appears again, in a year or
  * over all time when none is asked for. Newest finish date first; on one day,
- * the last recorded first.
+ * the last recorded first. Those finished on an unknown date are listed over
+ * all time only, after the others.
  * @summary List the books you finished.
  */
 export const listOwnFinishedReadings = async (params?: ListOwnFinishedReadingsParams, options?: Parameters<typeof kyFetch>[1]): Promise<listOwnFinishedReadingsResponse> => {
@@ -7384,8 +7386,8 @@ export const getCreateReadingUrl = (id: string,) => {
 }
 
 /**
- * Allowed on any item, Wishlist included. Without a finish date the Reading
- * is in progress. Another User's item is a 404.
+ * Allowed on any item, Wishlist included. Without a finish date or an outcome
+ * the Reading is in progress. Another User's item is a 404.
  *
  * `length` is filled first and `position` checked against the result. A
  * refusal writes nothing, neither the Reading nor the Length.

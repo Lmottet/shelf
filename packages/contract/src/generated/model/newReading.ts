@@ -9,7 +9,8 @@ import type { Outcome } from './outcome';
 
 export interface NewReading {
   /**
-     * `YYYY-MM-DD`. Leave out for a Reading in progress.
+     * `YYYY-MM-DD`. Leave out for a Reading in progress, or one that ended on
+     * an unknown date.
      * @nullable
      */
   finished_on?: string | null;
@@ -18,7 +19,7 @@ export interface NewReading {
   /**
      * Where you already are: logged as a first Progress entry dated today in
      * Europe/Paris, in the unit of the Edition's Format, within the same
-     * bounds as `add_progress_entry`. Not allowed with `finished_on`.
+     * bounds as `add_progress_entry`. Only for a Reading in progress.
      * @nullable
      */
   position?: number | null;

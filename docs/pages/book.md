@@ -54,9 +54,10 @@ Allowed on any book in your Library, the Wishlist included.
   said neutrally (principle 3).
 - **Log progress** in place, as on [Home](home.md). After the last page or chapter, or no time left,
   the book asks "Finished?".
-- **Add a past reading:** an optional start date, a required end date, finished or stopped. The end
-  date is empty, not today, until it is typed.
-- **Correct** any Reading's dates, or remove it. **Resume** a stopped one, which clears its end date.
+- **Add a past reading:** an optional start date, an optional end date, finished or stopped. The end
+  date is empty, not today, until it is typed; left empty, the date is unknown.
+- **Correct** any Reading's dates, or remove it. **Resume** a stopped one, which clears its end date
+  and its "stopped".
 - A Reading's **progress history** shows when you open it: entries can be corrected or removed, and
   while the Reading is open one can be added for a past day.
 - **A missing Length** skipped at the start is offered quietly beside progress logging on an open
@@ -148,8 +149,6 @@ their Library doesn't have it, it is ignored.
 
 ## API needed first
 
-- [A finished or stopped Reading with no date](https://github.com/Lmottet/shelf/issues/396): it may change
-  "Add a past reading", which requires an end date here.
 - [Loans between members](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender, and
   to delete or correct a Loan a member recorded to you.
 

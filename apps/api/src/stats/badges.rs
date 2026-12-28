@@ -192,15 +192,18 @@ fn earned(history: &BadgeHistory) -> Vec<Badge> {
     badges
 }
 
-/// The finished Readings of `history`.
+/// The finished Readings of `history` whose date is known: the others earn
+/// nothing.
 fn finishes(history: &History) -> Vec<Finish> {
     let finished = history.ended().filter(|r| r.outcome == Outcome::Finished);
     finished
-        .map(|r| Finish {
-            on: r.on,
-            item: r.item,
-            format: r.format,
-            page_count: r.page_count,
+        .filter_map(|r| {
+            Some(Finish {
+                on: r.on?,
+                item: r.item,
+                format: r.format,
+                page_count: r.page_count,
+            })
         })
         .collect()
 }

@@ -20,7 +20,8 @@ use crate::{
 
 /// A Reading that was finished or abandoned.
 pub(crate) struct Ended {
-    pub(crate) on: Date,
+    /// Null when the date is unknown.
+    pub(crate) on: Option<Date>,
     pub(crate) outcome: Outcome,
     /// The Reading's id.
     pub(crate) reading: Uuid,
@@ -53,22 +54,27 @@ pub(crate) struct Reading {
     pub(crate) length: Length,
     started_on: Option<Date>,
     finished_on: Option<Date>,
-    /// Set exactly when `finished_on` is.
+    /// Null exactly while the Reading is in progress.
     outcome: Option<Outcome>,
     /// By day, then in the order they were logged.
     pub(crate) entries: Vec<Entry>,
 }
 
 impl Reading {
-    /// The day it was finished; `None` when open or abandoned.
+    /// The day it was finished; `None` when open, abandoned, or finished on
+    /// an unknown date.
     pub(crate) fn finished(&self) -> Option<Date> {
         self.finished_on
             .filter(|_| self.outcome == Some(Outcome::Finished))
     }
+
+    pub(crate) fn finished_on_unknown_date(&self) -> bool {
+        self.outcome == Some(Outcome::Finished) && self.finished_on.is_none()
+    }
 }
 
-/// Every Reading of one User, ended or not: the ended ones by the day they
-/// ended, then in the order they were recorded.
+/// Every Reading of one User, ended or not. The ended ones come as those with
+/// no date, then by the day they ended, each in the order they were recorded.
 pub(crate) struct History {
     pub(crate) readings: Vec<Reading>,
 }
@@ -78,7 +84,7 @@ impl History {
     pub(crate) fn ended(&self) -> impl DoubleEndedIterator<Item = Ended> {
         self.readings.iter().filter_map(|r| {
             Some(Ended {
-                on: r.finished_on?,
+                on: r.finished_on,
                 outcome: r.outcome?,
                 reading: r.id,
                 item: r.item,
@@ -127,7 +133,7 @@ pub(crate) async fn of(db: &PgPool, owner: UserId) -> Result<History, sqlx::Erro
            JOIN editions e ON e.id = i.edition_id
            LEFT JOIN progress_entries p ON p.reading_id = r.id
            WHERE i.user_id = $1
-           ORDER BY r.finished_on, r.created_at, r.id, p.logged_on, p.created_at, p.id"#,
+           ORDER BY r.finished_on NULLS FIRST, r.created_at, r.id, p.logged_on, p.created_at, p.id"#,
         owner.get(),
     )
     .fetch_all(db)

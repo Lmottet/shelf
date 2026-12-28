@@ -1,7 +1,7 @@
 //! Readings: many per Library Item, and the Reading status derived from the
 //! latest one.
 
-use crate::support::*;
+use crate::support::{migrations, *};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::macros::datetime;
@@ -298,8 +298,6 @@ async fn invalid_readings_are_rejected(pool: PgPool) {
         json!({ "started_on": "2026-W05-1" }),
         json!({ "finished_on": "2026-1-5" }),
         json!({ "started_on": "2026-02-01", "finished_on": "2026-01-01" }),
-        json!({ "outcome": "finished" }),
-        json!({ "started_on": "2026-01-01", "outcome": "abandoned" }),
         json!({ "finished_on": "2026-01-01", "outcome": "lost" }),
     ] {
         let (status, _) = log(&u, Some(&u.ann), &item, bad.clone()).await;
@@ -448,7 +446,6 @@ async fn invalid_reading_edits_are_rejected(pool: PgPool) {
     for bad in [
         json!({ "started_on": "nope" }),
         json!({ "finished_on": "2026-01-01" }),
-        json!({ "outcome": "abandoned" }),
         json!({ "outcome": null, "finished_on": "2026-01-10", "started_on": "2026-02-01" }),
     ] {
         let (status, _) = edit(&u, Some(&u.ann), &item, id, bad.clone()).await;
@@ -794,4 +791,215 @@ async fn with_only_ended_readings_the_current_one_is_the_first_listed(pool: PgPo
     assert_eq!(patched["progress"], json!(null));
     let (_, list) = api(&u.app, "GET", &path(&item), Some(&u.ann), None).await;
     assert_eq!(list[0]["id"], want["id"]);
+}
+
+// ---- Readings ended on an unknown date ----------------------------------------
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reading_can_be_recorded_as_ended_without_a_date(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    for (body, status_after) in [
+        (json!({ "outcome": "finished" }), "finished"),
+        (
+            json!({ "started_on": "2026-01-01", "outcome": "abandoned" }),
+            "abandoned",
+        ),
+    ] {
+        let (status, r) = log(&u, Some(&u.ann), &item, body.clone()).await;
+        assert_eq!(status, 201, "{r}");
+        assert_eq!(r["finished_on"], json!(null));
+        assert_eq!(r["outcome"], body["outcome"]);
+        expect_status(&u, &u.ann, &item, status_after).await;
+    }
+    // Nobody is reading it, as the group sees it.
+    let (status, reading_now) = api(&u.app, "GET", "/libraries/reading", Some(&u.bob), None).await;
+    assert_eq!(status, 200, "{reading_now}");
+    assert_eq!(reading_now, json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reading_with_no_dates_ranks_after_dated_ones_and_an_open_one_first(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let dated = create_reading(&u, &u.ann, &item, json!({ "finished_on": "2001-02-03" })).await;
+    let undated = create_reading(&u, &u.ann, &item, json!({ "outcome": "abandoned" })).await;
+    expect_status(&u, &u.ann, &item, "finished").await;
+    let open = create_reading(&u, &u.ann, &item, json!({})).await;
+    expect_status(&u, &u.ann, &item, "reading").await;
+
+    let (_, list) = api(&u.app, "GET", &path(&item), Some(&u.ann), None).await;
+    let order: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(order, [open, dated, undated]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edit_ends_resumes_or_forgets_the_date_of_a_reading(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let id = create_reading(&u, &u.ann, &item, json!({ "started_on": "2026-01-05" })).await;
+    // Each edit applies to what the one before it left.
+    for (change, finished_on, outcome) in [
+        // Open: a null outcome leaves it open, an outcome ends it undated.
+        (json!({ "outcome": null }), None, None),
+        (json!({ "outcome": "abandoned" }), None, Some("abandoned")),
+        // Undated: left out stays ended, null outcome means finished.
+        (
+            json!({ "started_on": "2026-01-06" }),
+            None,
+            Some("abandoned"),
+        ),
+        (json!({ "outcome": null }), None, Some("finished")),
+        // Null finish date alone resumes it, as does null for both.
+        (json!({ "finished_on": null }), None, None),
+        (
+            json!({ "finished_on": "2026-02-01" }),
+            Some("2026-02-01"),
+            Some("finished"),
+        ),
+        // Null finish date with an outcome forgets the date.
+        (
+            json!({ "finished_on": null, "outcome": "finished" }),
+            None,
+            Some("finished"),
+        ),
+        (json!({ "finished_on": null, "outcome": null }), None, None),
+    ] {
+        let (status, r) = edit(&u, Some(&u.ann), &item, &id, change.clone()).await;
+        assert_eq!(status, 200, "{change}: {r}");
+        assert_eq!(r["finished_on"], json!(finished_on), "{change}");
+        assert_eq!(r["outcome"], json!(outcome), "{change}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reading_ended_without_a_date_takes_no_position_or_new_entry(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let (status, r) = log(
+        &u,
+        Some(&u.ann),
+        &item,
+        json!({ "outcome": "finished", "position": 5 }),
+    )
+    .await;
+    assert_eq!(status, 422, "{r}");
+
+    let id = create_reading(&u, &u.ann, &item, json!({ "outcome": "finished" })).await;
+    let entries = format!("{}/{id}/progress", path(&item));
+    let body = Some(json!({ "position": 5 }));
+    let (status, r) = api(&u.app, "POST", &entries, Some(&u.ann), body).await;
+    assert_eq!(status, 409, "{r}");
+    assert_eq!(r["code"], "reading_closed");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_entry_of_a_reading_ended_without_a_date_can_be_corrected_up_to_today(pool: PgPool) {
+    let u = users(pool).await;
+    u.app.clock.set(datetime!(2026-03-10 12:00 UTC));
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let id = create_reading(&u, &u.ann, &item, json!({})).await;
+    let entries = format!("{}/{id}/progress", path(&item));
+    let body = Some(json!({ "position": 5 }));
+    let (status, entry) = api(&u.app, "POST", &entries, Some(&u.ann), body).await;
+    assert_eq!(status, 201, "{entry}");
+    change_reading(&u, &u.ann, &item, &id, json!({ "outcome": "finished" })).await;
+
+    let one = format!("{entries}/{}", entry["id"].as_str().unwrap());
+    for (change, want) in [
+        (json!({ "position": 7, "on": "2026-03-10" }), 200),
+        (json!({ "on": "2026-03-11" }), 422),
+    ] {
+        let (status, body) = api(&u.app, "PATCH", &one, Some(&u.ann), Some(change)).await;
+        assert_eq!(status, want, "{body}");
+    }
+    let (status, body) = api(&u.app, "DELETE", &one, Some(&u.ann), None).await;
+    assert_eq!(status, 204, "{body}");
+}
+
+#[sqlx::test(migrations = false)]
+async fn readings_keep_their_status_and_order_when_dates_may_be_unknown(pool: PgPool) {
+    migrations::before(&pool, "readings_ended_without_a_date").await;
+    let user = uuid::Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO users (id, email, google_sub, role, created_at)
+         VALUES ($1, 'a@example.com', 'sub-a', 'member', now())",
+    )
+    .bind(user)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO libraries (id, user_id, created_at) VALUES ($1, $2, now())")
+        .bind(uuid::Uuid::now_v7())
+        .bind(user)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // One item being re-read, one whose re-read was abandoned, ties included.
+    let items = [
+        (
+            BOOK,
+            vec![
+                (Some("2025-01-01"), Some("2025-02-01"), Some("finished")),
+                (None, None, None),
+                (Some("2025-03-01"), None, None),
+            ],
+        ),
+        (
+            "9780441013593",
+            vec![
+                (None, Some("2024-02-01"), Some("finished")),
+                (Some("2025-01-01"), Some("2025-02-01"), Some("finished")),
+                (Some("2025-01-01"), Some("2025-03-01"), Some("abandoned")),
+            ],
+        ),
+    ];
+    for (isbn, readings) in items {
+        let edition = shared_edition(&pool, isbn, "Book").await;
+        let item = uuid::Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO library_items
+                 (id, library_id, user_id, edition_id, ownership, created_at, updated_at)
+             SELECT $1, l.id, l.user_id, $3, 'owned', now(), now()
+             FROM libraries l WHERE l.user_id = $2",
+        )
+        .bind(item)
+        .bind(user)
+        .bind(edition)
+        .execute(&pool)
+        .await
+        .unwrap();
+        for (start, finish, outcome) in readings {
+            sqlx::query(
+                "INSERT INTO readings
+                     (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)
+                 VALUES ($1, $2, $3::date, $4::date, $5, now(), now())",
+            )
+            .bind(uuid::Uuid::now_v7())
+            .bind(item)
+            .bind(start)
+            .bind(finish)
+            .bind(outcome)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+    }
+    let ranked = "SELECT k.id FROM reading_rank k ORDER BY k.library_item_id, k.rank";
+    let status = "SELECT status FROM library_item_reading_status ORDER BY library_item_id";
+    let order_before: Vec<uuid::Uuid> = sqlx::query_scalar(ranked).fetch_all(&pool).await.unwrap();
+    let status_before: Vec<String> = sqlx::query_scalar(status).fetch_all(&pool).await.unwrap();
+    assert_eq!(status_before, ["reading", "abandoned"]);
+
+    migrations::rest(&pool).await;
+
+    let order: Vec<uuid::Uuid> = sqlx::query_scalar(ranked).fetch_all(&pool).await.unwrap();
+    assert_eq!(order, order_before);
+    let after: Vec<String> = sqlx::query_scalar(status).fetch_all(&pool).await.unwrap();
+    assert_eq!(after, status_before);
 }
