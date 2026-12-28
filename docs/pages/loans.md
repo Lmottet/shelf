@@ -68,8 +68,3 @@ The search text.
 - `POST /me/loans/{id}/borrowed-item` for "Add to my books".
 - `GET /me/library/items`: the books offered by "Lend a book", and whether you already have one.
 - `POST /me/library/items/{id}/loans` to lend.
-
-## API needed first
-
-[Loans between members](https://github.com/Lmottet/shelf/issues/388), for correcting and deleting a loan
-the other side recorded.

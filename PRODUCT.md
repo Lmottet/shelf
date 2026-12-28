@@ -16,7 +16,7 @@ Hexbound gives each member one Library of their real books. A Library holds owne
 
 ## Positioning
 
-Hexbound is a closed, invite-only space for one reading group, not a public social network. There are no ads, no public profiles, no feed and no recommendation algorithm. It records the specific Editions people own: a collector's and a standard Edition of the same work are different Editions, and Format (physical, ebook, audio) is tracked. Everything in a Library is visible to every member, and to nobody outside.
+Hexbound is a closed, invite-only space for one reading group, not a public social network. There are no ads, no public profiles, no feed and no recommendation algorithm. It records the specific Editions people own: a collector's and a standard Edition of the same work are different Editions, and Format (physical, ebook, audio) is tracked. Everything in a Library is visible to every member. Nobody outside can sign in or browse it, though what a Library command answers in Discord can be read by the channel.
 
 ## Operating Context
 
@@ -28,21 +28,20 @@ Hexbound is a closed, invite-only space for one reading group, not a public soci
 ## Capabilities and Constraints
 
 - Vocabulary in code and docs follows `GLOSSARY.md`: User, Admin, Library, Edition, Library Item, Wishlist, Format, Reading, Reading status, Tag, Tag Suggestion, Blog Post, Reference, Poster. UI copy follows "Words on screen" below.
-- ISBN lookup takes up to about 8 s and answers `found`, `not_found` or `unavailable`. The UI must handle all three. A book that can't be found can be added as a manual Edition, and "try again" bypasses the 7-day miss cache. Looking up a book never adds it: adding to the Library is a separate, explicit step.
+- ISBN lookup takes up to about 8 s and answers `found`, `candidate` (to confirm), `not_found` or `unavailable`. The UI must handle all four. A book that can't be found can be added as a manual Edition, and "try again" bypasses the 7-day miss cache. Looking up a book never adds it: adding to the Library is a separate, explicit step.
 - Reading status (not started, reading, finished, abandoned) is derived from the Readings, never set by hand.
 - Spoiler Tags are blurred for viewers.
 - A Library command answers in the channel, so people there who are not Users can read what it shows about Libraries. This is chosen knowingly. Notes and Quote comments are never posted.
 - Covers are third-party URLs and are often missing, so a placeholder cover is a normal case, not an edge case. Hexbound hosts no images, except the images Admins upload for Blog Posts (ADR 0005).
 - The backend is a Rust API with a generated TS client, `@shelf/contract`. It runs on free tiers ($0/month), so cold starts and slow first responses happen.
-- Undecided: the product name. "shelf" is a placeholder.
 
 ## Evidence on Hand
 
-There are no real testimonials, user counts, press or blog content yet. Do not invent any. The domain spec is GitHub issue #1 and `GLOSSARY.md`.
+There are no real testimonials, user counts, press or blog content yet. Do not invent any. The domain is described by `GLOSSARY.md` and `docs/adr/`.
 
 ## Product Principles
 
-1. The shelf is the member's, and open to the group. Every member sees everything in it; nobody outside does.
+1. A Library is its member's, and open to the group. Every member sees everything in it.
 2. Adding a book should be as easy as scanning it. Cataloguing must never feel like data entry.
 3. Record what is actually on the shelf: exact Edition, Format, ownership and every Reading, including abandoned ones.
 4. The product exists for the group, and reading should feel rewarding. Stats, goals and light gamification are welcome when they work for the member: they celebrate reading, they don't pressure it.
@@ -73,15 +72,15 @@ The product is called "Hexbound", in both languages. "Shelf" is its technical na
 
 Every other term keeps its glossary word, in lowercase mid-sentence.
 
-| Glossary              | English                                        | French                                    |
-| --------------------- | ---------------------------------------------- | ----------------------------------------- |
-| Edition, Library Item | book ("edition" only when two versions differ) | livre (« édition » only then)             |
-| User                  | the person's name, "the group"                 | le nom de la personne, « le groupe »      |
-| Reading               | started, finished, read twice                  | commencé, terminé, lu deux fois           |
-| Abandoned             | stopped                                        | arrêté                                    |
-| Loan                  | lent to Marc, borrowed from Marc               | prêté à Marc, emprunté à Marc             |
-| Streak                | 7 days in a row                                | 7 jours d’affilée (« série » is a Series) |
-| manual Edition        | a book you added by hand                       | un livre ajouté à la main                 |
+| Glossary              | English                                        | French                                           |
+| --------------------- | ---------------------------------------------- | ------------------------------------------------ |
+| Edition, Library Item | book ("edition" only when two versions differ) | livre (« édition » only then)                    |
+| User                  | the person's name, "member", "the group"       | le nom de la personne, « membre », « le groupe » |
+| Reading               | started, finished, read twice                  | commencé, terminé, lu deux fois                  |
+| Abandoned             | stopped                                        | arrêté                                           |
+| Loan                  | lent to Marc, borrowed from Marc               | prêté à Marc, emprunté à Marc                    |
+| Streak                | 7 days in a row                                | 7 jours d’affilée (« série » is a Series)        |
+| manual Edition        | a book you added by hand                       | un livre ajouté à la main                        |
 
 ## Accessibility & Inclusion
 

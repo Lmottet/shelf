@@ -12,7 +12,7 @@ what they allow us to keep.
 - The apps never call a provider: they call an authenticated lookup, and a confirm step for Google
   hits. Only ISBN-13 is stored (an ISBN-10 is
   converted), and bad input is refused before any call.
-- Order: shared Edition, then the User's own manual Edition, then the recent-miss table, then Open
+- Order: shared Edition (manual ones included, ADR 0014), then the recent-miss table, then Open
   Library, then Google Books.
 - An **Open Library** hit (free, no key) is saved at once as a shared Edition. Authors come from its
   Work, falling back to the edition record (#81).

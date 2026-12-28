@@ -149,9 +149,4 @@ their Library doesn't have it, it is ignored.
   `.../items/{item_id}/readings`, `.../readings/{reading_id}/progress`, `.../quotes` and
   `.../loans`.
 
-## API needed first
-
-- [Loans between members](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender, and
-  to delete or correct a Loan a member recorded to you.
-
 There is no read of a single Library Item of your own. The list of your books does the job.

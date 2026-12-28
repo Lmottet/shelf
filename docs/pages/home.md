@@ -9,7 +9,7 @@ own reading is going.
 
 ## How people reach it
 
-The navigation, signing in, and the link on the "not found" page. Signed out, `/` goes to `/blog`.
+The navigation, signing in, and the link on the "not found" page. Signed out, `/` is as [Blog](blog.md), "How people reach it", says.
 
 ## Data, ranked
 

@@ -16,7 +16,10 @@ _Avoid_: Hexbound for a technical resource
 
 **User**:
 A person who has signed in with Google after being invited. Every User has exactly one Library. Has a language (French or English) used for the apps and everything Hexbound sends them.
-_Avoid_: Account, member, customer
+_Avoid_: Account, customer
+
+**Member**:
+The everyday word for a User as one of the group, Admins included, in copy and page docs. In code, `member` is the role of a User who is not an Admin.
 
 **Admin**:
 A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people, manages Tags and organises Meetings. Cannot be removed through the app.
@@ -45,7 +48,7 @@ The one collection of Library Items that belongs to a User. Every User can see i
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
-A specific published version of a book, identified by its ISBN, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition is one a User typed in, for a book no provider knows. It differs from the others only in that: everyone finds and adds it, an Admin corrects it, and only its ISBN can be set or changed by an Admin.
+A specific published version of a book, identified by its ISBN when it has one, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition is one a User typed in, for a book no provider knows. It behaves like any other, except that its ISBN is optional, and that it is the only kind whose ISBN an Admin can change.
 _Avoid_: Book (too vague), title, ISBN record
 
 **Author**:

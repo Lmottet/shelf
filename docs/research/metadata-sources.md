@@ -1,5 +1,7 @@
 # Metadata sources: authors, series, works, page counts
 
+Outcome: a dated record. The lookup code has changed since (ADR 0012, `apps/api/src/lookup/`).
+
 Research for [#70](https://github.com/Lmottet/shelf/issues/70) (map [#69](https://github.com/Lmottet/shelf/issues/69)).
 Decisions that build on it: Authors & Series in the catalogue ([#71](https://github.com/Lmottet/shelf/issues/71)) and Reading progress & page count ([#73](https://github.com/Lmottet/shelf/issues/73)).
 Data gathered on 2026-12-21 from live Open Library responses, the Google Books discovery document and the Google Books legacy feed.
@@ -158,7 +160,7 @@ OL = Open Library. "Ed. authors" are the authors on the Edition, the field the c
   - Nothing at the level of "romantasy" or even "fantasy".
 - Neither source maps onto Shelf's Admin-curated **Tags**. At best they would feed suggestions.
 
-## What the current lookup code fetches
+## What the lookup code fetched on 2026-12-21
 
 - **Open Library** (`apps/api/src/lookup/open_library.rs`)
   - Calls `GET isbn/{isbn13}.json`, then up to `MAX_AUTHORS = 3` author documents in parallel.

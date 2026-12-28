@@ -25,11 +25,19 @@ age -d -i <keyfile> -o shelf.dump shelf-YYYY-MM-DD-<commit>.dump.age
 # 3. Restore into an empty database.
 createdb shelf_restore
 pg_restore --no-owner --no-acl --exit-on-error --dbname shelf_restore shelf.dump
-# 4. Spot-check, then delete shelf.dump and the key file.
+# 4. Spot-check, then delete shelf.dump, the key file and the database: it holds real personal data.
 psql shelf_restore -c "SELECT count(*) FROM users" -c "SELECT count(*) FROM library_items"
+dropdb shelf_restore
 ```
 
-A restore **into Neon** is the disaster path: create a new Neon branch or project, restore there with the same `pg_restore`, then point `DATABASE_URL` (Render) and `NEON_DIRECT_URL` (GitHub) at it.
+A restore **into Neon** is the disaster path: create a new Neon branch or project, restore there with the same `pg_restore`, then point everything at it:
+
+- `DATABASE_URL` on the Render service;
+- the `NEON_DIRECT_URL` secret of the `production` Environment in `<owner>/shelf`;
+- the `NEON_DIRECT_URL` secret in `<owner>/shelf-ops`, or backups keep dumping the old database;
+- for a new project, also the `NEON_PROJECT_ID` variable and a new `NEON_API_KEY` (`SETUP.md`, "Trying migrations first").
+
+Then run the Backup workflow once by hand and check its artifact.
 
 Rehearse again after large schema changes. Record each rehearsal:
 
@@ -67,6 +75,8 @@ It is encrypted to the backup key, so `shelf-ops` holds ciphertext only. The pri
 | ---------- | ------------------------------------------------------------- | ----------- |
 | 2026-12-24 | `6D:4E:85:4D:56:91:C9:43:FF:72:4D:85:E8:D0:91:FE:36:C2:59:A4` | `shelf-ops` |
 
+The second copy, away from GitHub and this computer, is not confirmed yet.
+
 If EAS ever loses the key, decrypt the archive in `apps/mobile` and use `eas credentials -p android` > production > credentials.json > "Upload credentials from credentials.json to EAS". Never let EAS generate a new keystore for `dev.lmottet.shelf`: every installed APK would refuse the next update.
 
 ## Local prod copy (anonymised)
@@ -74,7 +84,7 @@ If EAS ever loses the key, decrypt the archive in `apps/mobile` and use `eas cre
 `infra/pull-prod.sh` dumps Neon straight into a local database `shelf_prod_copy`:
 
 - the data of `sessions`, `push_tokens`, `invitations` and `login_attempts` is never dumped, so live tokens and invitee emails do not reach your machine;
-- `infra/scrub.sql` then anonymises every User (email, Google `sub`, Google name, display name) except the emails in `KEEP_EMAILS`, blanks `library_items.notes` and Tag Suggestion notes and replaces Tag Suggestion names for everyone else, replaces the name on every Loan (the kept Users' too), and fails and rolls back if anything real is left;
+- `infra/scrub.sql` then anonymises or deletes what is personal, sparing the Users in `KEEP_EMAILS` for most of it, and fails and rolls back if anything real is left. The script is the list; note that it deletes every Birthday and replaces the name on every Loan, the kept Users' too;
 - it refuses to run if `KEEP_EMAILS` matches nobody;
 - if it stops before the scrub has committed (an error, a typo in `KEEP_EMAILS`, Ctrl-C), it drops `shelf_prod_copy`, so no unscrubbed copy stays behind. A process killed outright (`kill -9`, power loss) cannot clean up: drop the database by hand.
 

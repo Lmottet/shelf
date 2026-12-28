@@ -7,9 +7,9 @@ Each branch starts from the one below and its pull request targets that branch. 
 GitHub merges a stack only when its history is linear, so update it by rebasing:
 
 1. Tag each branch head first. Tags stay put; `--update-refs` moves every branch in the range, backups included.
-2. From the top branch: `git rebase --update-refs origin/main`.
+2. From the top branch: `git fetch origin main && git rebase --update-refs origin/main`.
 3. Where `main` moved or split files the stack changed, carry the changes over, then check that every test name from `main` and from the old branches is still there.
-4. Push all branches at once with `git push --atomic --force-with-lease`, then let CI check each level.
+4. Push all branches at once, naming each one (with none named, only the current branch goes): `git push --atomic --force-with-lease origin <branch1> <branch2>`. Then let CI check each level.
 
 ## Pull request descriptions
 

@@ -100,7 +100,9 @@ pnpm --filter @shelf/mobile start     # Metro only, for an installed development
 Without a device attached, build the APK alone:
 
 ```sh
-cd apps/mobile/android
+cd apps/mobile
+pnpm exec expo prebuild   # writes android/, which is not committed
+cd android
 ./gradlew app:assembleDebug   # APK in app/build/outputs/apk/debug/
 ```
 
@@ -157,8 +159,8 @@ A release build of the production variant on your own machine needs the token to
 ### One-time setup (human)
 
 1. `npm install --global eas-cli`, then `eas login` with the personal Expo account.
-2. In `apps/mobile`, `eas init`. It cannot edit a dynamic config: paste the project id it prints
-   into `EAS_PROJECT_ID` in `app.config.ts`, and commit.
+2. The EAS project exists and its id is `EAS_PROJECT_ID` in `app.config.ts`. (`eas init` cannot edit
+   a dynamic config, so a new id is pasted there by hand.)
 3. Check that `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `eas.json` is the web client ID
    (`GOOGLE_MOBILE_AUD` on Render).
 4. First production build (below). Let EAS generate the keystore when it asks.
@@ -203,22 +205,22 @@ After a native change (a new native dependency, a plugin, most `app.config.ts` e
 publish a new APK instead: an update published for the new fingerprint reaches nobody until
 Users install that APK.
 
-Error reports (#375) added the Sentry SDK, a native change: **it needs a new APK**. An update
-published from that code reaches nobody until Users install it, and APKs already out there get no
-further updates.
+The first APK (0.1.0, built 2026-12-24) predates the Sentry SDK (#375), a native change: an update
+published from current code does not reach it. Build and publish a new APK first.
 
 Check after publishing: a production build must exist for the runtime version `eas update`
 printed, `eas build:list --platform android --build-profile production --runtime-version <it>`.
 If none is listed, no phone takes the update. A fingerprint computed on Windows has not yet been compared with one
 computed on EAS's Linux builders (unverified until the first update).
 
-### pnpm workspace on EAS (unverified)
+### pnpm workspace on EAS
 
 EAS builds from the repo root's `pnpm-lock.yaml`; `eas.json` pins the Node of `.nvmrc` and the
-pnpm of `packageManager` (Renovate bumps them together). No EAS build has run yet. If EAS cannot install
-or build the workspace, the fallback in ADR 0003 applies: take `apps/mobile` out of the
-workspace with its own lockfile, `@shelf/shared` and `@shelf/contract` copied in or packed, and
-record it in the ADR.
+pnpm of `packageManager` (Renovate bumps them together). The first production build (2026-12-24)
+worked. On Windows, packaging fails on the local skill links in `.claude/skills/`: move them out of
+the repo for the build. If EAS ever cannot install or build the workspace, the fallback in ADR 0003
+applies: take `apps/mobile` out of the workspace with its own lockfile, `@shelf/shared` and
+`@shelf/contract` copied in or packed, and record it in the ADR.
 
 ## Checks
 
