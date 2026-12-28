@@ -13,6 +13,7 @@ use twilight_model::id::{Id, marker::GuildMarker};
 use uuid::Uuid;
 
 use super::{answers, references, schedule};
+use crate::error::log_failure;
 use crate::{
     discord::{
         self,
@@ -127,7 +128,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     let schedule = match read(state, now).await {
         Ok(schedule) => schedule,
         Err(error) => {
-            tracing::error!(%error, "cannot read the Meetings to post");
+            log_failure!(&error, "cannot read the Meetings to post");
             return None;
         }
     };
@@ -155,9 +156,12 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
                     let again = match deliver(state, meeting, guild, planned).await {
                         Ok(released) => released,
                         Err(error) => {
-                            tracing::error!(
-                                %error, meeting_id = %meeting.id, guild_id = %guild.id,
-                                kind = ?planned.kind, "Meeting post failed"
+                            log_failure!(
+                                &error,
+                                meeting_id = %meeting.id,
+                                guild_id = %guild.id,
+                                kind = ?planned.kind,
+                                "Meeting post failed"
                             );
                             true
                         }
@@ -261,8 +265,9 @@ async fn deliver(
         Ok(Ok(())) => false,
         Ok(Err(error)) => {
             // `NotPosted` never carries what Discord answered.
-            tracing::warn!(
-                meeting_id = %meeting, guild_id = %guild, ?kind, %error,
+            log_failure!(
+                error,
+                meeting_id = %meeting, guild_id = %guild, ?kind,
                 "Meeting post not sent"
             );
             may_be_taken_later(error)
@@ -270,8 +275,9 @@ async fn deliver(
         // Nothing was sent.
         Err(_) => true,
     };
-    if again {
-        release(state, meeting, guild, planned).await?;
+    // Only logged, so that why the post failed is not lost with it.
+    if again && let Err(error) = release(state, meeting, guild, planned).await {
+        log_failure!(&error, meeting_id = %meeting, guild_id = %guild, "post claim not given back");
     }
     posted.map(|_| again)
 }

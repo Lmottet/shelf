@@ -6,6 +6,7 @@
 use std::{fmt, time::Duration};
 
 use secrecy::SecretString;
+use sentry::types::Dsn;
 use url::Url;
 
 use crate::email::Email;
@@ -78,6 +79,8 @@ pub struct Config {
     pub git_sha: String,
     /// None when unconfigured: image endpoints then answer 503.
     pub image_storage: Option<ImageStorageConfig>,
+    /// Errors are reported to Sentry exactly when this is set.
+    pub sentry_dsn: Option<Dsn>,
     /// Push is on exactly when this is set.
     pub expo_access_token: Option<SecretString>,
     pub expo_push_base_url: Url,
@@ -121,6 +124,7 @@ impl fmt::Debug for Config {
             .field("log_format", &self.log_format)
             .field("git_sha", &self.git_sha)
             .field("image_storage", &self.image_storage)
+            .field("sentry_dsn", &self.sentry_dsn.as_ref().map(|_| "[set]"))
             .field("expo_access_token", &self.expo_access_token)
             .field("expo_push_base_url", &self.expo_push_base_url.as_str())
             .finish()
@@ -189,6 +193,15 @@ impl Reader<'_> {
                 .push(format!("{name} must be a number above 0"));
             default
         }
+    }
+
+    /// None when absent. A DSN the SDK cannot read is a problem.
+    fn dsn(&mut self, name: &str) -> Option<Dsn> {
+        let dsn = self.raw(name)?.parse().ok();
+        if dsn.is_none() {
+            self.problems.push(format!("{name} is not a Sentry DSN"));
+        }
+        dsn
     }
 
     /// At most two comma-separated addresses.
@@ -356,6 +369,7 @@ impl Config {
         let git_sha = r.raw("GIT_SHA").unwrap_or_else(|| "dev".to_string());
 
         let image_storage = r.image_storage();
+        let sentry_dsn = r.dsn("SENTRY_DSN");
         let expo_access_token = r.raw("EXPO_ACCESS_TOKEN").map(SecretString::from);
         let expo_push_base_url = r.base_url("EXPO_PUSH_BASE_URL", Some("https://exp.host"));
 
@@ -386,6 +400,7 @@ impl Config {
             log_format,
             git_sha,
             image_storage,
+            sentry_dsn,
             expo_access_token,
             expo_push_base_url,
         })
@@ -557,6 +572,18 @@ mod tests {
             let msg = problems(&partial);
             assert!(msg.contains(&format!("{name} is missing")), "{msg}");
         }
+    }
+
+    #[test]
+    fn errors_are_reported_exactly_when_a_dsn_is_set() {
+        let mut v = valid();
+        assert!(load(&v).unwrap().sentry_dsn.is_none());
+        v.insert("SENTRY_DSN", "https://public-key@o1.ingest.de.sentry.io/2");
+        let on = load(&v).unwrap();
+        assert!(on.sentry_dsn.is_some());
+        assert!(!format!("{on:?}").contains("public-key"));
+        v.insert("SENTRY_DSN", "not a dsn");
+        assert!(problems(&v).contains("SENTRY_DSN"));
     }
 
     #[test]

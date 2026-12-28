@@ -22,6 +22,11 @@ export const fr = {
     names: { fr: 'Français', en: 'English' },
     notSaved: 'La langue n’a pas été enregistrée. Réessaie.',
   },
+  crash: {
+    title: 'Quelque chose n’a pas marché',
+    description: 'Cette page n’a pas pu s’afficher.',
+    retry: 'Réessayer',
+  },
   cantReach: {
     title: 'Impossible de joindre Shelf',
     description: 'Vérifie ta connexion, ou patiente un instant.',
@@ -52,6 +57,11 @@ export const en = {
     switcher: '{{code}} (Language: {{language}})',
     names: { fr: 'Français', en: 'English' },
     notSaved: 'The language wasn’t saved. Try again.',
+  },
+  crash: {
+    title: 'Something went wrong',
+    description: 'This page couldn’t be shown.',
+    retry: 'Try again',
   },
   cantReach: {
     title: 'Can’t reach Shelf',

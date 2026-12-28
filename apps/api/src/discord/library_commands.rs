@@ -3,6 +3,7 @@
 //! reads them, and of a book only its title, Authors, year and each owner's
 //! Reading status are said.
 
+use crate::error::log_failure;
 use std::{collections::HashMap, sync::Arc};
 
 use futures_util::future::BoxFuture;
@@ -105,7 +106,7 @@ fn owns(used: Invocation, caller: UserId) -> BoxFuture<'static, String> {
     Box::pin(async move {
         let french = reply::french(used.locale.as_deref());
         owners(&used, caller, french).await.unwrap_or_else(|error| {
-            tracing::warn!(%error, "owners not read for Discord");
+            log_failure!(&error, "owners not read for Discord");
             commands::failure_reply(used.locale.as_deref()).to_owned()
         })
     })
@@ -225,7 +226,7 @@ async fn answer(used: Invocation, caller: UserId, shelved: Shelved) -> String {
         }
         Err(ApiError::NotFound) => "I can’t find that member. Pick one from the list.".to_owned(),
         Err(error) => {
-            tracing::warn!(%error, "Library not read for Discord");
+            log_failure!(&error, "Library not read for Discord");
             commands::failure_reply(used.locale.as_deref()).to_owned()
         }
     }
@@ -343,7 +344,7 @@ async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiE
 fn members(used: Invocation, _caller: UserId) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
     Box::pin(async move {
         suggestions(&used).await.unwrap_or_else(|error| {
-            tracing::warn!(%error, "Discord members not suggested");
+            log_failure!(&error, "Discord members not suggested");
             Vec::new()
         })
     })

@@ -849,6 +849,7 @@ async fn timing_events_the_database_fails_on_are_stored_later_in_order(pool: PgP
 async fn timing_an_event_the_database_rejects_does_not_hold_back_the_next(pool: PgPool) {
     let u = users(pool).await;
     let mut intake = Intake::new(u.app.state.clone());
+    let logs = crate::logs::capture();
     // Postgres takes no NUL in text, however often it is asked.
     for event in [
         guild_create(CHESS_GUILD, "Che\0ss"),
@@ -859,6 +860,13 @@ async fn timing_an_event_the_database_rejects_does_not_hold_back_the_next(pool: 
     tokio::time::timeout(std::time::Duration::from_secs(8), intake.finish())
         .await
         .expect("the rejected event is given up");
+    // Given up at once, and reported.
+    let errors = crate::logs::errors(&logs);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].contains("Discord event not stored, given up"),
+        "{errors:?}"
+    );
 
     let listed = guilds(&u).await;
     assert_eq!(listed.len(), 1, "{listed:?}");

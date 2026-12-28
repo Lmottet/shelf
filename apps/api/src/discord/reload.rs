@@ -12,7 +12,7 @@ use std::{sync::Arc, time::Duration as Elapsed};
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Mutex;
 
-use crate::clock::Clock;
+use crate::{clock::Clock, error::log_failure};
 
 const RELOAD_AFTER: Duration = Duration::minutes(5);
 
@@ -89,7 +89,7 @@ impl<T> Reloading<T> {
             // Better what was there than nothing; the next caller tries again.
             Err(error) => match &held.value {
                 Some(value) => {
-                    tracing::warn!(%error, "Discord data not reloaded");
+                    log_failure!(&error, "Discord data not reloaded");
                     Ok(value.clone())
                 }
                 None => Err(error),

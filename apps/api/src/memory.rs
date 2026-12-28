@@ -3,13 +3,15 @@
 
 use std::time::Duration;
 
+use crate::middleware;
+
 /// How often it is logged after startup.
 const EVERY: Duration = Duration::from_hours(1);
 
 /// Log the resident memory now and then every hour, in the background. Says
 /// nothing where `/proc` does not exist. Must be called inside a Tokio runtime.
 pub fn log_hourly() {
-    tokio::spawn(async {
+    tokio::spawn(middleware::logging_panic("memory log", async {
         let mut ticks = tokio::time::interval(EVERY);
         loop {
             // The first tick is immediate.
@@ -19,7 +21,7 @@ pub fn log_hourly() {
                 tracing::info!(resident_mib, "memory use");
             }
         }
-    });
+    }));
 }
 
 /// The resident set size in the text of `/proc/self/status`, rounded down.

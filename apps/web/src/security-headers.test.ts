@@ -6,7 +6,8 @@ import { securityHeaders } from './lib/security-headers.ts';
 
 const script = "\n      document.documentElement.classList.add('dark');\n    ";
 const html = `<head><script>${script}</script><script type="module" src="/assets/a.js"></script></head>`;
-const headers = securityHeaders('https://api.example.test/', html);
+const dsn = 'https://key@o1.ingest.de.sentry.io/2';
+const headers = securityHeaders('https://api.example.test/', html, dsn);
 
 function directive(name: string): string[] {
   const policy = /Content-Security-Policy: (.*)/.exec(headers)?.[1] ?? '';
@@ -26,16 +27,20 @@ describe('the headers every page of the web app is served with', () => {
   });
 
   it('hashes an inline script as the browser reads it, whatever the line endings', () => {
-    expect(securityHeaders('https://api.example.test', html.replaceAll('\n', '\r\n'))).toBe(headers);
+    expect(securityHeaders('https://api.example.test', html.replaceAll('\n', '\r\n'), dsn)).toBe(headers);
   });
 
   it('finds an inline script however its tags are written', () => {
     const shouted = `<head><SCRIPT>${script}</SCRIPT ></head>`;
-    expect(securityHeaders('https://api.example.test', shouted)).toBe(headers);
+    expect(securityHeaders('https://api.example.test', shouted, dsn)).toBe(headers);
   });
 
-  it('lets the app call its API and nothing else', () => {
-    expect(directive('connect-src')).toEqual(["'self'", 'https://api.example.test']);
+  it('lets the app call its API, send its error reports to the EU, and nothing else', () => {
+    expect(directive('connect-src')).toEqual(["'self'", 'https://api.example.test', 'https://o1.ingest.de.sentry.io']);
+  });
+
+  it('allows no reporting host in a build without a DSN', () => {
+    expect(securityHeaders('https://api.example.test', html)).toContain("connect-src 'self' https://api.example.test;");
   });
 
   it('shows covers from any https host', () => {

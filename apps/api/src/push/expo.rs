@@ -61,6 +61,26 @@ pub(super) enum ErrorCode {
     Other,
 }
 
+impl ErrorCode {
+    /// Whether it is what we send, or how Expo is set up for us, that is wrong.
+    pub(super) fn ours(self) -> bool {
+        matches!(
+            self,
+            Self::MessageTooBig | Self::MismatchSenderId | Self::InvalidCredentials
+        )
+    }
+}
+
+/// Log a request Expo refused: an error when it will never take it.
+fn refused_request(status: StatusCode, what: &'static str) {
+    if status.is_client_error() && status != StatusCode::TOO_MANY_REQUESTS {
+        let status = status.as_u16();
+        tracing::error!(status, error_kind = status, "{what}");
+    } else {
+        tracing::warn!(status = status.as_u16(), "{what}");
+    }
+}
+
 /// What Expo says of one message: its ticket, and later its receipt.
 #[derive(Deserialize)]
 struct Verdict {
@@ -166,8 +186,7 @@ impl Expo {
             let res = match self.post(&self.receipts_url, &Ids { ids }).await {
                 Ok(res) if res.status().is_success() => res,
                 Ok(res) => {
-                    let status = res.status().as_u16();
-                    tracing::warn!(status, "Expo refused a receipts request");
+                    refused_request(res.status(), "Expo refused a receipts request");
                     continue;
                 }
                 Err(error) => {
@@ -209,7 +228,7 @@ impl Expo {
                 Ok(res) if res.status().is_success() => return outcomes(res, batch.len()).await,
                 Ok(res) => {
                     let status = res.status();
-                    tracing::warn!(status = status.as_u16(), "Expo refused a send");
+                    refused_request(status, "Expo refused a send");
                     if status != StatusCode::TOO_MANY_REQUESTS && !status.is_server_error() {
                         return refused();
                     }

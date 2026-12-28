@@ -7,10 +7,13 @@ use futures_util::Stream;
 
 use secrecy::ExposeSecret;
 use tokio::{sync::oneshot, task::JoinHandle};
-use twilight_gateway::{CloseFrame, Intents, Message, Shard, ShardId, error::ReceiveMessageError};
+use twilight_gateway::{
+    CloseFrame, Intents, Message, Shard, ShardId,
+    error::{ReceiveMessageError, ReceiveMessageErrorType},
+};
 
 use super::events::Intake;
-use crate::state::AppState;
+use crate::{middleware::logging_panic, state::AppState};
 
 /// How long Discord is given to answer a close.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -48,10 +51,12 @@ pub fn start(state: AppState) -> Option<Bot> {
     let token = token.expose_secret().to_owned();
     let (stop, stopped) = oneshot::channel();
     let discord = state.discord.clone();
-    let shard = tokio::spawn(run(state, token, stopped));
+    let shard = tokio::spawn(logging_panic("Discord gateway", run(state, token, stopped)));
     let task = tokio::spawn(async move {
-        if let Err(error) = shard.await {
-            tracing::error!(%error, "the Discord bot failed");
+        if let Err(error) = shard.await
+            && !error.is_panic()
+        {
+            tracing::error!(%error, error_kind = "cancelled", "the Discord bot failed");
         }
         discord.set_connected(false);
     });
@@ -85,7 +90,14 @@ async fn run(state: AppState, token: String, mut stopped: oneshot::Receiver<()>)
             }
             // The error quotes the event, names included: only its kind is
             // told. The next poll reconnects, after backing off.
-            Some(Err(_)) => tracing::warn!("Discord gateway error"),
+            Some(Err(error)) => {
+                let kind = match error.kind() {
+                    ReceiveMessageErrorType::Deserializing { .. } => "unreadable event",
+                    ReceiveMessageErrorType::Reconnect => "reconnect failed",
+                    _ => "other",
+                };
+                tracing::warn!(kind, "Discord gateway error");
+            }
             // A fatal close code: polling again would panic.
             None => {
                 tracing::error!("Discord refused the bot for good, it stays off");

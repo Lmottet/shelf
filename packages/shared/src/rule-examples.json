@@ -1,5 +1,5 @@
 {
-  "about": "Rules the API enforces and @shelf/shared copies. Both test suites run these: apps/api (rule_examples.rs) and me.test.ts, isbn.test.ts; the push channels, wording.rs and club.test.ts. Change a rule by changing its examples first.",
+  "about": "Rules the API enforces and @shelf/shared copies. Both test suites run these: apps/api (rule_examples.rs) and me.test.ts, isbn.test.ts; the push channels, wording.rs and club.test.ts; scrubbed error text, report.rs and error-report.test.ts. Change a rule by changing its examples first.",
   "pushChannels": {
     "meetings": "meetings",
     "answerRequests": "answer-requests",
@@ -122,5 +122,51 @@
       "978020000000X",
       "000000000;"
     ]
-  }
+  },
+  "scrubbedText": [
+    {
+      "input": "invalid input syntax for type uuid: \"l'ami \"Bo\"\"",
+      "value": "invalid input syntax for type uuid: ?"
+    },
+    {
+      "input": "byte index 3 is out of bounds of `Ursule's shelf`",
+      "value": "byte index 3 is out of bounds of ?"
+    },
+    {
+      "input": "unknown variant \"x\", expected one",
+      "value": "unknown variant ?, expected one"
+    },
+    {
+      "input": "cut short: \"Ursule",
+      "value": "cut short: ?"
+    },
+    {
+      "input": "no quote at all (os error 111)",
+      "value": "no quote at all (os error 111)"
+    },
+    {
+      "input": "cannot reach 203.0.113.7:5432, giving up",
+      "value": "cannot reach ? giving up"
+    },
+    {
+      "input": "no such user bo@example.com.",
+      "value": "no such user ?"
+    },
+    {
+      "input": "error sending request for url (https://x.test/v?q=Ursule)",
+      "value": "error sending request for url ?"
+    },
+    {
+      "input": "peer ::1 closed",
+      "value": "peer ? closed"
+    },
+    {
+      "input": "first\nbo@example.com\tlast",
+      "value": "first\n?\tlast"
+    },
+    {
+      "input": "from\u00a0203.0.113.7\r\n::1\u0085bo@example.com\ufeffend",
+      "value": "from\u00a0?\r\n?\u0085?\ufeffend"
+    }
+  ]
 }

@@ -24,7 +24,7 @@ Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](
 
 ### GitHub (`<owner>/shelf`)
 
-- Environment `production` (Settings > Environments), limited to the `main` branch, holding the secrets: `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`), `CLOUDFLARE_API_TOKEN` (see "Web app").
+- Environment `production` (Settings > Environments), limited to the `main` branch, holding the variable `SENTRY_WEB_DSN` and the secrets `SENTRY_AUTH_TOKEN` (both under "Web app"), `NEON_DIRECT_URL` (direct connection string), `NEON_API_KEY` (see "Trying migrations first"), `RENDER_DEPLOY_HOOK` (the service's deploy hook URL, which already contains a `?key=`), `CLOUDFLARE_API_TOKEN` (see "Web app").
 - Actions variables: `API_BASE_URL` (e.g. `https://api.<your-domain>`, no trailing slash) `NEON_PROJECT_ID` (Neon > Project settings) and `CLOUDFLARE_ACCOUNT_ID`.
 - After the first push, set the `shelf-api` package on ghcr.io to **public** so Render can pull it without a registry credential (the repo is public and the image holds no secrets).
 
@@ -108,6 +108,19 @@ Google lets the production app (`dev.lmottet.shelf`) sign in only if a client in
 4. Install the production APK and sign in. A `DEVELOPER_ERROR` from Google sign-in means the package or SHA-1 does not match.
 
 If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new SHA-1 to this client.
+
+### Error reports (Sentry)
+
+The API reports every `error!` and panic to Sentry (ADR 0015), only when `SENTRY_DSN` is set. It goes in Render and nowhere else: never a developer machine or CI.
+
+Done once (2026-12-27): the organization `lmottet` in the **EU** region, fixed from then on; the project `shelf-api`, with IP storage off, a `[Remove] [Anything] from [$user.geo.**]` data scrubbing rule, and one email alert on a new issue or a regression. The free plan takes 5,000 errors a month, then drops them.
+
+By hand, once the release that reads it is deployed:
+
+1. Copy the DSN from Sentry > `shelf-api` > Settings > Client Keys into `SENTRY_DSN` in Render > Environment (a Blueprint sync adds no `sync: false` value). Saving restarts the API.
+2. Check the rest at the first error: see "Error reports" under "Checks to record".
+
+The mobile app reports to the project `shelf-mobile`: its DSN is in `apps/mobile/eas.json`, and the upload token is an EAS environment variable (`apps/mobile/README.md`, "Source map token").
 
 ### Push notifications (Android)
 
@@ -202,6 +215,10 @@ Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the 
 - **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
 - The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
 - **Security headers:** the build writes `dist/_headers` (`apps/web/src/lib/security-headers.ts`), which Cloudflare applies to every asset. Its Content Security Policy allows the API in `VITE_API_URL` and the inline scripts of `index.html`, so a script Cloudflare injects (Web Analytics, Rocket Loader) is blocked until the policy names it.
+- **Error reports:** the deploy gives the build `SENTRY_WEB_DSN` and uploads its source maps with `SENTRY_AUTH_TOKEN`, then deletes them. A failed upload (Sentry down, a bad token) only warns, and that release's web stacks stay minified. **A Deploy fails before releasing the API while either is missing**, so set both before merging the change that reads them:
+  1. In Sentry, set up the project `shelf-web` as `shelf-api` was ("Error reports (Sentry)"): IP storage off, the `$user.geo.**` removal rule, one email alert on a new issue or a regression. (Done 2026-12-27.)
+  2. Its DSN (Settings > Client Keys) goes in the `SENTRY_WEB_DSN` **variable** of the `production` Environment: it is public, the built page holds it.
+  3. Sentry > Settings > Auth Tokens > create an **organization** token (scope `org:ci`), stored as the `SENTRY_AUTH_TOKEN` **secret** of the same Environment. Never on a developer machine or in the repo.
 - **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main`.
 
 ### Domain and uptime
@@ -247,6 +264,29 @@ So, in order:
   3. Signed out, open a deeper address (e.g. `https://<your-domain>/?check=1`), sign in: you land back on it, not on home.
   4. Sign out from the user menu: `POST /auth/logout` returns 204, the cookie is gone, and reloading `/` shows `/login`.
   5. With an account that has no Invitation, sign-in ends on `/login` with the neutral "couldn't sign you in" message.
+
+- [ ] Error reports (#373), after `SENTRY_DSN` is set. They need one real error: wait for the first.
+  1. `SENTRY_DSN` is set on the API service in Render.
+  2. The email arrives for the new issue.
+  3. Its stack names functions with their file and line (this is the first proof that the release image keeps them), its release is the SHA `/healthz` reports, and it holds nothing beyond ADR 0015's list.
+  4. Claude reads it with the `sentry` CLI and finds its log lines ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
+- [ ] Web error reports (#374), after the first Deploy with `SENTRY_WEB_DSN` and `SENTRY_AUTH_TOKEN` set:
+  1. The Deploy's web job is green, and `curl -s $APP/assets/<a script of the page>.js.map` answers the app's page, not a map.
+  2. On `$APP`, in the browser's console: `setTimeout(() => { throw new Error('check by hand') })`. No Content Security Policy violation appears, and an issue shows up in `shelf-web`.
+  3. The email arrives.
+  4. The issue names the release (the commit of the Deploy) and the route, and its stack is readable (function, file, line) for a real crash. The console error of step 2 has no app frame: check the stack on the first real one.
+  5. The event holds the User UUID, and no address, IP, header or breadcrumb.
+  6. Claude reads it with the `sentry` CLI ([`docs/agents/production-logs.md`](../docs/agents/production-logs.md)).
+- [ ] Mobile error reports (#375), with the first APK that carries Sentry. Set the token first (`apps/mobile/README.md`, "Source map token"), and check that the Sentry project `shelf-mobile` has IP storage off, the `$user.geo.**` removal rule and the email alert (done 2026-12-27).
+  1. The released app has nothing that crashes on demand. On a throwaway branch, never merged and **never published as an update**, add three buttons to the home screen: one `onPress={() => nativeCrash()}` (from `@sentry/react-native`), one `onPress={() => { throw new Error('check by hand'); }}`, and one that sets a state that makes the screen throw while it draws (`if (broken) throw new Error('check the screen');`: React takes this another way than the second). Build it with `eas build --platform android --profile production` and install it on your phone only. Each build gets a higher `versionCode`, so Android will not install the released APK over it: uninstall it first (step 7).
+  2. Signed in, press each once, and open the app again after each (a native crash is sent at the next start). The third shows the "Something went wrong" screen.
+  3. Each of the three makes an issue in `shelf-mobile` and an email. The JavaScript stacks show function, file and line of this repo, not of a bundle; the native one shows its Java or C++ frames. The release is `dev.lmottet.shelf@<version>+<build>`.
+  4. Open the **raw JSON** of the native event (the event's "JSON" link), since our code did not strip it. Read every field: `user` holds the UUID only, with no email, name or IP; no `breadcrumbs`; no attachment (screenshot, view hierarchy); no geo; nothing in `contexts`, `tags`, `extra` or `threads` that names you or the phone's owner, or holds typed text; read the exception's message, which is not scrubbed.
+  5. Sign out and press the native button again: `user` may then hold an identifier the SDK made for this installation, and nothing else.
+  6. The JavaScript event's `user` is the UUID, and it has the tags `route` (file names, never an address) and no breadcrumbs.
+  7. Publish nothing from the branch. Uninstall the throwaway app, then install the released APK and sign in.
+  8. After the first over-the-air update from the released APK, check that an error from it has a readable stack and the tag `expo.updates.update_id`.
+     Anything unwanted in a native event is removed by a data scrubbing rule in the Sentry project, then recorded here.
 
 Results go here, with the date:
 

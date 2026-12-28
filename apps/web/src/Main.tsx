@@ -5,11 +5,16 @@ import '@/lib/api'; // validates the environment and configures the API client b
 
 import { App } from '@/components/App';
 import { followColorScheme } from '@/lib/color-scheme';
+import { env } from '@/lib/env';
 import { createI18n } from '@/lib/i18n';
 import { createQueryClient } from '@/lib/query-client';
+import { startReporting } from '@/lib/report';
 import { createAppRouter } from '@/lib/router';
 
 import './index.css';
+
+// Production only (ADR 0015): a DSN left in a developer's .env.local sends nothing.
+if (import.meta.env.PROD && env.VITE_SENTRY_DSN !== undefined) startReporting({ dsn: env.VITE_SENTRY_DSN, release: env.VITE_GIT_SHA });
 
 followColorScheme();
 

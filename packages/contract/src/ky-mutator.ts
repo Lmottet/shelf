@@ -1,7 +1,7 @@
 import ky from 'ky';
 
 // Minimal glue: the generated code calls kyFetch(url, init) and expects the
-// { data, status, headers } shape for every response (including errors).
+// { data, status, headers, request } shape for every response (including errors).
 let baseUrl = '';
 let credentials: RequestCredentials = 'include';
 let bearer: (() => string | undefined) | undefined;
@@ -26,5 +26,6 @@ export const kyFetch = async <T>(url: string, init: RequestInit): Promise<T> => 
   const text = await res.text();
   const ct = res.headers.get('content-type') ?? '';
   const data = text && /json/.test(ct) ? JSON.parse(text) : text || undefined;
-  return { data, status: res.status, headers: res.headers } as T;
+  // `request` says which operation answered, for the apps' error reports.
+  return { data, status: res.status, headers: res.headers, request: { method: init.method ?? 'GET', path: url } } as T;
 };

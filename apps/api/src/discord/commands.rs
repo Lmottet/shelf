@@ -6,6 +6,7 @@
 //! User is handed the User it was admitted as, so it cannot be declared open to
 //! anyone by mistake: the two kinds of handler are different types.
 
+use crate::error::log_failure;
 use std::{any::Any, borrow::Cow, collections::HashMap, fmt, panic, time::Duration};
 
 use futures_util::{FutureExt, future::BoxFuture};
@@ -356,7 +357,7 @@ pub(super) async fn register_guild(state: AppState, guild: Id<GuildMarker>) {
         }
         Err(error) => {
             state.discord.record_registration(Some(guild), false);
-            tracing::warn!(%error, "Discord commands not registered");
+            log_failure!(&error, "Discord commands not registered");
             return;
         }
     };
@@ -407,7 +408,14 @@ async fn fun_command_refusal(
     match tokio::time::timeout_at(deadline, guild_settings(state, guild)).await {
         Ok(Ok(Some(settings))) if allows(&settings, menu) => None,
         Ok(Ok(_)) => Some(Refusal::SwitchedOff),
-        Ok(Err(_)) | Err(_) => Some(Refusal::Unreadable),
+        Ok(Err(error)) => {
+            log_failure!(&error, "Discord settings not read, command refused");
+            Some(Refusal::Unreadable)
+        }
+        Err(_) => {
+            tracing::warn!("Discord settings not read in time, command refused");
+            Some(Refusal::Unreadable)
+        }
     }
 }
 
@@ -468,8 +476,12 @@ async fn linked_caller(
         Ok(Ok(Some((user, role)))) if !admin || role == Role::Admin => Ok(user),
         Ok(Ok(Some(_))) => Err(Refusal::NoAccess),
         Ok(Ok(None)) => Err(Refusal::Unlinked),
-        Ok(Err(_)) | Err(_) => {
-            tracing::warn!("Discord link not read");
+        Ok(Err(error)) => {
+            log_failure!(&error, "Discord link not read");
+            Err(Refusal::Failed)
+        }
+        Err(_) => {
+            tracing::warn!("Discord link not read in time");
             Err(Refusal::Failed)
         }
     }
@@ -479,7 +491,16 @@ async fn linked_caller(
 /// next connect registers again.
 fn not_registered(list: &'static str, error: &Error) {
     let status = status(error);
-    tracing::warn!(list, ?status, "Discord commands not registered");
+    // A list Discord will never take is ours to fix.
+    match status {
+        Some(refused @ 400..=499) if refused != 429 => tracing::error!(
+            list,
+            status = refused,
+            error_kind = refused,
+            "Discord refused the commands"
+        ),
+        _ => tracing::warn!(list, ?status, "Discord commands not registered"),
+    }
 }
 
 fn status(error: &Error) -> Option<u16> {

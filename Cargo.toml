@@ -25,6 +25,10 @@ dbg_macro = "warn"
 todo = "warn"
 print_stdout = "warn"
 
-# No [profile.release]: Cargo's release defaults are a deliberate baseline, not a lock. LTO and
-# `codegen-units = 1` were weighed in #25 and left out because they slow every image build for no
-# gain users would notice at this scale. Revisit freely if binary size or speed ever matters.
+# Cargo's release defaults are a deliberate baseline, not a lock. LTO and `codegen-units = 1` were
+# weighed in #25 and left out because they slow every image build for no gain users would notice at
+# this scale. Revisit freely if binary size or speed ever matters.
+[profile.release]
+# File and line in the stacks of error reports (ADR 0015): the API reads them from its own binary,
+# so they must not be stripped.
+debug = "line-tables-only"

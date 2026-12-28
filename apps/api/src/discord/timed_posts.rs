@@ -5,6 +5,7 @@
 //! is due is worked out from what is held in memory; the database is written
 //! only to claim a post, so that it goes out once, whoever else runs this.
 
+use crate::error::log_failure;
 use time::{Date, Duration, Month, OffsetDateTime};
 use twilight_model::id::{Id, marker::GuildMarker};
 
@@ -43,7 +44,7 @@ async fn birthdays_due(state: &AppState) -> Option<OffsetDateTime> {
     let content = match content::content(state).await {
         Ok(content) => content,
         Err(error) => {
-            tracing::warn!(%error, "Discord content not read, nothing posted");
+            log_failure!(&error, "Discord content not read, nothing posted");
             return None;
         }
     };
@@ -60,7 +61,7 @@ async fn birthdays_due(state: &AppState) -> Option<OffsetDateTime> {
                 if let Err(error) = post_birthday(state, birthday, guild, today).await {
                     again |= error.can_be_sent_later();
                     let birthday = birthday.id;
-                    tracing::warn!(%guild, %birthday, %error, "Birthday not posted");
+                    log_failure!(&error, %guild, %birthday, "Birthday not posted");
                 }
             }
         }
@@ -155,7 +156,7 @@ async fn post_birthday(
         .as_ref()
         .is_err_and(posts::NotPosted::can_be_sent_later)
     {
-        sqlx::query!(
+        let released = sqlx::query!(
             "DELETE FROM timed_posts
              WHERE guild_id = $1 AND kind = 'birthday' AND date = $2 AND birthday_id = $3",
             claimed.guild_id,
@@ -163,7 +164,11 @@ async fn post_birthday(
             birthday.id,
         )
         .execute(&state.db)
-        .await?;
+        .await;
+        // Not `?`: why nothing was posted is still the caller's to log.
+        if let Err(error) = released {
+            log_failure!(&error, %guild, "Birthday claim not given back");
+        }
     }
     posted
 }
@@ -200,7 +205,7 @@ async fn songs_due(state: &AppState) -> Option<OffsetDateTime> {
         swapped = true;
         if let Err(error) = song(state, guild, due).await {
             again |= error.can_be_sent_later();
-            tracing::warn!(%guild, %error, "Song not posted");
+            log_failure!(&error, %guild, "Song not posted");
         }
     }
     if swapped {
@@ -220,7 +225,7 @@ async fn read_song_times(
 ) -> Option<Vec<(Id<GuildMarker>, Option<OffsetDateTime>)>> {
     settings::song_times(state)
         .await
-        .inspect_err(|error| tracing::warn!(%error, "Discord settings not read, no Song posted"))
+        .inspect_err(|error| log_failure!(error, "Discord settings not read, no Song posted"))
         .ok()
 }
 
@@ -277,14 +282,17 @@ async fn song(
         .is_err_and(posts::NotPosted::can_be_sent_later)
     {
         // Unless another time was chosen meanwhile.
-        sqlx::query!(
+        let released = sqlx::query!(
             "UPDATE guilds SET next_song_at = $2 WHERE id = $1 AND next_song_at = $3",
             claimed.id,
             due,
             next,
         )
         .execute(&state.db)
-        .await?;
+        .await;
+        if let Err(error) = released {
+            log_failure!(&error, %guild, "Song time not put back");
+        }
         state.discord.settings.changed().await;
     }
     posted

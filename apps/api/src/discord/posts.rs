@@ -2,6 +2,7 @@
 //! feature decides what and when. A timed post takes its claim and only then
 //! calls [`to_post_channel`]; a Reaction answers where it was, with [`to_channel`].
 
+use crate::error::log_failure;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use twilight_http::{error::ErrorType, request::channel::reaction::RequestReactionType};
@@ -11,7 +12,7 @@ use twilight_model::id::{
 };
 
 use super::settings;
-use crate::state::AppState;
+use crate::{error::Cause, state::AppState};
 
 /// What one Discord message holds, in characters.
 pub(crate) const MESSAGE_CHARS: usize = 2000;
@@ -30,6 +31,36 @@ pub(crate) enum NotPosted {
     Refused(u16),
     #[error("Discord did not take the message")]
     Unanswered,
+}
+
+impl Cause for NotPosted {
+    fn kind(&self) -> String {
+        match self {
+            Self::NoBot => "no_bot".into(),
+            Self::NoChannel => "no_channel".into(),
+            Self::Settings(e) => e.kind(),
+            Self::Refused(status) => format!("discord:{status}"),
+            Self::Unanswered => "unanswered".into(),
+        }
+    }
+
+    /// A 400 is of what we send, not of the channel. A 401 is not counted: the
+    /// post is tried again every few minutes, which would use up the month's
+    /// error reports, and the gateway reports a refused token.
+    fn expected(&self) -> bool {
+        match self {
+            Self::Settings(e) => e.expected(),
+            Self::Refused(status) => *status != 400,
+            Self::NoBot | Self::NoChannel | Self::Unanswered => true,
+        }
+    }
+
+    fn detail(&self) -> String {
+        match self {
+            Self::Settings(e) => format!("{self}: {e}"),
+            _ => self.to_string(),
+        }
+    }
 }
 
 /// A claim's key as Discord's nonce: the same parts give the same one.
@@ -88,10 +119,19 @@ pub(crate) async fn to_post_channel(
             Err(error) => error,
         };
         if !error.may_have_arrived() {
-            return Err(doubt.unwrap_or(error));
+            let Some(doubt) = doubt else {
+                return Err(error);
+            };
+            // The caller is told of the doubt, so this one is logged here.
+            log_failure!(&error, %guild, "Discord did not take a post sent again");
+            return Err(doubt);
         }
+        let Some(pause) = pause else {
+            doubt = Some(error);
+            break;
+        };
+        log_failure!(&error, %guild, "Discord post not confirmed, sending again");
         doubt = Some(error);
-        let Some(pause) = pause else { break };
         tokio::time::sleep(pause).await;
     }
     Err(doubt.unwrap_or(NotPosted::Unanswered))

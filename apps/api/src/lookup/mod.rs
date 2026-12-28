@@ -114,6 +114,7 @@ impl IsbnLookup {
         let series_by = start + self.deadline * 7 / 8;
         let turn = self.turn(&isbn);
         let Ok(_turn) = timeout_at(by, turn.lock()).await else {
+            tracing::warn!("ISBN lookup gave up waiting for another of the same book");
             return Ok(Resolved::Unavailable);
         };
         // Whoever held the turn before may have found it.
@@ -260,7 +261,10 @@ impl IsbnLookup {
 }
 
 async fn in_time<T>(by: Instant, ask: impl Future<Output = Answer<T>>) -> Answer<T> {
-    timeout_at(by, ask).await.unwrap_or(Answer::Unavailable)
+    timeout_at(by, ask).await.unwrap_or_else(|_| {
+        tracing::warn!("ISBN lookup ran out of time");
+        Answer::Unavailable
+    })
 }
 
 /// Where a hit came from decides what may be done with it.

@@ -1,14 +1,19 @@
 //! Cross-cutting layers: request IDs, problem+json normalisation, logging,
 //! panic catching and security headers.
 
-use std::{sync::Arc, time::Instant};
+use std::{
+    panic::{AssertUnwindSafe, resume_unwind},
+    sync::Arc,
+    time::Instant,
+};
 
 use axum::{
     extract::{MatchedPath, Request, State},
-    http::{HeaderName, HeaderValue, header},
+    http::{HeaderName, HeaderValue, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use futures_util::FutureExt;
 use tokio::sync::Semaphore;
 use tracing::Instrument;
 
@@ -32,6 +37,8 @@ fn is_acceptable_id(s: &str) -> bool {
 /// Generate or propagate `x-request-id`, make it available to error bodies,
 /// echo it on the response, and open the request's span: every log line
 /// written while handling it (the access line, a 500's cause) carries it.
+/// `user_id` starts empty, which writes nothing: `access::enforce` records it
+/// once it has authenticated the caller.
 pub(crate) async fn request_id(req: Request, next: Next) -> Response {
     let id = req
         .headers()
@@ -39,7 +46,18 @@ pub(crate) async fn request_id(req: Request, next: Next) -> Response {
         .and_then(|v| v.to_str().ok())
         .filter(|s| is_acceptable_id(s))
         .map_or_else(|| uuid::Uuid::now_v7().to_string(), str::to_owned);
-    let span = tracing::info_span!("request", request_id = %id);
+    // The template, never the path: it says which handler, and holds no value.
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or("unmatched", MatchedPath::as_str);
+    let span = tracing::info_span!(
+        "request",
+        request_id = %id,
+        route,
+        method = %req.method(),
+        user_id = tracing::field::Empty
+    );
     let mut res = REQUEST_ID
         .scope(id.clone(), next.run(req))
         .instrument(span)
@@ -51,7 +69,8 @@ pub(crate) async fn request_id(req: Request, next: Next) -> Response {
     res
 }
 
-/// Turn any bare 4xx/5xx (router 404/405, body limit, timeout...) into problem+json.
+/// Turn any bare 4xx/5xx (router 404/405, body limit, timeout...) into
+/// problem+json. A bare 5xx comes from no handler, so it is logged here.
 pub(crate) async fn problem_json(req: Request, next: Next) -> Response {
     let res = next.run(req).await;
     let status = res.status();
@@ -59,6 +78,13 @@ pub(crate) async fn problem_json(req: Request, next: Next) -> Response {
         .headers()
         .get(header::CONTENT_TYPE)
         .is_some_and(|v| v == "application/problem+json");
+    if status.is_server_error() && !is_problem {
+        tracing::error!(
+            status = status.as_u16(),
+            error_kind = status.as_u16(),
+            "a request failed outside its handler"
+        );
+    }
     if (status.is_client_error() || status.is_server_error()) && !is_problem {
         return problem_for_status(status);
     }
@@ -87,6 +113,29 @@ pub(crate) async fn log_requests(req: Request, next: Next) -> Response {
     res
 }
 
+/// What a caught panic said.
+pub(crate) fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
+    payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("non-string panic payload")
+}
+
+/// Run a task so that its panic is logged at once, under the task's name, then
+/// passed on: nobody may ever join it.
+pub async fn logging_panic<T>(task: &'static str, work: impl Future<Output = T>) -> T {
+    match AssertUnwindSafe(work).catch_unwind().await {
+        Ok(done) => done,
+        Err(payload) => {
+            let panic = panic_message(payload.as_ref());
+            // The task is in the kind: different tasks are different bugs.
+            tracing::error!(task, panic, error_kind = %format_args!("panic:{task}"), "a task panicked");
+            resume_unwind(payload)
+        }
+    }
+}
+
 /// For tower-http's `CatchPanicLayer`: a panic in any inner layer or handler
 /// becomes the generic 500, its message logged.
 #[allow(
@@ -94,12 +143,9 @@ pub(crate) async fn log_requests(req: Request, next: Next) -> Response {
     reason = "CatchPanicLayer calls it with an owned payload"
 )]
 pub(crate) fn panic_response(payload: Box<dyn std::any::Any + Send>) -> Response {
-    let msg = payload
-        .downcast_ref::<&str>()
-        .map(|s| (*s).to_string())
-        .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "non-string panic payload".to_string());
-    ApiError::from(anyhow::anyhow!("panic: {msg}")).into_response()
+    let panic = panic_message(payload.as_ref());
+    tracing::error!(panic, error_kind = "panic", "a request handler panicked");
+    problem_for_status(StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 /// Security headers on every response. `Cache-Control` is only defaulted, so

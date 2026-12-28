@@ -1,5 +1,6 @@
 //! `/cry`, `/meow` and `/fart`: each answers with one of its Command replies.
 
+use crate::error::log_failure;
 use futures_util::future::BoxFuture;
 use twilight_interactions::command::CreateCommand;
 
@@ -66,7 +67,7 @@ fn answer(used: Invocation) -> BoxFuture<'static, String> {
                 any_of(&shown).map(|reply| (*reply).to_owned())
             }
             (_, Err(error)) => {
-                tracing::warn!(%error, "Discord content not read");
+                log_failure!(&error, "Discord content not read");
                 None
             }
             (None, Ok(_)) => None,

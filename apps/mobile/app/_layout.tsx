@@ -12,14 +12,17 @@ import { PlayfairDisplay_400Regular_Italic } from '@expo-google-fonts/playfair-d
 import { PlayfairDisplay_500Medium } from '@expo-google-fonts/playfair-display/500Medium';
 import { PlayfairDisplay_600SemiBold } from '@expo-google-fonts/playfair-display/600SemiBold';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { connectApi } from '@/api';
 // First: a missing or invalid configuration fails here, at startup, naming the variable.
 import { env } from '@/config';
+import { CrashScreen } from '@/features/crash/CrashScreen';
 import { useAppLanguage } from '@/i18n';
 import { queryClient } from '@/lib/query-client';
+// Starts error reports, before anything else of the app can fail.
+import { reporting } from '@/report';
 import { bootstrap, useSession } from '@/session';
 
 connectApi(env.apiUrl);
@@ -34,7 +37,12 @@ const FONTS = {
   PlayfairDisplay_600SemiBold,
 };
 
+/** Any screen that throws while drawing: expo-router shows this in place of the app. */
+export const ErrorBoundary = CrashScreen;
+
 export default function RootLayout() {
+  // During render, not in an effect: a screen that crashes as it first draws is already named.
+  reporting.route(useSegments());
   useAppLanguage();
   const status = useSession((s) => s.status);
   // A font that fails to load is not fatal: the system face stands in.

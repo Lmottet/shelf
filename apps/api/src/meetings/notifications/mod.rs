@@ -14,6 +14,7 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use super::{answers, references, schedule};
+use crate::error::log_failure;
 use crate::{error::ApiError, ids::UserId, push, state::AppState};
 
 /// How many days before the start, in Paris, those yet to answer are asked.
@@ -134,7 +135,7 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
     let (meetings, claimed) = match read(state, now).await {
         Ok(read) => read,
         Err(error) => {
-            tracing::error!(%error, "cannot read the Meetings to push");
+            log_failure!(&error, "cannot read the Meetings to push");
             return None;
         }
     };
@@ -160,7 +161,12 @@ pub(crate) async fn run_due(state: &AppState) -> Option<OffsetDateTime> {
                 deliver(state, meeting, push).await
             };
             if let Err(error) = done {
-                tracing::error!(%error, meeting_id = %meeting.id, kind = ?push.kind, "push failed");
+                log_failure!(
+                    &error,
+                    meeting_id = %meeting.id,
+                    kind = ?push.kind,
+                    "push failed"
+                );
             }
         }
     }
@@ -234,8 +240,9 @@ async fn deliver(state: &AppState, meeting: &Scheduled, push: Planned) -> Result
         Ok(push::Sent::NoPhone) => push.kind.is_timed(),
         Ok(push::Sent::Nothing) | Err(_) => false,
     };
-    if !keep {
-        release(state, meeting.id, push).await?;
+    // Only logged, so that why the push failed is not lost with it.
+    if !keep && let Err(error) = release(state, meeting.id, push).await {
+        log_failure!(&error, meeting_id = %meeting.id, "push claim not given back");
     }
     sent.map(|_| ())
 }

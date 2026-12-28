@@ -3,6 +3,8 @@ import { z } from 'zod';
 interface ContractResult {
   status: number;
   data: unknown;
+  /** What was asked: the contract's fetch glue adds it to every answer. */
+  request?: { method: string; path: string };
 }
 
 /** The members of a generated contract result whose status is 2xx. */
@@ -38,10 +40,13 @@ export class ApiError extends Error {
   readonly requestId?: string;
   /** The response body when it was not a Problem. */
   readonly body?: unknown;
+  /** The operation that answered, e.g. `GET /editions/{id}`: no id in it. Unset for a network failure. */
+  readonly operation?: string;
 
-  constructor(fields: ApiErrorFields) {
+  constructor(fields: ApiErrorFields, operation?: string) {
     super(describe(fields), fields.kind === 'network' ? { cause: fields.cause } : undefined);
     this.kind = fields.kind;
+    this.operation = operation;
     switch (fields.kind) {
       case 'problem':
         this.status = fields.status;
@@ -101,9 +106,19 @@ export function createUnwrap({ onUnauthorized }: UnwrapOptions): Unwrap {
   };
 }
 
+/** The method and the path's template: the ids, years and slugs of the contract's paths stand for themselves. */
+function operationOf({ method, path }: NonNullable<ContractResult['request']>): string {
+  const template = (path.split('?', 1)[0] ?? '')
+    .replaceAll(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi, '{id}')
+    .replace(/^\/blog\/posts\/[^/]+/, '/blog/posts/{slug}')
+    .replace(/^\/me\/reading-goals\/\d+/, '/me/reading-goals/{year}');
+  return `${method} ${template}`;
+}
+
 function toApiError(result: ContractResult): ApiError {
+  const operation = result.request && operationOf(result.request);
   const parsed = problemSchema.safeParse(result.data);
-  if (!parsed.success) return new ApiError({ kind: 'unexpected_response', status: result.status, body: result.data });
+  if (!parsed.success) return new ApiError({ kind: 'unexpected_response', status: result.status, body: result.data }, operation);
   const { code, title, detail, request_id: requestId } = parsed.data;
-  return new ApiError({ kind: 'problem', status: result.status, code, title, detail, requestId });
+  return new ApiError({ kind: 'problem', status: result.status, code, title, detail, requestId }, operation);
 }

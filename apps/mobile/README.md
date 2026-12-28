@@ -47,6 +47,22 @@ The app speaks Me's language once the User has a display name, whatever the phon
 per-app language (`src/i18n/language.ts`). Signed out, and on the display-name step, it follows the
 phone. Switching on Home goes through the Session (`switchLanguage`), which saves it to the User.
 
+## Error reports
+
+A production build reports crashes and unexpected API answers to Sentry, project `shelf-mobile`
+(ADR 0015). Development builds, local ones included, send nothing. `src/report/` is all of it, but for
+the screen shown when one crashes while drawing (`src/features/crash/`), which reports it itself.
+
+- The DSN is public and lives in `eas.json`'s production profile (`EXPO_PUBLIC_SENTRY_DSN`).
+  Without it nothing is initialised.
+- A JavaScript failure is stripped to an allow-list before it leaves. A **native** crash is sent by
+  the native SDK, which never calls into JavaScript: only the options in `src/report/report.ts`
+  limit it, and the text of its message is not scrubbed. The native SDK starts with the JavaScript,
+  so a crash before that is not reported.
+- Stacks are readable only with source maps: a build uploads them itself and an update through
+  `update:production`, both with `SENTRY_AUTH_TOKEN` (below). The token is never committed, and never
+  in `app.config.ts`, where it would change the fingerprint.
+
 ## Android toolchain (Windows)
 
 Uses Android Studio's SDK and its bundled Java (JBR), not a system JDK. Set once, at user level
@@ -128,6 +144,16 @@ production config without an `https://` API URL and a real client ID, so a slip 
 Do not create `EXPO_PUBLIC_*` variables in the EAS dashboard's environments: `eas.json` would
 then no longer be the only source.
 
+### Source map token
+
+In Sentry (organization `lmottet`), **Settings > Auth Tokens**, create an **organization** token
+(scope `org:ci`). On expo.dev, add it to the project's **Environment variables** as
+`SENTRY_AUTH_TOKEN`, environment `production`, visibility **sensitive** (a `secret` one cannot be
+read back for updates). Do this **before the next production build, which fails without it**.
+
+A release build of the production variant on your own machine needs the token too, or
+`SENTRY_DISABLE_AUTO_UPLOAD=true` to build without uploading.
+
 ### One-time setup (human)
 
 1. `npm install --global eas-cli`, then `eas login` with the personal Expo account.
@@ -143,6 +169,7 @@ then no longer be the only source.
 ### Build and publish an APK
 
 ```sh
+# 0. SENTRY_AUTH_TOKEN must be set on EAS ("Source map token" above).
 # 1. Bump `version` in app.config.ts by hand (the name Users see, e.g. 0.2.0) and commit.
 #    versionCode is EAS's: it increments it on every build (appVersionSource: remote).
 # 2. Build on EAS from apps/mobile. The CLI prints the build page and, at the end, the APK URL.
@@ -162,14 +189,23 @@ For a JavaScript-only change (screens, strings, the API URL), from a clean check
 to ship:
 
 ```sh
-pnpm --filter @shelf/mobile run update:production
+cd apps/mobile
+eas env:exec production "pnpm run update:production"
 ```
 
+`eas env:exec` hands the command `SENTRY_AUTH_TOKEN` without storing it on this machine. The script
+refuses to publish without it.
+
 It publishes to the `production` channel with the profile's values; the message is the last
-commit's. An update reaches only APKs whose native code has the same fingerprint (runtime version).
+commit's. It then uploads the update's source maps. If that upload fails, the update is already
+live: keep `dist/` and run `eas env:exec production "pnpm run update:production --upload-only"`. An update reaches only APKs whose native code has the same fingerprint (runtime version).
 After a native change (a new native dependency, a plugin, most `app.config.ts` edits), build and
 publish a new APK instead: an update published for the new fingerprint reaches nobody until
 Users install that APK.
+
+Error reports (#375) added the Sentry SDK, a native change: **it needs a new APK**. An update
+published from that code reaches nobody until Users install it, and APKs already out there get no
+further updates.
 
 Check after publishing: a production build must exist for the runtime version `eas update`
 printed, `eas build:list --platform android --build-profile production --runtime-version <it>`.

@@ -12,7 +12,22 @@ interface EasJson {
 }
 type Env = Record<string, string | undefined>;
 
+/**
+ * What uploads the update's source maps, after `eas update`, which does not: run it with the same
+ * env. The organization and project come from app.config.ts's plugin.
+ */
+export const UPLOAD_COMMAND = 'pnpm exec sentry-expo-upload-sourcemaps dist';
+
+/** The upload only warns when there is no map and succeeds: `files` of the update's `dist` say. */
+export function assertSourceMap(files: string[]): void {
+  if (files.some((file) => /[/\\]android[/\\][^/\\]+\.map$/.test(file))) return;
+  throw new Error('eas update left no Android source map in dist, so no stack of this update could be read');
+}
+
 export function productionUpdate(easJson: EasJson, shellEnv: Env, message: string): { command: string; env: Env } {
+  if (!shellEnv.SENTRY_AUTH_TOKEN) {
+    throw new Error('SENTRY_AUTH_TOKEN is not set: the update could not upload its source maps (README, "Over-the-air update")');
+  }
   const profile = easJson.build?.production;
   if (!profile?.channel) throw new Error('eas.json has no production build profile with a channel');
   if (profile.env?.APP_VARIANT !== 'production') {

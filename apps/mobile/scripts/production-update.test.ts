@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { productionUpdate } from './production-update';
+import { assertSourceMap, productionUpdate } from './production-update';
 
 const easJson = {
   build: {
@@ -19,6 +19,7 @@ const devShell = {
   PATH: '/usr/bin',
   APP_VARIANT: 'development',
   EXPO_PUBLIC_API_URL: 'http://localhost:8080',
+  SENTRY_AUTH_TOKEN: 'not-a-real-token',
 };
 
 describe('productionUpdate', () => {
@@ -46,9 +47,23 @@ describe('productionUpdate', () => {
     expect(productionUpdate(easJson, devShell, 'Say "hi" $HOME %PATH% `x` \\ !').command).toMatch(/--message "Say hi HOME PATH x"$/);
   });
 
+  it('refuses to publish without the token that uploads the source maps', () => {
+    expect(() => productionUpdate(easJson, { PATH: '/usr/bin' }, 'm')).toThrow('SENTRY_AUTH_TOKEN');
+    expect(() => productionUpdate(easJson, { SENTRY_AUTH_TOKEN: '' }, 'm')).toThrow('SENTRY_AUTH_TOKEN');
+  });
+
   it('refuses a production profile that does not build the production variant', () => {
     const wrong = { build: { production: { ...easJson.build.production, env: { APP_VARIANT: 'development' } } } };
     expect(() => productionUpdate(wrong, devShell, 'm')).toThrow('APP_VARIANT');
     expect(() => productionUpdate({ build: {} }, devShell, 'm')).toThrow('production');
+  });
+});
+
+describe('assertSourceMap', () => {
+  it("wants the Android bundle's map in the update's dist, as Windows or Linux names it", () => {
+    for (const map of ['dist/_expo/static/js/android/entry-1.hbc.map', 'dist\\_expo\\static\\js\\android\\entry-1.hbc.map']) {
+      expect(() => assertSourceMap(['dist/metadata.json', map])).not.toThrow();
+    }
+    expect(() => assertSourceMap(['dist/_expo/static/js/android/entry-1.hbc'])).toThrow('source map');
   });
 });

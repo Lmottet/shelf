@@ -42,6 +42,8 @@ impl SlotLimiter {
 #[derive(Debug)]
 pub(super) struct Outbound {
     client: reqwest::Client,
+    /// Which provider it is, for the log. The host alone: a URL may hold a key.
+    provider: String,
     limiter: SlotLimiter,
 }
 
@@ -54,6 +56,7 @@ impl Outbound {
         timeout: Duration,
         interval: Duration,
     ) -> Self {
+        let provider = base.host_str().unwrap_or_default().to_owned();
         let host = base.host_str().map(str::to_owned);
         #[allow(
             clippy::expect_used,
@@ -73,6 +76,7 @@ impl Outbound {
             .expect("static reqwest client configuration");
         Self {
             client,
+            provider,
             limiter: SlotLimiter::new(interval),
         }
     }
@@ -108,7 +112,15 @@ impl Outbound {
                 continue;
             }
             if !status.is_success() {
-                tracing::warn!(status = status.as_u16(), "provider refused");
+                // A key or a request no provider will take is ours to fix.
+                if matches!(status, StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED) {
+                    let status = status.as_u16();
+                    let provider = &self.provider;
+                    let kind = format_args!("{provider}:{status}");
+                    tracing::error!(provider, status, error_kind = %kind, "provider refused");
+                } else {
+                    tracing::warn!(status = status.as_u16(), "provider refused");
+                }
                 return Answer::Unavailable;
             }
             let max_age = res

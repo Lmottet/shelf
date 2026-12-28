@@ -316,6 +316,9 @@ pub(crate) async fn enforce(
             Ok(user) => user,
             Err(refusal) => return refusal.into_response(),
         };
+        // The id and nothing else about them: every later line of this
+        // request carries it (the span is `middleware::request_id`'s).
+        tracing::Span::current().record("user_id", tracing::field::display(user.id));
         if policy.caller == Caller::Admin && user.role != Role::Admin {
             return ApiError::Forbidden.into_response();
         }

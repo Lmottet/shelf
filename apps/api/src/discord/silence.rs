@@ -1,6 +1,7 @@
 //! `/shh`: no Reaction and no random Song in a Guild for 8 hours, until an Admin
 //! ends it. Birthdays are still posted and commands still answer.
 
+use crate::error::log_failure;
 use axum::{extract::State, http::StatusCode};
 use futures_util::future::BoxFuture;
 use time::Duration;
@@ -61,7 +62,7 @@ fn shh(used: Invocation) -> BoxFuture<'static, String> {
             }
             failed => {
                 if let Err(error) = failed {
-                    tracing::warn!(%error, "Discord silence not saved");
+                    log_failure!(&error, "Discord silence not saved");
                 }
                 commands::failure_reply(used.locale.as_deref())
             }

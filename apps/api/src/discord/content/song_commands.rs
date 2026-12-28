@@ -1,5 +1,6 @@
 //! `/sing` and `/songs`, on the Songs shown in the caller's Guild.
 
+use crate::error::log_failure;
 use futures_util::future::BoxFuture;
 use twilight_interactions::command::{CreateCommand, DescLocalizations};
 use twilight_model::application::{
@@ -64,7 +65,7 @@ async fn with_shown<T: Default>(used: &Invocation, read: impl FnOnce(&[&Cached])
             read(&shown)
         }
         Err(error) => {
-            tracing::warn!(%error, "Discord content not read");
+            log_failure!(&error, "Discord content not read");
             T::default()
         }
     }

@@ -4,6 +4,7 @@
 //! place that says what an image of a Post is.
 //! A stored body names them by the tokens of [`super::tokens`].
 
+use crate::error::log_failure;
 use std::{
     collections::{BTreeMap, HashMap},
     time::Duration,
@@ -212,12 +213,11 @@ pub(super) async fn sweep(state: &AppState, post: BlogPostId) {
     };
     let swept = tokio::time::timeout(SWEEP_BUDGET, try_sweep(state, storage, post)).await;
     // What storage says of a failure holds no signed URL and none of its bodies.
-    let cause = match swept {
-        Ok(Ok(())) => return,
-        Ok(Err(e)) => e.to_string(),
-        Err(_) => "timed out, over the sweep's own budget".into(),
-    };
-    tracing::warn!(post_id = %post, %cause, "the blog image sweep failed");
+    match swept {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => log_failure!(&e, post_id = %post, "the blog image sweep failed"),
+        Err(_) => tracing::warn!(post_id = %post, "the blog image sweep ran out of time"),
+    }
 }
 
 async fn try_sweep(state: &AppState, storage: &Storage, post: BlogPostId) -> Result<(), ApiError> {

@@ -5,6 +5,7 @@ import type { Language } from '@shelf/shared';
 import { connection } from '@/api';
 import { env } from '@/config';
 import { queryClient } from '@/lib/query-client';
+import { reporting } from '@/report';
 
 import { createGoogleSignIn } from './google';
 import { secureStore } from './secure-store';
@@ -16,6 +17,7 @@ const session = createSession({
   google: createGoogleSignIn(env.googleWebClientId),
   store: secureStore,
   queryClient,
+  reporting,
 });
 
 export const useSession = <T>(selector: (state: SessionState) => T): T => useStore(session, selector);

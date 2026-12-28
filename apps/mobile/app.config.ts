@@ -11,10 +11,21 @@ import { envProblems } from './src/config/env.ts';
  * - `cleartext`: plain HTTP to a local API. Development only, so a production build can never ship with it.
  * - `updates`: over-the-air updates. Production only; development reloads from Metro.
  * - `checkPublicValues`: refuse to build without valid EXPO_PUBLIC_* values (see below).
+ * - `sourceMaps`: a release build uploads its source maps to Sentry, and fails without the
+ *   SENTRY_AUTH_TOKEN environment variable. Never put the token, or anything that depends on it, in
+ *   this config: it would change the fingerprint (ADR 0003).
  */
 const VARIANTS = {
-  development: { suffix: '.dev', nameSuffix: ' (Dev)', schemeSuffix: '-dev', cleartext: true, updates: false, checkPublicValues: false },
-  production: { suffix: '', nameSuffix: '', schemeSuffix: '', cleartext: false, updates: true, checkPublicValues: true },
+  development: {
+    suffix: '.dev',
+    nameSuffix: ' (Dev)',
+    schemeSuffix: '-dev',
+    cleartext: true,
+    updates: false,
+    checkPublicValues: false,
+    sourceMaps: false,
+  },
+  production: { suffix: '', nameSuffix: '', schemeSuffix: '', cleartext: false, updates: true, checkPublicValues: true, sourceMaps: true },
 } as const;
 
 type Variant = keyof typeof VARIANTS;
@@ -47,7 +58,11 @@ const EAS_PROJECT_ID = 'b3651d2a-4197-46e0-b453-b0e875cff60d' as string | undefi
  */
 function assertProductionPublicValues() {
   const problems = envProblems(
-    { EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID },
+    {
+      EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+      EXPO_PUBLIC_SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN,
+    },
     { production: true },
   );
   if (problems.length > 0) throw new Error(`Production config: ${problems.join('; ')} (set in eas.json).`);
@@ -89,6 +104,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ['expo-build-properties', { android: { usesCleartextTraffic: flavour.cleartext } }],
       // Keeps the Session token out of Android Auto Backup: restored onto another phone, it could not be decrypted.
       'expo-secure-store',
+      ...(flavour.sourceMaps ? [['@sentry/react-native/expo', { organization: 'lmottet', project: 'shelf-mobile' }] as [string, object]] : []),
     ],
     experiments: { typedRoutes: true },
     extra: { variant, eas: { projectId: EAS_PROJECT_ID } },

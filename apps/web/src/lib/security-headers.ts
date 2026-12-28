@@ -4,9 +4,13 @@ import { createHash } from 'node:crypto';
 
 /**
  * The `_headers` file Cloudflare reads beside the assets: the same headers on every path. `html` is
- * the built index.html, whose inline scripts the policy allows by hash.
+ * the built index.html, whose inline scripts the policy allows by hash; `sentryDsn` is where this
+ * build sends its error reports (ADR 0015), if it sends any.
  */
-export function securityHeaders(apiUrl: string, html: string): string {
+export function securityHeaders(apiUrl: string, html: string, sentryDsn?: string): string {
+  // An origin leaves the DSN's key behind.
+  const called = [apiUrl, sentryDsn].filter((url) => url !== undefined).map((url) => new URL(url).origin);
+
   // The browser hashes a script after turning CRLF into LF.
   const inlineScripts = Array.from(
     html.replaceAll('\r\n', '\n').matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi),
@@ -21,7 +25,7 @@ export function securityHeaders(apiUrl: string, html: string): string {
     // Covers are wherever the book source or the User says.
     `img-src 'self' data: https:`,
     `font-src 'self' data:`,
-    `connect-src 'self' ${new URL(apiUrl).origin}`,
+    `connect-src 'self' ${called.join(' ')}`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,

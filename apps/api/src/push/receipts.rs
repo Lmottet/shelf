@@ -66,6 +66,11 @@ pub(crate) async fn read_receipts(state: &AppState) {
             None => unanswered.push(ticket),
             Some(Ok(())) => {}
             Some(Err(ErrorCode::DeviceNotRegistered)) => gone.push(ticket.phone),
+            Some(Err(code)) if code.ours() => tracing::error!(
+                user_id = %ticket.phone.user_id,
+                error_kind = ?code,
+                "a push was not delivered"
+            ),
             Some(Err(code)) => tracing::warn!(
                 user_id = %ticket.phone.user_id,
                 error = ?code,

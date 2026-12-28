@@ -13,6 +13,7 @@ mod trigger;
 
 pub(super) use trigger::can_match;
 
+use crate::error::log_failure;
 use std::sync::Arc;
 use time::Duration;
 
@@ -69,7 +70,7 @@ pub(super) async fn react(state: AppState, message: Message) {
         return;
     }
     let content = content::content(&state).await.unwrap_or_else(|error| {
-        tracing::warn!(%error, "Discord content not read");
+        log_failure!(&error, "Discord content not read");
         Arc::default()
     });
     let heard = Heard {
@@ -125,7 +126,7 @@ async fn may_react(state: &AppState, guild: Id<GuildMarker>) -> bool {
             settings.reactions_enabled && !settings.is_silenced(state.clock.now())
         }),
         Err(error) => {
-            tracing::warn!(%error, "Discord settings not read");
+            log_failure!(&error, "Discord settings not read");
             false
         }
     }
@@ -148,7 +149,7 @@ async fn still_may_react(state: &AppState, guild: Id<GuildMarker>) -> bool {
     match asked {
         Ok(may) => may.unwrap_or(false),
         Err(error) => {
-            tracing::warn!(%error, "Discord silence not checked again");
+            log_failure!(&error, "Discord silence not checked again");
             true
         }
     }
@@ -168,6 +169,12 @@ async fn carry_out(state: &AppState, channel: Id<ChannelMarker>, message: u64, a
     };
     if let Err(error) = done {
         // The error holds neither the text nor Discord's answer.
-        tracing::warn!(what, %error, %channel, message_id = message, "Discord Reaction not carried out");
+        log_failure!(
+            &error,
+            what,
+            %channel,
+            message_id = message,
+            "Discord Reaction not carried out"
+        );
     }
 }

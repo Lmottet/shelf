@@ -18,6 +18,8 @@ function schema({ production }: { production: boolean }) {
       GOOGLE_WEB_CLIENT_ID,
       'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID must be the Google web client ID',
     ),
+    // Error reports (ADR 0015): only a production build with one sends any.
+    EXPO_PUBLIC_SENTRY_DSN: z.url({ protocol: /^https$/, error: 'EXPO_PUBLIC_SENTRY_DSN must be an https:// URL' }).optional(),
   });
 }
 
@@ -25,6 +27,7 @@ export interface AppEnv {
   /** The API's base URL, without a trailing slash. */
   apiUrl: string;
   googleWebClientId: string;
+  sentryDsn?: string;
 }
 
 type ParseResult = { ok: true; env: AppEnv } | { ok: false; problems: string[] };
@@ -39,6 +42,7 @@ function check(raw: Record<string, string | undefined>, production: boolean): Pa
     env: {
       apiUrl: result.data.EXPO_PUBLIC_API_URL.replace(/\/+$/, ''),
       googleWebClientId: result.data.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+      sentryDsn: result.data.EXPO_PUBLIC_SENTRY_DSN,
     },
   };
 }

@@ -6,8 +6,12 @@
 
 use std::sync::Arc;
 
+use tracing::Instrument;
+
 use super::{birthdays, command_replies, random_replies, songs, triggers};
-use crate::{discord::reload::Reloading, state::AppState};
+use crate::{
+    discord::reload::Reloading, error::log_failure, middleware::logging_panic, state::AppState,
+};
 
 #[derive(Debug, Default)]
 pub(crate) struct Content {
@@ -40,14 +44,17 @@ pub(crate) async fn content(state: &AppState) -> Result<Arc<Content>, sqlx::Erro
 pub(crate) async fn changed(state: &AppState) {
     let wait = state.config.provider_timeout;
     let state = state.clone();
-    let reloading = tokio::spawn(async move {
+    let reloading = async move {
         state.discord.content.0.stale().await;
         if let Err(error) = content(&state).await {
-            tracing::warn!(%error, "Discord content not reloaded");
+            log_failure!(&error, "Discord content not reloaded");
         }
         // A change of content can change what is due.
         state.timer_wake.notify_one();
-    });
+    };
+    // What the task logs is still a line of the request that made the change.
+    let reloading = logging_panic("reload Discord content", reloading).in_current_span();
+    let reloading = tokio::spawn(reloading);
     let _ = tokio::time::timeout(wait, reloading).await;
 }
 
