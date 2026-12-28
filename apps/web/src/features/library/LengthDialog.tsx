@@ -42,10 +42,7 @@ export function LengthDialog({
 
   const lengthTyped = (): LengthChange | undefined => {
     const total = (format === 'audio' ? Number(hours) * 60 : 0) + Number(count);
-    if (!(total > 0)) return undefined;
-    const length: LengthChange = {};
-    length[lengthFields[format]] = total;
-    return length;
+    return total <= 0 ? undefined : { [lengthFields[format]]: total };
   };
 
   const field = (id: string, label: string, value: string, set: (value: string) => void, max: number, ref?: typeof firstRef) => (

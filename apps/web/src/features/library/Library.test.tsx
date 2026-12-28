@@ -210,7 +210,8 @@ describe('My library', () => {
   it('keeps what was typed when a start fails', async () => {
     const book = anItem('Kindred', { pages: null });
     library(book);
-    server.use(http.post(apiUrl(getCreateReadingUrl(book.id)), () => problemResponse(aProblem(404, 'not_found'))));
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
+    server.use(http.post(startUrl, () => problemResponse(aProblem(404, 'not_found'))));
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
@@ -224,9 +225,11 @@ describe('My library', () => {
   it('shows a start that was saved though the list cannot be read again', async () => {
     const book = anItem('Kindred');
     library(book);
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
+    const listUrl = apiUrl(getListLibraryItemsUrl());
     server.use(
-      http.post(apiUrl(getCreateReadingUrl(book.id)), () => {
-        server.use(http.get(apiUrl(getListLibraryItemsUrl()), () => problemResponse(aProblem(404, 'not_found'))));
+      http.post(startUrl, () => {
+        server.use(http.get(listUrl, () => problemResponse(aProblem(404, 'not_found'))));
         return HttpResponse.json(aReading(book), { status: 201 });
       }),
     );
@@ -249,7 +252,8 @@ describe('My library', () => {
   it('says a book is finished, rated or not', async () => {
     const book = anItem('Kindred', { reading: true, rating: 3 });
     library(book);
-    server.use(http.patch(apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`)), () => HttpResponse.json(aReading(book, { outcome: 'finished' }))));
+    const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    server.use(http.patch(finishUrl, () => HttpResponse.json(aReading(book, { outcome: 'finished' }))));
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
@@ -287,8 +291,9 @@ describe('Wishlist', () => {
   it('counts a book just got among those searched', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
     const held = library(book);
+    const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
-      http.patch(apiUrl(getUpdateLibraryItemUrl(book.id)), () => {
+      http.patch(itemUrl, () => {
         held.items = [{ ...book, ownership: 'owned' }];
         return HttpResponse.json(held.items[0]);
       }),
@@ -304,9 +309,10 @@ describe('Wishlist', () => {
   it('drops an earlier failure once something else is pressed', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist', rating: 4 });
     library(book);
+    const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
       ...quotesAndLoans(book),
-      http.patch(apiUrl(getUpdateLibraryItemUrl(book.id)), () => problemResponse(aProblem(404, 'not_found'))),
+      http.patch(itemUrl, () => problemResponse(aProblem(404, 'not_found'))),
     );
     const { user } = renderApp('/library/wishlist', en);
 
@@ -322,10 +328,10 @@ describe('Wishlist', () => {
   it('removes a book with nothing recorded without asking', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
     const held = library(book);
-    const removeUrl = apiUrl(getRemoveLibraryItemUrl(book.id));
+    const itemUrl = apiUrl(getRemoveLibraryItemUrl(book.id));
     server.use(
       ...quotesAndLoans(book),
-      http.delete(removeUrl, () => {
+      http.delete(itemUrl, () => {
         held.items = [];
         return new HttpResponse(null, { status: 204 });
       }),

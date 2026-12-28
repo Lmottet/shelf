@@ -20,6 +20,27 @@ function isLengthUnknown({ edition }: OwnLibraryItem): boolean {
   return edition[lengthFields[edition.format]] == null;
 }
 
+/** Says a book just finished is so, and takes its rating. `given` is the one being saved. */
+function AfterFinishing({
+  title,
+  finished,
+  rating,
+  given,
+  onRate,
+}: Readonly<{ title: string; finished: boolean; rating: number | null; given: number | null; onRate: (rating: number) => void }>) {
+  const { t } = useTranslation('library');
+  const note = rating ? 'actions.finishedRated' : 'actions.finished';
+  return (
+    <>
+      {/* There before it says anything, so that what it then says is announced. */}
+      <p role='status' className='text-sm empty:sr-only'>
+        {finished ? t(note) : null}
+      </p>
+      {finished ? <RatingInput title={title} rating={given ?? rating ?? 0} onRate={onRate} /> : null}
+    </>
+  );
+}
+
 /** Start a book not started, finish one being read, then rate it: one press each, dated today. */
 export function ReadingActions({ item, finished, onFinished }: Readonly<{ item: OwnLibraryItem; finished: boolean; onFinished: () => void }>) {
   const { t } = useTranslation(['library', 'errors']);
@@ -89,12 +110,14 @@ export function ReadingActions({ item, finished, onFinished }: Readonly<{ item: 
         </Button>
       ) : null}
       {reading || finished ? (
-        // There before it says anything, so that what it then says is announced.
-        <p role='status' className='text-sm empty:sr-only'>
-          {finished ? t(item.rating ? 'actions.finishedRated' : 'actions.finished') : null}
-        </p>
+        <AfterFinishing
+          title={title}
+          finished={finished}
+          rating={item.rating ?? null}
+          given={rate.isPending ? rate.variables : null}
+          onRate={rate.mutate}
+        />
       ) : null}
-      {finished ? <RatingInput title={title} rating={(rate.isPending ? rate.variables : item.rating) ?? 0} onRate={rate.mutate} /> : null}
       {error && !asking ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
       {asking ? (
         <LengthDialog
