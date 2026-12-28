@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -387,6 +387,59 @@ describe('deleting a Guild the bot has left', () => {
 
     expect(await screen.findByText('The bot is not in any guild yet.')).toBeInTheDocument();
     expect(deletions).toBe(1);
+  });
+
+  it('shows choices at once, stays usable, and saves them one after the other', async () => {
+    const guild = aGuild({ reactions_enabled: false, songs_enabled: false });
+    const held = aHold();
+    const sent: UpdateGuild[] = [];
+    let saved = guild;
+    const update = http.patch(apiUrl(getUpdateGuildUrl(guild.id)), async ({ request }) => {
+      const change = (await request.json()) as UpdateGuild;
+      sent.push(change);
+      if (sent.length === 1) await held.released;
+      saved = { ...saved, ...(change as Partial<Guild>) };
+      return HttpResponse.json(saved);
+    });
+    server.use(admin(), guildsHandler([guild]), channelsHandler(guild), update);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const shown = await card(guild.name);
+    const reactions = shown.getByRole('switch', { name: 'Reactions' });
+    const songs = shown.getByRole('switch', { name: 'Random songs' });
+
+    await user.click(reactions);
+    expect(reactions).toBeChecked();
+    await user.click(songs);
+    expect(songs).toBeChecked();
+    expect(reactions).toBeChecked();
+    // Time for a second request to leave, were it going to.
+    await delay(50);
+    expect(sent).toEqual([{ reactions_enabled: true }]);
+    held.release();
+
+    await waitFor(() => {
+      expect(sent).toEqual([{ reactions_enabled: true }, { songs_enabled: true }]);
+    });
+  });
+
+  it('flips a choice back when it is refused, and says why', async () => {
+    const guild = aGuild({ reactions_enabled: false });
+    const held = aHold();
+    const update = http.patch(apiUrl(getUpdateGuildUrl(guild.id)), async () => {
+      await held.released;
+      return problemResponse(aProblem(403, 'forbidden'));
+    });
+    server.use(admin(), guildsHandler([guild]), channelsHandler(guild), update);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const shown = await card(guild.name);
+    const reactions = shown.getByRole('switch', { name: 'Reactions' });
+
+    await user.click(reactions);
+    expect(reactions).toBeChecked();
+    held.release();
+
+    expect(await shown.findByRole('alert')).toBeVisible();
+    expect(reactions).not.toBeChecked();
   });
 
   it('says why a deletion was refused without waiting for the list', async () => {

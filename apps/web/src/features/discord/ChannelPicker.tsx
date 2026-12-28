@@ -11,12 +11,11 @@ import { useGuildChannels } from '@/domain/guild/queries';
 
 interface ChannelPickerProps {
   guild: Guild;
-  disabled: boolean;
   onPick: (channelId: string | null) => void;
 }
 
 /** The channel for timed posts, among those Discord says the bot can post in right now. */
-export function ChannelPicker({ guild, disabled, onPick }: Readonly<ChannelPickerProps>) {
+export function ChannelPicker({ guild, onPick }: Readonly<ChannelPickerProps>) {
   const { t } = useTranslation('discord');
   const id = useId();
   const channels = useGuildChannels(guild.id);
@@ -36,7 +35,7 @@ export function ChannelPicker({ guild, disabled, onPick }: Readonly<ChannelPicke
       <NativeSelect
         id={id}
         value={saved}
-        disabled={disabled || channels.isPending}
+        disabled={channels.isPending}
         onChange={(event) => {
           onPick(event.target.value || null);
         }}
