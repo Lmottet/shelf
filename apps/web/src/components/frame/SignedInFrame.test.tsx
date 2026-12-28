@@ -34,7 +34,7 @@ describe('the signed-in frame', () => {
     renderApp('/', { languages: ['en'] });
 
     const header = await screen.findByRole('banner');
-    expect(within(header).getByRole('link', { name: 'Shelf' })).toHaveAttribute('href', '/');
+    expect(within(header).getByRole('link', { name: 'Hexbound' })).toHaveAttribute('href', '/');
     expect(within(header).getByRole('navigation', { name: 'Navigation' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Menu: Ada' })).toHaveTextContent('Ada');
   });

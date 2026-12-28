@@ -2,7 +2,7 @@ import type { TranslationsOf } from '@shelf/shared';
 
 /** The home screen (namespace `home`). French is the reference: `en` has exactly its keys. */
 export const fr = {
-  title: 'Shelf',
+  title: 'Hexbound',
   signedInAs: 'Connecté en tant que {{name}}',
   signOut: 'Se déconnecter',
   language: {
@@ -22,7 +22,7 @@ export const fr = {
 } as const;
 
 export const en = {
-  title: 'Shelf',
+  title: 'Hexbound',
   signedInAs: 'Signed in as {{name}}',
   signOut: 'Sign out',
   language: {

@@ -1,4 +1,4 @@
-# Shelf mobile app
+# Hexbound mobile app
 
 Expo (SDK 58) app, Android only for now. Conventions for agents: `AGENTS.md`, "Mobile app".
 
@@ -6,10 +6,10 @@ Expo (SDK 58) app, Android only for now. Conventions for agents: `AGENTS.md`, "M
 
 Chosen at build time with `APP_VARIANT` (default `development`):
 
-| Variant     | Name        | Package                 | Scheme      | Cleartext HTTP |
-| ----------- | ----------- | ----------------------- | ----------- | -------------- |
-| development | Shelf (Dev) | `dev.lmottet.shelf.dev` | `shelf-dev` | allowed        |
-| production  | Shelf       | `dev.lmottet.shelf`     | `shelf`     | blocked        |
+| Variant     | Name           | Package                 | Scheme      | Cleartext HTTP |
+| ----------- | -------------- | ----------------------- | ----------- | -------------- |
+| development | Hexbound (Dev) | `dev.lmottet.shelf.dev` | `shelf-dev` | allowed        |
+| production  | Hexbound       | `dev.lmottet.shelf`     | `shelf`     | blocked        |
 
 Both install side by side. `android/` is generated from `app.config.ts`, so switching variants
 locally needs `pnpm exec expo prebuild --clean`.
@@ -175,10 +175,10 @@ A release build of the production variant on your own machine needs the token to
 # 2. Build on EAS from apps/mobile. The CLI prints the build page and, at the end, the APK URL.
 eas build --platform android --profile production
 # 3. Download the APK, install it on a phone, sign in, check the home screen.
-curl -L -o shelf-<version>.apk <APK URL>
+curl -L -o hexbound-<version>.apk <APK URL>
 # 4. Publish it, tagged at the commit that was built.
-gh release create mobile-v<version> shelf-<version>.apk --repo Lmottet/shelf --target <commit sha> \
-  --title "Shelf mobile <version>" --notes "What changed for Users."
+gh release create mobile-v<version> hexbound-<version>.apk --repo Lmottet/shelf --target <commit sha> \
+  --title "Hexbound mobile <version>" --notes "What changed for Users."
 ```
 
 Users install from the release page (Android asks once to allow installs from the browser).

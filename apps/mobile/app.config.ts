@@ -39,7 +39,7 @@ function resolveVariant(): Variant {
 /** The languages the app has strings for; Android 13+ lists them in the per-app language setting. */
 const LANGUAGES = ['en', 'fr'];
 
-const BASE_NAME = 'Shelf';
+const BASE_NAME = 'Hexbound';
 const BASE_SLUG = 'shelf';
 const BASE_SCHEME = 'shelf';
 const BASE_PACKAGE = 'dev.lmottet.shelf';

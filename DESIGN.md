@@ -1,5 +1,5 @@
 ---
-name: Shelf
+name: Hexbound
 description: A closed reading group's shared Library, set like a warm reading room.
 colors:
   paper: '#faf7f2'
@@ -140,15 +140,15 @@ components:
     padding: '{spacing.card-inset}'
 ---
 
-# Design System: Shelf
+# Design System: Hexbound
 
 ## Overview
 
 **Creative North Star: "The Reading Room"**
 
-Shelf should feel like a friend's front room with a full bookcase: warm paper, walnut ink, cloth bindings faded to sage, one lamp of terracotta. It is a room for a small group that knows each other, not a shop and not a feed. The books are the colour in the room; the interface around them stays quiet, legible and familiar, so members can catalogue a pile of books in a few minutes and then browse each other's shelves at leisure.
+Hexbound should feel like a friend's front room with a full bookcase: warm paper, walnut ink, cloth bindings faded to sage, one lamp of terracotta. It is a room for a small group that knows each other, not a shop and not a feed. The books are the colour in the room; the interface around them stays quiet, legible and familiar, so members can catalogue a pile of books in a few minutes and then browse each other's shelves at leisure.
 
-The baseline comes from the first mockup's "cozy" world (public shelf and the three phone screens). Its other look, the slate-and-indigo "command center", was rejected: Shelf is one product with one palette, and work-heavy screens (Admin, tables, the ISBN queue) get density, not a different skin. Dark mode is the same room by lamplight, derived rather than inverted: walnut grounds, softened inks, never pure black or pure white.
+The baseline comes from the first mockup's "cozy" world (public shelf and the three phone screens). Its other look, the slate-and-indigo "command center", was rejected: Hexbound is one product with one palette, and work-heavy screens (Admin, tables, the ISBN queue) get density, not a different skin. Dark mode is the same room by lamplight, derived rather than inverted: walnut grounds, softened inks, never pure black or pure white.
 
 The mockup's other habits were left behind on purpose: tiny uppercase tracked labels above headings, emoji and glyphs standing in for icons, and decorative motion.
 

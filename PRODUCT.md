@@ -12,18 +12,18 @@ A book club or reading group of about 10–50 people, each invited by an Admin. 
 
 ## Product Purpose
 
-Shelf gives each member one Library of their real books. A Library holds owned books and a Wishlist, Readings (including re-reads and abandoned attempts), ratings, notes and Tags. Members add a book by scanning or typing its ISBN, so they rarely type metadata by hand. Every member sees every Library, so everyone can see what the others hold and are reading. Success is a group whose shelves are complete and kept up to date with little effort, and who can browse each other's Libraries.
+Hexbound gives each member one Library of their real books. A Library holds owned books and a Wishlist, Readings (including re-reads and abandoned attempts), ratings, notes and Tags. Members add a book by scanning or typing its ISBN, so they rarely type metadata by hand. Every member sees every Library, so everyone can see what the others hold and are reading. Success is a group whose shelves are complete and kept up to date with little effort, and who can browse each other's Libraries.
 
 ## Positioning
 
-Shelf is a closed, invite-only space for one reading group, not a public social network. There are no ads, no public profiles, no feed and no recommendation algorithm. It records the specific Editions people own: a collector's and a standard Edition of the same work are different Editions, and Format (physical, ebook, audio) is tracked. Everything in a Library is visible to every member, and to nobody outside.
+Hexbound is a closed, invite-only space for one reading group, not a public social network. There are no ads, no public profiles, no feed and no recommendation algorithm. It records the specific Editions people own: a collector's and a standard Edition of the same work are different Editions, and Format (physical, ebook, audio) is tracked. Everything in a Library is visible to every member, and to nobody outside.
 
 ## Operating Context
 
 - Mobile: a native app for Android; there is no iOS app. Members use it with books in hand, at home or in a shop, to scan ISBNs (sometimes a queue of them), add books, log Readings and browse.
 - Web: a full client with every member feature, plus the Admin pages (Invitations, Tags, Tag Suggestions, Users, Edition corrections) and the public blog.
 - Sign-in is Google only, after an Admin has sent an Invitation. There are no passwords.
-- Discord: one Shelf bot lives in the group's Guilds. It has fun features (slash commands, Reactions, Timed posts) switched on per Guild, Meeting posts for the book club, and Library commands for a User with a Discord link.
+- Discord: one Hexbound bot lives in the group's Guilds. It has fun features (slash commands, Reactions, Timed posts) switched on per Guild, Meeting posts for the book club, and Library commands for a User with a Discord link.
 
 ## Capabilities and Constraints
 
@@ -32,7 +32,7 @@ Shelf is a closed, invite-only space for one reading group, not a public social 
 - Reading status (not started, reading, finished, abandoned) is derived from the Readings, never set by hand.
 - Spoiler Tags are blurred for viewers.
 - A Library command answers in the channel, so people there who are not Users can read what it shows about Libraries. This is chosen knowingly. Notes and Quote comments are never posted.
-- Covers are third-party URLs and are often missing, so a placeholder cover is a normal case, not an edge case. Shelf hosts no images, except the images Admins upload for Blog Posts (ADR 0005).
+- Covers are third-party URLs and are often missing, so a placeholder cover is a normal case, not an edge case. Hexbound hosts no images, except the images Admins upload for Blog Posts (ADR 0005).
 - The backend is a Rust API with a generated TS client, `@shelf/contract`. It runs on free tiers ($0/month), so cold starts and slow first responses happen.
 - Undecided: the product name. "shelf" is a placeholder.
 
@@ -68,6 +68,8 @@ They apply to both apps, to push notifications and to the Discord bot, which spe
 Later, not now: comparing people, unread counts and gamified Streaks, if designed to encourage and never to shame.
 
 ### Words on screen
+
+The product is called "Hexbound", in both languages. "Shelf" is its technical name and is never shown.
 
 Every other term keeps its glossary word, in lowercase mid-sentence.
 
