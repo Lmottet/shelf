@@ -1,3 +1,5 @@
+import '@/components/i18n';
+
 import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
 
 import { isAdmin } from '@shelf/shared';

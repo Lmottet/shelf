@@ -1,0 +1,55 @@
+{
+  "entry": {
+    "lent": "Lent",
+    "borrowed": "Borrowed",
+    "inLibrary": "Now in your books",
+    "rated": "Your rating: {{rating}} out of 5",
+    "page": "p. {{position}}",
+    "pageOf": "p. {{position}} of {{length}}",
+    "chapter": "chapter {{position}}",
+    "chapterOf": "chapter {{position}} of {{length}}",
+    "timeLeft": "{{time}} left",
+    "hoursMinutes": "{{hours}} h {{minutes}}",
+    "minutes": "{{minutes}} min",
+    "percent": "{{percent}}%"
+  },
+  "actions": {
+    "start": "Start",
+    "startBook": "Start {{title}}",
+    "finish": "Finish",
+    "finishBook": "Finish {{title}}",
+    "finished": "Finished. Rate it?",
+    "finishedRated": "Finished.",
+    "rate": "Your rating of {{title}}",
+    "stars_one": "{{count}} star",
+    "stars_other": "{{count}} stars",
+    "gotIt": "Got it",
+    "gotBook": "Got it: {{title}}",
+    "remove": "Remove",
+    "removeBook": "Remove {{title}}"
+  },
+  "length": {
+    "title": "How long is this book?",
+    "description": "It helps follow where you are. You can skip it.",
+    "pages": "Page count",
+    "chapters": "Chapter count",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "range": "A whole number from 0 to {{max}}.",
+    "start": "Start",
+    "skip": "Skip",
+    "cancel": "Cancel"
+  },
+  "removal": {
+    "title": "Remove {{title}}?",
+    "description": "This will be lost for good: {{losses}}.",
+    "rating": "your rating",
+    "notes": "your notes",
+    "tags": "its tags",
+    "readings": "your start and finish dates",
+    "quotes": "your quotes",
+    "loans": "its loans",
+    "confirm": "Remove",
+    "cancel": "Cancel"
+  }
+}

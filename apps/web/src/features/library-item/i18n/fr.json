@@ -1,0 +1,55 @@
+{
+  "entry": {
+    "lent": "Prêté",
+    "borrowed": "Emprunté",
+    "inLibrary": "Dans tes livres",
+    "rated": "Ta note : {{rating}} sur 5",
+    "page": "p. {{position}}",
+    "pageOf": "p. {{position}} sur {{length}}",
+    "chapter": "chapitre {{position}}",
+    "chapterOf": "chapitre {{position}} sur {{length}}",
+    "timeLeft": "reste {{time}}",
+    "hoursMinutes": "{{hours}} h {{minutes}}",
+    "minutes": "{{minutes}} min",
+    "percent": "{{percent}} %"
+  },
+  "actions": {
+    "start": "Commencer",
+    "startBook": "Commencer {{title}}",
+    "finish": "Terminer",
+    "finishBook": "Terminer {{title}}",
+    "finished": "Terminé. Tu le notes ?",
+    "finishedRated": "Terminé.",
+    "rate": "Ta note pour {{title}}",
+    "stars_one": "{{count}} étoile",
+    "stars_other": "{{count}} étoiles",
+    "gotIt": "Je l’ai",
+    "gotBook": "Je l’ai : {{title}}",
+    "remove": "Retirer",
+    "removeBook": "Retirer {{title}}"
+  },
+  "length": {
+    "title": "Quelle est la longueur de ce livre ?",
+    "description": "Ça permet de suivre où tu en es. Tu peux passer.",
+    "pages": "Nombre de pages",
+    "chapters": "Nombre de chapitres",
+    "hours": "Heures",
+    "minutes": "Minutes",
+    "range": "Un nombre entier de 0 à {{max}}.",
+    "start": "Commencer",
+    "skip": "Passer",
+    "cancel": "Annuler"
+  },
+  "removal": {
+    "title": "Retirer {{title}} ?",
+    "description": "Ceci sera perdu pour de bon : {{losses}}.",
+    "rating": "ta note",
+    "notes": "tes notes",
+    "tags": "les tags",
+    "readings": "tes dates de début et de fin",
+    "quotes": "tes citations",
+    "loans": "les prêts",
+    "confirm": "Retirer",
+    "cancel": "Annuler"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "title": "Privacy",
+  "updated": "Updated on 28 December 2026.",
+  "intro": "Hexbound is the space of one reading group, by invitation only.",
+  "responsible": "The Hexbound administrators are responsible for the data. To contact them:",
+  "data": {
+    "title": "What is collected",
+    "list": "The email address, and with Google sign-in the account identifier and profile name. What members add: display name, books, reading history, notes, loans and answers to meetings, as well as the Discord account if linked. Birthdays given to the Discord bot. Technical data needed for sign-in, security and fixing failures."
+  },
+  "purpose": {
+    "title": "Why",
+    "text": "This data is used to provide the service you ask for, to protect it and to repair it (legitimate interest). It is not sold, and there is no advertising, analytics or tracking."
+  },
+  "access": {
+    "title": "Who has access",
+    "members": "Members see everything in each other’s libraries, notes included, but not each other’s email address. Some of it may appear on Discord, and the display name on the public blog.",
+    "providers": "Providers process data for the service: Render, Neon, Cloudflare, Google, GitHub, Sentry, Anthropic, Discord and Expo. Some are American, so data may leave the European Union."
+  },
+  "retention": {
+    "title": "How long",
+    "text": "As long as the account exists, and 30 days more in backups. After it is deleted, the invitation’s email address, the name in other members’ loans and messages already posted on Discord are kept."
+  },
+  "rights": {
+    "title": "Your rights",
+    "text": "You can ask to see, correct, receive or delete your data, or object to its processing, by writing to the address above. You can also complain to your data protection authority (in France, the CNIL)."
+  }
+}

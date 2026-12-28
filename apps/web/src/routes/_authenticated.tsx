@@ -1,3 +1,5 @@
+import '@/components/i18n';
+
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 import { GuardError } from '@/components/feedback/CantReachShelf';

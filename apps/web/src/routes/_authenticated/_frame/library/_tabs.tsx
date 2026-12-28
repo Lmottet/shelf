@@ -1,3 +1,5 @@
+import '@/features/library/i18n';
+
 import { createFileRoute } from '@tanstack/react-router';
 
 import { LibraryLayout } from '@/features/library/LibraryLayout';

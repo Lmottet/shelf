@@ -1,0 +1,27 @@
+{
+  "title": "Confidentialité",
+  "updated": "Mise à jour le 28 décembre 2026.",
+  "intro": "Hexbound est l’espace d’un groupe de lecture, sur invitation.",
+  "responsible": "Les administrateurs de Hexbound sont responsables des données. Pour les contacter :",
+  "data": {
+    "title": "Les données collectées",
+    "list": "L’adresse e-mail, et avec la connexion Google l’identifiant du compte et le nom du profil. Ce que les membres ajoutent : nom affiché, livres, lectures, notes, prêts et réponses aux rencontres, ainsi que le compte Discord s’il est lié. Les anniversaires confiés au bot Discord. Des données techniques nécessaires à la connexion, à la sécurité et au diagnostic des pannes."
+  },
+  "purpose": {
+    "title": "Pourquoi",
+    "text": "Ces données servent à fournir le service demandé, à le protéger et à le réparer (intérêt légitime). Elles ne sont pas vendues, et il n’y a ni publicité, ni mesure d’audience, ni pistage."
+  },
+  "access": {
+    "title": "Qui y a accès",
+    "members": "Les membres voient tout le contenu des bibliothèques des autres, notes comprises, mais pas leur adresse e-mail. Une partie peut apparaître sur Discord, et le nom affiché sur le blog public.",
+    "providers": "Des prestataires traitent des données pour le service : Render, Neon, Cloudflare, Google, GitHub, Sentry, Anthropic, Discord et Expo. Certains sont américains, et des données peuvent donc sortir de l’Union européenne."
+  },
+  "retention": {
+    "title": "Combien de temps",
+    "text": "Tant que le compte existe, et 30 jours de plus dans les sauvegardes. Après sa suppression, l’adresse e-mail de l’invitation, le nom dans les prêts des autres membres et les messages déjà publiés sur Discord sont conservés."
+  },
+  "rights": {
+    "title": "Les droits de chacun",
+    "text": "Toute personne concernée peut demander à consulter, corriger, récupérer ou supprimer ses données, ou s’opposer à leur traitement, en écrivant à l’adresse ci-dessus. Elle peut aussi saisir l’autorité de protection des données (en France, la CNIL)."
+  }
+}

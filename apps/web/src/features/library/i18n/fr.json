@@ -1,0 +1,47 @@
+{
+  "title": "Ma bibliothèque",
+  "nav": "Sections de la bibliothèque",
+  "tabs": {
+    "books": "Livres",
+    "wishlist": "$t(domain:wishlist)",
+    "loans": "Prêts",
+    "quotes": "Citations"
+  },
+  "add": "Ajouter un livre",
+  "addManual": "Ajouter un livre à la main",
+  "count_one": "{{count}} livre",
+  "count_other": "{{count}} livres",
+  "countMatching": "{{shown}} sur {{count}}",
+  "empty": {
+    "library": "Ta bibliothèque attend son premier livre.",
+    "wishlist": "Note ici les livres qui te font envie."
+  },
+  "noMatch": "Aucun livre ne correspond.",
+  "noMatchClear": {
+    "library": "Effacer la recherche et les filtres",
+    "wishlist": "Effacer la recherche"
+  },
+  "toolbar": {
+    "search": "Chercher un titre, un auteur, une série",
+    "searchHint": "Titre, auteur, série",
+    "sort": "Trier",
+    "sorts": {
+      "added": "Ajoutés récemment",
+      "title": "Titre",
+      "author": "Auteur",
+      "rating": "Ma note",
+      "finished": "Date de fin"
+    },
+    "status": "Lecture",
+    "filters": "Filtres",
+    "ownership": "Exemplaire",
+    "owned": "À moi",
+    "borrowed": "Emprunté",
+    "lent": "Prêté",
+    "tags": "Tags",
+    "moods": "Ambiances",
+    "format": "Format",
+    "remove": "Retirer le filtre {{name}}",
+    "clear": "Tout effacer"
+  }
+}

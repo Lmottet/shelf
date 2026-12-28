@@ -1,0 +1,21 @@
+{
+  "mode": "Admin mode",
+  "meetings": "Meetings",
+  "newMeeting": "New meeting",
+  "meeting": "Meeting",
+  "blog": "Blog",
+  "post": "Blog post",
+  "catalogue": "Catalogue",
+  "catalogueNav": "Catalogue sections",
+  "tabs": {
+    "books": "Books",
+    "authors": "Authors",
+    "series": "Series",
+    "tags": "Tags",
+    "suggestions": "Suggestions"
+  },
+  "book": "Book",
+  "author": "Author",
+  "oneSeries": "Series",
+  "members": "Members"
+}

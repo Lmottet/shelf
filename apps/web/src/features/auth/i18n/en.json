@@ -1,0 +1,7 @@
+{
+  "intro": "Sign in to get to your $t(domain:library, lowercase).",
+  "signInWithGoogle": "Sign in with Google",
+  "privacy": "Privacy",
+  "refused": "We couldn’t sign you in.",
+  "googleUnavailable": "Google is unavailable right now. Try again in a moment."
+}

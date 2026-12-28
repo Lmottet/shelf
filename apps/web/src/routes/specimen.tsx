@@ -1,3 +1,5 @@
+import '@/components/i18n';
+
 import { createFileRoute, notFound } from '@tanstack/react-router';
 
 import { Specimen } from '@/features/specimen/Specimen';

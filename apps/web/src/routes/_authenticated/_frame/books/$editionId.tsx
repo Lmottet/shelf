@@ -1,3 +1,6 @@
+import '@/components/i18n';
+import '@/features/book/i18n';
+
 import { createFileRoute } from '@tanstack/react-router';
 
 import { BookPage } from '@/features/book/BookPage';

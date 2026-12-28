@@ -1,3 +1,5 @@
+import '@/components/i18n';
+
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 
 import { ErrorScreen } from '@/components/feedback/ErrorScreen';
