@@ -74,7 +74,7 @@ async fn scan_bnf_only(w: &Users, isbn: &str, record: &str) -> Value {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn what_the_bnf_records_is_read(pool: PgPool) {
     let w = users(pool).await;
-    for (isbn, record, title, authors, pages) in [
+    for (isbn, record, title, authors, pages, series) in [
         // Only an illustrator, who is then the Author.
         (
             "9782330165628",
@@ -82,6 +82,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "Khamsa khamsa khamsa",
             &["Julia Gat"][..],
             48,
+            json!([]),
         ),
         // A volume whose main title is the series' name, and whose roles are
         // words: two translators are left out, who is not said to be anything
@@ -92,6 +93,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "Sakamoto days, vol. 22",
             &["Yūto Suzuki"],
             188,
+            json!([]),
         ),
         // Writer and illustrator named in words; the volume's number.
         (
@@ -100,6 +102,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "La chute des géants, 1",
             &["Didier Alcante", "Ken Follett"],
             100,
+            json!([]),
         ),
         // Two writers, in the record's order.
         (
@@ -108,6 +111,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "Astérix le Gaulois",
             &["Albert Uderzo", "René Goscinny"],
             48,
+            json!([["Une aventure d'Astérix", 1.0, null]]),
         ),
         // A page count inside descriptive text.
         (
@@ -116,6 +120,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "Lettres de prison",
             &["Nelson Mandela"],
             803,
+            json!([]),
         ),
         // Catalogued under its ISBN-10, in a collection which is no Series.
         (
@@ -124,6 +129,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "L'Étranger",
             &["Albert Camus"],
             191,
+            json!([]),
         ),
         // Two records: the older one, linked to a series.
         (
@@ -132,6 +138,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "Harry Potter à l'école des sorciers",
             &["J. K. Rowling"],
             306,
+            json!([["Harry Potter", 1.0, null]]),
         ),
         // Two records: the full one, not the newer stub.
         (
@@ -140,6 +147,7 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "Love, drama, etc !",
             &["Wibke Brueggemann"],
             359,
+            json!([]),
         ),
         // An ISBN reused: the record printing it as an ISBN-13.
         (
@@ -148,12 +156,14 @@ async fn what_the_bnf_records_is_read(pool: PgPool) {
             "Le voleur de poule",
             &["Béatrice Rodriguez"],
             24,
+            json!([]),
         ),
     ] {
         let edition = scan_bnf_only(&w, isbn, record).await;
         assert_eq!(edition["title"], title, "{isbn}");
         assert_eq!(author_names(&edition), json!(authors), "{isbn}");
         assert_eq!(edition["page_count"], pages, "{isbn}");
+        assert_eq!(placed(&edition), series, "{isbn}");
     }
 }
 
@@ -896,4 +906,17 @@ async fn open_librarys_series_wins(pool: PgPool) {
     let series = edition["series"].as_array().unwrap();
     assert_eq!(series.len(), 1, "{edition}");
     assert_ne!(series[0]["name"], "Keleana");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_technical_grouping_is_no_reason_to_prefer_a_record(pool: PgPool) {
+    let w = users(pool).await;
+    // The older of two records, its only series link now a grouping.
+    let record = include_str!("../fixtures/bnf/several-records.xml")
+        .replace(">Harry Potter</mxc:subfield>", ">[Recueil]</mxc:subfield>");
+
+    let edition = scan_bnf_only(&w, "9782070612369", &record).await;
+
+    assert_eq!(edition["publication_year"], 2007);
+    assert_eq!(edition["series"], json!([]));
 }

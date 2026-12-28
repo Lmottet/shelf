@@ -48,13 +48,15 @@ BnF spelled in full; an Admin merges the two.
 **Series**: Open Library's come first, so that French and English Editions share a Series. When
 it gives none, the BnF's link to a series record (field 461) places the Edition, its number as the
 Series position. The collection fields (225, 410), which mix publisher collections with series,
-are never read. A Series Open Library names but whose name cannot be had still counts as given,
-and the Edition is left in no Series.
+are never read. A series Open Library lists but whose name could not be read in time still counts
+as given, so the Edition is left in no Series.
 
 A BnF series has no Open Library key, so it joins the one Series bearing its name, ignoring case,
 accents and spaces. With none, one is created; with several, none is picked and one more is
 created, as for Authors. Open Library's series are still matched by key alone, so a later English
-scan can duplicate a Series the BnF's link created; an Admin merges the two.
+scan can duplicate a Series the BnF's link created; an Admin merges the two. A merge does not
+remember names: after merging a BnF spelling into a Series named otherwise, the next French scan
+creates that spelling again.
 
 **Licence**: the BnF publishes its catalogue data under the
 [Licence Ouverte](https://www.bnf.fr/fr/conditions-de-reutilisations-des-donnees-de-la-bnf), so
