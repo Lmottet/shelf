@@ -1,7 +1,9 @@
 //! The BnF, asked for French ISBNs next to Open Library. Fixtures are
 //! captured; see `fixtures/bnf/README.md`.
 
-use super::open_library::{ACOTAR_WORK_FIXTURE, PALAIS, mount_acotar_work, mount_palais_edition};
+use super::open_library::{
+    ACOTAR_WORK_FIXTURE, EDITION_AUTHORS, PALAIS, mount_acotar_work, mount_palais_edition,
+};
 use super::*;
 
 /// The French "Harry Potter and the Philosopher's Stone", with its translator.
@@ -290,20 +292,74 @@ async fn a_bnf_failure_leaves_googles_answer_standing_and_warns(pool: PgPool) {
     assert!(!logged.contains("ERROR"), "{logged}");
 }
 
+/// The captured record, as one of the Palais.
+fn palais_record() -> String {
+    POTTER_RECORD
+        .replace("978-2-07-064302-8", PALAIS)
+        .replace(POTTER, PALAIS)
+}
+
+/// Scans the Palais, which Open Library has and the BnF has `record` of.
+async fn scan_palais(w: &Users, record: &str) -> Value {
+    mount_palais_edition(&w.app).await;
+    mount_acotar_work(&w.app, json_response(ACOTAR_WORK_FIXTURE)).await;
+    mount_bnf(&w.app, PALAIS, bnf_response(record)).await;
+    scan(w, &w.ann, PALAIS).await
+}
+
+const PALAIS_COVER: &str = "https://covers.openlibrary.org/b/id/14346854-L.jpg";
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn the_open_library_hit_is_used_when_it_has_the_book(pool: PgPool) {
+async fn a_book_both_know_takes_the_bnfs_record_and_open_librarys_cover(pool: PgPool) {
+    let w = users(pool).await;
+    let today = w.app.clock.now().date();
+    w.app
+        .clock
+        .set(today.with_time(time::macros::time!(12:00)).assume_utc());
+    let record = palais_record().replace(">fre</mxc:subfield>", ">eng</mxc:subfield>");
+
+    let edition = scan_palais(&w, &record).await;
+
+    assert_eq!(edition["source"], "open_library");
+    assert_eq!(edition["title"], "Harry Potter à l'école des sorciers");
+    assert_eq!(edition["page_count"], 322);
+    assert_eq!(edition["publication_year"], 2011);
+    assert_eq!(edition["language"], "eng");
+    assert_eq!(edition["cover_url"], PALAIS_COVER);
+    assert_eq!(author_names(&edition), json!(["Sarah J. Maas"]));
+    assert_eq!(edition["bnf_retrieved_on"], today.to_string());
+    assert_eq!(requests_to(&w.app, "/books/").await, 0);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn what_the_bnf_record_lacks_comes_from_open_library(pool: PgPool) {
+    let w = users(pool).await;
+    let record = palais_record()
+        .replace("1 vol. (322 p.)", "1 vol. (non paginé)")
+        .replace("20110919d2011", "20110919d    ")
+        .replace(">fre</mxc:subfield>", "></mxc:subfield>");
+
+    let edition = scan_palais(&w, &record).await;
+
+    assert_eq!(edition["title"], "Harry Potter à l'école des sorciers");
+    assert_eq!(edition["page_count"], 528);
+    assert_eq!(edition["publication_year"], 2021);
+    assert_eq!(edition["language"], "fre");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_bnf_failure_saves_the_open_library_book_as_before(pool: PgPool) {
     let w = users(pool).await;
     mount_palais_edition(&w.app).await;
     mount_acotar_work(&w.app, json_response(ACOTAR_WORK_FIXTURE)).await;
-    let record = POTTER_RECORD.replace(POTTER, PALAIS);
-    mount_bnf(&w.app, PALAIS, bnf_response(&record)).await;
+    mount_bnf(&w.app, PALAIS, ResponseTemplate::new(400)).await;
 
     let edition = scan(&w, &w.ann, PALAIS).await;
 
-    assert_eq!(edition["source"], "open_library");
     assert_eq!(edition["title"], "Un palais d'épines et de roses");
+    assert_eq!(edition["page_count"], 528);
+    assert_eq!(edition["cover_url"], PALAIS_COVER);
     assert_eq!(edition["bnf_retrieved_on"], Value::Null);
-    assert_eq!(requests_to(&w.app, "/books/").await, 0);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -335,6 +391,120 @@ async fn only_french_isbns_reach_the_bnf(pool: PgPool) {
     assert_eq!(requests_to(&w.app, "/bnf/").await, 1);
 }
 
+/// What a record says a contributor did: a role code, or words, or nothing.
+const WRITER: &str = "4=070";
+const TRANSLATOR: &str = "4=730";
+const ILLUSTRATOR: &str = "4=440";
+const UNSAID: &str = "";
+
+/// `record` naming these people instead of its own: forename, surname, role.
+fn naming(record: &str, people: &[(&str, &str, &str)]) -> String {
+    let mut record = record.to_string();
+    for tag in ["700", "701", "702"] {
+        let open = format!("<mxc:datafield tag=\"{tag}\"");
+        let close = "</mxc:datafield>";
+        while let Some(start) = record.find(&open) {
+            let end = start + record[start..].find(close).unwrap() + close.len();
+            record.replace_range(start..end, "");
+        }
+    }
+    let subfield =
+        |code: &str, value: &str| format!("<mxc:subfield code=\"{code}\">{value}</mxc:subfield>");
+    let fields: String = people
+        .iter()
+        .map(|(forename, surname, role)| {
+            let role = role
+                .split_once('=')
+                .map_or(String::new(), |(code, value)| subfield(code, value));
+            format!(
+                "<mxc:datafield tag=\"701\">{}{}{role}</mxc:datafield>",
+                subfield("a", surname),
+                subfield("b", forename),
+            )
+        })
+        .collect();
+    record.replace("</mxc:record>", &format!("{fields}</mxc:record>"))
+}
+
+/// The Palais as Open Library has it without its Work, so with three Authors,
+/// next to a BnF record naming `people`.
+async fn palais_authors(pool: PgPool, people: &[(&str, &str, &str)]) -> Value {
+    let w = users(pool).await;
+    mount_palais_edition(&w.app).await;
+    mount_acotar_work(&w.app, ResponseTemplate::new(500)).await;
+    let record = naming(&palais_record(), people);
+    mount_bnf(&w.app, PALAIS, bnf_response(&record)).await;
+    author_names(&scan(&w, &w.ann, PALAIS).await)
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn open_library_authors_who_did_not_write_are_left_out(pool: PgPool) {
+    let people = [
+        ("Sarah Janet", "Maas", WRITER),
+        ("L.", "LEAVITT", TRANSLATOR),
+        ("Róbin", "Mellom", "c=Illustratrice"),
+    ];
+    let authors = palais_authors(pool, &people).await;
+    assert_eq!(authors, json!(["Sarah J. Maas"]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_role_not_said_leaves_the_author_in(pool: PgPool) {
+    let people = [
+        ("Sarah J.", "Maas", WRITER),
+        ("Lindsey", "Leavitt", UNSAID),
+        ("Robin", "Mellom", "c=romancière"),
+    ];
+    let authors = palais_authors(pool, &people).await;
+    assert_eq!(authors, json!(EDITION_AUTHORS));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_name_that_may_be_a_writers_is_left_in(pool: PgPool) {
+    // "Lindsey Leavitt" could be either "L. Leavitt".
+    let people = [("Laura", "Leavitt", TRANSLATOR), ("L.", "Leavitt", WRITER)];
+    let authors = palais_authors(pool, &people).await;
+    assert_eq!(authors, json!(EDITION_AUTHORS));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn with_no_writer_the_illustrator_stays(pool: PgPool) {
+    let people = [
+        ("Sarah J.", "Maas", TRANSLATOR),
+        ("Lindsey", "Leavitt", ILLUSTRATOR),
+        ("Robin", "Mellom", TRANSLATOR),
+    ];
+    let authors = palais_authors(pool, &people).await;
+    assert_eq!(authors, json!(["Lindsey Leavitt"]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_bnfs_writers_replace_authors_who_did_not_write(pool: PgPool) {
+    let people = [
+        ("Sarah J.", "Maas", TRANSLATOR),
+        ("Lindsey", "Leavitt", TRANSLATOR),
+        ("Robin", "Mellom", TRANSLATOR),
+        ("Joanne", "Rowling", WRITER),
+    ];
+    let authors = palais_authors(pool, &people).await;
+    assert_eq!(authors, json!(["Joanne Rowling"]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_bnfs_writers_are_used_when_open_library_names_none(pool: PgPool) {
+    let w = users(pool).await;
+    Mock::given(path(format!("/openlibrary/isbn/{PALAIS}.json")))
+        .respond_with(json_response(r#"{ "title": "Un palais" }"#))
+        .mount(&w.app.mock)
+        .await;
+    mount_bnf(&w.app, PALAIS, bnf_response(&palais_record())).await;
+
+    let edition = scan(&w, &w.ann, PALAIS).await;
+
+    assert_eq!(edition["source"], "open_library");
+    assert_eq!(author_names(&edition), json!(["J. K. Rowling"]));
+}
+
 /// An Author already in the catalogue, listed by a book typed by hand.
 async fn known_author(w: &Users, name: &str) -> Value {
     let book = json!({ "title": "Another", "format": "physical", "authors": [{ "name": name }] });
@@ -364,6 +534,74 @@ async fn a_name_two_authors_bear_picks_neither(pool: PgPool) {
     let id = &edition["authors"][0]["id"];
     assert_ne!(*id, first);
     assert_ne!(*id, second);
+}
+
+/// Scans a book only the BnF knows, by this one writer.
+async fn scan_written_by(w: &Users, forename: &str, surname: &str) -> Value {
+    let record = naming(POTTER_RECORD, &[(forename, surname, WRITER)]);
+    scan_bnf_only(w, POTTER, &record).await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_bnf_writer_joins_the_author_whose_first_names_are_written_otherwise(pool: PgPool) {
+    let w = users(pool).await;
+    let known = known_author(&w, "J.R.R. Tolkien").await;
+
+    let edition = scan_written_by(&w, "John Ronald Reuel", "Tolkien").await;
+
+    assert_eq!(edition["authors"][0]["id"], known);
+    assert_eq!(edition["authors"][0]["name"], "J.R.R. Tolkien");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_open_library_author_joins_the_one_the_bnf_spelt_in_full(pool: PgPool) {
+    let w = users(pool).await;
+    let first = scan_written_by(&w, "Sarah Janet", "Maas").await;
+    mount_palais_edition(&w.app).await;
+    mount_acotar_work(&w.app, json_response(ACOTAR_WORK_FIXTURE)).await;
+
+    let second = scan(&w, &w.ann, PALAIS).await;
+
+    assert_eq!(second["authors"][0]["id"], first["authors"][0]["id"]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_name_two_authors_may_bear_picks_neither(pool: PgPool) {
+    let w = users(pool).await;
+    let first = known_author(&w, "Joanne Rowling").await;
+    let second = known_author(&w, "John Rowling").await;
+
+    let edition = scan_written_by(&w, "J.", "Rowling").await;
+
+    let id = &edition["authors"][0]["id"];
+    assert_ne!(*id, first);
+    assert_ne!(*id, second);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_author_of_the_very_name_comes_first(pool: PgPool) {
+    let w = users(pool).await;
+    known_author(&w, "Joanne Rowling").await;
+    let exact = known_author(&w, "J. Rowling").await;
+
+    let edition = scan_written_by(&w, "J.", "Rowling").await;
+
+    assert_eq!(edition["authors"][0]["id"], exact);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn another_first_name_or_surname_is_someone_else(pool: PgPool) {
+    let w = users(pool).await;
+    let others = [
+        known_author(&w, "Jean-Pierre Martin").await,
+        known_author(&w, "Jeanne Martin").await,
+        known_author(&w, "Martin").await,
+        known_author(&w, "Jean Saint-Martin").await,
+    ];
+
+    let edition = scan_written_by(&w, "Jean", "Martin").await;
+
+    assert!(!others.contains(&edition["authors"][0]["id"]), "{edition}");
 }
 
 // ---- Time --------------------------------------------------------------------
@@ -424,17 +662,39 @@ async fn timing_a_hanging_open_library_does_not_cost_the_bnfs_answer(pool: PgPoo
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn timing_an_open_library_hit_does_not_wait_for_the_bnf(pool: PgPool) {
-    let w = users(pool).await;
+async fn timing_an_open_library_hit_waits_for_the_bnf_until_only_the_save_is_left(pool: PgPool) {
+    let mut w = users(pool).await;
+    w.app = w.app.with_lookup_deadline(Duration::from_secs(8));
+    // Later than the BnF gets when Google Books may still have to be asked.
+    let slow = bnf_response(&palais_record()).set_delay(Duration::from_millis(6500));
+
+    mount_bnf(&w.app, PALAIS, slow).await;
     mount_palais_edition(&w.app).await;
     mount_acotar_work(&w.app, json_response(ACOTAR_WORK_FIXTURE)).await;
-    let slow = bnf_response(POTTER_RECORD).set_delay(Duration::from_secs(30));
+    let edition = scan(&w, &w.ann, PALAIS).await;
+
+    assert_eq!(edition["title"], "Harry Potter à l'école des sorciers");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn timing_a_hanging_bnf_leaves_the_open_library_book_to_be_saved(pool: PgPool) {
+    let logs = crate::logs::capture();
+    let mut w = users(pool).await;
+    w.app = w.app.with_lookup_deadline(Duration::from_secs(4));
+    let slow = bnf_response(&palais_record()).set_delay(Duration::from_secs(30));
     mount_bnf(&w.app, PALAIS, slow).await;
+    mount_palais_edition(&w.app).await;
+    mount_acotar_work(&w.app, json_response(ACOTAR_WORK_FIXTURE)).await;
 
     let started = Instant::now();
     let edition = scan(&w, &w.ann, PALAIS).await;
 
-    assert_eq!(edition["source"], "open_library");
     let took = started.elapsed();
-    assert!(took < Duration::from_secs(4), "{took:?}");
+    assert!(took >= Duration::from_millis(3500), "{took:?}");
+    // The deadline, and a loaded machine's time to save.
+    assert!(took < Duration::from_secs(6), "{took:?}");
+    assert_eq!(edition["title"], "Un palais d'épines et de roses");
+    assert_eq!(edition["bnf_retrieved_on"], Value::Null);
+    let logged = logged(&logs);
+    assert!(logged.contains("BnF ran out of time"), "{logged}");
 }

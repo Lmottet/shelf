@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name FROM authors\n         WHERE strpos(match_key, match_key($3)) > 0\n           AND ($1::text IS NULL OR ol_author_id IS NULL OR ol_author_id = $1)\n           AND ($2::text IS NULL OR wikidata_id IS NULL OR wikidata_id = $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4b4afde638c7d5511bd3d971e664734ac195e863b49d32a4091fbd3a65fe7121"
+}

@@ -13,16 +13,33 @@ contributor's role, so a translator can be told from a writer.
 
 - A French ISBN is an ISBN-13 starting with 978-2 or 979-10. Only those are sent to the BnF; it
   knew none of 60 non-French ISBNs tried. Other ISBNs are looked up as before.
-- For a French ISBN, Open Library and the BnF (SRU, UNIMARC records) are asked at the same time.
-  An Open Library hit is taken at once, as before. Otherwise a BnF hit is saved at once, with
-  source `bnf`. Google Books is asked only when neither has the book.
-- The BnF does not share the other providers' per-call timeout, being often slower: it has until
-  three quarters of the 8 s deadline, which leaves time to save its book or to ask Google Books.
+- For a French ISBN, Open Library and the BnF (SRU, UNIMARC records) are asked at the same time,
+  and their answers combined when both have the book. A book only one of them has is saved at once
+  from its answer, with source `open_library` or `bnf`. Google Books is asked only when neither
+  has the book.
+- Combined, the title and page count are the BnF's (the page count Open Library's when the BnF has
+  none), as are the publication year and language when it has them. The cover and the series are
+  Open Library's, and the source is `open_library`.
+- Lookup waits for both until the 8 s deadline, less the time to save. The BnF, often slower, does
+  not share the other providers' per-call timeout. When Open Library has not the book, the BnF only
+  has until three quarters of the deadline, which leaves time to ask Google Books. A source that
+  fails or is too slow leaves the other's answer as it is; nothing fills the gaps later.
 - A miss is remembered only when every source asked does not know the ISBN. A diagnostic, a 404
   or anything else that is not a search result is a failure, never a miss.
 - A BnF book's Authors are its writers, or its illustrators when it lists none, matched or created
-  by name. A contributor whose role is not said (common in recent records) counts as a writer. A
-  name several Authors bear gets a new Author, which an Admin can merge.
+  by name. A contributor whose role is not said (common in recent records) counts as a writer.
+- When Open Library has the book too, its Authors are kept, so that they keep matching by their
+  Open Library ids, less those the BnF names only as something else (a translator, say). With none
+  left, or none named by Open Library, the BnF's are used. A contributor whose role is not said
+  never removes anyone.
+
+**One rule for names**: the BnF writes first names in full where others write initials. Two names
+may be one person's when they end with the same surname and their first names match in order, each
+equal or the initial of the other, ignoring case, accents, dots and hyphens; further initials may
+be left out. It serves both to remove non-writers and, when no id or exact name matches, to find
+the Author a provider names, whichever the provider: the BnF's full spelling must not duplicate an
+Author, nor be duplicated by a later scan. The rule is loose ("J. Smith" may be John or Jane), so
+it never picks one of several: several matching Authors give a new one, which an Admin can merge.
 
 **Licence**: the BnF publishes its catalogue data under the
 [Licence Ouverte](https://www.bnf.fr/fr/conditions-de-reutilisations-des-donnees-de-la-bnf), so
@@ -33,7 +50,7 @@ An Edition using BnF data stores that date (`bnf_retrieved_on`), and the book pa
 **No LLM yet**: a model checking or completing records would cost money or a new account and could
 invent facts. What is still wrong once the BnF is in gets measured first.
 
-**Consequences**: a French scan Open Library misses can wait for the BnF for several seconds, and
+**Consequences**: a French scan can take as long as the slower of the two, up to the deadline, and
 one the BnF takes longer over goes without it. Editions already saved are not looked up again.
 
 ## How to evaluate this yourself

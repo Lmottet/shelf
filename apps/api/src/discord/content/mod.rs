@@ -2,8 +2,6 @@
 //! `scope` for the Guilds an entry shows in, `cache` for what the bot reads and,
 //! here, how a reply is chosen. `*_commands` are the slash commands that post it.
 
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
-
 pub(crate) mod birthdays;
 mod cache;
 pub(crate) mod command_replies;
@@ -14,6 +12,7 @@ pub(super) mod song_commands;
 pub(crate) mod songs;
 pub(crate) mod triggers;
 
+pub(crate) use crate::text::fold;
 pub(super) use cache::Cache;
 pub(crate) use cache::{Content, changed, content};
 
@@ -26,12 +25,4 @@ pub(crate) fn any_of<T>(choices: &[T]) -> Option<&T> {
     let random = getrandom::u64().unwrap_or_default();
     let index = random.checked_rem(choices.len() as u64)?;
     choices.get(usize::try_from(index).ok()?)
-}
-
-/// Lower case and without accents, for matching what someone typed.
-pub(crate) fn fold(text: &str) -> String {
-    text.nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .flat_map(char::to_lowercase)
-        .collect()
 }

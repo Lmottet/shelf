@@ -16,7 +16,7 @@ use url::Url;
 
 use super::{Answer, Candidate, MAX_AUTHORS, outbound::Outbound};
 use crate::{
-    authors::links::AuthorIdentity,
+    authors::links::{AuthorIdentity, may_be_one_person},
     clock::Clock,
     config::Config,
     day::Day,
@@ -57,7 +57,7 @@ impl Bnf {
         }
     }
 
-    pub(super) async fn find(&self, isbn: &Isbn13) -> Answer<Candidate> {
+    pub(super) async fn find(&self, isbn: &Isbn13) -> Answer<Book> {
         let mut url = self.base.clone();
         url.query_pairs_mut()
             .append_pair("version", "1.2")
@@ -86,16 +86,23 @@ impl Bnf {
             .filter_map(|r| Some((r.title()?, r)))
             .max_by_key(|(_, r)| r.rank(isbn));
         match best {
-            Some((title, record)) => Answer::Known(self.candidate(title, record)),
+            Some((title, record)) => Answer::Known(self.book(title, record)),
             None => Answer::Unknown,
         }
     }
 
-    fn candidate(&self, title: Title, record: Record<'_, '_>) -> Candidate {
-        Candidate {
+    fn book(&self, title: Title, record: Record<'_, '_>) -> Book {
+        let people = record.people();
+        let authors = people
+            .iter()
+            .filter(|(_, is_author)| *is_author)
+            .take(MAX_AUTHORS)
+            .map(|(name, _)| AuthorIdentity::from_bnf(name.clone()))
+            .collect();
+        let candidate = Candidate {
             source: Source::Bnf,
             title,
-            authors: record.authors(),
+            authors,
             series: Vec::new(),
             cover_url: None,
             publication_year: record.year(),
@@ -103,6 +110,50 @@ impl Bnf {
             format: Format::Physical,
             page_count: record.first("215", "a").and_then(|d| page_count(&d)),
             bnf_retrieved_on: Some(Day(self.clock.today_in_paris())),
+        };
+        Book { candidate, people }
+    }
+}
+
+/// The book as the BnF records it.
+#[derive(Debug)]
+pub(super) struct Book {
+    candidate: Candidate,
+    /// Everyone the record names, and whether they are among its Authors.
+    people: Vec<(Name, bool)>,
+}
+
+impl Book {
+    /// The book Open Library does not have.
+    pub(super) fn alone(self) -> Candidate {
+        self.candidate
+    }
+
+    /// The book both have: the BnF's record, which Open Library completes and
+    /// gives its cover, its series and its Authors, less those the record
+    /// names only as not being one. With none left, the record's stand.
+    pub(super) fn combined_with(self, open_library: Candidate) -> Candidate {
+        let ours = self.candidate;
+        let mut authors = open_library.authors;
+        authors.retain(|author| {
+            let mut listed = self
+                .people
+                .iter()
+                .filter(|(name, _)| may_be_one_person(author.name(), name.as_str()))
+                .peekable();
+            listed.peek().is_none() || listed.any(|(_, is_author)| *is_author)
+        });
+        if authors.is_empty() {
+            authors = ours.authors;
+        }
+        Candidate {
+            title: ours.title,
+            authors,
+            publication_year: ours.publication_year.or(open_library.publication_year),
+            language: ours.language.or(open_library.language),
+            page_count: ours.page_count.or(open_library.page_count),
+            bnf_retrieved_on: ours.bnf_retrieved_on,
+            ..open_library
         }
     }
 }
@@ -237,10 +288,11 @@ impl<'a, 'input> Record<'a, 'input> {
         Title::truncated(&title)
     }
 
-    /// The writers, or the illustrators of a book with none, in the record's
-    /// order. A person is one however often they are listed, and one whose
-    /// role is not said counts as a writer.
-    fn authors(self) -> Vec<AuthorIdentity> {
+    /// Everyone named, in the record's order, and whether they are an Author:
+    /// the writers are, or the illustrators of a book with none. A person is
+    /// one however often they are listed, and one whose role is not said
+    /// counts as a writer.
+    fn people(self) -> Vec<(Name, bool)> {
         let mut people: Vec<(String, Name, Vec<Role>)> = Vec::new();
         for field in PEOPLE.into_iter().flat_map(|tag| self.fields(tag)) {
             let Some(surname) = field.first("a") else {
@@ -278,9 +330,7 @@ impl<'a, 'input> Record<'a, 'input> {
         };
         people
             .into_iter()
-            .filter(|(.., roles)| roles.contains(&wanted))
-            .take(MAX_AUTHORS)
-            .map(|(_, name, _)| AuthorIdentity::from_bnf(name))
+            .map(|(_, name, roles)| (name, roles.contains(&wanted)))
             .collect()
     }
 }

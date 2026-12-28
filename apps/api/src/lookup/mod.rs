@@ -221,50 +221,53 @@ impl IsbnLookup {
     }
 
     /// The sources whose data may be kept: Open Library and, for a French
-    /// ISBN, the BnF, asked at once. An Open Library hit is taken without
-    /// waiting for the BnF; its miss or failure waits for it.
+    /// ISBN, the BnF, asked at once and combined when both have the book.
+    /// Each waits for the other until the deadline; one that fails or is too
+    /// slow leaves the other's answer as it is.
     async fn ask_open_data(&self, isbn: &Isbn13, start: Instant) -> Answer<Candidate> {
         // Each step gives up early enough to leave the next ones their time:
         // series and the Edition to be saved, the BnF also Google Books to be
-        // asked. Open Library is only cut short when the BnF has the book.
+        // asked when Open Library has no hit. Open Library is only cut short
+        // when the BnF has the book.
         let by = |sixteenths| start + self.deadline * sixteenths / 16;
         let open_library = self.open_library.find(isbn, by(14), &self.db);
         if !isbn.is_french() {
             return open_library.await;
         }
-        let bnf = async {
-            let answer = timeout_at(by(12), self.bnf.find(isbn)).await;
-            answer.unwrap_or_else(|_| {
-                tracing::warn!("BnF ran out of time");
-                Answer::Unavailable
-            })
-        };
         let mut open_library = pin!(open_library);
-        let mut bnf = pin!(bnf);
+        let mut bnf = pin!(self.bnf.find(isbn));
         let (ours, theirs) = tokio::select! {
             biased;
-            ours = &mut open_library => match ours {
-                Answer::Known(candidate) => return Answer::Known(candidate),
-                ours => (ours, bnf.await),
-            },
-            theirs = &mut bnf => match theirs {
-                Answer::Known(found) => {
-                    return match timeout_at(by(15), open_library).await {
-                        Ok(Answer::Known(candidate)) => Answer::Known(candidate),
-                        Ok(_) => Answer::Known(found),
-                        Err(_) => {
+            ours = &mut open_library => {
+                let until = match ours {
+                    Answer::Known(_) => by(15),
+                    _ => by(12),
+                };
+                let theirs = timeout_at(until, bnf).await.unwrap_or_else(|_| {
+                    tracing::warn!("BnF ran out of time");
+                    Answer::Unavailable
+                });
+                (ours, theirs)
+            }
+            theirs = &mut bnf => {
+                let ours = match theirs {
+                    Answer::Known(_) => {
+                        timeout_at(by(15), open_library).await.unwrap_or_else(|_| {
                             tracing::warn!("Open Library ran out of time");
-                            Answer::Known(found)
-                        }
-                    };
-                }
-                theirs => (open_library.await, theirs),
-            },
+                            Answer::Unavailable
+                        })
+                    }
+                    _ => open_library.await,
+                };
+                (ours, theirs)
+            }
         };
         match (ours, theirs) {
-            (Answer::Known(candidate), _) | (_, Answer::Known(candidate)) => {
-                Answer::Known(candidate)
+            (Answer::Known(ours), Answer::Known(theirs)) => {
+                Answer::Known(theirs.combined_with(ours))
             }
+            (Answer::Known(ours), _) => Answer::Known(ours),
+            (_, Answer::Known(theirs)) => Answer::Known(theirs.alone()),
             (Answer::Unknown, Answer::Unknown) => Answer::Unknown,
             _ => Answer::Unavailable,
         }
