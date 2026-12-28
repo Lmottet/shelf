@@ -127,12 +127,16 @@ async fn owners(used: &Invocation, caller: UserId, french: bool) -> Result<Strin
         .collect();
     let total = said.len();
     let ids: Vec<Uuid> = said.keys().copied().collect();
-    let mut ids = editions::in_order(db, &ids).await?;
-    ids.truncate(reply::MOST_LINES);
-    let mut books = editions::by_ids(&mut *db.acquire().await?, &ids).await?;
-    let entries: Vec<(String, String)> = ids
+    let books = editions::listed(
+        &mut *db.acquire().await?,
+        &ids,
+        editions::Order::Year,
+        Some(reply::MOST_LINES),
+    )
+    .await?;
+    let entries: Vec<(String, String)> = books
         .iter()
-        .filter_map(|id| Some((book(&books.remove(id)?), said.remove(id)?)))
+        .filter_map(|edition| Some((book(edition), said.remove(&edition.id())?)))
         .collect();
     Ok(match entries.as_slice() {
         [] if french => "Personne ne l’a.".to_owned(),
