@@ -33,7 +33,6 @@ fre = "fre"
 [type.french]
 extend-glob = [
     "fr.ts",
-    "strings.ts",
     "fr.json",
     "member-pages.ts",
     "admin-pages.ts",

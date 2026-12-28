@@ -1,0 +1,14 @@
+{
+  "title": "Hexbound",
+  "tagline": "Toute sa bibliothèque dans la poche.",
+  "signIn": "Se connecter avec Google",
+  "signingIn": "Connexion…",
+  "error": {
+    "refused": "Ce compte Google n’est pas invité sur Hexbound. Il faut demander une invitation à un administrateur, ou prendre un autre compte.",
+    "unavailable": "Google ou Hexbound ne répond pas pour le moment. Mieux vaut réessayer plus tard.",
+    "failed": "La connexion n’a pas marché. Il faut réessayer."
+  },
+  "notice": {
+    "sessionEnded": "La session est terminée. Il faut se reconnecter pour continuer."
+  }
+}

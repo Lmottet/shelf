@@ -1,3 +1,4 @@
+import '@/features/crash/i18n';
 import '@/global.css';
 
 import { useEffect } from 'react';
