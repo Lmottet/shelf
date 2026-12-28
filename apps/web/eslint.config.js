@@ -26,11 +26,13 @@ const layers = (files, forbidden, more = []) => ({
   },
 });
 
-const noRoutes = ['^@/routes/', 'Only the router reads the routes.'];
-const noFeatures = ['^@/features/', 'Nothing below features imports one.'];
-const noDomain = ['^@/domain/', 'Capabilities, components, libs and utils know no business entity.'];
-const noCapabilities = ['^@/capabilities/', 'Only features and routes compose capabilities.'];
-const noComponents = ['^@/components/', 'Domain and libs draw nothing.'];
+/** A folder of `src`, by its alias or by a relative path that climbs to it. */
+const into = (folder) => String.raw`^(@|\.\.(/\.\.)*)/${folder}/`;
+const noRoutes = [into('routes'), 'Only the router reads the routes.'];
+const noFeatures = [into('features'), 'Nothing below features imports one.'];
+const noDomain = [into('domain'), 'Capabilities, components, libs and utils know no business entity.'];
+const noCapabilities = [into('capabilities'), 'Only features and routes compose capabilities.'];
+const noComponents = [into('components'), 'Domain and libs draw nothing.'];
 /** A feature is itself and `library-item`, the one feature others share. */
 const otherFeatures = ['^@/features/(?!library-item/)', 'Features do not import each other. A shared one is named in this rule.'];
 const noApiCalls = { regex: '^@shelf/contract$', allowTypeImports: true, message: 'Features hold no API code: it lives in domain/.' };
@@ -107,10 +109,10 @@ export default defineConfig([
   layers(['src/domain/**/*.ts'], [noRoutes, noFeatures, noCapabilities, noComponents]),
   layers(['src/capabilities/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain]),
   layers(['src/components/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities]),
-  layers(['src/libs/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities]),
+  layers(['src/libs/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents]),
   // Gathers every feature's strings, and the frame's, into i18next.
   layers(['src/libs/i18n.ts'], [noRoutes, noDomain, noCapabilities]),
-  layers(['src/utils/**/*.ts'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents, ['^@/libs/', 'Utils import nothing from the app.']]),
+  layers(['src/utils/**/*.ts'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents, [into('libs'), 'Utils import nothing from the app.']]),
 
   prettier,
 ]);
