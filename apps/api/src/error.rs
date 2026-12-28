@@ -95,6 +95,8 @@ pub enum ProblemCode {
     LoanOpen,
     /// The Library Item's ownership does not allow the Loan.
     LoanNeedsOwnership,
+    /// The User named as lender does not own the Edition.
+    LenderNotOwner,
     /// The Loan is already returned.
     LoanReturned,
     /// You already own the Edition lent to you.
@@ -145,6 +147,8 @@ pub enum ApiError {
     LoanOpen,
     #[error("the ownership does not allow the Loan")]
     LoanNeedsOwnership,
+    #[error("the lender does not own the Edition")]
+    LenderNotOwner,
     #[error("the Loan is already returned")]
     LoanReturned,
     #[error("the Edition is already owned")]
@@ -461,6 +465,10 @@ impl IntoResponse for ApiError {
             ApiError::LoanNeedsOwnership => conflict(
                 ProblemCode::LoanNeedsOwnership,
                 "This Library Item's ownership does not allow the Loan.",
+            ),
+            ApiError::LenderNotOwner => conflict(
+                ProblemCode::LenderNotOwner,
+                "This User does not own the Edition.",
             ),
             ApiError::LoanReturned => {
                 conflict(ProblemCode::LoanReturned, "This Loan is already returned.")

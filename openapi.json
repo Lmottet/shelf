@@ -9873,7 +9873,7 @@
           "loans"
         ],
         "summary": "Start a Loan on one of your Library Items.",
-        "description": "An owned item is lent, to a User or a name; a borrowed one records the name\nyou received it from, unless it is linked to an open Loan made to you.\nAnother User's item is a 404.",
+        "description": "An owned item is lent, to a User or a name. A borrowed one records who you\nreceived it from: a name, or the User who owns the Edition, and then the Loan\nis the one they would have recorded to you, on their item, linked to yours.\nAnother User's item is a 404.",
         "operationId": "start_loan",
         "parameters": [
           {
@@ -9899,11 +9899,11 @@
         },
         "responses": {
           "201": {
-            "description": "The new, open Loan",
+            "description": "The new, open Loan: yours, or with `lender_id` the one lent to you",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OwnLoan"
+                  "$ref": "#/components/schemas/PartyLoan"
                 }
               }
             }
@@ -9949,7 +9949,7 @@
             }
           },
           "409": {
-            "description": "The item is on the Wishlist (`loan_needs_ownership`) or already has an open Loan, or is linked to an open Loan made to you (`loan_open`)",
+            "description": "The item is on the Wishlist (`loan_needs_ownership`); it already has an open Loan or is linked to one made to you, or the lender's copy is in one (`loan_open`); or the lender does not own the Edition (`lender_not_owner`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9979,7 +9979,7 @@
             }
           },
           "422": {
-            "description": "Not exactly one of `borrower_id` and `name`; naming yourself, an unknown User or one without a display name, or any User on a borrowed item; a bad name or date, a `started_on` after today, or an unknown field",
+            "description": "Not exactly one of `borrower_id`, `lender_id` and `name`; naming yourself, an unknown User or one without a display name; a `borrower_id` on a borrowed item or a `lender_id` on an owned one; a `lender_id` before you have a display name; a bad name or date, a `started_on` after today, or an unknown field",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12157,12 +12157,12 @@
         "tags": [
           "loans"
         ],
-        "summary": "List the Loans other Users made to you.",
+        "summary": "List the Loans in which Users lent you a book.",
         "description": "Open ones first, then by return date, latest first.",
         "operationId": "list_borrowed_loans",
         "responses": {
           "200": {
-            "description": "The Loans naming you",
+            "description": "The Loans naming you as borrower",
             "content": {
               "application/json": {
                 "schema": {
@@ -12230,8 +12230,8 @@
         "tags": [
           "loans"
         ],
-        "summary": "Remove one of your Loans.",
-        "description": "For one recorded by mistake. Another User's Loan is a 404.",
+        "summary": "Remove a Loan you lent or were lent.",
+        "description": "For one recorded by mistake: it goes for both Users, and the borrower's item\nstays borrowed. To anyone else it is a 404.",
         "operationId": "delete_loan",
         "parameters": [
           {
@@ -12280,7 +12280,7 @@
             }
           },
           "404": {
-            "description": "No such Loan of yours",
+            "description": "No such Loan of yours or to you",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12333,8 +12333,8 @@
         "tags": [
           "loans"
         ],
-        "summary": "Edit one of your Loans.",
-        "description": "Its direction and item never change. Naming another counterparty unlinks the\nborrower's item, and so does reopening a Loan whose linked item is no longer\nborrowed or records another receipt. Only the lender may edit: to anyone\nelse, the borrower included, it is a 404.",
+        "summary": "Edit a Loan you lent or were lent.",
+        "description": "Its direction and item never change. Either of its two Users corrects its\ndates or reopens it, but only the lender says who it is with, and a Loan with\na typed name is its item owner's alone. Naming another counterparty unlinks\nthe borrower's item. So does a lender reopening a Loan whose linked item is no\nlonger borrowed or records another receipt; its borrower is refused instead.\nTo anyone else it is a 404.",
         "operationId": "update_loan",
         "parameters": [
           {
@@ -12360,11 +12360,11 @@
         },
         "responses": {
           "200": {
-            "description": "The updated Loan",
+            "description": "The updated Loan, as its lender or its borrower sees it",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OwnLoan"
+                  "$ref": "#/components/schemas/PartyLoan"
                 }
               }
             }
@@ -12400,7 +12400,7 @@
             }
           },
           "404": {
-            "description": "No such Loan of yours",
+            "description": "No such Loan of yours or to you",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12410,7 +12410,7 @@
             }
           },
           "409": {
-            "description": "Reopening it while the item has another open Loan, or a received one while the item is linked to an open Loan made to you (`loan_open`), or when the item's ownership no longer matches it (`loan_needs_ownership`)",
+            "description": "Reopening it while its item, or your linked one, has another open Loan, or a received one while the item is linked to an open Loan made to you (`loan_open`), or when the ownership of either no longer matches it (`loan_needs_ownership`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12440,7 +12440,7 @@
             }
           },
           "422": {
-            "description": "Both `borrower_id` and `name`, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, a `started_on` after today, or a return date before the start or after today",
+            "description": "A `borrower_id` or `name` from the borrower; both, or either null; naming yourself, an unknown User or one without a display name, or any User on a received Loan; a bad name or date, a `started_on` after today, or a return date before the start or after today",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12622,111 +12622,6 @@
         ]
       }
     },
-    "/me/loans/{id}/borrower": {
-      "delete": {
-        "tags": [
-          "loans"
-        ],
-        "summary": "Take your name off a Loan made to you.",
-        "description": "The lender keeps it as a Loan to your display name. An item you linked to it\nstays in your Library, borrowed. Only the borrower may: to anyone else, the\nlender included, it is a 404.",
-        "operationId": "leave_loan",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Loan id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "The Loan no longer names you"
-          },
-          "400": {
-            "description": "A parameter could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A cookie-authenticated call without the web Origin",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such Loan to you",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this IP; see Retry-After",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected failure",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          }
-        ]
-      }
-    },
     "/me/loans/{id}/return": {
       "post": {
         "tags": [
@@ -12763,7 +12658,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReturnedLoan"
+                  "$ref": "#/components/schemas/PartyLoan"
                 }
               }
             }
@@ -17483,7 +17378,7 @@
       },
       "BorrowedLoan": {
         "type": "object",
-        "description": "A Loan another User made to you. Nothing of their Library comes with it but\nthe Edition.",
+        "description": "A Loan in which a User lent you a book, whichever of you recorded it.\nNothing of their Library comes with it but the Edition.",
         "required": [
           "id",
           "edition",
@@ -18394,7 +18289,7 @@
               "string",
               "null"
             ],
-            "description": "The name of someone outside the app, as the item's owner typed it, or\nthe last display name of a borrower who took their name off or has since\nbeen removed."
+            "description": "The name of someone outside the app, as the item's owner typed it, or\nthe last display name of a borrower who has since been removed."
           },
           "returned_on": {
             "type": [
@@ -19370,7 +19265,15 @@
               "null"
             ],
             "format": "uuid",
-            "description": "The User borrowing, on an owned item only. Exactly one of `borrower_id`\nand `name`."
+            "description": "The User borrowing, on an owned item only. Exactly one of\n`borrower_id`, `lender_id` and `name`."
+          },
+          "lender_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The User who lent you the book, on a borrowed item only."
           },
           "name": {
             "type": [
@@ -19756,7 +19659,7 @@
               "string",
               "null"
             ],
-            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who took their name off or has since been\nremoved."
+            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who has since been removed."
           },
           "returned_on": {
             "type": [
@@ -19843,6 +19746,17 @@
           "borrowed",
           "wishlist"
         ]
+      },
+      "PartyLoan": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OwnLoan"
+          },
+          {
+            "$ref": "#/components/schemas/BorrowedLoan"
+          }
+        ],
+        "description": "A Loan in the shape of whoever asked: its lender's or its borrower's."
       },
       "PersonReading": {
         "type": "object",
@@ -19985,6 +19899,7 @@
           "mobile_session_required",
           "loan_open",
           "loan_needs_ownership",
+          "lender_not_owner",
           "loan_returned",
           "already_owned",
           "rate_limited",
@@ -20434,17 +20349,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "ReturnedLoan": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/OwnLoan"
-          },
-          {
-            "$ref": "#/components/schemas/BorrowedLoan"
-          }
-        ],
-        "description": "A Loan in the shape of whoever asked: its lender's or its borrower's."
       },
       "Role": {
         "type": "string",

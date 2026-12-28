@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT theirs.id FROM library_items mine\n         JOIN library_items theirs ON theirs.edition_id = mine.edition_id\n         WHERE mine.id = $1 AND mine.user_id = $2 AND theirs.user_id = $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "library_items",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c15446bc6af7be6751b271ead9f7df5f984c3d26c79fecf95d68476af1db9adc"
+}
