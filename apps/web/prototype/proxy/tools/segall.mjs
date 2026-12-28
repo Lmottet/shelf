@@ -1,4 +1,5 @@
 import { AutoModel, AutoProcessor, RawImage } from '@huggingface/transformers';
+
 const id = 'onnx-community/BiRefNet_lite-ONNX';
 const model = await AutoModel.from_pretrained(id, { dtype: 'fp32' });
 const processor = await AutoProcessor.from_pretrained(id);
