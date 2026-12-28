@@ -27,20 +27,21 @@ export function PrivacyPage() {
           </a>
         </p>
       </div>
-      <Section title={t('stored.title')}>
-        <p>{t('stored.account')}</p>
-        <p>{t('stored.technical')}</p>
+      <Section title={t('data.title')}>
+        <p>{t('data.list')}</p>
       </Section>
-      <Section title={t('visibility.title')}>
-        <p>{t('visibility.members')}</p>
-        <p>{t('visibility.outside')}</p>
+      <Section title={t('purpose.title')}>
+        <p>{t('purpose.text')}</p>
       </Section>
-      <Section title={t('services.title')}>
-        <p>{t('services.hosting')}</p>
+      <Section title={t('access.title')}>
+        <p>{t('access.members')}</p>
+        <p>{t('access.providers')}</p>
       </Section>
       <Section title={t('retention.title')}>
-        <p>{t('retention.kept')}</p>
-        <p>{t('retention.deletion')}</p>
+        <p>{t('retention.text')}</p>
+      </Section>
+      <Section title={t('rights.title')}>
+        <p>{t('rights.text')}</p>
       </Section>
     </main>
   );

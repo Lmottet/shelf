@@ -8,27 +8,28 @@ export const fr = {
   title: 'Confidentialité',
   updated: 'Mise à jour le 28 décembre 2026.',
   intro: 'Shelf est l’espace d’un groupe de lecture, sur invitation.',
-  responsible: `Les administrateurs de Hexbound sont responsables de ces données. Pour toute question, ou pour consulter, corriger ou supprimer les siennes${NNBSP}:`,
-  stored: {
-    title: 'Ce que Shelf enregistre',
-    account: `L’adresse e-mail saisie pour l’invitation, puis, à la connexion avec Google, l’identifiant du compte et le nom du profil. Ensuite, ce qu’on ajoute soi-même${NNBSP}: un nom affiché, des livres, des lectures, des notes, des prêts (avec le nom de l’autre personne) et les réponses aux rencontres. Pour Discord, l’identifiant et le nom du compte qu’on veut lier, et les anniversaires que les admins confient au bot.`,
-    technical: `S’y ajoute le nécessaire pour que tout fonctionne${NNBSP}: connexion, notifications, journaux et rapports d’erreur. Il n’y a ni publicité, ni mesure d’audience, ni pistage, et rien n’est vendu.`,
+  responsible: `Les administrateurs de Hexbound sont responsables des données. Pour les contacter${NNBSP}:`,
+  data: {
+    title: 'Les données collectées',
+    list: `L’adresse e-mail, et avec la connexion Google l’identifiant du compte et le nom du profil. Ce que les membres ajoutent${NNBSP}: nom affiché, livres, lectures, notes, prêts et réponses aux rencontres, ainsi que le compte Discord s’il est lié. Les anniversaires confiés au bot Discord. Des données techniques nécessaires à la connexion, à la sécurité et au diagnostic des pannes.`,
   },
-  visibility: {
-    title: 'Qui voit quoi',
-    members: `Entre membres, rien n’est privé${NNBSP}: chacun voit tout dans chaque bibliothèque, y compris les notes, les commentaires de citations et les prêts. L’adresse e-mail n’est visible que par la personne concernée et les admins.`,
-    outside:
-      'Sans connexion, les bibliothèques ne sont pas lisibles sur le site ni dans l’application. Sur Discord, en revanche, les réponses aux commandes sur les livres peuvent être lues par des personnes hors du groupe, sans les notes ni les commentaires. Le bot lit les messages pour y réagir, sans les enregistrer. Le blog est public et signé du nom affiché.',
+  purpose: {
+    title: 'Pourquoi',
+    text: 'Ces données servent à fournir le service demandé, à le protéger et à le réparer (intérêt légitime). Elles ne sont pas vendues, et il n’y a ni publicité, ni mesure d’audience, ni pistage.',
   },
-  services: {
-    title: 'Où vont les données',
-    hosting: `Elles sont hébergées à Francfort (Render et Neon). D’autres services en traitent une partie${NNBSP}: Google (connexion), Cloudflare (site, images et e-mails), GitHub (sauvegardes chiffrées), Sentry (rapports d’erreur, dans l’Union européenne), Anthropic (aide à résoudre les pannes, à partir des journaux et de ces rapports), Discord (le bot) et Expo (application Android). Les couvertures des livres viennent d’autres sites, qui voient l’adresse IP.`,
+  access: {
+    title: 'Qui y a accès',
+    members:
+      'Les membres voient tout le contenu des bibliothèques des autres, notes comprises, mais pas leur adresse e-mail. Une partie peut apparaître sur Discord, et le nom affiché sur le blog public.',
+    providers: `Des prestataires traitent des données pour le service${NNBSP}: Render, Neon, Cloudflare, Google, GitHub, Sentry, Anthropic, Discord et Expo. Certains sont américains, et des données peuvent donc sortir de l’Union européenne.`,
   },
   retention: {
-    title: 'Conservation et suppression',
-    kept: 'Les données sont gardées tant que le compte existe, et les sauvegardes 30 jours.',
-    deletion:
-      'Sur demande, un admin supprime le compte. Restent l’adresse e-mail de l’invitation, le nom dans les prêts des autres membres, les livres ajoutés au catalogue commun et les messages déjà publiés sur Discord.',
+    title: 'Combien de temps',
+    text: 'Tant que le compte existe, et 30 jours de plus dans les sauvegardes. Après sa suppression, l’adresse e-mail de l’invitation, le nom dans les prêts des autres membres et les messages déjà publiés sur Discord sont conservés.',
+  },
+  rights: {
+    title: 'Les droits de chacun',
+    text: 'Toute personne concernée peut demander à consulter, corriger, récupérer ou supprimer ses données, ou s’opposer à leur traitement, en écrivant à l’adresse ci-dessus. Elle peut aussi saisir l’autorité de protection des données (en France, la CNIL).',
   },
 } as const;
 
@@ -36,30 +37,28 @@ export const en = {
   title: 'Privacy',
   updated: 'Updated on 28 December 2026.',
   intro: 'Shelf is the space of one reading group, by invitation only.',
-  responsible: 'The Hexbound administrators are responsible for this data. For any question, or to see, correct or delete your data:',
-  stored: {
-    title: 'What Shelf stores',
-    account:
-      'The email address entered to invite you, then, when you sign in with Google, your account identifier and profile name. After that, what you add yourself: a display name, books, reading history, notes, loans (with the other person’s name) and answers to meetings. For Discord, the id and name of the account you ask to link, and the birthdays admins give the bot.',
-    technical:
-      'Added to that is what it takes to make things work: sign-in, notifications, logs and error reports. There is no advertising, analytics or tracking, and nothing is sold.',
+  responsible: 'The Hexbound administrators are responsible for the data. To contact them:',
+  data: {
+    title: 'What is collected',
+    list: 'The email address, and with Google sign-in the account identifier and profile name. What members add: display name, books, reading history, notes, loans and answers to meetings, as well as the Discord account if linked. Birthdays given to the Discord bot. Technical data needed for sign-in, security and fixing failures.',
   },
-  visibility: {
-    title: 'Who sees what',
+  purpose: {
+    title: 'Why',
+    text: 'This data is used to provide the service you ask for, to protect it and to repair it (legitimate interest). It is not sold, and there is no advertising, analytics or tracking.',
+  },
+  access: {
+    title: 'Who has access',
     members:
-      'Between members, nothing is private: everyone sees everything in every library, including notes, quote comments and loans. Your email address is only visible to you and the admins.',
-    outside:
-      'Without signing in, libraries cannot be read on the website or in the app. On Discord, however, answers to the book commands can be read by people outside the group, without notes or comments. The bot reads messages to react to them, without storing them. The blog is public and signed with the display name.',
-  },
-  services: {
-    title: 'Where the data goes',
-    hosting:
-      'It is hosted in Frankfurt (Render and Neon). Other services handle part of it: Google (sign-in), Cloudflare (website, images and email), GitHub (encrypted backups), Sentry (error reports, in the European Union), Anthropic (help fixing failures, from the logs and those reports), Discord (the bot) and Expo (Android app). Book covers come from other sites, which see your IP address.',
+      'Members see everything in each other’s libraries, notes included, but not each other’s email address. Some of it may appear on Discord, and the display name on the public blog.',
+    providers:
+      'Providers process data for the service: Render, Neon, Cloudflare, Google, GitHub, Sentry, Anthropic, Discord and Expo. Some are American, so data may leave the European Union.',
   },
   retention: {
-    title: 'How long it is kept, and deletion',
-    kept: 'Data is kept as long as the account exists, and backups for 30 days.',
-    deletion:
-      'On request, an admin deletes the account. What stays: the invitation’s email address, the name in other members’ loans, books added to the shared catalogue and messages already posted on Discord.',
+    title: 'How long',
+    text: 'As long as the account exists, and 30 days more in backups. After it is deleted, the invitation’s email address, the name in other members’ loans and messages already posted on Discord are kept.',
+  },
+  rights: {
+    title: 'Your rights',
+    text: 'You can ask to see, correct, receive or delete your data, or object to its processing, by writing to the address above. You can also complain to your data protection authority (in France, the CNIL).',
   },
 } as const satisfies TranslationsOf<typeof fr>;

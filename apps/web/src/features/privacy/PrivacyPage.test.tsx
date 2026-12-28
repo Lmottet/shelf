@@ -21,8 +21,8 @@ describe('the privacy page', () => {
     renderApp('/privacy', { languages: ['en'] });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Who sees what' })).toBeInTheDocument();
-    expect(screen.getByText(/including notes, quote comments/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Who has access' })).toBeInTheDocument();
+    expect(screen.getByText(/notes included/)).toBeInTheDocument();
   });
 
   it('is linked from the sign-in screen', async () => {
