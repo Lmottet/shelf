@@ -74,15 +74,17 @@ Allowed on any book in your Library, the Wishlist included.
 
 ### Ownership and Loans
 
-- **Owned:** "Lend" (a typed name and a date), then "Returned".
+- **Owned:** "Lend" (who to and a date), then "Returned". You pick a member by default; an option
+  for someone outside the group lets you type a name instead.
 - **Borrowed:** "I gave it back" when there is an open Loan, and "I own it now". With no Loan
-  recorded, "Who from?" is offered, never insisted on: a typed name, or one of the members who own
-  it and have not lent it out.
+  recorded, "Who from?" is offered, never insisted on: a member who owns it and has not lent it out,
+  or, for someone outside the group, a typed name.
 - **Wishlist:** "Got it", and "I borrowed it", which asks from whom as on
   [adding a book](add-book.md).
 - **A wrong "Got it":** owned changes back to Wishlist or borrowed, in place.
 - **While a Loan is open,** ownership can't change: the page says why and offers to mark it returned.
-- **Past Loans** you recorded can be corrected, or deleted if recorded by mistake, which asks first.
+- **Any Loan you are part of,** whoever recorded it, can have its dates corrected or be reopened, or
+  be deleted if recorded by mistake, which asks first. Between two members, only the lender changes who it was lent to.
 
 ### The book itself
 
@@ -135,8 +137,9 @@ their Library doesn't have it, it is ignored.
   `GET /me/tag-suggestions`.
 - `GET`, `POST /me/library/items/{id}/loans`, `PATCH` and `DELETE /me/loans/{id}`,
   `POST /me/loans/{id}/return`.
-- `GET /me/loans/borrowed` for a Loan a member made to you (yours to return, not to edit), and
+- `GET /me/loans/borrowed` for a Loan where a member lent to you, and
   `POST /me/loans/{id}/borrowed-item`.
+- `GET /users/names` for the members you can lend to.
 - `POST /editions/{id}/length`.
 - `GET /series`, `POST /series`, `PUT` and `DELETE /editions/{id}/series/{series_id}`.
 - Someone else's copy: `GET /libraries/{id}` (the name and the books), and its
@@ -147,6 +150,7 @@ their Library doesn't have it, it is ignored.
 
 - [A finished or stopped Reading with no date](https://github.com/Lmottet/shelf/issues/396): it may change
   "Add a past reading", which requires an end date here.
-- [Borrower-started Loans](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender.
+- [Loans between members](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender, and
+  to delete or correct a Loan a member recorded to you.
 
 There is no read of a single Library Item of your own. The list of your books does the job.
