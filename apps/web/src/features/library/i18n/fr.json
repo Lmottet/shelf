@@ -24,7 +24,7 @@
   "toolbar": {
     "search": "Chercher un titre, un auteur, une série",
     "searchHint": "Titre, auteur, série",
-    "sort": "Trier",
+    "sort": "Trier :",
     "sorts": {
       "added": "Ajoutés récemment",
       "title": "Titre",
@@ -32,7 +32,7 @@
       "rating": "Ma note",
       "finished": "Date de fin"
     },
-    "status": "Lecture",
+    "status": "Statut",
     "filters": "Filtres",
     "ownership": "Exemplaire",
     "owned": "À moi",
@@ -42,6 +42,9 @@
     "moods": "Ambiances",
     "format": "Format",
     "remove": "Retirer le filtre {{name}}",
-    "clear": "Tout effacer"
-  }
+    "clear": "Tout effacer",
+    "lentOnly": "Seulement les livres prêtés"
+  },
+  "noRatings": "Aucun livre noté pour l’instant.",
+  "noFinished": "Aucun livre terminé pour l’instant."
 }

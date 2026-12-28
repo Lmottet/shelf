@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Format, Ownership, ReadingStatus, type OwnLibraryItem } from '@shelf/contract/model';
+import { Format, Ownership, ReadingStatus, type OwnLibraryItem, type Tag } from '@shelf/contract/model';
 
 import { fold } from '@/utils/fold';
 
@@ -88,8 +88,14 @@ function isMatch(item: OwnLibraryItem, { q, status, own, lent, tags, format }: C
   );
 }
 
+/** The Tags on these books, each once, by name. */
+export function tagsOn(items: readonly OwnLibraryItem[], language: string): Tag[] {
+  const tags = Object.fromEntries(items.flatMap((item) => item.tags).map((tag) => [tag.id, tag]));
+  return Object.values(tags).toSorted((a, b) => a.name.localeCompare(b.name, language));
+}
+
 /** The day the current Reading was finished; a book being re-read, or stopped, has none. */
-function finishedOn(item: OwnLibraryItem): string {
+export function finishedOn(item: OwnLibraryItem): string {
   return item.current_reading?.outcome === 'finished' ? (item.current_reading.finished_on ?? '') : '';
 }
 

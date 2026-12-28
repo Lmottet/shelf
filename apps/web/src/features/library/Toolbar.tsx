@@ -3,7 +3,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { Tag } from '@shelf/contract/model';
+import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
 
 import { AddressInput } from '@/components/base/AddressInput';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-import { formats, noFilters, ownerships, statuses, type Criteria, type Sort } from './criteria';
+import { formats, noFilters, ownerships, statuses, tagsOn, type Criteria, type Sort } from './criteria';
+import { toggled, useActiveFilters } from './use-active-filters';
 
 const searchId = 'list-search';
 
@@ -44,7 +45,7 @@ function Menu({ label, children }: Readonly<{ label: ReactNode; children: ReactN
 }
 
 /** A choice that can be ticked without closing its menu. */
-function Choice({ checked, onToggle, children }: Readonly<{ checked: boolean; onToggle: () => void; children: ReactNode }>) {
+function Choice({ checked, count, onToggle, children }: Readonly<{ checked: boolean; count?: number; onToggle: () => void; children: ReactNode }>) {
   return (
     <DropdownMenuCheckboxItem
       checked={checked}
@@ -53,15 +54,16 @@ function Choice({ checked, onToggle, children }: Readonly<{ checked: boolean; on
         event.preventDefault();
       }}
     >
+      {/* The empty box says several can be ticked; the tick is drawn in it. */}
+      <span aria-hidden className='border-muted-foreground pointer-events-none absolute left-2 size-3.5 rounded-[4px] border' />
       {children}
+      {count === undefined ? null : (
+        <span aria-hidden className='text-muted-foreground tabular ml-auto pl-4 text-xs'>
+          {count}
+        </span>
+      )}
     </DropdownMenuCheckboxItem>
   );
-}
-
-/** The values with `value` added, or taken out; none is left out of the address. */
-function toggled<T>(values: readonly T[] | undefined, value: T): T[] | undefined {
-  const next = values?.includes(value) ? values.filter((one) => one !== value) : [...(values ?? []), value];
-  return next.length > 0 ? next : undefined;
 }
 
 interface ToolbarProps {
@@ -72,31 +74,18 @@ interface ToolbarProps {
   onSort: (sort: Sort) => void;
   /** Nothing matches: the list itself offers to clear. */
   isEmpty: boolean;
-  /** The Tags on your books. Left out, the list has no filters. */
-  tags?: Tag[];
+  /** The books of the list, to filter. Left out, the list has no filters. */
+  items?: readonly OwnLibraryItem[];
 }
 
 /** Search, sort and, on My library, the filters, with those in use listed under them. */
-export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, tags }: Readonly<ToolbarProps>) {
-  const { t } = useTranslation(['library', 'domain']);
+export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, items }: Readonly<ToolbarProps>) {
+  const { t, i18n } = useTranslation(['library', 'domain']);
+  const tags = items ? tagsOn(items, i18n.language) : undefined;
 
-  const active: { key: string; name: string; without: Criteria }[] = [
-    ...(criteria.status ?? []).map((status) => ({
-      key: status,
-      name: t(`domain:readingStatus.${status}`),
-      without: { status: toggled(criteria.status, status) },
-    })),
-    ...(criteria.own ?? []).map((own) => ({ key: own, name: t(`toolbar.${own}`), without: { own: toggled(criteria.own, own) } })),
-    ...(criteria.lent ? [{ key: 'lent', name: t('toolbar.lent'), without: { lent: undefined } }] : []),
-    ...(tags ?? [])
-      .filter((tag) => criteria.tags?.includes(tag.id))
-      .map((tag) => ({ key: tag.id, name: tag.name, without: { tags: toggled(criteria.tags, tag.id) } })),
-    ...(criteria.format ?? []).map((format) => ({
-      key: format,
-      name: t(`domain:format.${format}`),
-      without: { format: toggled(criteria.format, format) },
-    })),
-  ];
+  const active = useActiveFilters(criteria, tags ?? []);
+  /** How many books on the list each choice would show on its own. */
+  const countOf = (matches: (item: OwnLibraryItem) => boolean) => items?.filter(matches).length;
 
   const tagGroup = (label: string, group: Tag[]) =>
     group.length > 0 ? (
@@ -107,6 +96,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, tags
           <Choice
             key={tag.id}
             checked={criteria.tags?.includes(tag.id) ?? false}
+            count={countOf((item) => item.tags.some((one) => one.id === tag.id))}
             onToggle={() => {
               onChange({ tags: toggled(criteria.tags, tag.id) });
             }}
@@ -134,7 +124,8 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, tags
         <Menu
           label={
             <>
-              <span className='sr-only'>{t('toolbar.sort')}</span>
+              {/* Out of sight on a phone, where the row has no room for it. */}
+              <span className='text-muted-foreground max-sm:sr-only'>{t('toolbar.sort')}</span>
               {t(`toolbar.sorts.${sort}`)}
             </>
           }
@@ -160,6 +151,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, tags
                 <Choice
                   key={status}
                   checked={criteria.status?.includes(status) ?? false}
+                  count={countOf((item) => item.reading_status === status)}
                   onToggle={() => {
                     onChange({ status: toggled(criteria.status, status) });
                   }}
@@ -174,6 +166,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, tags
                 <Choice
                   key={own}
                   checked={criteria.own?.includes(own) ?? false}
+                  count={countOf((item) => item.ownership === own)}
                   onToggle={() => {
                     onChange({ own: toggled(criteria.own, own) });
                   }}
@@ -181,13 +174,16 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, tags
                   {t(`toolbar.${own}`)}
                 </Choice>
               ))}
+              {/* Apart from the two above: it narrows them, where they widen each other. */}
+              <DropdownMenuSeparator />
               <Choice
                 checked={criteria.lent ?? false}
+                count={countOf((item) => item.lent)}
                 onToggle={() => {
                   onChange({ lent: criteria.lent ? undefined : true });
                 }}
               >
-                {t('toolbar.lent')}
+                {t('toolbar.lentOnly')}
               </Choice>
               <DropdownMenuSeparator />
               <DropdownMenuLabel>{t('toolbar.format')}</DropdownMenuLabel>
@@ -195,6 +191,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, tags
                 <Choice
                   key={format}
                   checked={criteria.format?.includes(format) ?? false}
+                  count={countOf((item) => item.edition.format === format)}
                   onToggle={() => {
                     onChange({ format: toggled(criteria.format, format) });
                   }}

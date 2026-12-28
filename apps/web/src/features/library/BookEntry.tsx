@@ -13,8 +13,9 @@ import { Rating } from '@/features/library-item/Rating';
 import { ReadingActions } from '@/features/library-item/ReadingActions';
 import { WishActions } from '@/features/library-item/WishActions';
 import { readingPosition } from '@/features/library-item/wording';
+import { shownLanguage } from '@/libs/i18n';
 
-import type { ListName } from './criteria';
+import { finishedOn, type ListName } from './criteria';
 
 const pill = 'text-left whitespace-normal';
 
@@ -62,6 +63,8 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
 interface BookEntryProps {
   item: OwnLibraryItem;
   list: ListName;
+  /** While the list is sorted by it, so that the order can be read. */
+  isFinishDateShown: boolean;
   onOpen: () => void;
   onAct: () => void;
   onGot: () => void;
@@ -69,9 +72,10 @@ interface BookEntryProps {
 }
 
 /** One book standing on its shelf, what you know about it written below. */
-export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Readonly<BookEntryProps>) {
-  const { t } = useTranslation(['libraryItem', 'domain']);
+export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot, onRemoved }: Readonly<BookEntryProps>) {
+  const { t, i18n } = useTranslation(['libraryItem', 'domain']);
   const { edition } = item;
+  const finishDay = isFinishDateShown ? finishedOn(item) : '';
   const at = readingPosition(item, t);
   // Just finished here: the stars below take the rating, so none are shown above.
   const [finished, setFinished] = useState(false);
@@ -110,6 +114,13 @@ export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Reado
         {authors ? <p className='text-muted-foreground -mt-1 max-w-full text-sm wrap-anywhere'>{authors}</p> : null}
         <SeriesLinks series={edition.series} />
         <Marks item={item} isRatingShown={!finished} isGot={isGot} />
+        {finishDay ? (
+          <p className='tabular max-w-full text-xs'>
+            {t('entry.finishedOn', {
+              date: new Intl.DateTimeFormat(shownLanguage(i18n), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(finishDay)),
+            })}
+          </p>
+        ) : null}
         {at ? <p className='tabular max-w-full text-xs wrap-anywhere'>{at}</p> : null}
         <p className='text-muted-foreground max-w-full text-xs wrap-anywhere'>{details}</p>
         <div className='mt-1'>

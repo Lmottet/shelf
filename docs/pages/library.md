@@ -48,6 +48,9 @@ Nothing flags missing data (principle 4).
 
 There is no filter by rating, Author, Series or language.
 
+The finish date shows on the books while they are sorted by it. A sort with nothing to go by (no
+rating, no finished book) says so.
+
 ## Actions
 
 - **Open** a book or a Series. "Add" is in the navigation.

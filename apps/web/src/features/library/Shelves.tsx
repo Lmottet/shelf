@@ -5,7 +5,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
+import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
@@ -17,7 +17,7 @@ import { bookTitleId, focusBook } from '@/features/library-item/focus';
 import { shownLanguage } from '@/libs/i18n';
 
 import { BookEntry } from './BookEntry';
-import { isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
+import { finishedOn, isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
 import { LibraryBeside } from './LibraryBeside';
 import { refocusSearch, Toolbar } from './Toolbar';
 import { useShelved } from './use-shelved';
@@ -43,12 +43,6 @@ function remember(list: string, sort: Sort) {
   } catch {
     // Storage refused: the sort lasts as long as the address holds it.
   }
-}
-
-/** The Tags on these books, each once, by name. */
-function tagsOn(items: readonly OwnLibraryItem[], language: string): Tag[] {
-  const tags = Object.fromEntries(items.flatMap((item) => item.tags).map((tag) => [tag.id, tag]));
-  return Object.values(tags).toSorted((a, b) => a.name.localeCompare(b.name, language));
 }
 
 interface ShelvesProps {
@@ -123,13 +117,16 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
         sort={sort}
         sorts={sorts}
         isEmpty={shown.length === 0}
-        tags={list === 'library' ? tagsOn(listed, language) : undefined}
+        items={list === 'library' ? listed : undefined}
         onChange={onSearch}
         onSort={(picked) => {
           remember(list, picked);
           onSearch({ sort: picked });
         }}
       />
+      {/* A sort that has nothing to go by leaves the order as it was: said, not left to guess. */}
+      {sort === 'rating' && !listed.some((item) => item.rating) ? <p className='text-muted-foreground text-sm'>{t('noRatings')}</p> : null}
+      {sort === 'finished' && !listed.some(finishedOn) ? <p className='text-muted-foreground text-sm'>{t('noFinished')}</p> : null}
       {shown.length === 0 ? (
         <div className='flex flex-col items-center gap-4 py-16 text-center'>
           <p>{t('noMatch')}</p>
@@ -150,6 +147,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
               key={item.id}
               item={item}
               list={list}
+              isFinishDateShown={sort === 'finished'}
               onOpen={() => {
                 openedFrom.set(historyKey(), item.id);
                 keep(<LibraryBeside ids={shown.map((one) => one.id)} />, '/books/');
