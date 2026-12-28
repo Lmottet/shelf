@@ -2,6 +2,7 @@
 
 use super::*;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn mobile_sign_in_returns_a_bearer_token_for_an_admin(pool: PgPool) {
@@ -190,4 +191,34 @@ async fn an_oversized_token_answer_is_a_google_outage(pool: PgPool) {
         "http://localhost:5173/login?error=unavailable"
     );
     assert!(cookie_pair(&res, "shelf_session").is_none());
+}
+
+/// A token endpoint that hangs up halfway through its answer, which wiremock
+/// cannot do.
+async fn hanging_up_token_endpoint() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/token", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut request = [0; 4096];
+        let _ = stream.read(&mut request).await.unwrap();
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n{")
+            .await
+            .unwrap();
+    });
+    url
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_token_answer_cut_short_is_a_google_outage(pool: PgPool) {
+    let token_url = hanging_up_token_endpoint().await;
+    let app = TestApp::with_env(pool, &[("GOOGLE_TOKEN_URL", &token_url)]).await;
+    let attempt = start(&app, None).await;
+
+    let res = callback(&app, Some(&attempt.cookie), "code", &attempt.state).await;
+    assert_eq!(
+        location(&res),
+        "http://localhost:5173/login?error=unavailable"
+    );
 }

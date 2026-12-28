@@ -339,10 +339,9 @@ impl GoogleSignIn {
         if !status.is_success() {
             return Err(Refusal::ExchangeFailed);
         }
-        let body = capped::read(res).await.map_err(|e| match e {
-            Unread::TooLarge => unread("code exchange", e),
-            Unread::Failed(_) => Refusal::ExchangeFailed,
-        })?;
+        let body = capped::read(res)
+            .await
+            .map_err(|e| unread("code exchange", e))?;
         // The parser's error is not logged: it may quote the tokens.
         Ok(serde_json::from_slice::<TokenResponse>(&body)
             .map_err(|_| Refusal::ExchangeFailed)?
