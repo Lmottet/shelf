@@ -21,15 +21,21 @@ Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`, GitHub issue #1 (spec) and it
 
 This section defines "verified" in this repo. **CI does the checking**, to keep load off this machine: several agents often build here at once. Where a skill says to run the full suite, the whole suite, the project's tests, lint, type-check or clippy, push to a draft pull request and let CI run them.
 
-**Before a push:** regenerate generated files, then run `cargo fmt` and `pnpm format:check`. Clippy, lint and type-check are CI's job, like the suites.
+**Before a push:** regenerate generated files, then run `cargo fmt` and `pnpm format:check` (the `.githooks/pre-push` hook, set up by `pnpm install`, runs the latter too). Clippy, lint and type-check are CI's job, like the suites.
 
 **Locally, run only the tests you are writing or changing**, by name (`cargo nextest run -p shelf-api --locked <name>`, `pnpm --filter @shelf/web test <file>`), or none when the machine is struggling. Rust tests need Postgres running and `DATABASE_URL` set. Build, lint and test with `SQLX_OFFLINE=true`, so the schema of that database does not matter ("Database and tests").
 
 **CI finishes the job.** It runs only on pull requests (drafts included, stacked ones too) and `main`, so a pushed branch with no pull request is unchecked. Push the branch and open a draft pull request as soon as the checks above pass, without asking; mark it ready once `ci-ok` is green. Until then, say which tests ran locally and that the suite is pending in CI. Merging stays the user's call.
 
-To wait for CI, run `gh pr checks <n> --watch`. Only `ci-ok` blocks a merge (`--required` reports nothing until it has started), and CodeQL may still be running. Its findings are not lost: before opening a pull request, and before reporting one ready to merge, run `gh api 'repos/{owner}/{repo}/code-scanning/alerts?state=open'` and `gh pr checks <n>`, and tell the user about any open alert or failed CodeQL check.
+**Merge on `ci-ok`; never wait for CodeQL** (any language). `gh pr checks <n> --watch` waits for every check, CodeQL included, so wait for `ci-ok` alone:
 
-**A red CI:** let the run finish, collect every failure (`gh run view <id> --log-failed`), fix them all, run locally just the tests that failed, and push once. The next run checks clippy, lint and type fixes. A job this machine cannot run (the Docker image) is fixed from its log. Rerun a job unchanged only when the log shows an infrastructure failure.
+```sh
+until gh pr checks <n> --json name,bucket -q '.[]|select(.name=="ci-ok").bucket' | grep -qE 'pass|fail|cancel'; do sleep 60; done
+```
+
+CodeQL's findings are not lost: before opening a pull request, and before reporting one ready to merge, run `gh api 'repos/{owner}/{repo}/code-scanning/alerts?state=open'` and `gh pr checks <n>`, and tell the user about any open alert or failed CodeQL check there is by then.
+
+**A red CI:** let the run finish, collect every failure (`gh run view <id> --log-failed`), fix them all, run locally just the tests that failed, and push once. The next run checks clippy and type fixes. Once a TypeScript lint has failed, also lint that whole package locally (`pnpm --filter @shelf/web lint`, or `mobile`, `shared`) until it passes, before pushing. A job this machine cannot run (the Docker image) is fixed from its log. Rerun a job unchanged only when the log shows an infrastructure failure.
 
 ## API modules
 
@@ -110,7 +116,7 @@ it uses `editions` (`require`: is there such an Edition; `search`: the Editions 
 - `@shelf/shared` imports no DOM, Vite, React or React Native code (lint and tsconfig enforce it); platform behaviour is injected by the app (e.g. `onUnauthorized`).
 - `tokens.css` holds plain CSS variables only. The Tailwind `@theme inline` mapping lives in `apps/web/src/index.css`. Dark mode is the `.dark` class, following `prefers-color-scheme`.
 - Every string is translated in `fr` and `en`, in the feature's own `strings.ts` (identical keys; `en` `satisfies TranslationsOf<typeof fr>`). Domain terms and API error messages come from the shared `domain`/`errors` namespaces. French is the fallback.
-- shadcn components are added with `pnpm dlx shadcn@latest add <name>` from `apps/web` (never `init`: it would overwrite the tokens) and then owned and edited in place.
+- shadcn components are added with `pnpm dlx shadcn@latest add <name>` from `apps/web` (never `init`: it would overwrite the tokens) and then owned and edited in place. Check what `add` changed: revert dependencies you did not expect (it has added the npm package `cn`), import `cn` from `@/lib/cn`, and translate or drop its built-in text.
 - Copy follows `PRODUCT.md` ("UX Principles", "Words on screen"); GLOSSARY terms are for code and docs.
 - Tests drive the app's HTTP boundary: `renderApp(path, { languages })` (`src/test/render-app.tsx`) renders the real router, query client and i18n; MSW plays the API with contract-typed builders (`src/test/api.ts`: `apiUrl`, `aMe`, `aProblem`, `meHandler`). Unhandled requests fail. Assert what a User sees and `router.state.location`; no snapshots, no mocking of app modules.
 - Error reports: nothing calls Sentry but `lib/report`. The query client and the router hand it every failure; `isExpected` decides what is worth one, and `allowed` builds what leaves from named fields: add there, never pass an SDK field through. A test asserts on what its transport would send (`src/test/reporting.ts`).

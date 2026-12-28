@@ -6,6 +6,7 @@
     "node": "26.x"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || echo \"no git: hooks not set up\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "pnpm -r --if-present lint",
