@@ -145,6 +145,7 @@ export function select(items: readonly OwnLibraryItem[], criteria: Criteria, sor
 /** `ids` with each held one back at the place it had, whether or not it still matches. */
 export function holdInPlace(ids: readonly string[], places: ReadonlyMap<string, number>): string[] {
   const placed = ids.filter((id) => !places.has(id));
-  for (const [id, place] of [...places].toSorted(([, a], [, b]) => a - b)) placed.splice(place, 0, id);
+  const inOrder = [...places].toSorted(([, a], [, b]) => a - b);
+  for (const [id, place] of inOrder) placed.splice(place, 0, id);
   return placed;
 }

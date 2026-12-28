@@ -16,9 +16,9 @@ const inList = {
  */
 export function useShelved(items: readonly OwnLibraryItem[], list: ListName, criteria: Criteria, sort: Sort, language: string) {
   const key = JSON.stringify({ ...criteria, sort });
-  const [held, setHeld] = useState<{ key: string; places: ReadonlyMap<string, number> }>({ key, places: new Map() });
+  const [held, setHeld] = useState<{ key: string; places: ReadonlyMap<string, number> }>(() => ({ key, places: new Map() }));
   if (held.key !== key) setHeld({ key, places: new Map() });
-  const [got, setGot] = useState<ReadonlySet<string>>(new Set());
+  const [got, setGot] = useState<ReadonlySet<string>>(() => new Set());
 
   const listed = items.filter((item) => inList[list](item) || got.has(item.id));
   const selected = select(listed, criteria, sort, language).map((item) => item.id);

@@ -29,7 +29,7 @@ import { useLibraryRefresh } from './reading';
 /** "Got it" and "Remove", for a book on the Wishlist. Removing asks first only when something recorded would go, and names it. */
 export function WishActions({ item, onGot, onRemoved }: Readonly<{ item: OwnLibraryItem; onGot: () => void; onRemoved: () => void }>) {
   const { t, i18n } = useTranslation(['library', 'errors']);
-  const removeRef = useRef<HTMLButtonElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   // Kept once the dialog is closed, so that its text stays while it fades out.
   const [losses, setLosses] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
@@ -95,7 +95,7 @@ export function WishActions({ item, onGot, onRemoved }: Readonly<{ item: OwnLibr
           {t('actions.gotIt')}
         </Button>
         <Button
-          ref={removeRef}
+          ref={buttonRef}
           variant='ghost'
           size='sm'
           disabled={isBusy}
@@ -115,7 +115,7 @@ export function WishActions({ item, onGot, onRemoved }: Readonly<{ item: OwnLibr
           onCloseAutoFocus={(event) => {
             // No trigger opens this one: back to Remove, if it is still there.
             event.preventDefault();
-            removeRef.current?.focus();
+            buttonRef.current?.focus();
           }}
         >
           <AlertDialogHeader>

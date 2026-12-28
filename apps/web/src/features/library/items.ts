@@ -31,7 +31,7 @@ export function useItemSaved(id: string) {
 export const bookTitleId = (itemId: string) => `book-${itemId}`;
 
 export function focusBook(itemId: string) {
-  document.getElementById(bookTitleId(itemId))?.focus();
+  document.querySelector<HTMLElement>(`#${bookTitleId(itemId)}`)?.focus();
 }
 
 /** Where each Format keeps an Edition's Length. */

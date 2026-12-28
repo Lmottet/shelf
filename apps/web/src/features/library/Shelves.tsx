@@ -73,13 +73,6 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   }
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
 
-  /** After a removal, on to the book that takes its place. */
-  const focusAfter = (index: number) => {
-    const next = shown[index + 1] ?? shown[index - 1];
-    if (next) focusBook(next.id);
-    else emptiedRef.current = true;
-  };
-
   if (listed.length === 0) {
     return (
       <div className='flex flex-col items-center gap-4 py-16 text-center'>
@@ -99,6 +92,13 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
       </div>
     );
   }
+
+  /** After a removal, on to the book that takes its place. */
+  const focusAfter = (index: number) => {
+    const next = shown[index + 1] ?? shown[index - 1];
+    if (next) focusBook(next.id);
+    else emptiedRef.current = true;
+  };
 
   return (
     <div className='flex flex-col gap-6'>
