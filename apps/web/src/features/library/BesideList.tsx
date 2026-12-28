@@ -49,7 +49,7 @@ export function BesideList({ beside, editionId }: Readonly<{ beside: Beside; edi
                   <Cover size='sm' title={edition.title} src={edition.cover_url} seed={edition.id} />
                 </span>
                 <span className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='font-serif leading-snug font-semibold wrap-anywhere hyphens-auto'>{edition.title}</span>
+                  <span className='font-serif text-sm leading-snug font-semibold wrap-anywhere hyphens-auto'>{edition.title}</span>
                   <span className='text-muted-foreground text-xs wrap-break-word'>{edition.authors.map((author) => author.name).join(', ')}</span>
                   <span className='text-muted-foreground text-xs'>{statusText(item)}</span>
                 </span>
