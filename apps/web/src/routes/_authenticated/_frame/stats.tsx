@@ -1,3 +1,5 @@
+import '@/features/stats/i18n';
+
 import { createFileRoute } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';

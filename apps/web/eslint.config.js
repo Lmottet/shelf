@@ -110,8 +110,6 @@ export default defineConfig([
   layers(['src/capabilities/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain]),
   layers(['src/components/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities]),
   layers(['src/libs/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents]),
-  // Gathers every folder's strings into i18next.
-  layers(['src/libs/i18n.ts'], [noRoutes, noDomain]),
   layers(['src/utils/**/*.ts'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents, [into('libs'), 'Utils import nothing from the app.']]),
 
   prettier,

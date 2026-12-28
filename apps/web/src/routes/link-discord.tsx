@@ -1,3 +1,6 @@
+import '@/components/i18n';
+import '@/features/discord-link/i18n';
+
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { GuardError } from '@/components/feedback/CantReachShelf';

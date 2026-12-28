@@ -1,0 +1,8 @@
+{
+  "title": "Profil",
+  "language": "Langue",
+  "discord": "Discord",
+  "linkedAs": "Lié en tant que {{name}}.",
+  "unlink": "Délier",
+  "howToLink": "Pour lier ton compte Discord, tape /link sur Discord."
+}

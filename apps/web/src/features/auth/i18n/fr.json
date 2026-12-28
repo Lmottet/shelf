@@ -1,0 +1,7 @@
+{
+  "intro": "On se connecte, et on retrouve sa $t(domain:library, lowercase).",
+  "signInWithGoogle": "Se connecter avec Google",
+  "privacy": "Confidentialité",
+  "refused": "La connexion n’a pas marché.",
+  "googleUnavailable": "Google ne répond pas pour le moment. Mieux vaut réessayer dans un instant."
+}

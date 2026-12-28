@@ -1,0 +1,15 @@
+{
+  "title": "Lier Discord",
+  "asks": "{{name}}, sur Discord, demande à être lié à ton compte.",
+  "onlyYours": "Confirme seulement si c’est toi qui viens de taper /link.",
+  "userLinked": "Tu as déjà lié un compte Discord.",
+  "discordLinked": "Ce compte Discord est déjà lié à quelqu’un.",
+  "confirm": "Confirmer",
+  "cancel": "Annuler",
+  "linked": "C’est lié. Tu peux retourner sur Discord.",
+  "cancelled": "Demande annulée. Rien n’a été lié.",
+  "gone": "Cette adresse ne marche plus. Pour en avoir une nouvelle, tape /link sur Discord.",
+  "home": "Aller à l’accueil",
+  "profile": "Aller à mon profil",
+  "question": "Pas toi ? Annule."
+}

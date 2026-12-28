@@ -1,0 +1,21 @@
+{
+  "mode": "Mode administrateur",
+  "meetings": "Rencontres",
+  "newMeeting": "Nouvelle rencontre",
+  "meeting": "Rencontre",
+  "blog": "Blog",
+  "post": "Article",
+  "catalogue": "Catalogue",
+  "catalogueNav": "Sections du catalogue",
+  "tabs": {
+    "books": "Livres",
+    "authors": "Auteurs",
+    "series": "Séries",
+    "tags": "Tags",
+    "suggestions": "Suggestions"
+  },
+  "book": "Livre",
+  "author": "Auteur",
+  "oneSeries": "Série",
+  "members": "Membres"
+}

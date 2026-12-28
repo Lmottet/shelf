@@ -1,0 +1,15 @@
+{
+  "title": "Link Discord",
+  "asks": "{{name}}, on Discord, asks to be linked to your account.",
+  "onlyYours": "Confirm only if you just typed /link yourself.",
+  "userLinked": "You have already linked a Discord account.",
+  "discordLinked": "This Discord account is already linked to someone.",
+  "confirm": "Confirm",
+  "cancel": "Cancel",
+  "linked": "Linked. You can go back to Discord.",
+  "cancelled": "Request cancelled. Nothing was linked.",
+  "gone": "This address no longer works. To get a new one, type /link on Discord.",
+  "home": "Go to Home",
+  "profile": "Go to my profile",
+  "question": "Not you? Cancel."
+}

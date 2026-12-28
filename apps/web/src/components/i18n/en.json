@@ -1,0 +1,57 @@
+{
+  "appName": "Hexbound",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "beside": {
+    "list": "Your list",
+    "fullView": "Full view",
+    "back": "Back"
+  },
+  "frame": {
+    "navigation": "Navigation",
+    "places": {
+      "home": "Home",
+      "library": "My library",
+      "group": "The group",
+      "meetings": "Book club",
+      "stats": "Stats"
+    },
+    "admin": {
+      "meetings": "Meetings",
+      "blog": "Blog",
+      "catalogue": "Catalogue",
+      "members": "Members",
+      "discord": "Discord",
+      "leave": "Leave"
+    },
+    "add": "Add",
+    "blog": "Blog",
+    "userMenu": "Menu: {{name}}",
+    "profile": "Profile",
+    "signOut": "Sign out",
+    "signOutFailed": "Signing out failed. Try again."
+  },
+  "language": {
+    "switcher": "{{code}} (Language: {{language}})",
+    "names": {
+      "fr": "Français",
+      "en": "English"
+    },
+    "notSaved": "The language wasn’t saved. Try again."
+  },
+  "crash": {
+    "title": "Something went wrong",
+    "description": "This page couldn’t be shown.",
+    "retry": "Try again"
+  },
+  "cantReach": {
+    "title": "Can’t reach Hexbound",
+    "description": "Check your connection, or give it a moment.",
+    "retry": "Try again"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This address doesn’t lead to any page.",
+    "backHome": "Back to home"
+  }
+}

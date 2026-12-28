@@ -1,3 +1,7 @@
+import '@/components/i18n';
+import '@/features/library/i18n';
+import '@/features/library-item/i18n';
+
 import { createFileRoute } from '@tanstack/react-router';
 
 import { wishlistSearch, wishlistSorts } from '@/features/library/criteria';
