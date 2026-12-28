@@ -1,5 +1,5 @@
 //! The BnF (French national library), asked for French ISBNs only: its SRU
-//! search, answering UNIMARC records in MarcXchange XML, under the Licence
+//! search, answering UNIMARC records in `MarcXchange` XML, under the Licence
 //! Ouverte (ADR 0016).
 //!
 //! The search also finds an ISBN quoted as erroneous, and one ISBN can have
