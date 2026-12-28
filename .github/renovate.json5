@@ -21,6 +21,15 @@
   // A week for a bad release to be noticed and pulled.
   minimumReleaseAge: '7 days',
 
+  // Transitive dependencies move only when the lockfiles are refreshed. Such a refresh has no
+  // release date for Renovate to check, so pnpm and cargo apply the age themselves: that is what
+  // the sync setting turns on. Without it the refresh would be held back.
+  lockFileMaintenance: {
+    enabled: true,
+    schedule: ['* * * * 1'],
+  },
+  minimumReleaseAgePackageManagerSync: true,
+
   // Otherwise an update can leave a transitive copy behind: two versions of the typescript-eslint
   // plugin, for one, crash mobile's lint.
   postUpdateOptions: ['pnpmDedupe'],
@@ -147,11 +156,13 @@
       // apps/mobile pins these to what its Expo SDK expects (`expo install --check`); a bump
       // outside an SDK upgrade fails expo-doctor. Bump mobile's with `npx expo install --fix` in
       // apps/mobile at an SDK upgrade; web's react, react-dom and @types/react* are then bumped by
-      // hand to match, since this rule covers the whole workspace.
+      // hand to match, since this rule covers the whole workspace. expo-doctor has its own
+      // versioning, not the SDK's.
       matchManagers: ['npm'],
       matchDepNames: [
         'expo',
         'expo-*',
+        '!expo-doctor',
         '@expo/*',
         'eslint-config-expo',
         '@sentry/react-native',
