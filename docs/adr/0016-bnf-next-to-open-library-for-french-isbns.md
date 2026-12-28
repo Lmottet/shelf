@@ -35,11 +35,14 @@ contributor's role, so a translator can be told from a writer.
   never removes anyone.
 
 **One rule for names**: the BnF writes first names in full where others write initials. Two names
-may be one person's when they end with the same surname and their first names match in order, each
-equal or the initial of the other, ignoring case, accents, dots and hyphens; further initials may
-be left out. It serves to remove non-writers and, when a lookup used BnF data and no id or exact
-name matches, to find the Author already in Shelf. The rule is loose ("J. Smith" may be John or
-Jane), so it never picks one of several: several matching Authors give a new one.
+may be one person's when they end with the same surname, their first names match, and the names
+between match in order, ignoring case, accents, dots and hyphens. Names match when equal or when
+one is the initial of the other. An initial after the first name that only one side writes is left
+out ("Ursula Le Guin" is "Ursula K. Le Guin"). It serves to remove non-writers and, when a lookup
+used BnF data and no id or exact name matches, to find the Author already in Shelf. The rule is
+loose ("J. Smith" may be John or Jane), so it never picks one of several: several Authors matching
+by this rule give a new one. Several Authors of the very name (as the database's `match_key` sees it) are not ambiguous in
+this way: the oldest is joined rather than adding one more.
 
 A lookup without BnF data (non-French ISBNs, Google Books, Open Library answering alone) matches
 Authors by id and exact name only, as before. So a later English scan can duplicate an Author the
@@ -48,13 +51,12 @@ BnF spelled in full; an Admin merges the two.
 **Series**: Open Library's come first, so that French and English Editions share a Series. When
 it gives none, the BnF's link to a series record (field 461) places the Edition, its number as the
 Series position. The collection fields (225, 410), which mix publisher collections with series,
-are never read. A series Open Library lists but whose name could not be read in time still counts
-as given, so the Edition is left in no Series.
+are never read. When Shelf needs the name of a series Open Library lists and cannot read it, and no
+other one is usable, the BnF's link is used instead.
 
-A BnF series has no Open Library key, so it joins the one Series bearing its name, ignoring case,
-accents and spaces. With none, one is created; with several, none is picked and one more is
-created, as for Authors. Open Library's series are still matched by key alone, so a later English
-scan can duplicate a Series the BnF's link created; an Admin merges the two. A merge does not
+A BnF series has no Open Library key, so it joins the Series bearing its name, ignoring case,
+accents and spaces. With none, one is created; with several, the oldest is joined, as for Authors.
+Open Library's series are still matched by key alone, so a later English scan can duplicate a Series the BnF's link created; an Admin merges the two. A merge does not
 remember names: after merging a BnF spelling into a Series named otherwise, the next French scan
 creates that spelling again.
 

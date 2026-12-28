@@ -178,6 +178,12 @@ async fn pages_are_read_from_the_description_of_a_single_volume(pool: PgPool) {
         ("9782732487595", "2 vol. (300, 312 p.)", Value::Null),
         ("9782070612369", "Coffret de 3 livres, 900 p.", Value::Null),
         ("9782070518425", "1 vol. (non paginé)", Value::Null),
+        // Plates are not the book's pages.
+        ("9782266282390", "1 vol. (16 p. de pl., 320 p.)", json!(320)),
+        ("9782266287883", "1 vol. ([8] p. de pl.-420 p.)", json!(420)),
+        ("9782330165628", "1 vol. (16 p. de planches)", Value::Null),
+        // Unless unnumbered ones are the plates.
+        ("9782344068649", "1 vol. (320-[16] p. de pl.)", json!(320)),
     ] {
         let record = POTTER_RECORD
             .replace("978-2-07-064302-8", isbn)
@@ -473,6 +479,31 @@ async fn a_role_not_said_leaves_the_author_in(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn prefaces_postfaces_and_colours_are_not_writing(pool: PgPool) {
+    let w = users(pool).await;
+    let people = [
+        ("A.", "One", "c=Préfacier"),
+        ("B.", "Two", "c=préfacière"),
+        ("C.", "Three", "c=postface"),
+        ("D.", "Four", "c=Postfacier"),
+        ("E.", "Five", "c=Auteur de la préface"),
+        ("F.", "Six", "c=Autrice de la postface"),
+        ("G.", "Seven", "c=Mise en couleurs"),
+        ("H.", "Writer", WRITER),
+        // Wrote the preface and the text.
+        (
+            "I.",
+            "Both",
+            "c=Préfacier</mxc:subfield><mxc:subfield code=\"c\">Auteur du texte",
+        ),
+    ];
+
+    let edition = scan_bnf_only(&w, POTTER, &naming(POTTER_RECORD, &people)).await;
+
+    assert_eq!(author_names(&edition), json!(["H. Writer", "I. Both"]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_name_that_may_be_a_writers_is_left_in(pool: PgPool) {
     // "Lindsey Leavitt" may be either of these.
     let people = [
@@ -550,17 +581,21 @@ async fn a_bnf_writer_joins_the_author_of_that_name(pool: PgPool) {
     assert_eq!(edition["authors"][0]["id"], known);
 }
 
+/// Sets the clock back, so what is made next is the oldest, though its id is not.
+fn a_day_ago(w: &Users) {
+    w.app.clock.set(w.app.clock.now() - time::Duration::DAY);
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_name_two_authors_bear_picks_neither(pool: PgPool) {
+async fn a_name_two_authors_bear_joins_the_oldest(pool: PgPool) {
     let w = users(pool).await;
-    let first = known_author(&w, "J. K. Rowling").await;
-    let second = known_author(&w, "J. K. Rowling").await;
+    known_author(&w, "J. K. Rowling").await;
+    a_day_ago(&w);
+    let oldest = known_author(&w, "J. K. Rowling").await;
 
     let edition = scan_bnf_only(&w, POTTER, POTTER_RECORD).await;
 
-    let id = &edition["authors"][0]["id"];
-    assert_ne!(*id, first);
-    assert_ne!(*id, second);
+    assert_eq!(edition["authors"][0]["id"], oldest);
 }
 
 /// Scans a book only the BnF knows, by this one writer.
@@ -652,6 +687,35 @@ async fn another_first_name_or_surname_is_someone_else(pool: PgPool) {
     let edition = scan_written_by(&w, "Jean", "Martin").await;
 
     assert!(!others.contains(&edition["authors"][0]["id"]), "{edition}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_middle_initial_only_one_side_writes_is_left_out(pool: PgPool) {
+    let w = users(pool).await;
+    // The initial written by Shelf only, by the BnF only, and before a name
+    // it is also the initial of.
+    for (isbn, known, forenames, surname) in [
+        ("9782070643028", "Ursula K. Le Guin", "Ursula", "Le Guin"),
+        ("9782070360024", "Philip Dick", "Philip K.", "Dick"),
+        ("9782070612758", "John Ronald Roe", "John R. Ronald", "Roe"),
+    ] {
+        let known = known_author(&w, known).await;
+        let record = naming(POTTER_RECORD, &[(forenames, surname, WRITER)])
+            .replace("978-2-07-064302-8", isbn)
+            .replace(POTTER, isbn);
+        let edition = scan_bnf_only(&w, isbn, &record).await;
+        assert_eq!(edition["authors"][0]["id"], known, "{surname}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn another_middle_initial_is_someone_else(pool: PgPool) {
+    let w = users(pool).await;
+    let other = known_author(&w, "Ursula B. Le Guin").await;
+
+    let edition = scan_written_by(&w, "Ursula K.", "Le Guin").await;
+
+    assert_ne!(edition["authors"][0]["id"], other);
 }
 
 // ---- Time --------------------------------------------------------------------
@@ -847,16 +911,15 @@ async fn the_bnfs_series_joins_the_series_of_that_name(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_name_two_series_bear_picks_neither(pool: PgPool) {
+async fn a_name_two_series_bear_joins_the_oldest(pool: PgPool) {
     let w = users(pool).await;
-    let first = create_series(&w, &w.ann, "Le seigneur des anneaux").await;
-    let second = create_series(&w, &w.ann, "Le seigneur des anneaux").await;
+    create_series(&w, &w.ann, "Le seigneur des anneaux").await;
+    a_day_ago(&w);
+    let oldest = create_series(&w, &w.ann, "Le seigneur des anneaux").await;
 
     let edition = scan_bnf_only(&w, RING, RING_RECORD).await;
 
-    let id = &edition["series"][0]["series_id"];
-    assert_ne!(*id, json!(first));
-    assert_ne!(*id, json!(second));
+    assert_eq!(edition["series"][0]["series_id"], json!(oldest));
 }
 
 /// The Palais' record, linked to a series.
@@ -885,7 +948,7 @@ async fn a_book_both_know_takes_the_bnfs_series_when_open_library_has_none(pool:
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn open_librarys_series_wins(pool: PgPool) {
+async fn the_series_open_library_gives_wins(pool: PgPool) {
     let w = users(pool).await;
     Mock::given(method("GET"))
         .and(path("/openlibrary/series/OL327003L.json"))
@@ -906,6 +969,36 @@ async fn open_librarys_series_wins(pool: PgPool) {
     let series = edition["series"].as_array().unwrap();
     assert_eq!(series.len(), 1, "{edition}");
     assert_ne!(series[0]["name"], "Keleana");
+}
+
+/// The Palais, its Work in a series Open Library fails to name, next to a BnF
+/// record linked to another.
+async fn scan_palais_in_an_unnamed_series(w: &Users) -> Value {
+    mount_palais_edition(&w.app).await;
+    let mut work: Value = serde_json::from_str(ACOTAR_WORK_FIXTURE).unwrap();
+    work["series"] = json!([{ "series": { "key": "/series/OL327003L" }, "position": "1" }]);
+    mount_acotar_work(&w.app, json_response(&work.to_string())).await;
+    mount_bnf(&w.app, PALAIS, bnf_response(&palais_in_a_series())).await;
+    scan(w, &w.ann, PALAIS).await
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_bnfs_series_stands_in_for_one_open_library_cannot_name(pool: PgPool) {
+    let w = users(pool).await;
+
+    let edition = scan_palais_in_an_unnamed_series(&w).await;
+
+    assert_eq!(placed(&edition), json!([["Keleana", 7.0, null]]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_series_known_by_its_key_needs_no_name_to_win(pool: PgPool) {
+    let w = users(pool.clone()).await;
+    super::series::known_series(&pool, "A Court", "OL327003L").await;
+
+    let edition = scan_palais_in_an_unnamed_series(&w).await;
+
+    assert_eq!(placed(&edition), json!([["A Court", 1.0, null]]));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

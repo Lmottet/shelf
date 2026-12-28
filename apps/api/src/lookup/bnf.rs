@@ -23,7 +23,7 @@ use crate::{
     editions::{Format, Language, PageCount, Source, Title, Year},
     isbn::Isbn13,
     series::seed::SeriesSeed,
-    text::Name,
+    text::{Name, fold},
 };
 
 /// The namespace of an SRU answer.
@@ -98,7 +98,7 @@ impl Bnf {
             .iter()
             .filter(|(_, is_author)| *is_author)
             .take(MAX_AUTHORS)
-            .map(|(name, _)| AuthorIdentity::from_bnf(name.clone()))
+            .map(|(name, _)| AuthorIdentity::named(name.clone()))
             .collect();
         let candidate = Candidate {
             source: Source::Bnf,
@@ -131,9 +131,11 @@ impl Book {
     }
 
     /// The book both have: the BnF's record, which Open Library completes and
-    /// gives its cover, its series (else the record's) and its Authors, less
-    /// those the record names only as not being one. With none left, the
-    /// record's stand, and with none there either, Open Library's all stay.
+    /// gives its cover, its series and its Authors, less those the record names
+    /// only as not being one. With none left, the record's stand, and with none
+    /// there either, Open Library's all stay.
+    /// The record's series stands where Open Library gives none, or none whose
+    /// name it could read.
     pub(super) fn combined_with(self, open_library: Candidate) -> Candidate {
         let ours = self.candidate;
         let may_be_an_author = |author: &AuthorIdentity| {
@@ -154,7 +156,8 @@ impl Book {
             authors = open_library.authors;
         }
         // Open Library's, so that French and English Editions share a Series.
-        let series = if open_library.series.is_empty() {
+        let none_usable = open_library.series.iter().all(|s| s.name_unread);
+        let series = if none_usable && !ours.series.is_empty() {
             ours.series
         } else {
             open_library.series
@@ -224,10 +227,25 @@ impl Role {
     /// The words recent records give instead of a code. The same subfield
     /// also holds mere descriptions of the person ("romancière").
     fn of_label(label: &str) -> Option<Self> {
-        match label.to_lowercase().as_str() {
+        match fold(label).as_str() {
             "auteur du texte" | "autrice du texte" => Some(Self::Writer),
             "illustrateur" | "illustratrice" => Some(Self::Illustrator),
-            "traducteur" | "traductrice" | "photographe" | "coloriste" => Some(Self::Other),
+            "traducteur"
+            | "traductrice"
+            | "photographe"
+            | "coloriste"
+            | "couleurs"
+            | "mise en couleurs"
+            | "preface"
+            | "prefacier"
+            | "prefaciere"
+            | "auteur de la preface"
+            | "autrice de la preface"
+            | "postface"
+            | "postfacier"
+            | "postfaciere"
+            | "auteur de la postface"
+            | "autrice de la postface" => Some(Self::Other),
             _ => None,
         }
     }
@@ -344,7 +362,7 @@ impl<'a, 'input> Record<'a, 'input> {
                 .unwrap_or_else(|| name.as_str().to_string());
             let mut roles: Vec<Role> = field.all("4").map(|c| Role::of_code(&c)).collect();
             if roles.is_empty() {
-                roles.extend(field.all("c").find_map(|c| Role::of_label(&c)));
+                roles.extend(field.all("c").filter_map(|c| Role::of_label(&c)));
             }
             match people.iter_mut().find(|(known, ..)| *known == person) {
                 Some((.., known)) => known.append(&mut roles),
@@ -401,8 +419,8 @@ fn clean(text: &str) -> String {
 }
 
 /// The pages of a physical description such as "1 vol. (515 p.-[18] p. de
-/// pl.)": the first number counting pages. `None` for a set of several
-/// volumes, whose pages are not one book's.
+/// pl.)": the first number counting pages other than plates. `None` for a set
+/// of several volumes, whose pages are not one book's.
 fn page_count(description: &str) -> Option<PageCount> {
     let text = description.trim().to_lowercase();
     let after_volumes = text.trim_start_matches(|c: char| c.is_ascii_digit());
@@ -440,8 +458,14 @@ fn counts_pages(after: &str) -> bool {
         after = rest;
     }
     let word = after.trim_start();
-    ["pages", "p"].iter().any(|unit| {
+    let Some(rest) = ["pages", "p"].iter().find_map(|unit| {
         word.strip_prefix(unit)
-            .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
-    })
+            .filter(|rest| !rest.starts_with(char::is_alphanumeric))
+    }) else {
+        return false;
+    };
+    // "16 p. de pl." counts plates; in "320-[16] p. de pl." they are the
+    // unnumbered ones.
+    let plates = rest.trim_start_matches(['.', ' ']).starts_with("de pl");
+    unnumbered.is_some() || !plates
 }

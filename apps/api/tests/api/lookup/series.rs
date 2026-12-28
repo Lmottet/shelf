@@ -80,7 +80,7 @@ async fn a_scan_creates_the_series_the_work_names(pool: PgPool) {
 }
 
 /// A Series Shelf already has under Open Library's key, under its own name.
-async fn known_series(pool: &PgPool, name: &str, ol_key: &str) -> Uuid {
+pub(super) async fn known_series(pool: &PgPool, name: &str, ol_key: &str) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
         "INSERT INTO series (id, name, ol_series_key, created_at, updated_at)

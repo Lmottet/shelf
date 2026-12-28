@@ -25,6 +25,8 @@ pub(crate) struct SeriesSeed {
     /// The name to create the Series with, if Shelf has none for it. With a
     /// key, `None` when it did not need asking for, or could not be had.
     pub(crate) name: Option<Name>,
+    /// The name was needed and could not be had.
+    pub(crate) name_unread: bool,
     place: Place,
 }
 
@@ -34,6 +36,7 @@ impl SeriesSeed {
         Self {
             ol_key: Some(ol_key.to_string()),
             name: None,
+            name_unread: false,
             place: place(printed),
         }
     }
@@ -43,6 +46,7 @@ impl SeriesSeed {
         Self {
             ol_key: None,
             name: Some(name),
+            name_unread: false,
             place: place(printed),
         }
     }
@@ -112,14 +116,13 @@ pub(crate) async fn apply(
         let series = if let Some(found) = found(seed) {
             found.id
         } else if let Some(name) = &seed.name {
-            // One Series of the name is that series. Of several, none is
-            // picked: a new one is made, which an Admin can merge.
-            let namesakes = match seed.ol_key {
-                Some(_) => Vec::new(),
+            // Only a series with no key is known by its name.
+            let namesake = match seed.ol_key {
+                Some(_) => None,
                 None => lock_by_name(tx, name).await?,
             };
-            if let [only] = namesakes[..] {
-                only
+            if let Some(namesake) = namesake {
+                namesake
             } else {
                 let id = SeriesId::new();
                 sqlx::query!(
@@ -244,13 +247,14 @@ async fn lock_by_key(
     }
 }
 
-/// The Series bearing this name (the database's `match_key`), locked and
-/// waited for as in [`lock_by_key`].
-async fn lock_by_name(tx: &mut PgConnection, name: &Name) -> Result<Vec<SeriesId>, ApiError> {
+/// The oldest Series bearing this name (the database's `match_key`). All that
+/// bear it are locked, in id order, and waited for as in [`lock_by_key`].
+async fn lock_by_name(tx: &mut PgConnection, name: &Name) -> Result<Option<SeriesId>, ApiError> {
     loop {
         let mut attempt = tx.begin().await?;
-        let held = sqlx::query_scalar!(
-            "SELECT id FROM series WHERE match_key = match_key($1) ORDER BY id FOR KEY SHARE",
+        let held = sqlx::query!(
+            "SELECT id, created_at FROM series
+             WHERE match_key = match_key($1) ORDER BY id FOR KEY SHARE",
             name.as_str(),
         )
         .fetch_all(&mut *attempt)
@@ -263,7 +267,8 @@ async fn lock_by_name(tx: &mut PgConnection, name: &Name) -> Result<Vec<SeriesId
         .await?;
         if usize::try_from(there).is_ok_and(|there| there == held.len()) {
             attempt.commit().await?;
-            return Ok(held.into_iter().map(SeriesId::from).collect());
+            let oldest = held.into_iter().min_by_key(|s| (s.created_at, s.id));
+            return Ok(oldest.map(|s| SeriesId::from(s.id)));
         }
         attempt.rollback().await?;
     }

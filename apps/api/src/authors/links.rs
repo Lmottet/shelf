@@ -50,8 +50,6 @@ pub(crate) struct AuthorIdentity {
     name: Name,
     ol_author_id: Option<String>,
     wikidata_id: Option<String>,
-    /// Join a namesake only when there is one.
-    sole_namesake_only: bool,
 }
 
 impl AuthorIdentity {
@@ -61,16 +59,6 @@ impl AuthorIdentity {
             name,
             ol_author_id: None,
             wikidata_id: None,
-            sole_namesake_only: false,
-        }
-    }
-
-    /// Someone the BnF names: matched by name, and only when one Author bears
-    /// it.
-    pub(crate) fn from_bnf(name: Name) -> Self {
-        Self {
-            sole_namesake_only: true,
-            ..Self::named(name)
         }
     }
 
@@ -98,10 +86,11 @@ impl AuthorIdentity {
 
 /// Whether two names may be one person's, however the first names are written:
 /// case, accents, dots and hyphens are ignored, a first name matches its
-/// initial, and further initials may be left out ("J.R.R. Tolkien" is "John
-/// Ronald Reuel Tolkien"). The last word, the surname, must be the same. It is
-/// not transitive ("J. Smith" may be John or Jane), so a caller never picks one
-/// of several matches.
+/// initial, and initials after it may be left out ("J.R.R. Tolkien" is "John
+/// Ronald Reuel Tolkien", "Ursula Le Guin" is "Ursula K. Le Guin"). The first
+/// name must match and the last word, the surname, be the same. It is not
+/// transitive ("J. Smith" may be John or Jane), so a caller never picks one of
+/// several matches.
 pub(crate) fn may_be_one_person(one: &str, other: &str) -> bool {
     let (one, other) = (plain(one), plain(other));
     let ((one, surname), (other, other_surname)) = (parts(&one), parts(&other));
@@ -110,14 +99,36 @@ pub(crate) fn may_be_one_person(one: &str, other: &str) -> bool {
     } else {
         (other, one)
     };
-    let initial_of = |a: &str, b: &str| a.chars().count() == 1 && b.starts_with(a);
     surname == other_surname
-        && short.is_empty() == long.is_empty()
-        && short
-            .iter()
-            .zip(&long)
-            .all(|(a, b)| a == b || initial_of(a, b) || initial_of(b, a))
-        && long[short.len()..].iter().all(|a| a.chars().count() == 1)
+        && match (short.split_first(), long.split_first()) {
+            (Some((first, short)), Some((other_first, long))) => {
+                same_name(first, other_first) && all_but_initials(short, long)
+            }
+            (None, None) => true,
+            _ => false,
+        }
+}
+
+/// Whether two first names are equal, or one is the other's initial.
+fn same_name(one: &str, other: &str) -> bool {
+    let initial_of = |a: &str, b: &str| a.chars().count() == 1 && b.starts_with(a);
+    one == other || initial_of(one, other) || initial_of(other, one)
+}
+
+/// Whether `long` is `short`, name for name and in order, plus initials.
+fn all_but_initials(short: &[&str], long: &[&str]) -> bool {
+    // `matched[n]`: the words of `long` so far can account for the first n of
+    // `short`. Trying the choices one by one could take for ever.
+    let mut matched = vec![false; short.len() + 1];
+    matched[0] = true;
+    for word in long {
+        let left_out = word.chars().count() == 1;
+        for n in (0..=short.len()).rev() {
+            matched[n] =
+                matched[n] && left_out || n > 0 && matched[n - 1] && same_name(short[n - 1], word);
+        }
+    }
+    matched[short.len()]
 }
 
 /// [`fold`]ed, with the letters that have no accent to drop spelt out, as the
@@ -164,16 +175,14 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 }
 
 /// The Author this identity names: by Open Library id, then Wikidata id, then
-/// name (the database's `match_key`), then, with `other_spellings`, the one
-/// Author whose name [may be the same person's](may_be_one_person), else a new
-/// one. An id a merge dropped
-/// still names the survivor, unless another Author has it. A namesake with
-/// another Open Library or Wikidata id is someone else. A match by Wikidata id
-/// or name learns the ids the Author lacks. Nobody else can hold one of those,
-/// since its holder would have matched first. An Open Library match is left as
-/// it is: the Wikidata id it might lack can already be another Author's. For
-/// a BnF name that several Authors bear, none is picked: a new one is created,
-/// which an Admin can merge.
+/// name (the database's `match_key`, the oldest of several), then, with
+/// `other_spellings`, the one Author whose name [may be the same
+/// person's](may_be_one_person), else a new one. An id a merge dropped still
+/// names the survivor, unless another Author has it. A namesake with another
+/// Open Library or Wikidata id is someone else. A match by Wikidata id or name
+/// learns the ids the Author lacks. Nobody else can hold one of those, since
+/// its holder would have matched first. An Open Library match is left as it is:
+/// the Wikidata id it might lack can already be another Author's.
 async fn match_or_create(
     tx: &mut PgConnection,
     who: &AuthorIdentity,
@@ -194,18 +203,16 @@ async fn match_or_create(
          ORDER BY (ol_author_id = $1) IS TRUE DESC, (id = by_ol) IS TRUE DESC,
                   (wikidata_id = $2) IS TRUE DESC, (id = by_wikidata) IS TRUE DESC,
                   created_at, id
-         LIMIT 2"#,
+         LIMIT 1"#,
         who.ol_author_id,
         who.wikidata_id,
         who.name.as_str(),
     )
-    .fetch_all(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await?;
-    let ambiguous = who.sole_namesake_only && found.len() > 1;
-    let found = match found.first() {
+    let found = match found {
         None if other_spellings => sole_other_spelling(tx, who).await?.map(|id| (id, false)),
-        None => None,
-        Some(first) => (!ambiguous).then(|| (first.id.into(), first.by_ol_id)),
+        found => found.map(|author| (author.id.into(), author.by_ol_id)),
     };
     let Some((id, by_ol_id)) = found else {
         return create(tx, who, now).await;

@@ -257,6 +257,7 @@ impl OpenLibrary {
                         tracing::warn!("series name not read in time");
                         None
                     });
+                    seed.name_unread = seed.name.is_none();
                 }
                 seed
             }
