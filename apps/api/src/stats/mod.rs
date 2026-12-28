@@ -47,6 +47,11 @@ impl Period {
         self.from.is_none_or(|from| from <= day) && self.to.is_none_or(|to| day <= to)
     }
 
+    /// A Reading that ended on an unknown date is in all time only.
+    fn holds_ended(&self, day: Option<Date>) -> bool {
+        day.map_or(self.year.is_none(), |day| self.holds(day))
+    }
+
     fn of(asked: Option<i64>) -> Result<Self, ApiError> {
         let Some(asked) = asked else {
             return Ok(Self {

@@ -118,3 +118,38 @@ async fn the_list_needs_a_login_and_a_real_year(pool: PgPool) {
         }
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn books_finished_on_an_unknown_date_come_last_over_all_time(pool: PgPool) {
+    let u = users(pool).await;
+    let paper = item(&u, &u.ann, "physical", "owned").await;
+    let body = json!({ "outcome": "finished" });
+    let first = create_reading(&u, &u.ann, &paper, body.clone()).await;
+    let dated = finished(&u, &u.ann, &paper, "1999-01-01").await;
+    u.app.clock.advance(time::Duration::minutes(1));
+    let second = create_reading(&u, &u.ann, &paper, body).await;
+
+    let all = finished_readings(&u, &u.ann, OWN).await;
+    assert_eq!(ids(&all), [&dated, &second, &first]);
+    assert_eq!(all[1]["finished_on"], json!(null));
+
+    let year = finished_readings(&u, &u.ann, &format!("{OWN}?year=1999")).await;
+    assert_eq!(ids(&year), [&dated]);
+
+    let url = format!("/me/library/items/{paper}");
+    let rating = Some(json!({ "rating": 4 }));
+    let (status, body) = api(&u.app, "PATCH", &url, Some(&u.ann), rating).await;
+    assert_eq!(status, 200, "{body}");
+    for (query, books, january) in [("", 3, None), ("?year=1999", 1, Some(1))] {
+        let path = format!("/me/library/stats{query}");
+        let (_, stats) = api(&u.app, "GET", &path, Some(&u.ann), None).await;
+        assert_eq!(stats["books_finished"], books, "{path}");
+        assert_eq!(stats["finished_without_page_count"], books, "{path}");
+        assert_eq!(stats["average_rating"], 4.0, "{path}");
+        assert_eq!(
+            stats["months"][0]["books_finished"],
+            json!(january),
+            "{path}"
+        );
+    }
+}

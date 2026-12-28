@@ -225,6 +225,8 @@ pub(crate) async fn last_days(
 
 /// What an entry of one of the owner's Readings is checked against.
 struct OwnReading {
+    /// Whether it has an outcome, on a known date or not.
+    ended: bool,
     started_on: Option<Day>,
     finished_on: Option<Day>,
     format: Format,
@@ -272,7 +274,8 @@ impl OwnReading {
 macro_rules! own_reading_query {
     ($lock:tt, $owner:expr, $item:expr, $reading:expr) => {
         sqlx::query!(
-            r#"SELECT r.started_on AS "started_on: Day",
+            r#"SELECT r.outcome IS NOT NULL AS "ended!",
+                      r.started_on AS "started_on: Day",
                       r.finished_on AS "finished_on: Day",
                       e.format AS "format: Format",
                       e.page_count, e.chapter_count, e.duration_minutes
@@ -286,6 +289,7 @@ macro_rules! own_reading_query {
             $owner.get()
         )
         .map(|row| OwnReading {
+            ended: row.ended,
             started_on: row.started_on,
             finished_on: row.finished_on,
             format: row.format,
@@ -341,7 +345,7 @@ pub(crate) async fn add(
     on: Option<Day>,
 ) -> Result<ProgressEntry, ApiError> {
     let target = lock_own_reading(conn, owner, item, reading).await?;
-    if target.finished_on.is_some() {
+    if target.ended {
         return Err(ApiError::ReadingClosed);
     }
     let unit = ProgressUnit::of(target.format);

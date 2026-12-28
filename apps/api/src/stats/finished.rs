@@ -27,8 +27,9 @@ pub(crate) struct FinishedReading {
     library_item_id: Uuid,
     /// The Edition of the Reading's Library Item.
     edition: Edition,
-    #[schema(value_type = String, format = Date)]
-    finished_on: Day,
+    /// Null when the date is unknown.
+    #[schema(value_type = Option<String>, format = Date)]
+    finished_on: Option<Day>,
     /// The Library Item's rating, 1 to 5, or null when unrated.
     rating: Option<i16>,
 }
@@ -40,7 +41,7 @@ async fn finished(
 ) -> Result<Json<Vec<FinishedReading>>, ApiError> {
     let history = history::of(db, subject.owner).await?;
     let mut ended: Vec<_> = history.ended().collect();
-    ended.retain(|r| r.outcome == Outcome::Finished && period.holds(r.on));
+    ended.retain(|r| r.outcome == Outcome::Finished && period.holds_ended(r.on));
     let edition_ids: Vec<Uuid> = ended.iter().map(|r| r.edition).collect();
     let editions = editions::by_ids(&mut *db.acquire().await?, &edition_ids).await?;
     // Newest first: `ended` is oldest first. A re-read repeats its Edition.
@@ -53,7 +54,7 @@ async fn finished(
                     reading_id: r.reading,
                     library_item_id: r.item,
                     edition: editions.get(&r.edition)?.clone(),
-                    finished_on: Day(r.on),
+                    finished_on: r.on.map(Day),
                     rating: r.rating,
                 })
             })
@@ -65,7 +66,8 @@ async fn finished(
 ///
 /// One entry per finished Reading, so a re-read appears again, in a year or
 /// over all time when none is asked for. Newest finish date first; on one day,
-/// the last recorded first.
+/// the last recorded first. Those finished on an unknown date are listed over
+/// all time only, after the others.
 #[utoipa::path(
     get,
     operation_id = "list_own_finished_readings",
@@ -90,7 +92,8 @@ pub(crate) async fn list_own(
 ///
 /// One entry per finished Reading, so a re-read appears again, in a year or
 /// over all time when none is asked for. Newest finish date first; on one day,
-/// the last recorded first.
+/// the last recorded first. Those finished on an unknown date are listed over
+/// all time only, after the others.
 #[utoipa::path(
     get,
     operation_id = "list_library_finished_readings",

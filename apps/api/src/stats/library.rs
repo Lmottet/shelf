@@ -104,7 +104,7 @@ struct Counts {
     books_finished: i64,
     abandoned: i64,
     finished_without_page_count: i64,
-    /// The day of each book finished, oldest first.
+    /// The day of each book finished, oldest first, where it is known.
     finishes: Vec<(Date, i64)>,
     months: [i64; 12],
     formats: [FormatCount; Format::ALL.len()],
@@ -131,9 +131,11 @@ fn counts(ended: &[Ended]) -> Counts {
         if reading.page_count.is_none() {
             counts.finished_without_page_count += 1;
         }
-        counts.finishes.push((reading.on, 1));
-        if let Some(month) = counts.months.get_mut(month_index(reading.on)) {
-            *month += 1;
+        if let Some(on) = reading.on {
+            counts.finishes.push((on, 1));
+            if let Some(month) = counts.months.get_mut(month_index(on)) {
+                *month += 1;
+            }
         }
         for format in &mut counts.formats {
             if format.format == reading.format {
@@ -236,7 +238,7 @@ async fn stats(
 ) -> Result<Json<LibraryStats>, ApiError> {
     let history = history::of(db, subject.owner).await?;
     let mut ended: Vec<Ended> = history.ended().collect();
-    ended.retain(|reading| period.holds(reading.on));
+    ended.retain(|reading| period.holds_ended(reading.on));
     let counts = counts(&ended);
     ended.retain(|reading| reading.outcome == Outcome::Finished);
     let finished: Vec<Uuid> = ended.iter().map(|reading| reading.item).collect();
@@ -248,6 +250,11 @@ async fn stats(
             *month += gain.pages;
         }
     }
+    let undated_pages = if period.holds_ended(None) {
+        pages::undated(&history)
+    } else {
+        0
+    };
     let months = period.year.map(|_| {
         (1..=12)
             .zip(counts.months)
@@ -268,7 +275,7 @@ async fn stats(
     Ok(Json(LibraryStats {
         year: period.year,
         books_finished: counts.books_finished,
-        pages_read: gains.iter().map(|gain| gain.pages).sum(),
+        pages_read: gains.iter().map(|gain| gain.pages).sum::<i64>() + undated_pages,
         abandoned: counts.abandoned,
         finished_without_page_count: counts.finished_without_page_count,
         loans_given: given.len().try_into().map_err(anyhow::Error::from)?,
@@ -341,7 +348,7 @@ mod tests {
 
     fn rated(item: u128, rating: Option<i16>) -> Ended {
         Ended {
-            on: date!(2026 - 01 - 01),
+            on: Some(date!(2026 - 01 - 01)),
             outcome: Outcome::Finished,
             reading: Uuid::nil(),
             item: Uuid::from_u128(item),

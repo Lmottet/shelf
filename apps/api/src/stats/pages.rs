@@ -32,6 +32,25 @@ pub(super) fn gains(history: &History) -> Vec<Gain> {
     gains
 }
 
+/// What finishes on an unknown date gained: the part of each book its entries
+/// did not reach. It is gained on no known day, so it counts over all time
+/// only, outside [`gains`].
+pub(super) fn undated(history: &History) -> i64 {
+    history
+        .readings
+        .iter()
+        .filter(|r| r.finished_on_unknown_date())
+        .filter_map(|r| {
+            let page_count = i64::from(r.length.page_count?);
+            let points = r.entries.iter();
+            let furthest = points
+                .filter_map(|e| point(e.unit, e.position, r.length))
+                .max();
+            Some((page_count - furthest.unwrap_or(0)).max(0))
+        })
+        .sum()
+}
+
 /// How many pages into the book a position is. `None` while the page count or
 /// the unit's own Length is unknown.
 fn point(unit: ProgressUnit, position: i32, length: Length) -> Option<i64> {

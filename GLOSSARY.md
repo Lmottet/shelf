@@ -69,7 +69,7 @@ _Avoid_: Lending, borrowing (as nouns)
 How an Edition is consumed: physical, ebook or audio.
 
 **Reading**:
-One pass through a Library Item, with a start date and a finish date. For an abandoned Reading (DNF) the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once. Visible with the Library.
+One pass through a Library Item, with a start date and a finish date, either of which may be unknown. It is open until it ends as finished or abandoned (DNF), on the finish date or on an unknown one. For an abandoned Reading the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once. Visible with the Library.
 _Avoid_: Read, session
 
 **Length**:
@@ -85,7 +85,7 @@ A passage a User copies from a book into one of their Library Items, with an opt
 _Avoid_: Citation, excerpt, highlight
 
 **Reading status**:
-Where a Library Item stands now, derived from its current Reading (not started, reading, finished, abandoned). The current Reading is an open one if there is one, else the one with the newest date.
+Where a Library Item stands now, derived from its current Reading (not started, reading, finished, abandoned). The current Reading is an open one if there is one, else the ended one with the newest date, one with no dates coming last.
 
 **Reading goal**:
 A target a User sets for one calendar year, in books finished or in pages read. Optional, and set again each year.

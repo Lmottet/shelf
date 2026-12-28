@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.id,\n                  i.id AS item,\n                  i.rating,\n                  e.id AS edition,\n                  e.format AS \"format: Format\",\n                  e.page_count, e.chapter_count, e.duration_minutes,\n                  r.started_on AS \"started_on: Date\",\n                  r.finished_on AS \"finished_on: Date\",\n                  r.outcome AS \"outcome: Outcome\",\n                  p.unit AS \"unit?: ProgressUnit\",\n                  p.position AS \"position?\",\n                  p.logged_on AS \"logged_on?: Date\"\n           FROM library_items i\n           JOIN readings r ON r.library_item_id = i.id\n           JOIN editions e ON e.id = i.edition_id\n           LEFT JOIN progress_entries p ON p.reading_id = r.id\n           WHERE i.user_id = $1\n           ORDER BY r.finished_on, r.created_at, r.id, p.logged_on, p.created_at, p.id",
+  "query": "SELECT r.id,\n                  i.id AS item,\n                  i.rating,\n                  e.id AS edition,\n                  e.format AS \"format: Format\",\n                  e.page_count, e.chapter_count, e.duration_minutes,\n                  r.started_on AS \"started_on: Date\",\n                  r.finished_on AS \"finished_on: Date\",\n                  r.outcome AS \"outcome: Outcome\",\n                  p.unit AS \"unit?: ProgressUnit\",\n                  p.position AS \"position?\",\n                  p.logged_on AS \"logged_on?: Date\"\n           FROM library_items i\n           JOIN readings r ON r.library_item_id = i.id\n           JOIN editions e ON e.id = i.edition_id\n           LEFT JOIN progress_entries p ON p.reading_id = r.id\n           WHERE i.user_id = $1\n           ORDER BY r.finished_on NULLS FIRST, r.created_at, r.id, p.logged_on, p.created_at, p.id",
   "describe": {
     "columns": [
       {
@@ -180,5 +180,5 @@
       false
     ]
   },
-  "hash": "50e402962326b682a7cb4dd5553b54240124753f73b01865992f9d6075be558d"
+  "hash": "752c8dc23895ee62814121531c0be1b9549169efa3cfb5f5a9aaa71a635a3c34"
 }

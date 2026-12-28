@@ -7953,7 +7953,7 @@
           "stats"
         ],
         "summary": "List the books a Library's owner finished.",
-        "description": "One entry per finished Reading, so a re-read appears again, in a year or\nover all time when none is asked for. Newest finish date first; on one day,\nthe last recorded first.",
+        "description": "One entry per finished Reading, so a re-read appears again, in a year or\nover all time when none is asked for. Newest finish date first; on one day,\nthe last recorded first. Those finished on an unknown date are listed over\nall time only, after the others.",
         "operationId": "list_library_finished_readings",
         "parameters": [
           {
@@ -9179,7 +9179,7 @@
           "stats"
         ],
         "summary": "List the books you finished.",
-        "description": "One entry per finished Reading, so a re-read appears again, in a year or\nover all time when none is asked for. Newest finish date first; on one day,\nthe last recorded first.",
+        "description": "One entry per finished Reading, so a re-read appears again, in a year or\nover all time when none is asked for. Newest finish date first; on one day,\nthe last recorded first. Those finished on an unknown date are listed over\nall time only, after the others.",
         "operationId": "list_own_finished_readings",
         "parameters": [
           {
@@ -10668,7 +10668,7 @@
           "readings"
         ],
         "summary": "Record a Reading on one of your Library Items.",
-        "description": "Allowed on any item, Wishlist included. Without a finish date the Reading\nis in progress. Another User's item is a 404.\n\n`length` is filled first and `position` checked against the result. A\nrefusal writes nothing, neither the Reading nor the Length.",
+        "description": "Allowed on any item, Wishlist included. Without a finish date or an outcome\nthe Reading is in progress. Another User's item is a 404.\n\n`length` is filled first and `position` checked against the result. A\nrefusal writes nothing, neither the Reading nor the Length.",
         "operationId": "create_reading",
         "parameters": [
           {
@@ -10764,7 +10764,7 @@
             }
           },
           "422": {
-            "description": "Bad date, finish before start, an outcome without a finish date, `position` with `finished_on`, a position out of bounds (`progress_out_of_bounds`), a `position` on a Reading that starts after today (`entry_date_out_of_range`), or a bad Length",
+            "description": "Bad date, finish before start, `position` on an ended Reading, a position out of bounds (`progress_out_of_bounds`), a `position` on a Reading that starts after today (`entry_date_out_of_range`), or a bad Length",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11039,7 +11039,7 @@
             }
           },
           "422": {
-            "description": "Bad date, finish before start, or an outcome without a finish date",
+            "description": "Bad date, or finish before start",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17791,7 +17791,7 @@
               "null"
             ],
             "format": "date",
-            "description": "`YYYY-MM-DD`; null means the Reading is in progress."
+            "description": "`YYYY-MM-DD`; null while in progress, and when the date the Reading\nended is unknown."
           },
           "id": {
             "type": "string",
@@ -17801,7 +17801,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Outcome",
-                "description": "Set exactly when `finished_on` is."
+                "description": "Null exactly while the Reading is in progress; `finished_on` is null\nthen, and when the date it ended is unknown."
               },
               {
                 "type": "null"
@@ -18016,8 +18016,7 @@
         "required": [
           "reading_id",
           "library_item_id",
-          "edition",
-          "finished_on"
+          "edition"
         ],
         "properties": {
           "edition": {
@@ -18025,8 +18024,12 @@
             "description": "The Edition of the Reading's Library Item."
           },
           "finished_on": {
-            "type": "string",
-            "format": "date"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Null when the date is unknown."
           },
           "library_item_id": {
             "type": "string",
@@ -19411,7 +19414,7 @@
               "null"
             ],
             "format": "date",
-            "description": "`YYYY-MM-DD`. Leave out for a Reading in progress."
+            "description": "`YYYY-MM-DD`. Leave out for a Reading in progress, or one that ended on\nan unknown date."
           },
           "length": {
             "oneOf": [
@@ -19428,7 +19431,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Outcome",
-                "description": "Defaults to `finished` when `finished_on` is given; not allowed without it.\nUse `abandoned` for a did-not-finish; `finished_on` is then the date the\nUser stopped reading."
+                "description": "Defaults to `finished` when `finished_on` is given. Without\n`finished_on`, it records a Reading that ended on an unknown date. Use\n`abandoned` for a did-not-finish."
               },
               {
                 "type": "null"
@@ -19441,7 +19444,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Where you already are: logged as a first Progress entry dated today in\nEurope/Paris, in the unit of the Edition's Format, within the same\nbounds as `add_progress_entry`. Not allowed with `finished_on`."
+            "description": "Where you already are: logged as a first Progress entry dated today in\nEurope/Paris, in the unit of the Edition's Format, within the same\nbounds as `add_progress_entry`. Only for a Reading in progress."
           },
           "started_on": {
             "type": [
@@ -20188,7 +20191,7 @@
               "null"
             ],
             "format": "date",
-            "description": "`YYYY-MM-DD`; null means the Reading is in progress."
+            "description": "`YYYY-MM-DD`; null while in progress, and when the date the Reading\nended is unknown."
           },
           "id": {
             "type": "string",
@@ -20203,7 +20206,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Outcome",
-                "description": "Set exactly when `finished_on` is. For `abandoned`, `finished_on` is the\ndate the User stopped reading (the DNF date)."
+                "description": "Null exactly while the Reading is in progress. For `abandoned`,\n`finished_on` is the date the User stopped reading (the DNF date)."
               },
               {
                 "type": "null"
@@ -21074,7 +21077,7 @@
       },
       "UpdateReading": {
         "type": "object",
-        "description": "A change to one of your Readings. Absent fields stay; `null` clears a\ndate. Clearing `finished_on` puts the Reading back in progress and drops\nits outcome.",
+        "description": "A change to one of your Readings. Absent fields stay; `null` clears a\ndate. `finished_on: null` puts the Reading back in progress and drops its\noutcome, unless an outcome is given with it: the Reading then ends on an\nunknown date. An outcome alone ends a Reading in progress the same way.",
         "properties": {
           "finished_on": {
             "type": [
@@ -21087,7 +21090,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Outcome",
-                "description": "Needs a finish date. Null resets to `finished`."
+                "description": "Null resets an ended Reading to `finished`; it never resumes one."
               },
               {
                 "type": "null"

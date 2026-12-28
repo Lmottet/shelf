@@ -2,11 +2,13 @@
 //! and finish dates and an outcome. Reading status is derived from the current
 //! Reading: rank 1 in the `reading_rank` view, which both the status view and
 //! the Readings list read, so "current" has one definition: an open Reading
-//! before any finished one, then the newest start or finish date.
+//! before any ended one, then the newest start or finish date, an ended one
+//! with neither last.
 //!
-//! Outcome semantics: `finished` and `abandoned` (did not finish, DNF) both
-//! need `finished_on`. For an abandoned Reading it is the date the User
-//! stopped reading. No finish date means the Reading is in progress.
+//! Outcome semantics: a Reading is in progress exactly when it has no outcome.
+//! It ends as `finished` or `abandoned` (did not finish, DNF), on
+//! `finished_on` or on an unknown date when that is null. For an abandoned
+//! Reading the date is when the User stopped reading.
 //!
 //! Dates are `YYYY-MM-DD` strings on the wire. Every User reads the Readings of
 //! every Library (ADR 0014) through [`list_library_item_readings`]. Every other
@@ -42,11 +44,12 @@ pub(crate) struct Reading {
     /// `YYYY-MM-DD`, or null when unknown.
     #[schema(value_type = Option<String>, format = Date)]
     started_on: Option<Day>,
-    /// `YYYY-MM-DD`; null means the Reading is in progress.
+    /// `YYYY-MM-DD`; null while in progress, and when the date the Reading
+    /// ended is unknown.
     #[schema(value_type = Option<String>, format = Date)]
     finished_on: Option<Day>,
-    /// Set exactly when `finished_on` is. For `abandoned`, `finished_on` is the
-    /// date the User stopped reading (the DNF date).
+    /// Null exactly while the Reading is in progress. For `abandoned`,
+    /// `finished_on` is the date the User stopped reading (the DNF date).
     outcome: Option<Outcome>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -110,10 +113,8 @@ macro_rules! reading_query {
     };
 }
 
-/// Dates and outcome must agree: no finish date means no outcome; a finish
-/// date defaults the outcome to finished; the finish is not before the start.
-/// An abandoned Reading is dated by when the User stopped, so it needs a
-/// finish date like a finished one.
+/// A finish date ends the Reading, as finished unless said otherwise, and is
+/// not before the start. Without one, the outcome alone says whether it ended.
 fn settle(
     started: Option<Day>,
     finished: Option<Day>,
@@ -126,13 +127,7 @@ fn settle(
             "finished_on cannot be before started_on".into(),
         ));
     }
-    match (finished, outcome) {
-        (None, Some(_)) => Err(ApiError::Validation(
-            "an outcome needs a finished_on; without one the Reading is in progress".into(),
-        )),
-        (None, None) => Ok(None),
-        (Some(_), o) => Ok(Some(o.unwrap_or(Outcome::Finished))),
-    }
+    Ok(outcome.or(finished.map(|_| Outcome::Finished)))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -141,16 +136,17 @@ pub(crate) struct NewReading {
     /// `YYYY-MM-DD`.
     #[schema(value_type = Option<String>, format = Date)]
     started_on: Option<Day>,
-    /// `YYYY-MM-DD`. Leave out for a Reading in progress.
+    /// `YYYY-MM-DD`. Leave out for a Reading in progress, or one that ended on
+    /// an unknown date.
     #[schema(value_type = Option<String>, format = Date)]
     finished_on: Option<Day>,
-    /// Defaults to `finished` when `finished_on` is given; not allowed without it.
-    /// Use `abandoned` for a did-not-finish; `finished_on` is then the date the
-    /// User stopped reading.
+    /// Defaults to `finished` when `finished_on` is given. Without
+    /// `finished_on`, it records a Reading that ended on an unknown date. Use
+    /// `abandoned` for a did-not-finish.
     outcome: Option<Outcome>,
     /// Where you already are: logged as a first Progress entry dated today in
     /// Europe/Paris, in the unit of the Edition's Format, within the same
-    /// bounds as `add_progress_entry`. Not allowed with `finished_on`.
+    /// bounds as `add_progress_entry`. Only for a Reading in progress.
     #[schema(value_type = Option<i32>)]
     position: Option<i64>,
     /// The Edition's missing Length, filled as by `fill_edition_length`: a
@@ -160,8 +156,8 @@ pub(crate) struct NewReading {
 
 /// Record a Reading on one of your Library Items.
 ///
-/// Allowed on any item, Wishlist included. Without a finish date the Reading
-/// is in progress. Another User's item is a 404.
+/// Allowed on any item, Wishlist included. Without a finish date or an outcome
+/// the Reading is in progress. Another User's item is a 404.
 ///
 /// `length` is filled first and `position` checked against the result. A
 /// refusal writes nothing, neither the Reading nor the Length.
@@ -174,7 +170,7 @@ pub(crate) struct NewReading {
     responses(
         (status = 201, description = "The new Reading", body = Reading),
         (status = 404, description = "No such item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Bad date, finish before start, an outcome without a finish date, `position` with `finished_on`, a position out of bounds (`progress_out_of_bounds`), a `position` on a Reading that starts after today (`entry_date_out_of_range`), or a bad Length", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Bad date, finish before start, `position` on an ended Reading, a position out of bounds (`progress_out_of_bounds`), a `position` on a Reading that starts after today (`entry_date_out_of_range`), or a bad Length", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create_reading(
@@ -184,9 +180,9 @@ pub(crate) async fn create_reading(
     Json(input): Json<NewReading>,
 ) -> Result<(StatusCode, Json<Reading>), ApiError> {
     let outcome = settle(input.started_on, input.finished_on, input.outcome)?;
-    if input.position.is_some() && input.finished_on.is_some() {
+    if input.position.is_some() && outcome.is_some() {
         return Err(ApiError::Validation(
-            "position cannot be given with finished_on: only a Reading in progress has one".into(),
+            "position cannot be given on an ended Reading: only one in progress has one".into(),
         ));
     }
     let now = state.clock.now();
@@ -298,8 +294,9 @@ pub(crate) async fn list_library_item_readings(
 }
 
 /// A change to one of your Readings. Absent fields stay; `null` clears a
-/// date. Clearing `finished_on` puts the Reading back in progress and drops
-/// its outcome.
+/// date. `finished_on: null` puts the Reading back in progress and drops its
+/// outcome, unless an outcome is given with it: the Reading then ends on an
+/// unknown date. An outcome alone ends a Reading in progress the same way.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct UpdateReading {
@@ -309,7 +306,7 @@ pub(crate) struct UpdateReading {
     #[serde(default)]
     #[schema(value_type = Option<String>, format = Date)]
     finished_on: Patch<Day>,
-    /// Needs a finish date. Null resets to `finished`.
+    /// Null resets an ended Reading to `finished`; it never resumes one.
     #[serde(default)]
     #[schema(value_type = Option<Outcome>)]
     outcome: Patch<Outcome>,
@@ -330,7 +327,7 @@ pub(crate) struct UpdateReading {
     responses(
         (status = 200, description = "The updated Reading", body = Reading),
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Bad date, finish before start, or an outcome without a finish date", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Bad date, or finish before start", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update_reading(
@@ -356,10 +353,15 @@ pub(crate) async fn update_reading(
     .await?
     .ok_or(ApiError::NotFound)?;
     let started = input.started_on.or(current.started_on);
+    // Clearing the finish date resumes, unless an outcome comes with it.
+    let resumes = matches!(input.finished_on, Patch::Clear);
     let finished = input.finished_on.or(current.finished_on);
-    // An outcome only survives while there is still a finish date.
-    let kept = current.outcome.filter(|_| finished.is_some());
-    let outcome = input.outcome.or(kept);
+    let outcome = match input.outcome {
+        Patch::Set(outcome) => Some(outcome),
+        _ if resumes => None,
+        Patch::Clear => current.outcome.map(|_| Outcome::Finished),
+        Patch::Keep => current.outcome,
+    };
     let outcome = settle(started, finished, outcome)?;
     let updated = reading_query!(
         "UPDATE readings r
