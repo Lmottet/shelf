@@ -261,7 +261,7 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
 /// Read back from a pool of the server's own making: the one `#[sqlx::test]`
 /// supplies does not go through `connect_lazy`.
 #[sqlx::test(migrations = false)]
-async fn an_idle_transaction_is_cut_after_30_seconds(pool: PgPool) {
+async fn the_server_pool_sets_a_30_second_idle_transaction_timeout(pool: PgPool) {
     let url = pool.connect_options().to_url_lossy();
     let pool = shelf_api::db::connect_lazy(url.as_str(), 1).unwrap();
     let timeout: String = sqlx::query_scalar("SHOW idle_in_transaction_session_timeout")
