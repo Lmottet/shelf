@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: is Proxy recognisable and good enough drawn from his own photo?
+     ?look=painted|flat ?theme=dark|light. No motion yet, on purpose. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PROTOTYPE: Proxy, from his photo</title>
+    <style>
+      body { margin: 0; font: 14px system-ui, sans-serif; background: var(--bg); color: var(--ink); transition: background 0.2s; --bg: #faf7f2; --ink: #2c221e; --rule: #d8ccbc; --shelf: #6d503a; --edge: #4a362c; --glow: rgb(224 168 104 / 0.42); --glow2: rgb(224 168 104 / 0.14); }
+      body.dark { --bg: #1c1613; --ink: #f1ebe1; --rule: #4d3f35; --shelf: #6b4f3c; --edge: #3a2a22; --glow: rgb(226 160 98 / 0.62); --glow2: rgb(176 112 74 / 0.24); }
+      main { max-width: 900px; margin: 0 auto; padding: 16px 16px 110px; }
+      .scene { position: relative; isolation: isolate; width: var(--w); margin: calc(var(--w) * 0.12) auto 0; }
+      .scene::before { content: ''; position: absolute; z-index: -1; inset: -16% -14% -4%; background: radial-gradient(closest-side, var(--glow), var(--glow2) 58%, transparent); }
+      .scene img { display: block; width: 86%; margin: 0 auto; }
+      .scene i { position: absolute; left: 12%; right: 12%; bottom: calc(var(--w) * 0.019); height: calc(var(--w) * 0.022); border-radius: 50%; background: rgb(20 12 8 / 0.55); filter: blur(calc(var(--w) * 0.008)); z-index: -1; }
+      .ledge { height: calc(6px + var(--w) * 0.018); border-radius: 2px; background: linear-gradient(var(--shelf), var(--edge)); box-shadow: 0 8px 14px -8px rgb(20 12 8 / 0.5); }
+      .sizes { display: flex; gap: 48px; align-items: end; justify-content: center; margin-top: 36px; }
+      .bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 8px; background: #111; color: #fff; border-radius: 99px; padding: 6px 10px; }
+      button { font: inherit; color: inherit; background: transparent; border: 1px solid #555; border-radius: 10px; padding: 6px 14px; cursor: pointer; }
+      button[aria-pressed='true'] { background: #fff; color: #111; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="scene" style="--w: min(100%, 640px); --w: min(88vw, 640px)"><i></i><img alt="" /><div class="ledge"></div></div>
+      <div class="sizes">
+        <div class="scene" style="--w: 240px"><i></i><img alt="" /><div class="ledge"></div></div>
+        <div class="scene" style="--w: 130px"><i></i><img alt="" /><div class="ledge"></div></div>
+      </div>
+    </main>
+    <div class="bar">
+      <button data-look="painted">Painted</button><button data-look="flat">Flat tones</button><button id="theme">Light / dark</button>
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      let look = params.get('look') ?? 'painted';
+      let dark = params.get('theme') !== 'light';
+      const show = () => {
+        document.body.classList.toggle('dark', dark);
+        document.querySelectorAll('img').forEach((i) => (i.src = `proxy-loaf-${look}.webp`));
+        document.querySelectorAll('[data-look]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.look === look));
+      };
+      document.querySelectorAll('[data-look]').forEach((b) => (b.onclick = () => ((look = b.dataset.look), show())));
+      document.getElementById('theme').onclick = () => ((dark = !dark), show());
+      show();
+    </script>
+  </body>
+</html>
