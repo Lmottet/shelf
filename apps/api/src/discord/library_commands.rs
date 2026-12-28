@@ -26,8 +26,8 @@ use crate::{
     error::ApiError,
     holders,
     ids::UserId,
-    items::{self, Holding, LibraryItemView, Ownership, ReadingStatus},
-    libraries::{self, Library, Scope},
+    items::{self, Holding, Only, Ownership, ReadingStatus},
+    libraries::{self, Library},
     state::AppState,
     typeahead, users,
 };
@@ -187,10 +187,10 @@ enum Shelved {
 }
 
 impl Shelved {
-    fn holds(self, item: &LibraryItemView) -> bool {
+    fn picks(self) -> Only {
         match self {
-            Self::Reading => item.reading_status() == ReadingStatus::Reading,
-            Self::Wishlist => item.ownership() == Ownership::Wishlist,
+            Self::Reading => Only::Status(ReadingStatus::Reading),
+            Self::Wishlist => Only::Owned(Ownership::Wishlist),
         }
     }
 
@@ -246,15 +246,10 @@ async fn listed(
 ) -> Result<String, ApiError> {
     let state = &used.state;
     let library = asked_for(state, viewer, typed(&used.data, "member")).await?;
-    let view = items::viewed(&state.db, viewer, library.id()).await?;
+    let editions = items::editions_on(&state.db, library.id(), shelved.picks()).await?;
     // Only the caller can lack a display name: no one else can be picked.
     let name = reply::plain(library.owner().display_name().unwrap_or(&used.caller_name));
-    let lines: Vec<String> = view
-        .items()
-        .iter()
-        .filter(|item| shelved.holds(item))
-        .map(|item| title_and_authors(item.edition()))
-        .collect();
+    let lines: Vec<String> = editions.iter().map(title_and_authors).collect();
     Ok(if lines.is_empty() {
         shelved.nothing(&name, french)
     } else {
@@ -280,23 +275,21 @@ async fn asked_for(
     member: Option<&str>,
 ) -> Result<Library, ApiError> {
     let member = member.map(str::trim).filter(|m| !m.is_empty());
-    let mut all = libraries::read(&state.db, viewer, Scope::Directory).await?;
-    let found = match member {
-        None => all.iter().position(|l| l.owner_id() == viewer),
-        Some(member) => {
-            // Who has no name is never suggested, and has none to answer under.
-            let picked = all.iter().position(|l| {
-                (l.owner_id() == viewer || l.owner().display_name().is_some())
-                    && l.owner_id().get().to_string() == member
-            });
-            match picked {
-                Some(at) => Some(at),
-                None => (users::named(&state.db, member).await?)
-                    .and_then(|user| all.iter().position(|l| l.owner_id() == user)),
-            }
-        }
+    let Some(member) = member else {
+        return libraries::of_owner(&state.db, viewer, viewer).await;
     };
-    Ok(all.swap_remove(found.ok_or(ApiError::NotFound)?))
+    // Who has no name is never suggested, and has none to answer under.
+    if let Ok(picked) = member.parse::<Uuid>() {
+        match libraries::of_owner(&state.db, viewer, UserId::from(picked)).await {
+            Ok(library) if library.is_own() || library.owner().display_name().is_some() => {
+                return Ok(library);
+            }
+            Ok(_) | Err(ApiError::NotFound) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    let named = users::named(&state.db, member).await?;
+    libraries::of_owner(&state.db, viewer, named.ok_or(ApiError::NotFound)?).await
 }
 
 /// The members a caller may ask about, and when they were read.

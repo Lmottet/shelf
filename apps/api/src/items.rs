@@ -143,26 +143,6 @@ pub(crate) struct LibraryView {
     items: Vec<crate::items::LibraryItemView>,
 }
 
-impl LibraryView {
-    pub(crate) fn items(&self) -> &[LibraryItemView] {
-        &self.items
-    }
-}
-
-impl LibraryItemView {
-    pub(crate) fn edition(&self) -> &Edition {
-        &self.edition
-    }
-
-    pub(crate) fn ownership(&self) -> Ownership {
-        self.ownership
-    }
-
-    pub(crate) fn reading_status(&self) -> ReadingStatus {
-        self.reading_status
-    }
-}
-
 /// What `assemble` fetches for one item row.
 struct ItemIds {
     item: Uuid,
@@ -314,6 +294,40 @@ pub(crate) async fn being_read(
             })
         })
         .collect())
+}
+
+/// Which of a Library's items [`editions_on`] is after.
+#[derive(Clone, Copy)]
+pub(crate) enum Only {
+    Status(ReadingStatus),
+    Owned(Ownership),
+}
+
+/// The Editions of the items `only` picks in a Library, in the order its items
+/// are listed. Who may read them is the caller's call.
+pub(crate) async fn editions_on(
+    db: &sqlx::PgPool,
+    library: LibraryId,
+    only: Only,
+) -> Result<Vec<Edition>, ApiError> {
+    let (status, ownership) = match only {
+        Only::Status(status) => (Some(status), None),
+        Only::Owned(ownership) => (None, Some(ownership)),
+    };
+    let mut db = db.acquire().await?;
+    let rows = item_query!(
+        "",
+        "i.library_id = $1 AND ($2::text IS NULL OR s.status = $2)
+           AND ($3::text IS NULL OR i.ownership = $3)",
+        library.get(),
+        status as Option<ReadingStatus>,
+        ownership as Option<Ownership>,
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.edition_id).collect();
+    let mut editions = editions::by_ids(&mut db, &ids).await?;
+    Ok(ids.iter().filter_map(|id| editions.remove(id)).collect())
 }
 
 /// The items of a Library as anyone else reads them.
@@ -732,18 +746,9 @@ pub(crate) async fn view(
     State(state): State<AppState>,
     Path(id): Path<LibraryId>,
 ) -> Result<Json<LibraryView>, ApiError> {
-    Ok(Json(viewed(&state.db, user.id, id).await?))
-}
-
-/// A Library as `viewer` reads it, for the API and the bot alike.
-pub(crate) async fn viewed(
-    db: &sqlx::PgPool,
-    viewer: UserId,
-    id: LibraryId,
-) -> Result<LibraryView, ApiError> {
-    let library = libraries::read_one(db, viewer, id).await?;
-    let items = view_items(db, id).await?;
-    Ok(LibraryView { library, items })
+    let library = libraries::read_one(&state.db, user.id, id).await?;
+    let items = view_items(&state.db, id).await?;
+    Ok(Json(LibraryView { library, items }))
 }
 
 /// Apply a Tag to one of your Library Items.

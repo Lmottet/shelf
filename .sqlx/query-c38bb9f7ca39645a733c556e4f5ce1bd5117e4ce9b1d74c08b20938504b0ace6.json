@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.id, l.created_at,\n                  u.id AS owner_id, u.display_name::text AS display_name\n           FROM libraries l\n           JOIN users u ON u.id = l.user_id\n           WHERE ($2::uuid IS NULL OR l.id = $2)\n             AND (NOT $3 OR l.user_id = $1)\n           ORDER BY l.created_at, l.id",
+  "query": "SELECT l.id, l.created_at,\n                  u.id AS owner_id, u.display_name::text AS display_name\n           FROM libraries l\n           JOIN users u ON u.id = l.user_id\n           WHERE ($1::uuid IS NULL OR l.id = $1)\n             AND ($2::uuid IS NULL OR l.user_id = $2)\n           ORDER BY l.created_at, l.id",
   "describe": {
     "columns": [
       {
@@ -46,8 +46,7 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Bool"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -57,5 +56,5 @@
       null
     ]
   },
-  "hash": "4937dbd957a368b7742d2c54a856e5ad13040353121cded9593815a7a44e16e8"
+  "hash": "c38bb9f7ca39645a733c556e4f5ce1bd5117e4ce9b1d74c08b20938504b0ace6"
 }
