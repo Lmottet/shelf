@@ -96,6 +96,31 @@ describe('the Discord section of the Admin area', () => {
     expect(screen.getByRole('heading', { name: 'Guildes' })).toBeInTheDocument();
   });
 
+  it('says it is loading while the Guilds are read', async () => {
+    const held = aHold();
+    const list = http.get(apiUrl(getListGuildsUrl()), async () => {
+      await held.released;
+      return HttpResponse.json([]);
+    });
+    server.use(admin(), list);
+    renderApp('/admin/discord', { languages: ['en'] });
+
+    // The frame is there: what is loading is the list, not the route.
+    await screen.findByRole('navigation', { name: 'Discord sections' });
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Loading');
+    });
+    held.release();
+  });
+
+  it('shows the not found page when what a page reads is not found', async () => {
+    const list = http.get(apiUrl(getListGuildsUrl()), () => problemResponse(aProblem(404, 'not_found')));
+    server.use(admin(), list);
+    renderApp('/admin/discord', { languages: ['en'] });
+
+    expect(await screen.findByRole('link', { name: 'Back to home' })).toBeVisible();
+  });
+
   it('shows why the Guilds could not be read', async () => {
     const refusal = aProblem(403, 'forbidden');
     const refused = http.get(apiUrl(getListGuildsUrl()), () => problemResponse(refusal));

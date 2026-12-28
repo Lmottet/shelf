@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { Trigger } from '@shelf/contract/model';
 import { triggerList } from '@shelf/shared';
 
+import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
@@ -13,7 +14,6 @@ import { useGuilds } from '@/domain/guild/queries';
 import { removeTrigger, saveTrigger, useTriggers } from '@/domain/trigger/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { Loaded } from '../content/Loaded';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';

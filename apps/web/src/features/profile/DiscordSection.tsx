@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
 import { useOwnDiscordLink, useUnlinkDiscord } from '@/domain/discord-link/queries';
 
@@ -28,15 +30,7 @@ function OwnLink() {
   const unlink = useUnlinkDiscord();
 
   if (link.data === undefined) {
-    if (link.error === null) return <p role='status'>{t('loading')}</p>;
-    return (
-      <>
-        <ErrorAlert>{t(errorMessageKey(link.error))}</ErrorAlert>
-        <Button variant='outline' onClick={() => void link.refetch()}>
-          {t('retry')}
-        </Button>
-      </>
-    );
+    return link.error === null ? <Loading /> : <LoadFailure error={link.error} onRetry={() => void link.refetch()} />;
   }
   if (link.data === null) return <p>{t('howToLink')}</p>;
 

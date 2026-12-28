@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { errorMessageKey, isNotFound } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { Loading } from '@/components/feedback/Loading';
 import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
 import { useLinkRequest } from '@/domain/discord-link/queries';
@@ -50,15 +52,7 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
   if ([preview.error, confirm.error, cancel.error].some((error) => isNotFound(error))) return <Ending>{t('gone')}</Ending>;
 
   if (preview.data === undefined) {
-    if (preview.error === null) return <p role='status'>{t('loading')}</p>;
-    return (
-      <>
-        <ErrorAlert>{t(errorMessageKey(preview.error))}</ErrorAlert>
-        <Button variant='outline' onClick={() => void preview.refetch()}>
-          {t('retry')}
-        </Button>
-      </>
-    );
+    return preview.error === null ? <Loading /> : <LoadFailure error={preview.error} onRetry={() => void preview.refetch()} />;
   }
 
   const { discord_name: name, user_linked: userLinked, discord_linked: discordLinked } = preview.data;

@@ -5,7 +5,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { AddressInput } from '@/components/base/AddressInput';
-import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { Loaded } from '@/components/feedback/Loaded';
 import { Label } from '@/components/ui/label';
 
 import { hasText } from './match-text';
@@ -66,21 +66,6 @@ export function ContentList<Entry extends { id: string }>({
       );
     });
 
-  let body: ReactNode;
-  if (query.isPending) body = <p className='text-muted-foreground'>{t('loading')}</p>;
-  else if (query.isLoadingError) body = <LoadFailure error={query.error} onRetry={() => void query.refetch()} />;
-  else if (query.data.length === 0) body = <p className='text-muted-foreground'>{empty}</p>;
-  else
-    body = (
-      <>
-        <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={id}>{t('content.filter')}</Label>
-          <AddressInput id={id} type='search' value={filter} onChange={onFilter} />
-        </div>
-        {shown.length === 0 ? <p className='text-muted-foreground'>{t('content.noMatch')}</p> : (grouped() ?? lines(shown, `${id}-title`))}
-      </>
-    );
-
   return (
     <section className='flex flex-col gap-3'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -89,7 +74,21 @@ export function ContentList<Entry extends { id: string }>({
         </h2>
         {create}
       </div>
-      {body}
+      <Loaded query={query}>
+        {(entries) =>
+          entries.length === 0 ? (
+            <p className='text-muted-foreground'>{empty}</p>
+          ) : (
+            <>
+              <div className='flex flex-col gap-1.5'>
+                <Label htmlFor={id}>{t('content.filter')}</Label>
+                <AddressInput id={id} type='search' value={filter} onChange={onFilter} />
+              </div>
+              {shown.length === 0 ? <p className='text-muted-foreground'>{t('content.noMatch')}</p> : (grouped() ?? lines(shown, `${id}-title`))}
+            </>
+          )
+        }
+      </Loaded>
     </section>
   );
 }

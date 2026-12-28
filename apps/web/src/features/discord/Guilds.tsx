@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { Loaded } from '@/components/feedback/Loaded';
 import { useGuilds } from '@/domain/guild/queries';
 
 import { GuildCard } from './GuildCard';
@@ -10,25 +10,26 @@ export function Guilds() {
   const { t } = useTranslation('discord');
   const guilds = useGuilds();
 
-  if (guilds.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (guilds.isLoadingError) return <LoadFailure error={guilds.error} onRetry={() => void guilds.refetch()} />;
-
   return (
-    <section className='flex flex-col gap-3'>
-      <h2 id='guilds-title' className='font-serif text-2xl font-semibold'>
-        {t('guilds')}
-      </h2>
-      {guilds.data.length === 0 ? (
-        <p className='text-muted-foreground'>{t('empty')}</p>
-      ) : (
-        <ul aria-labelledby='guilds-title' className='flex flex-col gap-3'>
-          {guilds.data.map((guild) => (
-            <li key={guild.id}>
-              <GuildCard guild={guild} />
-            </li>
-          ))}
-        </ul>
+    <Loaded query={guilds}>
+      {(list) => (
+        <section className='flex flex-col gap-3'>
+          <h2 id='guilds-title' className='font-serif text-2xl font-semibold'>
+            {t('guilds')}
+          </h2>
+          {list.length === 0 ? (
+            <p className='text-muted-foreground'>{t('empty')}</p>
+          ) : (
+            <ul aria-labelledby='guilds-title' className='flex flex-col gap-3'>
+              {list.map((guild) => (
+                <li key={guild.id}>
+                  <GuildCard guild={guild} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
-    </section>
+    </Loaded>
   );
 }

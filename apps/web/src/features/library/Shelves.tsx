@@ -9,6 +9,7 @@ import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
 
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
@@ -56,7 +57,7 @@ interface ShelvesProps {
 
 /** My library or the Wishlist: the books on their shelves, searched, sorted and filtered in the browser. */
 export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesProps>) {
-  const { t, i18n } = useTranslation(['library', 'app']);
+  const { t, i18n } = useTranslation('library');
   const items = useOwnItems();
   const { keep } = useBeside();
   const sort = sorts.find((one) => one === criteria.sort) ?? remembered(list, sorts) ?? 'added';
@@ -65,13 +66,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   const { listed, shown, hold, keepGot } = useShelved(items.data ?? [], list, criteria, sort, language);
   const emptiedRef = useRef(false);
 
-  if (items.isPending) {
-    return (
-      <p role='status' className='text-muted-foreground'>
-        {t('app:loading')}
-      </p>
-    );
-  }
+  if (items.isPending) return <Loading />;
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
 
   if (listed.length === 0) {

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { Song } from '@shelf/contract/model';
 import { ApiError, songList } from '@shelf/shared';
 
+import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -14,7 +15,6 @@ import { useGuilds } from '@/domain/guild/queries';
 import { removeSong, saveSong, useSongs } from '@/domain/song/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
-import { Loaded } from '../content/Loaded';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
