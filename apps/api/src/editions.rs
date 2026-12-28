@@ -22,7 +22,7 @@ use crate::{
     auth::{AdminUser, AuthUser},
     authors::links::{self, AuthorIdentity, AuthorInput, AuthorRef},
     error::{ApiError, Problem, taken},
-    extract::{Json, Patch, Path},
+    extract::{Json, Patch, Path, Query},
     ids::{EditionId, UserId},
     isbn::Isbn13,
     series::{
@@ -619,6 +619,54 @@ pub(crate) async fn search(db: &sqlx::PgPool, typed: &str) -> Result<Vec<Uuid>, 
     )
     .fetch_all(db)
     .await?)
+}
+
+/// The most Editions a search answers with.
+pub(crate) const MOST_FOUND: usize = 50;
+
+/// `?q=`, the text a search of Editions was given.
+#[derive(Deserialize)]
+pub(crate) struct Search {
+    pub(crate) q: String,
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct FoundEditions {
+    /// By title, ignoring case and accents.
+    editions: Vec<Edition>,
+    /// Whether more Editions match than are listed.
+    more: bool,
+}
+
+/// Search every Edition.
+///
+/// The Editions the text finds, whether or not anyone has them. An ISBN-10 or
+/// ISBN-13 finds that Edition; other text finds those whose title and Author
+/// names hold every word, ignoring case and accents. At most 50 Editions; blank
+/// text finds none.
+#[utoipa::path(
+    get,
+    operation_id = "search_editions",
+    path = "/editions",
+    tag = "editions",
+    params(("q" = String, Query, description = "Title, Author or ISBN")),
+    responses(
+        (status = 200, description = "The Editions found, and whether there are more", body = FoundEditions),
+    )
+)]
+pub(crate) async fn search_all(
+    _user: AuthUser,
+    State(state): State<AppState>,
+    Query(Search { q }): Query<Search>,
+) -> Result<Json<FoundEditions>, ApiError> {
+    let found = search(&state.db, &q).await?;
+    let more = found.len() > MOST_FOUND;
+    let ids = by_title(&state.db, &found, MOST_FOUND).await?;
+    let mut editions = by_ids(&mut *state.db.acquire().await?, &ids).await?;
+    Ok(Json(FoundEditions {
+        editions: ids.iter().filter_map(|id| editions.remove(id)).collect(),
+        more,
+    }))
 }
 
 /// Get an Edition.

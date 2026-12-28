@@ -5807,6 +5807,95 @@
       }
     },
     "/editions": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Search every Edition.",
+        "description": "The Editions the text finds, whether or not anyone has them. An ISBN-10 or\nISBN-13 finds that Edition; other text finds those whose title and Author\nnames hold every word, ignoring case and accents. At most 50 Editions; blank\ntext finds none.",
+        "operationId": "search_editions",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Title, Author or ISBN",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Editions found, and whether there are more",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundEditions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
       "post": {
         "tags": [
           "editions"
@@ -18083,6 +18172,26 @@
           },
           "format": {
             "$ref": "#/components/schemas/Format"
+          }
+        }
+      },
+      "FoundEditions": {
+        "type": "object",
+        "required": [
+          "editions",
+          "more"
+        ],
+        "properties": {
+          "editions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Edition"
+            },
+            "description": "By title, ignoring case and accents."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Whether more Editions match than are listed."
           }
         }
       },

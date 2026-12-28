@@ -30,6 +30,7 @@ import type {
   Edition,
   EditionHolders,
   FinishedReading,
+  FoundEditions,
   GetLibraryStatsParams,
   GetOwnLibraryStatsParams,
   GetSeriesParams,
@@ -87,6 +88,7 @@ import type {
   ReturnLoan,
   ReturnedLoan,
   SearchAuthorsParams,
+  SearchEditionsParams,
   SearchOwnedEditionsParams,
   SearchSeriesParams,
   Series,
@@ -3979,6 +3981,80 @@ export const deleteTrigger = async (id: string, options?: Parameters<typeof kyFe
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type searchEditionsResponse200 = {
+  data: FoundEditions
+  status: 200
+}
+
+export type searchEditionsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type searchEditionsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type searchEditionsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type searchEditionsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type searchEditionsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchEditionsResponseSuccess = (searchEditionsResponse200) & {
+  headers: Headers;
+};
+export type searchEditionsResponseError = (searchEditionsResponse400 | searchEditionsResponse401 | searchEditionsResponse429 | searchEditionsResponse500 | searchEditionsResponse503) & {
+  headers: Headers;
+};
+
+export type searchEditionsResponse = (searchEditionsResponseSuccess | searchEditionsResponseError)
+
+export const getSearchEditionsUrl = (params: SearchEditionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/editions?${stringifiedParams}` : `/editions`
+}
+
+/**
+ * The Editions the text finds, whether or not anyone has them. An ISBN-10 or
+ * ISBN-13 finds that Edition; other text finds those whose title and Author
+ * names hold every word, ignoring case and accents. At most 50 Editions; blank
+ * text finds none.
+ * @summary Search every Edition.
+ */
+export const searchEditions = async (params: SearchEditionsParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchEditionsResponse> => {
+
+  return kyFetch<searchEditionsResponse>(getSearchEditionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

@@ -33,8 +33,4 @@ The search text.
 
 ## Endpoints
 
-- Admin search over all shared Editions: [to build](https://github.com/Lmottet/shelf/issues/316).
-
-## API needed first
-
-[Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316).
+- `GET /editions?q=`: every book, at most 50, saying when there are more.

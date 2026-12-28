@@ -691,3 +691,83 @@ async fn the_catch_up_migration_takes_over_late_manual_editions(pool: PgPool) {
         ]
     );
 }
+
+// ---- GET /editions (search) ------------------------------------------------
+
+async fn search_editions(u: &Users, bearer: Option<&str>, q: &str) -> (u16, Value) {
+    let path = format!("/editions?q={q}");
+    api(&u.app, "GET", &path, bearer, None).await
+}
+
+async fn found_titles(u: &Users, q: &str) -> Vec<String> {
+    let (status, body) = search_editions(u, Some(&u.bob), q).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["more"], false);
+    let editions = body["editions"].as_array().unwrap();
+    editions
+        .iter()
+        .map(|e| e["title"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_search_finds_every_edition_whether_or_not_anyone_holds_it(pool: PgPool) {
+    let u = users(pool).await;
+    shared_edition(&u.pool, "9780306406157", "Émma").await;
+    let manual = json!({
+        "title": "Dune", "format": "physical", "authors": [{ "name": "Frank Herbert" }],
+    });
+    create_manual_edition(&u, &u.ann, manual).await;
+
+    for (q, title) in [
+        ("dun", "Dune"),
+        ("HERBERT", "Dune"),
+        ("emma", "Émma"),
+        ("9780306406157", "Émma"),
+        ("0-306-40615-2", "Émma"),
+    ] {
+        assert_eq!(found_titles(&u, q).await, [title], "{q}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn searching_editions_needs_a_login_and_blank_text_finds_nothing(pool: PgPool) {
+    let u = users(pool).await;
+    shared_edition(&u.pool, "9780140328721", "A Book").await;
+
+    assert_eq!(search_editions(&u, None, "book").await.0, 401);
+    for q in ["", "%20%20", "%3F%21", "zebra"] {
+        let (status, body) = search_editions(&u, Some(&u.bob), q).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body, json!({ "editions": [], "more": false }), "{q}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_search_lists_50_editions_by_title_and_says_there_are_more(pool: PgPool) {
+    let u = users(pool).await;
+    // Added last title first.
+    let titles: Vec<String> = (0..51).rev().map(|n| format!("Book {n:02}")).collect();
+    for title in &titles[1..] {
+        let body = json!({ "title": title, "format": "physical" });
+        create_manual_edition(&u, &u.ann, body).await;
+    }
+    let listed = |answer: &Value| -> Vec<String> {
+        let editions = answer["editions"].as_array().unwrap();
+        editions
+            .iter()
+            .map(|e| e["title"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let first_50: Vec<String> = (0..50).map(|n| format!("Book {n:02}")).collect();
+
+    let (_, answer) = search_editions(&u, Some(&u.bob), "book").await;
+    assert_eq!(listed(&answer), first_50);
+    assert_eq!(answer["more"], false);
+
+    let body = json!({ "title": titles[0], "format": "physical" });
+    create_manual_edition(&u, &u.ann, body).await;
+    let (_, answer) = search_editions(&u, Some(&u.bob), "book").await;
+    assert_eq!(listed(&answer), first_50);
+    assert_eq!(answer["more"], true);
+}

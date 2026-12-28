@@ -10,14 +10,14 @@
 use std::collections::HashMap;
 
 use axum::extract::State;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sqlx::PgPool;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
-    editions::{self, Edition},
+    editions::{self, Edition, MOST_FOUND, Search},
     error::{ApiError, Problem},
     extract::{Json, Path, Query},
     ids::{EditionId, UserId},
@@ -195,14 +195,6 @@ pub(crate) async fn get(
         others,
         same_tome,
     }))
-}
-
-/// The most Editions a search answers with.
-const MOST_FOUND: usize = 50;
-
-#[derive(Deserialize)]
-pub(crate) struct Search {
-    q: String,
 }
 
 /// An Edition someone owns.

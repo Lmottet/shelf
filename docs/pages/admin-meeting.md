@@ -56,11 +56,9 @@ Nothing but the Meeting.
 - `POST /meetings`, `PATCH /meetings/{id}`.
 - `POST /meetings/{id}/cancel`, `DELETE /meetings/{id}`.
 - `PUT` and `DELETE /meetings/{id}/answers/{user_id}`.
-- Admin search over all shared Editions ([to build](https://github.com/Lmottet/shelf/issues/316)),
-  and `GET /series` for suggestions.
+- `GET /editions?q=` and `GET /series` for suggestions.
 
-## API needed first
+## Books Shelf does not have
 
-- [Admin search over all shared Editions](https://github.com/Lmottet/shelf/issues/316).
 - The search only covers books Shelf already has. One it doesn't is looked up by ISBN on
   [Add](add-book.md), which saves it without adding it to anyone's Library.

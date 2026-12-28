@@ -188,6 +188,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(authors::search))
         .routes(routes!(authors::get))
         .routes(routes!(editions::manual::create_manual))
+        .routes(routes!(editions::search_all))
         .routes(routes!(editions::get))
         .routes(routes!(editions::fill))
         .routes(routes!(holders::get))
