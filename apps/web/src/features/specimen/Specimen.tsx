@@ -4,6 +4,7 @@ import { BookPlus, Moon, ScanBarcode, Sun, Trash2 } from 'lucide-react';
 
 import { NNBSP } from '@shelf/shared';
 
+import { ProxyMascot } from '@/capabilities/proxy-mascot/ProxyMascot';
 import { LanguageSwitcher } from '@/components/base/LanguageSwitcher';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Badge } from '@/components/ui/badge';
@@ -233,6 +234,16 @@ export function Specimen() {
                 </Button>
               </CardFooter>
             </Card>
+          </div>
+        </Section>
+
+        <Section title='Mascot'>
+          <p className='max-w-prose text-sm text-muted-foreground'>
+            Proxy looks at the pointer, blinks slowly when it reaches him and lifts his head when clicked. With reduced motion he keeps still.
+          </p>
+          <div className='flex flex-wrap items-end gap-20 px-12 pt-6'>
+            <ProxyMascot className='w-72' />
+            <ProxyMascot small className='w-28' />
           </div>
         </Section>
       </main>

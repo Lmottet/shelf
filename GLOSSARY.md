@@ -209,3 +209,9 @@ _Avoid_: Link token, pairing code
 **Library command**:
 A slash command that answers a question about Libraries (who owns a book, what a member is reading, what is on their Wishlist), for a User with a Discord link. Answers in the channel.
 _Avoid_: Query, lookup
+
+## Mascot
+
+**Proxy**:
+The mascot: a black cat drawn in the web app. A comfy visual, silent and delicately interactive, but not the voice of Hexbound: Proxy never says or explains anything.
+_Avoid_: the cat, pet, avatar; bare "proxy" for a network proxy

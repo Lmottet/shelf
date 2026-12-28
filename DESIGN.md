@@ -155,7 +155,7 @@ There is one palette: work-heavy screens (Admin, tables, the ISBN queue) get den
 - Warm neutrals only; no grey, no pure black or white in either mode.
 - One serif voice (Playfair Display) for page headings and book titles; Inter for everything you read in order to act.
 - Covers are the imagery: real ones when the URL works, typeset placeholders in six deep cloth tones when it doesn't.
-- Soft, downward, ink-tinted shadows; nothing glows.
+- Soft, downward, ink-tinted shadows; nothing glows but the lamp behind Proxy.
 - Every text pair meets WCAG 2.2 AA (4.5:1) in both modes; field borders meet 3:1.
 
 ## Colors
@@ -183,14 +183,14 @@ A reading-room palette: paper and linen grounds, walnut ink, one cloth-binding g
 - **Rule** (#e5dccf) [`border`]: dividers and card edges (decorative, not required to contrast).
 - **Field Edge** (#958376) [`input`]: form field borders, at 3:1 so fields stay findable.
 - **Crimson** (#a3243f) [`destructive`]: removal and errors, deliberately far from terracotta in hue.
-- **Shelf Wood** (#6d503a to #4a362c) [`shelf`, `shelf-edge`]: the ledge under a row of covers, nothing else.
+- **Shelf Wood** (#6d503a to #4a362c) [`shelf`, `shelf-edge`]: the ledge under a row of covers and the shelf Proxy sits on, nothing else.
 - **Cover tones** [`cover-1` to `cover-6`]: terracotta, forest, navy, burgundy, plum and walnut placeholders, each at 4.5:1 or more under the cover ink (#fffdf9).
 
 ### Named Rules
 
 **The One Lamp Rule.** Terracotta appears at most once per view, as a fill or as text. If two things want it, neither gets it.
 
-**The Shared Room Rule.** A colour exists only as a token in `tokens.css` and is mapped in both apps' `@theme inline`; the `theme.test.ts` guard in each app fails when a mapping is missing. Screens never use raw hex.
+**The Shared Room Rule.** A colour exists only as a token in `tokens.css` and is mapped in both apps' `@theme inline`; the `theme.test.ts` guard in each app fails when a mapping is missing. Screens never use raw hex. Proxy's own colours are the exception: he is a picture, like a cover, and they stay in his drawing.
 
 ## Typography
 
@@ -247,6 +247,7 @@ All live as owned code: web in `apps/web/src/components/ui/` (shadcn), mobile in
 - **Book on a shelf**: a `lg` cover on the ledge, then, left-aligned below, the book title, authors, Series links, pills and stars, progress, Tags and Format, and one or two small buttons. The grid fills as many columns as fit, two on a phone.
 - **List beside a page**: from 1024px, an 18rem sticky column of `sm` covers with title, authors and status; the open one on sage wash. A list draws its own `BesideEntry`s; `WithBeside` lays out the page.
 - **Dialog**: `Dialog` for a short form, `AlertDialog` for a confirmation.
+- **Proxy** (the mascot, web only; `capabilities/proxy-mascot`): a black cat sitting on a shelf, with a pool of lamplight behind him so that he stands out on both grounds. The white tuft on his chest always stays. He is a comfy visual, silent and delicately interactive, but not the voice: he breathes, blinks slowly, follows the pointer and lifts his head when clicked, and never reacts to what the app does. With reduced motion he keeps still. `small` below about 150px wide.
 
 The web specimen at `/specimen` (development builds only) shows every token and component in both modes and languages.
 
@@ -267,4 +268,4 @@ The web specimen at `/specimen` (development builds only) shows every token and 
 - **Don't** bring back the slate/indigo admin look; Admin screens use this palette at higher density.
 - **Don't** use the serif for buttons, labels, inputs, numbers or table cells.
 - **Don't** use pure black, pure white or grey for surfaces or text; shadows are ink-tinted on the web, and black or white appears only as low-opacity light on an object (cover crease, mobile elevation) or as the scrim behind a dialog.
-- **Don't** animate for decoration: transitions are 150ms ease-out (dialogs 200ms) and describe a state change.
+- **Don't** animate for decoration: transitions are 150ms ease-out (dialogs 200ms) and describe a state change. Only Proxy moves on his own.
