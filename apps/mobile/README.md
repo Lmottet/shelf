@@ -175,9 +175,9 @@ A release build of the production variant on your own machine needs the token to
 # 2. Build on EAS from apps/mobile. The CLI prints the build page and, at the end, the APK URL.
 eas build --platform android --profile production
 # 3. Download the APK, install it on a phone, sign in, check the home screen.
-curl -L -o shelf-<version>.apk <APK URL>
+curl -L -o hexbound-<version>.apk <APK URL>
 # 4. Publish it, tagged at the commit that was built.
-gh release create mobile-v<version> shelf-<version>.apk --repo Lmottet/shelf --target <commit sha> \
+gh release create mobile-v<version> hexbound-<version>.apk --repo Lmottet/shelf --target <commit sha> \
   --title "Hexbound mobile <version>" --notes "What changed for Users."
 ```
 
