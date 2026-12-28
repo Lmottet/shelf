@@ -84,7 +84,9 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
       void queryClient.invalidateQueries({ queryKey: discordContentKeys.all });
     },
     // Refused: the bot may be back in the Guild.
-    onError: () => queryClient.invalidateQueries({ queryKey: guildKeys.list() }),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
+    },
   });
   const silenceEnd = useMutation({
     mutationFn: () => unwrap(endSilence(guild.id)),

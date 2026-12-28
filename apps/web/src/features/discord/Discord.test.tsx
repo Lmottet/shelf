@@ -15,7 +15,7 @@ import {
   type UpdateGuild,
 } from '@shelf/contract';
 
-import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { aHold, aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -103,6 +103,18 @@ describe('the Discord section of the Admin area', () => {
     renderApp('/admin/discord', { languages: ['en'] });
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('offers to try again when the Guilds could not be read', async () => {
+    const url = apiUrl(getListGuildsUrl());
+    const refused = http.get(url, () => problemResponse(aProblem(403, 'forbidden')), { once: true });
+    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()));
+    server.use(refused);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'Book Club' })).toBeInTheDocument();
   });
 
   it('is not found by other Users', async () => {
@@ -197,6 +209,20 @@ describe('the settings on a Guild card', () => {
     await waitFor(() => {
       expect(guild.getByRole('switch', { name: 'Reactions' })).toBeChecked();
     });
+  });
+
+  it('offers to ask Discord for the channels again', async () => {
+    const url = apiUrl(getListGuildChannelsUrl(aGuild().id));
+    const down = http.get(url, () => problemResponse(aProblem(403, 'forbidden')), { once: true });
+    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()));
+    server.use(down);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+
+    await user.click(await guild.findByRole('button', { name: 'Try again' }));
+
+    expect(await guild.findByRole('option', { name: '#music' })).toBeInTheDocument();
+    expect(guild.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('keeps the list and the picker when reading them again fails', async () => {
@@ -361,6 +387,26 @@ describe('deleting a Guild the bot has left', () => {
 
     expect(await screen.findByText('The bot is not in any guild yet.')).toBeInTheDocument();
     expect(deletions).toBe(1);
+  });
+
+  it('says why a deletion was refused without waiting for the list', async () => {
+    const held = aHold();
+    let lists = 0;
+    const list = http.get(apiUrl(getListGuildsUrl()), async () => {
+      lists += 1;
+      if (lists > 1) await held.released;
+      return HttpResponse.json([left]);
+    });
+    const refused = http.delete(apiUrl(getDeleteGuildUrl(left.id)), () => problemResponse(aProblem(409, 'guild_joined')));
+    server.use(admin(), list, refused);
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Atlas');
+
+    await user.click(guild.getByRole('button', { name: 'Delete' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete for good' }));
+
+    expect(await guild.findByRole('alert')).toHaveTextContent('The bot is still in this guild.');
+    held.release();
   });
 
   it('shows the refusal and the Guild again when the bot has come back', async () => {

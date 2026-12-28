@@ -7,11 +7,11 @@ import { Button } from '@/components/ui/button';
 import { ErrorAlert } from './ErrorAlert';
 
 /** Something that could not be read, offering to try again. */
-export function LoadFailure({ error, onRetry }: Readonly<{ error: Error; onRetry: () => void }>) {
+export function LoadFailure({ error, message, onRetry }: Readonly<{ error: Error; message?: string; onRetry: () => void }>) {
   const { t } = useTranslation(['app', 'errors']);
   return (
     <div className='flex flex-col items-start gap-3'>
-      <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert>
+      <ErrorAlert>{message ?? t(errorMessageKey(error))}</ErrorAlert>
       <Button type='button' variant='outline' onClick={onRetry}>
         {t('retry')}
       </Button>

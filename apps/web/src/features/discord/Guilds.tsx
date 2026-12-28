@@ -3,20 +3,20 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { listGuilds } from '@shelf/contract';
-import { errorMessageKey, guildsQueryOptions } from '@shelf/shared';
+import { guildsQueryOptions } from '@shelf/shared';
 
-import { ErrorAlert } from '@/components/ErrorAlert';
+import { LoadFailure } from '@/components/LoadFailure';
 import { unwrap } from '@/lib/api';
 
 import { GuildCard } from './GuildCard';
 
 /** Every Guild the bot is in or has been in, one card each, in the API's order (left ones last). */
 export function Guilds() {
-  const { t } = useTranslation(['discord', 'errors']);
+  const { t } = useTranslation('discord');
   const guilds = useQuery(guildsQueryOptions((signal) => unwrap(listGuilds({ signal }))));
 
   if (guilds.isPending) return <p className='text-muted-foreground'>{t('loading')}</p>;
-  if (guilds.isLoadingError) return <ErrorAlert>{t(errorMessageKey(guilds.error))}</ErrorAlert>;
+  if (guilds.isLoadingError) return <LoadFailure error={guilds.error} onRetry={() => void guilds.refetch()} />;
 
   return (
     <section className='flex flex-col gap-3'>

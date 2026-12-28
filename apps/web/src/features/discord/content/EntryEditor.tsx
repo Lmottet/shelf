@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useBlocker, useNavigate, type LinkProps } from '@tanstack/react-router';
@@ -67,6 +67,13 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const leavingRef = useRef(false);
+  const isOpenRef = useRef(true);
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
   const { isDirty } = form.formState;
   const blocker = useBlocker({
     shouldBlockFn: () => isDirty && !leavingRef.current,
@@ -78,7 +85,8 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   const done = async (change: (entries: Entry[]) => Entry[]) => {
     leavingRef.current = true;
     await queryClient.cancelQueries({ queryKey: listKey });
-    await navigate({ to: listTo });
+    // A save can end after the page was left: where they went is where they stay.
+    if (isOpenRef.current) await navigate({ to: listTo });
     queryClient.setQueryData(listKey, (held: unknown) => (held === undefined ? undefined : changeHeld(held, change)));
     // The API orders the list.
     void queryClient.invalidateQueries({ queryKey: listKey });
@@ -97,7 +105,9 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
     onSuccess: () => done((entries) => entries.filter((entry) => entry.id !== removal?.id)),
   });
 
+  // Only the last action tried has something to say.
   const submit = form.handleSubmit((values) => {
+    deleting.reset();
     saving.mutate(values);
   });
   const saveFailure = saving.error && !refused?.(saving.error) ? saving.error : null;
@@ -132,6 +142,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
                     <AlertDialogAction
                       variant='destructive'
                       onClick={() => {
+                        saving.reset();
                         deleting.mutate();
                       }}
                     >

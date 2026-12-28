@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { ChevronDown, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Tag } from '@shelf/contract/model';
 
+import { AddressInput } from '@/components/AddressInput';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -16,7 +17,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 
 import { formats, noFilters, ownerships, statuses, type Criteria, type Sort } from './criteria';
 
@@ -71,9 +71,6 @@ interface ToolbarProps {
 export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Readonly<ToolbarProps>) {
   const { t } = useTranslation(['library', 'domain']);
 
-  // The address changes after the keystroke: the field holds what was typed until it is left.
-  const [draft, setDraft] = useState<string | null>(null);
-
   const active: { key: string; name: string; without: Criteria }[] = [
     ...(criteria.status ?? []).map((status) => ({
       key: status,
@@ -114,17 +111,13 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex flex-wrap gap-1.5 sm:gap-2'>
-        <Input
+        <AddressInput
           type='search'
           aria-label={t('toolbar.search')}
           placeholder={t('toolbar.searchHint')}
-          value={draft ?? criteria.q ?? ''}
-          onBlur={() => {
-            setDraft(null);
-          }}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            onChange({ q: event.target.value || undefined });
+          value={criteria.q ?? ''}
+          onChange={(q) => {
+            onChange({ q: q || undefined });
           }}
           className='w-full sm:w-80'
         />
