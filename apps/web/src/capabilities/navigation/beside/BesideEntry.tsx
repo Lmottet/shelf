@@ -24,7 +24,7 @@ function Entry({ cover, heading, subtitle, note, className, ...props }: Readonly
       >
         {cover ? <span aria-hidden>{cover}</span> : null}
         <span className='flex min-w-0 flex-col gap-0.5'>
-          <span className='font-serif text-sm leading-snug font-semibold wrap-anywhere hyphens-auto'>{heading}</span>
+          <span className='font-serif text-sm leading-snug font-semibold wrap-anywhere'>{heading}</span>
           {subtitle ? <span className='text-muted-foreground text-xs wrap-break-word'>{subtitle}</span> : null}
           {note ? <span className='text-muted-foreground text-xs'>{note}</span> : null}
         </span>

@@ -28,7 +28,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
       params={{ seriesId: entry.series_id }}
       className='text-primary focus-visible:ring-ring max-w-full rounded-sm text-sm wrap-anywhere outline-none hover:underline focus-visible:ring-2'
     >
-      {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(' · ')}
+      {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join('\u00a0·\u00a0')}
     </Link>
   ));
 }
@@ -100,7 +100,7 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
         <div className='from-shelf to-shelf-edge absolute inset-y-0 left-full hidden w-screen bg-linear-to-b group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
       </div>
       <div className='flex flex-col items-start gap-1 px-2 pt-2.5'>
-        <h2 className='max-w-full font-serif text-lg leading-snug font-semibold wrap-anywhere hyphens-auto'>
+        <h2 className='max-w-full font-serif text-lg leading-snug font-semibold wrap-anywhere'>
           <Link
             id={bookTitleId(item.id)}
             to='/books/$editionId'

@@ -32,7 +32,7 @@ function Menu({ label, children }: Readonly<{ label: ReactNode; children: ReactN
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant='outline' className='max-sm:gap-0.5 max-sm:text-[0.8125rem] max-sm:has-[>svg]:px-1.5'>
+        <Button variant='outline' className='max-sm:gap-0.5 max-sm:text-xs max-sm:has-[>svg]:px-1.5'>
           {label}
           <ChevronDown aria-hidden />
         </Button>
