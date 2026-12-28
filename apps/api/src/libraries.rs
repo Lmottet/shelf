@@ -57,6 +57,10 @@ impl Library {
         &self.owner
     }
 
+    pub(crate) fn is_own(&self) -> bool {
+        self.is_own
+    }
+
     pub(crate) fn owner_id(&self) -> UserId {
         UserId::from(self.owner.id)
     }
@@ -70,6 +74,8 @@ pub(crate) enum Scope {
     One(LibraryId),
     /// Every Library, the viewer's own included.
     Directory,
+    /// One User's Library.
+    Of(UserId),
 }
 
 /// The single read path for Libraries. `viewer` only says which is their own,
@@ -79,22 +85,22 @@ pub(crate) async fn read(
     viewer: UserId,
     scope: Scope,
 ) -> Result<Vec<Library>, ApiError> {
-    let (id, own_only) = match scope {
-        Scope::Own => (None, true),
-        Scope::One(id) => (Some(id.get()), false),
-        Scope::Directory => (None, false),
+    let (id, owner) = match scope {
+        Scope::Own => (None, Some(viewer)),
+        Scope::One(id) => (Some(id.get()), None),
+        Scope::Directory => (None, None),
+        Scope::Of(owner) => (None, Some(owner)),
     };
     let rows = sqlx::query!(
         r#"SELECT l.id, l.created_at,
                   u.id AS owner_id, u.display_name::text AS display_name
            FROM libraries l
            JOIN users u ON u.id = l.user_id
-           WHERE ($2::uuid IS NULL OR l.id = $2)
-             AND (NOT $3 OR l.user_id = $1)
+           WHERE ($1::uuid IS NULL OR l.id = $1)
+             AND ($2::uuid IS NULL OR l.user_id = $2)
            ORDER BY l.created_at, l.id"#,
-        viewer.get(),
         id,
-        own_only,
+        owner.map(UserId::get),
     )
     .fetch_all(db)
     .await?;
@@ -125,6 +131,15 @@ pub(crate) async fn create_for(
     .execute(tx)
     .await?;
     Ok(())
+}
+
+/// One User's Library, or the usual 404.
+pub(crate) async fn of_owner(
+    db: &PgPool,
+    viewer: UserId,
+    owner: UserId,
+) -> Result<Library, ApiError> {
+    one(db, viewer, Scope::Of(owner)).await
 }
 
 /// One Library by id, or the usual 404.
