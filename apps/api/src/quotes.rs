@@ -2,10 +2,9 @@
 //! ownership. A Quote is kept when the ownership changes and goes with the
 //! item.
 //!
-//! Two shapes leave this module. [`Quote`] is the owner's, and every query for
-//! it names the owner, so another User's item or Quote gives the same 404 as a
-//! missing one. [`QuoteView`] is what a viewer of a Library gets: it has no
-//! comment field and its query never selects the column.
+//! A Quote is visible with the Library, comment included (ADR 0014): a viewer
+//! gets the same [`Quote`] as the owner. Every write names the owner in its
+//! query, so another User's item or Quote gives the same 404 as a missing one.
 
 use std::collections::HashMap;
 
