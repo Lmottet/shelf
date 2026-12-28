@@ -5,6 +5,7 @@ export const fr = {
   appName: 'Shelf',
   loading: 'Chargement…',
   retry: 'Réessayer',
+  beside: { list: 'Ta liste', fullView: 'Vue complète', back: 'Retour' },
   frame: {
     navigation: 'Navigation',
     places: { home: 'Accueil', library: 'Ma bibliothèque', group: 'Le groupe', meetings: 'Club de lecture', stats: 'Statistiques' },
@@ -44,6 +45,7 @@ export const en = {
   appName: 'Shelf',
   loading: 'Loading…',
   retry: 'Try again',
+  beside: { list: 'Your list', fullView: 'Full view', back: 'Back' },
   frame: {
     navigation: 'Navigation',
     places: { home: 'Home', library: 'My library', group: 'The group', meetings: 'Book club', stats: 'Stats' },

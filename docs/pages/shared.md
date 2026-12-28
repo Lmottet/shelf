@@ -17,7 +17,8 @@ it needs something else. They describe behaviour, not layout or styling. Princip
 On desktop, from about 1024 px wide, opening a book or a Meeting from a list keeps that list
 (the books of a Series or an Author included) beside it, and "Full view" goes back to the list at full width.
 
-- The side list keeps the scroll position, search and filters you left.
+- The side list holds what the list showed, its search and filters applied, and scrolls to what is
+  open. "Full view" returns to where you were in the list.
 - It is not part of the address: a reload or a direct link shows the page alone.
 - On Loans and Quotes it shows the same entries in a compact form, and choosing one opens its book.
 - On The group, choosing a book opens it beside the list. Choosing a person goes to their Library
@@ -75,5 +76,6 @@ the retry still fails, the screen stays. No health check runs while pages are wo
 
 - Search text, filters and sort are in the address.
 - Each list also remembers its last sort order in this browser. A sort in the address wins.
+  A remembered order applies without being written to the address.
 - Opening a list from the navigation starts with no search or filter, in the remembered order.
 - Lists filter as you type. No "load more", except on the blog.

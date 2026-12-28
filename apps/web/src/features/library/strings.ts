@@ -74,6 +74,7 @@ export const fr = {
     chapters: 'Nombre de chapitres',
     hours: 'Heures',
     minutes: 'Minutes',
+    range: 'De 0 à {{max}}.',
     start: 'Commencer',
     skip: 'Passer',
     cancel: 'Annuler',
@@ -90,7 +91,6 @@ export const fr = {
     confirm: 'Retirer',
     cancel: 'Annuler',
   },
-  beside: { list: 'Ta liste', fullView: 'Vue complète', back: 'Retour' },
 } as const;
 
 export const en = {
@@ -166,6 +166,7 @@ export const en = {
     chapters: 'Chapter count',
     hours: 'Hours',
     minutes: 'Minutes',
+    range: 'From 0 to {{max}}.',
     start: 'Start',
     skip: 'Skip',
     cancel: 'Cancel',
@@ -182,5 +183,4 @@ export const en = {
     confirm: 'Remove',
     cancel: 'Cancel',
   },
-  beside: { list: 'Your list', fullView: 'Full view', back: 'Back' },
 } as const satisfies TranslationsOf<typeof fr>;

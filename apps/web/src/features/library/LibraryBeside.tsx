@@ -1,0 +1,29 @@
+import { BesideEntry } from '@/components/beside/BesideEntry';
+import { Cover } from '@/components/ui/cover';
+
+import { useOwnItems, useStatusText } from './items';
+
+/** Your books as a list showed them, kept beside one of them. */
+export function LibraryBeside({ ids }: Readonly<{ ids: readonly string[] }>) {
+  const statusText = useStatusText();
+  const items = useOwnItems();
+  const byId = new Map(items.data?.map((item) => [item.id, item]));
+
+  return ids
+    .flatMap((id) => byId.get(id) ?? [])
+    .map((item) => {
+      const { edition } = item;
+      return (
+        <BesideEntry
+          key={item.id}
+          to='/books/$editionId'
+          params={{ editionId: edition.id }}
+          replace
+          cover={<Cover size='sm' title={edition.title} src={edition.cover_url} seed={edition.id} />}
+          heading={edition.title}
+          subtitle={edition.authors.map((author) => author.name).join(', ')}
+          note={statusText(item)}
+        />
+      );
+    });
+}

@@ -1,22 +1,15 @@
-import { useRef, useState } from 'react';
+import type { ComponentProps } from 'react';
 
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Format, LengthChange } from '@shelf/contract/model';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 import { lengthFields } from './items';
 
@@ -27,90 +20,92 @@ const counts = {
   audio: { label: 'length.minutes', max: 59 },
 } as const;
 
-/** Asked before a Reading starts on a book of unknown Length, in the unit of its Format. It can be skipped. */
-export function LengthDialog({
-  format,
-  error,
-  isBusy,
-  onStart,
-  onCancel,
-}: Readonly<{ format: Format; error: string | null; isBusy: boolean; onStart: (length?: LengthChange) => void; onCancel: () => void }>) {
+/** The last whole hour under the API's 100,000 minutes. */
+const MAX_HOURS = 1665;
+
+interface Values {
+  hours: string;
+  count: string;
+}
+
+interface LengthDialogProps {
+  format: Format;
+  error: string | null;
+  isBusy: boolean;
+  onStart: (length?: LengthChange) => void;
+  onCloseAutoFocus: ComponentProps<typeof DialogContent>['onCloseAutoFocus'];
+}
+
+/** The form itself, mounted only while the dialog is open, so that each opening starts empty. */
+function LengthForm({ format, error, isBusy, onStart }: Readonly<Omit<LengthDialogProps, 'onCloseAutoFocus'>>) {
   const { t } = useTranslation('library');
-  const [count, setCount] = useState('');
-  const [hours, setHours] = useState('');
-  const firstRef = useRef<HTMLInputElement>(null);
+  const form = useForm<Values>({ defaultValues: { hours: '', count: '' } });
 
-  const lengthTyped = (): LengthChange | undefined => {
-    const total = (format === 'audio' ? Number(hours) * 60 : 0) + Number(count);
-    return total <= 0 ? undefined : { [lengthFields[format]]: total };
-  };
-
-  const field = (id: string, label: string, value: string, set: (value: string) => void, max: number, ref?: typeof firstRef) => (
-    <div className='flex flex-1 flex-col gap-1.5'>
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        ref={ref}
-        type='number'
-        inputMode='numeric'
-        min={0}
-        max={max}
-        value={value}
-        onChange={(event) => {
-          set(event.target.value);
-        }}
-      />
-    </div>
+  const field = (name: keyof Values, label: string, max: number) => (
+    <FormField
+      control={form.control}
+      name={name}
+      rules={{ validate: (typed) => (Number(typed) >= 0 && Number(typed) <= max) || t('length.range', { max }) }}
+      render={({ field: input }) => (
+        <FormItem className='flex-1 content-start'>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input type='number' inputMode='numeric' {...input} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   );
 
+  const submit = form.handleSubmit(({ hours, count }) => {
+    const total = (format === 'audio' ? Number(hours) * 60 : 0) + Number(count);
+    onStart(total > 0 ? { [lengthFields[format]]: total } : undefined);
+  });
+
   return (
-    <AlertDialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onCancel();
-      }}
-    >
-      <AlertDialogContent
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          firstRef.current?.focus();
-        }}
-      >
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('length.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('length.description')}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <form
-          className='flex flex-col gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            onStart(lengthTyped());
-          }}
-        >
-          <div className='flex gap-3'>
-            {/* 1665 h 59 is the last whole hour under the API's 100,000 minutes. */}
-            {format === 'audio' ? field('length-hours', t('length.hours'), hours, setHours, 1665, firstRef) : null}
-            {field('length-count', t(counts[format].label), count, setCount, counts[format].max, format === 'audio' ? undefined : firstRef)}
-          </div>
-          {error ? <ErrorAlert>{error}</ErrorAlert> : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel type='button'>{t('length.cancel')}</AlertDialogCancel>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={isBusy}
-              onClick={() => {
-                onStart();
-              }}
-            >
-              {t('length.skip')}
+    <Form {...form}>
+      <form noValidate className='flex flex-col gap-4' onSubmit={(event) => void submit(event)}>
+        <div className='flex gap-3'>
+          {format === 'audio' ? field('hours', t('length.hours'), MAX_HOURS) : null}
+          {field('count', t(counts[format].label), counts[format].max)}
+        </div>
+        {error ? <ErrorAlert>{error}</ErrorAlert> : null}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type='button' variant='outline'>
+              {t('length.cancel')}
             </Button>
-            <Button type='submit' disabled={isBusy}>
-              {t('length.start')}
-            </Button>
-          </AlertDialogFooter>
-        </form>
-      </AlertDialogContent>
-    </AlertDialog>
+          </DialogClose>
+          <Button
+            type='button'
+            variant='ghost'
+            disabled={isBusy}
+            onClick={() => {
+              onStart();
+            }}
+          >
+            {t('length.skip')}
+          </Button>
+          <Button type='submit' disabled={isBusy}>
+            {t('length.start')}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
+  );
+}
+
+/** Asked before a Reading starts on a book of unknown Length, in the unit of its Format. It can be skipped. */
+export function LengthDialog({ onCloseAutoFocus, ...props }: Readonly<LengthDialogProps>) {
+  const { t } = useTranslation('library');
+  return (
+    <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogHeader>
+        <DialogTitle>{t('length.title')}</DialogTitle>
+        <DialogDescription>{t('length.description')}</DialogDescription>
+      </DialogHeader>
+      <LengthForm {...props} />
+    </DialogContent>
   );
 }

@@ -140,7 +140,7 @@ describe('My library', () => {
     const pages = await screen.findByLabelText('Page count');
     expect(pages).toHaveFocus();
     await user.type(pages, '264');
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Start' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
 
     await waitFor(() => {
       expect(sent).toMatchObject({ length: { page_count: 264 } });
@@ -216,9 +216,9 @@ describe('My library', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
     await user.type(await screen.findByLabelText('Page count'), '264');
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Start' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
 
-    expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toBeVisible();
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeVisible();
     expect(screen.getByLabelText('Page count')).toHaveValue(264);
   });
 
@@ -259,6 +259,53 @@ describe('My library', () => {
     await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
 
     expect(await screen.findByText('Finished.')).toBeVisible();
+  });
+
+  it('lets a book changed elsewhere go, keeping the one you just started', async () => {
+    const kept = anItem('Kindred');
+    const other = anItem('Piranesi');
+    const held = library(kept, other);
+    const startUrl = apiUrl(getCreateReadingUrl(kept.id));
+    server.use(
+      http.post(startUrl, () => {
+        held.items = [
+          { ...kept, reading_status: 'reading', current_reading: { id: 'r1' } },
+          { ...other, reading_status: 'reading', current_reading: { id: 'r2' } },
+        ];
+        return HttpResponse.json(aReading(kept), { status: 201 });
+      }),
+    );
+    const { user } = renderApp('/library?status=not_started', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+
+    await waitFor(() => {
+      expect(titles()).toEqual(['Kindred']);
+    });
+    expect(screen.getByRole('link', { name: 'Kindred' })).toHaveFocus();
+  });
+
+  it('says under the field that a Length is out of range', async () => {
+    library(anItem('Kindred', { pages: null }));
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.type(await screen.findByLabelText('Page count'), '100001');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+
+    expect(await screen.findByText('From 0 to 100000.')).toBeVisible();
+  });
+
+  it('gives focus back to Start when the Length is not given after all', async () => {
+    library(anItem('Kindred', { pages: null }));
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Start Kindred' })).toHaveFocus();
+    });
   });
 
   it('shows a book alone at its address', async () => {
@@ -323,6 +370,49 @@ describe('Wishlist', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps a book just got through a change of sort', async () => {
+    const book = anItem('Kindred', { ownership: 'wishlist' });
+    const held = library(book, anItem('Atonement', { ownership: 'wishlist' }));
+    const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
+    server.use(
+      http.patch(itemUrl, () => {
+        held.items = [{ ...book, ownership: 'owned' }, ...held.items.slice(1)];
+        return HttpResponse.json(held.items[0]);
+      }),
+    );
+    const { user } = renderApp('/library/wishlist', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Got it: Kindred' }));
+    await user.click(screen.getByRole('button', { name: /Recently added/ }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Title' }));
+
+    await waitFor(() => {
+      expect(titles()).toEqual(['Atonement', 'Kindred']);
+    });
+    expect(screen.getByText('Now in your books')).toBeVisible();
+  });
+
+  it('moves focus to the next book after a removal', async () => {
+    const next = anItem('Atonement', { ownership: 'wishlist' });
+    const book = anItem('Kindred', { ownership: 'wishlist' });
+    const held = library(next, book);
+    const removalUrl = apiUrl(getRemoveLibraryItemUrl(book.id));
+    server.use(
+      ...quotesAndLoans(book),
+      http.delete(removalUrl, () => {
+        held.items = [next];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp('/library/wishlist', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Remove Kindred' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Atonement' })).toHaveFocus();
+    });
   });
 
   it('removes a book with nothing recorded without asking', async () => {

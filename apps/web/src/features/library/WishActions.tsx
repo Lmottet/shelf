@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 
 import { useTranslation } from 'react-i18next';
 
 import { listItemLoans, listItemQuotes, removeLibraryItem, updateLibraryItem } from '@shelf/contract';
 import type { OwnLibraryItem } from '@shelf/contract/model';
-import { errorMessageKey, libraryKeys } from '@shelf/shared';
+import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/ErrorAlert';
 import {
@@ -23,28 +23,34 @@ import { Button } from '@/components/ui/button';
 import { unwrap } from '@/lib/api';
 import { shownLanguage } from '@/lib/i18n';
 
-import { useItemSaved } from './items';
+import { focusBook, useItemSaved } from './items';
+import { useLibraryRefresh } from './reading';
 
 /** "Got it" and "Remove", for a book on the Wishlist. Removing asks first only when something recorded would go, and names it. */
-export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
+export function WishActions({ item, onGot, onRemoved }: Readonly<{ item: OwnLibraryItem; onGot: () => void; onRemoved: () => void }>) {
   const { t, i18n } = useTranslation(['library', 'errors']);
-  const queryClient = useQueryClient();
+  const removeRef = useRef<HTMLButtonElement>(null);
   // Kept once the dialog is closed, so that its text stays while it fades out.
   const [losses, setLosses] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   const { title } = item.edition;
   const saved = useItemSaved(item.id);
-  // A refusal may mean the list is out of date: read it again.
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+  const refresh = useLibraryRefresh();
 
   const got = useMutation({
     mutationFn: () => unwrap(updateLibraryItem(item.id, { ownership: 'owned' })),
-    onSuccess: () => saved((held) => ({ ...held, ownership: 'owned' })),
+    onSuccess: async () => {
+      await saved((held) => ({ ...held, ownership: 'owned' }));
+      focusBook(item.id);
+    },
     onError: refresh,
   });
   const remove = useMutation({
     mutationFn: () => unwrap(removeLibraryItem(item.id)),
-    onSuccess: () => saved(() => null),
+    onSuccess: async () => {
+      await saved(() => null);
+      onRemoved();
+    },
     onError: refresh,
   });
   // The item itself shows its rating, notes, Tags and Reading status, but not its Quotes or past Loans.
@@ -82,12 +88,14 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
           onClick={() => {
             check.reset();
             remove.reset();
+            onGot();
             got.mutate();
           }}
         >
           {t('actions.gotIt')}
         </Button>
         <Button
+          ref={removeRef}
           variant='ghost'
           size='sm'
           disabled={isBusy}
@@ -103,7 +111,13 @@ export function WishActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
       </div>
       {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
       <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            // No trigger opens this one: back to Remove, if it is still there.
+            event.preventDefault();
+            removeRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('removal.title', { title })}</AlertDialogTitle>
             <AlertDialogDescription>

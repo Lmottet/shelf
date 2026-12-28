@@ -27,6 +27,13 @@ export function useItemSaved(id: string) {
   };
 }
 
+/** The id of a book's title in its list, where focus goes when the button pressed is gone. */
+export const bookTitleId = (itemId: string) => `book-${itemId}`;
+
+export function focusBook(itemId: string) {
+  document.getElementById(bookTitleId(itemId))?.focus();
+}
+
 /** Where each Format keeps an Edition's Length. */
 export const lengthFields = {
   physical: 'page_count',

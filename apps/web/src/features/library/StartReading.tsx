@@ -1,0 +1,77 @@
+import { useRef, useState } from 'react';
+
+import { useTranslation } from 'react-i18next';
+
+import type { LengthChange, OwnLibraryItem } from '@shelf/contract/model';
+import { errorMessageKey } from '@shelf/shared';
+
+import { ErrorAlert } from '@/components/ErrorAlert';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogTrigger } from '@/components/ui/dialog';
+
+import { focusBook } from './items';
+import { LengthDialog } from './LengthDialog';
+import { isLengthUnknown, useStartReading } from './reading';
+
+/** Start, in one press, or through the dialog that asks for an unknown Length. */
+export function StartReading({ item, onAct }: Readonly<{ item: OwnLibraryItem; onAct: () => void }>) {
+  const { t } = useTranslation(['library', 'errors']);
+  const [asking, setAsking] = useState(false);
+  const startedRef = useRef(false);
+  const start = useStartReading(item);
+  const isAsked = isLengthUnknown(item);
+  const failure = start.error ? t(errorMessageKey(start.error)) : null;
+
+  const begin = (length?: LengthChange) => {
+    onAct();
+    start.mutate(length, {
+      onSuccess: () => {
+        startedRef.current = true;
+        // The dialog, when open, closes only now: a failure keeps what was typed.
+        if (asking) setAsking(false);
+        else focusBook(item.id);
+      },
+    });
+  };
+
+  const button = (
+    <Button
+      variant='outline'
+      size='sm'
+      disabled={start.isPending}
+      aria-label={t('actions.startBook', { title: item.edition.title })}
+      onClick={() => {
+        // With a Length to ask for, the press opens the dialog instead.
+        if (!isAsked) begin();
+      }}
+    >
+      {t('actions.start')}
+    </Button>
+  );
+  const trigger = isAsked ? <DialogTrigger asChild>{button}</DialogTrigger> : button;
+
+  return (
+    <Dialog
+      open={asking}
+      onOpenChange={(open) => {
+        if (!open) start.reset();
+        setAsking(open);
+      }}
+    >
+      {item.reading_status === 'not_started' ? trigger : null}
+      {failure && !asking ? <ErrorAlert>{failure}</ErrorAlert> : null}
+      <LengthDialog
+        format={item.edition.format}
+        error={failure}
+        isBusy={start.isPending}
+        onStart={begin}
+        onCloseAutoFocus={(event) => {
+          // Once started, the button to go back to is gone.
+          if (!startedRef.current) return;
+          event.preventDefault();
+          focusBook(item.id);
+        }}
+      />
+    </Dialog>
+  );
+}

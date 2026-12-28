@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
@@ -7,21 +7,18 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
 
+import { useBeside } from '@/components/beside/Beside';
 import { LoadFailure } from '@/components/LoadFailure';
 import { TitleNote } from '@/components/TitleNote';
 import { Button } from '@/components/ui/button';
 import { shownLanguage } from '@/lib/i18n';
 
-import { useBeside } from './Beside';
 import { BookEntry } from './BookEntry';
-import { isNarrowed, noFilters, select, type Criteria, type ListName, type Sort } from './criteria';
-import { useOwnItems } from './items';
+import { isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
+import { focusBook, useOwnItems } from './items';
+import { LibraryBeside } from './LibraryBeside';
 import { Toolbar } from './Toolbar';
-
-const inList = {
-  library: (item: OwnLibraryItem) => item.ownership !== 'wishlist',
-  wishlist: (item: OwnLibraryItem) => item.ownership === 'wishlist',
-};
+import { useShelved } from './use-shelved';
 
 const sortKey = (list: string) => `shelf.sort.${list}`;
 
@@ -64,25 +61,8 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   const sort = sorts.find((one) => one === criteria.sort) ?? remembered(list, sorts) ?? 'added';
   const language = shownLanguage(i18n);
 
-  // The books keep their places until the search, the filters or the sort change, so that one just
-  // started, finished or got stays under the pointer even when it no longer matches.
-  const key = JSON.stringify({ ...criteria, sort });
-  const [placed, setPlaced] = useState<{ key: string; ids: string[]; known: ReadonlySet<string> } | null>(null);
-  const all = items.data;
-  let current = placed;
-  if (all && (current?.key !== key || all.some((item) => !current?.known.has(item.id)))) {
-    current = {
-      key,
-      ids: select(
-        all.filter((item) => inList[list](item)),
-        criteria,
-        sort,
-        language,
-      ).map((item) => item.id),
-      known: new Set(all.map((item) => item.id)),
-    };
-    setPlaced(current);
-  }
+  const { listed, shown, hold, keepGot } = useShelved(items.data ?? [], list, criteria, sort, language);
+  const emptiedRef = useRef(false);
 
   if (items.isPending) {
     return (
@@ -93,18 +73,25 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   }
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
 
-  const byId = new Map(items.data.map((item) => [item.id, item]));
-  const shown = (current?.ids ?? []).flatMap((id) => byId.get(id) ?? []);
-  // One just got is still on these shelves, so it counts among them.
-  const onShelves = new Set(shown.map((item) => item.id));
-  const listed = items.data.filter((item) => inList[list](item) || onShelves.has(item.id));
+  /** After a removal, on to the book that takes its place. */
+  const focusAfter = (index: number) => {
+    const next = shown[index + 1] ?? shown[index - 1];
+    if (next) focusBook(next.id);
+    else emptiedRef.current = true;
+  };
 
   if (listed.length === 0) {
     return (
       <div className='flex flex-col items-center gap-4 py-16 text-center'>
         <p className='text-lg'>{t(`empty.${list}`)}</p>
         <Button asChild>
-          <Link to='/library/add'>
+          <Link
+            to='/library/add'
+            ref={(link) => {
+              // The last book was just removed: focus would be lost.
+              if (emptiedRef.current) link?.focus();
+            }}
+          >
             <Plus aria-hidden />
             {t('add')}
           </Link>
@@ -145,13 +132,22 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
         </div>
       ) : (
         <ul className='-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(10rem,50%),1fr))] gap-y-10 overflow-x-clip pt-1 pb-2'>
-          {shown.map((item) => (
+          {shown.map((item, index) => (
             <BookEntry
               key={item.id}
               item={item}
               list={list}
               onOpen={() => {
-                keep({ list, ids: shown.map((one) => one.id) });
+                keep(<LibraryBeside ids={shown.map((one) => one.id)} />);
+              }}
+              onAct={() => {
+                hold(item.id, index);
+              }}
+              onGot={() => {
+                keepGot(item.id);
+              }}
+              onRemoved={() => {
+                focusAfter(index);
               }}
             />
           ))}

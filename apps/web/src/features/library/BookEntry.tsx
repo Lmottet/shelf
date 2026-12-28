@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
 
 import type { ListName } from './criteria';
-import { readingPosition } from './items';
+import { bookTitleId, readingPosition } from './items';
 import { Rating } from './Rating';
 import { ReadingActions } from './ReadingActions';
 import { WishActions } from './WishActions';
@@ -58,8 +58,17 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
   );
 }
 
+interface BookEntryProps {
+  item: OwnLibraryItem;
+  list: ListName;
+  onOpen: () => void;
+  onAct: () => void;
+  onGot: () => void;
+  onRemoved: () => void;
+}
+
 /** One book standing on its shelf, what you know about it written below. */
-export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryItem; list: ListName; onOpen: () => void }>) {
+export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Readonly<BookEntryProps>) {
   const { t } = useTranslation(['library', 'domain']);
   const { edition } = item;
   const at = readingPosition(item, t);
@@ -87,6 +96,7 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
       </div>
       <div className='flex flex-col items-start gap-1 px-2 pt-2.5'>
         <Link
+          id={bookTitleId(item.id)}
           to='/books/$editionId'
           params={{ editionId: edition.id }}
           onClick={onOpen}
@@ -104,12 +114,13 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
             <ReadingActions
               item={item}
               finished={finished}
+              onAct={onAct}
               onFinished={() => {
                 setFinished(true);
               }}
             />
           ) : null}
-          {!isGot && list === 'wishlist' ? <WishActions item={item} /> : null}
+          {!isGot && list === 'wishlist' ? <WishActions item={item} onGot={onGot} onRemoved={onRemoved} /> : null}
         </div>
       </div>
     </li>
