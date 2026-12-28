@@ -323,6 +323,9 @@ jobs:
         id: build
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/web build
+      - name: Size budget
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @shelf/web size
       # The build regenerates the committed route tree; a diff means a route changed without it.
       - name: Route tree is committed
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
