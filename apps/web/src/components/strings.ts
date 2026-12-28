@@ -2,7 +2,7 @@ import { NNBSP, type TranslationsOf } from '@shelf/shared';
 
 /** The app frame's strings (namespace `app`): header and navigation, loading, language switcher, not found. */
 export const fr = {
-  appName: 'Shelf',
+  appName: 'Hexbound',
   loading: 'Chargement…',
   retry: 'Réessayer',
   beside: { list: 'Ta liste', fullView: 'Vue complète', back: 'Retour' },
@@ -30,7 +30,7 @@ export const fr = {
     retry: 'Réessayer',
   },
   cantReach: {
-    title: 'Impossible de joindre Shelf',
+    title: 'Impossible de joindre Hexbound',
     description: 'Vérifie ta connexion, ou patiente un instant.',
     retry: 'Réessayer',
   },
@@ -42,7 +42,7 @@ export const fr = {
 } as const;
 
 export const en = {
-  appName: 'Shelf',
+  appName: 'Hexbound',
   loading: 'Loading…',
   retry: 'Try again',
   beside: { list: 'Your list', fullView: 'Full view', back: 'Back' },
@@ -68,7 +68,7 @@ export const en = {
     retry: 'Try again',
   },
   cantReach: {
-    title: 'Can’t reach Shelf',
+    title: 'Can’t reach Hexbound',
     description: 'Check your connection, or give it a moment.',
     retry: 'Try again',
   },

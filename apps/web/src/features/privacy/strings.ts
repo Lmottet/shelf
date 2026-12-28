@@ -7,7 +7,7 @@ import { NNBSP, type TranslationsOf } from '@shelf/shared';
 export const fr = {
   title: 'Confidentialité',
   updated: 'Mise à jour le 28 décembre 2026.',
-  intro: 'Shelf est l’espace d’un groupe de lecture, sur invitation.',
+  intro: 'Hexbound est l’espace d’un groupe de lecture, sur invitation.',
   responsible: `Les administrateurs de Hexbound sont responsables des données. Pour les contacter${NNBSP}:`,
   data: {
     title: 'Les données collectées',
@@ -36,7 +36,7 @@ export const fr = {
 export const en = {
   title: 'Privacy',
   updated: 'Updated on 28 December 2026.',
-  intro: 'Shelf is the space of one reading group, by invitation only.',
+  intro: 'Hexbound is the space of one reading group, by invitation only.',
   responsible: 'The Hexbound administrators are responsible for the data. To contact them:',
   data: {
     title: 'What is collected',

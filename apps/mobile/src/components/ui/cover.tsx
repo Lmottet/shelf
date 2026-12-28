@@ -5,7 +5,7 @@ import { Image, View } from 'react-native';
 import { coverTitleStep, coverTone, type CoverTone } from '@shelf/shared';
 
 import { Text } from '@/components/ui/text';
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 const TONE: Record<CoverTone, string> = {
   1: 'bg-cover-1',

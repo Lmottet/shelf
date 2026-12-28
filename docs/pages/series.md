@@ -20,7 +20,7 @@ Choosing a Series on a book, wherever it is shown. There is no list of Series.
    finished, being read or stopped, in the words of [My library](library.md). Other books show
    nothing.
 
-There is no count of the tomes you have: Shelf only knows the books someone has looked up, so the
+There is no count of the tomes you have: Hexbound only knows the books someone has looked up, so the
 total would often be wrong. Nothing says who else has a book: that is on its page.
 
 ## Actions

@@ -7,7 +7,7 @@ import { languages, type Language } from '@shelf/shared';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { switchLanguage } from '@/session';
+import { switchLanguage } from '@/libs/session';
 
 /** Lets the User pick French or English; the choice is saved to the User, so both apps follow it. */
 export function LanguageSwitcher({ current }: Readonly<{ current: Language }>) {

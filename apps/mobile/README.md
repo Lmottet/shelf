@@ -1,4 +1,4 @@
-# Shelf mobile app
+# Hexbound mobile app
 
 Expo (SDK 58) app, Android only for now. Conventions for agents: `AGENTS.md`, "Mobile app".
 
@@ -6,10 +6,10 @@ Expo (SDK 58) app, Android only for now. Conventions for agents: `AGENTS.md`, "M
 
 Chosen at build time with `APP_VARIANT` (default `development`):
 
-| Variant     | Name        | Package                 | Scheme      | Cleartext HTTP |
-| ----------- | ----------- | ----------------------- | ----------- | -------------- |
-| development | Shelf (Dev) | `dev.lmottet.shelf.dev` | `shelf-dev` | allowed        |
-| production  | Shelf       | `dev.lmottet.shelf`     | `shelf`     | blocked        |
+| Variant     | Name           | Package                 | Scheme      | Cleartext HTTP |
+| ----------- | -------------- | ----------------------- | ----------- | -------------- |
+| development | Hexbound (Dev) | `dev.lmottet.shelf.dev` | `shelf-dev` | allowed        |
+| production  | Hexbound       | `dev.lmottet.shelf`     | `shelf`     | blocked        |
 
 Both install side by side. `android/` is generated from `app.config.ts`, so switching variants
 locally needs `pnpm exec expo prebuild --clean`.
@@ -26,7 +26,7 @@ plugin only sets up Firebase or the iOS URL scheme, neither used here.
 
 ## Session at launch
 
-`src/session/session.ts` decides what a launch shows from what secure storage holds:
+`src/libs/session/session.ts` decides what a launch shows from what secure storage holds:
 
 - No token: sign-in.
 - A token and a cached Me: that User at once, then `/me` re-read in the background (a 401 there
@@ -36,7 +36,7 @@ plugin only sets up Firebase or the iOS URL scheme, neither used here.
   the next launch tries again. It is no longer sent, though: signing in from that screen starts a
   fresh Session.
 
-`createSession` takes the API connection (`connection` in `src/api`) and attaches its token and
+`createSession` takes the API connection (`connection` in `src/libs/api`) and attaches its token and
 401 handler to it, so the last Session created wins. The app creates one; tests create one per
 harness, after `connectApi`. The Session is Me's one owner on this app: screens read `me` from
 `useSession`, never from the query cache.
@@ -44,19 +44,19 @@ harness, after `connectApi`. The Session is Me's one owner on this app: screens 
 ## Language
 
 The app speaks Me's language once the User has a display name, whatever the phone's or Android's
-per-app language (`src/i18n/language.ts`). Signed out, and on the display-name step, it follows the
+per-app language (`src/libs/i18n/language.ts`). Signed out, and on the display-name step, it follows the
 phone. Switching on Home goes through the Session (`switchLanguage`), which saves it to the User.
 
 ## Error reports
 
 A production build reports crashes and unexpected API answers to Sentry, project `shelf-mobile`
-(ADR 0015). Development builds, local ones included, send nothing. `src/report/` is all of it, but for
+(ADR 0015). Development builds, local ones included, send nothing. `src/libs/report/` is all of it, but for
 the screen shown when one crashes while drawing (`src/features/crash/`), which reports it itself.
 
 - The DSN is public and lives in `eas.json`'s production profile (`EXPO_PUBLIC_SENTRY_DSN`).
   Without it nothing is initialised.
 - A JavaScript failure is stripped to an allow-list before it leaves. A **native** crash is sent by
-  the native SDK, which never calls into JavaScript: only the options in `src/report/report.ts`
+  the native SDK, which never calls into JavaScript: only the options in `src/libs/report/report.ts`
   limit it, and the text of its message is not scrubbed. The native SDK starts with the JavaScript,
   so a crash before that is not reported.
 - Stacks are readable only with source maps: a build uploads them itself and an update through
@@ -175,10 +175,10 @@ A release build of the production variant on your own machine needs the token to
 # 2. Build on EAS from apps/mobile. The CLI prints the build page and, at the end, the APK URL.
 eas build --platform android --profile production
 # 3. Download the APK, install it on a phone, sign in, check the home screen.
-curl -L -o shelf-<version>.apk <APK URL>
+curl -L -o hexbound-<version>.apk <APK URL>
 # 4. Publish it, tagged at the commit that was built.
-gh release create mobile-v<version> shelf-<version>.apk --repo Lmottet/shelf --target <commit sha> \
-  --title "Shelf mobile <version>" --notes "What changed for Users."
+gh release create mobile-v<version> hexbound-<version>.apk --repo Lmottet/shelf --target <commit sha> \
+  --title "Hexbound mobile <version>" --notes "What changed for Users."
 ```
 
 Users install from the release page (Android asks once to allow installs from the browser).

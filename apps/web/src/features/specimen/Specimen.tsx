@@ -74,7 +74,7 @@ export function Specimen() {
     <div className='bg-paper min-h-svh'>
       <header className='sticky top-0 z-20 border-b bg-background/90 backdrop-blur-sm'>
         <div className='mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4 sm:px-6'>
-          <span className='font-serif text-xl font-semibold'>Shelf</span>
+          <span className='font-serif text-xl font-semibold'>Hexbound</span>
           <span className='text-sm text-muted-foreground'>Theme specimen</span>
           <div className='ml-auto flex items-center gap-1'>
             <LanguageSwitcher />

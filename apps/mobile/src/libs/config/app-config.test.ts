@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import createConfig from '../../app.config';
+import createConfig from '../../../app.config';
 
 /** What the production EAS profile (eas.json) provides; production refuses to build without it. */
 const PRODUCTION_ENV = {
@@ -23,9 +23,9 @@ function build(variant: string | undefined, env: Record<string, string | undefin
 }
 
 describe('the development variant', () => {
-  it('installs next to production as "Shelf (Dev)" with its own package id and scheme', () => {
+  it('installs next to production as "Hexbound (Dev)" with its own package id and scheme', () => {
     const { config } = build('development');
-    expect(config.name).toBe('Shelf (Dev)');
+    expect(config.name).toBe('Hexbound (Dev)');
     expect(config.android?.package).toBe('dev.lmottet.shelf.dev');
     expect(config.scheme).toBe('shelf-dev');
   });
@@ -40,9 +40,9 @@ describe('the development variant', () => {
 });
 
 describe('the production variant', () => {
-  it('is "Shelf" with the bare package id and scheme', () => {
+  it('is "Hexbound" with the bare package id and scheme', () => {
     const { config } = build('production');
-    expect(config.name).toBe('Shelf');
+    expect(config.name).toBe('Hexbound');
     expect(config.android?.package).toBe('dev.lmottet.shelf');
     expect(config.scheme).toBe('shelf');
   });

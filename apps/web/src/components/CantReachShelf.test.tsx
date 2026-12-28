@@ -34,7 +34,7 @@ function api(me: Me | Problem | 'network' = outage()) {
 }
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-const cantReach = () => screen.findByRole('heading', { name: 'Can’t reach Shelf' });
+const cantReach = () => screen.findByRole('heading', { name: 'Can’t reach Hexbound' });
 const home = () => screen.findByRole('heading', { name: 'Home' });
 const user = () => userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
 
@@ -54,7 +54,7 @@ describe('when the API cannot say who is signed in', () => {
     ['the API answers 500', aProblem(500, 'internal')],
     ['the API answers 429', aProblem(429, 'rate_limited')],
     ['there is no network', 'network' as const],
-  ])('%s: shows "can\'t reach Shelf" at the address asked for', async (_, answer) => {
+  ])('%s: shows "can\'t reach Hexbound" at the address asked for', async (_, answer) => {
     api(answer);
     const { router } = renderApp('/?shelf=2', en);
 
@@ -66,7 +66,7 @@ describe('when the API cannot say who is signed in', () => {
     api();
     renderApp('/');
 
-    expect(await screen.findByRole('heading', { name: 'Impossible de joindre Shelf' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Impossible de joindre Hexbound' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
   });
 
@@ -104,7 +104,7 @@ describe('when the API cannot say who is signed in', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     });
-    expect(screen.getByRole('heading', { name: 'Can’t reach Shelf' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Can’t reach Hexbound' })).toBeInTheDocument();
   });
 
   it('retries by itself when GET /healthz answers, asked at intervals, then stops asking', async () => {
@@ -219,7 +219,7 @@ describe('when the API answers', () => {
     expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
     await later(60_000);
 
-    expect(screen.queryByRole('heading', { name: 'Can’t reach Shelf' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Can’t reach Hexbound' })).not.toBeInTheDocument();
     expect(state.healthChecks).toBe(0);
   });
 });

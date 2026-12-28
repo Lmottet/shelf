@@ -15,15 +15,15 @@ import { useFonts } from 'expo-font';
 import { Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { connectApi } from '@/api';
-// First: a missing or invalid configuration fails here, at startup, naming the variable.
-import { env } from '@/config';
 import { CrashScreen } from '@/features/crash/CrashScreen';
-import { useAppLanguage } from '@/i18n';
-import { queryClient } from '@/lib/query-client';
+import { connectApi } from '@/libs/api';
+// First: a missing or invalid configuration fails here, at startup, naming the variable.
+import { env } from '@/libs/config';
+import { useAppLanguage } from '@/libs/i18n';
+import { queryClient } from '@/libs/query-client';
 // Starts error reports, before anything else of the app can fail.
-import { reporting } from '@/report';
-import { bootstrap, useSession } from '@/session';
+import { reporting } from '@/libs/report';
+import { bootstrap, useSession } from '@/libs/session';
 
 connectApi(env.apiUrl);
 

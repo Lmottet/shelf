@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { cn } from '@/lib/cn';
+import { cn } from '@/utils/cn';
 
 /** A full-screen page on the theme's background, inside the safe area. */
 export function Screen({ children, className }: { children: ReactNode; className?: string }) {

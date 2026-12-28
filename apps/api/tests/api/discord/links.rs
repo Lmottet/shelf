@@ -119,7 +119,7 @@ async fn link_answers_privately_with_an_address_that_confirms_once(pool: PgPool)
     let u = users_with_env(pool.clone(), &[TOKEN]).await;
     let (reply, private) = answer(&u, runs("link", "fr")).await;
     assert!(private);
-    let french = "Ouvre ce lien pour lier Discord à ton compte Shelf.";
+    let french = "Ouvre ce lien pour lier Discord à ton compte Hexbound.";
     assert!(reply.starts_with(french), "{reply}");
     let token = asks_to_link(&u, SOMEONE).await;
 
@@ -260,11 +260,11 @@ async fn an_unlinked_caller_is_told_to_run_link(pool: PgPool) {
         for (locale, refusal) in [
             (
                 "fr",
-                "Ton compte Discord n’est pas encore lié à Shelf. Tape /link.",
+                "Ton compte Discord n’est pas encore lié à Hexbound. Tape /link.",
             ),
             (
                 "de",
-                "Your Discord account isn’t linked to Shelf yet. Run /link.",
+                "Your Discord account isn’t linked to Hexbound yet. Run /link.",
             ),
         ] {
             let told = answer(&u, runs("ping", locale)).await;
@@ -380,17 +380,17 @@ async fn unlink_removes_the_callers_link_and_answers_privately(pool: PgPool) {
     link(&u, ANOTHER, &u.bob).await;
 
     let told = answer(&u, runs("unlink", "fr")).await;
-    let french = "Ton compte Discord n’est plus lié à Shelf.";
+    let french = "Ton compte Discord n’est plus lié à Hexbound.";
     assert_eq!(told, (french.to_owned(), true));
     let left: Vec<i64> = linked(&pool).await.into_iter().map(|link| link.0).collect();
     assert_eq!(left, [ANOTHER.parse::<i64>().unwrap()]);
 
     // Once unlinked, as anyone never linked.
     let told = answer(&u, runs("unlink", "en-US")).await;
-    let unlinked = "Your Discord account isn’t linked to Shelf yet. Run /link.";
+    let unlinked = "Your Discord account isn’t linked to Hexbound yet. Run /link.";
     assert_eq!(told, (unlinked.to_owned(), true));
 
     let told = answer(&u, from(ANOTHER, &runs("unlink", "en-US"))).await;
-    let english = "Your Discord account is no longer linked to Shelf.";
+    let english = "Your Discord account is no longer linked to Hexbound.";
     assert_eq!(told, (english.to_owned(), true));
 }

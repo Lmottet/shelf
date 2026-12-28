@@ -20,7 +20,7 @@ The Members place in Admin mode.
 ## Actions
 
 - **Invite** an email address, in a dialog.
-- **Copy message**, offered right after inviting and on every waiting invitation: Shelf sends no
+- **Copy message**, offered right after inviting and on every waiting invitation: Hexbound sends no
   email. The text, in your own language, holds the address of `/login` and says to sign in with the
   Google account for the invited email. You paste it wherever you like, and can change it there.
 - **Revoke** a waiting invitation, without asking: the email can be invited again.

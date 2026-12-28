@@ -34,9 +34,9 @@ Copy addresses nobody as "tu" or "vous" (principle 1).
 ## States
 
 - **Loading:** the page shows at once, without waiting to learn whether someone is signed in, and
-  without the "can't reach Shelf" screen.
+  without the "can't reach Hexbound" screen.
 - **Refused:** the API gives one answer whatever the cause (not invited, cancelled at Google, an
-  attempt that expired), so the message is one too: it didn't work, Shelf is by invitation, use the
+  attempt that expired), so the message is one too: it didn't work, Hexbound is by invitation, use the
   Google account that was invited or ask the person who invited you. It says nothing about a
   particular email.
 - **Google unavailable:** says so and suggests trying again in a moment.
