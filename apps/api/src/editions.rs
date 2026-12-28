@@ -654,7 +654,7 @@ pub(crate) struct FoundEditions {
         (status = 200, description = "The Editions found, and whether there are more", body = FoundEditions),
     )
 )]
-pub(crate) async fn search_all(
+pub(crate) async fn search_editions(
     _user: AuthUser,
     State(state): State<AppState>,
     Query(Search { q }): Query<Search>,

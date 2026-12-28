@@ -30,6 +30,8 @@ From [Admin Meetings](admin-meetings.md): "New Meeting", or choosing one.
 - **Delete** it. The confirmation names the Meeting by its date and says it goes for good, with
   everyone's Answers, and that nobody is told. On a Meeting still to start and not cancelled, it
   also says to cancel instead if the Meeting is off.
+- The search only covers books Shelf already has. One it doesn't is looked up by ISBN on
+  [Add](add-book.md), which saves it without adding it to anyone's Library.
 
 ## What the form says by its button
 
@@ -57,8 +59,3 @@ Nothing but the Meeting.
 - `POST /meetings/{id}/cancel`, `DELETE /meetings/{id}`.
 - `PUT` and `DELETE /meetings/{id}/answers/{user_id}`.
 - `GET /editions?q=` and `GET /series` for suggestions.
-
-## Books Shelf does not have
-
-- The search only covers books Shelf already has. One it doesn't is looked up by ISBN on
-  [Add](add-book.md), which saves it without adding it to anyone's Library.
