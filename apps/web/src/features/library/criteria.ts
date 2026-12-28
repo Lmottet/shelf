@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
+import { fold } from '@/lib/fold';
+
 /** The orders a list offers, the default first. */
 export const librarySorts = ['added', 'title', 'author', 'rating', 'finished'] as const;
 export const wishlistSorts = ['added', 'title'] as const;
@@ -37,14 +39,6 @@ export const wishlistSearch = z.object({
 /** Whether anything narrows the list. */
 export function isNarrowed({ q, status, own, lent, tags, format }: Criteria): boolean {
   return Boolean(q?.trim() || status?.length || own?.length || lent || tags?.length || format?.length);
-}
-
-/** Lower case and without accents, so that "ete" finds "Été". */
-function fold(value: string): string {
-  return value
-    .normalize('NFD')
-    .replaceAll(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 }
 
 /** Every word typed is in the title, an Author's name or a Series' name. */

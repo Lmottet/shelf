@@ -22,11 +22,10 @@ function lengthUnknown({ edition }: OwnLibraryItem): boolean {
 }
 
 /** Start a book not started, finish one being read, then rate it: one press each, dated today. */
-export function ReadingActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
+export function ReadingActions({ item, finished, onFinished }: Readonly<{ item: OwnLibraryItem; finished: boolean; onFinished: () => void }>) {
   const { t } = useTranslation(['library', 'errors']);
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
-  const [finished, setFinished] = useState(false);
   const { title } = item.edition;
   // Awaited, so that the button stays busy until the list shows what was done.
   const refresh = () => queryClient.invalidateQueries({ queryKey: libraryKeys.all });
@@ -38,7 +37,7 @@ export function ReadingActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const finish = useMutation({
     mutationFn: (readingId: string) => unwrap(updateReading(item.id, readingId, { finished_on: today(), outcome: 'finished' })),
     onSuccess: async () => {
-      setFinished(true);
+      onFinished();
       await refresh();
     },
   });
@@ -81,9 +80,11 @@ export function ReadingActions({ item }: Readonly<{ item: OwnLibraryItem }>) {
       ) : null}
       {finished ? (
         <>
-          <p role='status' className='text-sm'>
-            {t('actions.finished')}
-          </p>
+          {item.rating ? null : (
+            <p role='status' className='text-sm'>
+              {t('actions.finished')}
+            </p>
+          )}
           <RatingInput title={title} rating={(rate.isPending ? rate.variables : item.rating) ?? 0} onRate={rate.mutate} />
         </>
       ) : null}

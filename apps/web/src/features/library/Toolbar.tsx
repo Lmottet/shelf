@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { ChevronDown, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -71,6 +71,9 @@ interface ToolbarProps {
 export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Readonly<ToolbarProps>) {
   const { t } = useTranslation(['library', 'domain']);
 
+  // The address changes after the keystroke: the field holds what was typed until it is left.
+  const [draft, setDraft] = useState<string | null>(null);
+
   const active: { key: string; name: string; without: Criteria }[] = [
     ...(criteria.status ?? []).map((status) => ({
       key: status,
@@ -115,8 +118,12 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, tags }: Reado
           type='search'
           aria-label={t('toolbar.search')}
           placeholder={t('toolbar.search')}
-          value={criteria.q ?? ''}
+          value={draft ?? criteria.q ?? ''}
+          onBlur={() => {
+            setDraft(null);
+          }}
           onChange={(event) => {
+            setDraft(event.target.value);
             onChange({ q: event.target.value || undefined });
           }}
           className='w-full sm:w-80'

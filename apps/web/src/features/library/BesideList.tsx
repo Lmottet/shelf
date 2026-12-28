@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
@@ -15,6 +17,12 @@ export function BesideList({ beside, editionId }: Readonly<{ beside: Beside; edi
   const statusText = useStatusText();
   const items = useOwnItems();
   const byId = new Map(items.data?.map((item) => [item.id, item]));
+  const current = useRef<HTMLAnchorElement>(null);
+  const read = items.data !== undefined;
+
+  useEffect(() => {
+    current.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [editionId, read]);
 
   return (
     <nav aria-label={t('beside.list')} className='sticky top-4 max-h-[calc(100svh-7rem)] self-start overflow-y-auto pr-2 max-lg:hidden'>
@@ -32,9 +40,7 @@ export function BesideList({ beside, editionId }: Readonly<{ beside: Beside; edi
                 // Replaced, so that "Full view" is one step back to the list.
                 replace
                 aria-current={open ? 'page' : undefined}
-                ref={(link: HTMLAnchorElement | null) => {
-                  if (open) link?.scrollIntoView?.({ block: 'nearest' });
-                }}
+                ref={open ? current : undefined}
                 className={cn(
                   'hover:bg-accent focus-visible:ring-ring flex gap-3 rounded-lg p-2 outline-none focus-visible:ring-2 focus-visible:ring-inset',
                   open && 'bg-primary-soft hover:bg-primary-soft',

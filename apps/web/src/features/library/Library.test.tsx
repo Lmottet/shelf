@@ -126,7 +126,9 @@ describe('My library', () => {
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
-    await user.type(await screen.findByLabelText('Page count'), '264');
+    const pages = await screen.findByLabelText('Page count');
+    expect(pages).toHaveFocus();
+    await user.type(pages, '264');
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Start' }));
 
     await waitFor(() => {
@@ -154,7 +156,11 @@ describe('My library', () => {
     await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
     await user.click(await screen.findByRole('button', { name: '4 stars' }));
 
-    expect(await screen.findByRole('img', { name: 'Your rating: 4 out of 5' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: '4 stars', pressed: true })).toBeVisible();
+    expect(screen.queryByRole('img', { name: /Your rating/ })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('Finished. Rate it?')).not.toBeInTheDocument();
+    });
     expect(rated).toEqual({ rating: 4 });
   });
 
@@ -207,10 +213,10 @@ describe('Wishlist', () => {
     );
     const { user } = renderApp('/library/wishlist', en);
 
-    await user.click(await screen.findByRole('button', { name: 'Got Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Got it: Kindred' }));
 
     expect(await screen.findByText('Now in your books')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Got Kindred' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Got it: Kindred' })).not.toBeInTheDocument();
   });
 
   const nothing = (book: OwnLibraryItem, quotes: unknown[] = []) => [

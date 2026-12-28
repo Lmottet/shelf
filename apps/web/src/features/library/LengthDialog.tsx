@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
@@ -26,6 +26,7 @@ export function LengthDialog({
   const { t } = useTranslation('library');
   const [count, setCount] = useState('');
   const [hours, setHours] = useState('');
+  const first = useRef<HTMLInputElement>(null);
 
   const length = (): LengthChange | undefined => {
     if (format === 'audio') {
@@ -36,11 +37,12 @@ export function LengthDialog({
     return format === 'ebook' ? { chapter_count: Number(count) } : { page_count: Number(count) };
   };
 
-  const field = (id: string, label: string, value: string, set: (value: string) => void, max: number) => (
+  const field = (id: string, label: string, value: string, set: (value: string) => void, max: number, ref?: typeof first) => (
     <div className='flex flex-1 flex-col gap-1.5'>
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
+        ref={ref}
         type='number'
         inputMode='numeric'
         min={0}
@@ -60,7 +62,12 @@ export function LengthDialog({
         if (!open) onCancel();
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          first.current?.focus();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{t('length.title')}</AlertDialogTitle>
           <AlertDialogDescription>{t('length.description')}</AlertDialogDescription>
@@ -73,7 +80,7 @@ export function LengthDialog({
           }}
         >
           <div className='flex gap-3'>
-            {format === 'audio' ? field('length-hours', t('length.hours'), hours, setHours, 1666) : null}
+            {format === 'audio' ? field('length-hours', t('length.hours'), hours, setHours, 1666, first) : null}
             {format === 'audio'
               ? field('length-count', t('length.minutes'), count, setCount, 59)
               : field(
@@ -82,6 +89,7 @@ export function LengthDialog({
                   count,
                   setCount,
                   format === 'ebook' ? 10000 : 100000,
+                  first,
                 )}
           </div>
           <AlertDialogFooter>

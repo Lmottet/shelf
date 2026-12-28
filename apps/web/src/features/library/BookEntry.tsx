@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
@@ -31,6 +33,8 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
   const statusText = useStatusText();
   const { edition } = item;
   const status = statusText(item);
+  // Just finished here: the stars below take the rating, so none are shown above.
+  const [finished, setFinished] = useState(false);
   const authors = edition.authors.map((author) => author.name).join(', ');
   const details = [...item.tags.map((tag) => tag.name), t(`domain:format.${edition.format}`)].join(' · ');
   // A Wishlist entry marked "Got it" stays where it is, as one of your books.
@@ -56,17 +60,17 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
           to='/books/$editionId'
           params={{ editionId: edition.id }}
           onClick={onOpen}
-          className='focus-visible:ring-ring rounded-sm font-serif text-lg leading-snug font-semibold wrap-break-word outline-none hover:underline focus-visible:ring-2'
+          className='focus-visible:ring-ring max-w-full rounded-sm font-serif text-lg leading-snug font-semibold wrap-anywhere hyphens-auto outline-none hover:underline focus-visible:ring-2'
         >
           {edition.title}
         </Link>
-        {authors ? <p className='text-muted-foreground -mt-1 text-sm wrap-break-word'>{authors}</p> : null}
+        {authors ? <p className='text-muted-foreground -mt-1 max-w-full text-sm wrap-anywhere'>{authors}</p> : null}
         {edition.series.map((series) => (
           <Link
             key={series.series_id}
             to='/series/$seriesId'
             params={{ seriesId: series.series_id }}
-            className='text-primary focus-visible:ring-ring rounded-sm text-sm wrap-break-word outline-none hover:underline focus-visible:ring-2'
+            className='text-primary focus-visible:ring-ring max-w-full rounded-sm text-sm wrap-anywhere outline-none hover:underline focus-visible:ring-2'
           >
             {[series.name, series.label ?? series.position].filter((part) => part != null && part !== '').join(' · ')}
           </Link>
@@ -78,7 +82,7 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
                 {status}
               </Badge>
             ) : null}
-            {item.rating ? <Rating rating={item.rating} /> : null}
+            {item.rating && !finished ? <Rating rating={item.rating} /> : null}
             {item.lent ? <Badge className={pill}>{t('entry.lent')}</Badge> : null}
             {item.ownership === 'borrowed' ? <Badge className={pill}>{t('entry.borrowed')}</Badge> : null}
             {got ? (
@@ -88,9 +92,17 @@ export function BookEntry({ item, list, onOpen }: Readonly<{ item: OwnLibraryIte
             ) : null}
           </div>
         ) : null}
-        <p className='text-muted-foreground text-xs wrap-break-word'>{details}</p>
+        <p className='text-muted-foreground max-w-full text-xs wrap-anywhere'>{details}</p>
         <div className='mt-1'>
-          {list === 'library' ? <ReadingActions item={item} /> : null}
+          {list === 'library' ? (
+            <ReadingActions
+              item={item}
+              finished={finished}
+              onFinished={() => {
+                setFinished(true);
+              }}
+            />
+          ) : null}
           {list === 'wishlist' && !got ? <WishActions item={item} /> : null}
         </div>
       </div>
