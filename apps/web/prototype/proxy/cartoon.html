@@ -255,6 +255,9 @@
           [450, 416],
         ],
       ];
+      const YAWN = { x: 0.84, y: 0.76, jaw: 0.72 };
+      JAW[1] = JAW[1].map((p, i) => p.map((v, k) => JAW[0][i][k] + (v - JAW[0][i][k]) * YAWN.jaw));
+      MOUTH[1] = MOUTH[1].map(([x, y]) => [516 + (x - 516) * YAWN.x, 388 + (y - 388) * YAWN.y]);
       const morph = (m, o) => m[0].map((p, i) => [p[0] + (m[1][i][0] - p[0]) * o, p[1] + (m[1][i][1] - p[1]) * o]);
       const curve = (pts) => {
         let d = '';
@@ -407,7 +410,7 @@
         <g data-p="trunk"><path d="${BACK}" fill="${FUR}" ${ink}/><g clip-path="url(#${u}back)">${rim('M364 470C352 520 342 560 338 598', 0.8)}${rim('M653 474C668 515 680 555 686 588')}</g><path d="M361 498C350 530 342 565 338 596M654 480C668 515 680 555 686 586" fill="none" ${ink}/></g>
         <g><path d="${HL}L424 770L400 620Z" fill="${FUR}"/><g clip-path="url(#${u}hl)"><path d="M364 590C368 640 374 680 384 716C360 722 336 720 318 712L330 780H430L400 690Z" fill="${DEEP}"/>${rim('M356 580C338 588 326 598 318 606C302 622 294 645 294 668C294 692 298 716 296 752', 0.95)}</g><path d="${HL}" fill="none" ${ink}/>
           <path d="${HR}L607 771L625 620Z" fill="${FUR}"/><g clip-path="url(#${u}hr)"><path d="M654 590C656 640 658 680 650 706C680 706 706 700 728 684L700 780H600L630 690Z" fill="${DEEP}"/>${rim('M664 572C678 580 688 586 696 590C716 600 731 632 731 662C731 695 724 730 722 776')}</g><path d="${HR}" fill="none" ${ink}/>
-          <path d="${PAWL}" fill="#26282a" ${ink}/><path d="${PAWR}" fill="#26282a" ${ink}/><path d="M380 770C373 778 373 792 379 801M406 774C398 782 397 792 400 801M633 769C641 778 645 790 640 801M658 768C666 777 668 789 662 800" fill="none" ${ink} stroke-width="5"/></g>
+          <g fill="#160d08" opacity=".5"><ellipse cx="386" cy="804" rx="47" ry="7"/><ellipse cx="645" cy="803" rx="47" ry="7"/></g><path d="${PAWL}" fill="#26282a" ${ink}/><path d="${PAWR}" fill="#26282a" ${ink}/><path d="M380 770C373 778 373 792 379 801M406 774C398 782 397 792 400 801M633 769C641 778 645 790 640 801M658 768C666 777 668 789 662 800" fill="none" ${ink} stroke-width="5"/></g>
         <g data-p="chest"><path d="${TORSO}" fill="${FUR}" ${ink}/><g clip-path="url(#${u}torso)"><path d="M444 600Q478 638 512 646Q548 638 580 600L550 636C547 680 540 735 531 794H500C492 735 480 680 474 637Z" fill="${DEEP}"/><path data-p="chin" d="M360 300H660V424C640 456 580 478 512 478C446 478 392 460 364 426Z" fill="#1b1b1d"/>${rim('M388 393C376 415 364 455 360 500C359 545 356 580 346 628', 0.95)}${rim('M627 400C642 425 653 460 655 500C657 530 662 562 672 600', 0.9)}</g>
           <path d="${TORSO}" fill="none" ${ink}/><path d="M454 610C462 620 471 627 474 637C480 680 492 735 499 780L500 803M566 612C558 622 552 626 550 636C547 680 540 735 531 778L529 803" fill="none" ${ink}/><path d="M438 796C432 808 433 820 440 829M461 797C457 810 460 824 468 831M559 795C561 808 561 820 556 831M586 795C592 806 593 818 589 829" fill="none" ${ink} stroke-width="5"/>
           <path d="M512 467C518 476 528 482 543 485C536 487 534 489 533 491C536 494 539 497 539 501C536 500 535 500 534 502C535 508 536 513 534 517C531 514 530 512 528 512C528 517 527 521 525 524C523 521 522 520 521 520C520 527 518 533 514 538C511 533 509 527 508 522C507 524 506 526 507 529C503 526 501 521 500 515C498 517 497 518 496 520C493 514 493 508 495 502C493 502 492 502 491 503C491 499 493 496 495 493C492 493 489 493 487 494C496 486 506 479 512 467Z" fill="#fbfaf6"/></g>
@@ -420,8 +423,8 @@
           <path d="M458 168Q512 152 563 168M660 262C668 278 672 292 672 308C671 332 664 352 652 372" fill="none" ${ink}/><path data-p="jaw" fill="none" ${ink} stroke-width="${small ? 8.5 : 7.4}"/>
           <g data-p="eyes">${eye('l')}${eye('r')}</g>
           <g clip-path="url(#${u}mouth)"><path data-p="mouth" fill="#3b1518" stroke="#74343a" stroke-width="15"/>
-            <g data-p="jawset"><path d="M497 420C497 408 535 408 535 420L540 474C541 490 529 493 516 493C503 493 491 490 492 474Z" fill="#c4666b"/><path d="M516 424V476" stroke="#a04b52" stroke-width="4" stroke-linecap="round" fill="none"/></g><g data-p="lowfangs"><path d="M481 492Q482 474 487 466Q493 476 494 494ZM551 492Q550 474 545 466Q539 476 538 494Z" fill="#fbf7ec"/></g>
-            <g data-p="fangs" fill="#fbf7ec"><path d="M477 378H497Q495 404 488 416Q479 404 477 378ZM555 378H535Q537 404 544 416Q553 404 555 378Z"/></g></g>
+            <g transform="translate(516 388) scale(${YAWN.x} ${YAWN.y}) translate(-516 -388)"><g data-p="jawset"><path d="M497 420C497 408 535 408 535 420L540 474C541 490 529 493 516 493C503 493 491 490 492 474Z" fill="#c4666b"/><path d="M516 424V476" stroke="#a04b52" stroke-width="4" stroke-linecap="round" fill="none"/></g><g data-p="lowfangs"><path d="M481 492Q482 474 487 466Q493 476 494 494ZM551 492Q550 474 545 466Q539 476 538 494Z" fill="#fbf7ec"/></g>
+            <g data-p="fangs" fill="#fbf7ec"><path d="M477 378H497Q495 404 488 416Q479 404 477 378ZM555 378H535Q537 404 544 416Q553 404 555 378Z"/></g></g></g>
           <g data-p="nose"><path d="M494 364Q516 360 538 364C540 373 534 377 529 379C524 387 520 389 516 389C512 389 508 387 503 379C498 377 492 373 494 364Z" fill="#6a474d"/><path d="M498 372q9 -1 11 9q-7 -1 -11 -9zM534 372q-9 -1 -11 9q7 -1 11 -9z" fill="${INK}"/>
           <path d="M492 352C490 362 491 372 498 377C504 380 509 388 516 389C523 388 528 380 534 377C541 372 542 362 540 352M494 364Q516 360 538 364" fill="none" ${ink} stroke-width="${small ? 6 : 4.6}"/></g><path data-p="lip" fill="none" ${ink} stroke-width="${small ? 6 : 4.6}"/><path data-p="mouth" fill="none" ${ink} stroke-width="${small ? 6 : 4.6}"/>
           <g clip-path="url(#${u}furw)" fill="none" stroke="var(--wi, #f7f3ea)" stroke-width="${ww}" stroke-linecap="round">${fan}</g>${small ? '' : `<path data-p="eyes" d="${BROWS.join('')}" fill="none" stroke="var(--wi, #f7f3ea)" stroke-width="2.800" stroke-linecap="round"/>`}
@@ -436,7 +439,7 @@
       const REST = { breath: 0, blink: 0, earL: 0, earR: 0, tail: 0, tip: 0, lift: 0, wide: 0, yawn: 0 };
       /* the tail lies on the shelf, folds over its front edge at HINGE, and only what hangs below moves */
       const HINGE = [234, 868],
-        LYING = 'M410 784C350 782 300 780 268 802C244 818 233 840 234 868';
+        LYING = 'M420 758C374 755 322 756 284 780C250 802 235 834 234 868';
       const HANG = (() => {
         const cubic = (p, t) =>
           [0, 1].map((i) => (1 - t) ** 3 * p[0][i] + 3 * (1 - t) ** 2 * t * p[1][i] + 3 * (1 - t) * t * t * p[2][i] + t ** 3 * p[3][i]);
@@ -470,32 +473,32 @@
         set('chest', 'transform', `translate(515 834) scale(${1 + 0.004 * p.breath} ${s}) translate(-515 -834)`);
         set('trunk', 'transform', `translate(515 834) scale(${1 + 0.008 * p.breath} ${s}) translate(-515 -834)`);
         const [lx, ly] = cat.look,
-          y = -4.6 * p.breath - 11 * p.lift - 17 * p.yawn + ly * 2 * (1 - p.yawn);
-        const head = `translate(${lx * 3} ${y}) rotate(${lx * 1.6 - 2.2 * p.lift - 3.5 * p.yawn} 515 420)`;
+          y = -4.6 * p.breath - 11 * p.lift - 11 * p.yawn + ly * 2 * (1 - p.yawn);
+        const head = `translate(${lx * 3} ${y}) rotate(${lx * 1.6 - 2.2 * p.lift - 2.5 * p.yawn} 515 420)`;
         set('head', 'transform', head);
         set('whisk', 'transform', head);
-        set('chin', 'transform', `translate(${lx * 2} ${y * 0.6 + 58 * p.yawn})`);
-        set('earL', 'transform', `rotate(${p.earL - 3 * p.lift - 15 * p.yawn} 446 186)`);
-        set('earR', 'transform', `rotate(${p.earR + 3 * p.lift + 15 * p.yawn} 577 186)`);
+        set('chin', 'transform', `translate(${lx * 2} ${y * 0.6 + 38 * p.yawn})`);
+        set('earL', 'transform', `rotate(${p.earL - 3 * p.lift - 11 * p.yawn} 446 186)`);
+        set('earR', 'transform', `rotate(${p.earR + 3 * p.lift + 11 * p.yawn} 577 186)`);
         const F = FACES[cat.face ?? face];
         const o = p.yawn,
           m = morph(MOUTH, o),
           j = morph(JAW, o);
         set('mouth', 'd', `M${pt(m[0])}${curve(m.slice(1))}Z`);
-        set('lip', 'd', `M516 ${389 - 13 * o}V${mix(400, 397, o)}`);
+        set('lip', 'd', `M516 ${389 - 9 * o}V${mix(400, 395, o)}`);
         set('jaw', 'd', `M652 372${curve(j)}`);
         set(
           'skull',
           'd',
           `M458 168Q512 152 563 168C612 180 646 218 660 262C668 278 672 292 672 308C671 332 664 352 652 372${curve(j)}C354 345 349 328 349 309C349 290 354 278 360 264C374 218 408 180 458 168Z`,
         );
-        set('eyes', 'transform', `translate(0 ${-9 * o})`);
-        set('nose', 'transform', `translate(0 ${-13 * o})`);
+        set('eyes', 'transform', `translate(0 ${-6 * o})`);
+        set('nose', 'transform', `translate(0 ${-9 * o})`);
         set('jawset', 'transform', `translate(0 ${-84 * (1 - o)})`);
         set('fangs', 'transform', `translate(0 ${378 + 22 * (1 - o)}) scale(1 ${Math.min(1, 1.25 * o)}) translate(0 -378)`);
         set('lowfangs', 'transform', `translate(0 ${496 - 84 * (1 - o)}) scale(1 ${Math.min(1, 1.25 * o)}) translate(0 -496)`);
-        set('fanL', 'transform', `translate(0 ${-10 * o}) rotate(${9 * o} 455 383)`);
-        set('fanR', 'transform', `translate(0 ${-10 * o}) rotate(${-9 * o} 577 383)`);
+        set('fanL', 'transform', `translate(0 ${-10 * o}) rotate(${6 * o} 455 383)`);
+        set('fanR', 'transform', `translate(0 ${-10 * o}) rotate(${-6 * o} 577 383)`);
         for (const k of ['l', 'r']) {
           const e = (k === 'l' ? left : right)(F.eye),
             shut = Math.max(0, p.blink),
