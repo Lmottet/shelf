@@ -29,7 +29,9 @@ Choosing a book anywhere: [Home](home.md), [My library](library.md), [Wishlist](
    7. your Readings, past and current, and your past Loans.
 3. **About the book:** Series and Series position, then Format and Length, year, language and ISBN.
    Authors and Series are links. A book added by hand says so in one quiet line, without saying who
-   added it.
+   added it. A book with data from the BnF (its `bnf_retrieved_on` is set, whatever its source)
+   credits it in one quiet line, "Source : BnF" with that date, in French and English, which its
+   licence requires (ADR 0016).
 4. **Who has it:** the members who own it, with "lent" where it applies, and, apart from them, those
    who borrowed it (they may have given it back) or have it on their Wishlist. Then the same for the
    same tome in other editions.

@@ -148,6 +148,7 @@ fn candidate(isbn13: &str, info: VolumeInfo) -> Option<Candidate> {
             .and_then(|l| Language::parse(&l)),
         format: Format::Physical,
         page_count: PageCount::provided(&info.page_count),
+        bnf_retrieved_on: None,
     })
 }
 

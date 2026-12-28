@@ -9,7 +9,7 @@ use shelf_api::{
     ratelimit::RateLimiter, router::build_router, state::AppState,
 };
 use sqlx::PgPool;
-use wiremock::MockServer;
+use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path_regex};
 
 use super::bearer_for;
 
@@ -20,8 +20,8 @@ pub(crate) struct TestApp {
     pub state: AppState,
     pub db: PgPool,
     pub clock: Clock,
-    /// Stands in for Open Library, Google Books and Google's JWKS/token endpoints
-    /// and Expo.
+    /// Stands in for Open Library, the BnF, Google Books, Google's JWKS/token
+    /// endpoints and Expo. The BnF has no record unless a test says otherwise.
     pub mock: MockServer,
     pub config: Config,
 }
@@ -59,6 +59,7 @@ impl TestApp {
 
     async fn build(pool: PgPool, limiter: RateLimiter, env: &[(&str, &str)]) -> Self {
         let mock = MockServer::start().await;
+        bnf_knows_nothing(&mock).await;
         let config = test_config_with(&mock.uri(), env);
         let clock = Clock::real();
         let mut state = AppState::new(Arc::new(config.clone()), pool.clone(), clock.clone());
@@ -75,6 +76,17 @@ impl TestApp {
             config,
         }
     }
+}
+
+/// The BnF's answer for an ISBN it has no record of, which is most of them: a
+/// test that mounts its own, at wiremock's default priority, goes first.
+async fn bnf_knows_nothing(mock: &MockServer) {
+    let no_record = include_str!("../fixtures/bnf/no-record.xml");
+    Mock::given(path_regex("^/bnf/"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(no_record.as_bytes(), "text/xml"))
+        .with_priority(10)
+        .mount(mock)
+        .await;
 }
 
 /// A valid `Config` whose external base URLs all live under `base`.
@@ -96,6 +108,7 @@ fn test_config_with(base: &str, env: &[(&str, &str)]) -> Config {
             "GIT_SHA" => TEST_SHA.into(),
             "OPEN_LIBRARY_BASE_URL" => format!("{base}/openlibrary"),
             "GOOGLE_BOOKS_BASE_URL" => format!("{base}/books"),
+            "BNF_BASE_URL" => format!("{base}/bnf/SRU"),
             "GOOGLE_JWKS_URL" => format!("{base}/google/jwks"),
             "GOOGLE_TOKEN_URL" => format!("{base}/google/token"),
             "PROVIDER_MIN_INTERVAL_MS" => "0".into(),

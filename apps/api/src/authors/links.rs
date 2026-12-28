@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::{
     error::ApiError,
     ids::{AuthorId, EditionId},
-    text::Name,
+    text::{Name, fold},
 };
 
 /// The most Authors a User or an Admin may give one Edition: each new name is
@@ -75,9 +75,89 @@ impl AuthorIdentity {
         }
     }
 
+    pub(crate) fn name(&self) -> &str {
+        self.name.as_str()
+    }
+
     pub(crate) fn into_name(self) -> String {
         self.name.into_inner()
     }
+}
+
+/// Whether two names may be one person's, however the first names are written:
+/// case, accents, dots and hyphens are ignored, a first name matches its
+/// initial, and initials after it may be left out ("J.R.R. Tolkien" is "John
+/// Ronald Reuel Tolkien", "Ursula Le Guin" is "Ursula K. Le Guin"). The first
+/// name must match and the last word, the surname, be the same. It is not
+/// transitive ("J. Smith" may be John or Jane), so a caller never picks one of
+/// several matches.
+pub(crate) fn may_be_one_person(one: &str, other: &str) -> bool {
+    let (one, other) = (plain(one), plain(other));
+    let ((one, surname), (other, other_surname)) = (parts(&one), parts(&other));
+    let (short, long) = if one.len() <= other.len() {
+        (one, other)
+    } else {
+        (other, one)
+    };
+    surname == other_surname
+        && match (short.split_first(), long.split_first()) {
+            (Some((first, short)), Some((other_first, long))) => {
+                same_name(first, other_first) && all_but_initials(short, long)
+            }
+            (None, None) => true,
+            _ => false,
+        }
+}
+
+/// Whether two first names are equal, or one is the other's initial.
+fn same_name(one: &str, other: &str) -> bool {
+    let initial_of = |a: &str, b: &str| a.chars().count() == 1 && b.starts_with(a);
+    one == other || initial_of(one, other) || initial_of(other, one)
+}
+
+/// Whether `long` is `short`, name for name and in order, plus initials.
+fn all_but_initials(short: &[&str], long: &[&str]) -> bool {
+    // `matched[n]`: the words of `long` so far can account for the first n of
+    // `short`. Trying the choices one by one could take for ever.
+    let mut matched = vec![false; short.len() + 1];
+    matched[0] = true;
+    for word in long {
+        let left_out = word.chars().count() == 1;
+        for n in (0..=short.len()).rev() {
+            matched[n] =
+                matched[n] && left_out || n > 0 && matched[n - 1] && same_name(short[n - 1], word);
+        }
+    }
+    matched[short.len()]
+}
+
+/// [`fold`]ed, with the letters that have no accent to drop spelt out, as the
+/// database's `match_key` does.
+fn plain(name: &str) -> String {
+    fold(name)
+        .replace('œ', "oe")
+        .replace('æ', "ae")
+        .replace('ß', "ss")
+        .replace('ø', "o")
+        .replace('ł', "l")
+        .replace('đ', "d")
+        .replace('’', "'")
+}
+
+fn words(name: &str) -> impl DoubleEndedIterator<Item = &str> {
+    name.split(|c: char| c.is_whitespace() || c == '.')
+        .filter(|word| !word.is_empty())
+}
+
+/// The first names, those joined by a hyphen apart, and the surname.
+fn parts(name: &str) -> (Vec<&str>, &str) {
+    let mut words = words(name);
+    let surname = words.next_back().unwrap_or_default();
+    let first = words
+        .flat_map(|word| word.split(['-', '\u{2010}']))
+        .filter(|word| !word.is_empty())
+        .collect();
+    (first, surname)
 }
 
 /// One writer of Authors at a time, until commit, so two first books of a new
@@ -95,15 +175,18 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 }
 
 /// The Author this identity names: by Open Library id, then Wikidata id, then
-/// name (the database's `match_key`), else a new one. An id a merge dropped
-/// still names the survivor, unless another Author has it. A namesake with
-/// another Open Library or Wikidata id is someone else. A match by Wikidata id
-/// or name learns the ids the Author lacks. Nobody else can hold one of those,
-/// since its holder would have matched first. An Open Library match is left as
-/// it is: the Wikidata id it might lack can already be another Author's.
+/// name (the database's `match_key`, the oldest of several), then, with
+/// `other_spellings`, the one Author whose name [may be the same
+/// person's](may_be_one_person), else a new one. An id a merge dropped still
+/// names the survivor, unless another Author has it. A namesake with another
+/// Open Library or Wikidata id is someone else. A match by Wikidata id or name
+/// learns the ids the Author lacks. Nobody else can hold one of those, since
+/// its holder would have matched first. An Open Library match is left as it is:
+/// the Wikidata id it might lack can already be another Author's.
 async fn match_or_create(
     tx: &mut PgConnection,
     who: &AuthorIdentity,
+    other_spellings: bool,
     now: OffsetDateTime,
 ) -> Result<AuthorId, ApiError> {
     let found = sqlx::query!(
@@ -127,14 +210,45 @@ async fn match_or_create(
     )
     .fetch_optional(&mut *tx)
     .await?;
-    let Some(found) = found else {
+    let found = match found {
+        None if other_spellings => sole_other_spelling(tx, who).await?.map(|id| (id, false)),
+        found => found.map(|author| (author.id.into(), author.by_ol_id)),
+    };
+    let Some((id, by_ol_id)) = found else {
         return create(tx, who, now).await;
     };
-    if !found.by_ol_id {
+    if !by_ol_id {
         let (ol, wikidata) = (who.ol_author_id.as_deref(), who.wikidata_id.as_deref());
-        fill_ids(tx, found.id.into(), ol, wikidata, now).await?;
+        fill_ids(tx, id, ol, wikidata, now).await?;
     }
-    Ok(found.id.into())
+    Ok(id)
+}
+
+/// The Author whose name may be this person's, written otherwise, when only
+/// one is. One with another Open Library or Wikidata id is someone else.
+async fn sole_other_spelling(
+    tx: &mut PgConnection,
+    who: &AuthorIdentity,
+) -> Result<Option<AuthorId>, ApiError> {
+    let surname = words(who.name()).next_back().unwrap_or_default();
+    let namesakes = sqlx::query!(
+        r#"SELECT id, name FROM authors
+         WHERE strpos(match_key, match_key($3)) > 0
+           AND ($1::text IS NULL OR ol_author_id IS NULL OR ol_author_id = $1)
+           AND ($2::text IS NULL OR wikidata_id IS NULL OR wikidata_id = $2)"#,
+        who.ol_author_id,
+        who.wikidata_id,
+        surname,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut same = namesakes
+        .into_iter()
+        .filter(|author| may_be_one_person(who.name(), &author.name));
+    Ok(match (same.next(), same.next()) {
+        (Some(only), None) => Some(only.id.into()),
+        _ => None,
+    })
 }
 
 /// Give the Author the ids they lack; one already set stays.
@@ -186,15 +300,18 @@ async fn create(
 
 /// Make these people, matched or created, the Edition's Authors, in order.
 /// Call it in the transaction that writes the Edition, after [`lock`].
+/// `other_spellings` also lets a name join an Author who writes it otherwise,
+/// for a lookup that used BnF data.
 pub(crate) async fn set_by_identity(
     tx: &mut PgConnection,
     edition: EditionId,
     people: &[AuthorIdentity],
+    other_spellings: bool,
     now: OffsetDateTime,
 ) -> Result<(), ApiError> {
     let mut ids = Vec::with_capacity(people.len());
     for who in people {
-        ids.push(match_or_create(tx, who, now).await?);
+        ids.push(match_or_create(tx, who, other_spellings, now).await?);
     }
     set(tx, edition, &ids).await
 }

@@ -165,6 +165,8 @@ pub struct Candidate {
     pub(crate) language: Option<Language>,
     pub(crate) format: Format,
     pub(crate) page_count: Option<PageCount>,
+    /// Set when any of this is from the BnF, whose licence asks for the date.
+    pub(crate) bnf_retrieved_on: Option<Day>,
 }
 
 /// Save a provider's answer as the shared Edition of `isbn`, and return
@@ -184,8 +186,8 @@ pub(crate) async fn insert_shared(
     let inserted = sqlx::query!(
         r#"INSERT INTO editions
              (id, title, cover_url, publication_year, language, format,
-              isbn13, source, fetched_at, created_at, page_count)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10)
+              isbn13, source, fetched_at, created_at, page_count, bnf_retrieved_on)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $11)
            ON CONFLICT (isbn13) DO NOTHING"#,
         id.get(),
         &c.title as &Title,
@@ -197,12 +199,15 @@ pub(crate) async fn insert_shared(
         c.source as Source,
         now,
         c.page_count.map(|v| v.0),
+        c.bnf_retrieved_on as Option<Day>,
     )
     .execute(&mut *tx)
     .await?;
     // Only the scan that creates the Edition writes what hangs off it.
     if inserted.rows_affected() == 1 {
-        links::set_by_identity(&mut tx, id, &c.authors, now).await?;
+        // The BnF writes first names in full where others write initials.
+        let other_spellings = c.bnf_retrieved_on.is_some();
+        links::set_by_identity(&mut tx, id, &c.authors, other_spellings, now).await?;
         seed::apply(&mut tx, id, &c.series, added_by, now).await?;
     }
     let edition = by_isbn(&mut tx, isbn)

@@ -2,13 +2,14 @@
 //! candidate the User must confirm first.
 //!
 //! [`IsbnLookup`] owns everything in between: the order of the sources (shared
-//! Edition, the miss table, Open Library, Google
-//! Books), the per-User limit, the overall deadline, the spacing of outbound
-//! calls and what is held in memory. The handlers in `routes` only translate.
+//! Edition, the miss table, Open Library and, for a French ISBN, the BnF at
+//! once, then Google Books), the per-User limit, the overall deadline, the
+//! spacing of outbound calls and what is held in memory. The handlers in `routes` only translate.
 //! Nothing here ever changes anyone's Library.
 
 use std::{
     collections::HashMap,
+    pin::pin,
     sync::{Arc, Mutex, Weak},
     time::Duration,
 };
@@ -26,6 +27,7 @@ use crate::{
     ratelimit::RateLimiter,
 };
 
+mod bnf;
 mod google_books;
 mod held;
 mod open_library;
@@ -68,6 +70,7 @@ pub struct IsbnLookup {
     deadline: Duration,
     per_user: RateLimiter,
     open_library: open_library::OpenLibrary,
+    bnf: bnf::Bnf,
     google_books: google_books::GoogleBooks,
     /// Google's terms forbid permanent copies, so its hits wait here for the
     /// User's confirm, for as long as `Cache-Control` allows.
@@ -90,6 +93,7 @@ impl IsbnLookup {
             deadline: config.isbn_lookup_deadline,
             per_user,
             open_library: open_library::OpenLibrary::new(config, clock.clone()),
+            bnf: bnf::Bnf::new(config, clock.clone(), config.isbn_lookup_deadline),
             google_books: google_books::GoogleBooks::new(config),
             to_confirm: Held::default(),
             asking: Mutex::default(),
@@ -110,8 +114,6 @@ impl IsbnLookup {
         }
         let start = Instant::now();
         let by = start + self.deadline;
-        // Series give up early enough to leave the Edition time to be saved.
-        let series_by = start + self.deadline * 7 / 8;
         let turn = self.turn(&isbn);
         let Ok(_turn) = timeout_at(by, turn.lock()).await else {
             tracing::warn!("ISBN lookup gave up waiting for another of the same book");
@@ -122,7 +124,7 @@ impl IsbnLookup {
             return Ok(known);
         }
 
-        let hit = match in_time(by, self.ask_both(&isbn, series_by)).await {
+        let hit = match in_time(by, self.ask_sources(&isbn, start)).await {
             Answer::Known(hit) => hit,
             Answer::Unknown => {
                 self.record_miss(&isbn).await?;
@@ -203,18 +205,71 @@ impl IsbnLookup {
         turn
     }
 
-    /// Google Books is only asked when Open Library has no hit. The ISBN is
-    /// unknown only if both say so.
-    async fn ask_both(&self, isbn: &Isbn13, series_by: Instant) -> Answer<Hit> {
-        let first = match self.open_library.find(isbn, series_by, &self.db).await {
+    /// Google Books is only asked when neither Open Library nor the BnF has a
+    /// hit. The ISBN is unknown only if every source asked says so.
+    async fn ask_sources(&self, isbn: &Isbn13, start: Instant) -> Answer<Hit> {
+        let open = match self.ask_open_data(isbn, start).await {
             Answer::Known(candidate) => return Answer::Known(Hit::Open(candidate)),
             Answer::Unknown => Answer::Unknown,
             Answer::Unavailable => Answer::Unavailable,
         };
         match self.google_books.find(isbn).await {
             Answer::Known((candidate, ttl)) => Answer::Known(Hit::Google(candidate, ttl)),
-            Answer::Unknown => first,
+            Answer::Unknown => open,
             Answer::Unavailable => Answer::Unavailable,
+        }
+    }
+
+    /// The sources whose data may be kept: Open Library and, for a French
+    /// ISBN, the BnF, asked at once and combined when both have the book.
+    /// Each waits for the other until the deadline; one that fails or is too
+    /// slow leaves the other's answer as it is.
+    async fn ask_open_data(&self, isbn: &Isbn13, start: Instant) -> Answer<Candidate> {
+        // Each step gives up early enough to leave the next ones their time:
+        // series and the Edition to be saved, the BnF also Google Books to be
+        // asked when Open Library has no hit. Open Library is only cut short
+        // when the BnF has the book.
+        let by = |sixteenths| start + self.deadline * sixteenths / 16;
+        let open_library = self.open_library.find(isbn, by(14), &self.db);
+        if !isbn.is_french() {
+            return open_library.await;
+        }
+        let mut open_library = pin!(open_library);
+        let mut bnf = pin!(self.bnf.find(isbn));
+        let (ours, theirs) = tokio::select! {
+            biased;
+            ours = &mut open_library => {
+                let until = match ours {
+                    Answer::Known(_) => by(15),
+                    _ => by(12),
+                };
+                let theirs = timeout_at(until, bnf).await.unwrap_or_else(|_| {
+                    tracing::warn!("BnF ran out of time");
+                    Answer::Unavailable
+                });
+                (ours, theirs)
+            }
+            theirs = &mut bnf => {
+                let ours = match theirs {
+                    Answer::Known(_) => {
+                        timeout_at(by(15), open_library).await.unwrap_or_else(|_| {
+                            tracing::warn!("Open Library ran out of time");
+                            Answer::Unavailable
+                        })
+                    }
+                    _ => open_library.await,
+                };
+                (ours, theirs)
+            }
+        };
+        match (ours, theirs) {
+            (Answer::Known(ours), Answer::Known(theirs)) => {
+                Answer::Known(theirs.combined_with(ours))
+            }
+            (Answer::Known(ours), _) => Answer::Known(ours),
+            (_, Answer::Known(theirs)) => Answer::Known(theirs.alone()),
+            (Answer::Unknown, Answer::Unknown) => Answer::Unknown,
+            _ => Answer::Unavailable,
         }
     }
 

@@ -27,6 +27,7 @@ jiff = { version = "1.0", default-features = false, features = ["static"] }
 jsonwebtoken = { version = "12.0", features = ["aws_lc_rs"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "form"] }
+roxmltree = "0.21"
 rusty-s3 = { version = "0.12.0", default-features = false, features = ["aws-lc-rs", "xml"] }
 secrecy = "0.10"
 # No default features: they bring native-tls, which deny.toml bans, logs, sessions, and a panic

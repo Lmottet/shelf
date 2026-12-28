@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (source order amended by ADR 0016)
 ---
 
 # ISBN lookup: Open Library, then Google Books, then a manual Edition

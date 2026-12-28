@@ -62,6 +62,8 @@ pub struct Config {
     pub admin_emails: Vec<Email>,
     pub open_library_base_url: Url,
     pub google_books_base_url: Url,
+    /// The BnF's SRU search, asked about French ISBNs.
+    pub bnf_base_url: Url,
     pub google_jwks_url: Url,
     pub google_token_url: Url,
     /// Without it there is no Discord bot.
@@ -69,7 +71,8 @@ pub struct Config {
     pub discord_api_base_url: Url,
     /// Overall budget for one ISBN lookup.
     pub isbn_lookup_deadline: Duration,
-    /// Timeout for each outbound provider call.
+    /// Timeout for each outbound provider call, except the BnF's, which is
+    /// bounded by the lookup deadline alone.
     pub provider_timeout: Duration,
     /// Minimum spacing between outbound calls to one provider. The default
     /// stays under the 3 per second Open Library allows identified clients.
@@ -113,6 +116,7 @@ impl fmt::Debug for Config {
                 "google_books_base_url",
                 &self.google_books_base_url.as_str(),
             )
+            .field("bnf_base_url", &self.bnf_base_url.as_str())
             .field("google_jwks_url", &self.google_jwks_url.as_str())
             .field("google_token_url", &self.google_token_url.as_str())
             .field("discord_bot_token", &self.discord_bot_token)
@@ -331,6 +335,11 @@ impl Config {
             "GOOGLE_BOOKS_BASE_URL",
             Some("https://www.googleapis.com/books/v1"),
         );
+        let bnf_base_url = r.url(
+            "BNF_BASE_URL",
+            Some("https://catalogue.bnf.fr/api/SRU"),
+            &["http", "https"],
+        );
         let google_jwks_url = r.url(
             "GOOGLE_JWKS_URL",
             Some("https://www.googleapis.com/oauth2/v3/certs"),
@@ -389,6 +398,7 @@ impl Config {
             admin_emails,
             open_library_base_url,
             google_books_base_url,
+            bnf_base_url,
             google_jwks_url,
             google_token_url,
             discord_bot_token,

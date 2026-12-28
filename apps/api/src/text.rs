@@ -2,7 +2,17 @@
 //! what a provider said is made to fit. NULs, which Postgres cannot store, are
 //! refused in requests by [`crate::extract`] and dropped from providers here.
 
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+
 use crate::error::ApiError;
+
+/// Lower case and without accents, for matching what people wrote.
+pub(crate) fn fold(text: &str) -> String {
+    text.nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase)
+        .collect()
+}
 
 /// Typed text: trimmed, not blank, at most `max_chars` characters.
 pub(crate) fn typed(raw: &str, max_chars: usize) -> Option<String> {
