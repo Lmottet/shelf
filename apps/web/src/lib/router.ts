@@ -31,7 +31,7 @@ export function createAppRouter({ queryClient, i18n, history }: RouterContext & 
     defaultErrorComponent: ErrorScreen,
     // "Can't reach Shelf" is not one: the query cache has already handed over what `GET /me` answered,
     // which says whether that is worth a report.
-    defaultOnCatch: (error: Error) => {
+    defaultOnCatch: (error: unknown) => {
       if (!(error instanceof ShelfUnreachableError)) reportError(error);
     },
     // Route loaders read through the query cache, which decides freshness.

@@ -29,6 +29,8 @@ const nonsense = () => HttpResponse.json({ note: 'Ursule’s' });
 const failing = (status: number, code: Parameters<typeof aProblem>[1]) => () =>
   problemResponse(aProblem(status, code, { detail: `bo@example.com wrote "my private note"`, request_id: 'req-500' }));
 
+const unavailable = () => problemResponse(aProblem(503, 'unavailable'));
+
 /** An answer that is no Problem. */
 const htmlFailure = () => new HttpResponse('<html>', { status: 500 });
 
@@ -182,11 +184,12 @@ describe('what the API answers', () => {
   });
 
   it.each([
-    ['the API is unavailable', () => problemResponse(aProblem(503, 'unavailable'))],
+    ['the API is unavailable', unavailable],
     ['there is no network', () => HttpResponse.error()],
   ])('does not report that nobody can be told signed in when %s', async (_, answer) => {
     const reports = startTestReporting();
-    server.use(http.get(apiUrl(getGetMeUrl()), answer));
+    const meUrl = apiUrl(getGetMeUrl());
+    server.use(http.get(meUrl, answer));
 
     renderApp(guildsPath, { languages: ['en'] });
 
