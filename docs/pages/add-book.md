@@ -40,10 +40,10 @@ Adding the book never happens by itself: looking up only shows it.
   - owned: "You already have it", with a link to the book;
   - Wishlist: "Got it", as on the Wishlist, and a link to the book, where borrowing it starts;
   - borrowed: "You borrowed it", with "I own it now" and a link to the book.
-- **Borrowed, from whom?** After the press, and optional: the name of who lent it, and the date,
-  today unless you change or clear it. It also
-  offers the members who own the book and have not lent it out, and picking one shows the Loan on
-  their side.
+- **Borrowed, from whom?** After the press, and optional: who lent it, and the date, today unless
+  you change or clear it. You pick a member by default, among those who own the book and have not
+  lent it out, and the Loan shows on their side at once. "Not a platform user" lets you type a name
+  instead.
 - **A member already recorded that they lent it to you:** the borrowed press links to that Loan and
   asks nothing.
 - **Added list:** each entry links to its book, where a mistake is corrected. A trip to adding by
@@ -98,6 +98,6 @@ was opened with, and nothing else typed.
 
 ## API needed first
 
-- [Borrower-started Loans](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender.
+- [Loans between members](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender.
 - [Find an existing Edition by title](https://github.com/Lmottet/shelf/issues/389), so that a book
   without an ISBN is not typed in twice.
