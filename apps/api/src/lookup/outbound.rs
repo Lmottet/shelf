@@ -43,6 +43,8 @@ pub(super) struct Outbound {
     /// Which provider it is, for the log. The host alone: a URL may hold a key.
     provider: String,
     limiter: SlotLimiter,
+    /// See [`Self::search`].
+    search: bool,
 }
 
 impl Outbound {
@@ -76,6 +78,17 @@ impl Outbound {
             client,
             provider,
             limiter: SlotLimiter::new(interval),
+            search: false,
+        }
+    }
+
+    /// For a search address, which answers every question it takes, "nothing
+    /// found" included: a 404 or any other refusal is that provider failing,
+    /// neither "does not know" nor something for us to fix.
+    pub(super) fn search(self) -> Self {
+        Self {
+            search: true,
+            ..self
         }
     }
 
@@ -93,6 +106,23 @@ impl Outbound {
         &self,
         url: Url,
     ) -> Answer<(T, Option<Duration>)> {
+        let (body, max_age) = match self.get_bytes(url).await {
+            Answer::Known(read) => read,
+            Answer::Unknown => return Answer::Unknown,
+            Answer::Unavailable => return Answer::Unavailable,
+        };
+        match serde_json::from_slice::<T>(&body) {
+            Ok(body) => Answer::Known((body, max_age)),
+            Err(e) => {
+                tracing::warn!(error = %e, "provider body unreadable");
+                Answer::Unavailable
+            }
+        }
+    }
+
+    /// The body as it came, for [`Self::get_json_cached`] and for a provider
+    /// that does not answer JSON.
+    pub(super) async fn get_bytes(&self, url: Url) -> Answer<(Vec<u8>, Option<Duration>)> {
         for attempt in 0..2 {
             self.limiter.acquire().await;
             let res = match self.client.get(url.clone()).send().await {
@@ -103,7 +133,7 @@ impl Outbound {
                 }
             };
             let status = res.status();
-            if status == StatusCode::NOT_FOUND {
+            if status == StatusCode::NOT_FOUND && !self.search {
                 return Answer::Unknown;
             }
             if status.is_server_error() && attempt == 0 {
@@ -111,7 +141,9 @@ impl Outbound {
             }
             if !status.is_success() {
                 // A key or a request no provider will take is ours to fix.
-                if matches!(status, StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED) {
+                if !self.search
+                    && matches!(status, StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED)
+                {
                     let status = status.as_u16();
                     let provider = &self.provider;
                     let kind = format_args!("{provider}:{status}");
@@ -126,21 +158,14 @@ impl Outbound {
                 .get(reqwest::header::CACHE_CONTROL)
                 .and_then(|v| v.to_str().ok())
                 .and_then(max_age);
-            let body = match capped::read(res).await {
-                Ok(body) => body,
+            return match capped::read(res).await {
+                Ok(body) => Answer::Known((body, max_age)),
                 Err(Unread::TooLarge) => {
                     tracing::warn!("provider body too large");
-                    return Answer::Unavailable;
+                    Answer::Unavailable
                 }
                 Err(Unread::Failed(e)) => {
                     tracing::warn!(error = %e.without_url(), "provider body read failed");
-                    return Answer::Unavailable;
-                }
-            };
-            return match serde_json::from_slice::<T>(&body) {
-                Ok(body) => Answer::Known((body, max_age)),
-                Err(e) => {
-                    tracing::warn!(error = %e, "provider body unreadable");
                     Answer::Unavailable
                 }
             };

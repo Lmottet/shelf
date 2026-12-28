@@ -5,6 +5,7 @@
 //! answers 302 to /books/{key}.json). Google Books' are captured too.
 
 mod authors;
+mod bnf;
 mod concurrency;
 mod google_books;
 mod open_library;

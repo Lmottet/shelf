@@ -197,6 +197,7 @@ impl OpenLibrary {
                 .and_then(Language::parse),
             format: Format::Physical,
             page_count: PageCount::provided(&doc.number_of_pages),
+            bnf_retrieved_on: None,
         })
     }
 

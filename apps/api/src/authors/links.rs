@@ -50,6 +50,8 @@ pub(crate) struct AuthorIdentity {
     name: Name,
     ol_author_id: Option<String>,
     wikidata_id: Option<String>,
+    /// Join a namesake only when there is one.
+    sole_namesake_only: bool,
 }
 
 impl AuthorIdentity {
@@ -59,6 +61,16 @@ impl AuthorIdentity {
             name,
             ol_author_id: None,
             wikidata_id: None,
+            sole_namesake_only: false,
+        }
+    }
+
+    /// Someone the BnF names: matched by name, and only when one Author bears
+    /// it.
+    pub(crate) fn from_bnf(name: Name) -> Self {
+        Self {
+            sole_namesake_only: true,
+            ..Self::named(name)
         }
     }
 
@@ -100,7 +112,9 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 /// another Open Library or Wikidata id is someone else. A match by Wikidata id
 /// or name learns the ids the Author lacks. Nobody else can hold one of those,
 /// since its holder would have matched first. An Open Library match is left as
-/// it is: the Wikidata id it might lack can already be another Author's.
+/// it is: the Wikidata id it might lack can already be another Author's. For
+/// a BnF name that several Authors bear, none is picked: a new one is created,
+/// which an Admin can merge.
 async fn match_or_create(
     tx: &mut PgConnection,
     who: &AuthorIdentity,
@@ -120,14 +134,15 @@ async fn match_or_create(
          ORDER BY (ol_author_id = $1) IS TRUE DESC, (id = by_ol) IS TRUE DESC,
                   (wikidata_id = $2) IS TRUE DESC, (id = by_wikidata) IS TRUE DESC,
                   created_at, id
-         LIMIT 1"#,
+         LIMIT 2"#,
         who.ol_author_id,
         who.wikidata_id,
         who.name.as_str(),
     )
-    .fetch_optional(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
-    let Some(found) = found else {
+    let ambiguous = who.sole_namesake_only && found.len() > 1;
+    let Some(found) = found.into_iter().next().filter(|_| !ambiguous) else {
         return create(tx, who, now).await;
     };
     if !found.by_ol_id {

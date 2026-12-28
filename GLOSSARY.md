@@ -49,7 +49,7 @@ A specific published version of a book, identified by its ISBN, holding the desc
 _Avoid_: Book (too vague), title, ISBN record
 
 **Author**:
-A person who wrote Editions, shared by all Users. An Edition lists its Authors in order; translators and illustrators are not Authors.
+A person who wrote Editions, shared by all Users. An Edition lists its Authors in order; translators are not Authors, and illustrators are only when the Edition has no writer.
 _Avoid_: Writer, contributor, creator
 
 **Series**:

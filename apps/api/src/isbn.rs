@@ -30,6 +30,11 @@ impl Isbn13 {
         }
     }
 
+    /// Published in French: the 978-2 and 979-10 ranges.
+    pub(crate) fn is_french(&self) -> bool {
+        self.0.starts_with("9782") || self.0.starts_with("97910")
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
