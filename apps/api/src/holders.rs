@@ -152,9 +152,15 @@ pub(crate) async fn get(
 ) -> Result<Json<EditionHolders>, ApiError> {
     editions::require(&state.db, id).await?;
     let tome = memberships::sharing_a_place(&state.db, id).await?;
-    let same_tome = editions::in_order(&state.db, &tome).await?;
+    let same_tome = editions::listed(
+        &mut *state.db.acquire().await?,
+        &tome,
+        editions::Order::Year,
+        None,
+    )
+    .await?;
     let ids: Vec<Uuid> = std::iter::once(id.get())
-        .chain(same_tome.iter().copied())
+        .chain(same_tome.iter().map(Edition::id))
         .collect();
     let mut held: HashMap<Uuid, Vec<Holding>> = HashMap::new();
     for h in items::holdings(&state.db, &ids).await? {
@@ -167,26 +173,20 @@ pub(crate) async fn get(
         owners,
         others,
     } = held_of(id.get());
-    let mut editions = if same_tome.is_empty() {
-        HashMap::new()
-    } else {
-        editions::by_ids(&mut *state.db.acquire().await?, &same_tome).await?
-    };
     let same_tome = same_tome
         .into_iter()
-        .filter_map(|other| {
-            let edition = editions.remove(&other)?;
+        .map(|edition| {
             let Held {
                 mine,
                 owners,
                 others,
-            } = held_of(other);
-            Some(SameTomeEdition {
+            } = held_of(edition.id());
+            SameTomeEdition {
                 edition,
                 mine,
                 owners,
                 others,
-            })
+            }
         })
         .collect();
     Ok(Json(EditionHolders {
@@ -257,14 +257,19 @@ pub(crate) async fn search(
     let mut found = owned(&state.db, &q).await?;
     let more = found.len() > MOST_FOUND;
     let ids: Vec<Uuid> = found.keys().copied().collect();
-    let ids = editions::by_title(&state.db, &ids, MOST_FOUND).await?;
-    let mut editions = editions::by_ids(&mut *state.db.acquire().await?, &ids).await?;
-    let listed = ids
-        .iter()
-        .filter_map(|id| {
-            let holdings = found.remove(id)?;
+    let editions = editions::listed(
+        &mut *state.db.acquire().await?,
+        &ids,
+        editions::Order::Title,
+        Some(MOST_FOUND),
+    )
+    .await?;
+    let listed = editions
+        .into_iter()
+        .filter_map(|edition| {
+            let holdings = found.remove(&edition.id())?;
             Some(OwnedEdition {
-                edition: editions.remove(id)?,
+                edition,
                 owners: holdings.into_iter().map(EditionOwner::from).collect(),
             })
         })

@@ -55,7 +55,7 @@ One form, saved by the same three choices as above: one press creates the book, 
 to the ISBN field of `/library/add`, where the book joins the added list, with "from whom" offered
 if it was borrowed.
 
-1. Title (required).
+1. Title (required), with [the books Shelf already has](#books-shelf-already-has) under it.
 2. Authors, suggested as you type so that the same one isn't created twice. A new name can be added.
 3. Format, physical unless changed.
 4. ISBN, if you know it. It comes filled in when a lookup led here.
@@ -63,6 +63,20 @@ if it was borrowed.
    address of a cover image.
 
 Series is not on this form: it is set on the book page.
+
+### Books Shelf already has
+
+So that a book without an ISBN is not typed in twice. There is no separate search step: as you
+type the title, the first few matching books appear under the field, each with cover, title,
+Authors, year, language and Format, enough to tell two Editions apart.
+
+- **Picking one** replaces the form with that book and the same choices as after an ISBN lookup,
+  "You already have it" included. After adding, you are back on `/library/add`, where it joins the
+  added list.
+- **Picking none** blocks nothing: you go on typing and save your own, with no "are you sure?".
+
+They also appear when a lookup led here with an ISBN, since the book may have been typed in
+without one. Picking one does not give it that ISBN: only an Admin corrects a book.
 
 ## States
 
@@ -94,10 +108,5 @@ was opened with, and nothing else typed.
   the Loan.
 - `POST /me/library/items/{id}/loans` for "from whom", with `started_on` unless the date was cleared.
 - `GET /editions/{id}/holders` for the members who own it.
-- `GET /authors` for suggestions, `POST /editions` to create the book.
-
-## API needed first
-
-- [Loans between members](https://github.com/Lmottet/shelf/issues/388), to pick a member as the lender.
-- [Find an existing Edition by title](https://github.com/Lmottet/shelf/issues/389), so that a book
-  without an ISBN is not typed in twice.
+- `GET /editions?q=` for the books Shelf already has, `GET /authors` for Author suggestions,
+  `POST /editions` to create the book.
