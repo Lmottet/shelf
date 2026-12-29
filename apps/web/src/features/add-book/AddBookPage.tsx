@@ -24,7 +24,7 @@ const route = getRouteApi('/_authenticated/_frame/library/add/');
 export function AddBookPage() {
   const { t } = useTranslation('addBook');
   const id = useId();
-  const { isbn: asked } = route.useSearch();
+  const { isbn: asked, as: intent } = route.useSearch();
   const navigate = route.useNavigate();
   const { books, asking, ask, dirtyRef } = useAdded();
   const [typed, setTyped] = useState<string | null>(null);
@@ -45,7 +45,10 @@ export function AddBookPage() {
     if (isFocusedOnArrival) fieldRef.current?.focus();
   }, [isFocusedOnArrival]);
 
-  const look = (next: string | undefined) => void navigate({ search: next === undefined ? {} : { isbn: Number(next) }, replace: true });
+  const look = (next: string | undefined) =>
+    void navigate({ search: { as: intent, isbn: next === undefined ? undefined : Number(next) }, replace: true });
+
+  const hint = `${id}-hint`;
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -79,7 +82,7 @@ export function AddBookPage() {
               enterKeyHint='search'
               placeholder={t('isbnHint')}
               aria-invalid={isWrong || undefined}
-              aria-describedby={isWrong ? `${id}-error` : undefined}
+              aria-describedby={isWrong ? `${id}-error ${hint}` : hint}
               value={text}
               onFocus={(event) => {
                 event.target.select();
@@ -100,14 +103,21 @@ export function AddBookPage() {
               }}
             />
           </form>
+          <p id={hint} className='text-sm text-muted-foreground'>
+            {t('isbnWhere')}
+          </p>
           {isWrong ? (
             <p id={`${id}-error`} role='alert' className='text-sm text-destructive'>
               {t('invalidIsbn')}
             </p>
           ) : null}
           {isUnknown ? null : (
-            <Link to='/library/add/manual' className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'>
-              {t('byHand')}
+            <Link
+              to='/library/add/manual'
+              search={{ as: intent }}
+              className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
+            >
+              {t('noIsbn')}
             </Link>
           )}
         </div>

@@ -77,7 +77,8 @@
       "borrowed": "You borrowed it."
     },
     "gotIt": "Got it",
-    "ownNow": "I own it now"
+    "ownNow": "I own it now",
+    "as": "Add it as"
   },
   "loan": {
     "lender": "Lent by",

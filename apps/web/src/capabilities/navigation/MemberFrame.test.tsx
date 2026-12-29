@@ -65,7 +65,8 @@ describe('the member navigation', () => {
 });
 
 describe('“Add”', () => {
-  it.each(memberPages)('leads from $path to /library/add', async ({ path, en: title }) => {
+  // The pages that add have no "Add" of their own.
+  it.each(memberPages.filter(({ path }) => !path.startsWith('/library/add')))('leads from $path to /library/add', async ({ path, en: title }) => {
     server.use(itemsHandler(), signedIn());
     const { router, user } = renderApp(path, en);
     await screen.findByRole('heading', { level: 1, name: title });

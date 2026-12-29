@@ -55,7 +55,7 @@ describe('My library', () => {
 
     await user.type(screen.getByRole('searchbox'), 'zzz');
     expect(await screen.findByText('No book matches.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(await screen.findByText('2 books')).toBeVisible();
   });
 
@@ -374,8 +374,8 @@ describe('My library', () => {
     fakeLibrary(anItem('Kindred'));
     renderApp('/library?q=zzz&status=finished', en);
 
-    expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Clear all' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Clear all' })).toHaveLength(1);
   });
 
   it('gives focus back to the book you opened when you return', async () => {

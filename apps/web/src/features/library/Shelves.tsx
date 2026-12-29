@@ -31,6 +31,9 @@ interface ShelvesProps {
   onSearch: (change: Criteria) => void;
 }
 
+/** What an empty list asks to add. */
+const emptyListSearch = { library: {}, wishlist: { as: 'wishlist' } } as const;
+
 /** My library or the Wishlist: the books on their shelves, searched, sorted and filtered in the browser. */
 export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
   const { t } = useTranslation('library');
@@ -62,7 +65,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
       <div className='flex flex-col items-center gap-4 py-16 text-center'>
         <p className='text-lg'>{t(`empty.${name}`)}</p>
         <Button asChild>
-          <Link to='/library/add' ref={takeLostFocus}>
+          <Link to='/library/add' search={emptyListSearch[name]} ref={takeLostFocus}>
             <Plus aria-hidden />
             {t('add')}
           </Link>

@@ -79,7 +79,7 @@ describe('Home', () => {
   it('leads to My library when nothing is being read', async () => {
     fakeLibrary(anItem('Unread'));
     renderApp('/', en);
-    expect(await screen.findByRole('link', { name: 'Start a book in My library' })).toHaveAttribute('href', '/library');
+    expect(await screen.findByRole('link', { name: 'Pick a book' })).toHaveAttribute('href', '/library');
   });
 
   it('logs a page dated today, keeps the book in place, and asks "Finished?" at the last page', async () => {
@@ -189,7 +189,7 @@ describe('Home', () => {
     first.unmount();
 
     renderApp('/', en);
-    expect(await screen.findByRole('link', { name: 'Start a book in My library' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Pick a book' })).toBeVisible();
     expect(screen.queryByText('Finished. Rate it?')).not.toBeInTheDocument();
   });
 
