@@ -10,17 +10,10 @@ import { Button } from '@/components/ui/button';
 import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { lengthFields } from '@/domain/library-item/item';
+import { lengthMaximums, MAX_HOURS, typedLength } from '@/domain/library-item/length';
 
 /** What is counted for each Format; audio adds hours to its minutes. */
-const counts = {
-  physical: { label: 'length.pages', max: 100_000 },
-  ebook: { label: 'length.chapters', max: 10_000 },
-  audio: { label: 'length.minutes', max: 59 },
-} as const;
-
-/** The last whole hour under the API's 100,000 minutes. */
-const MAX_HOURS = 1665;
+const labels = { physical: 'length.pages', ebook: 'length.chapters', audio: 'length.minutes' } as const;
 
 interface Values {
   hours: string;
@@ -60,8 +53,7 @@ function LengthForm({ format, error, isBusy, onStart }: Readonly<Omit<LengthDial
   );
 
   const submit = form.handleSubmit(({ hours, count }) => {
-    const total = (format === 'audio' ? Number(hours) * 60 : 0) + Number(count);
-    onStart(total > 0 ? { [lengthFields[format]]: total } : undefined);
+    onStart(typedLength(format, Number(hours), Number(count)));
   });
 
   return (
@@ -69,7 +61,7 @@ function LengthForm({ format, error, isBusy, onStart }: Readonly<Omit<LengthDial
       <form noValidate className='flex flex-col gap-4' onSubmit={(event) => void submit(event)}>
         <div className='flex gap-3'>
           {format === 'audio' ? field('hours', t('length.hours'), MAX_HOURS) : null}
-          {field('count', t(counts[format].label), counts[format].max)}
+          {field('count', t(labels[format]), lengthMaximums[format])}
         </div>
         {error ? <ErrorAlert>{error}</ErrorAlert> : null}
         <DialogFooter>

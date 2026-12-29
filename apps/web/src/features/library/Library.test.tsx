@@ -147,6 +147,42 @@ describe('My library', () => {
     });
   });
 
+  it.each([
+    ['page', 'physical', 120, 40, 'p. 120 of 300 · 40%'],
+    ['chapter', 'ebook', 3, null, 'chapter 3'],
+    ['remaining_minutes', 'audio', 125, null, '2 h 05 left'],
+    ['remaining_minutes', 'audio', 45, null, '45 min left'],
+  ] as const)('says where a book being read stands, by %s', async (unit, format, position, percent, said) => {
+    const book = anItem('Kindred', { reading: true, format });
+    library({ ...book, progress: { on: '2026-01-02', unit, position, percent } });
+    renderApp('/library', en);
+
+    expect(await screen.findByText(said)).toBeVisible();
+  });
+
+  it('sends the Length of an audiobook in minutes', async () => {
+    const book = anItem('Kindred', { format: 'audio' });
+    library(book);
+    let sent: unknown;
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
+    server.use(
+      http.post(startUrl, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(aReading(book), { status: 201 });
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.type(await screen.findByLabelText('Hours'), '11');
+    await user.type(screen.getByLabelText('Minutes'), '5');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+
+    await waitFor(() => {
+      expect(sent).toMatchObject({ length: { duration_minutes: 665 } });
+    });
+  });
+
   it('finishes a book, then offers the rating', async () => {
     const book = anItem('Kindred', { reading: true });
     const held = library(book);
