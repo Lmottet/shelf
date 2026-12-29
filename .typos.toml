@@ -50,6 +50,7 @@ extend-glob = [
 abord = "abord"
 adresse = "adresse"
 annonces = "annonces"
+celle = "celle"
 celles = "celles"
 Certains = "Certains"
 certains = "certains"
