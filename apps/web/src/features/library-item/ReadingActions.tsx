@@ -65,6 +65,24 @@ function Rate({ item, page }: Readonly<Pick<ReadingActionsProps, 'item' | 'page'
   );
 }
 
+/** On a shelf, three books abreast on a phone: the icon alone, so that the menu stays beside it. */
+function FinishButton({ title, isShelf, isBusy, onFinish }: Readonly<{ title: string; isShelf: boolean; isBusy: boolean; onFinish: () => void }>) {
+  const { t } = useTranslation('libraryItem');
+  return (
+    <Button
+      variant='outline'
+      size='sm'
+      className={isShelf ? 'max-sm:size-11 max-sm:px-0' : 'max-sm:h-11'}
+      disabled={isBusy}
+      aria-label={t('actions.finishBook', { title })}
+      onClick={onFinish}
+    >
+      <Check aria-hidden />
+      <span className={isShelf ? 'max-sm:sr-only' : undefined}>{t('actions.finish')}</span>
+    </Button>
+  );
+}
+
 function Actions({
   item,
   page,
@@ -92,13 +110,11 @@ function Actions({
       <div className='flex flex-wrap items-center gap-2 empty:hidden'>
         <StartReading item={item} page={page} isLead={isStartLead} isCompact={isCompact} onStarted={onStarted} />
         {reading ? (
-          <Button
-            variant='outline'
-            size='sm'
-            className='max-sm:h-11'
-            disabled={finish.isPending}
-            aria-label={t('actions.finishBook', { title: item.edition.title })}
-            onClick={() => {
+          <FinishButton
+            title={item.edition.title}
+            isShelf={menu === 'all'}
+            isBusy={finish.isPending}
+            onFinish={() => {
               page.keepInPlace();
               change.reset();
               finish.mutate(reading.id, {
@@ -108,10 +124,7 @@ function Actions({
                 },
               });
             }}
-          >
-            <Check aria-hidden />
-            {t('actions.finish')}
-          </Button>
+          />
         ) : null}
         {reading && menu !== 'none' ? (
           <ReadingMenu
