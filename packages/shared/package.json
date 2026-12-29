@@ -30,7 +30,6 @@
     "@typescript/native": "catalog:",
     "eslint": "10.17.0",
     "eslint-config-prettier": "catalog:",
-    "eslint-plugin-prettier": "catalog:",
     "eslint-plugin-sonarjs": "catalog:",
     "eslint-plugin-unicorn": "catalog:",
     "typescript": "catalog:",

@@ -14,7 +14,10 @@ const budget = 300_000;
 /** The gzipped size of the entry script and of everything `dist/index.html` preloads with it. */
 export function firstLoadBytes(dist) {
   const page = readFileSync(join(dist, 'index.html'), 'utf8');
-  const scripts = [...page.matchAll(/(?:src|href)="\/([^"]+\.js)"/g)].map(([, path]) => path);
+  const scripts = page
+    .matchAll(/(?:src|href)="\/([^"]+\.js)"/g)
+    .map(([, path]) => path)
+    .toArray();
   if (scripts.length === 0) throw new Error(`${join(dist, 'index.html')} names no script`);
   return scripts.reduce((total, path) => total + gzipSync(readFileSync(join(dist, path))).length, 0);
 }

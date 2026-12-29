@@ -4,7 +4,7 @@ import routerPlugin from '@tanstack/eslint-plugin-router';
 
 import eslintReact from '@eslint-react/eslint-plugin';
 import eslint from '@eslint/js';
-import prettier from 'eslint-plugin-prettier/recommended';
+import prettier from 'eslint-config-prettier/flat';
 import reactHooks from 'eslint-plugin-react-hooks';
 import sonarjs from 'eslint-plugin-sonarjs';
 import unicorn from 'eslint-plugin-unicorn';
@@ -18,27 +18,47 @@ import { styleRules, typescriptRules } from '../../eslint.rules.mjs';
  * components, which use libs, components and hooks only. Every folder's block holds its whole list:
  * a later `no-restricted-imports` replaces an earlier one.
  */
-const layers = (files, forbidden, more = []) => ({
+const layers = (files, forbidden) => ({
   files,
   ignores: ['**/*.test.{ts,tsx}'],
   rules: {
-    'no-restricted-imports': ['error', { patterns: [...forbidden.map(([regex, message]) => ({ regex, message })), ...more] }],
+    'no-restricted-imports': [
+      'error',
+      { patterns: [...forbidden, noTests, noWiring].map((ban) => (Array.isArray(ban) ? { regex: ban[0], message: ban[1] } : ban)) },
+    ],
+    // `no-restricted-imports` does not see `import()`. This replaces the shared setting of the rule, so it repeats it.
+    'no-restricted-syntax': [
+      ...typescriptRules['no-restricted-syntax'],
+      { selector: 'ImportExpression', message: 'Import statically: the router splits the code, and the folder rules cannot see import().' },
+    ],
   },
 });
 
+/** A path that climbs out of its folder: `../`, or `./../`. */
+const up = String.raw`(\./)?\.\.`;
 /** A folder of `src`, by its alias or by a relative path that climbs to it. */
-const into = (folder) => String.raw`^(@|\.\.(/\.\.)*)/${folder}/`;
+const into = (folder) => String.raw`^(@|${up}(/\.\.)*)/${folder}/`;
 const noRoutes = [into('routes'), 'Only the router reads the routes.'];
 const noFeatures = [into('features'), 'Nothing below features imports one.'];
 const noDomain = [into('domain'), 'Capabilities, components, libs and utils know no business entity.'];
 const noCapabilities = [into('capabilities'), 'Only features and routes compose capabilities.'];
 const noComponents = [into('components'), 'Domain and libs draw nothing.'];
+const noLibs = [into('libs'), 'Utils import nothing from the app.'];
+const noTests = [into('test'), 'Only tests use the test harness.'];
+/** The files at the root of `src` wire the app together: only their types go further. */
+const noWiring = {
+  regex: String.raw`^(@|${up}(/\.\.)*)/(App|Main|router|routeTree\.gen)$`,
+  allowTypeImports: true,
+  message: 'Nothing imports the files that wire the app.',
+};
 /** A feature is itself and `library-item`, the one feature others share. */
 const otherFeatures = ['^@/features/(?!library-item/)', 'Features do not import each other. A shared one is named in this rule.'];
-const noApiCalls = { regex: '^@shelf/contract$', allowTypeImports: true, message: 'Features hold no API code: it lives in domain/.' };
+/** Domain calls the API, and libs for the Session and reachability. */
+const noApiCalls = { regex: '^@shelf/contract$', allowTypeImports: true, message: 'API calls live in domain/ and libs/.' };
+const leavesFeature = 'A relative path leaves the feature: import from @/.';
 
 export default defineConfig([
-  globalIgnores(['dist/**', 'node_modules/**', 'scripts/**', '*.config.*', 'src/routeTree.gen.ts']),
+  globalIgnores(['dist/**', 'node_modules/**', 'src/routeTree.gen.ts']),
 
   eslint.configs.recommended,
   reactHooks.configs.flat.recommended,
@@ -100,17 +120,28 @@ export default defineConfig([
     rules: { 'unicorn/filename-case': ['error', { case: 'kebabCase', checkDirectories: false }] },
   },
 
-  layers(['src/features/*/*.{ts,tsx}'], [noRoutes, otherFeatures, ['^\\.\\./', 'A relative path leaves the feature: import from @/.']], [noApiCalls]),
-  layers(
-    ['src/features/*/*/**/*.{ts,tsx}'],
-    [noRoutes, otherFeatures, ['^\\.\\./\\.\\./', 'A relative path leaves the feature: import from @/.']],
-    [noApiCalls],
-  ),
-  layers(['src/domain/**/*.ts'], [noRoutes, noFeatures, noCapabilities, noComponents]),
-  layers(['src/capabilities/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain]),
-  layers(['src/components/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities]),
+  // The build's own scripts and configs: plain Node, outside the TypeScript project.
+  {
+    files: ['**/*.{js,mjs}'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { console: 'readonly', process: 'readonly' } },
+    rules: {
+      ...styleRules,
+      'unicorn/import-style': 'off', // named imports from node:path, as elsewhere
+      'unicorn/no-process-exit': 'off', // a script's exit code is its answer
+    },
+  },
+  // A Vite plugin reports through `this`.
+  { files: ['vite.config.ts'], rules: { 'unicorn/no-this-outside-of-class': 'off' } },
+
+  layers(['src/routes/**/*.{ts,tsx}'], [noApiCalls]),
+  layers(['src/features/*/*.{ts,tsx}'], [noRoutes, otherFeatures, [`^${up}/`, leavesFeature], noApiCalls]),
+  layers(['src/features/*/*/**/*.{ts,tsx}'], [noRoutes, otherFeatures, [String.raw`^${up}/\.\./`, leavesFeature], noApiCalls]),
+  layers(['src/domain/**/*.{ts,tsx}'], [noRoutes, noFeatures, noCapabilities, noComponents]),
+  layers(['src/capabilities/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noApiCalls]),
+  layers(['src/components/**/*.{ts,tsx}', 'src/hooks/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities, noApiCalls]),
   layers(['src/libs/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents]),
-  layers(['src/utils/**/*.ts'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents, [into('libs'), 'Utils import nothing from the app.']]),
+  layers(['src/utils/**/*.{ts,tsx}'], [noRoutes, noFeatures, noDomain, noCapabilities, noComponents, noLibs, noApiCalls]),
 
   prettier,
 ]);
