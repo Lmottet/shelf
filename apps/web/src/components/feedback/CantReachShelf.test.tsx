@@ -35,7 +35,7 @@ function api(me: Me | Problem | 'network' = outage()) {
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const cantReach = () => screen.findByRole('heading', { name: 'Can’t reach Hexbound' });
-const home = () => screen.findByRole('heading', { name: 'Home' });
+const home = () => screen.findByRole('heading', { name: 'Reading' });
 const user = () => userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
 
 // The guard retries `GET /me` after a real second before giving up: the default 5 s is too tight.

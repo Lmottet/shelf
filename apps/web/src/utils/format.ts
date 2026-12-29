@@ -38,6 +38,18 @@ export function formatDateAndTime(at: string, language: Language) {
   });
 }
 
+/** "Tue 14 Jan, 14:00", for a line with no room to spare. */
+export function formatShortDateAndTime(at: string, language: Language) {
+  return date(new Date(at), language, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: CLUB_TIME_ZONE,
+  });
+}
+
 /** "a, b and c". */
 export function formatList(items: readonly string[], language: Language) {
   return new Intl.ListFormat(language).format(items);

@@ -55,7 +55,7 @@ describe('entering and leaving Admin mode', () => {
 
     await follow(user, 'Navigation', 'Leave');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reading' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(await navigationTexts()).toContain('My library');
   });

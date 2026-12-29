@@ -35,7 +35,7 @@ describe('without a Session', () => {
     server.use(meHandler(aMe({ language: 'en' })));
     const { router } = renderApp('/', { languages: ['en'] });
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.href).toBe('/?shelf=2');
     });
@@ -72,7 +72,7 @@ describe('without a Session', () => {
 
     const { router } = renderApp('/');
 
-    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'En cours' })).toBeInTheDocument();
     expect(router.state.location.href).toBe('/');
   });
 
@@ -124,7 +124,7 @@ describe('/login', () => {
 
       const { router } = renderApp('/');
 
-      expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'En cours' })).toBeInTheDocument();
       expect(router.state.location.href).toBe('/');
     },
   );
@@ -141,7 +141,7 @@ describe('/login', () => {
 
     const { router } = renderApp('/');
 
-    expect(await screen.findByRole('heading', { name: 'Accueil' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'En cours' })).toBeInTheDocument();
     expect(router.state.location.href).toBe('/');
   });
 
@@ -189,7 +189,7 @@ describe('/login', () => {
     server.use(meHandler(aMe({ language: 'en' })));
     const { router } = renderApp('/login', { languages: ['en'] });
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 });

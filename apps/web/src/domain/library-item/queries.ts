@@ -1,6 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createReading, listItemLoans, listItemQuotes, listLibraryItems, removeLibraryItem, updateLibraryItem, updateReading } from '@shelf/contract';
+import {
+  addProgressEntry,
+  createReading,
+  getOwnLibraryBadges,
+  getOwnLibraryStats,
+  listItemLoans,
+  listItemQuotes,
+  listLibraryItems,
+  removeLibraryItem,
+  updateLibraryItem,
+  updateReading,
+} from '@shelf/contract';
 import type { LengthChange, OwnLibraryItem } from '@shelf/contract/model';
 import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 
@@ -57,6 +68,27 @@ export function useFinishReading(item: OwnLibraryItem) {
     onSuccess: (reading) => saved((held) => ({ ...held, reading_status: 'finished', current_reading: reading, progress: null })),
     onError: useLibraryRefresh(),
   });
+}
+
+/** Logs where a Reading stands today, in the unit of the book's Format. It starts and finishes nothing. */
+export function useLogProgress(item: OwnLibraryItem) {
+  const saved = useItemSaved(item.id);
+  return useMutation({
+    mutationFn: ({ readingId, position }: { readingId: string; position: number }) =>
+      unwrap(addProgressEntry(item.id, readingId, { on: today(), position })),
+    onSuccess: ({ unit, position, percent, on }) => saved((held) => ({ ...held, progress: { unit, position, percent, on } })),
+    onError: useLibraryRefresh(),
+  });
+}
+
+/** Your figures for a year, with its Reading goal if one is set. */
+export function useOwnStats(year: number) {
+  return useQuery({ queryKey: libraryKeys.stats(year), queryFn: ({ signal }) => unwrap(getOwnLibraryStats({ year }, { signal })) });
+}
+
+/** Your Streak and Badges. */
+export function useOwnBadges() {
+  return useQuery({ queryKey: libraryKeys.badges(), queryFn: ({ signal }) => unwrap(getOwnLibraryBadges({ signal })) });
 }
 
 export function useRating(item: OwnLibraryItem) {

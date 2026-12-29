@@ -27,6 +27,8 @@ const coverVariants = cva(
         lg: 'w-36',
         // A library's shelves: small enough for three across a phone.
         shelf: 'w-24 sm:w-36',
+        // Beside a book's facts: narrow on a phone.
+        card: 'w-16 sm:w-24',
       },
     },
     defaultVariants: { size: 'md' },
@@ -39,12 +41,16 @@ const TITLE_SIZE = {
   sm: ['text-[11px] leading-tight', 'text-[9.5px] leading-tight', 'text-[8px] leading-tight'],
   md: ['text-[13px] leading-tight', 'text-[11px] leading-tight', 'text-[9.5px] leading-tight'],
   lg: ['text-lg leading-snug', 'text-[15px] leading-snug', 'text-[13px] leading-snug'],
+  card: ['text-[11px] leading-tight sm:text-[13px]', 'text-[9.5px] leading-tight sm:text-[11px]', 'text-[8px] leading-tight sm:text-[9.5px]'],
   shelf: [
     'text-[13px] leading-tight sm:text-lg sm:leading-snug',
     'text-[11px] leading-tight sm:text-[15px] sm:leading-snug',
     'text-[9.5px] leading-tight sm:text-[13px] sm:leading-snug',
   ],
 } as const;
+
+/** The size whose width a size starts at, for how much of a title fits a line. */
+const SAME_WIDTH = { xs: 'xs', sm: 'sm', md: 'md', lg: 'lg', shelf: 'md', card: 'sm' } as const;
 
 interface CoverProps {
   /** The book's title: the image's alt text, and what a placeholder shows. */
@@ -94,10 +100,7 @@ function Cover({ title, author, src, seed = title, size = 'md', className }: Rea
         >
           <span
             aria-hidden
-            className={cn(
-              'line-clamp-5 font-serif font-semibold break-words',
-              TITLE_SIZE[size][coverTitleStep(title, size === 'shelf' ? 'md' : size)],
-            )}
+            className={cn('line-clamp-5 font-serif font-semibold break-words', TITLE_SIZE[size][coverTitleStep(title, SAME_WIDTH[size])])}
           >
             {title}
           </span>

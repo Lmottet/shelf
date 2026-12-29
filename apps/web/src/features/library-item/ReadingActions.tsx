@@ -8,6 +8,7 @@ import { errorMessageKey } from '@shelf/shared';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { useFinishReading, useRating } from '@/domain/library-item/queries';
+import { cn } from '@/utils/cn';
 
 import type { ActingPage } from './page';
 import { RatingInput } from './Rating';
@@ -19,6 +20,8 @@ interface ReadingActionsProps {
   /** Finished here, during this visit: the line saying so and the rating stay. */
   finished: boolean;
   onFinished: () => void;
+  /** How a page sets Finish among its own controls. */
+  finishClassName?: string;
 }
 
 /** Says a book just finished is so, and takes its rating. */
@@ -48,7 +51,7 @@ function AfterFinishing({ item, finished, page }: Readonly<Pick<ReadingActionsPr
   );
 }
 
-function Actions({ item, page, finished, onFinished }: Readonly<ReadingActionsProps>) {
+function Actions({ item, page, finished, onFinished, finishClassName }: Readonly<ReadingActionsProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const finish = useFinishReading(item);
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
@@ -61,7 +64,7 @@ function Actions({ item, page, finished, onFinished }: Readonly<ReadingActionsPr
           variant='outline'
           size='sm'
           // Stronger than "Start": it is for the few books being read.
-          className='border-primary bg-accent max-sm:h-11'
+          className={cn('border-primary bg-accent max-sm:h-11', finishClassName)}
           disabled={finish.isPending}
           aria-label={t('actions.finishBook', { title: item.edition.title })}
           onClick={() => {
@@ -87,13 +90,15 @@ function Actions({ item, page, finished, onFinished }: Readonly<ReadingActionsPr
  * Start a book not started, finish one being read, then rate it: one press each, dated today.
  * `isJustFinished` lets the page leave out its own rating while the one to give stands below.
  */
-export function useReadingActions(item: OwnLibraryItem, page: ActingPage) {
-  const [isJustFinished, setIsJustFinished] = useState(false);
+export function useReadingActions(item: OwnLibraryItem, page: ActingPage, { finishedElsewhere = false, finishClassName = '' } = {}) {
+  // A book finished elsewhere and not yet said so gets the same line and rating as one finished here.
+  const [isJustFinished, setIsJustFinished] = useState(finishedElsewhere);
   const actions = (
     <Actions
       item={item}
       page={page}
       finished={isJustFinished}
+      finishClassName={finishClassName}
       onFinished={() => {
         setIsJustFinished(true);
       }}
