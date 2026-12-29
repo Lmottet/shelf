@@ -6,6 +6,7 @@ import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { EmptyState } from '@/components/feedback/EmptyState';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
@@ -62,15 +63,14 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
 
   if (listed.length === 0) {
     return (
-      <div className='flex flex-col items-center gap-4 py-16 text-center'>
-        <p className='text-lg'>{t(`empty.${name}`)}</p>
+      <EmptyState message={t(`empty.${name}`)}>
         <Button asChild>
           <Link to='/library/add' search={emptyListSearch[name]} ref={takeLostFocus}>
             <Plus aria-hidden />
             {t('add')}
           </Link>
         </Button>
-      </div>
+      </EmptyState>
     );
   }
 
@@ -121,8 +121,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
         {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
         {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? <p className='text-sm text-muted-foreground'>{t('noFinished')}</p> : null}
         {shown.length === 0 ? (
-          <div className='flex flex-col items-center gap-4 py-16 text-center'>
-            <p>{t('noMatch')}</p>
+          <EmptyState message={t('noMatch')}>
             <Button
               ref={takeLostFocus}
               variant='outline'
@@ -134,7 +133,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
             >
               {t(`noMatchClear.${name}`)}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <ShelfGrid>
             {shown.map((item, index) => (

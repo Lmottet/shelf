@@ -78,7 +78,7 @@ export function MeetingCard({ meeting }: Readonly<{ meeting: MeetingSummary }>) 
   const isCancelled = Boolean(meeting.cancelled_at);
   return (
     <section className='flex flex-col gap-2 rounded-2xl border bg-card p-3.5 shadow-sm sm:p-5'>
-      <h2 id={headingId(meeting.id)} tabIndex={-1} className='scroll-mt-20 font-serif text-xl font-semibold focus-ring'>
+      <h2 id={headingId(meeting.id)} tabIndex={-1} className='scroll-mt-20 font-serif text-2xl font-semibold tracking-tight focus-ring'>
         <Link to='/meetings/$meetingId' params={{ meetingId: meeting.id }} className='rounded-sm focus-ring hover:underline'>
           {t('meeting.heading')}
         </Link>

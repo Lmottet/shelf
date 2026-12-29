@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
+import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
@@ -59,8 +60,7 @@ function useHomeBooks(items: OwnLibraryItem[] | undefined) {
 function NoBooks({ isLibraryEmpty }: Readonly<{ isLibraryEmpty: boolean }>) {
   const { t } = useTranslation('home');
   return (
-    <div className='flex flex-col items-start gap-3 py-2'>
-      <p>{t(isLibraryEmpty ? 'emptyLibrary' : 'noneReading')}</p>
+    <EmptyState message={t(isLibraryEmpty ? 'emptyLibrary' : 'noneReading')}>
       <Button asChild variant={isLibraryEmpty ? 'highlight' : 'outline'} className='max-sm:h-11'>
         {isLibraryEmpty ? (
           <Link to='/library/add'>
@@ -71,7 +71,7 @@ function NoBooks({ isLibraryEmpty }: Readonly<{ isLibraryEmpty: boolean }>) {
           <Link to='/library'>{t('toLibrary')}</Link>
         )}
       </Button>
-    </div>
+    </EmptyState>
   );
 }
 

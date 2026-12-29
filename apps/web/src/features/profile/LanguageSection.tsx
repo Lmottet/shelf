@@ -16,7 +16,7 @@ export function LanguageSection() {
   const switchLanguage = useSwitchLanguage(me);
   return (
     <section aria-labelledby={headingId} className='flex flex-col items-start gap-3'>
-      <h2 id={headingId} className='font-serif text-xl font-semibold'>
+      <h2 id={headingId} className='font-serif text-2xl font-semibold tracking-tight'>
         {t('language')}
       </h2>
       {/* The ghost button’s padding, taken back so that it lines up with the headings. */}

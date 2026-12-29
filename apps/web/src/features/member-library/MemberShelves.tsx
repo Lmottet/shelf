@@ -4,6 +4,7 @@ import type { LibraryItemView, Tag } from '@shelf/contract/model';
 
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { useSpoilers, type Spoilers } from '@/components/base/spoilers';
+import { EmptyState } from '@/components/feedback/EmptyState';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
@@ -189,8 +190,7 @@ function Reading({ libraryId, reading, remember }: Readonly<{ libraryId: string;
 function NoMatch({ clear, onClear }: Readonly<{ clear: string; onClear: () => void }>) {
   const { t } = useTranslation('library');
   return (
-    <div className='flex flex-col items-center gap-4 py-16 text-center'>
-      <p>{t('noMatch')}</p>
+    <EmptyState message={t('noMatch')}>
       <Button
         variant='outline'
         className='max-sm:h-11'
@@ -201,7 +201,7 @@ function NoMatch({ clear, onClear }: Readonly<{ clear: string; onClear: () => vo
       >
         {clear}
       </Button>
-    </div>
+    </EmptyState>
   );
 }
 

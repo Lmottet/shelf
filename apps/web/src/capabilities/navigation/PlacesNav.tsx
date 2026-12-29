@@ -1,4 +1,4 @@
-import { Link, linkOptions } from '@tanstack/react-router';
+import { Link, linkOptions, useRouterState } from '@tanstack/react-router';
 
 import { BookOpen, ChartColumn, House, Library, LibraryBig, LogOut, MessageCircle, Newspaper, UserCog, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -34,14 +34,17 @@ export function PlacesNav({ places }: Readonly<{ places: readonly ((typeof membe
   const { t } = useTranslation();
   // A page opened from a list stays part of the place the list is in.
   const { from } = useBeside();
+  // Opened by itself, a book, a Series or an Author is part of the Library.
+  const pathname = useRouterState({ select: ({ location }) => location.pathname });
+  const place = from ?? (/^\/(books|series|authors)\//.test(pathname) ? '/library' : null);
   return (
     <nav aria-label={t('frame.navigation')} className='fixed inset-x-0 bottom-0 z-10 flex border-t bg-background lg:static lg:gap-1 lg:border-t-0'>
       {places.map(({ label, icon: Icon, link }) => (
         <Link
           key={link.to}
           {...link}
-          {...(link.to !== '/' && from?.startsWith(link.to) ? { 'aria-current': 'true' as const } : {})}
-          className='flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-center text-[0.6875rem] leading-tight font-medium tracking-tight text-muted-foreground focus-ring focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-foreground lg:flex-none lg:rounded-lg lg:px-3 lg:text-sm lg:tracking-normal lg:whitespace-nowrap'
+          {...(link.to !== '/' && place?.startsWith(link.to) ? { 'aria-current': 'true' as const } : {})}
+          className='flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-center text-xs leading-tight font-medium tracking-tight text-muted-foreground focus-ring focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-foreground lg:flex-none lg:rounded-lg lg:px-3 lg:text-sm lg:tracking-normal lg:whitespace-nowrap'
         >
           <Icon aria-hidden className='size-5 lg:hidden' />
           {t(label)}
