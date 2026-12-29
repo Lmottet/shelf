@@ -61,24 +61,58 @@ interface CoverProps {
   src?: string | null;
   /** Keeps a placeholder's colour stable for this book (an Edition's id or ISBN). Defaults to the title. */
   seed?: string;
+  /** For a page that runs no JavaScript: the image lies over the placeholder, with no load or error to wait for. */
+  isStatic?: boolean;
   size?: NonNullable<VariantProps<typeof coverVariants>['size']>;
   className?: string;
 }
 
+/** The typeset stand-in for a missing cover, or one not in yet. */
+function Placeholder({
+  title,
+  author,
+  size,
+  isTitleHere,
+}: Readonly<{ title: string; author: string | undefined; size: NonNullable<CoverProps['size']>; isTitleHere: boolean }>) {
+  return (
+    <div
+      role={isTitleHere ? 'img' : undefined}
+      aria-label={isTitleHere ? title : undefined}
+      aria-hidden={!isTitleHere || undefined}
+      className='flex size-full flex-col justify-between py-[12%] pr-[8%] pl-[15%] text-cover-ink'
+    >
+      <span
+        aria-hidden
+        className={cn('line-clamp-5 font-serif font-semibold break-words', TITLE_SIZE[size][coverTitleStep(title, SAME_WIDTH[size])])}
+      >
+        {title}
+      </span>
+      {author && (size === 'md' || size === 'lg' || size === 'shelf') ? (
+        <span aria-hidden className='line-clamp-2 text-[0.625rem] leading-tight font-medium opacity-80'>
+          {author}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /** A book cover, or a typeset placeholder when there is none (the normal case, not an edge case). */
-function Cover({ title, author, src, seed = title, size = 'md', className }: Readonly<CoverProps>) {
+function Cover({ title, author, src, seed = title, isStatic = false, size = 'md', className }: Readonly<CoverProps>) {
   const [failed, setFailed] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<string | null>(null);
   const hasImage = !!src && failed !== src;
   // Until the image is in, the placeholder stands under it: a slow cover is never an empty box.
-  const isShown = hasImage && loaded === src;
+  const isShown = !isStatic && hasImage && loaded === src;
+  // While an image is coming, its own alt text says the title; a static page leaves it to the placeholder.
+  const isTitleHere = isStatic || !hasImage;
 
   return (
     <div data-slot='cover' className={cn(coverVariants({ size }), !isShown && TONE[coverTone(seed)], className)}>
       {hasImage ? (
         <img
           src={src}
-          alt={title}
+          // A broken image with no alt draws nothing over the placeholder.
+          alt={isTitleHere ? '' : title}
           loading='lazy'
           decoding='async'
           onLoad={() => {
@@ -87,30 +121,10 @@ function Cover({ title, author, src, seed = title, size = 'md', className }: Rea
           onError={() => {
             setFailed(src);
           }}
-          className={cn('size-full object-cover', !isShown && 'absolute inset-0 opacity-0')}
+          className={cn('size-full object-cover', !isShown && ['absolute inset-0', !isStatic && 'opacity-0'])}
         />
       ) : null}
-      {isShown ? null : (
-        // While an image is coming, its own alt text says the title.
-        <div
-          role={hasImage ? undefined : 'img'}
-          aria-label={hasImage ? undefined : title}
-          aria-hidden={hasImage || undefined}
-          className='flex size-full flex-col justify-between py-[12%] pr-[8%] pl-[15%] text-cover-ink'
-        >
-          <span
-            aria-hidden
-            className={cn('line-clamp-5 font-serif font-semibold break-words', TITLE_SIZE[size][coverTitleStep(title, SAME_WIDTH[size])])}
-          >
-            {title}
-          </span>
-          {author && (size === 'md' || size === 'lg' || size === 'shelf') ? (
-            <span aria-hidden className='line-clamp-2 text-[0.625rem] leading-tight font-medium opacity-80'>
-              {author}
-            </span>
-          ) : null}
-        </div>
-      )}
+      {isShown ? null : <Placeholder title={title} author={author} size={size} isTitleHere={isTitleHere} />}
     </div>
   );
 }

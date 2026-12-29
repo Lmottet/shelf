@@ -1,5 +1,6 @@
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
+import { cloudflare } from '@cloudflare/vite-plugin';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -10,12 +11,14 @@ import { parseEnv } from './src/libs/env-schema.ts';
 import { securityHeaders } from './src/libs/security-headers.ts';
 import { warnOfFailedUpload } from './src/libs/source-map-warning.ts';
 
-/** Writes `dist/_headers`, from what this build calls and the page it ships. */
+/** Writes `_headers` beside the assets, from what this build calls and the page it ships. */
 function headersFile(apiUrl: string, sentryDsn: string | undefined): Plugin {
   return {
     name: 'shelf:headers-file',
     apply: 'build',
     enforce: 'post',
+    // The Worker's build has no page: it copies these headers from the assets instead.
+    applyToEnvironment: (environment) => environment.name === 'client',
     generateBundle(_, bundle) {
       const page = bundle['index.html'];
       if (page?.type !== 'asset') this.error('no index.html to write _headers for');
@@ -52,6 +55,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     server: { port: 5173, strictPort: true },
+    // The Worker's errors are read in Cloudflare's logs (ADR 0013): no source map of it is uploaded.
+    environments: { ssr: { build: { sourcemap: false } } },
     preview: { port: 4173, strictPort: true },
     build: {
       sourcemap: uploadToken ? ('hidden' as const) : false,
@@ -75,6 +80,8 @@ export default defineConfig(({ mode }) => {
       tanstackRouter({ autoCodeSplitting: true, target: 'react', routeFileIgnorePattern: String.raw`\.(test|spec)\.tsx?$` }),
       react(),
       tailwindcss(),
+      // Vitest runs the app in jsdom, not in the Workers runtime.
+      mode !== 'test' && cloudflare({ types: { generate: false } }),
       env && headersFile(env.VITE_API_URL, env.VITE_SENTRY_DSN),
       env && uploadToken ? sourceMapUpload(uploadToken) : undefined,
     ],

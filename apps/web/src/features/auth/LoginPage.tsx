@@ -7,6 +7,7 @@ import { LargeProxy } from '@/capabilities/proxy-mascot/LargeProxy';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
+import { rememberMember } from '@/libs/cookies/member-marker';
 import { env } from '@/libs/env';
 import { meQuery } from '@/libs/session/session';
 import { apiReturnPath } from '@/utils/return-path';
@@ -34,7 +35,16 @@ export function LoginPage() {
       </div>
       {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('googleUnavailable') : t('refused')}</ErrorAlert>}
       <Button asChild size='lg'>
-        <a href={googleStart}>{t('signIn')}</a>
+        <a
+          href={googleStart}
+          onClick={rememberMember}
+          // A middle-click opens Google in a new tab without a `click`.
+          onAuxClick={(event) => {
+            if (event.button === 1) rememberMember();
+          }}
+        >
+          {t('signIn')}
+        </a>
       </Button>
       <Link to='/privacy' className='self-center text-sm text-muted-foreground underline underline-offset-4'>
         {t('privacy')}

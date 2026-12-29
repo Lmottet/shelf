@@ -8,6 +8,8 @@ rustc-ice-*.txt
 # Node and TypeScript
 node_modules/
 dist/
+# Cloudflare's build output and local state
+.cloudflare/
 coverage/
 *.tsbuildinfo
 .tanstack/

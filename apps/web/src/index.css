@@ -16,7 +16,17 @@
 }
 
 /* Dark mode is the .dark class (set from prefers-color-scheme, see src/libs/color-scheme.ts). */
-@custom-variant dark (&:is(.dark *));
+/* The blog runs no script, so nothing sets the class there: it follows the system's scheme. */
+@custom-variant dark {
+  &:is(.dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:is(.blog *) {
+      @slot;
+    }
+  }
+}
 
 /* Exposes the shared tokens as Tailwind colours and radii. Lives here, never in the shared file. */
 @theme inline {
@@ -127,4 +137,85 @@
   background-color: var(--background);
   background-image: radial-gradient(color-mix(in oklab, var(--foreground) 4%, transparent) 1px, transparent 0);
   background-size: 22px 22px;
+}
+
+/* A Blog Post's text, as its Markdown renders: the elements come without classes. */
+@utility blog-prose {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+
+  & > * + * {
+    margin-top: 1.25em;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-serif font-semibold tracking-tight;
+    line-height: 1.25;
+    margin-top: 2em;
+  }
+  /* The title is the page's `h1`: one in the text is set as a section. */
+  h1,
+  h2 {
+    font-size: 1.5rem;
+  }
+  h3,
+  h4 {
+    font-size: 1.125rem;
+  }
+  :is(h1, h2, h3, h4) + * {
+    margin-top: 0.75em;
+  }
+  & > :first-child {
+    margin-top: 0;
+  }
+  a {
+    @apply rounded-sm text-primary underline focus-ring;
+  }
+  ul,
+  ol {
+    padding-left: 1.5em;
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  li + li {
+    margin-top: 0.375em;
+  }
+  blockquote {
+    @apply font-serif italic;
+    font-size: 1.125rem;
+    margin-inline: 1.5em;
+  }
+  img {
+    @apply h-auto max-w-full rounded-lg;
+  }
+  hr {
+    margin-block: 2.5em;
+  }
+  code {
+    @apply rounded-sm bg-muted;
+    font-size: 0.875em;
+    padding: 0.1em 0.3em;
+  }
+  pre {
+    @apply overflow-x-auto rounded-lg bg-muted p-4;
+  }
+  pre code {
+    padding: 0;
+  }
+  /* A wide table scrolls on its own, never the page. */
+  table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    @apply border-b py-2 pr-4 text-left align-top;
+  }
 }

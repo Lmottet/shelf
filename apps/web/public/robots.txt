@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hexbound.page/blog/sitemap.xml

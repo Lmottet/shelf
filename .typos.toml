@@ -69,6 +69,8 @@ informations = "informations"
 maintenant = "maintenant"
 groupe = "groupe"
 mesure = "mesure"
+# "Mis à jour".
+Mis = "Mis"
 pris = "pris"
 relie = "relie"
 reste = "reste"
