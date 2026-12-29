@@ -1,10 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { displayNameRefusal, displayNameRefusalMessageKey, meKeys, validateDisplayName } from '@shelf/shared';
+import { displayNameRefusal, displayNameRefusalMessageKey, validateDisplayName } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
@@ -14,7 +13,7 @@ import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { saveDisplayName } from '@/domain/me/queries';
+import { useSaveDisplayName } from '@/domain/me/queries';
 import { shownLanguage } from '@/libs/i18n';
 import { takeReturnPath } from '@/utils/return-path';
 
@@ -42,27 +41,24 @@ export function DisplayNameStep() {
   const { t, i18n } = useTranslation(namespaces);
   useDocumentTitle(t('title'));
   const { me } = route.useRouteContext();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const form = useForm<Values>({ defaultValues: { displayName: me.google_name ?? '' } });
 
-  const save = useMutation({
-    mutationFn: (displayName: string) => saveDisplayName(displayName, () => shownLanguage(i18n)),
-    onSuccess: async (saved) => {
-      // The guard reads the User again on the way out, and now lets them through.
-      queryClient.setQueryData(meKeys.detail(), saved);
-      await navigate({ href: takeReturnPath() ?? '/', replace: true });
-    },
-    onError: (error) => {
-      const refusal = displayNameRefusal(error);
-      if ('reason' in refusal) form.setError('displayName', { message: displayNameRefusalMessageKey(refusal) }, { shouldFocus: true });
-    },
-  });
+  const save = useSaveDisplayName(() => shownLanguage(i18n));
+  const saveAndLeave = (displayName: string) => {
+    save.mutate(displayName, {
+      onSuccess: () => void navigate({ href: takeReturnPath() ?? '/', replace: true }),
+      onError: (error) => {
+        const refusal = displayNameRefusal(error);
+        if ('reason' in refusal) form.setError('displayName', { message: displayNameRefusalMessageKey(refusal) }, { shouldFocus: true });
+      },
+    });
+  };
 
   const submit = form.handleSubmit(({ displayName }) => {
     const check = validateDisplayName(displayName);
     // The API stores the trimmed name.
-    if (check.ok) save.mutate(check.value);
+    if (check.ok) saveAndLeave(check.value);
   });
 
   // A refusal with a reason shows on the field; anything else, above the button.

@@ -1,5 +1,7 @@
 import { useId } from 'react';
 
+import { useRouteContext } from '@tanstack/react-router';
+
 import { useTranslation } from 'react-i18next';
 
 import { LanguageSwitcher } from '@/components/base/LanguageSwitcher';
@@ -10,7 +12,8 @@ import { useSwitchLanguage } from '@/domain/me/use-switch-language';
 export function LanguageSection() {
   const { t } = useTranslation(['profile', 'app']);
   const headingId = useId();
-  const switchLanguage = useSwitchLanguage();
+  const { me } = useRouteContext({ from: '/_authenticated' });
+  const switchLanguage = useSwitchLanguage(me);
   return (
     <section aria-labelledby={headingId} className='flex flex-col items-start gap-3'>
       <h2 id={headingId} className='text-lg font-semibold'>

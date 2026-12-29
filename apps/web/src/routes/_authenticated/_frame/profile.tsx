@@ -1,4 +1,3 @@
-import '@/features/admin/i18n';
 import '@/components/i18n';
 import '@/features/profile/i18n';
 

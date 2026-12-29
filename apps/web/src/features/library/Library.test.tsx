@@ -571,6 +571,27 @@ describe('Wishlist', () => {
     });
   });
 
+  it('moves focus to the clear button when the only searched book is removed', async () => {
+    const other = anItem('Atonement', { ownership: 'wishlist' });
+    const book = anItem('Kindred', { ownership: 'wishlist' });
+    const held = library(other, book);
+    const removalUrl = apiUrl(getRemoveLibraryItemUrl(book.id));
+    server.use(
+      ...quotesAndLoans(book),
+      http.delete(removalUrl, () => {
+        held.items = [other];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp('/library/wishlist?q=kindred', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Remove Kindred' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Clear search' })).toHaveFocus();
+    });
+  });
+
   it('removes a book with nothing recorded without asking', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
     const held = library(book);

@@ -16,10 +16,7 @@ function Entry({ cover, heading, subtitle, note, className, ...props }: Readonly
   return (
     <li>
       <a
-        className={cn(
-          'flex gap-3 rounded-lg p-2 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&.active]:bg-primary-soft',
-          className,
-        )}
+        className={cn('flex gap-3 rounded-lg p-2 focus-ring hover:bg-accent focus-visible:ring-inset [&.active]:bg-primary-soft', className)}
         {...props}
       >
         {cover ? <span aria-hidden>{cover}</span> : null}

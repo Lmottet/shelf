@@ -20,7 +20,6 @@ const route = getRouteApi('/link-discord');
 export function LinkDiscordPage() {
   const { token } = route.useRouteContext();
   const { t } = useTranslation('discordLink');
-
   useDocumentTitle(t('title'));
 
   return (
