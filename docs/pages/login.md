@@ -56,5 +56,4 @@ page they first asked for, or Home.
 
 ## Endpoints
 
-- `GET /me`, to move on someone already signed in.
-- `GET /auth/google/start?redirect=…`, a plain link; the API sends the browser back.
+- "Sign in" is a plain link to `GET /auth/google/start?redirect=…`; the API sends the browser back.

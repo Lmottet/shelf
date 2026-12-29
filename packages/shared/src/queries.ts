@@ -11,6 +11,7 @@ import type {
   MeetingSummary,
   OwnLibraryItem,
   RandomReply,
+  SessionInfo,
   Song,
   Trigger,
 } from '@shelf/contract/model';
@@ -39,6 +40,22 @@ export function meQueryOptions(fetchMe: (signal: AbortSignal) => Promise<Me>) {
     queryKey: meKeys.detail(),
     queryFn: ({ signal }: QueryFunctionContext<MeDetailKey>) => fetchMe(signal),
   } satisfies QueryObserverOptions<Me, ApiError, Me, Me, MeDetailKey>;
+}
+
+type SessionListKey = DataTag<readonly ['me', 'sessions'], SessionInfo[], ApiError>;
+
+/** Cache keys for the signed-in User's Sessions. */
+export const sessionKeys = {
+  /** Every live Session of theirs (`GET /me/sessions`). */
+  list: () => [...meKeys.all, 'sessions'] as const as SessionListKey,
+};
+
+/** Query options for the Session list. `fetchSessions` is the app's configured call, as for {@link meQueryOptions}. */
+export function sessionsQueryOptions(fetchSessions: (signal: AbortSignal) => Promise<SessionInfo[]>) {
+  return {
+    queryKey: sessionKeys.list(),
+    queryFn: ({ signal }: QueryFunctionContext<SessionListKey>) => fetchSessions(signal),
+  } satisfies QueryObserverOptions<SessionInfo[], ApiError, SessionInfo[], SessionInfo[], SessionListKey>;
 }
 
 type GuildListKey = DataTag<readonly ['guilds', 'list'], Guild[], ApiError>;

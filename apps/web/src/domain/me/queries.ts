@@ -1,7 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 
-import { updateMe } from '@shelf/contract';
-import { meKeys, type Language } from '@shelf/shared';
+import { listSessions, revokeSession, updateMe } from '@shelf/contract';
+import type { SessionInfo } from '@shelf/contract/model';
+import { isNotFound, meKeys, sessionKeys, sessionsQueryOptions, type Language } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
@@ -24,6 +26,50 @@ export function useSaveDisplayName(shown: () => Language) {
     // Before the caller's own, so that the guard finds the name on the way out.
     onSuccess: (saved) => {
       queryClient.setQueryData(meKeys.detail(), saved);
+    },
+  });
+}
+
+/**
+ * Changes the name of a User who has one, and nothing else: a language switch still on its way is
+ * not undone. The guard runs again, so that the header shows the new name.
+ */
+export function useRenameMe() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: (displayName: string) => unwrap(updateMe({ display_name: displayName })),
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(meKeys.detail(), (shown) => shown && { ...shown, display_name: saved.display_name });
+      // Their name is also in lists read before: asked again when next shown.
+      void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== meKeys.all[0] });
+      await router.invalidate();
+    },
+  });
+}
+
+const sessions = sessionsQueryOptions((signal) => unwrap(listSessions({ signal })));
+
+export function useSessions() {
+  return useQuery(sessions);
+}
+
+/** Signs one other Session out, which then leaves the list. */
+export function useRevokeSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      try {
+        await unwrap(revokeSession(id));
+      } catch (error) {
+        // Already gone: signed out from there, or expired.
+        if (!isNotFound(error)) throw error;
+      }
+    },
+    onSuccess: async (_, id) => {
+      // A refetch begun before could answer later, with the Session still in it.
+      await queryClient.cancelQueries({ queryKey: sessionKeys.list() });
+      queryClient.setQueryData(sessionKeys.list(), (held: SessionInfo[] | undefined) => held?.filter((session) => session.id !== id));
     },
   });
 }

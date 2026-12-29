@@ -52,7 +52,5 @@ Nothing.
 
 ## Endpoints
 
-- `GET /me`, `PATCH /me`.
-- `GET /me/sessions`, `DELETE /me/sessions/{id}`.
-- `POST /auth/logout`, `POST /auth/logout-all`.
-- `GET /me/discord-link`, `DELETE /me/discord-link`.
+- A rename sends `display_name` alone, so that it cannot undo a language switch.
+- "This one" signs out with `POST /auth/logout`, another with `DELETE /me/sessions/{id}`.

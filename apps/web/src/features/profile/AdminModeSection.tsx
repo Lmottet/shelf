@@ -14,11 +14,13 @@ export function AdminModeSection() {
   if (!isAdmin(me)) return null;
 
   return (
-    <Button variant='outline' className='self-start' asChild>
-      <Link to='/admin'>
-        <ShieldCheck aria-hidden />
-        {t('adminMode')}
-      </Link>
-    </Button>
+    <div>
+      <Button variant='outline' asChild>
+        <Link to='/admin'>
+          <ShieldCheck aria-hidden />
+          {t('adminMode')}
+        </Link>
+      </Button>
+    </div>
   );
 }

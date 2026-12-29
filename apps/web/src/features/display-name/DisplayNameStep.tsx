@@ -5,14 +5,16 @@ import { useTranslation } from 'react-i18next';
 
 import { displayNameRefusal, displayNameRefusalMessageKey, validateDisplayName } from '@shelf/shared';
 
+import { SetupHeader } from '@/capabilities/navigation/SetupHeader';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
 import { CenteredPage } from '@/components/layout/CenteredPage';
-import { useDocumentTitle } from '@/components/layout/use-document-title';
+import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { checkDisplayName } from '@/domain/me/display-name';
 import { useSaveDisplayName } from '@/domain/me/queries';
 import { shownLanguage } from '@/libs/i18n';
 import { takeReturnPath } from '@/utils/return-path';
@@ -25,21 +27,12 @@ interface Values {
   displayName: string;
 }
 
-type MessageKey = ReturnType<typeof displayNameRefusalMessageKey>;
-
-/** The shared rule, as a form rule: true, or the key of what is wrong. */
-function checkDisplayName(value: string): true | MessageKey {
-  const check = validateDisplayName(value);
-  return check.ok || displayNameRefusalMessageKey({ reason: check.reason });
-}
-
 /**
  * The step a User goes through once, before anything else: choosing the name other Users see. The
  * language on screen is saved with it, since Me's is only a default until then.
  */
 export function DisplayNameStep() {
   const { t, i18n } = useTranslation(namespaces);
-  useDocumentTitle(t('title'));
   const { me } = route.useRouteContext();
   const navigate = useNavigate();
   const form = useForm<Values>({ defaultValues: { displayName: me.google_name ?? '' } });
@@ -66,9 +59,9 @@ export function DisplayNameStep() {
   const failure = refusal === undefined || 'reason' in refusal ? undefined : refusal;
 
   return (
-    <CenteredPage>
+    <CenteredPage header={<SetupHeader />}>
       <div className='flex flex-col gap-2'>
-        <h1 className='text-2xl font-semibold'>{t('title')}</h1>
+        <PageTitle>{t('title')}</PageTitle>
         <p className='text-muted-foreground'>{t('intro')}</p>
       </div>
       <FieldMessagesContext value={namespaces}>

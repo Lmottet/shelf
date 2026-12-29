@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
-import { getGetMeUrl, getUpdateMeUrl, type Me, type Problem, type UpdateMe } from '@shelf/contract';
+import { getGetMeUrl, getLogoutUrl, getUpdateMeUrl, type Me, type Problem, type UpdateMe } from '@shelf/contract';
 import { NNBSP } from '@shelf/shared';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
@@ -46,7 +46,8 @@ describe('a User without a display name', () => {
 
     expect(await screen.findByRole('heading', { name: 'Choose your display name' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/display-name');
-    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add' })).not.toBeInTheDocument();
   });
 
   it('finds the field filled in with their Google name', async () => {
@@ -72,6 +73,48 @@ describe('a User without a display name', () => {
     renderApp('/', { languages: ['en'] });
 
     expect(await nameField()).toHaveValue('');
+  });
+});
+
+const signsOut = (answer: () => Response) => http.post(apiUrl(getLogoutUrl()), answer);
+/** A sign-out the API accepts, after which `GET /me` knows nobody. */
+function signedOutAnswer() {
+  const nobody = aProblem(401, 'unauthenticated');
+  server.use(meHandler(nobody));
+  return new HttpResponse(null, { status: 204 });
+}
+const failedAnswer = () => problemResponse(aProblem(500, 'internal'));
+
+describe('the account menu on the step', () => {
+  it('says who is signed in and only offers to sign out', async () => {
+    apiWithUser(newcomer());
+    server.use(signsOut(signedOutAnswer));
+    const { router, user } = renderApp('/', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('button', { name: 'Menu: Ada Lovelace' }));
+
+    const menu = await screen.findByRole('menu');
+    expect(menu).toHaveTextContent('Ada Lovelace');
+    expect(menu).toHaveTextContent('ada@example.com');
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Sign out' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/login');
+    });
+  });
+
+  it('says when signing out failed', async () => {
+    apiWithUser(newcomer());
+    server.use(signsOut(failedAnswer));
+    const { router, user } = renderApp('/', { languages: ['en'] });
+
+    await user.click(await screen.findByRole('button', { name: 'Menu: Ada Lovelace' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/display-name');
   });
 });
 

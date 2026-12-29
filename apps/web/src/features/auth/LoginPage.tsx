@@ -30,7 +30,7 @@ export function LoginPage() {
     <CenteredPage>
       <LargeProxy isCrowded={error !== undefined} />
       <div className='flex flex-col gap-2'>
-        <h1 className='text-2xl font-semibold'>{t('app:appName')}</h1>
+        <h1 className='text-4xl leading-[1.15] font-semibold tracking-tight'>{t('app:appName')}</h1>
         <p className='text-muted-foreground'>{t('intro')}</p>
       </div>
       {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('googleUnavailable') : t('refused')}</ErrorAlert>}
