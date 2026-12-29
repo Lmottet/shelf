@@ -17,7 +17,8 @@ The [list](blog.md), a shared link, a search engine or the feed.
 2. **Author,** publication date, the date of its last update if it was edited after publication,
    and the author's rating out of 5 if it has one, shown as their verdict.
 3. **The books, Series and Authors** it points to, after the text, in the Admin's order: a book's
-   cover, title, Authors, Series and year; a Series' or an Author's name.
+   cover, title, Authors, Series and year, and "Source: BnF" with the day when its data is from
+   there; a Series' or an Author's name.
 
 The cards are not links: readers aren't signed in, and every page they would lead to asks them
 to. Nothing on them comes from a Library. A missing cover is normal (principle 4).
