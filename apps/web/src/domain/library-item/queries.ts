@@ -9,11 +9,14 @@ import {
   listItemLoans,
   listItemQuotes,
   listLibraryItems,
+  listOwnFinishedReadings,
   removeLibraryItem,
+  removeReadingGoal,
+  setReadingGoal,
   updateLibraryItem,
   updateReading,
 } from '@shelf/contract';
-import type { AddItem, LengthChange, OwnLibraryItem } from '@shelf/contract/model';
+import type { AddItem, LengthChange, LibraryStats, OwnLibraryItem, SetReadingGoal } from '@shelf/contract/model';
 import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -82,9 +85,55 @@ export function useLogProgress(item: OwnLibraryItem) {
   });
 }
 
-/** Your figures for a year, with its Reading goal if one is set. */
-export function useOwnStats(year: number) {
-  return useQuery({ queryKey: libraryKeys.stats(year), queryFn: ({ signal }) => unwrap(getOwnLibraryStats({ year }, { signal })) });
+/** A year, or all time for `null`, as the API takes it. */
+const ofYear = (year: number | null) => (year === null ? undefined : { year });
+
+/** Your figures for a year, with its Reading goal if one is set; all time for `null`. */
+export function useOwnStats(year: number | null) {
+  return useQuery({ queryKey: libraryKeys.stats(year), queryFn: ({ signal }) => unwrap(getOwnLibraryStats(ofYear(year), { signal })) });
+}
+
+/** The books you finished in a year, or ever for `null`, newest first. */
+export function useOwnFinished(year: number | null, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: libraryKeys.finished(year),
+    queryFn: ({ signal }) => unwrap(listOwnFinishedReadings(ofYear(year), { signal })),
+    enabled,
+  });
+}
+
+/**
+ * Shows a year's goal as just saved (`null`: removed), then reads the Library again, the goal's
+ * Badge included.
+ */
+function useGoalSaved(year: number) {
+  const queryClient = useQueryClient();
+  return async (goal: SetReadingGoal | null) => {
+    await queryClient.cancelQueries({ queryKey: libraryKeys.stats(year) });
+    queryClient.setQueryData<LibraryStats>(libraryKeys.stats(year), (held) => {
+      if (!held) return held;
+      const progress = goal?.unit === 'pages' ? held.pages_read : held.books_finished;
+      return { ...held, goal: goal && { ...goal, progress, reached_on: null } };
+    });
+    void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+  };
+}
+
+/** Sets or replaces a year's Reading goal. */
+export function useSetGoal(year: number) {
+  const saved = useGoalSaved(year);
+  return useMutation({
+    mutationFn: (goal: SetReadingGoal) => unwrap(setReadingGoal(year, goal)),
+    onSuccess: (_, goal) => saved(goal),
+  });
+}
+
+export function useRemoveGoal(year: number) {
+  const saved = useGoalSaved(year);
+  return useMutation({
+    mutationFn: () => unwrap(removeReadingGoal(year)),
+    onSuccess: () => saved(null),
+  });
 }
 
 /** Your Streak and Badges. */

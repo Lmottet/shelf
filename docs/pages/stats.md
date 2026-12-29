@@ -68,11 +68,3 @@ Streak.
 ## In the address
 
 The year, or "all time". No year means the current one, and so does one that isn't valid.
-
-## Endpoints
-
-- `GET /me/library/stats?year=`: the goal, figures, months, Formats, Tags, rating, Loans given and
-  the years to offer.
-- `GET /me/library/badges`: the Streak and Badges.
-- `PUT /me/reading-goals/{year}` and `DELETE /me/reading-goals/{year}`.
-- `GET /me/library/finished-readings?year=`: the books finished.

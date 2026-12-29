@@ -1,3 +1,68 @@
 {
-  "title": "Statistiques"
+  "title": "Statistiques",
+  "year": "Année",
+  "allTime": "Depuis toujours",
+  "goal": {
+    "title": "Objectif de lecture {{year}}",
+    "description": "Choisis des livres ou des pages, et combien.",
+    "of": "{{progress}} sur {{target}}",
+    "books_one": "livre",
+    "books_other": "livres",
+    "pages_one": "page",
+    "pages_other": "pages",
+    "reachedOn": "Atteint le {{date}}",
+    "justReached": "Objectif atteint.",
+    "set": "Fixer un objectif",
+    "addPast": "Ajouter un objectif pour {{year}}",
+    "edit": "Modifier",
+    "unit": "Compter",
+    "inBooks": "Des livres",
+    "inPages": "Des pages",
+    "target": "Objectif",
+    "range": "Écris un nombre entier entre 1 et {{max}}.",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "remove": "Retirer l’objectif"
+  },
+  "figures": {
+    "books_one": "livre terminé",
+    "books_other": "livres terminés",
+    "pages_one": "page lue",
+    "pages_other": "pages lues",
+    "noPageCount_one": "{{count}} livre n’a pas de nombre de pages et n’est pas compté.",
+    "noPageCount_other": "{{count}} livres n’ont pas de nombre de pages et ne sont pas comptés."
+  },
+  "chart": {
+    "books": "Livres terminés par mois",
+    "pages": "Pages lues par mois",
+    "monthBooks_one": "{{month}} : {{count}} livre",
+    "monthBooks_other": "{{month}} : {{count}} livres",
+    "monthPages_one": "{{month}} : {{count}} page",
+    "monthPages_other": "{{month}} : {{count}} pages"
+  },
+  "books": {
+    "noDate": "Sans date",
+    "noneInYear": "Aucun livre terminé en {{year}}.",
+    "never": "Les livres que tu termines se rassembleront ici.",
+    "toLibrary": "Aller à Ma bibliothèque"
+  },
+  "streak": {
+    "title": "Régularité",
+    "current_one": "jour d’affilée",
+    "current_other": "jours d’affilée",
+    "longest_one": "Record : {{count}} jour",
+    "longest_other": "Record : {{count}} jours"
+  },
+  "badges": {
+    "title": "Badges",
+    "new": "Nouveau badge."
+  },
+  "how": {
+    "title": "Ta façon de lire",
+    "formats": "Livres terminés par format",
+    "tags": "Tags les plus fréquents",
+    "rating": "Note moyenne : {{rating}} sur 5",
+    "loans_one": "{{count}} prêt à des membres",
+    "loans_other": "{{count}} prêts à des membres"
+  }
 }
