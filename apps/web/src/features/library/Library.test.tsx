@@ -418,6 +418,25 @@ describe('My library', () => {
     expect(cover?.textContent).toBe('');
   });
 
+  it('shows a cover that has loaded before at once, with no placeholder again', async () => {
+    const book = anItem('Kindred');
+    fakeLibrary({ ...book, edition: { ...book.edition, cover_url: 'http://covers.test/seen.jpg' } });
+    const { user } = renderApp('/library', en);
+    await screen.findByRole('heading', { level: 2, name: 'Kindred' });
+    fireEvent.load(document.querySelector('[data-slot="cover"] img') ?? document.body);
+
+    await user.click(screen.getByRole('link', { name: 'Wishlist' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { level: 2, name: 'Kindred' })).not.toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('link', { name: 'Books' }));
+    await screen.findByRole('heading', { level: 2, name: 'Kindred' });
+
+    const cover = document.querySelector('[data-slot="cover"]');
+    expect(cover?.textContent).toBe('');
+    expect(cover?.querySelector('img')).toHaveAttribute('loading', 'eager');
+  });
+
   it('says the format only when it is not paper', async () => {
     fakeLibrary(anItem('Kindred'), anItem('Piranesi', { format: 'ebook' }));
     renderApp('/library', en);

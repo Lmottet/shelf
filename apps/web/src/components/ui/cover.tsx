@@ -16,8 +16,9 @@ const TONE: Record<CoverTone, string> = {
 };
 
 const coverVariants = cva(
-  // A book standing on a shelf: 2:3, cast shadow, a crease of light along the spine (::before).
-  "relative isolate aspect-[2/3] shrink-0 overflow-hidden rounded-[3px_6px_6px_3px] shadow-cover before:pointer-events-none before:absolute before:inset-y-0 before:left-[7%] before:z-10 before:w-0.5 before:bg-linear-to-r before:from-black/20 before:to-white/15 before:content-[''] dark:ring-1 dark:ring-white/10",
+  // A book's place on a shelf, 2:3. The book stands at its bottom left in the cover's own shape, so
+  // nothing is cropped; the sizes of its container are what hold the image in.
+  '[container-type:size] relative aspect-[2/3] shrink-0',
   {
     variants: {
       size: {
@@ -34,6 +35,34 @@ const coverVariants = cva(
     defaultVariants: { size: 'md' },
   },
 );
+
+/** The corners of a book: tighter on the spine side. */
+const CORNERS = 'rounded-[3px_6px_6px_3px]';
+/** A crease of light along the spine. */
+const SPINE =
+  "before:pointer-events-none before:absolute before:inset-y-0 before:left-[7%] before:z-10 before:w-0.5 before:bg-linear-to-r before:from-black/20 before:to-white/15 before:content-['']";
+/** The cast shadow, and the ring that keeps a dark book apart from a dark page. */
+const RAISED = 'shadow-cover dark:ring-1 dark:ring-white/10';
+
+/**
+ * A page with no JavaScript cannot take the placeholder away once the image is in, so the book paints
+ * the page's colour over what it leaves free, to its right and above. Both strips have no size when the
+ * image is broken, which leaves the placeholder showing.
+ */
+const STATIC_SLOT = '[clip-path:inset(-2px_-2px_-20px_-20px)]';
+const STRIPS = "after:absolute after:bottom-0 after:left-full after:h-full after:w-[100cqw] after:bg-background after:content-['']";
+const STRIP_ABOVE = 'absolute bottom-full left-0 h-[calc(100cqh+2px)] w-full bg-background';
+
+/** Covers that have loaded since the page was opened: the browser has them, so they show at once. */
+const seenCovers = new Set<string>();
+
+/**
+ * A `srcset` rather than a `src`: declaring the image a tenth as dense as the screen makes one smaller
+ * than its place scale up, still in its own shape. Spaces and a last comma would end the URL early.
+ */
+function coverSrcSet(src: string) {
+  return `${src.replaceAll(/(?:\s|,$)/g, (character) => encodeURIComponent(character))} 0.1x`;
+}
 
 /** Title px per step (see `coverTitleStep`): smaller when the longest word would not fit a line. */
 const TITLE_SIZE = {
@@ -73,13 +102,20 @@ function Placeholder({
   author,
   size,
   isTitleHere,
-}: Readonly<{ title: string; author: string | undefined; size: NonNullable<CoverProps['size']>; isTitleHere: boolean }>) {
+  className,
+}: Readonly<{
+  title: string;
+  author: string | undefined;
+  size: NonNullable<CoverProps['size']>;
+  isTitleHere: boolean;
+  className: string;
+}>) {
   return (
     <div
       role={isTitleHere ? 'img' : undefined}
       aria-label={isTitleHere ? title : undefined}
       aria-hidden={!isTitleHere || undefined}
-      className='flex size-full flex-col justify-between py-[12%] pr-[8%] pl-[15%] text-cover-ink'
+      className={cn('relative isolate flex size-full flex-col justify-between overflow-hidden py-[12%] pr-[8%] pl-[15%] text-cover-ink', className)}
     >
       <span
         aria-hidden
@@ -96,35 +132,76 @@ function Placeholder({
   );
 }
 
+interface ImageProps {
+  src: string;
+  /** Empty while the placeholder under it says the title: a broken image with no alt draws nothing over it. */
+  alt: string;
+  /** Drawn as the book itself, not held out of sight until it has loaded. */
+  isBook: boolean;
+  isStatic: boolean;
+  /** Loaded before: asked for and painted with the rest of the page. */
+  isKnown: boolean;
+  onLoad: () => void;
+  onError: () => void;
+}
+
+function Image({ src, alt, isBook, isStatic, isKnown, onLoad, onError }: Readonly<ImageProps>) {
+  return (
+    <div className={isBook ? cn('absolute bottom-0 left-0 w-max', SPINE, isStatic && STRIPS) : 'absolute inset-0 opacity-0'}>
+      <img
+        srcSet={coverSrcSet(src)}
+        alt={alt}
+        loading={isKnown ? 'eager' : 'lazy'}
+        decoding={isKnown ? 'sync' : 'async'}
+        onLoad={onLoad}
+        onError={onError}
+        className={isBook ? cn('max-h-[100cqh] max-w-[100cqw]', CORNERS, RAISED) : 'size-full'}
+      />
+      {isStatic ? <span aria-hidden className={STRIP_ABOVE} /> : null}
+    </div>
+  );
+}
+
 /** A book cover, or a typeset placeholder when there is none (the normal case, not an edge case). */
 function Cover({ title, author, src, seed = title, isStatic = false, size = 'md', className }: Readonly<CoverProps>) {
   const [failed, setFailed] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<string | null>(null);
   const hasImage = !!src && failed !== src;
+  const isKnown = !!src && seenCovers.has(src);
   // Until the image is in, the placeholder stands under it: a slow cover is never an empty box.
-  const isShown = !isStatic && hasImage && loaded === src;
+  const isShown = !isStatic && hasImage && (loaded === src || isKnown);
   // While an image is coming, its own alt text says the title; a static page leaves it to the placeholder.
   const isTitleHere = isStatic || !hasImage;
 
   return (
-    <div data-slot='cover' className={cn(coverVariants({ size }), !isShown && TONE[coverTone(seed)], className)}>
+    <div data-slot='cover' className={cn(coverVariants({ size }), isStatic && hasImage && STATIC_SLOT, className)}>
+      {isShown ? null : (
+        <Placeholder
+          title={title}
+          author={author}
+          size={size}
+          isTitleHere={isTitleHere}
+          // A static page's image lies over this one: a shadow here would show around a smaller book.
+          className={cn(CORNERS, SPINE, TONE[coverTone(seed)], !(isStatic && hasImage) && RAISED)}
+        />
+      )}
       {hasImage ? (
-        <img
+        <Image
           src={src}
-          // A broken image with no alt draws nothing over the placeholder.
           alt={isTitleHere ? '' : title}
-          loading='lazy'
-          decoding='async'
+          isBook={isStatic || isShown}
+          isStatic={isStatic}
+          isKnown={isKnown}
           onLoad={() => {
+            seenCovers.add(src);
             setLoaded(src);
           }}
           onError={() => {
+            seenCovers.delete(src);
             setFailed(src);
           }}
-          className={cn('size-full object-cover', !isShown && ['absolute inset-0', !isStatic && 'opacity-0'])}
         />
       ) : null}
-      {isShown ? null : <Placeholder title={title} author={author} size={size} isTitleHere={isTitleHere} />}
     </div>
   );
 }

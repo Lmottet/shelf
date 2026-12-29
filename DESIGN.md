@@ -231,7 +231,7 @@ Mobile approximates these with `shadow-sm`/`shadow-md` in black at low opacity (
 
 ## Shapes
 
-Softly bound: 12px is the base radius (`--radius`), with 8px and 10px for small controls, 16px for cards, and full pills for badges. Covers are 2:3 with a tighter spine-side corner (3px) than the fore-edge (6px). Borders are 1px.
+Softly bound: 12px is the base radius (`--radius`), with 8px and 10px for small controls, 16px for cards, and full pills for badges. A cover's place is 2:3; the book stands at its bottom left in the image's own shape, never cropped or stretched, with a tighter spine-side corner (3px) than the fore-edge (6px). Borders are 1px.
 
 ## Components
 
