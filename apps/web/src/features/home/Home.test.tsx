@@ -162,6 +162,26 @@ describe('Home', () => {
     expect(screen.queryByLabelText('Page')).not.toBeInTheDocument();
   });
 
+  it('keeps a book stopped from its menu, so that it can be taken back', async () => {
+    const book = aBook('Piranesi', 134, day(-1), 272);
+    const held = fakeLibrary(book);
+    const urlUpdateReading = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    server.use(
+      http.patch(urlUpdateReading, () => {
+        const reading = aReading(book, { finished_on: day(0), outcome: 'abandoned' });
+        held.items = [{ ...book, reading_status: 'abandoned', progress: null, current_reading: reading }];
+        return HttpResponse.json(reading);
+      }),
+    );
+    const { user } = renderApp('/', en);
+
+    await user.click(await screen.findByRole('button', { name: 'More actions: Piranesi' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+
+    expect(await screen.findByRole('button', { name: 'Undo: Piranesi' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Piranesi' })).toBeVisible();
+  });
+
   it('brings back a book finished elsewhere yesterday, once', async () => {
     fakeLibrary(anItem('Piranesi', { finished: day(-1) }));
     const first = renderApp('/', en);

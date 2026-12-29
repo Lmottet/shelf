@@ -32,12 +32,13 @@ reached Reading goal. Home has no "reading now" from the group (that is The grou
 - **Log progress** in place: type the page, the chapter, or the time left in hours and minutes, and
   confirm. It is dated today. To fix a typo, type the right value again. Past dates, history and
   removing an entry are on the book page.
-- **Finish** a book in one press, dated today, with no confirmation. Stopping a book is on the book
-  page only.
+- **Finish** a book in one press, dated today, with no confirmation. **Stop** is in the card's
+  menu beside it.
 - **After the last page or chapter, or no time left,** the entry is saved and the book asks
   "Finished?", answered in one press. Ignoring it changes nothing: logging never finishes a
   Reading.
-- **After finishing,** the book stays where it was until you leave Home, with the finished line and
+- **Undo** a Finish or a Stop made here, with the link beside the line that says it.
+- **After finishing or stopping,** the book stays where it was until you leave Home, with the finished line and
   its rating, saved at once. A book finished elsewhere gets the same line and rating on your next
   visit.
 - **Answer** the Meeting, going or not going, saved at once, until it starts. After that your Answer

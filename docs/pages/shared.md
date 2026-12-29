@@ -57,7 +57,7 @@ On desktop, from about 1024 px wide, opening a book or a Meeting from a list kee
 
 ## Confirming
 
-There is no undo. A confirmation is asked only when something typed or recorded would be lost for
+Finishing and stopping a Reading can be taken back on the spot. Nothing else has an undo. A confirmation is asked only when something typed or recorded would be lost for
 good, and it names what goes.
 
 - Asks: removing a book (its rating, notes, Readings, progress, Quotes, Tags and Loans go with it), a Reading, a

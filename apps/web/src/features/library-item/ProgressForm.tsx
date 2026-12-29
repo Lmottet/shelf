@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FocusEvent, type SubmitEvent } from 'react';
 
+import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, Format, OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
@@ -70,6 +71,17 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
   const values = typed ?? standing(item);
   const held = standing(item);
   const isDirty = typed !== null && (typed.hours !== held.hours || typed.count !== held.count);
+
+  // Said on the button for a moment: with no Length, nothing else may change on screen.
+  useEffect(() => {
+    if (!isSaved) return;
+    const timer = setTimeout(() => {
+      setIsSaved(false);
+    }, 2000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isSaved]);
 
   useEffect(() => {
     onDirty(isDirty);
@@ -144,8 +156,17 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
         ) : (
           input('count', t(units[format]), countWidth)
         )}
-        <Button type='submit' size='sm' className='h-9 max-sm:h-11' disabled={log.isPending} aria-label={t('progress.saveBook', { title })}>
-          {t('progress.save')}
+        <Button
+          type='submit'
+          size='sm'
+          // Sage once there is something to save: many of these can stand on one screen.
+          variant={isDirty ? 'default' : 'outline'}
+          className='h-9 max-sm:h-11'
+          disabled={log.isPending}
+          aria-label={t('progress.saveBook', { title })}
+        >
+          {isSaved ? <Check aria-hidden /> : null}
+          {t(isSaved ? 'progress.done' : 'progress.save')}
         </Button>
       </div>
       {failure ? (

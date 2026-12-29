@@ -50,19 +50,19 @@ to add them.
 
 Allowed on any book in your Library, the Wishlist included.
 
-- **Start**, or **read again**, in one press, dated today. Hidden while a Reading is open. When the
-  Length is unknown, the same skippable question as in [My library](library.md).
+- **Start**, or **read again**, in one press, dated today. Hidden while a Reading is open.
 - **Finish** in one press, dated today, then offer the rating. **Stop** in one press, dated today,
   said neutrally (principle 3).
+  **Undo** either one right after, or **resume** a finished Reading later.
 - **Log progress** in place, as on [Home](home.md). After the last page or chapter, or no time left,
   the book asks "Finished?".
 - **Add a past reading:** an optional start date, an optional end date, finished or stopped. The end
   date is empty, not today, until it is typed; left empty, the date is unknown.
-- **Correct** any Reading's dates, or remove it. **Resume** a stopped one, which clears its end date
+- **Correct** any Reading's dates, or remove it. **Resume** an ended one, which clears its end date
   and its "stopped".
 - A Reading's **progress history** shows when you open it: entries can be corrected or removed, and
   while the Reading is open one can be added for a past day.
-- **A missing Length** skipped at the start is offered quietly beside progress logging on an open
+- **A missing Length** is offered quietly beside progress logging on an open
   Reading ("Add the page count", or the chapter count or duration), and nowhere else.
 
 ### Rating, Tags, Quotes, notes

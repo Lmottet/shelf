@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   getCreateReadingUrl,
+  getFillEditionLengthUrl,
   getGetEditionHoldersUrl,
   getGetEditionUrl,
   getListLibraryItemsUrl,
@@ -109,28 +110,37 @@ describe('My library', () => {
     expect(sent).toEqual({ started_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string });
   });
 
-  it('asks for an unknown Length, which can be given', async () => {
+  it('starts a book of unknown Length at once, then offers to add it', async () => {
     const book = anItem('Kindred', { pages: null });
-    fakeLibrary(book);
+    const held = fakeLibrary(book);
+    let started: unknown;
     let sent: unknown;
+    const fillUrl = apiUrl(getFillEditionLengthUrl(book.edition.id));
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(
       http.post(startUrl, async ({ request }) => {
-        sent = await request.json();
+        started = await request.json();
+        held.items = [{ ...book, reading_status: 'reading', current_reading: { id: 'r1' } }];
         return HttpResponse.json(aReading(book), { status: 201 });
+      }),
+      http.post(fillUrl, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ ...book.edition, page_count: 264 });
       }),
     );
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Add the page count' }));
     const pages = await screen.findByLabelText('Page count');
     expect(pages).toHaveFocus();
     await user.type(pages, '264');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(sent).toMatchObject({ length: { page_count: 264 } });
+      expect(sent).toEqual({ page_count: 264 });
     });
+    expect(started).not.toHaveProperty('length');
   });
 
   it.each([
@@ -148,36 +158,52 @@ describe('My library', () => {
 
   it('refuses a Length past what the field takes, naming the maximum', async () => {
     const book = anItem('Kindred', { pages: null });
-    fakeLibrary(book);
-    const { user } = renderApp('/library', en);
-
-    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
-    await user.type(await screen.findByLabelText('Page count'), '100001');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
-
-    expect(await screen.findByText('A whole number from 0 to 100000.')).toBeInTheDocument();
-  });
-
-  it('sends the Length of an audiobook in minutes', async () => {
-    const book = anItem('Kindred', { format: 'audio' });
-    fakeLibrary(book);
-    let sent: unknown;
+    const held = fakeLibrary(book);
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(
-      http.post(startUrl, async ({ request }) => {
-        sent = await request.json();
+      http.post(startUrl, () => {
+        held.items = [{ ...book, reading_status: 'reading', current_reading: { id: 'r1' } }];
         return HttpResponse.json(aReading(book), { status: 201 });
       }),
     );
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Add the page count' }));
+    await user.type(await screen.findByLabelText('Page count'), '100001');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('A whole number from 0 to 100000.')).toBeVisible();
+  });
+
+  it('sends the Length of an audiobook in minutes', async () => {
+    const book = anItem('Kindred', { format: 'audio' });
+    const held = fakeLibrary(book);
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
+    server.use(
+      http.post(startUrl, () => {
+        held.items = [{ ...book, reading_status: 'reading', current_reading: { id: 'r1' } }];
+        return HttpResponse.json(aReading(book), { status: 201 });
+      }),
+    );
+    let sent: unknown;
+    const fillUrl = apiUrl(getFillEditionLengthUrl(book.edition.id));
+    server.use(
+      http.post(fillUrl, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(book.edition);
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Add the duration' }));
     await user.type(await screen.findByLabelText('Hours'), '11');
     await user.type(screen.getByLabelText('Minutes'), '5');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(sent).toMatchObject({ length: { duration_minutes: 665 } });
+      expect(sent).toEqual({ duration_minutes: 665 });
     });
   });
 
@@ -209,6 +235,56 @@ describe('My library', () => {
       expect(screen.queryByText('Finished. Rate it?')).not.toBeInTheDocument();
     });
     expect(rated).toEqual({ rating: 4 });
+  });
+
+  it('takes a Finish back', async () => {
+    const book = anItem('Kindred', { reading: true });
+    const held = fakeLibrary(book);
+    const sent: unknown[] = [];
+    const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    server.use(
+      http.patch(finishUrl, async ({ request }) => {
+        const change = (await request.json()) as { finished_on: string | null };
+        sent.push(change);
+        const isBack = change.finished_on === null;
+        held.items = [isBack ? book : { ...book, reading_status: 'finished', current_reading: { id: `${book.id}-r` } }];
+        return HttpResponse.json(aReading(book, isBack ? {} : { outcome: 'finished' }));
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo: Kindred' }));
+
+    expect(await screen.findByRole('button', { name: 'Finish Kindred' })).toBeVisible();
+    expect(sent.at(-1)).toEqual({ finished_on: null });
+    expect(screen.queryByText('Finished. Rate it?')).not.toBeInTheDocument();
+  });
+
+  it('stops a book from its menu, and logs progress from there', async () => {
+    const book = anItem('Kindred', { reading: true });
+    const held = fakeLibrary(book);
+    let sent: unknown;
+    const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    server.use(
+      http.patch(finishUrl, async ({ request }) => {
+        sent = await request.json();
+        held.items = [{ ...book, reading_status: 'abandoned', current_reading: { id: `${book.id}-r` } }];
+        return HttpResponse.json(aReading(book, { outcome: 'abandoned' }));
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'More actions: Kindred' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Log where I am' }));
+    expect(await screen.findByRole('textbox', { name: 'Page' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'More actions: Kindred' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+
+    expect(await screen.findByText('Stopped.')).toBeVisible();
+    expect(sent).toMatchObject({ outcome: 'abandoned' });
+    expect(screen.getByRole('button', { name: 'Undo: Kindred' })).toBeVisible();
   });
 
   it('saves two quick ratings one after the other', async () => {
@@ -395,16 +471,24 @@ describe('My library', () => {
     expect(await screen.findByText('2 books')).toBeVisible();
   });
 
-  it('keeps what was typed when a start fails', async () => {
+  it('keeps what was typed when adding a Length fails', async () => {
     const book = anItem('Kindred', { pages: null });
-    fakeLibrary(book);
+    const held = fakeLibrary(book);
+    const fillUrl = apiUrl(getFillEditionLengthUrl(book.edition.id));
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
-    server.use(http.post(startUrl, () => problemResponse(aProblem(404, 'not_found'))));
+    server.use(
+      http.post(startUrl, () => {
+        held.items = [{ ...book, reading_status: 'reading', current_reading: { id: 'r1' } }];
+        return HttpResponse.json(aReading(book), { status: 201 });
+      }),
+      http.post(fillUrl, () => problemResponse(aProblem(404, 'not_found'))),
+    );
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Add the page count' }));
     await user.type(await screen.findByLabelText('Page count'), '264');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
 
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeVisible();
     expect(screen.getByLabelText('Page count')).toHaveValue(264);
@@ -439,9 +523,14 @@ describe('My library', () => {
 
   it('says a book is finished, rated or not', async () => {
     const book = anItem('Kindred', { reading: true, rating: 3 });
-    fakeLibrary(book);
+    const held = fakeLibrary(book);
     const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
-    server.use(http.patch(finishUrl, () => HttpResponse.json(aReading(book, { outcome: 'finished' }))));
+    server.use(
+      http.patch(finishUrl, () => {
+        held.items = [{ ...book, reading_status: 'finished' }];
+        return HttpResponse.json(aReading(book, { outcome: 'finished' }));
+      }),
+    );
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
@@ -473,18 +562,7 @@ describe('My library', () => {
     expect(screen.getByRole('link', { name: 'Kindred' })).toHaveFocus();
   });
 
-  it('says under the field that a Length is out of range', async () => {
-    fakeLibrary(anItem('Kindred', { pages: null }));
-    const { user } = renderApp('/library', en);
-
-    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
-    await user.type(await screen.findByLabelText('Page count'), '100001');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
-
-    expect(await screen.findByText('A whole number from 0 to 100000.')).toBeVisible();
-  });
-
-  it('stays open while a start is being saved, so that it cannot be started twice', async () => {
+  it('cannot start a book twice while the start is being saved', async () => {
     const book = anItem('Kindred', { pages: null });
     fakeLibrary(book);
     let posts = 0;
@@ -498,36 +576,31 @@ describe('My library', () => {
     );
     const { user } = renderApp('/library', en);
 
-    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }));
-    await user.keyboard('{Escape}');
+    await user.dblClick(await screen.findByRole('button', { name: 'Start Kindred' }));
 
-    expect(screen.getByRole('dialog')).toBeVisible();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start Kindred' })).toBeDisabled();
+    await delay(50);
     expect(posts).toBe(1);
   });
 
   it('refuses a Length that is not a whole number', async () => {
-    fakeLibrary(anItem('Kindred', { pages: null }));
+    const book = anItem('Kindred', { pages: null });
+    const held = fakeLibrary(book);
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
+    server.use(
+      http.post(startUrl, () => {
+        held.items = [{ ...book, reading_status: 'reading', current_reading: { id: 'r1' } }];
+        return HttpResponse.json(aReading(book), { status: 201 });
+      }),
+    );
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Add the page count' }));
     await user.type(await screen.findByLabelText('Page count'), '12.5');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('A whole number from 0 to 100000.')).toBeVisible();
-  });
-
-  it('gives focus back to Start when the Length is not given after all', async () => {
-    fakeLibrary(anItem('Kindred', { pages: null }));
-    const { user } = renderApp('/library', en);
-
-    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Start Kindred' })).toHaveFocus();
-    });
   });
 
   it('shows a book alone at its address', async () => {

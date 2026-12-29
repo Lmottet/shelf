@@ -1,88 +1,69 @@
-import { useRef, useState } from 'react';
-
+import { Play, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { LengthChange, OwnLibraryItem } from '@shelf/contract/model';
+import type { OwnLibraryItem } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogTrigger } from '@/components/ui/dialog';
-import { isLengthUnknown } from '@/domain/library-item/length';
 import { useStartReading } from '@/domain/library-item/queries';
 
-import { LengthDialog } from './LengthDialog';
 import type { ActingPage } from './page';
 
-/** Start, or `again` once finished or stopped, in one press or through the dialog that asks for an unknown Length. */
-export function StartReading({
-  item,
-  page,
-  again = false,
-  isLead = false,
-}: Readonly<{ item: OwnLibraryItem; page: ActingPage; again?: boolean; isLead?: boolean }>) {
-  const { t } = useTranslation(['libraryItem', 'errors']);
-  const [asking, setAsking] = useState(false);
-  const startedRef = useRef(false);
-  const start = useStartReading(item);
-  const isAsked = isLengthUnknown(item.edition);
-  const failure = start.error ? t(errorMessageKey(start.error)) : null;
+interface StartReadingProps {
+  item: OwnLibraryItem;
+  page: ActingPage;
+  again?: boolean;
+  isLead?: boolean;
+  /** Where many books stand together: the icon alone, named for who cannot see it. */
+  isCompact?: boolean;
+  onStarted?: () => void;
+}
 
-  const begin = (length?: LengthChange) => {
+const wording = {
+  start: { text: 'actions.start', named: 'actions.startBook', Icon: Play },
+  again: { text: 'actions.readAgain', named: 'actions.readAgainBook', Icon: RotateCcw },
+} as const;
+
+/** Start, or `again` once finished or stopped, in one press. */
+export function StartReading({ item, page, again = false, isLead = false, isCompact = false, onStarted }: Readonly<StartReadingProps>) {
+  const { t } = useTranslation(['libraryItem', 'errors']);
+  const start = useStartReading(item);
+  const isOffered = item.reading_status === 'not_started' || (again && item.reading_status !== 'reading');
+  const { text, named, Icon } = wording[again ? 'again' : 'start'];
+  const label = t(named, { title: item.edition.title });
+  const shape = isCompact
+    ? ({ size: 'icon-sm', className: 'max-sm:size-11', title: label } as const)
+    : ({ size: 'sm', className: 'max-sm:h-11', children: t(text) } as const);
+
+  const begin = () => {
     page.keepInPlace();
-    start.mutate(length, {
+    start.mutate(undefined, {
       onSuccess: () => {
-        startedRef.current = true;
-        // The dialog, when open, closes only now: a failure keeps what was typed.
-        if (asking) setAsking(false);
-        else page.takeFocus();
+        onStarted?.();
+        page.takeFocus();
       },
     });
   };
 
-  const button = (
-    <Button
-      // Sage where it is what a page is for; on a shelf it is one of many.
-      variant={isLead ? 'default' : 'outline'}
-      size='sm'
-      className={isLead ? 'max-sm:h-11' : 'max-sm:h-11 max-sm:px-2'}
-      disabled={start.isPending}
-      aria-label={t(again ? 'actions.readAgainBook' : 'actions.startBook', { title: item.edition.title })}
-      onClick={() => {
-        // With a Length to ask for, the press opens the dialog instead.
-        if (!isAsked) begin();
-      }}
-    >
-      {t(again ? 'actions.readAgain' : 'actions.start')}
-    </Button>
-  );
-  const trigger = isAsked ? <DialogTrigger asChild>{button}</DialogTrigger> : button;
-
   return (
-    <Dialog
-      open={asking}
-      onOpenChange={(open) => {
-        // Kept open while saving: closing would free Start for a second press.
-        if (!open && start.isPending) return;
-        if (open) startedRef.current = false;
-        else start.reset();
-        setAsking(open);
-      }}
-    >
-      {item.reading_status === 'not_started' || (again && item.reading_status !== 'reading') ? trigger : null}
-      {failure && !asking ? <ErrorAlert>{failure}</ErrorAlert> : null}
-      <LengthDialog
-        format={item.edition.format}
-        error={failure}
-        isBusy={start.isPending}
-        onStart={begin}
-        onCloseAutoFocus={(event) => {
-          // Once started, the button to go back to is gone.
-          if (!startedRef.current) return;
-          event.preventDefault();
-          page.takeFocus();
-        }}
-      />
-    </Dialog>
+    <>
+      {isOffered ? (
+        // Sage where it is what a page is for; on a shelf it is one of many.
+        <Button
+          variant={isLead ? 'default' : 'outline'}
+          size={shape.size}
+          className={shape.className}
+          title={'title' in shape ? shape.title : undefined}
+          disabled={start.isPending}
+          aria-label={label}
+          onClick={begin}
+        >
+          <Icon aria-hidden />
+          {'children' in shape ? shape.children : null}
+        </Button>
+      ) : null}
+      {start.error ? <ErrorAlert>{t(errorMessageKey(start.error))}</ErrorAlert> : null}
+    </>
   );
 }

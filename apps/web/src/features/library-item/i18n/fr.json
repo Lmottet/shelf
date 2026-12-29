@@ -30,19 +30,27 @@
     "remove": "Retirer",
     "removeBook": "Retirer {{title}}",
     "readAgain": "Relire",
-    "readAgainBook": "Relire {{title}}"
+    "readAgainBook": "Relire {{title}}",
+    "undo": "Annuler",
+    "undoBook": "Annuler : {{title}}",
+    "stopped": "Arrêté.",
+    "more": "Autres actions : {{title}}",
+    "stop": "Arrêter",
+    "logProgress": "Noter où j’en suis"
   },
   "length": {
     "title": "Quelle est la longueur de ce livre ?",
-    "description": "Ça permet de suivre où tu en es. Tu peux passer.",
+    "description": "Ça permet de suivre où tu en es.",
     "pages": "Nombre de pages",
     "chapters": "Nombre de chapitres",
     "hours": "Heures",
     "minutes": "Minutes",
     "range": "Un nombre entier de 0 à {{max}}.",
-    "start": "Commencer",
-    "skip": "Passer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "addPages": "Ajouter le nombre de pages",
+    "addChapters": "Ajouter le nombre de chapitres",
+    "addDuration": "Ajouter la durée"
   },
   "removal": {
     "title": "Retirer {{title}} ?",
@@ -99,7 +107,8 @@
     "finished": "Terminé ?",
     "saved": "C’est noté.",
     "hoursUnit": "h",
-    "minutesUnit": "min"
+    "minutesUnit": "min",
+    "done": "Noté"
   },
   "yours": {
     "have": "Tu l’as",

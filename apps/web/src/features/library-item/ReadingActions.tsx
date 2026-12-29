@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { Check, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
@@ -7,109 +8,204 @@ import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
+import { today } from '@/domain/library-item/item';
+import { isLengthUnknown } from '@/domain/library-item/length';
 import { useFinishReading, useRating } from '@/domain/library-item/queries';
-import { cn } from '@/utils/cn';
+import { useChangeReading } from '@/domain/library-item/record';
 
+import { AddLength } from './LengthDialog';
 import type { ActingPage } from './page';
 import { RatingInput } from './Rating';
+import { ReadingMenu } from './ReadingMenu';
 import { StartReading } from './StartReading';
 
-interface ReadingActionsProps {
-  item: OwnLibraryItem;
-  page: ActingPage;
-  /** Finished here, during this visit: the line saying so and the rating stay. */
-  finished: boolean;
-  onFinished: () => void;
-  /** How a page sets Finish among its own controls. */
-  finishClassName?: string;
+/** What a Reading just came to during this visit. */
+type Ended = 'finished' | 'stopped' | null;
+
+export interface ReadingOptions {
+  /** It was finished somewhere else, and not yet said so here. */
+  finishedElsewhere?: boolean;
   /** Start is what the page is for. */
   isStartLead?: boolean;
+  /** Many books stand together: Start is an icon. */
+  isCompact?: boolean;
+  /** What the menu beside Finish holds; none where the page shows Stop itself. */
+  menu?: 'none' | 'stop' | 'all';
+  /** Offers a missing Length beside a book just started here, so that starting never waits for it. */
+  isLengthOffered?: boolean;
+}
+
+interface ReadingActionsProps extends Required<Omit<ReadingOptions, 'finishedElsewhere'>> {
+  item: OwnLibraryItem;
+  page: ActingPage;
+  ended: Ended;
+  /** Ended by a press on this page, so that the press can be taken back. */
+  isUndoable: boolean;
+  onEnded: (ended: Ended) => void;
+  onStarted: () => void;
 }
 
 /** Says a book just finished is so, and takes its rating. */
-function AfterFinishing({ item, finished, page }: Readonly<Pick<ReadingActionsProps, 'item' | 'finished' | 'page'>>) {
+function Rate({ item, page }: Readonly<Pick<ReadingActionsProps, 'item' | 'page'>>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const rate = useRating(item);
-  const note = item.rating ? 'actions.finishedRated' : 'actions.finished';
   const rating = rate.isPending ? rate.variables : item.rating;
   return (
     <>
-      {/* There before it says anything, so that what it then says is announced. */}
-      <p role='status' className='text-sm empty:sr-only'>
-        {finished ? t(note) : null}
-      </p>
-      {finished ? (
-        <RatingInput
-          title={item.edition.title}
-          rating={rating ?? 0}
-          onRate={(picked) => {
-            page.keepInPlace();
-            rate.mutate(picked);
-          }}
-        />
-      ) : null}
+      <RatingInput
+        title={item.edition.title}
+        rating={rating ?? 0}
+        onRate={(picked) => {
+          page.keepInPlace();
+          rate.mutate(picked);
+        }}
+      />
       {rate.error ? <ErrorAlert>{t(errorMessageKey(rate.error))}</ErrorAlert> : null}
     </>
   );
 }
 
-function Actions({ item, page, finished, onFinished, finishClassName, isStartLead }: Readonly<ReadingActionsProps>) {
+function Actions({
+  item,
+  page,
+  ended,
+  isUndoable,
+  onEnded,
+  onStarted,
+  isStartLead,
+  isCompact,
+  menu,
+  isLengthOffered,
+}: Readonly<ReadingActionsProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const finish = useFinishReading(item);
+  // Stopping and taking back a Finish or a Stop.
+  const change = useChangeReading(item.id);
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
+  // Read again meanwhile: what it came to before is no longer said.
+  const said = reading ? null : ended;
+  const note = item.rating ? 'actions.finishedRated' : 'actions.finished';
+  const error = finish.error ?? change.error;
 
   return (
     <div className='flex flex-col items-start gap-1'>
-      <StartReading item={item} page={page} isLead={isStartLead} />
-      {reading ? (
-        <Button
-          variant='outline'
-          size='sm'
-          // Stronger than "Start": it is for the few books being read.
-          className={cn('border-primary bg-accent max-sm:h-11', finishClassName)}
-          disabled={finish.isPending}
-          aria-label={t('actions.finishBook', { title: item.edition.title })}
-          onClick={() => {
-            page.keepInPlace();
-            finish.mutate(reading.id, {
-              onSuccess: () => {
-                onFinished();
-                page.takeFocus();
-              },
-            });
-          }}
-        >
-          {t('actions.finish')}
-        </Button>
-      ) : null}
-      {finish.error ? <ErrorAlert>{t(errorMessageKey(finish.error))}</ErrorAlert> : null}
-      {reading || finished ? <AfterFinishing item={item} finished={finished} page={page} /> : null}
+      <div className='flex flex-wrap items-center gap-2 empty:hidden'>
+        <StartReading item={item} page={page} isLead={isStartLead} isCompact={isCompact} onStarted={onStarted} />
+        {reading ? (
+          <Button
+            variant='outline'
+            size='sm'
+            className='max-sm:h-11'
+            disabled={finish.isPending}
+            aria-label={t('actions.finishBook', { title: item.edition.title })}
+            onClick={() => {
+              page.keepInPlace();
+              change.reset();
+              finish.mutate(reading.id, {
+                onSuccess: () => {
+                  onEnded('finished');
+                  page.takeFocus();
+                },
+              });
+            }}
+          >
+            <Check aria-hidden />
+            {t('actions.finish')}
+          </Button>
+        ) : null}
+        {reading && menu !== 'none' ? (
+          <ReadingMenu
+            item={item}
+            readingId={reading.id}
+            withProgress={menu === 'all'}
+            isBusy={change.isPending}
+            onStop={() => {
+              page.keepInPlace();
+              change.mutate(
+                { readingId: reading.id, change: { finished_on: today(), outcome: 'abandoned' } },
+                {
+                  onSuccess: () => {
+                    onEnded('stopped');
+                    page.takeFocus();
+                  },
+                },
+              );
+            }}
+          />
+        ) : null}
+      </div>
+      {reading && isLengthOffered && isLengthUnknown(item.edition) ? <AddLength edition={item.edition} onSaved={page.takeFocus} /> : null}
+      {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
+      <div className='flex flex-wrap items-center gap-x-2 empty:hidden'>
+        {/* There before it says anything, so that what it then says is announced. */}
+        <p role='status' className='text-sm empty:sr-only'>
+          {said === 'finished' ? t(note) : null}
+          {said === 'stopped' ? t('actions.stopped') : null}
+        </p>
+        {said && isUndoable && item.current_reading ? (
+          <Button
+            variant='ghost'
+            size='sm'
+            className='max-sm:h-11'
+            disabled={change.isPending}
+            aria-label={t('actions.undoBook', { title: item.edition.title })}
+            onClick={() => {
+              const readingId = item.current_reading?.id;
+              if (!readingId) return;
+              page.keepInPlace();
+              finish.reset();
+              // Clearing the finish date puts the Reading back in progress.
+              change.mutate(
+                { readingId, change: { finished_on: null } },
+                {
+                  onSuccess: () => {
+                    onEnded(null);
+                    page.takeFocus();
+                  },
+                },
+              );
+            }}
+          >
+            <Undo2 aria-hidden />
+            {t('actions.undo')}
+          </Button>
+        ) : null}
+      </div>
+      {said === 'finished' ? <Rate item={item} page={page} /> : null}
     </div>
   );
 }
 
 /**
- * Start a book not started, finish one being read, then rate it: one press each, dated today.
- * `isJustFinished` lets the page leave out its own rating while the one to give stands below.
+ * Start a book not started, finish or stop one being read, take that back, then rate it: one press
+ * each, dated today. `isJustFinished` lets the page leave out its own rating while the one to give
+ * stands below.
  */
 export function useReadingActions(
   item: OwnLibraryItem,
   page: ActingPage,
-  { finishedElsewhere = false, finishClassName = '', isStartLead = false } = {},
+  { finishedElsewhere = false, isStartLead = false, isCompact = false, menu = 'none', isLengthOffered = false }: ReadingOptions = {},
 ) {
   // A book finished elsewhere and not yet said so gets the same line and rating as one finished here.
-  const [isJustFinished, setIsJustFinished] = useState(finishedElsewhere);
+  const [ended, setEnded] = useState<{ as: Ended; here: boolean }>({ as: finishedElsewhere ? 'finished' : null, here: false });
+  const [isJustStarted, setIsJustStarted] = useState(false);
   const actions = (
     <Actions
       item={item}
       page={page}
-      finished={isJustFinished}
-      finishClassName={finishClassName}
-      isStartLead={isStartLead}
-      onFinished={() => {
-        setIsJustFinished(true);
+      ended={ended.as}
+      isUndoable={ended.here}
+      onEnded={(as) => {
+        setEnded({ as, here: true });
       }}
+      isStartLead={isStartLead}
+      isCompact={isCompact}
+      menu={menu}
+      onStarted={() => {
+        setIsJustStarted(true);
+      }}
+      isLengthOffered={isLengthOffered && isJustStarted}
     />
   );
-  return { isJustFinished, actions };
+  return { isJustFinished: ended.as === 'finished' && item.reading_status === 'finished', actions };
 }
