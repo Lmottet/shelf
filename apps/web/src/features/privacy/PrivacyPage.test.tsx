@@ -32,7 +32,7 @@ describe('the privacy page', () => {
     server.use(meHandler(aProblem(401, 'unauthenticated')));
     await user.click(back);
 
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
   });
 

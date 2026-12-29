@@ -19,7 +19,7 @@ describe('without a Session', () => {
     server.use(signedOut());
     const { router } = renderApp('/?shelf=2', { languages: ['en'] });
 
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toEqual({ redirect: '/?shelf=2' });
   });
@@ -27,7 +27,7 @@ describe('without a Session', () => {
   it('pressing “Sign in” marks this browser as a member’s', async () => {
     server.use(signedOut());
     const { user } = renderApp('/login', { languages: ['en'] });
-    const link = await screen.findByRole('link', { name: 'Sign in' });
+    const link = await screen.findByRole('link', { name: 'Continue with Google' });
     // jsdom cannot leave the page: keep it here.
     link.addEventListener('click', (event) => {
       event.preventDefault();
@@ -42,7 +42,7 @@ describe('without a Session', () => {
   it('a middle-click on the button marks the browser too', async () => {
     server.use(signedOut());
     const { user } = renderApp('/login', { languages: ['en'] });
-    const link = await screen.findByRole('link', { name: 'Sign in' });
+    const link = await screen.findByRole('link', { name: 'Continue with Google' });
     // jsdom cannot leave the page: keep it here.
     link.addEventListener('auxclick', (event) => {
       event.preventDefault();
@@ -58,7 +58,7 @@ describe('without a Session', () => {
     server.use(signedOut());
     const first = renderApp('/?shelf=2', { languages: ['en'] });
     // The API only returns to a few exact paths, so the button asks for home.
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', googleStart('/'));
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toHaveAttribute('href', googleStart('/'));
     first.unmount();
 
     // Google signs the User in and the API sends them to `/` in the same tab.
@@ -74,7 +74,7 @@ describe('without a Session', () => {
   it.each([...memberPages, { path: '/profile', en: 'Profile' }])('after Google, the User is back on $path', async ({ path, en }) => {
     server.use(signedOut());
     const first = renderApp(path, { languages: ['en'] });
-    await screen.findByRole('link', { name: 'Sign in' });
+    await screen.findByRole('link', { name: 'Continue with Google' });
     expect(first.router.state.location.search).toEqual({ redirect: path });
     first.unmount();
 
@@ -91,7 +91,7 @@ describe('without a Session', () => {
   it('goes back to the original path only once', async () => {
     server.use(signedOut());
     const first = renderApp('/?shelf=2');
-    await screen.findByRole('link', { name: 'Se connecter' });
+    await screen.findByRole('link', { name: 'Continuer avec Google' });
     first.unmount();
     server.use(meHandler(aMe()));
     const second = renderApp('/');
@@ -120,14 +120,14 @@ describe('/login', () => {
     server.use(signedOut());
     renderApp('/login?redirect=/admin', { languages: ['en'] });
 
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', googleStart('/admin'));
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toHaveAttribute('href', googleStart('/admin'));
   });
 
   // The API's list: the places a sign-in can return to even if the tab forgot.
   it.each([...apiReturnPaths])('%s is an address that exists, which the Google button asks for', async (path) => {
     server.use(signedOut());
     const first = renderApp(`/login?redirect=${path}`, { languages: ['en'] });
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', googleStart(path));
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toHaveAttribute('href', googleStart(path));
     first.unmount();
 
     server.use(meHandler(aMe({ language: 'en', role: 'admin' })), noDiscordLink());
@@ -140,7 +140,7 @@ describe('/login', () => {
     server.use(signedOut());
     renderApp('/login');
 
-    expect(await screen.findByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', googleStart('/'));
+    expect(await screen.findByRole('link', { name: 'Continuer avec Google' })).toHaveAttribute('href', googleStart('/'));
   });
 
   it.each(['//evil.example/', String.raw`/\evil.example/`, '/%09/evil.example', '/%0A/evil.example', 'https://evil.example/'])(
@@ -148,7 +148,7 @@ describe('/login', () => {
     async (redirect) => {
       server.use(signedOut());
       const first = renderApp(`/login?redirect=${redirect}`);
-      await screen.findByRole('link', { name: 'Se connecter' });
+      await screen.findByRole('link', { name: 'Continuer avec Google' });
       first.unmount();
       server.use(meHandler(aMe()));
 
@@ -162,10 +162,10 @@ describe('/login', () => {
   it('forgets a return path from an abandoned sign-in when opened on its own', async () => {
     server.use(signedOut());
     const abandoned = renderApp('/login?redirect=/?shelf=2');
-    await screen.findByRole('link', { name: 'Se connecter' });
+    await screen.findByRole('link', { name: 'Continuer avec Google' });
     abandoned.unmount();
     const plain = renderApp('/login');
-    await screen.findByRole('link', { name: 'Se connecter' });
+    await screen.findByRole('link', { name: 'Continuer avec Google' });
     plain.unmount();
     server.use(meHandler(aMe()));
 
@@ -178,7 +178,7 @@ describe('/login', () => {
   it('keeps the return path when the API sends the User back after a failed sign-in', async () => {
     server.use(signedOut());
     const first = renderApp('/login?redirect=/?shelf=2');
-    await screen.findByRole('link', { name: 'Se connecter' });
+    await screen.findByRole('link', { name: 'Continuer avec Google' });
     first.unmount();
     // Google was unreachable: the API answers /login?error=unavailable, with no `redirect`.
     const failed = renderApp('/login?error=unavailable');
@@ -213,7 +213,7 @@ describe('/login', () => {
     server.use(signedOut());
     renderApp('/login?error=whatever');
 
-    await screen.findByRole('link', { name: 'Se connecter' });
+    await screen.findByRole('link', { name: 'Continuer avec Google' });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

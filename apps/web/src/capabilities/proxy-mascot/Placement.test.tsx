@@ -61,7 +61,7 @@ describe('where Proxy sits', () => {
     server.use(meHandler(aProblem(401, 'unauthenticated')));
     renderApp('/login', { languages: ['en'] });
 
-    await screen.findByRole('link', { name: 'Sign in' });
+    await screen.findByRole('link', { name: 'Continue with Google' });
 
     expect(spots()).toEqual(['large']);
   });

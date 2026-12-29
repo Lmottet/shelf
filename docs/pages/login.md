@@ -17,7 +17,7 @@ Someone already signed in is sent to Home.
 
 ## Data, ranked
 
-1. "Sign in" (it goes to Google).
+1. "Continue with Google".
 2. After a failed attempt, why it failed.
 3. The app's name and one line saying what signing in gets you.
 4. A link to the privacy policy (`/privacy`).
@@ -56,4 +56,4 @@ page they first asked for, or Home.
 
 ## Endpoints
 
-- "Sign in" is a plain link to `GET /auth/google/start?redirect=…`; the API sends the browser back.
+- "Continue with Google" is a plain link to `GET /auth/google/start?redirect=…`; the API sends the browser back.

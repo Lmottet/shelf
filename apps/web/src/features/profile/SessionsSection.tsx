@@ -1,5 +1,6 @@
 import { useId } from 'react';
 
+import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { SessionInfo } from '@shelf/contract/model';
@@ -43,11 +44,13 @@ function SessionList() {
       {/* Offered even when the list cannot be read. */}
       <Button
         variant='outline'
+        className='max-sm:h-11'
         disabled={everywhere.isPending}
         onClick={() => {
           everywhere.mutate();
         }}
       >
+        <LogOut aria-hidden />
         {t('signOutEverywhere')}
       </Button>
       {everywhere.error === null ? null : <ErrorAlert>{t(errorMessageKey(everywhere.error))}</ErrorAlert>}
@@ -89,6 +92,7 @@ function SessionRow({ session }: Readonly<{ session: SessionInfo }>) {
         <Button
           variant='outline'
           size='sm'
+          className='max-sm:h-11'
           aria-describedby={detailsId}
           disabled={action.isPending}
           onClick={() => {

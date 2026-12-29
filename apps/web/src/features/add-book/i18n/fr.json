@@ -54,7 +54,8 @@
     "coverInvalid": "Une adresse qui commence par https://",
     "taken": "Hexbound a déjà un livre avec cet ISBN.",
     "back": "Revenir au formulaire",
-    "hoursRange": "Un nombre entier de 0 à {{max}}."
+    "hoursRange": "Un nombre entier de 0 à {{max}}.",
+    "titleHint": "Les livres déjà dans Hexbound apparaissent pendant que tu tapes."
   },
   "isbnWhere": "Le code sous le code-barres, au dos du livre.",
   "noIsbn": "Pas d’ISBN ? Chercher par titre"

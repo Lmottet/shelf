@@ -21,7 +21,7 @@ export function LanguageSection() {
       </h2>
       {/* The ghost button’s padding, taken back so that it lines up with the headings. */}
       <div className='-ml-3 max-sm:-ml-2'>
-        <LanguageSwitcher onChoose={switchLanguage.mutate} />
+        <LanguageSwitcher isNamed onChoose={switchLanguage.mutate} />
       </div>
       {switchLanguage.error ? <ErrorAlert>{t('app:language.notSaved')}</ErrorAlert> : null}
     </section>

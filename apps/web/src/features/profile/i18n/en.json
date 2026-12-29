@@ -18,5 +18,6 @@
   "lastUsed": "Last used {{date}}",
   "since": "Signed in since {{date}}",
   "signOut": "Sign out",
-  "signOutEverywhere": "Sign out everywhere"
+  "signOutEverywhere": "Sign out everywhere",
+  "admin": "Administration"
 }

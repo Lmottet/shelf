@@ -119,7 +119,7 @@ export function BookRow({
             </p>
           ) : null}
         </div>
-        <div className='flex max-w-full shrink-0 flex-col items-start gap-1 sm:max-w-48 sm:items-end'>
+        <div className='flex max-w-full shrink-0 flex-wrap items-center gap-2 sm:max-w-48 sm:flex-col sm:items-end sm:gap-1'>
           <YourPlace edition={edition} describedBy={said ? factsId : undefined} markId={markId} />
         </div>
       </div>

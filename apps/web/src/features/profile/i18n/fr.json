@@ -18,5 +18,6 @@
   "lastUsed": "Dernière utilisation : {{date}}",
   "since": "Connecté depuis le {{date}}",
   "signOut": "Se déconnecter",
-  "signOutEverywhere": "Se déconnecter partout"
+  "signOutEverywhere": "Se déconnecter partout",
+  "admin": "Administration"
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
+import { BookPlus, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { errorMessageKey } from '@shelf/shared';
@@ -98,6 +99,7 @@ function AddToBooks({ row, isAddable, onError }: Readonly<{ row: LoanRow; isAdda
         });
       }}
     >
+      <BookPlus aria-hidden />
       {t('addToBooks')}
     </Button>
   );
@@ -137,6 +139,7 @@ function GiveBack({ row, onReturn, onError }: Readonly<{ row: LoanRow; onReturn:
       aria-label={t(isLent ? 'returnedBook' : 'gaveBackBook', { title: row.edition.title })}
       onClick={() => void giveItBack()}
     >
+      <Undo2 aria-hidden />
       {t(isLent ? 'returned' : 'gaveBack')}
     </Button>
   );
