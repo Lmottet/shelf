@@ -2,11 +2,14 @@ import { useTranslation } from 'react-i18next';
 
 import type { LibraryStats } from '@shelf/contract/model';
 
+import { SpoilerName } from '@/components/base/SpoilerName';
+import type { Spoilers } from '@/components/base/spoilers';
 import { Badge } from '@/components/ui/badge';
 import { useLanguage } from '@/libs/i18n';
 
 /** Formats, Tags, average rating and Loans given, each only when it says something. */
-export function HowYouRead({ stats }: Readonly<{ stats: LibraryStats }>) {
+/** `spoilers` is given for a member's stats, whose way of reading it then is. */
+export function HowYouRead({ stats, spoilers }: Readonly<{ stats: LibraryStats; spoilers?: Spoilers }>) {
   const { t } = useTranslation(['stats', 'domain']);
   const language = useLanguage();
   const read = stats.formats.filter((entry) => entry.books_finished > 0);
@@ -16,7 +19,7 @@ export function HowYouRead({ stats }: Readonly<{ stats: LibraryStats }>) {
 
   return (
     <section className='flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-sm'>
-      <h2 className='font-serif text-2xl font-semibold tracking-tight'>{t('how.title')}</h2>
+      <h2 className='font-serif text-2xl font-semibold tracking-tight'>{t(spoilers ? 'how.theirTitle' : 'how.title')}</h2>
       {formats.length > 0 ? (
         <ul aria-label={t('how.formats')} className='tabular flex flex-wrap gap-x-4 text-sm'>
           {formats.map((entry) => (
@@ -31,7 +34,7 @@ export function HowYouRead({ stats }: Readonly<{ stats: LibraryStats }>) {
           {tags.map(({ tag, books }) => (
             <li key={tag.id} className='min-w-0'>
               <Badge className='tabular gap-1.5 text-left whitespace-normal'>
-                {tag.name} <span className='font-semibold'>{books}</span>
+                <SpoilerName tag={tag} spoilers={spoilers} /> <span className='font-semibold'>{books}</span>
               </Badge>
             </li>
           ))}

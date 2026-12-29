@@ -56,8 +56,11 @@ const noWiring = {
   allowTypeImports: true,
   message: 'Nothing imports the files that wire the app.',
 };
-/** A feature is itself and `library-item`, the one feature others share. */
-const otherFeatures = ['^@/features/(?!library-item/)', 'Features do not import each other. A shared one is named in this rule.'];
+/** A feature is itself and those others share: `library-item`, `shelves` and `stats-view`. */
+const otherFeatures = [
+  '^@/features/(?!(library-item|shelves|stats-view)/)',
+  'Features do not import each other. A shared one is named in this rule.',
+];
 /** Domain calls the API, and libs for the Session and reachability. */
 const noApiCalls = { regex: '^@shelf/contract$', allowTypeImports: true, message: 'API calls live in domain/ and libs/.' };
 const leavesFeature = 'A relative path leaves the feature: import from @/.';

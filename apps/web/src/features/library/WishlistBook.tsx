@@ -1,6 +1,6 @@
 import { WishActions } from '@/features/library-item/WishActions';
+import { BookEntry } from '@/features/shelves/BookEntry';
 
-import { BookEntry } from './BookEntry';
 import { shelfPage, type ShelfBookProps } from './shelf-book';
 
 /** A book of the Wishlist: got, or removed. One marked "Got it" stays where it is, as one of your books. */

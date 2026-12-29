@@ -1,8 +1,7 @@
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import type { ActingPage } from '@/features/library-item/page';
-
-import { focusBook } from './focus';
+import { focusBook } from '@/features/shelves/focus';
 
 /** What the shelves give each of their books. */
 export interface ShelfBookProps {

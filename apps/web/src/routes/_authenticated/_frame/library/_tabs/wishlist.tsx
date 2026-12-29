@@ -1,12 +1,12 @@
 import '@/components/i18n';
-import '@/features/library/i18n';
+import '@/features/shelves/i18n';
 import '@/features/library-item/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { wishlistSearch } from '@/features/library/criteria';
 import { wishlist } from '@/features/library/lists';
 import { Shelves } from '@/features/library/Shelves';
+import { wishlistSearch } from '@/features/shelves/criteria';
 
 export const Route = createFileRoute('/_authenticated/_frame/library/_tabs/wishlist')({
   validateSearch: wishlistSearch,

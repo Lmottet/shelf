@@ -1,0 +1,41 @@
+import { Link } from '@tanstack/react-router';
+
+import { useTranslation } from 'react-i18next';
+
+import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { Loading } from '@/components/feedback/Loading';
+import { useLibraries } from '@/domain/library-item/member';
+import { useLanguage } from '@/libs/i18n';
+
+/** Every other member who has a name, in alphabetical order. */
+export function Members() {
+  const { t } = useTranslation('group');
+  const language = useLanguage();
+  const libraries = useLibraries();
+  const others = (libraries.data ?? [])
+    .flatMap(({ id, is_own: isOwn, owner }) => (isOwn || !owner.display_name ? [] : { id, name: owner.display_name }))
+    .toSorted((a, b) => a.name.localeCompare(b.name, language));
+
+  let shown = <Loading />;
+  if (libraries.isLoadingError) shown = <LoadFailure error={libraries.error} onRetry={() => void libraries.refetch()} />;
+  else if (libraries.data && others.length === 0) shown = <p>{t('alone')}</p>;
+  else if (libraries.data) {
+    shown = (
+      <ul className='grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4'>
+        {others.map(({ id, name }) => (
+          <li key={id} className='min-w-0 border-b'>
+            <Link to='/libraries/$libraryId' params={{ libraryId: id }} className='block rounded-sm py-2.5 wrap-anywhere focus-ring hover:underline'>
+              {name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <section className='flex min-w-0 flex-col gap-4'>
+      <h2 className='font-serif text-2xl font-semibold tracking-tight'>{t('members')}</h2>
+      {shown}
+    </section>
+  );
+}

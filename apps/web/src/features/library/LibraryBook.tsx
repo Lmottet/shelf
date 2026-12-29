@@ -1,6 +1,6 @@
 import { useReadingActions } from '@/features/library-item/ReadingActions';
+import { BookEntry } from '@/features/shelves/BookEntry';
 
-import { BookEntry } from './BookEntry';
 import { shelfPage, type ShelfBookProps } from './shelf-book';
 
 /** A book of My library: started, finished and rated where it stands. */

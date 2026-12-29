@@ -3,13 +3,15 @@ import type { MouseEvent, ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
+import type { Tag } from '@shelf/contract/model';
 
 import { AddressInput } from '@/components/base/AddressInput';
+import type { Spoilers } from '@/components/base/spoilers';
 import { ToolbarMenu } from '@/components/base/ToolbarMenu';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenuCheckboxItem,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -17,7 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useLanguage } from '@/libs/i18n';
 
-import { formats, isMatch, noFilters, ownerships, statuses, tagsOn, type Criteria, type Sort } from './criteria';
+import { formats, isMatch, noFilters, ownerships, statuses, tagsOn, type Criteria, type ShelfItem, type Sort } from './criteria';
 import { toggled, useActiveFilters } from './use-active-filters';
 
 const searchId = 'list-search';
@@ -59,18 +61,25 @@ interface ToolbarProps {
   /** Nothing matches: the list itself offers to clear. */
   isEmpty: boolean;
   /** The books of the list, to filter. Left out, the list has no filters. */
-  items?: readonly OwnLibraryItem[];
+  items?: readonly ShelfItem[];
+  /** On a member's books: which are also yours, to offer "not in my books". */
+  isMine?: (item: ShelfItem) => boolean;
+  /** On a member's books: their spoiler Tags stay blurred until pressed. */
+  spoilers?: Spoilers;
+  /** The ratings sorted by are a member's, not yours. */
+  isTheirs?: boolean;
 }
 
 /** Search, sort and, on My library, the filters, with those in use listed under them. */
-export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, items }: Readonly<ToolbarProps>) {
+export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, items, isMine, spoilers, isTheirs }: Readonly<ToolbarProps>) {
   const language = useLanguage();
-  const { t } = useTranslation(['library', 'domain']);
+  const { t } = useTranslation(['library', 'domain', 'app']);
+  const sortName = (one: Sort) => (one === 'rating' && isTheirs ? t('toolbar.theirRating') : t(`toolbar.sorts.${one}`));
   const tags = items ? tagsOn(items, language) : undefined;
 
   const active = useActiveFilters(criteria, tags ?? []);
   /** How many books a choice would show, the search and the other filters still applied. */
-  const countWith = (change: Criteria) => items?.filter((item) => isMatch(item, { ...criteria, ...change })).length;
+  const countWith = (change: Criteria) => items?.filter((item) => isMatch(item, { ...criteria, ...change }, isMine)).length;
 
   // The whole list decides whether the toggle shows, so that it never goes while pressed.
   const isToggleShown = items?.some((item) => item.reading_status === 'reading') ?? false;
@@ -84,19 +93,36 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
       <>
         <DropdownMenuSeparator />
         <DropdownMenuLabel>{label}</DropdownMenuLabel>
-        {group.map((tag) => (
-          <Choice
-            key={tag.id}
-            checked={criteria.tags?.includes(tag.id) ?? false}
-            // Tags narrow: this one on top of those picked.
-            count={countWith({ tags: [...new Set([...(criteria.tags ?? []), tag.id])] })}
-            onToggle={() => {
-              onChange({ tags: toggled(criteria.tags, tag.id) });
-            }}
-          >
-            {tag.name}
-          </Choice>
-        ))}
+        {group.map((tag) =>
+          spoilers?.isHidden(tag) ? (
+            // The first press shows its name; the next one ticks it.
+            <DropdownMenuItem
+              key={tag.id}
+              className='pl-8 max-sm:min-h-11'
+              aria-label={t('app:spoiler.tag')}
+              onSelect={(event) => {
+                event.preventDefault();
+                spoilers.reveal(tag.id);
+              }}
+            >
+              <span aria-hidden className='blur-sm select-none'>
+                {tag.name}
+              </span>
+            </DropdownMenuItem>
+          ) : (
+            <Choice
+              key={tag.id}
+              checked={criteria.tags?.includes(tag.id) ?? false}
+              // Tags narrow: this one on top of those picked.
+              count={countWith({ tags: [...new Set([...(criteria.tags ?? []), tag.id])] })}
+              onToggle={() => {
+                onChange({ tags: toggled(criteria.tags, tag.id) });
+              }}
+            >
+              {tag.name}
+            </Choice>
+          ),
+        )}
       </>
     ) : null;
 
@@ -119,7 +145,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           isIconOnPhone
           label={
             <>
-              <span className='text-muted-foreground'>{t('toolbar.sort')}</span> {t(`toolbar.sorts.${sort}`)}
+              <span className='text-muted-foreground'>{t('toolbar.sort')}</span> {sortName(sort)}
             </>
           }
         >
@@ -132,7 +158,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           >
             {sorts.map((one) => (
               <DropdownMenuRadioItem key={one} value={one} className='max-sm:min-h-11'>
-                {t(`toolbar.sorts.${one}`)}
+                {sortName(one)}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
@@ -187,6 +213,17 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
               ))}
               {/* Apart from the two above: it narrows them, where they widen each other. */}
               <DropdownMenuSeparator />
+              {isMine ? (
+                <Choice
+                  checked={criteria.others ?? false}
+                  count={countWith({ others: true })}
+                  onToggle={() => {
+                    onChange({ others: criteria.others ? undefined : true });
+                  }}
+                >
+                  {t('toolbar.others')}
+                </Choice>
+              ) : null}
               <Choice
                 checked={criteria.lent ?? false}
                 count={countWith({ lent: true })}
@@ -226,22 +263,29 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
         <div className='flex items-center gap-2 sm:flex-wrap'>
           {/* The chips scroll on a phone; "Clear all" stays in view beside them. */}
           <div className='-m-1 flex min-w-0 gap-2 overflow-x-auto p-1 sm:contents'>
-            {chips.map(({ key, name, without }) => (
-              <Button
-                key={key}
-                variant='secondary'
-                size='sm'
-                className='rounded-full max-sm:h-11'
-                aria-label={t('toolbar.remove', { name })}
-                onClick={(event) => {
-                  refocusSearch(event);
-                  onChange(without);
-                }}
-              >
-                {name}
-                <X aria-hidden />
-              </Button>
-            ))}
+            {chips.map(({ key, name, without }) => {
+              // A spoiler Tag in a shared address stays blurred here too.
+              const tag = tags?.find((one) => one.id === key);
+              const isHidden = tag !== undefined && (spoilers?.isHidden(tag) ?? false);
+              return (
+                <Button
+                  key={key}
+                  variant='secondary'
+                  size='sm'
+                  className='rounded-full max-sm:h-11'
+                  aria-label={isHidden ? t('app:spoiler.removeFilter') : t('toolbar.remove', { name })}
+                  onClick={(event) => {
+                    refocusSearch(event);
+                    onChange(without);
+                  }}
+                >
+                  <span aria-hidden={isHidden} className={isHidden ? 'blur-sm select-none' : undefined}>
+                    {name}
+                  </span>
+                  <X aria-hidden />
+                </Button>
+              );
+            })}
           </div>
           {isEmpty ? null : (
             <Button

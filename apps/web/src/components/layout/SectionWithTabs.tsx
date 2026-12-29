@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import { Link, Outlet, useRouterState, type LinkOptions } from '@tanstack/react-router';
+import { Link, Outlet, useRouter, useRouterState, type LinkOptions } from '@tanstack/react-router';
 
 import { PageTitle } from './PageTitle';
 import { TitleNoteSlot } from './TitleNote';
@@ -13,11 +13,13 @@ export function SectionWithTabs({
   title,
   navLabel,
   tabs,
-}: Readonly<{ title: string; navLabel: string; tabs: readonly { label: string; link: LinkOptions }[] }>) {
+  children = <Outlet />,
+}: Readonly<{ title: string; navLabel: string; tabs: readonly { label: string; link: LinkOptions }[]; children?: ReactNode }>) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const router = useRouter();
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
   // The first tab is the section itself.
-  const tab = tabs.slice(1).find(({ link }) => link.to === pathname);
+  const tab = tabs.slice(1).find(({ link }) => router.buildLocation(link).pathname === pathname);
   return (
     <div className='flex flex-col gap-5'>
       <div>
@@ -37,9 +39,7 @@ export function SectionWithTabs({
           ))}
         </nav>
       </div>
-      <TitleNoteSlot value={slot}>
-        <Outlet />
-      </TitleNoteSlot>
+      <TitleNoteSlot value={slot}>{children}</TitleNoteSlot>
     </div>
   );
 }

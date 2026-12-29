@@ -42,7 +42,9 @@
     "format": "Format",
     "remove": "Retirer le filtre {{name}}",
     "clear": "Tout effacer",
-    "lentOnly": "Seulement les livres prêtés"
+    "lentOnly": "Seulement les livres prêtés",
+    "others": "Pas dans mes livres",
+    "theirRating": "Sa note"
   },
   "noRatings": "Aucun livre noté pour l’instant.",
   "noFinished": "Aucun livre terminé pour l’instant.",

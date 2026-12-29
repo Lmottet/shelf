@@ -1,3 +1,18 @@
 {
-  "title": "The group"
+  "title": "The group",
+  "search": "Does anyone have this? Title, author or ISBN",
+  "searchHint": "Who has it? Title, author, ISBN",
+  "results": "Books found",
+  "more": "These are the first {{count}} books. Type more to narrow them.",
+  "nothing": "Nobody has that book.",
+  "clear": "Clear search",
+  "you": "You",
+  "aMember": "A member",
+  "owners": "Who has {{title}}",
+  "lent": "lent",
+  "readingNow": "Reading now",
+  "members": "Members",
+  "alone": "No other member yet.",
+  "found_one": "{{count}} book found",
+  "found_other": "{{count}} books found"
 }

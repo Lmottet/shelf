@@ -59,6 +59,7 @@
   },
   "how": {
     "title": "Ta façon de lire",
+    "theirTitle": "Sa façon de lire",
     "formats": "Livres terminés par format",
     "tags": "Tags les plus fréquents",
     "rating": "Note moyenne : {{rating}} sur 5",

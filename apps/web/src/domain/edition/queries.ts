@@ -1,6 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { confirmLookup, createEdition, fillEditionLength, getEdition, getEditionHolders, lookupIsbn, searchEditions } from '@shelf/contract';
+import {
+  confirmLookup,
+  createEdition,
+  fillEditionLength,
+  getEdition,
+  getEditionHolders,
+  lookupIsbn,
+  searchEditions,
+  searchOwnedEditions,
+} from '@shelf/contract';
 import type { CreateManualEdition, LengthChange, LookupResult } from '@shelf/contract/model';
 import { editionKeys, libraryKeys } from '@shelf/shared';
 
@@ -54,6 +63,16 @@ export function useEditionSearch(text: string) {
     queryKey: editionKeys.search(text),
     queryFn: ({ signal }) => unwrap(searchEditions({ q: text }, { signal })),
     enabled: text !== '',
+  });
+}
+
+/** The books someone owns that the text finds, with their owners. What it found stays up while the next text is asked. */
+export function useOwnedSearch(text: string) {
+  return useQuery({
+    queryKey: editionKeys.owned(text),
+    queryFn: ({ signal }) => unwrap(searchOwnedEditions({ q: text }, { signal })),
+    enabled: text !== '',
+    placeholderData: keepPreviousData,
   });
 }
 

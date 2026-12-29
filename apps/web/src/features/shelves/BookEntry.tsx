@@ -4,9 +4,11 @@ import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import type { OwnLibraryItem } from '@shelf/contract/model';
+import type { Edition } from '@shelf/contract/model';
 import { readingStatusLabelKey } from '@shelf/shared';
 
+import { SpoilerName } from '@/components/base/SpoilerName';
+import type { Spoilers } from '@/components/base/spoilers';
 import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
 import { Rating } from '@/features/library-item/Rating';
@@ -14,9 +16,8 @@ import { readingPosition } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
 import { formatDay } from '@/utils/format';
 
-import { finishedOn } from './criteria';
+import { finishedOn, type ShelfItem } from './criteria';
 import { bookTitleId } from './focus';
-import type { ShelfBookProps } from './shelf-book';
 
 const pill = 'text-left whitespace-normal';
 /** Non-breaking, so that a Series position never wraps alone. */
@@ -24,7 +25,7 @@ const nbsp = '\u{A0}';
 const separator = `${nbsp}·${nbsp}`;
 
 /** The Series a book is in, each leading to it. */
-function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['series'] }>) {
+function SeriesLinks({ series }: Readonly<{ series: Edition['series'] }>) {
   return series.map((entry) => (
     <Link
       key={entry.series_id}
@@ -38,7 +39,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
 }
 
 /** The pills and stars of a book: its status, your rating, who has it. */
-function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; isRatingShown: boolean; isGot: boolean }>) {
+function Marks({ item, isRatingShown, isGot, isTheirs }: Readonly<{ item: ShelfItem; isRatingShown: boolean; isGot: boolean; isTheirs: boolean }>) {
   const { t } = useTranslation(['libraryItem', 'domain']);
   const { reading_status: status, lent: isLent, ownership } = item;
   const rating = isRatingShown ? item.rating : null;
@@ -52,7 +53,7 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
           {t(readingStatusLabelKey(status))}
         </Badge>
       ) : null}
-      {rating ? <Rating rating={rating} /> : null}
+      {rating ? <Rating rating={rating} isTheirs={isTheirs} /> : null}
       {isLent ? <Badge className={pill}>{t('entry.lent')}</Badge> : null}
       {isBorrowed ? <Badge className={pill}>{t('entry.borrowed')}</Badge> : null}
       {isGot ? (
@@ -64,16 +65,30 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
   );
 }
 
-type BookEntryProps = Pick<ShelfBookProps, 'item' | 'isFinishDateShown' | 'onOpen'> & {
+interface BookEntryProps {
+  item: ShelfItem;
+  /** While the list is sorted by it, so that the order can be read. */
+  isFinishDateShown?: boolean;
+  onOpen: () => void;
   isRatingShown?: boolean;
   /** Moved to your books during this visit. */
   isGot?: boolean;
+  /** A member's book, read-only: it opens with their copy, and the rating is theirs. */
+  theirs?: { libraryId: string; spoilers: Spoilers; yours: ReactNode };
   /** What can be done with the book, under what is said of it. */
-  children: ReactNode;
-};
+  children?: ReactNode;
+}
 
 /** One book standing on its shelf, what you know about it written below. */
-export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = true, isGot = false, children }: Readonly<BookEntryProps>) {
+export function BookEntry({
+  item,
+  isFinishDateShown = false,
+  onOpen,
+  isRatingShown = true,
+  isGot = false,
+  theirs,
+  children,
+}: Readonly<BookEntryProps>) {
   const language = useLanguage();
   const { t } = useTranslation(['libraryItem', 'domain']);
   const { edition } = item;
@@ -82,14 +97,18 @@ export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = tru
   const authors = edition.authors.map((author) => author.name).join(', ');
   // Paper is what most books are: only the other formats are said.
   const format = edition.format === 'physical' ? [] : [t(`domain:format.${edition.format}`)];
-  const details = [...item.tags.map((tag) => tag.name), ...format].join(' · ');
+  const details = [
+    ...item.tags.map((tag) => ({ key: tag.id, name: <SpoilerName tag={tag} spoilers={theirs?.spoilers} /> })),
+    ...format.map((name) => ({ key: name, name })),
+  ];
+  const search = theirs ? { with: theirs.libraryId } : {};
 
   return (
     // What takes focus stays clear of the toolbar stuck above.
     <li className='group/entry relative flex min-w-0 flex-col [&_a]:scroll-mt-40 [&_button]:scroll-mt-40'>
       <div className='flex justify-center px-2'>
         {/* The title below is the link to announce; the cover is the same one for a pointer. */}
-        <Link to='/books/$editionId' params={{ editionId: edition.id }} onClick={onOpen} tabIndex={-1} aria-hidden>
+        <Link to='/books/$editionId' params={{ editionId: edition.id }} search={search} onClick={onOpen} tabIndex={-1} aria-hidden>
           <Cover size='shelf' title={edition.title} author={authors} src={edition.cover_url} seed={edition.id} />
         </Link>
       </div>
@@ -106,6 +125,7 @@ export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = tru
             id={bookTitleId(item.id)}
             to='/books/$editionId'
             params={{ editionId: edition.id }}
+            search={search}
             onClick={onOpen}
             className='block rounded-sm focus-ring hover:underline'
           >
@@ -128,7 +148,7 @@ export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = tru
           </p>
         ) : null}
         <SeriesLinks series={edition.series} />
-        <Marks item={item} isRatingShown={isRatingShown} isGot={isGot} />
+        <Marks item={item} isRatingShown={isRatingShown} isGot={isGot} isTheirs={theirs !== undefined} />
         {finishDay ? (
           <p className='tabular max-w-full text-xs'>
             {t('entry.finishedOn', {
@@ -137,8 +157,18 @@ export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = tru
           </p>
         ) : null}
         {at ? <p className='tabular max-w-full text-xs wrap-anywhere'>{at}</p> : null}
-        {details ? <p className='max-w-full text-xs wrap-anywhere text-muted-foreground'>{details}</p> : null}
-        <div className='mt-auto pt-1'>{children}</div>
+        {details.length > 0 ? (
+          <p className='max-w-full text-xs wrap-anywhere text-muted-foreground'>
+            {details.map((detail, index) => (
+              <Fragment key={detail.key}>
+                {index > 0 ? ' · ' : null}
+                {detail.name}
+              </Fragment>
+            ))}
+          </p>
+        ) : null}
+        {theirs?.yours}
+        {children ? <div className='mt-auto pt-1'>{children}</div> : null}
       </div>
     </li>
   );

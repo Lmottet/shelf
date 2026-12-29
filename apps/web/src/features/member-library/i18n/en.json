@@ -1,5 +1,13 @@
 {
   "title": "$t(domain:library)",
   "wishlist": "$t(domain:wishlist)",
-  "stats": "Stats"
+  "stats": "Stats",
+  "nav": "Library sections",
+  "books": "Books",
+  "aMember": "A member",
+  "readingNow": "Reading now",
+  "noBook": "No book here yet.",
+  "noOwned": "No book of their own here yet.",
+  "noWished": "Nothing on their Wishlist.",
+  "noStats": "No finished book yet."
 }

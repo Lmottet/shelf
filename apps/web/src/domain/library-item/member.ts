@@ -1,11 +1,52 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { listLibraryItemLoans, listLibraryItemProgressEntries, listLibraryItemQuotes, listLibraryItemReadings, viewLibrary } from '@shelf/contract';
+import {
+  getLibraryBadges,
+  getLibraryStats,
+  listLibraries,
+  listLibraryFinishedReadings,
+  listLibraryItemLoans,
+  listLibraryItemProgressEntries,
+  listLibraryItemQuotes,
+  listLibraryItemReadings,
+  listReadingNow,
+  viewLibrary,
+} from '@shelf/contract';
 import { memberLibraryKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
 // Someone else's copy, read-only.
+
+/** Every member's Library, yours included. */
+export function useLibraries() {
+  return useQuery({ queryKey: memberLibraryKeys.list(), queryFn: ({ signal }) => unwrap(listLibraries({ signal })) });
+}
+
+/** What the others are reading, the most recently active first. */
+export function useReadingNow() {
+  return useQuery({ queryKey: memberLibraryKeys.readingNow(), queryFn: ({ signal }) => unwrap(listReadingNow({ signal })) });
+}
+
+const ofYear = (year: number | null) => (year === null ? undefined : { year });
+
+export function useMemberStats(libraryId: string, year: number | null) {
+  return useQuery({
+    queryKey: memberLibraryKeys.stats(libraryId, year),
+    queryFn: ({ signal }) => unwrap(getLibraryStats(libraryId, ofYear(year), { signal })),
+  });
+}
+
+export function useMemberFinished(libraryId: string, year: number | null) {
+  return useQuery({
+    queryKey: memberLibraryKeys.finished(libraryId, year),
+    queryFn: ({ signal }) => unwrap(listLibraryFinishedReadings(libraryId, ofYear(year), { signal })),
+  });
+}
+
+export function useMemberBadges(libraryId: string) {
+  return useQuery({ queryKey: memberLibraryKeys.badges(libraryId), queryFn: ({ signal }) => unwrap(getLibraryBadges(libraryId, { signal })) });
+}
 
 /** Without a Library named, nothing is asked. */
 export function useMemberLibrary(libraryId: string | undefined) {

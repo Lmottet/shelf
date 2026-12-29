@@ -12,7 +12,8 @@
     "hoursMinutes": "{{hours}} h {{minutes}}",
     "minutes": "{{minutes}} min",
     "percent": "{{percent}} %",
-    "finishedOn": "Terminé le {{date}}"
+    "finishedOn": "Terminé le {{date}}",
+    "theirRating": "Sa note : {{rating}} sur 5"
   },
   "actions": {
     "start": "Commencer",
@@ -99,5 +100,10 @@
     "saved": "C’est noté.",
     "hoursUnit": "h",
     "minutesUnit": "min"
+  },
+  "yours": {
+    "have": "Tu l’as",
+    "wishlist": "Dans ta liste d’envies",
+    "mark": "{{have}} · {{status}}"
   }
 }

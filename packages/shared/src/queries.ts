@@ -162,6 +162,16 @@ export const libraryKeys = {
 export const memberLibraryKeys = {
   all: ['member-library'] as const,
   view: (libraryId: string) => [...memberLibraryKeys.all, libraryId] as const,
+  /** Every member's Library (`GET /libraries`). */
+  list: () => [...memberLibraryKeys.all, 'list'] as const,
+  /** What the others are reading (`GET /libraries/reading`). */
+  readingNow: () => [...memberLibraryKeys.all, 'reading-now'] as const,
+  /** A member's figures for a year, or all time for `null` (`GET /libraries/{id}/stats`). */
+  stats: (libraryId: string, year: number | null) => [...memberLibraryKeys.view(libraryId), 'stats', year] as const,
+  /** The books a member finished in a year, or ever for `null` (`GET /libraries/{id}/finished-readings`). */
+  finished: (libraryId: string, year: number | null) => [...memberLibraryKeys.view(libraryId), 'finished', year] as const,
+  /** A member's Streak and Badges (`GET /libraries/{id}/badges`). */
+  badges: (libraryId: string) => [...memberLibraryKeys.view(libraryId), 'badges'] as const,
   readings: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'readings'] as const,
   progress: (libraryId: string, itemId: string, readingId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'progress', readingId] as const,
   quotes: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'quotes'] as const,
@@ -198,6 +208,8 @@ export const editionKeys = {
   lookup: (isbn: string) => [...editionKeys.all, 'lookup', isbn] as const,
   /** The Editions a text finds (`GET /editions?q=`). */
   search: (text: string) => [...editionKeys.all, 'search', text] as const,
+  /** The owned Editions a text finds, with their owners (`GET /editions/owned?q=`). */
+  owned: (text: string) => [...editionKeys.all, 'owned', text] as const,
   /** Who holds an Edition (`GET /editions/{id}/holders`). */
   holders: (id: string) => [...editionKeys.all, 'holders', id] as const,
 };

@@ -12,7 +12,8 @@
     "hoursMinutes": "{{hours}} h {{minutes}}",
     "minutes": "{{minutes}} min",
     "percent": "{{percent}}%",
-    "finishedOn": "Finished on {{date}}"
+    "finishedOn": "Finished on {{date}}",
+    "theirRating": "Their rating: {{rating}} out of 5"
   },
   "actions": {
     "start": "Start",
@@ -99,5 +100,10 @@
     "saved": "Saved.",
     "hoursUnit": "h",
     "minutesUnit": "min"
+  },
+  "yours": {
+    "have": "You have it",
+    "wishlist": "On your Wishlist",
+    "mark": "{{have}} · {{status}}"
   }
 }

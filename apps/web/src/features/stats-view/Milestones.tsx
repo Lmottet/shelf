@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import type { Badge, Streak } from '@shelf/contract/model';
+import type { Badge, LibraryBadges, Streak } from '@shelf/contract/model';
 
-import { Loaded } from '@/components/feedback/Loaded';
-import { useOwnBadges } from '@/domain/library-item/queries';
 import { isRecent } from '@/domain/library-item/reading';
 import { useLanguage } from '@/libs/i18n';
 import { useQuietLines } from '@/libs/quiet-lines';
@@ -32,13 +30,14 @@ function StreakCard({ streak }: Readonly<{ streak: Streak }>) {
 const lineId = (badge: Badge) => `badge:${badge.key}:${badge.earned_on}`;
 
 /** The Badges earned that the app has a name for, newest first. */
-function Badges({ badges }: Readonly<{ badges: readonly Badge[] }>) {
+function Badges({ badges, isTheirs }: Readonly<{ badges: readonly Badge[]; isTheirs: boolean }>) {
   const { t, i18n } = useTranslation(['stats', 'domain']);
   const language = useLanguage();
   const known = badges.filter((badge) => i18n.exists(`domain:badge.${badge.key}`)).toSorted((a, b) => b.earned_on.localeCompare(a.earned_on));
   // A reached goal says so by the goal.
+  // Someone else's news is not yours to be told.
   const unseen = useQuietLines(
-    known.filter((badge) => badge.key !== 'reading_goal_reached' && isRecent(badge.earned_on)).map((badge) => lineId(badge)),
+    known.filter((badge) => !isTheirs && badge.key !== 'reading_goal_reached' && isRecent(badge.earned_on)).map((badge) => lineId(badge)),
   );
 
   if (known.length === 0) return null;
@@ -61,17 +60,12 @@ function Badges({ badges }: Readonly<{ badges: readonly Badge[] }>) {
   );
 }
 
-/** Your Streak and Badges, over your whole history whatever year is shown. */
-export function Milestones() {
-  const badges = useOwnBadges();
+/** A Streak and Badges, over a whole history whatever year is shown. */
+export function Milestones({ held, isTheirs = false }: Readonly<{ held: LibraryBadges; isTheirs?: boolean }>) {
   return (
-    <Loaded query={badges}>
-      {(held) => (
-        <>
-          <StreakCard streak={held.streak} />
-          <Badges badges={held.badges} />
-        </>
-      )}
-    </Loaded>
+    <>
+      <StreakCard streak={held.streak} />
+      <Badges badges={held.badges} isTheirs={isTheirs} />
+    </>
   );
 }

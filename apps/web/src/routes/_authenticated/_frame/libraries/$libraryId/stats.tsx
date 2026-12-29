@@ -1,16 +1,16 @@
-import '@/features/member-library/i18n';
-
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
-
-import { PageTitle } from '@/components/layout/PageTitle';
+import { MemberStats } from '@/features/member-library/MemberStats';
+import { statsSearch } from '@/features/stats-view/year';
 
 export const Route = createFileRoute('/_authenticated/_frame/libraries/$libraryId/stats')({
+  validateSearch: statsSearch,
   component: Page,
 });
 
 function Page() {
-  const { t } = useTranslation('memberLibrary');
-  return <PageTitle>{t('stats')}</PageTitle>;
+  const { libraryId } = Route.useParams();
+  const { year } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return <MemberStats libraryId={libraryId} choice={year} onChoose={(choice) => void navigate({ search: { year: choice } })} />;
 }

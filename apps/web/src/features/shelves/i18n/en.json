@@ -42,7 +42,9 @@
     "format": "Format",
     "remove": "Remove the {{name}} filter",
     "clear": "Clear all",
-    "lentOnly": "Lent books only"
+    "lentOnly": "Lent books only",
+    "others": "Not in my books",
+    "theirRating": "Their rating"
   },
   "noRatings": "No rated book yet.",
   "noFinished": "No finished book yet.",

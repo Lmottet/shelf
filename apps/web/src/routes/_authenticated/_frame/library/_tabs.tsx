@@ -1,4 +1,4 @@
-import '@/features/library/i18n';
+import '@/features/shelves/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 

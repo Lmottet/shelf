@@ -1,12 +1,12 @@
 import '@/components/i18n';
-import '@/features/library/i18n';
+import '@/features/shelves/i18n';
 import '@/features/library-item/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { librarySearch } from '@/features/library/criteria';
 import { myLibrary } from '@/features/library/lists';
 import { Shelves } from '@/features/library/Shelves';
+import { librarySearch } from '@/features/shelves/criteria';
 
 export const Route = createFileRoute('/_authenticated/_frame/library/_tabs/')({
   validateSearch: librarySearch,

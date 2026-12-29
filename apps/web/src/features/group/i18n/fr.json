@@ -1,3 +1,18 @@
 {
-  "title": "Le groupe"
+  "title": "Le groupe",
+  "search": "Quelqu’un l’a ? Titre, auteur ou ISBN",
+  "searchHint": "Quelqu’un l’a ? Titre, auteur, ISBN",
+  "results": "Livres trouvés",
+  "more": "Voici les {{count}} premiers livres. Précise ta recherche pour les autres.",
+  "nothing": "Personne n’a ce livre.",
+  "clear": "Effacer la recherche",
+  "you": "Toi",
+  "aMember": "Un membre",
+  "owners": "Qui a {{title}}",
+  "lent": "prêté",
+  "readingNow": "En ce moment",
+  "members": "Membres",
+  "alone": "Pas encore d’autre membre.",
+  "found_one": "{{count}} livre trouvé",
+  "found_other": "{{count}} livres trouvés"
 }

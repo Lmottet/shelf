@@ -9,11 +9,11 @@ function StarShape({ filled }: Readonly<{ filled: boolean }>) {
   return <Star aria-hidden className={cn('size-3.5 text-primary', filled && 'fill-current')} />;
 }
 
-/** Your rating, as read. */
-export function Rating({ rating }: Readonly<{ rating: number }>) {
+/** A rating, as read: yours, or a member's. */
+export function Rating({ rating, isTheirs = false }: Readonly<{ rating: number; isTheirs?: boolean }>) {
   const { t } = useTranslation('libraryItem');
   return (
-    <span role='img' aria-label={t('entry.rated', { rating })} className='inline-flex'>
+    <span role='img' aria-label={t(isTheirs ? 'entry.theirRating' : 'entry.rated', { rating })} className='inline-flex'>
       {stars.map((star) => (
         <StarShape key={star} filled={star <= rating} />
       ))}
