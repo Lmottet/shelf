@@ -94,6 +94,9 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
   const invalid = isInvalid ? t(wanted) : null;
   const failure = invalid ?? (log.error ? t(errorMessageKey(log.error)) : null);
 
+  // A chapter's label is the longer one, and its number the shorter.
+  const countWidth = format === 'ebook' ? 'w-16 max-[22rem]:w-12 max-[22rem]:px-2 sm:w-20' : 'w-16 sm:w-20';
+
   /** `unit`, where given, stands after the field in place of the label, which is then only announced. */
   const input = (name: keyof Typed, label: string, className: string, unit?: string) => (
     <span className='flex items-center gap-1.5'>
@@ -132,7 +135,7 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
             {input('count', t('progress.minutes'), 'w-12 sm:w-14', t('progress.minutesUnit'))}
           </fieldset>
         ) : (
-          input('count', t(units[format]), format === 'ebook' ? 'w-16 max-[22rem]:w-12 max-[22rem]:px-2 sm:w-20' : 'w-16 sm:w-20')
+          input('count', t(units[format]), countWidth)
         )}
         <Button type='submit' size='sm' className='h-9 max-sm:h-11' disabled={log.isPending} aria-label={t('progress.saveBook', { title })}>
           {t('progress.save')}
