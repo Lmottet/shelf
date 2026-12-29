@@ -254,6 +254,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
             <Button
               variant='link'
               size='sm'
+              className='max-sm:h-11'
               onClick={(event) => {
                 refocusSearch(event);
                 onChange({ ...noFilters, q: undefined });

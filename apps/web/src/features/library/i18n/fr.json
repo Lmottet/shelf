@@ -46,5 +46,6 @@
     "lentOnly": "Seulement les livres prêtés"
   },
   "noRatings": "Aucun livre noté pour l’instant.",
-  "noFinished": "Aucun livre terminé pour l’instant."
+  "noFinished": "Aucun livre terminé pour l’instant.",
+  "quoted": "« {{q}} »"
 }

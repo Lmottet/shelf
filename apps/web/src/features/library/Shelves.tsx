@@ -107,7 +107,9 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   };
 
   const count = isNarrowed(criteria) ? t('countMatching', { shown: shown.length, count: listed.length }) : t('count', { count: shown.length });
-  const summary = [count, criteria.q?.trim() ? `“${criteria.q.trim()}”` : null, ...filters.map((filter) => filter.name)].filter(Boolean).join(' · ');
+  const summary = [count, criteria.q?.trim() ? t('quoted', { q: criteria.q.trim() }) : null, ...filters.map((filter) => filter.name)]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className='flex flex-col gap-6'>
@@ -134,6 +136,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
           <p>{t('noMatch')}</p>
           <Button
             variant='outline'
+            className='max-sm:h-11'
             onClick={(event) => {
               refocusSearch(event);
               onSearch({ ...noFilters, q: undefined });

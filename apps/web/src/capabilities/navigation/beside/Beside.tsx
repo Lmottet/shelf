@@ -60,7 +60,13 @@ export function WithBeside({ children }: Readonly<{ children: ReactNode }>) {
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
 
   useEffect(() => {
-    listRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'center' });
+    // The side list alone: `scrollIntoView` would move the page too.
+    const list = listRef.current;
+    const open = list?.querySelector('[aria-current="page"]');
+    if (!list || !open) return;
+    const at = open.getBoundingClientRect();
+    const frame = list.getBoundingClientRect();
+    list.scrollTop += at.top - frame.top - (frame.height - at.height) / 2;
   }, [pathname]);
 
   if (!entries) return <>{children}</>;

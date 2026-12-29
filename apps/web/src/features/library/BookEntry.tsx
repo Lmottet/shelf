@@ -104,7 +104,7 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
         <div className='from-shelf to-shelf-edge absolute inset-y-0 left-full hidden w-screen bg-linear-to-b group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
       </div>
       <div className='flex flex-1 flex-col items-start gap-1 px-2 pt-2.5'>
-        <h2 className='line-clamp-3 max-w-full font-serif text-sm leading-snug font-semibold wrap-anywhere sm:text-lg'>
+        <h2 className='max-w-full font-serif text-sm leading-snug font-semibold wrap-anywhere sm:text-lg'>
           <Link
             id={bookTitleId(item.id)}
             to='/books/$editionId'

@@ -46,5 +46,6 @@
     "lentOnly": "Lent books only"
   },
   "noRatings": "No rated book yet.",
-  "noFinished": "No finished book yet."
+  "noFinished": "No finished book yet.",
+  "quoted": "“{{q}}”"
 }

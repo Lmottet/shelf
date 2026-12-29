@@ -49,6 +49,7 @@ export function WishActions({ item, onGot, onRemoved }: Readonly<{ item: OwnLibr
         <Button
           variant='outline'
           size='sm'
+          className='max-sm:h-11'
           disabled={isBusy}
           aria-label={t('actions.gotBook', { title })}
           onClick={() => {
@@ -64,6 +65,7 @@ export function WishActions({ item, onGot, onRemoved }: Readonly<{ item: OwnLibr
           ref={buttonRef}
           variant='ghost'
           size='sm'
+          className='max-sm:h-11'
           disabled={isBusy}
           aria-label={t('actions.removeBook', { title })}
           onClick={() => {
