@@ -11,7 +11,8 @@
     "timeLeft": "{{time}} left",
     "hoursMinutes": "{{hours}} h {{minutes}}",
     "minutes": "{{minutes}} min",
-    "percent": "{{percent}}%"
+    "percent": "{{percent}}%",
+    "finishedOn": "Finished on {{date}}"
   },
   "actions": {
     "start": "Start",

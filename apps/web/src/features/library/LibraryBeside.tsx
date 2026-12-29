@@ -4,12 +4,12 @@ import { useOwnItems } from '@/domain/library-item/queries';
 import { useStatusText } from '@/features/library-item/wording';
 
 /** Your books as a list showed them, kept beside one of them. */
-export function LibraryBeside({ ids }: Readonly<{ ids: readonly string[] }>) {
+export function LibraryBeside({ ids, summary }: Readonly<{ ids: readonly string[]; summary: string }>) {
   const statusText = useStatusText();
   const items = useOwnItems();
   const byId = new Map(items.data?.map((item) => [item.id, item]));
 
-  return ids
+  const entries = ids
     .flatMap((id) => byId.get(id) ?? [])
     .map((item) => {
       const { edition } = item;
@@ -26,4 +26,11 @@ export function LibraryBeside({ ids }: Readonly<{ ids: readonly string[] }>) {
         />
       );
     });
+
+  return (
+    <>
+      <li className='tabular sticky top-0 z-20 bg-background px-2 pb-1 text-xs text-muted-foreground'>{summary}</li>
+      {entries}
+    </>
+  );
 }

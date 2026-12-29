@@ -1,6 +1,6 @@
 import { z } from 'zod/mini';
 
-import { Format, Ownership, ReadingStatus, type OwnLibraryItem } from '@shelf/contract/model';
+import { Format, Ownership, ReadingStatus, type OwnLibraryItem, type Tag } from '@shelf/contract/model';
 
 import { fold } from '@/utils/fold';
 import { lenient, textParam } from '@/utils/search-param';
@@ -64,8 +64,9 @@ export function isNarrowed({ q, status, own, lent, tags, format }: Criteria): bo
 function isTextMatch(item: OwnLibraryItem, typed: string): boolean {
   const { title, authors, series } = item.edition;
   const haystack = fold([title, ...authors.map((author) => author.name), ...series.map((entry) => entry.name)].join('\n'));
+  // Dots separate like spaces, so that "j.k." finds "J. K.".
   return fold(typed)
-    .split(/\s+/)
+    .split(/[\s.]+/)
     .every((word) => haystack.includes(word));
 }
 
@@ -81,22 +82,51 @@ function isMatch(item: OwnLibraryItem, { q, status, own, lent, tags, format }: C
   );
 }
 
+/** The Tags on these books, each once, by name. */
+export function tagsOn(items: readonly OwnLibraryItem[], language: string): Tag[] {
+  const tags = Object.fromEntries(items.flatMap((item) => item.tags).map((tag) => [tag.id, tag]));
+  return Object.values(tags).toSorted((a, b) => a.name.localeCompare(b.name, language));
+}
+
 /** The day the current Reading was finished; a book being re-read, or stopped, has none. */
-function finishedOn(item: OwnLibraryItem): string {
+export function finishedOn(item: OwnLibraryItem): string {
   return item.current_reading?.outcome === 'finished' ? (item.current_reading.finished_on ?? '') : '';
+}
+
+/**
+ * The first Author each Series is filed under: the one most of its books here name first, else that
+ * of the earliest, so that one volume credited to someone else stays with the rest.
+ */
+function seriesAuthors(items: readonly OwnLibraryItem[]): ReadonlyMap<string, string> {
+  const counts = new Map<string, Map<string, { books: number; earliest: number }>>();
+  for (const { edition } of items) {
+    const name = edition.authors[0]?.name;
+    const series = edition.series[0];
+    if (!name || !series) continue;
+    const names = counts.get(series.series_id) ?? new Map<string, { books: number; earliest: number }>();
+    const seen = names.get(name) ?? { books: 0, earliest: Number.MAX_SAFE_INTEGER };
+    names.set(name, { books: seen.books + 1, earliest: Math.min(seen.earliest, series.position ?? Number.MAX_SAFE_INTEGER) });
+    counts.set(series.series_id, names);
+  }
+  return new Map(
+    [...counts].map(([id, names]) => {
+      const [first] = [...names].toSorted(([, a], [, b]) => b.books - a.books || a.earliest - b.earliest);
+      return [id, first?.[0] ?? ''];
+    }),
+  );
 }
 
 /**
  * The API gives each Author one name, so this goes by its last word; then the Author's Series in
  * position order, then the books outside one by title.
  */
-function authorKey(item: OwnLibraryItem) {
-  const name = item.edition.authors[0]?.name ?? '';
+function authorKey(item: OwnLibraryItem, filedUnder: ReadonlyMap<string, string>) {
   const series = item.edition.series[0];
+  const name = (series && filedUnder.get(series.series_id)) ?? item.edition.authors[0]?.name ?? '';
   return { surname: name.split(' ').at(-1) ?? '', name, series: series?.name ?? '', position: series?.position ?? Number.MAX_SAFE_INTEGER };
 }
 
-function compare(sort: Sort, language: string): (a: OwnLibraryItem, b: OwnLibraryItem) => number {
+function compare(sort: Sort, language: string, filedUnder: ReadonlyMap<string, string>): (a: OwnLibraryItem, b: OwnLibraryItem) => number {
   const words = new Intl.Collator(language, { sensitivity: 'base', numeric: true });
   const byTitle = (a: OwnLibraryItem, b: OwnLibraryItem) => words.compare(a.edition.title, b.edition.title);
   switch (sort) {
@@ -104,8 +134,8 @@ function compare(sort: Sort, language: string): (a: OwnLibraryItem, b: OwnLibrar
       return byTitle;
     case 'author':
       return (a, b) => {
-        const x = authorKey(a);
-        const y = authorKey(b);
+        const x = authorKey(a, filedUnder);
+        const y = authorKey(b, filedUnder);
         // No Author goes last.
         return (
           Number(x.name === '') - Number(y.name === '') ||
@@ -133,7 +163,7 @@ export function select(items: readonly OwnLibraryItem[], criteria: Criteria, sor
   return items
     .toReversed()
     .filter((item) => isMatch(item, criteria))
-    .toSorted(compare(sort, language));
+    .toSorted(compare(sort, language, seriesAuthors(items)));
 }
 
 /** `ids` with each held one back at the place it had, whether or not it still matches. */

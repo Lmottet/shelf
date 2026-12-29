@@ -24,7 +24,7 @@
   "toolbar": {
     "search": "Search title, author or series",
     "searchHint": "Title, author, series",
-    "sort": "Sort",
+    "sort": "Sort:",
     "sorts": {
       "added": "Recently added",
       "title": "Title",
@@ -42,6 +42,10 @@
     "moods": "Moods",
     "format": "Format",
     "remove": "Remove the {{name}} filter",
-    "clear": "Clear all"
-  }
+    "clear": "Clear all",
+    "lentOnly": "Lent books only"
+  },
+  "noRatings": "No rated book yet.",
+  "noFinished": "No finished book yet.",
+  "quoted": "“{{q}}”"
 }

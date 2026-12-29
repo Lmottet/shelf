@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -234,6 +234,9 @@ describe('My library', () => {
     await user.click(await screen.findByRole('link', { name: 'Kindred' }));
     const list = await screen.findByRole('navigation', { name: 'Your list' });
     expect(within(list).getAllByRole('link')).toHaveLength(2);
+    expect(list).toHaveTextContent('2 of 2 · “i”');
+    const places = screen.getByRole('navigation', { name: 'Navigation' });
+    expect(within(places).getByRole('link', { name: 'My library' })).toHaveAttribute('aria-current', 'true');
 
     await user.click(within(list).getByRole('link', { name: /Piranesi/ }));
     await user.click(screen.getByRole('button', { name: /Full view/ }));
@@ -241,6 +244,89 @@ describe('My library', () => {
       expect(router.state.location.pathname).toBe('/library');
     });
     expect(router.state.location.search).toEqual({ q: 'i' });
+  });
+
+  it('clears the search along with the filters, and leaves focus in the search field', async () => {
+    library(anItem('Kindred'), anItem('Piranesi', { finished: '2026-01-01' }));
+    const { user, router } = renderApp('/library?q=pira&status=finished', en);
+
+    const clearAll = await screen.findByRole('button', { name: 'Clear all' });
+    clearAll.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('2 books')).toBeVisible();
+    expect(router.state.location.search).toEqual({});
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('offers one way to clear when nothing matches', async () => {
+    library(anItem('Kindred'));
+    renderApp('/library?q=zzz&status=finished', en);
+
+    expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+  });
+
+  it('gives focus back to the book you opened when you return', async () => {
+    library(anItem('Kindred'), anItem('Piranesi'));
+    const { user, router } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('link', { name: 'Kindred' }));
+    await user.click(await screen.findByRole('button', { name: /Full view/ }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Kindred' })).toHaveFocus();
+    });
+    expect(router.state.location.pathname).toBe('/library');
+  });
+
+  it('names the page in the document title, tab by tab', async () => {
+    library(anItem('Kindred'));
+    const { user } = renderApp('/library', en);
+
+    await waitFor(() => {
+      expect(document.title).toBe('My library · Hexbound');
+    });
+    await user.click(screen.getByRole('link', { name: 'Wishlist' }));
+    await waitFor(() => {
+      expect(document.title).toBe('Wishlist · My library · Hexbound');
+    });
+  });
+
+  it('heads each book, and names it while its cover loads', async () => {
+    const book = anItem('Kindred');
+    library({ ...book, edition: { ...book.edition, cover_url: 'http://covers.test/kindred.jpg' } });
+    renderApp('/library', en);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Kindred' })).toBeVisible();
+    const cover = document.querySelector('[data-slot="cover"]');
+    expect(cover).toHaveTextContent('Kindred');
+    const image = cover?.querySelector('img');
+    expect(image).toBeInTheDocument();
+    fireEvent.load(image ?? document.body);
+    expect(cover?.textContent).toBe('');
+  });
+
+  it('says the format only when it is not paper', async () => {
+    library(anItem('Kindred'), anItem('Piranesi', { format: 'ebook' }));
+    renderApp('/library', en);
+
+    expect(await screen.findByText('Ebook')).toBeVisible();
+    expect(screen.queryByText('Paper')).not.toBeInTheDocument();
+  });
+
+  it('shows only the books being read in one press', async () => {
+    library(anItem('Kindred', { reading: true }), anItem('Piranesi'));
+    const { user, router } = renderApp('/library', en);
+
+    const reading = await screen.findByRole('button', { name: 'Reading' });
+    await user.click(reading);
+    expect(await screen.findByText('1 of 2')).toBeVisible();
+    expect(router.state.location.search).toEqual({ status: ['reading'] });
+
+    await user.click(screen.getByRole('button', { name: 'Reading', pressed: true }));
+    expect(await screen.findByText('2 books')).toBeVisible();
   });
 
   it('keeps what was typed when a start fails', async () => {

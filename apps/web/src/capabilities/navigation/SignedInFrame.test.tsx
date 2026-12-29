@@ -39,13 +39,26 @@ describe('the signed-in frame', () => {
     expect(within(header).getByRole('button', { name: 'Menu: Ada' })).toHaveTextContent('Ada');
   });
 
+  it('lets the keyboard skip to the page, without a new history entry', async () => {
+    apiWithSession(aMe({ language: 'en' }));
+    const { user, router } = renderApp('/', { languages: ['en'] });
+
+    const skip = await screen.findByRole('link', { name: 'Skip to content' });
+    await user.tab();
+    expect(skip).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(router.history).toHaveLength(1);
+  });
+
   it('opens the user menu from the keyboard', async () => {
     apiWithSession();
     const { user } = renderApp('/');
 
     await screen.findByRole('button', { name: `Menu${NNBSP}: Ada` });
-    // The app name, the five places, “Add”, then the user menu.
-    for (let stop = 0; stop < 8; stop++) await user.tab();
+    // The skip link, the app name, the five places, “Add”, then the user menu.
+    for (let stop = 0; stop < 9; stop++) await user.tab();
     expect(screen.getByRole('button', { name: `Menu${NNBSP}: Ada` })).toHaveFocus();
     await user.keyboard('{Enter}');
 

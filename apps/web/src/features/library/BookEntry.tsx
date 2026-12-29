@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
@@ -13,10 +13,14 @@ import { Rating } from '@/features/library-item/Rating';
 import { ReadingActions } from '@/features/library-item/ReadingActions';
 import { WishActions } from '@/features/library-item/WishActions';
 import { readingPosition } from '@/features/library-item/wording';
+import { shownLanguage } from '@/libs/i18n';
 
-import type { ListName } from './criteria';
+import { finishedOn, type ListName } from './criteria';
 
 const pill = 'text-left whitespace-normal';
+/** Non-breaking, so that a Series position never wraps alone. */
+const nbsp = '\u{A0}';
+const separator = `${nbsp}·${nbsp}`;
 
 /** The Series a book is in, each leading to it. */
 function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['series'] }>) {
@@ -25,9 +29,9 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
       key={entry.series_id}
       to='/series/$seriesId'
       params={{ seriesId: entry.series_id }}
-      className='max-w-full rounded-sm text-sm wrap-anywhere text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+      className='max-w-full rounded-sm text-sm wrap-anywhere text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-2'
     >
-      {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(' · ')}
+      {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(separator)}
     </Link>
   ));
 }
@@ -62,6 +66,8 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
 interface BookEntryProps {
   item: OwnLibraryItem;
   list: ListName;
+  /** While the list is sorted by it, so that the order can be read. */
+  isFinishDateShown: boolean;
   onOpen: () => void;
   onAct: () => void;
   onGot: () => void;
@@ -69,23 +75,27 @@ interface BookEntryProps {
 }
 
 /** One book standing on its shelf, what you know about it written below. */
-export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Readonly<BookEntryProps>) {
-  const { t } = useTranslation(['libraryItem', 'domain']);
+export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot, onRemoved }: Readonly<BookEntryProps>) {
+  const { t, i18n } = useTranslation(['libraryItem', 'domain']);
   const { edition } = item;
+  const finishDay = isFinishDateShown ? finishedOn(item) : '';
   const at = readingPosition(item, t);
   // Just finished here: the stars below take the rating, so none are shown above.
   const [finished, setFinished] = useState(false);
   const authors = edition.authors.map((author) => author.name).join(', ');
-  const details = [...item.tags.map((tag) => tag.name), t(`domain:format.${edition.format}`)].join(' · ');
+  // Paper is what most books are: only the other formats are said.
+  const format = edition.format === 'physical' ? [] : [t(`domain:format.${edition.format}`)];
+  const details = [...item.tags.map((tag) => tag.name), ...format].join(' · ');
   // A Wishlist entry marked "Got it" stays where it is, as one of your books.
   const isGot = list === 'wishlist' && item.ownership !== 'wishlist';
 
   return (
-    <li className='group/entry relative flex min-w-0 flex-col'>
+    // What takes focus stays clear of the toolbar stuck above.
+    <li className='group/entry relative flex min-w-0 flex-col [&_a]:scroll-mt-40 [&_button]:scroll-mt-40'>
       <div className='flex justify-center px-2'>
         {/* The title below is the link to announce; the cover is the same one for a pointer. */}
         <Link to='/books/$editionId' params={{ editionId: edition.id }} onClick={onOpen} tabIndex={-1} aria-hidden>
-          <Cover size='lg' title={edition.title} author={authors} src={edition.cover_url} seed={edition.id} className='max-[22rem]:w-32' />
+          <Cover size='shelf' title={edition.title} author={authors} src={edition.cover_url} seed={edition.id} />
         </Link>
       </div>
       {/* The ledge: each book draws its part, and the last one runs it to the end of the shelf. */}
@@ -95,22 +105,46 @@ export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Reado
       >
         <div className='absolute inset-y-0 left-full hidden w-screen bg-linear-to-b from-shelf to-shelf-edge group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
       </div>
-      <div className='flex flex-col items-start gap-1 px-2 pt-2.5'>
-        <Link
-          id={bookTitleId(item.id)}
-          to='/books/$editionId'
-          params={{ editionId: edition.id }}
-          onClick={onOpen}
-          className='max-w-full rounded-sm font-serif text-lg leading-snug font-semibold wrap-anywhere hyphens-auto outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
-        >
-          {edition.title}
-        </Link>
-        {authors ? <p className='-mt-1 max-w-full text-sm wrap-anywhere text-muted-foreground'>{authors}</p> : null}
+      <div className='flex flex-1 flex-col items-start gap-1 px-2 pt-2.5'>
+        <h2 className='max-w-full font-serif text-sm leading-snug font-semibold wrap-anywhere sm:text-lg'>
+          <Link
+            id={bookTitleId(item.id)}
+            to='/books/$editionId'
+            params={{ editionId: edition.id }}
+            onClick={onOpen}
+            className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+          >
+            {edition.title}
+          </Link>
+        </h2>
+        {edition.authors.length > 0 ? (
+          <p className='-mt-1 max-w-full text-sm wrap-anywhere text-muted-foreground'>
+            {edition.authors.map((author, index) => (
+              <Fragment key={author.id}>
+                {index > 0 ? ', ' : null}
+                <Link
+                  to='/authors/$authorId'
+                  params={{ authorId: author.id }}
+                  className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                >
+                  {author.name}
+                </Link>
+              </Fragment>
+            ))}
+          </p>
+        ) : null}
         <SeriesLinks series={edition.series} />
         <Marks item={item} isRatingShown={!finished} isGot={isGot} />
+        {finishDay ? (
+          <p className='tabular max-w-full text-xs'>
+            {t('entry.finishedOn', {
+              date: new Intl.DateTimeFormat(shownLanguage(i18n), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(finishDay)),
+            })}
+          </p>
+        ) : null}
         {at ? <p className='tabular max-w-full text-xs wrap-anywhere'>{at}</p> : null}
-        <p className='max-w-full text-xs wrap-anywhere text-muted-foreground'>{details}</p>
-        <div className='mt-1'>
+        {details ? <p className='max-w-full text-xs wrap-anywhere text-muted-foreground'>{details}</p> : null}
+        <div className='mt-auto pt-1'>
           {list === 'library' ? (
             <ReadingActions
               item={item}

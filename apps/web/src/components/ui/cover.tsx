@@ -25,6 +25,8 @@ const coverVariants = cva(
         sm: 'w-16',
         md: 'w-24',
         lg: 'w-36',
+        // A library's shelves: small enough for three across a phone.
+        shelf: 'w-24 sm:w-36',
       },
     },
     defaultVariants: { size: 'md' },
@@ -37,6 +39,11 @@ const TITLE_SIZE = {
   sm: ['text-[11px] leading-tight', 'text-[9.5px] leading-tight', 'text-[8px] leading-tight'],
   md: ['text-[13px] leading-tight', 'text-[11px] leading-tight', 'text-[9.5px] leading-tight'],
   lg: ['text-lg leading-snug', 'text-[15px] leading-snug', 'text-[13px] leading-snug'],
+  shelf: [
+    'text-[13px] leading-tight sm:text-lg sm:leading-snug',
+    'text-[11px] leading-tight sm:text-[15px] sm:leading-snug',
+    'text-[9.5px] leading-tight sm:text-[13px] sm:leading-snug',
+  ],
 } as const;
 
 interface CoverProps {
@@ -55,27 +62,46 @@ interface CoverProps {
 /** A book cover, or a typeset placeholder when there is none (the normal case, not an edge case). */
 function Cover({ title, author, src, seed = title, size = 'md', className }: Readonly<CoverProps>) {
   const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const hasImage = !!src && failed !== src;
+  // Until the image is in, the placeholder stands under it: a slow cover is never an empty box.
+  const isShown = hasImage && loaded === src;
 
   return (
-    <div data-slot='cover' className={cn(coverVariants({ size }), !hasImage && TONE[coverTone(seed)], className)}>
+    <div data-slot='cover' className={cn(coverVariants({ size }), !isShown && TONE[coverTone(seed)], className)}>
       {hasImage ? (
         <img
           src={src}
           alt={title}
           loading='lazy'
           decoding='async'
+          onLoad={() => {
+            setLoaded(src);
+          }}
           onError={() => {
             setFailed(src);
           }}
-          className='size-full object-cover'
+          className={cn('size-full object-cover', !isShown && 'absolute inset-0 opacity-0')}
         />
-      ) : (
-        <div role='img' aria-label={title} className='flex size-full flex-col justify-between py-[12%] pr-[8%] pl-[15%] text-cover-ink'>
-          <span aria-hidden className={cn('line-clamp-5 font-serif font-semibold break-words', TITLE_SIZE[size][coverTitleStep(title, size)])}>
+      ) : null}
+      {isShown ? null : (
+        // While an image is coming, its own alt text says the title.
+        <div
+          role={hasImage ? undefined : 'img'}
+          aria-label={hasImage ? undefined : title}
+          aria-hidden={hasImage || undefined}
+          className='flex size-full flex-col justify-between py-[12%] pr-[8%] pl-[15%] text-cover-ink'
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'line-clamp-5 font-serif font-semibold break-words',
+              TITLE_SIZE[size][coverTitleStep(title, size === 'shelf' ? 'md' : size)],
+            )}
+          >
             {title}
           </span>
-          {author && (size === 'md' || size === 'lg') ? (
+          {author && (size === 'md' || size === 'lg' || size === 'shelf') ? (
             <span aria-hidden className='line-clamp-2 text-[0.625rem] leading-tight font-medium opacity-80'>
               {author}
             </span>

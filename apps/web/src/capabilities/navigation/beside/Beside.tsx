@@ -14,10 +14,13 @@ interface Held {
   entries: Entries;
   /** The addresses these entries lead to, by their start: the list is dropped on leaving them. */
   under: string;
+  /** The address of the list, so that the navigation can keep its place marked. */
+  from: string;
 }
 
-const BesideContext = createContext<{ entries: Entries; keep: (entries: Entries, under: string) => void }>({
+const BesideContext = createContext<{ entries: Entries; from: string | null; keep: (entries: Entries, under: string) => void }>({
   entries: null,
+  from: null,
   keep: () => undefined,
 });
 
@@ -36,11 +39,12 @@ export function BesideProvider({ children }: Readonly<{ children: ReactNode }>) 
   const value = useMemo(
     () => ({
       entries: held?.entries ?? null,
+      from: held?.from ?? null,
       keep: (entries: Entries, under: string) => {
-        setHeld({ entries, under });
+        setHeld({ entries, under, from: pathname });
       },
     }),
-    [held],
+    [held, pathname],
   );
   return <BesideContext value={value}>{children}</BesideContext>;
 }
@@ -56,7 +60,13 @@ export function WithBeside({ children }: Readonly<{ children: ReactNode }>) {
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
 
   useEffect(() => {
-    listRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    // The side list alone: `scrollIntoView` would move the page too.
+    const list = listRef.current;
+    const open = list?.querySelector('[aria-current="page"]');
+    if (!list || !open) return;
+    const at = open.getBoundingClientRect();
+    const frame = list.getBoundingClientRect();
+    list.scrollTop += at.top - frame.top - (frame.height - at.height) / 2;
   }, [pathname]);
 
   if (!entries) return <>{children}</>;

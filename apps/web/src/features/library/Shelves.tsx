@@ -1,11 +1,9 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-
-import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
 
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
@@ -13,14 +11,18 @@ import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
-import { focusBook } from '@/features/library-item/focus';
+import { bookTitleId, focusBook } from '@/features/library-item/focus';
 import { shownLanguage } from '@/libs/i18n';
 
 import { BookEntry } from './BookEntry';
-import { isNarrowed, noFilters, type Criteria, type ListName, type Sort } from './criteria';
+import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria, type ListName, type Sort } from './criteria';
 import { LibraryBeside } from './LibraryBeside';
-import { Toolbar } from './Toolbar';
+import { refocusSearch, Toolbar } from './Toolbar';
+import { useActiveFilters } from './use-active-filters';
 import { useShelved } from './use-shelved';
+
+/** The book opened from each history entry, to give focus back to on return to it. */
+const openedFrom = new Map<string, string>();
 
 const sortKey = (list: string) => `shelf.sort.${list}`;
 
@@ -42,12 +44,6 @@ function remember(list: string, sort: Sort) {
   }
 }
 
-/** The Tags on these books, each once, by name. */
-function tagsOn(items: readonly OwnLibraryItem[], language: string): Tag[] {
-  const tags = Object.fromEntries(items.flatMap((item) => item.tags).map((tag) => [tag.id, tag]));
-  return Object.values(tags).toSorted((a, b) => a.name.localeCompare(b.name, language));
-}
-
 interface ShelvesProps {
   list: ListName;
   criteria: Criteria;
@@ -65,6 +61,18 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
 
   const { listed, shown, hold, keepGot } = useShelved(items.data ?? [], list, criteria, sort, language);
   const emptiedRef = useRef(false);
+  const router = useRouter();
+  const historyKey = () => router.state.location.state.__TSR_key ?? '';
+  const [returnedTo] = useState(() => openedFrom.get(historyKey()));
+  const isLoaded = items.data !== undefined;
+
+  useEffect(() => {
+    if (!isLoaded || !returnedTo) return;
+    // The router restores the scroll position: focus must not move it.
+    document.querySelector<HTMLElement>(`#${bookTitleId(returnedTo)}`)?.focus({ preventScroll: true });
+  }, [isLoaded, returnedTo]);
+
+  const filters = useActiveFilters(criteria, tagsOn(listed, language));
 
   if (items.isPending) return <Loading />;
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
@@ -98,30 +106,39 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
     else emptiedRef.current = true;
   };
 
+  const count = isNarrowed(criteria) ? t('countMatching', { shown: shown.length, count: listed.length }) : t('count', { count: shown.length });
+  const summary = [count, criteria.q?.trim() ? t('quoted', { q: criteria.q.trim() }) : null, ...filters.map((filter) => filter.name)]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div className='flex flex-col gap-6'>
       <TitleNote>
-        <span role='status'>
-          {isNarrowed(criteria) ? t('countMatching', { shown: shown.length, count: listed.length }) : t('count', { count: shown.length })}
-        </span>
+        <span role='status'>{count}</span>
       </TitleNote>
       <Toolbar
         criteria={criteria}
         sort={sort}
         sorts={sorts}
-        tags={list === 'library' ? tagsOn(listed, language) : undefined}
+        isEmpty={shown.length === 0}
+        items={list === 'library' ? listed : undefined}
         onChange={onSearch}
         onSort={(picked) => {
           remember(list, picked);
           onSearch({ sort: picked });
         }}
       />
+      {/* A sort that has nothing to go by leaves the order as it was: said, not left to guess. */}
+      {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
+      {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? <p className='text-sm text-muted-foreground'>{t('noFinished')}</p> : null}
       {shown.length === 0 ? (
         <div className='flex flex-col items-center gap-4 py-16 text-center'>
           <p>{t('noMatch')}</p>
           <Button
             variant='outline'
-            onClick={() => {
+            className='max-sm:h-11'
+            onClick={(event) => {
+              refocusSearch(event);
               onSearch({ ...noFilters, q: undefined });
             }}
           >
@@ -129,14 +146,16 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
           </Button>
         </div>
       ) : (
-        <ul className='-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(10rem,50%),1fr))] gap-y-10 overflow-x-clip pt-1 pb-2'>
+        <ul className='-mx-2 grid grid-cols-3 gap-y-8 overflow-x-clip pt-1 pb-2 max-[22rem]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]'>
           {shown.map((item, index) => (
             <BookEntry
               key={item.id}
               item={item}
               list={list}
+              isFinishDateShown={sort === 'finished'}
               onOpen={() => {
-                keep(<LibraryBeside ids={shown.map((one) => one.id)} />, '/books/');
+                openedFrom.set(historyKey(), item.id);
+                keep(<LibraryBeside ids={shown.map((one) => one.id)} summary={summary} />, '/books/');
               }}
               onAct={() => {
                 hold(item.id, index);

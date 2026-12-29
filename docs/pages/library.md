@@ -22,7 +22,7 @@ book stays after it goes back. For each:
    started shows nothing.
 4. Your rating.
 5. "Lent" or "borrowed".
-6. Tags and Format.
+6. Tags, and the Format when it is not paper.
 
 Nothing flags missing data (principle 4).
 
@@ -30,12 +30,13 @@ Nothing flags missing data (principle 4).
 
 ## Search, sort and filters
 
-- **Search** matches title, Author and Series names, ignoring case and accents. It does not match
-  notes or the ISBN.
+- **Search** matches title, Author and Series names, ignoring case, accents, apostrophes and the
+  dots of initials. It does not match notes or the ISBN.
 - **Sorts:** recently added (the default), title, Author (each Series in position order), your
   rating, finish date (that of the current Reading, so a book being re-read has none). The API
   gives each Author one name, so the Author sort goes by the last word of the first Author's name,
-  which gets surnames of several words wrong.
+  which gets surnames of several words wrong. A Series stays together, under the first Author most
+  of its books name.
 - **Filters:**
   - Reading status: not started, reading, finished, stopped;
   - owned or borrowed;
@@ -47,9 +48,14 @@ Nothing flags missing data (principle 4).
 
 There is no filter by rating, Author, Series or language.
 
+The finish date shows on the books while they are sorted by it. A sort with nothing to go by (no
+rating, no finished book) says so.
+
+While a book is being read, one press shows only those (the "reading" status filter).
+
 ## Actions
 
-- **Open** a book or a Series. "Add" is in the navigation.
+- **Open** a book, a Series or an Author. "Add" is in the navigation.
 - **Start** a book not started yet, in one press, dated today. When the Edition's Length is
   unknown, it first asks for the page count, chapter count or duration in a small dialog that can
   be skipped (principles 4 and 8).

@@ -18,7 +18,7 @@ For each book on the Wishlist:
 2. Series and Series position.
 3. Anything already recorded on it, shown as in My library: where you are with it, your rating and
    Tags.
-4. Format.
+4. The Format when it is not paper.
 
 **The count** of books, and how many match once you search (principle 5).
 

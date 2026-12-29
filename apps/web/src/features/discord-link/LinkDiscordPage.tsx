@@ -10,6 +10,7 @@ import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { CenteredPage } from '@/components/layout/CenteredPage';
+import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Button } from '@/components/ui/button';
 import { useLinkRequest } from '@/domain/discord-link/queries';
 
@@ -19,6 +20,8 @@ const route = getRouteApi('/link-discord');
 export function LinkDiscordPage() {
   const { token } = route.useRouteContext();
   const { t } = useTranslation('discordLink');
+
+  useDocumentTitle(t('title'));
 
   return (
     <CenteredPage>

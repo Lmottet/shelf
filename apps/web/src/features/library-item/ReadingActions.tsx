@@ -59,6 +59,7 @@ export function ReadingActions({ item, finished, onFinished, onAct }: Readonly<R
         <Button
           variant='outline'
           size='sm'
+          className='max-sm:h-11'
           disabled={finish.isPending}
           aria-label={t('actions.finishBook', { title: item.edition.title })}
           onClick={() => {

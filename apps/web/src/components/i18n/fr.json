@@ -8,6 +8,7 @@
     "back": "Retour"
   },
   "frame": {
+    "skip": "Aller au contenu",
     "navigation": "Navigation",
     "places": {
       "home": "Accueil",

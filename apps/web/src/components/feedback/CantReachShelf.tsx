@@ -6,6 +6,7 @@ import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { CenteredPage } from '@/components/layout/CenteredPage';
+import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Button } from '@/components/ui/button';
 import { checkHealth } from '@/libs/api';
 import { canTellWhoIsSignedIn, ShelfUnreachableError } from '@/libs/session/session';
@@ -27,6 +28,7 @@ export function GuardError({ error }: Readonly<ErrorComponentProps>) {
  */
 function CantReachShelf() {
   const { t } = useTranslation();
+  useDocumentTitle(t('cantReach.title'));
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isRetrying, setIsRetrying] = useState(false);
