@@ -1,14 +1,14 @@
 import { useId, type ReactNode } from 'react';
 
 import type { UseQueryResult } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
 import { AddressInput } from '@/components/base/AddressInput';
 import { Loaded } from '@/components/feedback/Loaded';
 import { Label } from '@/components/ui/label';
-
-import { hasText } from './match-text';
+import { hasWords } from '@/utils/match-words';
 
 interface ContentListProps<Entry> {
   title: string;
@@ -21,27 +21,17 @@ interface ContentListProps<Entry> {
   texts: (entry: Entry) => string[];
   /** One line of the list. */
   row: (entry: Entry) => ReactNode;
-  filter: string;
-  onFilter: (filter: string) => void;
   /** Headings the entries go under, in order. A group with nothing to show is left out. */
   groups?: { key: string; title: ReactNode; has: (entry: Entry) => boolean }[];
 }
 
-/** The list page of one kind of content: a text filter over every entry, in the API's order. */
-export function ContentList<Entry extends { id: string }>({
-  title,
-  empty,
-  create,
-  query,
-  texts,
-  row,
-  filter,
-  onFilter,
-  groups,
-}: Readonly<ContentListProps<Entry>>) {
+/** The list page of one kind of content: a text filter, kept in the address, over every entry, in the API's order. */
+export function ContentList<Entry extends { id: string }>({ title, empty, create, query, texts, row, groups }: Readonly<ContentListProps<Entry>>) {
   const { t } = useTranslation('discord');
   const id = useId();
-  const shown = query.data?.filter((entry) => hasText(filter, texts(entry))) ?? [];
+  const { q: filter = '' } = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const shown = query.data?.filter((entry) => hasWords(filter, texts(entry))) ?? [];
 
   const lines = (entries: Entry[], labelledBy: string) => (
     <ul aria-labelledby={labelledBy} className='flex flex-col divide-y'>
@@ -82,7 +72,12 @@ export function ContentList<Entry extends { id: string }>({
             <>
               <div className='flex flex-col gap-1.5'>
                 <Label htmlFor={id}>{t('content.filter')}</Label>
-                <AddressInput id={id} type='search' value={filter} onChange={onFilter} />
+                <AddressInput
+                  id={id}
+                  type='search'
+                  value={filter}
+                  onChange={(typed) => void navigate({ to: '.', search: { q: typed || undefined }, replace: true, resetScroll: false })}
+                />
               </div>
               {shown.length === 0 ? <p className='text-muted-foreground'>{t('content.noMatch')}</p> : (grouped() ?? lines(shown, `${id}-title`))}
             </>
