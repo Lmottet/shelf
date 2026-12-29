@@ -86,7 +86,7 @@ describe('signing out', () => {
     await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(api.logoutCalls).toBe(1);
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toEqual({});
@@ -100,7 +100,7 @@ describe('signing out', () => {
     await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.search).toEqual({});
     });

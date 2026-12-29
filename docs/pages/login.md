@@ -17,7 +17,7 @@ Someone already signed in is sent to Home.
 
 ## Data, ranked
 
-1. "Sign in with Google".
+1. "Sign in" (it goes to Google).
 2. After a failed attempt, why it failed.
 3. The app's name and one line saying what signing in gets you.
 4. A link to the privacy policy (`/privacy`).
@@ -27,7 +27,7 @@ Copy addresses nobody as "tu" or "vous" (principle 1).
 
 ## Actions
 
-- Sign in with Google.
+- Sign in, with Google.
 - Switch the language.
 - Open the privacy policy.
 

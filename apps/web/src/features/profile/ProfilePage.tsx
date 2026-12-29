@@ -1,3 +1,5 @@
+import { Link } from '@tanstack/react-router';
+
 import { useTranslation } from 'react-i18next';
 
 import { useDocumentTitle } from '@/components/layout/use-document-title';
@@ -15,6 +17,9 @@ export function ProfilePage() {
       <LanguageSection />
       <AdminModeSection />
       <DiscordSection />
+      <Link to='/privacy' className='self-start text-sm text-muted-foreground underline underline-offset-4'>
+        {t('privacy')}
+      </Link>
     </div>
   );
 }

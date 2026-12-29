@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { Link } from '@tanstack/react-router';
+
 import { useTranslation } from 'react-i18next';
 
 import { LanguageSwitcher } from '@/components/base/LanguageSwitcher';
@@ -13,7 +15,11 @@ export function PrivacyPage() {
 
   return (
     <main id='main' className='mx-auto flex w-full max-w-2xl flex-col gap-8 p-6'>
-      <div className='flex justify-end'>
+      <div className='flex items-center justify-between gap-4'>
+        {/* Home, which sends a signed-out visitor to sign-in. Not preloaded: that would ask the API who they are. */}
+        <Link to='/' preload={false} className='text-sm text-muted-foreground underline underline-offset-4'>
+          {t('back')}
+        </Link>
         <LanguageSwitcher />
       </div>
       <div className='flex flex-col gap-3'>

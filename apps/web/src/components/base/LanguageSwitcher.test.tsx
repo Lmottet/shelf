@@ -53,7 +53,7 @@ describe('the language switcher', () => {
     await user.click(await screen.findByRole('button', { name: `FR (Langue${NNBSP}: Français)` }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
 
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByText('Sign in to get to your library.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'EN (Language: English)' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('lang', 'en');
@@ -93,12 +93,12 @@ describe('the language switcher', () => {
     const first = renderApp('/login', { languages: ['en-US', 'en'] });
     await first.user.click(await screen.findByRole('button', { name: 'EN (Language: English)' }));
     await first.user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
-    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    await screen.findByRole('link', { name: 'Se connecter' });
     first.unmount();
 
     renderApp('/login', { languages: ['en-US', 'en'] });
 
-    expect(await screen.findByRole('link', { name: 'Se connecter avec Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Se connecter' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `FR (Langue${NNBSP}: Français)` })).toBeInTheDocument();
   });
 });
@@ -119,7 +119,7 @@ describe('the User’s language', () => {
     server.use(signedOut());
     await user.click(screen.getByRole('button', { name: `Menu${NNBSP}: Ada` }));
     await user.click(await screen.findByRole('menuitem', { name: 'Se déconnecter' }));
-    expect(await screen.findByRole('link', { name: 'Se connecter avec Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Se connecter' })).toBeInTheDocument();
     expect(screen.getByRole('button', inFrench)).toBeInTheDocument();
   });
 
@@ -212,6 +212,6 @@ describe('the User’s language', () => {
     // A PATCH has no handler here, so sending one would fail the test.
     const { user } = renderApp('/login', { languages: ['fr'] });
     await pick(user, inFrench, 'English');
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
   });
 });
