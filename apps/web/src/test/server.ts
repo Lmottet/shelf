@@ -2,11 +2,11 @@ import { setupServer } from 'msw/node';
 
 import { quietHome } from './home';
 import { quietLoansAndQuotes } from './loans';
-import { quietBook, quietGroup } from './member-pages';
+import { quietBook, quietGroup, quietMeeting } from './member-pages';
 
 /**
  * The fake API for every test. Declare what a test needs with `server.use(...)` and the builders in
  * `./api`. Home, where many tests pass, is answered with nothing to show unless a test says more,
- * and so are the one book, the group, the Loans and the Quotes that tests going through every member page open.
+ * and so are the one book, the one Meeting, the group, the Loans and the Quotes that tests going through every member page open.
  */
-export const server = setupServer(...quietHome(), ...quietBook(), ...quietLoansAndQuotes(), ...quietGroup());
+export const server = setupServer(...quietMeeting(), ...quietHome(), ...quietBook(), ...quietLoansAndQuotes(), ...quietGroup());
