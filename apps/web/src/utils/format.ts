@@ -63,3 +63,34 @@ export function languageName(code: string, language: Language): string {
     return code;
   }
 }
+
+/** The first letter of a date that starts a heading or a line: French writes its days in lowercase. */
+const sentence = (text: string, language: Language) => text.charAt(0).toLocaleUpperCase(language) + text.slice(1);
+
+const clubYear = (at: number) => date(at, 'en', { year: 'numeric', timeZone: CLUB_TIME_ZONE });
+
+/** "Tuesday 14 January" in the club's time, with the year when it is not this one. */
+export function formatMeetingDay(at: string, language: Language, now: number) {
+  const instant = Date.parse(at);
+  return sentence(
+    date(instant, language, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: clubYear(instant) === clubYear(now) ? undefined : 'numeric',
+      timeZone: CLUB_TIME_ZONE,
+    }),
+    language,
+  );
+}
+
+const time = (at: string, language: Language) => date(new Date(at), language, { hour: 'numeric', minute: '2-digit', timeZone: CLUB_TIME_ZONE });
+
+/** "18:00", or "18:00 – 20:00"; an end on another day says which. */
+export function formatMeetingTimes(startsAt: string, endsAt: string | null | undefined, language: Language, now: number) {
+  const start = time(startsAt, language);
+  if (!endsAt) return start;
+  const isSameDay = formatMeetingDay(startsAt, language, now) === formatMeetingDay(endsAt, language, now);
+  const end = isSameDay ? time(endsAt, language) : `${formatMeetingDay(endsAt, language, now)}, ${time(endsAt, language)}`;
+  return `${start} – ${end}`;
+}

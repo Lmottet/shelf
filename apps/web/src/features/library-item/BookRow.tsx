@@ -69,6 +69,7 @@ export function BookRow({
   facts,
   onOpen,
   children,
+  headingAs: Heading = 'h2',
 }: Readonly<{
   edition: Edition;
   /** What tells this book from another, such as its year and language. */
@@ -76,6 +77,8 @@ export function BookRow({
   onOpen: (linkId: string) => void;
   /** Between the title and the facts, such as its Authors. */
   children?: ReactNode;
+  /** One level down where the list stands under a heading of its own. */
+  headingAs?: 'h2' | 'h3';
 }>) {
   const factsId = useId();
   // Said with the title, which takes the focus once the Wishlist button is gone.
@@ -94,7 +97,7 @@ export function BookRow({
       </Link>
       <div className='flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4'>
         <div className='flex max-w-full min-w-0 flex-col items-start gap-1'>
-          <h2 className='max-w-full font-serif text-base leading-snug font-semibold wrap-anywhere sm:text-lg'>
+          <Heading className='max-w-full font-serif text-base leading-snug font-semibold wrap-anywhere sm:text-lg'>
             <Link
               id={id}
               to='/books/$editionId'
@@ -105,7 +108,7 @@ export function BookRow({
             >
               {edition.title}
             </Link>
-          </h2>
+          </Heading>
           {children}
           {said ? (
             <p id={factsId} className='tabular max-w-full text-sm wrap-anywhere text-muted-foreground'>

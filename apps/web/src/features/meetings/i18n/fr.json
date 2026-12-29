@@ -1,4 +1,21 @@
 {
   "title": "Club de lecture",
-  "meeting": "Rencontre"
+  "meeting": "Rencontre",
+  "upcoming": "À venir",
+  "past": "Passées",
+  "nothingUpcoming": "Pas encore de rencontre prévue. La prochaine s’affichera ici.",
+  "goingCount_one": "{{count}} personne y va",
+  "goingCount_other": "{{count}} personnes y vont",
+  "nobodyGoing": "Personne n’y va pour le moment",
+  "books": "Livres",
+  "series": "Série",
+  "who": "Qui vient",
+  "going": "Y vont",
+  "notGoing": "N’y vont pas",
+  "nobody": "Personne n’a encore dit venir.",
+  "byAdmin": "(réponse d’un admin)",
+  "noAnswer_one": "{{count}} personne n’a pas répondu",
+  "noAnswer_other": "{{count}} personnes n’ont pas répondu",
+  "youGo": "Tu y vas",
+  "youSkip": "Tu n’y vas pas"
 }

@@ -8,16 +8,8 @@
   "meeting": {
     "heading": "Book club",
     "answer": "Answer",
-    "going": "Going",
-    "notGoing": "Not going",
-    "cancelled": "Cancelled",
-    "youGo": "You’re going.",
-    "youSkip": "You’re not going.",
-    "yourAnswer": "Your answer for {{date}}",
     "who": "Going: {{names}}",
     "nobody": "Nobody has said they’re going yet.",
-    "unnamed": "A member",
-    "books": "Books",
     "peekGoing": "You’re going",
     "peekNotGoing": "Not going"
   },
