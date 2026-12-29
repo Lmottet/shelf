@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
@@ -10,13 +10,12 @@ import { readingStatusLabelKey } from '@shelf/shared';
 import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
 import { Rating } from '@/features/library-item/Rating';
-import { useReadingActions } from '@/features/library-item/ReadingActions';
-import { WishActions } from '@/features/library-item/WishActions';
 import { readingPosition } from '@/features/library-item/wording';
 import { shownLanguage } from '@/libs/i18n';
 
-import { finishedOn, type ListName } from './criteria';
-import { bookTitleId, focusBook } from './focus';
+import { finishedOn } from './criteria';
+import { bookTitleId } from './focus';
+import type { ShelfBookProps } from './shelf-book';
 
 const pill = 'text-left whitespace-normal';
 /** Non-breaking, so that a Series position never wraps alone. */
@@ -64,36 +63,24 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
   );
 }
 
-interface BookEntryProps {
-  item: OwnLibraryItem;
-  list: ListName;
-  /** While the list is sorted by it, so that the order can be read. */
-  isFinishDateShown: boolean;
-  onOpen: () => void;
-  keepInPlace: () => void;
-  onRemoved: () => void;
-}
+type BookEntryProps = Pick<ShelfBookProps, 'item' | 'isFinishDateShown' | 'onOpen'> & {
+  isRatingShown?: boolean;
+  /** Moved to your books during this visit. */
+  isGot?: boolean;
+  /** What can be done with the book, under what is said of it. */
+  children: ReactNode;
+};
 
 /** One book standing on its shelf, what you know about it written below. */
-export function BookEntry({ item, list, isFinishDateShown, onOpen, keepInPlace, onRemoved }: Readonly<BookEntryProps>) {
+export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = true, isGot = false, children }: Readonly<BookEntryProps>) {
   const { t, i18n } = useTranslation(['libraryItem', 'domain']);
   const { edition } = item;
   const finishDay = isFinishDateShown ? finishedOn(item) : '';
   const at = readingPosition(item, t);
-  const page = {
-    keepInPlace,
-    takeFocus: () => {
-      focusBook(item.id);
-    },
-  };
-  // Just finished here: the stars below take the rating, so none are shown above.
-  const reading = useReadingActions(item, page);
   const authors = edition.authors.map((author) => author.name).join(', ');
   // Paper is what most books are: only the other formats are said.
   const format = edition.format === 'physical' ? [] : [t(`domain:format.${edition.format}`)];
   const details = [...item.tags.map((tag) => tag.name), ...format].join(' · ');
-  // A Wishlist entry marked "Got it" stays where it is, as one of your books.
-  const isGot = list === 'wishlist' && item.ownership !== 'wishlist';
 
   return (
     // What takes focus stays clear of the toolbar stuck above.
@@ -136,7 +123,7 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, keepInPlace, 
           </p>
         ) : null}
         <SeriesLinks series={edition.series} />
-        <Marks item={item} isRatingShown={!reading.isJustFinished} isGot={isGot} />
+        <Marks item={item} isRatingShown={isRatingShown} isGot={isGot} />
         {finishDay ? (
           <p className='tabular max-w-full text-xs'>
             {t('entry.finishedOn', {
@@ -146,10 +133,7 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, keepInPlace, 
         ) : null}
         {at ? <p className='tabular max-w-full text-xs wrap-anywhere'>{at}</p> : null}
         {details ? <p className='max-w-full text-xs wrap-anywhere text-muted-foreground'>{details}</p> : null}
-        <div className='mt-auto pt-1'>
-          {list === 'library' ? reading.actions : null}
-          {!isGot && list === 'wishlist' ? <WishActions item={item} page={page} onRemoved={onRemoved} /> : null}
-        </div>
+        <div className='mt-auto pt-1'>{children}</div>
       </div>
     </li>
   );

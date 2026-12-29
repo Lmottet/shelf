@@ -4,7 +4,8 @@ import '@/features/library-item/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { librarySearch, librarySorts } from '@/features/library/criteria';
+import { librarySearch } from '@/features/library/criteria';
+import { myLibrary } from '@/features/library/lists';
 import { Shelves } from '@/features/library/Shelves';
 
 export const Route = createFileRoute('/_authenticated/_frame/library/_tabs/')({
@@ -17,9 +18,8 @@ function Page() {
   const navigate = Route.useNavigate();
   return (
     <Shelves
-      list='library'
+      list={myLibrary}
       criteria={search}
-      sorts={librarySorts}
       onSearch={(change) => void navigate({ search: (old) => ({ ...old, ...change }), replace: true, resetScroll: false })}
     />
   );

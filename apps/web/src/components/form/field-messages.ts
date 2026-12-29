@@ -9,9 +9,9 @@ import { useTranslation } from 'react-i18next';
  */
 export const FieldMessagesContext = createContext<Namespace | undefined>(undefined);
 
-export function useFieldMessage(): (key: string | undefined) => string | undefined {
+export function useFieldMessage(): (key: string | undefined, values?: Record<string, unknown>) => string | undefined {
   const { t } = useTranslation(use(FieldMessagesContext));
   // A rule answers with a key its own form typed; here it is only a string.
-  const translate = t as unknown as (key: string) => string;
-  return (key) => (key === undefined ? undefined : translate(key));
+  const translate = t as unknown as (key: string, values?: Record<string, unknown>) => string;
+  return (key, values) => (key === undefined ? undefined : translate(key, values));
 }
