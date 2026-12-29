@@ -13,13 +13,15 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea';
 import { birthdays, useBirthdays } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
+import { useLanguage } from '@/libs/i18n';
+import { formatMonth } from '@/utils/format';
 
 import { EntryEditor } from '../content/EntryEditor';
 import type { MessageKey } from '../content/message-key';
 import { sentScope, sortedIds, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
-import { daysIn, monthName } from './date';
+import { daysIn } from './date';
 
 interface Values {
   name: string;
@@ -65,7 +67,8 @@ export function EditBirthday() {
 }
 
 function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
-  const { t, i18n } = useTranslation('discord');
+  const language = useLanguage();
+  const { t } = useTranslation('discord');
   const guilds = useGuilds();
   // Read once: a refetch must not undo what is being typed.
   const form = useForm<Values>({
@@ -125,7 +128,7 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
               <NativeSelectOption value=''>{t('birthdays.choose')}</NativeSelectOption>
               {MONTHS.map((month) => (
                 <NativeSelectOption key={month} value={month}>
-                  {monthName(month, i18n.resolvedLanguage)}
+                  {formatMonth(month, language)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>

@@ -1,6 +1,6 @@
 import i18next, { type i18n } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
-import { initReactI18next } from 'react-i18next';
+import { initReactI18next, useTranslation } from 'react-i18next';
 
 import { isLanguage, languages, resources as sharedResources, type Language } from '@shelf/shared';
 
@@ -12,6 +12,11 @@ const choiceKey = 'i18nextLng';
 /** The language on screen. */
 export function shownLanguage(instance: i18n): Language {
   return isLanguage(instance.resolvedLanguage) ? instance.resolvedLanguage : 'fr';
+}
+
+/** The language shown, following a change of it: what dates, lists and order go by. */
+export function useLanguage(): Language {
+  return shownLanguage(useTranslation().i18n);
 }
 
 /**

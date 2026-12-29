@@ -4,20 +4,22 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
 import { useBirthdays } from '@/domain/discord-content/queries';
+import { useLanguage } from '@/libs/i18n';
+import { formatDayAndMonth } from '@/utils/format';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';
-import { dayAndMonth } from './date';
 
 const route = getRouteApi('/_authenticated/_frame/admin/discord/birthdays/');
 
 /** Every Birthday, through the year. */
 export function Birthdays() {
-  const { t, i18n } = useTranslation('discord');
+  const language = useLanguage();
+  const { t } = useTranslation('discord');
   const { q = '' } = route.useSearch();
   const navigate = route.useNavigate();
   const birthdays = useBirthdays();
-  const date = (month: number, day: number) => dayAndMonth(month, day, i18n.resolvedLanguage);
+  const date = (month: number, day: number) => formatDayAndMonth(month, day, language);
 
   return (
     <ContentList

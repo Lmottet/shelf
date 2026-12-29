@@ -11,7 +11,8 @@ import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
 import { Rating } from '@/features/library-item/Rating';
 import { readingPosition } from '@/features/library-item/wording';
-import { shownLanguage } from '@/libs/i18n';
+import { useLanguage } from '@/libs/i18n';
+import { formatDay } from '@/utils/format';
 
 import { finishedOn } from './criteria';
 import { bookTitleId } from './focus';
@@ -73,7 +74,8 @@ type BookEntryProps = Pick<ShelfBookProps, 'item' | 'isFinishDateShown' | 'onOpe
 
 /** One book standing on its shelf, what you know about it written below. */
 export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = true, isGot = false, children }: Readonly<BookEntryProps>) {
-  const { t, i18n } = useTranslation(['libraryItem', 'domain']);
+  const language = useLanguage();
+  const { t } = useTranslation(['libraryItem', 'domain']);
   const { edition } = item;
   const finishDay = isFinishDateShown ? finishedOn(item) : '';
   const at = readingPosition(item, t);
@@ -127,7 +129,7 @@ export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = tru
         {finishDay ? (
           <p className='tabular max-w-full text-xs'>
             {t('entry.finishedOn', {
-              date: new Intl.DateTimeFormat(shownLanguage(i18n), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(finishDay)),
+              date: formatDay(finishDay, language),
             })}
           </p>
         ) : null}
