@@ -5,8 +5,6 @@ import { Format, Ownership, ReadingStatus, type OwnLibraryItem, type Tag } from 
 import { fold } from '@/utils/fold';
 import { lenient, textParam } from '@/utils/search-param';
 
-export type ListName = 'library' | 'wishlist';
-
 /** The orders a list offers, the default first. */
 export const librarySorts = ['added', 'title', 'author', 'rating', 'finished'] as const;
 export const wishlistSorts = ['added', 'title'] as const;

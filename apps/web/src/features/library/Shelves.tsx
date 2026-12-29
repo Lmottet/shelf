@@ -13,10 +13,10 @@ import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { shownLanguage } from '@/libs/i18n';
 
-import { BookEntry } from './BookEntry';
-import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria, type ListName, type Sort } from './criteria';
+import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria, type Sort } from './criteria';
 import { bookTitleId, focusBook } from './focus';
 import { LibraryBeside } from './LibraryBeside';
+import type { BookList } from './lists';
 import { refocusSearch, Toolbar } from './Toolbar';
 import { useActiveFilters } from './use-active-filters';
 import { useShelved } from './use-shelved';
@@ -45,21 +45,21 @@ function remember(list: string, sort: Sort) {
 }
 
 interface ShelvesProps {
-  list: ListName;
+  list: BookList;
   criteria: Criteria;
-  sorts: readonly Sort[];
   onSearch: (change: Criteria) => void;
 }
 
 /** My library or the Wishlist: the books on their shelves, searched, sorted and filtered in the browser. */
-export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesProps>) {
+export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
   const { t, i18n } = useTranslation('library');
   const items = useOwnItems();
   const { keep } = useBeside();
-  const sort = sorts.find((one) => one === criteria.sort) ?? remembered(list, sorts) ?? 'added';
+  const { name, sorts, Book } = list;
+  const sort = sorts.find((one) => one === criteria.sort) ?? remembered(name, sorts) ?? 'added';
   const language = shownLanguage(i18n);
 
-  const { listed, shown, keep: keepOnShelf } = useShelved(items.data ?? [], list, criteria, sort, language);
+  const { listed, shown, keep: keepOnShelf } = useShelved(items.data ?? [], list.isListed, criteria, sort, language);
   const emptiedRef = useRef(false);
   const router = useRouter();
   const historyKey = () => router.state.location.state.__TSR_key ?? '';
@@ -87,7 +87,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   if (listed.length === 0) {
     return (
       <div className='flex flex-col items-center gap-4 py-16 text-center'>
-        <p className='text-lg'>{t(`empty.${list}`)}</p>
+        <p className='text-lg'>{t(`empty.${name}`)}</p>
         <Button asChild>
           <Link to='/library/add' ref={takeLostFocus}>
             <Plus aria-hidden />
@@ -120,10 +120,10 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
         sort={sort}
         sorts={sorts}
         isEmpty={shown.length === 0}
-        items={list === 'library' ? listed : undefined}
+        items={list.isFilterable ? listed : undefined}
         onChange={onSearch}
         onSort={(picked) => {
-          remember(list, picked);
+          remember(name, picked);
           onSearch({ sort: picked });
         }}
       />
@@ -142,16 +142,15 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
               onSearch({ ...noFilters, q: undefined });
             }}
           >
-            {t(`noMatchClear.${list}`)}
+            {t(`noMatchClear.${name}`)}
           </Button>
         </div>
       ) : (
         <ul className='-mx-2 grid grid-cols-3 gap-y-8 overflow-x-clip pt-1 pb-2 max-[22rem]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]'>
           {shown.map((item, index) => (
-            <BookEntry
+            <Book
               key={item.id}
               item={item}
-              list={list}
               isFinishDateShown={sort === 'finished'}
               onOpen={() => {
                 openedFrom.set(historyKey(), item.id);
