@@ -8,7 +8,7 @@ import { errorMessageKey } from '@shelf/shared';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogTrigger } from '@/components/ui/dialog';
-import { isLengthUnknown } from '@/domain/library-item/item';
+import { isLengthUnknown } from '@/domain/library-item/length';
 import { useStartReading } from '@/domain/library-item/queries';
 
 import { LengthDialog } from './LengthDialog';
@@ -20,7 +20,7 @@ export function StartReading({ item, page }: Readonly<{ item: OwnLibraryItem; pa
   const [asking, setAsking] = useState(false);
   const startedRef = useRef(false);
   const start = useStartReading(item);
-  const isAsked = isLengthUnknown(item);
+  const isAsked = isLengthUnknown(item.edition);
   const failure = start.error ? t(errorMessageKey(start.error)) : null;
 
   const begin = (length?: LengthChange) => {
