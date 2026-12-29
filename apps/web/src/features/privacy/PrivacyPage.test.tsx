@@ -5,7 +5,7 @@ import { aProblem, meHandler } from '@/test/api';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
-// The first two tests give the API no handlers, and an unhandled request fails: the page must not
+// The first three tests start with the API no handlers, and an unhandled request fails: the page must not
 // need it, since it is read signed out and while the API may be asleep.
 describe('the privacy page', () => {
   it('says in French who is responsible and how to reach them', async () => {
@@ -23,6 +23,17 @@ describe('the privacy page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Who has access' })).toBeInTheDocument();
     expect(screen.getByText(/notes included/)).toBeInTheDocument();
+  });
+
+  it('leads back into the app', async () => {
+    const { router, user } = renderApp('/privacy', { languages: ['en'] });
+
+    const back = await screen.findByRole('link', { name: 'Home' });
+    server.use(meHandler(aProblem(401, 'unauthenticated')));
+    await user.click(back);
+
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
   });
 
   it('is linked from the sign-in screen', async () => {

@@ -29,13 +29,16 @@ export function AppHeader() {
   return (
     <header className='border-b'>
       <div className='mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4 sm:px-6'>
-        <Link
-          to='/'
-          className='shrink-0 rounded-sm font-serif text-xl font-semibold focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
-        >
-          {t('appName')}
-        </Link>
-        <PlacesNav places={isAdminMode ? adminPlaces : memberPlaces} />
+        {/* The name and the places share a text baseline: their sizes differ, so centring each one leaves the name low. */}
+        <div className='flex shrink-0 items-baseline gap-2'>
+          <Link
+            to='/'
+            className='shrink-0 rounded-sm font-serif text-xl font-semibold focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+          >
+            {t('appName')}
+          </Link>
+          <PlacesNav places={isAdminMode ? adminPlaces : memberPlaces} />
+        </div>
         <div className='ml-auto flex min-w-0 items-center gap-1'>
           {isAdminMode ? null : (
             <Button asChild size='sm'>

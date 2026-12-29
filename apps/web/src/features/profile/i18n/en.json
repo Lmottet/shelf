@@ -5,5 +5,6 @@
   "linkedAs": "Linked as {{name}}.",
   "unlink": "Unlink",
   "howToLink": "To link your Discord account, type /link on Discord.",
-  "adminMode": "Admin mode"
+  "adminMode": "Admin mode",
+  "privacy": "Privacy"
 }

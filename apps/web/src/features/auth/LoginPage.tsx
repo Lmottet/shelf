@@ -13,7 +13,7 @@ import { apiReturnPath } from '@/utils/return-path';
 
 const route = getRouteApi('/login');
 
-/** The sign-in page: one Google button, and why the last attempt failed, if it did. */
+/** The sign-in page: one button, to Google, and why the last attempt failed, if it did. */
 export function LoginPage() {
   const { t } = useTranslation(['login', 'app']);
   const { redirect, error } = route.useSearch();
@@ -34,7 +34,7 @@ export function LoginPage() {
       </div>
       {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('googleUnavailable') : t('refused')}</ErrorAlert>}
       <Button asChild size='lg'>
-        <a href={googleStart}>{t('signInWithGoogle')}</a>
+        <a href={googleStart}>{t('signIn')}</a>
       </Button>
       <Link to='/privacy' className='self-center text-sm text-muted-foreground underline underline-offset-4'>
         {t('privacy')}
