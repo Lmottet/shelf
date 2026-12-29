@@ -6,5 +6,17 @@
   "unlink": "Délier",
   "howToLink": "Pour lier ton compte Discord, tape /link sur Discord.",
   "adminMode": "Mode administrateur",
-  "privacy": "Confidentialité"
+  "privacy": "Confidentialité",
+  "name": "Nom d’affichage",
+  "save": "Enregistrer",
+  "sessions": "Appareils connectés",
+  "kind": {
+    "web": "Navigateur",
+    "mobile": "Téléphone"
+  },
+  "thisOne": "{{kind}} · cet appareil",
+  "lastUsed": "Dernière utilisation : {{date}}",
+  "since": "Connecté depuis le {{date}}",
+  "signOut": "Se déconnecter",
+  "signOutEverywhere": "Se déconnecter partout"
 }

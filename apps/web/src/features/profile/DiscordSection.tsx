@@ -16,7 +16,7 @@ export function DiscordSection() {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className='flex flex-col items-start gap-3'>
-      <h2 id={headingId} className='text-lg font-semibold'>
+      <h2 id={headingId} className='font-serif text-xl font-semibold'>
         {t('discord')}
       </h2>
       <OwnLink />

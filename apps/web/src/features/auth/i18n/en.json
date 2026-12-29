@@ -2,6 +2,6 @@
   "intro": "Sign in to get to your $t(domain:library, lowercase).",
   "signIn": "Sign in",
   "privacy": "Privacy",
-  "refused": "We couldn’t sign you in.",
+  "refused": "That didn’t work. Hexbound is by invitation: use the Google account that was invited, or ask the person who invited you.",
   "googleUnavailable": "Google is unavailable right now. Try again in a moment."
 }

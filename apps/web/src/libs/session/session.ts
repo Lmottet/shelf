@@ -3,7 +3,7 @@ import { redirect, type AnyRouter, type ParsedLocation } from '@tanstack/react-r
 
 import type { i18n } from 'i18next';
 
-import { getMe, logout, type Me } from '@shelf/contract';
+import { getMe, logout, logoutAll, type Me } from '@shelf/contract';
 import { isDisplayNameMissing, isUnauthorized, meKeys, meQueryOptions } from '@shelf/shared';
 
 import { connection, unwrap } from '@/libs/api';
@@ -53,7 +53,19 @@ export async function canTellWhoIsSignedIn(queryClient: QueryClient): Promise<bo
  */
 export async function endSession(router: AnyRouter, queryClient: QueryClient, returnTo?: string): Promise<void> {
   queryClient.clear();
-  await router.navigate({ to: '/login', search: returnTo === undefined ? {} : { redirect: returnTo }, replace: true });
+  // Without `returnTo` the User signed out: nothing is left to save to, so no page asks before leaving.
+  await router.navigate({
+    to: '/login',
+    search: returnTo === undefined ? {} : { redirect: returnTo },
+    replace: true,
+    ignoreBlocker: returnTo === undefined,
+  });
+}
+
+/** Revokes every Session of the User, this one included. A 401 ends this one like any other. */
+export async function revokeAllSessions(): Promise<void> {
+  await unwrap(logoutAll());
+  forgetMember();
 }
 
 /**

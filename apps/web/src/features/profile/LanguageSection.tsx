@@ -16,10 +16,13 @@ export function LanguageSection() {
   const switchLanguage = useSwitchLanguage(me);
   return (
     <section aria-labelledby={headingId} className='flex flex-col items-start gap-3'>
-      <h2 id={headingId} className='text-lg font-semibold'>
+      <h2 id={headingId} className='font-serif text-xl font-semibold'>
         {t('language')}
       </h2>
-      <LanguageSwitcher onChoose={switchLanguage.mutate} />
+      {/* The ghost button’s padding, taken back so that it lines up with the headings. */}
+      <div className='-ml-3 max-sm:-ml-2'>
+        <LanguageSwitcher onChoose={switchLanguage.mutate} />
+      </div>
       {switchLanguage.error ? <ErrorAlert>{t('app:language.notSaved')}</ErrorAlert> : null}
     </section>
   );

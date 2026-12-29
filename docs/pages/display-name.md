@@ -42,6 +42,4 @@ Nothing.
 
 ## Endpoints
 
-- `GET /me` (`google_name`, `email`, `display_name`).
-- `PATCH /me` with `display_name` and `language`.
-- `POST /auth/logout`.
+- `PATCH /me` sends `display_name` with the language on screen.

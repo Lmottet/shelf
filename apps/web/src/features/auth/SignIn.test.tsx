@@ -197,7 +197,9 @@ describe('/login', () => {
     server.use(signedOut());
     renderApp('/login?error=1', { languages: ['en'] });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t sign you in.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That didn’t work. Hexbound is by invitation: use the Google account that was invited, or ask the person who invited you.',
+    );
   });
 
   it('says Google is unavailable when it could not be reached', async () => {
