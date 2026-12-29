@@ -134,6 +134,7 @@ export function ManualPage() {
                   control={control}
                   name='title'
                   label={t('manual.title')}
+                  description={t('manual.titleHint')}
                   rules={{
                     validate: (typed) => {
                       const trimmed = typed.trim();

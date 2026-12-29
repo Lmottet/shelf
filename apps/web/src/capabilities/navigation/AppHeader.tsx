@@ -17,7 +17,8 @@ import { UserMenu } from './UserMenu';
  * menu, on one row down to 320 px: the user menu's name gives way first (truncated).
  * A failed sign-out shows under the row.
  *
- * The address decides the places: under `/admin` an Admin gets Admin mode's, without "Add".
+ * The address decides the places: under `/admin` an Admin gets Admin mode's, without "Add". The two
+ * adding pages have no "Add" either.
  */
 export function AppHeader() {
   const { t } = useTranslation();

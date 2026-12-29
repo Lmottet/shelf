@@ -64,7 +64,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
   if (listed.length === 0) {
     return (
       <EmptyState message={t(`empty.${name}`)}>
-        <Button asChild>
+        <Button asChild variant='outline' className='max-sm:h-11'>
           <Link to='/library/add' search={emptyListSearch[name]} ref={takeLostFocus}>
             <Plus aria-hidden />
             {t('add')}

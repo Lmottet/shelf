@@ -10,8 +10,8 @@ it in when no provider knows it. Several books can follow one another.
 ## How people reach it
 
 "Add" in the navigation, and the empty states of [My library](library.md) and
-[Wishlist](wishlist.md). Adding by hand is reached from a link that is always on `/library/add`, and
-from a lookup that finds nothing.
+[Wishlist](wishlist.md). Adding by hand is reached from a link that is always on `/library/add` ("No ISBN? Search by
+title"), and from a lookup that finds nothing ("Add it by hand").
 
 ## Adding by ISBN
 
@@ -54,7 +54,8 @@ One form, saved by the same three choices as above: one press creates the book, 
 to the ISBN field of `/library/add`, where the book joins the added list, with "from whom" offered
 if it was borrowed.
 
-1. Title (required), with [the books Hexbound already has](#books-hexbound-already-has) under it.
+1. Title (required), with [the books Hexbound already has](#books-hexbound-already-has) under it,
+   as its hint says.
 2. Authors, suggested as you type so that the same one isn't created twice. A new name can be added.
 3. Format, physical unless changed.
 4. ISBN, if you know it. It comes filled in when a lookup led here.
