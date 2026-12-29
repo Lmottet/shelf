@@ -132,7 +132,7 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
             {input('count', t('progress.minutes'), 'w-12 sm:w-14', t('progress.minutesUnit'))}
           </fieldset>
         ) : (
-          input('count', t(units[format]), 'w-16 max-[22rem]:w-12 sm:w-20')
+          input('count', t(units[format]), format === 'ebook' ? 'w-16 max-[22rem]:w-12 max-[22rem]:px-2 sm:w-20' : 'w-16 sm:w-20')
         )}
         <Button type='submit' size='sm' className='h-9 max-sm:h-11' disabled={log.isPending} aria-label={t('progress.saveBook', { title })}>
           {t('progress.save')}
