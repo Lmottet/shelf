@@ -98,8 +98,19 @@ describe('a Post', () => {
     expect(page.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://hexbound.test/blog/winter-reading');
     expect(page.querySelector('style')?.textContent).toContain('prefers-color-scheme: dark');
     // Raw HTML in the text stays text, and a script address makes no link.
-    expect(page.querySelector('script')).toBeNull();
+    expect(page.querySelector('script:not([type="application/ld+json"])')).toBeNull();
     expect(page.querySelector('a[href^="javascript"]')).toBeNull();
+  });
+
+  it('keeps a title inside the data written for search engines', async () => {
+    const title = '</script><b>Winter</b>';
+    const address = apiUrl(getGetBlogPostUrl(post.slug));
+    server.use(http.get(address, () => HttpResponse.json({ ...post, title })));
+    const page = parse(await textOf('/blog/winter-reading'));
+
+    expect(page.querySelector('b')).toBeNull();
+    const data = page.querySelector('script[type="application/ld+json"]')?.textContent ?? '';
+    expect(JSON.parse(data)).toMatchObject({ '@type': 'BlogPosting', headline: title });
   });
 
   it('that the API does not have is not found, and leads to the list', async () => {

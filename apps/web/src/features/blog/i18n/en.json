@@ -1,5 +1,6 @@
 {
   "title": "Blog",
+  "description": "Reviews and reading from a book club.",
   "signIn": "Sign in",
   "feed": "Atom feed",
   "languages": "Posts by language",
@@ -17,6 +18,7 @@
   "mentioned": "Mentioned in this post",
   "series": "Series",
   "author": "Author",
+  "bnf": "Source: BnF, {{date}}",
   "notFound": {
     "title": "We can’t find this",
     "description": "This address doesn’t lead to any post."

@@ -6,9 +6,10 @@ import type { BlogReference, EditionCard } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
 import { useLanguage } from '@/libs/i18n';
-import { formatList } from '@/utils/format';
+import { formatDay, formatList } from '@/utils/format';
 
 function Book({ edition }: Readonly<{ edition: EditionCard }>) {
+  const { t } = useTranslation('blog');
   const language = useLanguage();
   const authors = edition.authors.map((author) => author.name);
   const series = edition.series.map(({ name, label, position }) => {
@@ -27,6 +28,10 @@ function Book({ edition }: Readonly<{ edition: EditionCard }>) {
           </p>
         ))}
         {edition.publication_year ? <p className='tabular text-sm text-muted-foreground'>{edition.publication_year}</p> : null}
+        {/* The BnF's licence: its source and the day, wherever its data is shown. */}
+        {edition.bnf_retrieved_on ? (
+          <p className='text-sm text-muted-foreground'>{t('bnf', { date: formatDay(edition.bnf_retrieved_on, language) })}</p>
+        ) : null}
       </div>
     </li>
   );

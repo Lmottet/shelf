@@ -5,10 +5,10 @@ import { getPublicPost, listPublicPosts } from '@/domain/blog/public';
 import { BlogList } from '@/features/blog/BlogList';
 import { BlogPost } from '@/features/blog/BlogPost';
 import { BlogLoadFailure, BlogNotFound } from '@/features/blog/BlogStates';
-import { blogListHref, blogPostHref } from '@/features/blog/links';
 import { createStaticI18n } from '@/libs/i18n';
 
-import { renderDocument, type PageHead } from './Document';
+import { renderDocument } from './Document';
+import { listHead, postHead } from './head';
 import { renderMarkdown } from './markdown';
 import { cached, logLoadFailure, patience } from './policy';
 
@@ -51,10 +51,13 @@ export async function listPage(address: URL): Promise<Page> {
   try {
     const { posts, next_cursor } = await listPublicPosts({ language: picked, cursor }, AbortSignal.timeout(patience));
     const instance = createStaticI18n(picked ?? 'fr');
-    const head: PageHead = {
-      title: `${instance.t('blog:title')} · ${instance.t('app:appName')}`,
-      url: address.origin + blogListHref(picked, cursor),
-    };
+    const words = {
+      title: instance.t('blog:title'),
+      description: instance.t('blog:description'),
+      siteName: instance.t('app:appName'),
+      language: picked ?? 'fr',
+    } as const;
+    const head = listHead(words, address.origin, picked, cursor);
     return found(renderDocument(instance, head, <BlogList posts={posts} picked={picked} nextCursor={next_cursor} isOlder={cursor !== undefined} />));
   } catch (error) {
     return failurePage(error, address, picked ?? 'fr');
@@ -65,13 +68,7 @@ export async function postPage(address: URL, slug: string): Promise<Page> {
   try {
     const post = await getPublicPost(slug, AbortSignal.timeout(patience));
     const instance = createStaticI18n(post.language);
-    const head: PageHead = {
-      title: `${post.title} · ${instance.t('app:appName')}`,
-      description: post.excerpt,
-      url: address.origin + blogPostHref(post.slug),
-      image: post.poster?.url,
-      kind: 'article',
-    };
+    const head = postHead(post, address.origin, instance.t('app:appName'));
     const html = renderDocument(instance, head, <BlogPost post={post} bodyHtml={renderMarkdown(post.body)} />);
     return found(html);
   } catch (error) {
