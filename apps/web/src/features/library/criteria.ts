@@ -2,7 +2,7 @@ import { z } from 'zod/mini';
 
 import { Format, Ownership, ReadingStatus, type OwnLibraryItem, type Tag } from '@shelf/contract/model';
 
-import { fold } from '@/utils/fold';
+import { hasWords } from '@/utils/match-words';
 import { lenient, textParam } from '@/utils/search-param';
 
 /** The orders a list offers, the default first. */
@@ -61,11 +61,7 @@ export function isNarrowed({ q, status, own, lent, tags, format }: Criteria): bo
 /** Every word typed is in the title, an Author's name or a Series' name. */
 function isTextMatch(item: OwnLibraryItem, typed: string): boolean {
   const { title, authors, series } = item.edition;
-  const haystack = fold([title, ...authors.map((author) => author.name), ...series.map((entry) => entry.name)].join('\n'));
-  // Dots separate like spaces, so that "j.k." finds "J. K.".
-  return fold(typed)
-    .split(/[\s.]+/)
-    .every((word) => haystack.includes(word));
+  return hasWords(typed, [title, ...authors.map((author) => author.name), ...series.map((entry) => entry.name)]);
 }
 
 /** Each filter narrows. Within status, ownership or Format several choices widen; several Tags narrow. */

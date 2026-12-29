@@ -126,6 +126,14 @@ describe('the list of Songs', () => {
     expect(screen.queryByRole('link', { name: 'Apple waltz' })).not.toBeInTheDocument();
   });
 
+  it('matches each word typed, in any order', async () => {
+    api([aSong(), pear]);
+    renderApp('/admin/discord/songs?q=waltz%20apple', { languages: ['en'] });
+
+    expect(await screen.findByRole('link', { name: 'Apple waltz' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Pear polka' })).not.toBeInTheDocument();
+  });
+
   it('says in French that there is nothing', async () => {
     api([], 'fr');
     renderApp('/admin/discord/songs');

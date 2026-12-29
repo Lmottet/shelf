@@ -1,4 +1,4 @@
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
@@ -8,13 +8,9 @@ import { useRandomReplies } from '@/domain/discord-content/queries';
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';
 
-const route = getRouteApi('/_authenticated/_frame/admin/discord/random-replies/');
-
 /** Every Random reply, by text. */
 export function RandomReplies() {
   const { t } = useTranslation('discord');
-  const { q = '' } = route.useSearch();
-  const navigate = route.useNavigate();
   const replies = useRandomReplies();
 
   return (
@@ -28,8 +24,6 @@ export function RandomReplies() {
       }
       query={replies}
       texts={(reply) => [reply.reply]}
-      filter={q}
-      onFilter={(filter) => void navigate({ search: { q: filter || undefined }, replace: true })}
       row={(reply) => (
         <div className='flex flex-col gap-1'>
           <Link
