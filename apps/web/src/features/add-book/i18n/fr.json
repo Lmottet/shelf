@@ -17,9 +17,9 @@
   "owned": "Je l’ai",
   "wishlist": "Envie",
   "borrowed": "Emprunté",
-  "ownedBook": "Je l’ai : {{title}}",
-  "wishlistBook": "Envie : {{title}}",
-  "borrowedBook": "Emprunté : {{title}}",
+  "ownedBook": "Je l’ai : {{title}}",
+  "wishlistBook": "Envie : {{title}}",
+  "borrowedBook": "Emprunté : {{title}}",
   "have": {
     "owned": "Tu l’as déjà.",
     "wishlist": "Il est dans ta liste d’envies.",
