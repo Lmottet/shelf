@@ -35,26 +35,12 @@ const assets: Bindings['ASSETS'] = {
   },
 };
 
-/** The readers the Worker counted, and those it now refuses. */
-const counted: string[] = [];
-const refused = new Set<string>();
-
-const bindings = (): Bindings => ({
-  ASSETS: assets,
-  READS: {
-    limit: ({ key }) => {
-      counted.push(key);
-      return Promise.resolve({ success: !refused.has(key) });
-    },
-  },
-});
+const bindings = (): Bindings => ({ ASSETS: assets });
 
 // New for each test: the Worker remembers what it learnt for one set of bindings.
 const current = { env: bindings() };
 
 beforeEach(() => {
-  counted.length = 0;
-  refused.clear();
   current.env = bindings();
 });
 
@@ -275,24 +261,5 @@ describe('a built file', () => {
     const response = await ask('/assets/gone.js');
     expect(response.status).toBe(404);
     expect(response.headers.get('content-security-policy')).toContain("script-src 'none'");
-  });
-});
-
-describe('a reader who asks for too much', () => {
-  it('is refused without the API being asked', async () => {
-    refused.add('203.0.113.7');
-    const response = await ask('/blog/anything', { 'cf-connecting-ip': '203.0.113.7' });
-
-    expect(response.status).toBe(429);
-    expect(response.headers.get('retry-after')).toBe('60');
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(counted).toEqual(['203.0.113.7']);
-  });
-
-  it('leaves the others reading', async () => {
-    refused.add('203.0.113.7');
-    server.use(aPost);
-    const response = await ask('/blog/winter-reading', { 'cf-connecting-ip': '198.51.100.1' });
-    expect(response.status).toBe(200);
   });
 });

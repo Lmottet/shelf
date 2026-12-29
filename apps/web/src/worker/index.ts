@@ -13,8 +13,6 @@ import { cached, logLoadFailure } from './policy';
 export interface Bindings {
   /** The built web app. */
   ASSETS: { fetch: (request: Request | URL) => Promise<Response> };
-  /** How often one reader may make the Worker ask the API (cloudflare.config.ts). */
-  READS: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
 }
 
 /** As the API's slugs are (apps/api/src/blog/slug.rs): nothing else goes into its address. */
@@ -39,18 +37,6 @@ async function xmlDocument(address: URL, type: string, write: (origin: string) =
     return respond('', 503, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
   }
 }
-
-/**
- * Whether this reader may make the API work once more. The API limits by address, and sees one for
- * every reader of the blog, so one of them must not spend what all share.
- */
-async function isAllowed(request: Request, env: Bindings): Promise<boolean> {
-  const { success } = await env.READS.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' });
-  return success;
-}
-
-const tooMany = () =>
-  respond('Too many requests', 429, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' });
 
 /** How long an isolate goes on with its answer about there being a Post. */
 const remembered = 5 * 60_000;
@@ -117,7 +103,6 @@ async function blog(request: Request, env: Bindings, address: URL): Promise<Resp
   if (pathname.length > '/blog/'.length && pathname.endsWith('/') && slugPath.test(pathname.slice(0, -1))) {
     return respond(null, 308, { location: `${pathname.slice(0, -1)}${search}` });
   }
-  if (!(await isAllowed(request, env))) return tooMany();
   if (pathname === '/blog') return html(await listPage(address));
   if (pathname === blogFeedHref) return xmlDocument(address, 'application/atom+xml', atomFeed);
   if (pathname === '/blog/sitemap.xml') return xmlDocument(address, 'application/xml', sitemap);
