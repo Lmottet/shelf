@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Guild } from '@shelf/contract/model';
-import { CLUB_TIME_ZONE, errorMessageKey } from '@shelf/shared';
+import { errorMessageKey } from '@shelf/shared';
 
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -13,6 +13,8 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useChosenGuild, useEndSilence, useRemoveGuild, useResetNextSong, useUpdateGuild } from '@/domain/guild/queries';
+import { useLanguage } from '@/libs/i18n';
+import { formatDateAndTime, formatWeekdayAndTime } from '@/utils/format';
 
 import { ChannelPicker } from './ChannelPicker';
 
@@ -24,26 +26,10 @@ const SWITCHES = [
   ['book_club_enabled', 'bookClubEnabled'],
 ] as const;
 
-/** A silence lasts hours: its day of the week and time say when it ends. */
-function dayAndTime(at: string, language: string) {
-  return new Intl.DateTimeFormat(language, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: CLUB_TIME_ZONE }).format(new Date(at));
-}
-
-/** A Song is days away: its date says which. */
-function dateAndTime(at: string, language: string) {
-  return new Intl.DateTimeFormat(language, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: CLUB_TIME_ZONE,
-  }).format(new Date(at));
-}
-
 /** One Guild: its settings while the bot is in it, its deletion once the bot has left. */
 export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
-  const { t, i18n } = useTranslation(['discord', 'errors']);
+  const language = useLanguage();
+  const { t } = useTranslation(['discord', 'errors']);
   const id = useId();
   // Switches and the channel save at once, and stay usable meanwhile.
   const chosen = useChosenGuild(guild);
@@ -83,7 +69,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
           <>
             {guild.silenced_until ? (
               <div className='flex flex-wrap items-center justify-between gap-3'>
-                <p>{t('silentUntil', { when: dayAndTime(guild.silenced_until, i18n.language) })}</p>
+                <p>{t('silentUntil', { when: formatWeekdayAndTime(guild.silenced_until, language) })}</p>
                 <Button
                   variant='outline'
                   disabled={silenceEnd.isPending}
@@ -109,7 +95,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
             ))}
             {guild.songs_enabled && guild.next_song_at ? (
               <div className='flex flex-wrap items-center justify-between gap-3'>
-                <p>{t('nextSong', { when: dateAndTime(guild.next_song_at, i18n.language) })}</p>
+                <p>{t('nextSong', { when: formatDateAndTime(guild.next_song_at, language) })}</p>
                 <Button
                   variant='outline'
                   disabled={songReset.isPending}

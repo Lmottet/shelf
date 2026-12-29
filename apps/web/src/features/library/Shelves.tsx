@@ -11,7 +11,7 @@ import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
-import { shownLanguage } from '@/libs/i18n';
+import { useLanguage } from '@/libs/i18n';
 
 import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria, type Sort } from './criteria';
 import { bookTitleId, focusBook } from './focus';
@@ -52,12 +52,12 @@ interface ShelvesProps {
 
 /** My library or the Wishlist: the books on their shelves, searched, sorted and filtered in the browser. */
 export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
-  const { t, i18n } = useTranslation('library');
+  const { t } = useTranslation('library');
   const items = useOwnItems();
   const { keep } = useBeside();
   const { name, sorts, Book } = list;
   const sort = sorts.find((one) => one === criteria.sort) ?? remembered(name, sorts) ?? 'added';
-  const language = shownLanguage(i18n);
+  const language = useLanguage();
 
   const { listed, shown, keep: keepOnShelf } = useShelved(items.data ?? [], list.isListed, criteria, sort, language);
   const emptiedRef = useRef(false);

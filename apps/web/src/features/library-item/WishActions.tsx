@@ -11,13 +11,15 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { findLosses, useGotIt, useRemoveItem } from '@/domain/library-item/queries';
-import { shownLanguage } from '@/libs/i18n';
+import { useLanguage } from '@/libs/i18n';
+import { formatList } from '@/utils/format';
 
 import type { ActingPage } from './page';
 
 /** "Got it" and "Remove", for a book on the Wishlist. Removing asks first only when something recorded would go, and names it. */
 export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibraryItem; page: ActingPage; onRemoved: () => void }>) {
-  const { t, i18n } = useTranslation(['libraryItem', 'errors']);
+  const language = useLanguage();
+  const { t } = useTranslation(['libraryItem', 'errors']);
   const buttonRef = useRef<HTMLButtonElement>(null);
   // Kept once the dialog is closed, so that its text stays while it fades out.
   const [losses, setLosses] = useState<string[]>([]);
@@ -82,7 +84,7 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
         isOpen={asking}
         onOpenChange={setAsking}
         title={t('removal.title', { title })}
-        description={t('removal.description', { losses: new Intl.ListFormat(shownLanguage(i18n)).format(losses) })}
+        description={t('removal.description', { losses: formatList(losses, language) })}
         cancel={t('removal.cancel')}
         confirm={t('removal.confirm')}
         onConfirm={() => {

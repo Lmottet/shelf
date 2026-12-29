@@ -1,0 +1,44 @@
+import { CLUB_TIME_ZONE, type Language } from '@shelf/shared';
+
+// How dates and lists read in the language shown.
+
+/** A year with every day, so that 29 February reads as itself. */
+const LEAP_YEAR = 2000;
+
+const date = (at: number | Date, language: Language, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(language, options).format(at);
+
+/** "10 Mar 2026", for a day written `YYYY-MM-DD`. */
+export function formatDay(day: string, language: Language) {
+  return date(new Date(day), language, { dateStyle: 'medium', timeZone: 'UTC' });
+}
+
+/** "10 March", without a year. */
+export function formatDayAndMonth(month: number, day: number, language: Language) {
+  return date(Date.UTC(LEAP_YEAR, month - 1, day), language, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
+export function formatMonth(month: number, language: Language) {
+  return date(Date.UTC(LEAP_YEAR, month - 1, 1), language, { month: 'long', timeZone: 'UTC' });
+}
+
+/** "Tuesday 14:00" in the club's time, for an instant hours away. */
+export function formatWeekdayAndTime(at: string, language: Language) {
+  return date(new Date(at), language, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: CLUB_TIME_ZONE });
+}
+
+/** The same with its date, for an instant days away. */
+export function formatDateAndTime(at: string, language: Language) {
+  return date(new Date(at), language, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: CLUB_TIME_ZONE,
+  });
+}
+
+/** "a, b and c". */
+export function formatList(items: readonly string[], language: Language) {
+  return new Intl.ListFormat(language).format(items);
+}
