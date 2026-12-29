@@ -4,14 +4,13 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { RandomReply } from '@shelf/contract/model';
-import { randomReplyList } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
+import { randomReplies, useRandomReplies } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
-import { removeRandomReply, saveRandomReply, useRandomReplies } from '@/domain/random-reply/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { excerpt } from '../content/excerpt';
@@ -64,18 +63,18 @@ function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
     <EntryEditor
       title={held ? t('randomReplies.edit') : t('randomReplies.create')}
       form={form}
-      listKey={randomReplyList.key()}
+      content={randomReplies}
       listTo='/admin/discord/random-replies'
       save={({ reply, scope }) => {
         const input = { reply, ...sentScope(scope, guilds.data) };
-        return saveRandomReply(held?.id, input);
+        return randomReplies.save(held?.id, input);
       }}
       {...(held
         ? {
             removal: {
               id: held.id,
               title: t('randomReplies.deleteTitle', { reply: excerpt(held.reply) }),
-              remove: () => removeRandomReply(held.id),
+              remove: () => randomReplies.remove(held.id),
             },
           }
         : {})}

@@ -4,14 +4,13 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Trigger } from '@shelf/contract/model';
-import { triggerList } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
+import { triggers, useTriggers } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
-import { removeTrigger, saveTrigger, useTriggers } from '@/domain/trigger/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
@@ -86,18 +85,18 @@ function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
     <EntryEditor
       title={trigger ? t('triggers.edit') : t('triggers.create')}
       form={form}
-      listKey={triggerList.key()}
+      content={triggers}
       listTo='/admin/discord/triggers'
       save={({ keywords, reply, scope }) => {
         const input = { keywords: typedKeywords(keywords), reply, ...sentScope(scope, guilds.data) };
-        return saveTrigger(trigger?.id, input);
+        return triggers.save(trigger?.id, input);
       }}
       {...(trigger
         ? {
             removal: {
               id: trigger.id,
               title: t('triggers.deleteTitle', { keyword: trigger.keywords[0] ?? '' }),
-              remove: () => removeTrigger(trigger.id),
+              remove: () => triggers.remove(trigger.id),
             },
           }
         : {})}

@@ -4,15 +4,15 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Song } from '@shelf/contract/model';
-import { ApiError, songList } from '@shelf/shared';
+import { ApiError } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { songs, useSongs } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
-import { removeSong, saveSong, useSongs } from '@/domain/song/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
@@ -67,14 +67,14 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
     <EntryEditor
       title={song ? t('songs.edit') : t('songs.create')}
       form={form}
-      listKey={songList.key()}
+      content={songs}
       listTo='/admin/discord/songs'
       save={({ name, body, scope }) => {
         const input = { name, body, ...sentScope(scope, guilds.data) };
-        return saveSong(song?.id, input);
+        return songs.save(song?.id, input);
       }}
       refused={(error) => (error instanceof ApiError && error.code === 'conflict' ? { field: 'name', message: 'songs.nameTaken' } : undefined)}
-      {...(song ? { removal: { id: song.id, title: t('songs.deleteTitle', { name: song.name }), remove: () => removeSong(song.id) } } : {})}
+      {...(song ? { removal: { id: song.id, title: t('songs.deleteTitle', { name: song.name }), remove: () => songs.remove(song.id) } } : {})}
     >
       <FormField
         control={form.control}
