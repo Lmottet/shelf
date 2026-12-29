@@ -30,7 +30,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
       key={entry.series_id}
       to='/series/$seriesId'
       params={{ seriesId: entry.series_id }}
-      className='max-w-full rounded-sm text-sm wrap-anywhere text-primary focus-ring hover:underline max-sm:py-2'
+      className='max-w-full rounded-sm text-sm wrap-anywhere text-muted-foreground underline decoration-border underline-offset-4 focus-ring hover:text-foreground max-sm:py-2'
     >
       {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(separator)}
     </Link>
@@ -107,19 +107,22 @@ export function BookEntry({ item, isFinishDateShown, onOpen, isRatingShown = tru
             to='/books/$editionId'
             params={{ editionId: edition.id }}
             onClick={onOpen}
-            className='rounded-sm focus-ring hover:underline'
+            className='block rounded-sm focus-ring hover:underline'
           >
             {edition.title}
           </Link>
         </h2>
         {edition.authors.length > 0 ? (
-          <p className='-mt-1 max-w-full text-sm wrap-anywhere text-muted-foreground'>
+          <p className='max-w-full text-sm wrap-anywhere text-muted-foreground sm:-mt-1'>
             {edition.authors.map((author, index) => (
               <Fragment key={author.id}>
-                {index > 0 ? ', ' : null}
-                <Link to='/authors/$authorId' params={{ authorId: author.id }} className='rounded-sm focus-ring hover:underline'>
-                  {author.name}
-                </Link>
+                {/* The comma is kept with its name, so that it never starts a line. */}
+                <span className='inline-block max-sm:py-1.5'>
+                  <Link to='/authors/$authorId' params={{ authorId: author.id }} className='rounded-sm focus-ring hover:underline max-sm:py-1.5'>
+                    {author.name}
+                  </Link>
+                  {index < edition.authors.length - 1 ? ',' : null}
+                </span>{' '}
               </Fragment>
             ))}
           </p>

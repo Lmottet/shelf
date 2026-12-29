@@ -65,7 +65,7 @@ function isTextMatch(item: OwnLibraryItem, typed: string): boolean {
 }
 
 /** Each filter narrows. Within status, ownership or Format several choices widen; several Tags narrow. */
-function isMatch(item: OwnLibraryItem, { q, status, own, lent, tags, format }: Criteria): boolean {
+export function isMatch(item: OwnLibraryItem, { q, status, own, lent, tags, format }: Criteria): boolean {
   return (
     (!q?.trim() || isTextMatch(item, q)) &&
     (!status?.length || status.includes(item.reading_status)) &&
