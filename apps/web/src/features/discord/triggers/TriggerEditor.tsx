@@ -13,6 +13,7 @@ import { triggers, useTriggers } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
+import type { MessageKey } from '../content/message-key';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
@@ -31,7 +32,7 @@ function typedKeywords(text: string): string[] {
 }
 
 /** What is wrong with the keywords, as the API applies it, in code points. */
-function keywordsRefusal(keywords: string[]) {
+function keywordsRefusal(keywords: string[]): MessageKey | undefined {
   if (keywords.length === 0) return 'triggers.keywordsRequired';
   if (keywords.length > 20) return 'triggers.keywordsTooMany';
   const isOutOfBounds = keywords.some((keyword) => {

@@ -2,6 +2,7 @@ import { useController } from 'react-hook-form';
 
 import { useGuilds } from '@/domain/guild/queries';
 
+import type { MessageKey } from './message-key';
 import { sentScope, type Scope } from './scope';
 import { ScopeField } from './ScopeField';
 
@@ -13,7 +14,7 @@ export function ScopeFormField({ allowAll }: Readonly<{ allowAll?: boolean }>) {
     rules: {
       validate: (scope) => {
         const sent = sentScope(scope, guilds.data);
-        return sent.all_guilds || sent.guild_ids.length > 0 || 'content.scopeRequired';
+        return sent.all_guilds || sent.guild_ids.length > 0 || ('content.scopeRequired' satisfies MessageKey);
       },
     },
   });

@@ -15,6 +15,7 @@ import { birthdays, useBirthdays } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
+import type { MessageKey } from '../content/message-key';
 import { sentScope, sortedIds, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
@@ -34,8 +35,8 @@ const nameRule = textRule(50, { required: 'birthdays.nameRequired', tooLong: 'bi
 const bodyRule = textRule(MESSAGE_CHARS, { required: 'birthdays.bodyRequired', tooLong: 'birthdays.bodyTooLong' });
 
 /** The month refuses nothing by itself: a day it lacks is said under the day. */
-function dayRule(day: string, { month }: { month: string }): true | 'birthdays.dayRequired' | 'birthdays.notADate' {
-  const refusal = day === '' ? 'birthdays.dayRequired' : 'birthdays.notADate';
+function dayRule(day: string, { month }: { month: string }): true | MessageKey {
+  const refusal: MessageKey = day === '' ? 'birthdays.dayRequired' : 'birthdays.notADate';
   const isInMonth = month === '' || Number(day) <= daysIn(Number(month));
   return (day !== '' && isInMonth) || refusal;
 }
@@ -113,7 +114,12 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
             </NativeSelect>
           )}
         </Field>
-        <Field control={form.control} name='month' label={t('birthdays.month')} rules={{ required: 'birthdays.monthRequired', deps: 'day' }}>
+        <Field
+          control={form.control}
+          name='month'
+          label={t('birthdays.month')}
+          rules={{ required: 'birthdays.monthRequired' satisfies MessageKey, deps: 'day' }}
+        >
           {(field) => (
             <NativeSelect {...field}>
               <NativeSelectOption value=''>{t('birthdays.choose')}</NativeSelectOption>
