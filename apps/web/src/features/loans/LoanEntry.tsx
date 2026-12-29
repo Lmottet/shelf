@@ -14,7 +14,7 @@ import { useAddBorrowedItem, useReturnLoan } from '@/domain/loan/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatDay } from '@/utils/format';
 
-import type { LoanRow } from './loans';
+import type { LoanRow } from './rows';
 
 export const loanTitleId = (loanId: string) => `loan-${loanId}`;
 
