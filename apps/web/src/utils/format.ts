@@ -12,6 +12,11 @@ export function formatDay(day: string, language: Language) {
   return date(new Date(day), language, { dateStyle: 'medium', timeZone: 'UTC' });
 }
 
+/** "10 March 2026": the day of an instant, in the club's time. */
+export function formatInstantDay(at: string, language: Language) {
+  return date(new Date(at), language, { day: 'numeric', month: 'long', year: 'numeric', timeZone: CLUB_TIME_ZONE });
+}
+
 /** "10 March", without a year. */
 export function formatDayAndMonth(month: number, day: number, language: Language) {
   return date(Date.UTC(LEAP_YEAR, month - 1, day), language, { day: 'numeric', month: 'long', timeZone: 'UTC' });
