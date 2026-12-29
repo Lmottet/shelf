@@ -6,7 +6,7 @@ import { useBorrowedLoans, useOwnLoans } from '@/domain/loan/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatDay } from '@/utils/format';
 
-import { groupLoans, type LoanRow } from './loans';
+import { groupLoans, type LoanRow } from './rows';
 
 export interface LoanIds {
   lent: readonly string[];

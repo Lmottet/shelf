@@ -17,8 +17,8 @@ import { useOwnQuotes } from '@/domain/library-item/record';
 import { useLanguage } from '@/libs/i18n';
 import { rememberedSort, rememberSort } from '@/libs/remembered-sort';
 
+import { quoteSorts, searchQuotes, sortQuotes, type QuoteSort } from './list';
 import { QuoteEntry, quoteTitleId } from './QuoteEntry';
-import { quoteSorts, searchQuotes, sortQuotes, type QuoteSort } from './quotes';
 import { QuotesBeside } from './QuotesBeside';
 
 const searchId = 'quote-search';
