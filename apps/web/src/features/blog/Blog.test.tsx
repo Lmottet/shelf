@@ -103,11 +103,7 @@ describe('the list', () => {
 
 describe('a Post', () => {
   it('shows the Poster, the text and what it points to, without linking the cards', () => {
-    show(
-      <BlogPost post={post}>
-        <p>The text.</p>
-      </BlogPost>,
-    );
+    show(<BlogPost post={post} bodyHtml='<p>The text.</p>' />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Winter reading');
     expect(screen.getByRole('img', { name: 'A lamp beside a stack of books' })).toBeInTheDocument();
     expect(screen.getByText('Updated December 5, 2026')).toBeInTheDocument();
@@ -121,13 +117,7 @@ describe('a Post', () => {
 
   it('shows a cover without any JavaScript', () => {
     const page = document.createElement('div');
-    page.innerHTML = renderToStaticMarkup(
-      inEnglish(
-        <BlogPost post={post}>
-          <p>The text.</p>
-        </BlogPost>,
-      ),
-    );
+    page.innerHTML = renderToStaticMarkup(inEnglish(<BlogPost post={post} bodyHtml='<p>The text.</p>' />));
     document.body.append(page);
     const cover = page.querySelector('img[src="https://images.test/cover.jpg"]');
     expect(cover).not.toHaveClass('opacity-0');

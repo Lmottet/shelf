@@ -9,9 +9,6 @@ need full HTML. The rest of the web app is a signed-in single-page app served as
 server code (ADR 0009). Issues #1 and #31 assumed TanStack Start would render the blog. Workers Free
 allows 10 ms of CPU per request.
 
-**Not built yet** (#427): the web app is still static assets deployed with Wrangler, as ADR 0009 and
-`infra/SETUP.md`, "Web app", describe.
-
 **Decision**:
 
 - **One Worker in `apps/web`, same deploy.** It answers `/`, `/blog`, `/blog/{slug}`,
@@ -20,8 +17,16 @@ allows 10 ms of CPU per request.
   stylesheet and contract client. Reading a Post downloads no application JavaScript.
 - **`markdown-it` with raw HTML off** renders Post bodies.
 - **`/` only decides.** A browser with the member marker cookie gets the app; any other is redirected
-  (302) to `/blog`. The cookie says "a member uses this browser" and grants nothing: the Session
-  cookie belongs to the API's host, so the Worker never receives it.
+  (302) to `/blog` once the public list holds a Post. While it is empty, or the API does not answer
+  within 3 seconds, the app is served. The cookie says "a member uses this browser" and grants
+  nothing: the Session cookie belongs to the API's host, so the Worker never receives it. The app
+  sets it on "Sign in" and whenever it finds a signed-in User, and removes it on sign-out; the Worker
+  writes it again on each visit to `/`.
+- **The Worker also serves `/assets/*`**, to have them kept for good and to answer 404 for a file
+  that is not there.
+- **Dark mode is CSS**: the shared dark tokens, under `prefers-color-scheme`.
+- **The Worker's errors stay in Cloudflare's logs**, an exception to ADR 0015: no Sentry SDK, which
+  would cost CPU time and a second allow-list. An uptime monitor on `/blog` says when it is down.
 - **Workers Cache is on**, following the `Cache-Control` the public blog endpoints already send.
 - **`@cloudflare/vite-plugin` 2 and the `cf` CLI** replace Wrangler: `cloudflare.config.ts` instead of
   `wrangler.jsonc`, and one `pnpm dev` for the app and the blog.

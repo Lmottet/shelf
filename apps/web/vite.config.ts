@@ -17,6 +17,8 @@ function headersFile(apiUrl: string, sentryDsn: string | undefined): Plugin {
     name: 'shelf:headers-file',
     apply: 'build',
     enforce: 'post',
+    // The Worker's build has no page: it copies these headers from the assets instead.
+    applyToEnvironment: (environment) => environment.name === 'client',
     generateBundle(_, bundle) {
       const page = bundle['index.html'];
       if (page?.type !== 'asset') this.error('no index.html to write _headers for');
@@ -53,6 +55,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     server: { port: 5173, strictPort: true },
+    // The Worker's errors are read in Cloudflare's logs (ADR 0013): no source map of it is uploaded.
+    environments: { ssr: { build: { sourcemap: false } } },
     preview: { port: 4173, strictPort: true },
     build: {
       sourcemap: uploadToken ? ('hidden' as const) : false,

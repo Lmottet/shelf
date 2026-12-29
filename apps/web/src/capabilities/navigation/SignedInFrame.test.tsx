@@ -84,9 +84,12 @@ describe('signing out', () => {
     const { router, queryClient, user } = renderApp('/', { languages: ['en'] });
 
     await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
+    // A signed-in page marks the browser, so that `/` serves it the app and not the blog.
+    expect(document.cookie).toContain('shelf_member=1');
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(document.cookie).not.toContain('shelf_member');
     expect(api.logoutCalls).toBe(1);
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toEqual({});

@@ -45,6 +45,32 @@ declare module 'i18next' {
   }
 }
 
+/** What the app's instances and the blog's pages share: everything but the language. */
+function options() {
+  return {
+    resources: resources(),
+    fallbackLng: 'fr',
+    ns: Object.keys(resources().fr),
+    defaultNS: 'app' as const,
+    interpolation: { escapeValue: false }, // React escapes
+    // Resources are bundled, so init finishes before the caller returns.
+    initAsync: false,
+  };
+}
+
+/** For a domain term inside a sentence, where it is written in lower case: `$t(domain:library, lowercase)`. */
+function addFormats(instance: i18n): i18n {
+  instance.services.formatter?.add('lowercase', (value: unknown, language?: string) => String(value).toLocaleLowerCase(language));
+  return instance;
+}
+
+/** An instance in one given language, for a page rendered outside a browser (the blog's Worker). */
+export function createStaticI18n(language: Language): i18n {
+  const instance = i18next.createInstance();
+  void instance.use(initReactI18next).init({ ...options(), lng: language });
+  return addFormats(instance);
+}
+
 /**
  * A new i18next instance (one per app, one per test), ready on return. The language is a choice
  * stored on this browser if there is one, else the browser's, else French.
@@ -59,15 +85,11 @@ export function createI18n(): i18n {
     .use(LanguageDetector)
     .use(initReactI18next)
     .init({
-      resources: resources(),
+      ...options(),
       // No `lng`: it would switch the detector off.
       supportedLngs: languages,
       nonExplicitSupportedLngs: true, // fr-CH reads as fr
       load: 'languageOnly',
-      fallbackLng: 'fr',
-      ns: Object.keys(resources().fr),
-      defaultNS: 'app',
-      interpolation: { escapeValue: false }, // React escapes
       detection: {
         order: ['localStorage', 'navigator'],
         lookupLocalStorage: choiceKey,
@@ -75,11 +97,6 @@ export function createI18n(): i18n {
         // browser whose language changes later is followed.
         caches: [],
       },
-      // Resources are bundled, so init finishes before this function returns.
-      initAsync: false,
     });
-  // For a domain term inside a sentence, where it is written in lower case:
-  // `$t(domain:library, lowercase)`.
-  instance.services.formatter?.add('lowercase', (value: unknown, language?: string) => String(value).toLocaleLowerCase(language));
-  return instance;
+  return addFormats(instance);
 }

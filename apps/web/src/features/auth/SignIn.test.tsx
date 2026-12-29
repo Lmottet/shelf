@@ -24,6 +24,21 @@ describe('without a Session', () => {
     expect(router.state.location.search).toEqual({ redirect: '/?shelf=2' });
   });
 
+  it('pressing “Sign in” marks this browser as a member’s', async () => {
+    server.use(signedOut());
+    const { user } = renderApp('/login', { languages: ['en'] });
+    const link = await screen.findByRole('link', { name: 'Sign in' });
+    // jsdom cannot leave the page: keep it here.
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+    });
+    document.cookie = 'shelf_member=; Path=/; Max-Age=0';
+
+    await user.click(link);
+
+    expect(document.cookie).toContain('shelf_member=1');
+  });
+
   it('after Google, the User lands on the path they wanted, even one the API does not return to', async () => {
     server.use(signedOut());
     const first = renderApp('/?shelf=2', { languages: ['en'] });

@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import type { PublicBlogPost } from '@shelf/contract/model';
@@ -21,9 +19,9 @@ function BackToList() {
 
 /**
  * One Post (docs/pages/blog-post.md), shown in its own language: the i18n instance must be in it.
- * `children` is the body, its Markdown already rendered.
+ * `bodyHtml` is the body, its Markdown already rendered with raw HTML off.
  */
-export function BlogPost({ post, children }: Readonly<{ post: PublicBlogPost; children: ReactNode }>) {
+export function BlogPost({ post, bodyHtml }: Readonly<{ post: PublicBlogPost; bodyHtml: string }>) {
   const { t } = useTranslation('blog');
   return (
     <div className='flex flex-col gap-10'>
@@ -43,7 +41,8 @@ export function BlogPost({ post, children }: Readonly<{ post: PublicBlogPost; ch
             </p>
           ) : null}
         </header>
-        <div className='blog-prose max-w-[58ch]'>{children}</div>
+        {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- markdown-it with raw HTML off (ADR 0013). */}
+        <div className='blog-prose max-w-[58ch]' dangerouslySetInnerHTML={{ __html: bodyHtml }} />
       </article>
       <References references={post.references} />
       <div className='flex border-t pt-3'>

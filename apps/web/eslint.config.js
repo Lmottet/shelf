@@ -143,6 +143,7 @@ export default defineConfig([
   { files: ['vite.config.ts'], rules: { 'unicorn/no-this-outside-of-class': 'off' } },
 
   layers(['src/routes/**/*.{ts,tsx}'], [noApiCalls]),
+  layers(['src/worker/**/*.{ts,tsx}'], [noRoutes, noApiCalls]),
   layers(['src/features/*/*.{ts,tsx}'], [noRoutes, otherFeatures, [`^${up}/`, leavesFeature], noApiCalls]),
   layers(['src/features/*/*/**/*.{ts,tsx}'], [noRoutes, otherFeatures, [String.raw`^${up}/\.\./`, leavesFeature], noApiCalls]),
   layers(['src/domain/**/*.{ts,tsx}'], [noRoutes, noFeatures, noCapabilities, noComponents]),

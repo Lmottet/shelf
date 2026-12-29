@@ -8,6 +8,7 @@ import { isDisplayNameMissing, isUnauthorized, meKeys, meQueryOptions } from '@s
 
 import { connection, unwrap } from '@/libs/api';
 import { chooseLanguage } from '@/libs/i18n';
+import { forgetMember, rememberMember } from '@/utils/member-marker';
 import { rememberReturnPath, takeReturnPath } from '@/utils/return-path';
 
 // The Session: who is signed in, what a signed-in page needs first, and how the Session ends.
@@ -101,6 +102,9 @@ export async function requireSignedIn({ queryClient, i18n, location, preload }: 
     throw redirect({ to: '/login', search: { redirect: location.href }, replace: true });
   }
 
+  // So `/` serves this browser the app from now on, not the blog.
+  rememberMember();
+
   if (!preload && !isDisplayNameMissing(signedIn)) chooseLanguage(i18n, signedIn.language);
 
   // A User picks a display name before anything else. The step sits under this route, so on it
@@ -130,4 +134,5 @@ export async function revokeSession(): Promise<void> {
   } catch (error) {
     if (!isUnauthorized(error)) throw error;
   }
+  forgetMember();
 }

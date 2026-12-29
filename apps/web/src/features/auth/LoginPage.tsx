@@ -9,6 +9,7 @@ import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
 import { env } from '@/libs/env';
 import { meQuery } from '@/libs/session/session';
+import { rememberMember } from '@/utils/member-marker';
 import { apiReturnPath } from '@/utils/return-path';
 
 const route = getRouteApi('/login');
@@ -34,7 +35,9 @@ export function LoginPage() {
       </div>
       {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('googleUnavailable') : t('refused')}</ErrorAlert>}
       <Button asChild size='lg'>
-        <a href={googleStart}>{t('signIn')}</a>
+        <a href={googleStart} onClick={rememberMember}>
+          {t('signIn')}
+        </a>
       </Button>
       <Link to='/privacy' className='self-center text-sm text-muted-foreground underline underline-offset-4'>
         {t('privacy')}
