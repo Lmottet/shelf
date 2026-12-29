@@ -37,6 +37,7 @@ extend-glob = [
     "member-pages.ts",
     "admin-pages.ts",
     "DisplayNameStep.test.tsx",
+    "SignIn.test.tsx",
     "LanguageSwitcher.test.tsx",
     # The Discord Library commands and their tests.
     "library_commands.rs",
@@ -74,6 +75,7 @@ servent = "servent"
 sur = "sur"
 toi = "toi"
 valide = "valide"
+vas = "vas"
 
 # The French column of its "Words on screen".
 [type.product]

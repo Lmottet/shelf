@@ -16,11 +16,12 @@
     "number": "Enter a whole number.",
     "time": "Enter hours and minutes, with minutes under 60.",
     "finished": "Finished?",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "hoursUnit": "h",
+    "minutesUnit": "min"
   },
   "meeting": {
     "heading": "Book club",
-    "peek": "Book club · {{date}}",
     "answer": "Answer",
     "going": "Going",
     "notGoing": "Not going",
@@ -31,7 +32,9 @@
     "who": "Going: {{names}}",
     "nobody": "Nobody has said they’re going yet.",
     "unnamed": "A member",
-    "books": "Books"
+    "books": "Books",
+    "peekGoing": "You’re going",
+    "peekNotGoing": "Not going"
   },
   "numbers": {
     "label": "Your reading",

@@ -169,7 +169,7 @@ describe('saving the name', () => {
     expect(await nameField()).toBeInTheDocument();
     await user.click(saveButton());
 
-    expect(await screen.findByRole('heading', { name: 'Home' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' }, { timeout: 3000 })).toBeInTheDocument();
     expect(api.patches).toEqual([{ display_name: 'Ada Lovelace', language: 'en' }]);
   });
 
@@ -199,7 +199,7 @@ describe('saving the name', () => {
     await user.click(await screen.findByRole('menuitemradio', { name: 'Français' }));
     isReleased = true;
 
-    expect(await screen.findByRole('heading', { name: 'Accueil' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'En cours' }, { timeout: 3000 })).toBeInTheDocument();
     expect(api.patches).toEqual([{ display_name: 'Ada Lovelace', language: 'en' }, { language: 'fr' }]);
   });
 
@@ -210,7 +210,7 @@ describe('saving the name', () => {
     await nameField();
     await user.click(saveButton());
 
-    expect(await screen.findByRole('heading', { name: 'Home' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' }, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.href).toBe('/?shelf=2');
     });
@@ -228,7 +228,7 @@ describe('saving the name', () => {
     await nameField();
     await user.click(saveButton());
 
-    expect(await screen.findByRole('heading', { name: 'Home' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' }, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.href).toBe('/?shelf=2');
     });
@@ -240,7 +240,7 @@ describe('a User who has a display name', () => {
     apiWithUser(aMe({ language: 'en', display_name: 'Ada' }));
     const { router } = renderApp('/display-name', { languages: ['en'] });
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' })).toBeInTheDocument();
     expect(router.state.location.href).toBe('/');
   });
 
@@ -248,7 +248,7 @@ describe('a User who has a display name', () => {
     apiWithUser(aMe({ language: 'en', display_name: 'Ada' }));
     const { router } = renderApp('/?shelf=2', { languages: ['en'] });
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' })).toBeInTheDocument();
     expect(router.state.location.href).toBe('/?shelf=2');
   });
 });

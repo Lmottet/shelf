@@ -94,9 +94,10 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
   const invalid = isInvalid ? t(wanted) : null;
   const failure = invalid ?? (log.error ? t(errorMessageKey(log.error)) : null);
 
-  const input = (name: keyof Typed, label: string, className: string) => (
+  /** `unit`, where given, stands after the field in place of the label, which is then only announced. */
+  const input = (name: keyof Typed, label: string, className: string, unit?: string) => (
     <span className='flex items-center gap-1.5'>
-      <label htmlFor={`${id}-${name}`} className='text-xs text-muted-foreground'>
+      <label htmlFor={`${id}-${name}`} className={unit ? 'sr-only' : 'text-xs text-muted-foreground'}>
         {label}
       </label>
       <Input
@@ -113,6 +114,11 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
           setIsSaved(false);
         }}
       />
+      {unit ? (
+        <span aria-hidden className='text-xs text-muted-foreground'>
+          {unit}
+        </span>
+      ) : null}
     </span>
   );
 
@@ -122,8 +128,8 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
         {format === 'audio' ? (
           <fieldset className='flex flex-wrap items-center gap-2'>
             <legend className='sr-only'>{t('progress.timeLeft')}</legend>
-            {input('hours', t('progress.hours'), 'w-12 sm:w-14')}
-            {input('count', t('progress.minutes'), 'w-12 sm:w-14')}
+            {input('hours', t('progress.hours'), 'w-12 sm:w-14', t('progress.hoursUnit'))}
+            {input('count', t('progress.minutes'), 'w-12 sm:w-14', t('progress.minutesUnit'))}
           </fieldset>
         ) : (
           input('count', t(units[format]), 'w-16 sm:w-20')

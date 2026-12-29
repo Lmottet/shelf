@@ -56,7 +56,7 @@ export function Numbers() {
   if (!hasNumbers && !stats.isLoadingError && !badges.isLoadingError) return null;
 
   return (
-    <section aria-label={t('numbers.label')} className='flex flex-col gap-3 rounded-2xl border bg-card p-3.5 sm:p-5'>
+    <section aria-label={t('numbers.label')} className='flex flex-col gap-3 rounded-2xl border bg-card p-3.5 shadow-sm sm:p-5'>
       <div className='flex flex-wrap gap-x-10 gap-y-3'>
         {goal ? <Goal goal={goal} isJustReached={goalLine !== undefined} /> : null}
         {streak > 0 ? (

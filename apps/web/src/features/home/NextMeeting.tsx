@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, CalendarDays } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { MeetingSummary } from '@shelf/contract/model';
@@ -13,10 +13,10 @@ import { Loaded } from '@/components/feedback/Loaded';
 import { Button } from '@/components/ui/button';
 import { useAnswerMeeting, useMeeting } from '@/domain/meeting/queries';
 import { useLanguage } from '@/libs/i18n';
-import { formatDateAndTime, formatList } from '@/utils/format';
+import { formatDateAndTime, formatList, formatShortDateAndTime } from '@/utils/format';
 
 const headingId = (id: string) => `home-meeting-${id}`;
-const bookLink = 'rounded-sm wrap-anywhere text-primary focus-ring hover:underline max-sm:py-2';
+const bookLink = 'rounded-sm font-serif font-semibold wrap-anywhere text-primary focus-ring hover:underline max-sm:py-2';
 
 /** The one line at the top that says when the next Meeting is, and leads down to it. */
 export function MeetingPeek({ meeting }: Readonly<{ meeting: MeetingSummary }>) {
@@ -24,7 +24,7 @@ export function MeetingPeek({ meeting }: Readonly<{ meeting: MeetingSummary }>) 
   const language = useLanguage();
   let answer = t('meeting.answer');
   if (meeting.cancelled_at) answer = t('meeting.cancelled');
-  else if (meeting.my_answer) answer = t(meeting.my_answer === 'going' ? 'meeting.going' : 'meeting.notGoing');
+  else if (meeting.my_answer) answer = t(meeting.my_answer === 'going' ? 'meeting.peekGoing' : 'meeting.peekNotGoing');
 
   return (
     <button
@@ -35,7 +35,14 @@ export function MeetingPeek({ meeting }: Readonly<{ meeting: MeetingSummary }>) 
         document.querySelector<HTMLElement>(`#${headingId(meeting.id)}`)?.focus();
       }}
     >
-      <span>{t('meeting.peek', { date: formatDateAndTime(meeting.starts_at, language) })}</span>{' '}
+      <span className='flex items-center gap-2'>
+        <CalendarDays aria-hidden className='size-4 shrink-0' />
+        <span>
+          {/* A phone has no room for it: the icon and the block it leads to say which. */}
+          <span className='max-sm:sr-only'>{t('meeting.heading')} · </span>
+          {formatShortDateAndTime(meeting.starts_at, language)}
+        </span>
+      </span>{' '}
       <span className='flex shrink-0 items-center gap-1'>
         {answer}
         <ArrowDown aria-hidden className='size-4' />
@@ -117,7 +124,7 @@ function Place({ meeting }: Readonly<{ meeting: MeetingSummary }>) {
       {place ? <p className='text-sm wrap-anywhere'>{place}</p> : null}
       {link ? (
         <p className='text-sm'>
-          <a href={link} target='_blank' rel='noreferrer' className={`break-all ${bookLink}`}>
+          <a href={link} target='_blank' rel='noreferrer' className='rounded-sm break-all text-primary focus-ring hover:underline max-sm:py-2'>
             {link}
           </a>
         </p>
@@ -132,7 +139,7 @@ export function MeetingCard({ meeting }: Readonly<{ meeting: MeetingSummary }>) 
   const language = useLanguage();
   const isCancelled = Boolean(meeting.cancelled_at);
   return (
-    <section className='flex flex-col gap-2 rounded-2xl border bg-card p-3.5 sm:p-5'>
+    <section className='flex flex-col gap-2 rounded-2xl border bg-card p-3.5 shadow-sm sm:p-5'>
       <h2 id={headingId(meeting.id)} tabIndex={-1} className='scroll-mt-20 font-serif text-xl font-semibold focus-ring'>
         <Link to='/meetings/$meetingId' params={{ meetingId: meeting.id }} className='rounded-sm focus-ring hover:underline'>
           {t('meeting.heading')}

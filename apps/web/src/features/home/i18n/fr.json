@@ -12,15 +12,16 @@
     "hours": "Heures",
     "minutes": "Minutes",
     "save": "Valider",
-    "saveBook": "Noter où tu en es dans {{title}}",
+    "saveBook": "Valider où tu en es dans {{title}}",
     "number": "Il faut un nombre entier.",
     "time": "Il faut des heures et des minutes, avec moins de 60 minutes.",
-    "finished": "Terminé ?",
-    "saved": "C’est noté."
+    "finished": "Terminé ?",
+    "saved": "C’est noté.",
+    "hoursUnit": "h",
+    "minutesUnit": "min"
   },
   "meeting": {
     "heading": "Club de lecture",
-    "peek": "Club de lecture · {{date}}",
     "answer": "Répondre",
     "going": "J’y vais",
     "notGoing": "Je n’y vais pas",
@@ -28,10 +29,12 @@
     "youGo": "Tu y vas.",
     "youSkip": "Tu n’y vas pas.",
     "yourAnswer": "Ta réponse pour {{date}}",
-    "who": "Y vont : {{names}}",
+    "who": "Y vont : {{names}}",
     "nobody": "Personne n’a encore dit venir.",
     "unnamed": "Un membre",
-    "books": "Livres"
+    "books": "Livres",
+    "peekGoing": "Tu y vas",
+    "peekNotGoing": "Tu n’y vas pas"
   },
   "numbers": {
     "label": "Ta lecture",
@@ -41,6 +44,6 @@
     "goalReached": "Objectif atteint.",
     "streak_one": "jour d’affilée",
     "streak_other": "jours d’affilée",
-    "newBadge": "Nouveau badge : {{name}}."
+    "newBadge": "Nouveau badge : {{name}}."
   }
 }

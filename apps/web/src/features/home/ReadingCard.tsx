@@ -41,7 +41,12 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
       keepInPlace: () => undefined,
       takeFocus: () => document.querySelector<HTMLElement>(`#${titleId(item.id)}`)?.focus(),
     },
-    { finishedElsewhere },
+    // Away from Save: a quiet line of its own on a phone, at the end of the row on a wider screen.
+    {
+      finishedElsewhere,
+      finishClassName:
+        'sm:h-9 max-sm:mt-1 max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:text-primary max-sm:underline max-sm:shadow-none',
+    },
   );
   const [setDirty] = useState(() => (isDirty: boolean) => {
     onDirty(item.id, isDirty);
@@ -52,10 +57,10 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
   const authors = edition.authors.map((author) => author.name).join(', ');
 
   return (
-    <li className='flex min-w-0 gap-3 rounded-2xl border bg-card p-3 sm:gap-5 sm:p-5'>
+    <li className='flex min-w-0 gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:gap-5 sm:p-5'>
       {/* The title is the link to announce; the cover is the same one for a pointer. */}
       <Link to='/books/$editionId' params={{ editionId: edition.id }} tabIndex={-1} aria-hidden className='self-start'>
-        <Cover size='sm' className='max-[22rem]:w-12 sm:w-24' title={edition.title} src={edition.cover_url} seed={edition.id} />
+        <Cover size='card' title={edition.title} src={edition.cover_url} seed={edition.id} />
       </Link>
       <div className='flex min-w-0 flex-1 flex-col gap-2'>
         <div>
@@ -83,21 +88,25 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
             <div className='h-full rounded-full bg-primary' style={{ width: `${percent}%` }} />
           </div>
         )}
-        {reading ? (
-          <ProgressForm
-            item={item}
-            readingId={reading.id}
-            onDirty={setDirty}
-            onSaved={(entry) => {
-              setAtEnd(isAtEnd(edition, entry));
-            }}
-          />
-        ) : null}
-        {/* There before it says anything, so that what it then says is announced. */}
-        <p role='status' className='text-sm font-semibold empty:sr-only'>
-          {reading && atEnd ? t('progress.finished') : null}
-        </p>
-        {actions}
+        <div className='flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:gap-2'>
+          {reading ? (
+            <ProgressForm
+              item={item}
+              readingId={reading.id}
+              onDirty={setDirty}
+              onSaved={(entry) => {
+                setAtEnd(isAtEnd(edition, entry));
+              }}
+            />
+          ) : null}
+          <div className='flex flex-col items-start gap-1'>
+            {/* There before it says anything, so that what it then says is announced. */}
+            <p role='status' className='text-sm font-semibold empty:sr-only'>
+              {reading && atEnd ? t('progress.finished') : null}
+            </p>
+            {actions}
+          </div>
+        </div>
       </div>
     </li>
   );

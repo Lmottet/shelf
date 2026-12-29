@@ -190,10 +190,10 @@ describe('Home', () => {
 
     expect(await screen.findByText('Chez Nadia')).toBeVisible();
     expect(await screen.findByText('Going: Nadia and Tom')).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Book club · .* Answer$/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Book club .*Answer$/ })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Going' }));
 
-    expect(await screen.findByRole('button', { name: /^Book club · .* Going$/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^Book club .*You’re going$/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Going' })).toHaveAttribute('aria-pressed', 'true');
     expect(sent).toEqual([{ going: true }]);
   });

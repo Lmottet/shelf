@@ -13,7 +13,7 @@ Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 
 ## Decided with the maintainer (2026-12-29)
 
-- Heading "En cours" / "Reading"; the navigation still says Home.
+- Heading "Reading" (French copy in features/home/i18n); the navigation still says Home.
 - A one-line Meeting mention at the top (date, your answer or "Answer") leads to the full block below the books.
 - One equal card per book, two across on desktop, one per line on a phone. Meeting block and numbers after, side by side on desktop.
 - Progress field always shown, prefilled and selected on focus; unit follows Format; audio takes hours and minutes.

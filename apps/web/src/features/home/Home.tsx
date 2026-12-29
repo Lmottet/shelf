@@ -86,7 +86,8 @@ export function Home() {
     else dirtyRef.current.delete(itemId);
   }, []);
 
-  const [first] = next;
+  // The line at the top leads to the next one that is held, if there is one.
+  const peeked = next.find((meeting) => !meeting.cancelled_at) ?? next[0];
 
   return (
     <div className='flex flex-col gap-4 sm:gap-6'>
@@ -94,7 +95,7 @@ export function Home() {
       {/* A phone reads the Meeting line first. */}
       <div className='flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between'>
         <PageTitle documentTitle={t('title')}>{t('heading')}</PageTitle>
-        {first && books.length > 0 ? <MeetingPeek meeting={first} /> : null}
+        {peeked && books.length > 0 ? <MeetingPeek meeting={peeked} /> : null}
       </div>
       <Loaded query={items}>
         {(held) =>
@@ -109,7 +110,8 @@ export function Home() {
           )
         }
       </Loaded>
-      <div className='grid items-start gap-3 lg:grid-cols-2'>
+      {/* Set apart from the books, which they are not one of. */}
+      <div className='mt-2 grid items-start gap-3 empty:hidden sm:mt-4 lg:grid-cols-2'>
         <div className='flex flex-col gap-3 empty:hidden'>
           <Loaded query={meetings}>{() => next.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} />)}</Loaded>
         </div>
