@@ -237,7 +237,7 @@ Softly bound: 12px is the base radius (`--radius`), with 8px and 10px for small 
 
 All live as owned code: web in `apps/web/src/components/ui/` (shadcn), mobile in `apps/mobile/src/components/ui/` (react-native-reusables). Variant names match across the two.
 
-- **Button**: calm, solid, a 1px press. Variants `default` (sage, hovering and pressing to Pressed Sage), `highlight` (terracotta, the One Lamp), `secondary` (linen), `outline` (card stock with a rule border), `ghost`, `link`, `destructive` (crimson). Web 36px tall by default, mobile 44px for touch. Focus: a solid 2px sage ring offset from the surface. Disabled: 50% opacity.
+- **Button**: calm, solid, a 1px press. Variants `default` (sage, hovering and pressing to Pressed Sage), `highlight` (terracotta, the One Lamp), `secondary` (linen), `outline` (card stock with a rule border), `ghost`, `link`, `destructive` (crimson). Web 36px tall by default, 32px inside rows and cards of many, 44px for touch; the same radius at every size. A repeated action is quiet (`outline` or an icon), so that a page has at most one filled button per task. Focus: a solid 2px sage ring offset from the surface. Disabled: 50% opacity.
 - **Input**: card stock with a field-edge border; on focus the border and a 1px ring turn sage; invalid turns both crimson, with the message in crimson text below.
 - **Badge**: a quiet pill for Tags, Formats and Reading status: `neutral`, `primary`, `highlight`, `outline`, `solid`, `destructive`.
 - **Card**: card stock, rule border, 16px radius, 20px inset, `shadow-sm`. Never nested.

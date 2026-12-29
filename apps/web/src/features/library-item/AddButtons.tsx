@@ -7,7 +7,7 @@ import type { Ownership } from '@shelf/contract/model';
 
 import { Button } from '@/components/ui/button';
 
-const size = 'h-10 max-sm:h-11';
+const size = 'max-sm:h-11';
 
 const icons = { owned: BookCheck, wishlist: Bookmark, borrowed: Handshake } as const;
 

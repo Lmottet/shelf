@@ -8,6 +8,7 @@ import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
 import { AddressInput } from '@/components/base/AddressInput';
 import { ToolbarMenu } from '@/components/base/ToolbarMenu';
+import { EmptyState } from '@/components/feedback/EmptyState';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
@@ -42,12 +43,11 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
 
   if (quotes.data.length === 0) {
     return (
-      <div className='flex flex-col items-center gap-4 py-16 text-center'>
-        <p className='text-lg'>{t('empty')}</p>
+      <EmptyState message={t('empty')}>
         <Button asChild variant='outline' className='max-sm:h-11'>
           <Link to='/library'>{t('toLibrary')}</Link>
         </Button>
-      </div>
+      </EmptyState>
     );
   }
 
@@ -109,8 +109,7 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
         {isSearching && shown.length > 0 ? t('countMatching', { shown: shown.length, count: quotes.data.length }) : null}
       </p>
       {shown.length === 0 ? (
-        <div className='flex flex-col items-center gap-4 py-16 text-center'>
-          <p role='status'>{t('noMatch')}</p>
+        <EmptyState message={t('noMatch')} isAnnounced>
           <Button
             variant='outline'
             className='max-sm:h-11'
@@ -121,7 +120,7 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
           >
             {t('clear')}
           </Button>
-        </div>
+        </EmptyState>
       ) : (
         <ul className='flex max-w-2xl flex-col divide-y'>
           {shown.map((quote, index) => (

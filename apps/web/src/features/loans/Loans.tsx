@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
 import { AddressInput } from '@/components/base/AddressInput';
+import { EmptyState } from '@/components/feedback/EmptyState';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
@@ -141,8 +142,7 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
       {failed ? <LoadFailure error={failed} onRetry={retry} /> : null}
       {items.isError ? <LoadFailure error={items.error} onRetry={() => void items.refetch()} /> : null}
       {isNoMatch ? (
-        <div className='flex flex-col items-center gap-4 py-16 text-center'>
-          <p role='status'>{t('noMatch')}</p>
+        <EmptyState message={t('noMatch')} isAnnounced>
           <Button
             variant='outline'
             className='max-sm:h-11'
@@ -153,7 +153,7 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
           >
             {t('clear')}
           </Button>
-        </div>
+        </EmptyState>
       ) : (
         <div className='flex flex-col gap-10'>
           {out(

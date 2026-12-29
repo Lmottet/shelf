@@ -24,7 +24,7 @@ export function SessionsSection() {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className='flex flex-col items-start gap-3'>
-      <h2 id={headingId} className='font-serif text-xl font-semibold'>
+      <h2 id={headingId} className='font-serif text-2xl font-semibold tracking-tight'>
         {t('sessions')}
       </h2>
       <SessionList />

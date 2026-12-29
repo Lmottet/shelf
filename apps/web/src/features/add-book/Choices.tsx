@@ -14,7 +14,7 @@ import { AddButtons } from '@/features/library-item/AddButtons';
 
 import { useIntent } from './intent';
 
-const size = 'h-10 max-sm:h-11';
+const size = 'max-sm:h-11';
 
 interface ChoicesProps {
   /** Missing for a book Hexbound doesn't have yet, which nobody can have added. */

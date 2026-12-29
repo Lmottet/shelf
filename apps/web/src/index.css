@@ -106,6 +106,9 @@
     @apply bg-background text-foreground;
     caret-color: var(--primary);
   }
+  p {
+    text-wrap: pretty;
+  }
   ::selection {
     background-color: color-mix(in oklab, var(--primary) 22%, transparent);
     color: var(--foreground);
