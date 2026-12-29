@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --config www/vite.config.ts",
     "size": "node scripts/bundle-size.mjs",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
