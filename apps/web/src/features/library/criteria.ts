@@ -1,8 +1,9 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
 import { Format, Ownership, ReadingStatus, type OwnLibraryItem } from '@shelf/contract/model';
 
 import { fold } from '@/utils/fold';
+import { lenient, textParam } from '@/utils/search-param';
 
 export type ListName = 'library' | 'wishlist';
 
@@ -15,43 +16,36 @@ export const statuses = Object.values(ReadingStatus);
 export const ownerships = [Ownership.owned, Ownership.borrowed] as const;
 export const formats = Object.values(Format);
 
-// The router reads `?q=1` as a number, and one value of a list may come alone.
-const text = z.coerce.string().optional().catch(undefined);
-
 /** Those of the values given, one alone or several, that are choices; none is as if left out. */
 function choices<T extends string>(values: readonly T[]) {
-  return z
-    .unknown()
-    .transform((given) => {
-      const picked = values.filter((value) => [given].flat().includes(value));
-      return picked.length > 0 ? picked : undefined;
-    })
-    .optional();
+  const pick = z.transform((given: unknown) => {
+    const picked = values.filter((value) => [given].flat().includes(value));
+    return picked.length > 0 ? picked : undefined;
+  });
+  return z.optional(z.pipe(z.unknown(), pick));
 }
 
-const ids = z
-  .unknown()
-  .transform((given) => {
-    const picked = [given].flat().filter((one) => typeof one === 'string');
-    return picked.length > 0 ? picked : undefined;
-  })
-  .optional();
+const pickTexts = z.transform((given: unknown) => {
+  const picked = [given].flat().filter((one) => typeof one === 'string');
+  return picked.length > 0 ? picked : undefined;
+});
+const ids = z.optional(z.pipe(z.unknown(), pickTexts));
 
 /** What the address of My library holds. A value that is not one is left out. */
 export const librarySearch = z.object({
-  q: text,
-  sort: z.enum(librarySorts).optional().catch(undefined),
+  q: textParam,
+  sort: lenient(z.enum(librarySorts)),
   status: choices(statuses),
   own: choices(ownerships),
-  lent: z.literal(true).optional().catch(undefined),
+  lent: lenient(z.literal(true)),
   tags: ids,
   format: choices(formats),
 });
 export type Criteria = z.infer<typeof librarySearch>;
 
 export const wishlistSearch = z.object({
-  q: text,
-  sort: z.enum(wishlistSorts).optional().catch(undefined),
+  q: textParam,
+  sort: lenient(z.enum(wishlistSorts)),
 });
 
 /** Every filter left out. The search text is not one. */

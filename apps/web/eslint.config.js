@@ -24,7 +24,10 @@ const layers = (files, forbidden) => ({
   rules: {
     'no-restricted-imports': [
       'error',
-      { patterns: [...forbidden, noTests, noWiring].map((ban) => (Array.isArray(ban) ? { regex: ban[0], message: ban[1] } : ban)) },
+      {
+        paths: [classicZod],
+        patterns: [...forbidden, noTests, noWiring].map((ban) => (Array.isArray(ban) ? { regex: ban[0], message: ban[1] } : ban)),
+      },
     ],
     // `no-restricted-imports` does not see `import()`. This replaces the shared setting of the rule, so it repeats it.
     'no-restricted-syntax': [
@@ -34,6 +37,8 @@ const layers = (files, forbidden) => ({
   },
 });
 
+/** One import of the full `zod` brings all of it back into the first load. */
+const classicZod = { name: 'zod', message: 'Import from zod/mini.' };
 /** A path that climbs out of its folder: `../`, or `./../`. */
 const up = String.raw`(\./)?\.\.`;
 /** A folder of `src`, by its alias or by a relative path that climbs to it. */

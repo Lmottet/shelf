@@ -60,7 +60,10 @@ export default defineConfig([
         'error',
         {
           // The contract's client (and its fetch glue) belongs to the apps: this package only knows its types.
-          paths: [{ name: '@shelf/contract', message: 'Import types from @shelf/contract/model; calling the API is the app’s job.' }],
+          paths: [
+            { name: '@shelf/contract', message: 'Import types from @shelf/contract/model; calling the API is the app’s job.' },
+            { name: 'zod', message: 'Import from zod/mini: the web app’s first load carries it.' },
+          ],
           patterns: platformImports,
         },
       ],
