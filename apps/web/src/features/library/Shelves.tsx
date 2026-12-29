@@ -11,11 +11,11 @@ import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
-import { bookTitleId, focusBook } from '@/features/library-item/focus';
 import { shownLanguage } from '@/libs/i18n';
 
 import { BookEntry } from './BookEntry';
 import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria, type ListName, type Sort } from './criteria';
+import { bookTitleId, focusBook } from './focus';
 import { LibraryBeside } from './LibraryBeside';
 import { refocusSearch, Toolbar } from './Toolbar';
 import { useActiveFilters } from './use-active-filters';
@@ -59,7 +59,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   const sort = sorts.find((one) => one === criteria.sort) ?? remembered(list, sorts) ?? 'added';
   const language = shownLanguage(i18n);
 
-  const { listed, shown, hold, keepGot } = useShelved(items.data ?? [], list, criteria, sort, language);
+  const { listed, shown, keep: keepOnShelf } = useShelved(items.data ?? [], list, criteria, sort, language);
   const emptiedRef = useRef(false);
   const router = useRouter();
   const historyKey = () => router.state.location.state.__TSR_key ?? '';
@@ -157,11 +157,8 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
                 openedFrom.set(historyKey(), item.id);
                 keep(<LibraryBeside ids={shown.map((one) => one.id)} summary={summary} />, '/books/');
               }}
-              onAct={() => {
-                hold(item.id, index);
-              }}
-              onGot={() => {
-                keepGot(item.id);
+              keepInPlace={() => {
+                keepOnShelf(item.id, index);
               }}
               onRemoved={() => {
                 focusAfter(index);

@@ -11,11 +11,11 @@ import { Dialog, DialogTrigger } from '@/components/ui/dialog';
 import { isLengthUnknown } from '@/domain/library-item/item';
 import { useStartReading } from '@/domain/library-item/queries';
 
-import { focusBook } from './focus';
 import { LengthDialog } from './LengthDialog';
+import type { ActingPage } from './page';
 
 /** Start, in one press, or through the dialog that asks for an unknown Length. */
-export function StartReading({ item, onAct }: Readonly<{ item: OwnLibraryItem; onAct: () => void }>) {
+export function StartReading({ item, page }: Readonly<{ item: OwnLibraryItem; page: ActingPage }>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const [asking, setAsking] = useState(false);
   const startedRef = useRef(false);
@@ -24,13 +24,13 @@ export function StartReading({ item, onAct }: Readonly<{ item: OwnLibraryItem; o
   const failure = start.error ? t(errorMessageKey(start.error)) : null;
 
   const begin = (length?: LengthChange) => {
-    onAct();
+    page.keepInPlace();
     start.mutate(length, {
       onSuccess: () => {
         startedRef.current = true;
         // The dialog, when open, closes only now: a failure keeps what was typed.
         if (asking) setAsking(false);
-        else focusBook(item.id);
+        else page.takeFocus();
       },
     });
   };
@@ -74,7 +74,7 @@ export function StartReading({ item, onAct }: Readonly<{ item: OwnLibraryItem; o
           // Once started, the button to go back to is gone.
           if (!startedRef.current) return;
           event.preventDefault();
-          focusBook(item.id);
+          page.takeFocus();
         }}
       />
     </Dialog>
