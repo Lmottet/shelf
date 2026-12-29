@@ -160,6 +160,18 @@ describe('My library', () => {
     expect(await screen.findByText(said)).toBeVisible();
   });
 
+  it('refuses a Length past what the field takes, naming the maximum', async () => {
+    const book = anItem('Kindred', { pages: null });
+    library(book);
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.type(await screen.findByLabelText('Page count'), '100001');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+
+    expect(await screen.findByText('A whole number from 0 to 100000.')).toBeInTheDocument();
+  });
+
   it('sends the Length of an audiobook in minutes', async () => {
     const book = anItem('Kindred', { format: 'audio' });
     library(book);

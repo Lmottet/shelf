@@ -9,6 +9,9 @@ import { useFieldMessage } from './field-messages';
 type FieldProps<Values extends FieldValues, Name extends FieldPath<Values>> = Omit<ControllerProps<Values, Name>, 'render'> & {
   label: string;
   description?: string;
+  /** What the message of a refusal says with, such as a maximum. */
+  messageValues?: Record<string, unknown>;
+  className?: string;
   /** The one control of the field, given what holds its value. */
   children: (field: ControllerRenderProps<Values, Name>) => ReactNode;
 };
@@ -17,6 +20,8 @@ type FieldProps<Values extends FieldValues, Name extends FieldPath<Values>> = Om
 export function Field<Values extends FieldValues, Name extends FieldPath<Values>>({
   label,
   description,
+  messageValues,
+  className,
   children,
   ...controller
 }: Readonly<FieldProps<Values, Name>>) {
@@ -25,11 +30,11 @@ export function Field<Values extends FieldValues, Name extends FieldPath<Values>
     <FormField
       {...controller}
       render={({ field, fieldState }) => (
-        <FormItem>
+        <FormItem className={className}>
           <FormLabel>{label}</FormLabel>
           <FormControl>{children(field)}</FormControl>
           {description === undefined ? null : <FormDescription>{description}</FormDescription>}
-          <FormMessage>{message(fieldState.error?.message)}</FormMessage>
+          <FormMessage>{message(fieldState.error?.message, messageValues)}</FormMessage>
         </FormItem>
       )}
     />
