@@ -19,7 +19,7 @@ Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](
 ### Neon
 
 - Project `shelf`, region AWS Europe Central 1 (Frankfurt), Free plan, branch `production`.
-- Postgres major version: **19**, picked at creation: Neon still defaults to 18. Chosen on 2026-12-26 over staying on 18, which nobody had picked: Neon has no in-place major upgrade, so moving means a new project and a dump and restore, cheap before people join and harder after. 19's headline features are for bigger databases; the risk taken is a young `.0` release.
+- Postgres major version: **19**, picked at creation: Neon still defaults to 18, and has no in-place major upgrade (ADR 0009).
 - One URL from the project's Connect dialog: the **direct** one, used both for migrations and by the API at runtime (ADR 0009): the API keeps its own small pool, so not the pooled one.
 
 ### GitHub (`<owner>/shelf`)
@@ -45,23 +45,6 @@ When a release has migrations that production has not applied, `infra/try-migrat
 - "Migration N failed on the branch": the database's message is left out of the log, because it can quote a row and the log is public. To read it, create a branch of `production` in the Neon console, run `DATABASE_URL='<its direct URL>' sqlx migrate run --source apps/api/migrations` from the released commit, then delete the branch. A migration that failed here never reached production, so the fix is to change it, which the CI `Migrations` job refuses for a merged file: that pull request needs a maintainer's decision.
 - "took more than 60 s": split the migration or batch its data change.
 - "Delete branch … by hand": do so in the console; it holds a copy of production.
-
-### GitHub security and features (human step)
-
-Set by hand, not by code (ADR 0009). Compare with this list to spot drift:
-
-- Settings > Advanced Security: **private vulnerability reporting** on (`SECURITY.md` sends reports there).
-- Settings > Advanced Security: **CodeQL default setup** on, for Actions, JavaScript/TypeScript and Rust.
-- Settings > Actions > General: **require actions to be pinned to a full-length commit SHA**.
-- Settings > General > Features: **Wikis** and **Projects** off.
-
-### Branch protection (human step, Settings > Rules / Branches)
-
-- Repo Settings > General > Pull Requests: allow **squash merging only**; disable merge commits and rebase merging.
-- Protect `main` with a ruleset: require a pull request, require status check **`ci-ok`** (the aggregate job of `ci.yml`; run CI once on a PR so GitHub lists it), require branches to be up to date, block force pushes and deletion.
-- Do not require the individual jobs (Rust, Contract, Supply chain): `ci-ok` covers them, so jobs can be renamed without touching the rule.
-- Settings > Actions > General: default workflow token permissions **read**; version updates come from Renovate (`.github/renovate.json5`), not Dependabot. Keep Dependabot **alerts** on.
-- Install the [Renovate GitHub App](https://github.com/apps/renovate) on the repository (merge its onboarding pull request if it opens one). Its "Dependency Dashboard" issue should list `rust-toolchain.toml`, the Dockerfile images, `docker-compose.yml`, the CI Postgres service, `.nvmrc`, `engines.node`, `packageManager` and the tool versions in the workflows.
 
 ### Render
 
@@ -118,9 +101,9 @@ If the keystore ever changes (it must not, see `infra/BACKUPS.md`), add the new 
 
 The API reports every `error!` and panic to Sentry (ADR 0015), only when `SENTRY_DSN` is set. It goes in Render and nowhere else: never a developer machine or CI.
 
-Done once (2026-12-27): the organization `lmottet` in the **EU** region, fixed from then on; the project `shelf-api`, with IP storage off, a `[Remove] [Anything] from [$user.geo.**]` data scrubbing rule, and one email alert on a new issue or a regression. The free plan takes 5,000 errors a month, then drops them.
+The organization `lmottet` is in the **EU** region, fixed once created. The project `shelf-api` has IP storage off, a `[Remove] [Anything] from [$user.geo.**]` data scrubbing rule, and one email alert on a new issue or a regression. The free plan takes 5,000 errors a month, then drops them.
 
-`SENTRY_DSN` is set. To set it again, or on a new service:
+To set `SENTRY_DSN`, again or on a new service:
 
 1. Copy the DSN from Sentry > `shelf-api` > Settings > Client Keys into `SENTRY_DSN` in Render > Environment (a Blueprint sync adds no `sync: false` value). Saving restarts the API.
 2. Check the rest at the first error: see "Error reports" in [`CHECKS.md`](CHECKS.md).
@@ -134,13 +117,11 @@ The API sends pushes through the [Expo Push Service](https://docs.expo.dev/push-
 Phones without Google Play services get no push.
 
 1. **Firebase**: create a project on the **Spark** plan (no payment method), and add an **Android** app with package name `dev.lmottet.shelf`, and a second one `dev.lmottet.shelf.dev` for the development build. Download its `google-services.json`; #105 commits it and sets `android.googleServicesFile` in `apps/mobile/app.config.ts`.
-2. **EAS project**: done, `EAS_PROJECT_ID` is set in `apps/mobile/app.config.ts`. The app needs it to get an Expo push token.
+2. **EAS project**: `EAS_PROJECT_ID` in `apps/mobile/app.config.ts`, which the app needs to get an Expo push token.
 3. **FCM V1 key**: in Firebase, **Project settings > Service accounts > Generate new private key**. Upload it with `eas credentials` in `apps/mobile`: **Android > production > Google Service Account > Manage your Google Service Account Key for Push Notifications (FCM V1) > Set up > Upload a new service account key**. Then delete the local JSON file. It never goes into git.
 4. **Access token**: on [expo.dev access tokens](https://expo.dev/settings/access-tokens), create a token and turn on **enhanced push security**, so only a caller with the token can push to the app. It is safe to do now; keep the token for step 6.
 5. **Phones**: install the APK that carries `expo-notifications` (#105) and have everyone open it, signed in. A phone registers for push even while push is off.
 6. **Render**, last: set `EXPO_ACCESS_TOKEN` on the API service. From then on, the announcements of upcoming Meetings that were never sent go out late. A push goes out once: as soon as one phone takes it, it is closed for everyone, and a phone that registers later never gets it. So set it only once the phones have registered.
-
-Expo's terms, read on 2026-12-24: the service is free, up to 600 notifications a second per project and 100 messages per send request; `getReceipts` takes up to 1,000 ids, and receipts are cleared after 24 hours.
 
 ### Discord
 
@@ -162,13 +143,13 @@ Where the tokens go:
 
 Once connected, the log says nothing about each Guild; they are listed at `/admin/discord`. A fatal refusal (a bad token, an intent not enabled) is logged as an error and the bot stays off until the next deploy, while the API keeps serving.
 
-**Live since 2026-12-27** (#139), with ninie's content imported once. Never import it again.
+ninie's content is already in production: never import it again.
 
 **Memory:** the API logs its resident memory at startup and every hour (message `memory use`, field `resident_mib`, in Render > Logs). The startup line is written before the bot connects, so it is the baseline: after setting the token, compare the hourly lines with the free instance's 512 MB. Nothing is logged off Linux.
 
 ### Cloudflare R2 (Blog images)
 
-Blog Post images are the one thing Shelf hosts (ADR 0005). Dashboard labels below follow Cloudflare's docs as of 2026-12-23. Until these steps are done the image endpoints answer 503 and everything else works.
+Blog Post images are the one thing Shelf hosts (ADR 0005). Until these steps are done the image endpoints answer 503 and everything else works.
 
 Use **two buckets**: `shelf-blog` for production and `shelf-blog-dev` for local work, each with its own token. Do not point a local API at the production bucket: with a production copy (`infra/pull-prod.sh`) it has the real Post ids, so saving or deleting a Post locally would delete production images.
 
@@ -214,12 +195,11 @@ Static assets on Cloudflare Workers, and a small Worker for the public blog (`ap
 - The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
 - **Security headers:** the build writes `_headers` beside the assets (`apps/web/src/libs/security-headers.ts`), which Cloudflare applies to every asset. Its Content Security Policy allows the API in `VITE_API_URL` and the inline scripts of `index.html`, so a script Cloudflare injects (Web Analytics, Rocket Loader) is blocked until the policy names it.
 - **The blog's Worker:** it copies those headers onto the pages it writes. Its errors are in the dashboard (Workers & Pages > `shelf-web` > Logs); nothing is emailed, so the blog has its own uptime monitor ("Domain and uptime"). `apps/web/public/robots.txt` names the sitemap's address: change it with the domain.
-- **Rolling back a deploy:** revert the merge commit and merge the revert. A deploy that failed leaves the previous one live.
 - **Error reports:** the deploy gives the build `SENTRY_WEB_DSN` and uploads its source maps with `SENTRY_AUTH_TOKEN`, then deletes them. A failed upload (Sentry down, a bad token) only warns, and that release's web stacks stay minified. **A Deploy fails before releasing the API while either is missing**, so set both before merging the change that reads them:
-  1. In Sentry, set up the project `shelf-web` as `shelf-api` was ("Error reports (Sentry)"): IP storage off, the `$user.geo.**` removal rule, one email alert on a new issue or a regression. (Done 2026-12-27.)
+  1. In Sentry, set up the project `shelf-web` as `shelf-api` was ("Error reports (Sentry)"): IP storage off, the `$user.geo.**` removal rule, one email alert on a new issue or a regression.
   2. Its DSN (Settings > Client Keys) goes in the `SENTRY_WEB_DSN` **variable** of the `production` Environment: it is public, the built page holds it.
   3. Sentry > Settings > Auth Tokens > create an **organization** token (scope `org:ci`), stored as the `SENTRY_AUTH_TOKEN` **secret** of the same Environment. Never on a developer machine or in the repo.
-- **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main`.
+- **Rollback:** the `Rollback` workflow covers the API only. For the web app, revert the commit on `main` and merge the revert. A deploy that failed leaves the previous one live.
 
 ### Domain and uptime
 
@@ -228,7 +208,7 @@ Adding or changing the `api.` address also means: `PUBLIC_API_URL` and `WEB_ORIG
 - `img.<your-domain>`: connected from R2, not by a CNAME (see "Cloudflare R2").
 - `api.<your-domain>` CNAME to the Render hostname, **DNS only** (no proxy), then add it as a custom domain in Render.
 - `EXPO_PUBLIC_API_URL` in the production profile of `apps/mobile/eas.json` is the `api.` address.
-- Two [UptimeRobot](https://uptimerobot.com) HTTP monitors on the domain, every 5 minutes, both alerting by email (both up since 2026-12-27):
+- Two [UptimeRobot](https://uptimerobot.com) HTTP monitors on the domain, every 5 minutes, both alerting by email:
   - `https://api.<your-domain>/healthz`: the API is up. The ping also keeps the free instance awake.
   - `https://api.<your-domain>/healthz/bot`: fails with 503 once the bot has been disconnected from Discord for more than 5 minutes. It stays green while no `DISCORD_BOT_TOKEN` is set.
 - One UptimeRobot **keyword** monitor on `https://<your-domain>/blog`, every 5 minutes, alerting by email when the keyword `application/atom+xml` (the feed link) does **not** exist. A plain HTTP monitor would stay green with the Worker gone: the app's page answers 200 at any address.

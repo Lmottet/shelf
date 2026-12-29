@@ -570,7 +570,7 @@ jobs:
           echo "::error::/healthz never reported $SHA (last answer: ${got:-none})" >&2
           exit 1
 
-  # The single check to require in branch protection (see infra/SETUP.md).
+  # The single check to require in branch protection.
   ci-ok:
     name: ci-ok
     if: always()
