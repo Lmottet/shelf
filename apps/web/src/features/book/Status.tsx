@@ -1,6 +1,6 @@
 import { useId, useState, type SubmitEvent } from 'react';
 
-import { CircleStop, Play } from 'lucide-react';
+import { CircleStop, Play, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
@@ -44,11 +44,13 @@ function MissingLength({ item }: Readonly<{ item: OwnLibraryItem }>) {
         ref={opener('length')}
         variant='link'
         className={`px-0 ${touch}`}
+        aria-label={t(`addLength.${names[format]}`)}
         onClick={() => {
           open('length');
         }}
       >
-        {t(`addLength.${names[format]}`)}
+        <Plus aria-hidden />
+        {t(`short.length.${names[format]}`)}
       </Button>
     );
   }
@@ -227,7 +229,7 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
       </div>
       <Failure error={change.error} />
       {/* A book just finished takes its rating above. */}
-      {isJustFinished ? null : <Score item={item} />}
+      {isJustFinished || (status === 'not_started' && !item.rating) ? null : <Score item={item} />}
     </div>
   );
 }

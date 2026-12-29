@@ -2,6 +2,7 @@ import { useCallback, useId, useState, type Ref, type SubmitEvent } from 'react'
 
 import { useQueryClient } from '@tanstack/react-query';
 
+import { BookCheck, Bookmark, Ellipsis, Handshake, Undo2, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
@@ -10,6 +11,7 @@ import { meKeys } from '@shelf/shared';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -127,11 +129,12 @@ function Press({
   label,
   isBusy,
   onClick,
-  isQuiet = false,
+  icon: Icon,
   ref,
-}: Readonly<{ label: string; isBusy: boolean; onClick: () => void; isQuiet?: boolean; ref?: Ref<HTMLButtonElement> }>) {
+}: Readonly<{ label: string; isBusy: boolean; onClick: () => void; icon?: LucideIcon; ref?: Ref<HTMLButtonElement> }>) {
   return (
-    <Button ref={ref} variant={isQuiet ? 'ghost' : 'outline'} size='sm' className={touch} disabled={isBusy} onClick={onClick}>
+    <Button ref={ref} variant='outline' size='sm' className={touch} disabled={isBusy} onClick={onClick}>
+      {Icon ? <Icon aria-hidden /> : null}
       {label}
     </Button>
   );
@@ -154,47 +157,66 @@ interface PressesProps {
 /** What can be done about whose it is, given where it is. */
 function Presses({ ownership, open, isBusy, formWay, onReturn, onLend, onSet, onAsk, onOwn, onBorrow, lendRef }: Readonly<PressesProps>) {
   const { t } = useTranslation(['book', 'libraryItem']);
-  const press = (label: string, onClick: () => void, isQuiet = false) => <Press label={label} isBusy={isBusy} onClick={onClick} isQuiet={isQuiet} />;
+  const press = (label: string, onClick: () => void, icon?: LucideIcon) => <Press label={label} isBusy={isBusy} onClick={onClick} icon={icon} />;
   let shown;
   if (open) {
-    shown = press(t(open.way === 'lent' ? 'returned' : 'gaveBack'), () => {
-      onReturn(open.id);
-    });
+    shown = press(
+      t(open.way === 'lent' ? 'returned' : 'gaveBack'),
+      () => {
+        onReturn(open.id);
+      },
+      Undo2,
+    );
   } else if (ownership === 'wishlist') {
     shown = (
       <>
-        {press(t('libraryItem:add.gotIt'), () => {
-          onSet('owned');
-        })}
-        {press(t('iBorrowed'), onBorrow)}
+        {press(
+          t('libraryItem:add.gotIt'),
+          () => {
+            onSet('owned');
+          },
+          BookCheck,
+        )}
+        {press(t('iBorrowed'), onBorrow, Handshake)}
       </>
     );
   } else if (ownership === 'borrowed') {
     shown = (
       <>
         {formWay ? null : press(t('whoFrom'), onAsk)}
-        {press(t('libraryItem:add.ownNow'), onOwn)}
+        {press(t('libraryItem:add.ownNow'), onOwn, BookCheck)}
       </>
     );
   } else if (formWay) return null;
   else {
     shown = (
       <>
-        <Press ref={lendRef} label={t('lend')} isBusy={isBusy} onClick={onLend} />
-        {press(
-          t('toWishlist'),
-          () => {
-            onSet('wishlist');
-          },
-          true,
-        )}
-        {press(
-          t('toBorrowed'),
-          () => {
-            onSet('borrowed');
-          },
-          true,
-        )}
+        <Press ref={lendRef} label={t('lend')} icon={Handshake} isBusy={isBusy} onClick={onLend} />
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant='ghost' size='icon-sm' className='max-sm:size-11' disabled={isBusy} aria-label={t('changeOwnership')}>
+              <Ellipsis aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='start'>
+            <DropdownMenuItem
+              onSelect={() => {
+                onSet('wishlist');
+              }}
+            >
+              <Bookmark aria-hidden />
+              {t('toWishlist')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                onSet('borrowed');
+              }}
+            >
+              <Handshake aria-hidden />
+              {t('toBorrowed')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </>
     );
   }

@@ -212,12 +212,13 @@ export function Tags({ item }: Readonly<{ item: OwnLibraryItem }>) {
           size='sm'
           className={`-mr-3 ${touch}`}
           aria-expanded={isPicking}
+          aria-label={isPicking ? undefined : t('addTag')}
           onClick={() => {
             setIsPicking(!isPicking);
           }}
         >
           {isPicking ? null : <Plus aria-hidden />}
-          {t(isPicking ? 'done' : 'addTag')}
+          {t(isPicking ? 'done' : 'short.tag')}
         </Button>
       }
     >

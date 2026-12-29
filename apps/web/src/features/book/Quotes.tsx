@@ -202,6 +202,7 @@ export function Quotes({ item }: Readonly<{ item: OwnLibraryItem }>) {
       action={
         editing === 'new' ? null : (
           <Button
+            aria-label={t('addQuote')}
             ref={opener('new')}
             variant='ghost'
             size='sm'
@@ -211,7 +212,7 @@ export function Quotes({ item }: Readonly<{ item: OwnLibraryItem }>) {
             }}
           >
             <Plus aria-hidden />
-            {t('addQuote')}
+            {t('short.quote')}
           </Button>
         )
       }

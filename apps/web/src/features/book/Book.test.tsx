@@ -16,6 +16,7 @@ import {
   getListLibraryItemQuotesUrl,
   getListLibraryItemReadingsUrl,
   getListReadingsUrl,
+  getRemoveEditionSeriesUrl,
   getRemoveLibraryItemUrl,
   getSetEditionSeriesUrl,
   getUpdateLibraryItemUrl,
@@ -142,8 +143,34 @@ describe('A book', () => {
     server.use(patch(getUpdateLibraryItemUrl(item.id), () => problemResponse(aProblem(409, 'loan_open'))));
     const { user } = open(item);
 
-    await user.click(await screen.findByRole('button', { name: 'Move to Wishlist' }));
+    await user.click(await screen.findByRole('button', { name: 'Change whose it is' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Move to Wishlist' }));
     expect(await screen.findByRole('alert')).toBeVisible();
+  });
+
+  it('takes a book out of a Series only once confirmed', async () => {
+    const item = anItem('Kindred');
+    item.edition.series = [{ series_id: 's-1', name: 'Patternist', position: 1 }];
+    fakeLibrary(item);
+    reads(item);
+    let removed = 0;
+    server.use(
+      del(getRemoveEditionSeriesUrl(item.edition.id, 's-1'), () => {
+        removed += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit the position in Patternist' }));
+    await user.click(screen.getByRole('button', { name: 'Remove from Patternist' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(removed).toBe(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => {
+      expect(removed).toBe(1);
+    });
   });
 
   it('asks before removing a book with something recorded, and names it', async () => {
