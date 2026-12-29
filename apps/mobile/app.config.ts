@@ -81,6 +81,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     version: '0.1.0',
     orientation: 'portrait',
     userInterfaceStyle: 'automatic',
+    // Proxy's eyes, as on the web (apps/web/public/favicon.svg).
+    icon: './assets/icon.png',
     // Android only for now; the iOS block stays written so an iOS build needs no redesign.
     ios: {
       bundleIdentifier: `${BASE_PACKAGE}${flavour.suffix}`,
@@ -93,6 +95,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       package: `${BASE_PACKAGE}${flavour.suffix}`,
+      adaptiveIcon: {
+        foregroundImage: './assets/adaptive-foreground.png',
+        monochromeImage: './assets/adaptive-monochrome.png',
+        backgroundColor: '#1c1613',
+      },
     },
     // Over-the-air updates: production only, on the channel its EAS build profile sets (eas.json).
     // An update reaches only APKs whose native code has the same fingerprint (ADR 0003).

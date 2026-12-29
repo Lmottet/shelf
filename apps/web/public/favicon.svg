@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Proxy's eyes in the dark. favicon.ico is the same drawing at 32 pixels. -->
+  <rect width="64" height="64" rx="14" fill="#1c1613"/>
+  <ellipse cx="18" cy="33" rx="12" ry="10.2" fill="#e3e2a6"/>
+  <ellipse cx="18" cy="33" rx="3.4" ry="8.6" fill="#0f0d0c"/>
+  <ellipse cx="46" cy="33" rx="12" ry="10.2" fill="#e3e2a6"/>
+  <ellipse cx="46" cy="33" rx="3.4" ry="8.6" fill="#0f0d0c"/>
+</svg>
