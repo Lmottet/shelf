@@ -148,6 +148,8 @@ export const libraryKeys = {
   readings: (itemId: string) => [...libraryKeys.all, 'readings', itemId] as const,
   /** The progress of one Reading (`GET .../readings/{reading_id}/progress`). */
   progress: (itemId: string, readingId: string) => [...libraryKeys.all, 'progress', itemId, readingId] as const,
+  /** Every Quote of yours (`GET /me/library/quotes`). */
+  ownQuotes: () => [...libraryKeys.all, 'own-quotes'] as const,
   /** The Quotes of one of your items (`GET /me/library/items/{id}/quotes`). */
   quotes: (itemId: string) => [...libraryKeys.all, 'quotes', itemId] as const,
   /** The Loans of one of your items (`GET /me/library/items/{id}/loans`). */
@@ -206,8 +208,12 @@ export const authorKeys = {
 
 /** Cache keys for Loans. */
 export const loanKeys = {
+  /** Prefix of every list of Loans. */
+  all: ['loans'] as const,
+  /** The Loans on your books (`GET /me/loans`). */
+  own: () => [...loanKeys.all, 'own'] as const,
   /** The Loans naming you as borrower (`GET /me/loans/borrowed`). */
-  borrowed: () => ['loans', 'borrowed'] as const,
+  borrowed: () => [...loanKeys.all, 'borrowed'] as const,
 };
 
 type MeetingListKey = DataTag<readonly ['meetings', 'list'], MeetingSummary[], ApiError>;

@@ -16,6 +16,7 @@ import { useHolders } from '@/domain/edition/queries';
 import { today } from '@/domain/library-item/item';
 import { useStartLoan } from '@/domain/loan/queries';
 import { useMemberNames } from '@/domain/member/queries';
+import { cn } from '@/utils/cn';
 
 const OTHER = 'other';
 const field = 'h-9 max-sm:h-11';
@@ -28,6 +29,8 @@ interface PersonLoanFormProps {
   heading: string;
   cancel: string;
   isFocused?: boolean;
+  /** Inside a dialog, which is already the box and has the title: no panel, and Save leads. */
+  isPlain?: boolean;
   /** Says whether something is chosen or typed and not saved. */
   onDirty: (isDirty: boolean) => void;
   onSaved: (name: string) => void;
@@ -60,6 +63,7 @@ export function PersonLoanForm({
   heading,
   cancel,
   isFocused = false,
+  isPlain = false,
   onDirty,
   onSaved,
   onCancel,
@@ -115,8 +119,13 @@ export function PersonLoanForm({
   const failure = (problem ? t(`loan.${problem}`) : null) ?? (start.error ? t(errorMessageKey(start.error)) : null);
 
   return (
-    <form noValidate onSubmit={submit} aria-labelledby={`${id}-title`} className='flex w-full flex-col gap-3 rounded-lg bg-secondary p-4'>
-      <p id={`${id}-title`} className='font-medium wrap-anywhere'>
+    <form
+      noValidate
+      onSubmit={submit}
+      aria-labelledby={`${id}-title`}
+      className={cn('flex w-full flex-col gap-3', !isPlain && 'rounded-lg bg-secondary p-4')}
+    >
+      <p id={`${id}-title`} className={isPlain ? 'sr-only' : 'font-medium wrap-anywhere'}>
         {heading}
       </p>
       <div className='flex flex-wrap items-end gap-3'>
@@ -171,7 +180,7 @@ export function PersonLoanForm({
           />
         </div>
         <div className='flex gap-1'>
-          <Button type='submit' variant='outline' className={field} disabled={start.isPending}>
+          <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
             {t('loan.save')}
           </Button>
           <Button type='button' variant='ghost' className={field} disabled={start.isPending} onClick={onCancel}>

@@ -1,21 +1,19 @@
 import type { MouseEvent, ReactNode } from 'react';
 
-import { ArrowUpDown, Check, ChevronDown, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
 
 import { AddressInput } from '@/components/base/AddressInput';
+import { ToolbarMenu } from '@/components/base/ToolbarMenu';
 import { Button } from '@/components/ui/button';
 import {
-  DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useLanguage } from '@/libs/i18n';
 
@@ -27,23 +25,6 @@ const searchId = 'list-search';
 /** Before the button pressed from the keyboard goes: a pointer would only get a phone's keyboard up. */
 export function refocusSearch(event: MouseEvent) {
   if (event.detail === 0) document.querySelector<HTMLElement>(`#${searchId}`)?.focus();
-}
-
-function Menu({ label, isIconOnPhone, children }: Readonly<{ label: ReactNode; isIconOnPhone?: boolean; children: ReactNode }>) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant='outline' className={isIconOnPhone ? 'max-sm:size-11 max-sm:px-0' : 'max-sm:h-11 max-sm:gap-1'}>
-          {isIconOnPhone ? <ArrowUpDown aria-hidden className='sm:hidden' /> : null}
-          <span className={isIconOnPhone ? 'max-sm:sr-only' : undefined}>{label}</span>
-          <ChevronDown aria-hidden className={isIconOnPhone ? 'max-sm:hidden' : undefined} />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' className='min-w-48'>
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 }
 
 /** A choice that can be ticked without closing its menu. */
@@ -134,7 +115,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           // Beside the sort's 44 px button on a phone.
           className='w-[calc(100%-3.125rem)] max-sm:h-11 sm:w-80'
         />
-        <Menu
+        <ToolbarMenu
           isIconOnPhone
           label={
             <>
@@ -155,7 +136,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
-        </Menu>
+        </ToolbarMenu>
         {tags ? (
           // Its own row on a phone, wrapping so that none is off screen; part of the row above from 640 px.
           <div className='flex w-full flex-wrap gap-1.5 sm:contents'>
@@ -176,7 +157,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
                 </span>
               </Button>
             ) : null}
-            <Menu label={t('toolbar.status')}>
+            <ToolbarMenu label={t('toolbar.status')}>
               {statuses.map((status) => (
                 <Choice
                   key={status}
@@ -189,8 +170,8 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
                   {t(`domain:readingStatus.${status}`)}
                 </Choice>
               ))}
-            </Menu>
-            <Menu label={t('toolbar.filters')}>
+            </ToolbarMenu>
+            <ToolbarMenu label={t('toolbar.filters')}>
               <DropdownMenuLabel>{t('toolbar.ownership')}</DropdownMenuLabel>
               {ownerships.map((own) => (
                 <Choice
@@ -237,7 +218,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
                 t('toolbar.moods'),
                 tags.filter((tag) => tag.is_mood),
               )}
-            </Menu>
+            </ToolbarMenu>
           </div>
         ) : null}
       </div>

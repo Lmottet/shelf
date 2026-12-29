@@ -61,10 +61,8 @@ The search text.
 
 ## Endpoints
 
-- `GET /me/loans`: loans on your books, `lent` for Lent and `received` for Borrowed.
-- `GET /me/loans/borrowed`: loans where a member lent to you, also shown under Borrowed.
-- `GET /users/names`: the members you can lend to.
-- `POST /me/loans/{id}/return`.
-- `POST /me/loans/{id}/borrowed-item` for "Add to my books".
-- `GET /me/library/items`: the books offered by "Lend a book", and whether you already have one.
-- `POST /me/library/items/{id}/loans` to lend.
+Only what the name of a call does not say.
+
+- `GET /me/loans` holds the loans on your books: `lent` for Lent, `received` for Borrowed.
+- `GET /me/loans/borrowed` holds those where a member lent to you, also shown under Borrowed.
+- `GET /me/library/items` gives the books "Lend a book" offers, and whether you already have one.

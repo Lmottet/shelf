@@ -12,8 +12,9 @@ import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { useLanguage } from '@/libs/i18n';
+import { rememberedSort, rememberSort } from '@/libs/remembered-sort';
 
-import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria, type Sort } from './criteria';
+import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria } from './criteria';
 import { bookTitleId, focusBook } from './focus';
 import { LibraryBeside } from './LibraryBeside';
 import type { BookList } from './lists';
@@ -23,26 +24,6 @@ import { useShelved } from './use-shelved';
 
 /** The book opened from each history entry, to give focus back to on return to it. */
 const openedFrom = new Map<string, string>();
-
-const sortKey = (list: string) => `shelf.sort.${list}`;
-
-/** The sort last picked on this list, if this browser kept it. */
-function remembered(list: string, sorts: readonly Sort[]): Sort | undefined {
-  try {
-    const stored = localStorage.getItem(sortKey(list));
-    return sorts.find((sort) => sort === stored);
-  } catch {
-    return undefined;
-  }
-}
-
-function remember(list: string, sort: Sort) {
-  try {
-    localStorage.setItem(sortKey(list), sort);
-  } catch {
-    // Storage refused: the sort lasts as long as the address holds it.
-  }
-}
 
 interface ShelvesProps {
   list: BookList;
@@ -56,7 +37,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
   const items = useOwnItems();
   const { keep } = useBeside();
   const { name, sorts, Book } = list;
-  const sort = sorts.find((one) => one === criteria.sort) ?? remembered(name, sorts) ?? 'added';
+  const sort = sorts.find((one) => one === criteria.sort) ?? rememberedSort(name, sorts) ?? 'added';
   const language = useLanguage();
 
   const { listed, shown, keep: keepOnShelf } = useShelved(items.data ?? [], list.isListed, criteria, sort, language);
@@ -139,7 +120,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
         }}
         onSort={(picked) => {
           isAskedRef.current = true;
-          remember(name, picked);
+          rememberSort(name, picked);
           onSearch({ sort: picked });
         }}
       />

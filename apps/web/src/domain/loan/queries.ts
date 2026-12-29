@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { addBorrowedItem, deleteLoan, listBorrowedLoans, listItemLoans, returnLoan, startLoan, updateLoan } from '@shelf/contract';
+import { addBorrowedItem, deleteLoan, listBorrowedLoans, listItemLoans, listOwnLoans, returnLoan, startLoan, updateLoan } from '@shelf/contract';
 import type { NewLoan, UpdateLoan } from '@shelf/contract/model';
 import { editionKeys, libraryKeys, loanKeys } from '@shelf/shared';
 
@@ -12,12 +12,17 @@ export const borrowedQuery = {
   queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listBorrowedLoans({ signal })),
 };
 
+/** Every Loan on your books, past and current. */
+export function useOwnLoans() {
+  return useQuery({ queryKey: loanKeys.own(), queryFn: ({ signal }) => unwrap(listOwnLoans({ signal })) });
+}
+
 /** A change to a Loan changes your Library and the list of what you borrowed. */
 function useLoanRefresh() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: loanKeys.borrowed() }),
+      queryClient.invalidateQueries({ queryKey: loanKeys.all }),
       queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
       // Who has a book, and whether their copy is out.
       queryClient.invalidateQueries({ queryKey: editionKeys.all }),

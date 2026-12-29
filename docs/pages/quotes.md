@@ -47,4 +47,4 @@ The search text and the sort.
 
 ## Endpoints
 
-- `GET /me/library/quotes`: everything shown. Search and sorts run in the browser.
+Search and sorts run in the browser, over `GET /me/library/quotes`.
