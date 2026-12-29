@@ -308,6 +308,14 @@ describe('My library', () => {
     expect(cover?.textContent).toBe('');
   });
 
+  it('says the format only when it is not paper', async () => {
+    library(anItem('Kindred'), anItem('Piranesi', { format: 'ebook' }));
+    renderApp('/library', en);
+
+    expect(await screen.findByText('Ebook')).toBeVisible();
+    expect(screen.queryByText('Paper')).not.toBeInTheDocument();
+  });
+
   it('shows only the books being read in one press', async () => {
     library(anItem('Kindred', { reading: true }), anItem('Piranesi'));
     const { user, router } = renderApp('/library', en);

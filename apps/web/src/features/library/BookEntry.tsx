@@ -83,7 +83,9 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
   // Just finished here: the stars below take the rating, so none are shown above.
   const [finished, setFinished] = useState(false);
   const authors = edition.authors.map((author) => author.name).join(', ');
-  const details = [...item.tags.map((tag) => tag.name), t(`domain:format.${edition.format}`)].join(' · ');
+  // Paper is what most books are: only the other formats are said.
+  const format = edition.format === 'physical' ? [] : [t(`domain:format.${edition.format}`)];
+  const details = [...item.tags.map((tag) => tag.name), ...format].join(' · ');
   // A Wishlist entry marked "Got it" stays where it is, as one of your books.
   const isGot = list === 'wishlist' && item.ownership !== 'wishlist';
 
@@ -141,7 +143,7 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
           </p>
         ) : null}
         {at ? <p className='tabular max-w-full text-xs wrap-anywhere'>{at}</p> : null}
-        <p className='text-muted-foreground max-w-full text-xs wrap-anywhere'>{details}</p>
+        {details ? <p className='text-muted-foreground max-w-full text-xs wrap-anywhere'>{details}</p> : null}
         <div className='mt-auto pt-1'>
           {list === 'library' ? (
             <ReadingActions

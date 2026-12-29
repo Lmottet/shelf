@@ -22,7 +22,7 @@ book stays after it goes back. For each:
    started shows nothing.
 4. Your rating.
 5. "Lent" or "borrowed".
-6. Tags and Format.
+6. Tags, and the Format when it is not paper.
 
 Nothing flags missing data (principle 4).
 
