@@ -1,6 +1,6 @@
 {
   "intro": "On se connecte, et on retrouve sa $t(domain:library, lowercase).",
-  "signIn": "Se connecter",
+  "signIn": "Continuer avec Google",
   "privacy": "Confidentialité",
   "refused": "La connexion n’a pas marché. Hexbound est sur invitation : mieux vaut utiliser le compte Google invité, ou demander à la personne qui a envoyé l’invitation.",
   "googleUnavailable": "Google ne répond pas pour le moment. Mieux vaut réessayer dans un instant."

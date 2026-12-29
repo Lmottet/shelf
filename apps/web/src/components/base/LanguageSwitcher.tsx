@@ -10,10 +10,12 @@ import { chooseLanguage, shownLanguage } from '@/libs/i18n';
 interface LanguageSwitcherProps {
   /** What a pick does; by default it only changes the language on this browser. */
   onChoose?: (language: Language) => void;
+  /** Where there is room, the language is named rather than coded. */
+  isNamed?: boolean;
 }
 
 /** Lets the User pick French or English: on /profile, where it is saved to the User, and on pages outside the frame. */
-export function LanguageSwitcher({ onChoose }: Readonly<LanguageSwitcherProps>) {
+export function LanguageSwitcher({ onChoose, isNamed = false }: Readonly<LanguageSwitcherProps>) {
   const { t, i18n } = useTranslation();
   const current = shownLanguage(i18n);
   const name = t(`language.names.${current}`);
@@ -25,7 +27,7 @@ export function LanguageSwitcher({ onChoose }: Readonly<LanguageSwitcherProps>) 
       <DropdownMenuTrigger asChild>
         <Button variant='ghost' className='max-sm:px-2' aria-label={t('language.switcher', { code, language: name })}>
           <Languages aria-hidden />
-          <span>{code}</span>
+          <span>{isNamed ? name : code}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>

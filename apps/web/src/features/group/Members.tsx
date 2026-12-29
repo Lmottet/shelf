@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 
+import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { LoadFailure } from '@/components/feedback/LoadFailure';
@@ -24,8 +25,15 @@ export function Members() {
       <ul className='grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4'>
         {others.map(({ id, name }) => (
           <li key={id} className='min-w-0 border-b'>
-            <Link to='/libraries/$libraryId' params={{ libraryId: id }} className='block rounded-sm py-2.5 wrap-anywhere focus-ring hover:underline'>
-              {name}
+            <Link to='/libraries/$libraryId' params={{ libraryId: id }} className='group flex items-center gap-2.5 rounded-sm py-2.5 focus-ring'>
+              {/* Drawn from an attribute, so that it is no part of the name's text. */}
+              <span
+                aria-hidden
+                data-initial={name.charAt(0).toLocaleUpperCase(language)}
+                className='flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary-soft-foreground before:content-[attr(data-initial)]'
+              />
+              <span className='min-w-0 flex-1 wrap-anywhere group-hover:underline'>{name}</span>
+              <ChevronRight aria-hidden className='size-4 shrink-0 text-muted-foreground' />
             </Link>
           </li>
         ))}

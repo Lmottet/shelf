@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import { useMutation } from '@tanstack/react-query';
 
+import { BookCheck, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
@@ -61,6 +62,7 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
             got.mutate();
           }}
         >
+          <BookCheck aria-hidden />
           {t('actions.gotIt')}
         </Button>
         <Button
@@ -76,6 +78,7 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
             check.mutate();
           }}
         >
+          <Trash2 aria-hidden />
           {t('actions.remove')}
         </Button>
       </div>

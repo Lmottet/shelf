@@ -188,7 +188,7 @@ describe('signing in on the way to an Admin address', () => {
   ])('brings an Admin back from %s', async (path, fromGoogle, arrival) => {
     server.use(meHandler(aProblem(401, 'unauthenticated')));
     const signedOut = renderApp(path, en);
-    await screen.findByRole('link', { name: 'Sign in' });
+    await screen.findByRole('link', { name: 'Continue with Google' });
     expect(signedOut.router.state.location.search).toEqual({ redirect: path });
     signedOut.unmount();
 

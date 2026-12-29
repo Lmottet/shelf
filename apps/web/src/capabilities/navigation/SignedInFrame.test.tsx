@@ -88,7 +88,7 @@ describe('signing out', () => {
     expect(document.cookie).toContain('shelf_member=1');
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeInTheDocument();
     expect(document.cookie).not.toContain('shelf_member');
     expect(api.logoutCalls).toBe(1);
     expect(router.state.location.pathname).toBe('/login');
@@ -103,7 +103,7 @@ describe('signing out', () => {
     await user.click(await screen.findByRole('button', { name: 'Menu: Ada' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.search).toEqual({});
     });
