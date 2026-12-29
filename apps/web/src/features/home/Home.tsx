@@ -46,10 +46,13 @@ function useHomeBooks(items: OwnLibraryItem[] | undefined) {
   const added = items.filter((item) => item.reading_status === 'reading' && !held.ids.includes(item.id)).toSorted(byLastRecorded);
   if (added.length > 0) setHeld({ ...held, ids: [...held.ids, ...added.map((item) => item.id)] });
 
-  return held.ids
-    .map((id) => byId.get(id))
-    .filter((item): item is OwnLibraryItem => item?.reading_status === 'reading' || item?.reading_status === 'finished')
-    .map((item) => ({ item, finishedElsewhere: held.elsewhere.has(item.id) }));
+  return (
+    held.ids
+      .map((id) => byId.get(id))
+      // One stopped here keeps its place too, so that it can be taken back.
+      .filter((item): item is OwnLibraryItem => item !== undefined && item.reading_status !== 'not_started')
+      .map((item) => ({ item, finishedElsewhere: held.elsewhere.has(item.id) }))
+  );
 }
 
 /** Said when there is no book to show: the way to get one. */

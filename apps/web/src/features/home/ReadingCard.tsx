@@ -32,12 +32,7 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
       keepInPlace: () => undefined,
       takeFocus: () => document.querySelector<HTMLElement>(`#${titleId(item.id)}`)?.focus(),
     },
-    // Away from Save: a quiet line of its own on a phone, at the end of the row on a wider screen.
-    {
-      finishedElsewhere,
-      finishClassName:
-        'sm:h-9 max-sm:mt-1 max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 max-sm:text-primary max-sm:underline max-sm:shadow-none',
-    },
+    { finishedElsewhere, menu: 'stop' },
   );
   const [setDirty] = useState(() => (isDirty: boolean) => {
     onDirty(item.id, isDirty);
@@ -79,7 +74,7 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
             <div className='h-full rounded-full bg-primary' style={{ width: `${percent}%` }} />
           </div>
         )}
-        <div className='flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:gap-2'>
+        <div className='flex flex-col items-start gap-2'>
           {reading ? (
             <ProgressForm
               item={item}
@@ -90,7 +85,7 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
               }}
             />
           ) : null}
-          {/* Asked, the question and Finish make one line of their own, under Save. */}
+          {/* Finish keeps a line of its own, under Save. */}
           <div className={reading && atEnd ? 'flex w-full flex-wrap items-center gap-x-3' : 'flex flex-col items-start gap-1'}>
             {/* There before it says anything, so that what it then says is announced. */}
             <p role='status' className='text-sm font-semibold empty:sr-only'>

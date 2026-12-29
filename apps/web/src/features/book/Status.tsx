@@ -1,5 +1,6 @@
 import { useId, useState, type SubmitEvent } from 'react';
 
+import { CircleStop, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
@@ -132,6 +133,33 @@ function Score({ item }: Readonly<{ item: OwnLibraryItem }>) {
   );
 }
 
+/** Clearing the finish date of an ended Reading resumes it. */
+function Resume({
+  item,
+  isJustFinished,
+  change,
+  onDone,
+}: Readonly<{ item: OwnLibraryItem; isJustFinished: boolean; change: ReturnType<typeof useChangeReading>; onDone: () => void }>) {
+  const { t } = useTranslation('book');
+  const { reading_status: status, current_reading: ended } = item;
+  const isStopped = status === 'abandoned';
+  if (!ended || !(isStopped || (status === 'finished' && !isJustFinished))) return null;
+  return (
+    <Button
+      variant={isStopped ? 'default' : 'ghost'}
+      size='sm'
+      className={touch}
+      disabled={change.isPending}
+      onClick={() => {
+        change.mutate({ readingId: ended.id, change: { finished_on: null } }, { onSuccess: onDone });
+      }}
+    >
+      <Play aria-hidden />
+      {t('resume')}
+    </Button>
+  );
+}
+
 /** Where you are with a book, and the next thing to do. */
 function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finishedElsewhere: boolean }>) {
   const { t } = useTranslation(['book', 'libraryItem', 'domain']);
@@ -148,7 +176,6 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
   const { isJustFinished, actions } = useReadingActions(item, page, { finishedElsewhere, isStartLead: true });
   const status = item.reading_status;
   const reading = status === 'reading' ? item.current_reading : null;
-  const stopped = status === 'abandoned' ? item.current_reading : null;
   const at = readingPosition(item, itemT);
   const percent = reading ? item.progress?.percent : null;
 
@@ -190,24 +217,13 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
               change.mutate({ readingId: reading.id, change: { finished_on: today(), outcome: 'abandoned' } }, { onSuccess: page.takeFocus });
             }}
           >
+            <CircleStop aria-hidden />
             {t('stop')}
           </Button>
         ) : null}
-        {stopped ? (
-          <Button
-            variant='default'
-            size='sm'
-            className={touch}
-            disabled={change.isPending}
-            onClick={() => {
-              // Clearing the finish date resumes.
-              change.mutate({ readingId: stopped.id, change: { finished_on: null } }, { onSuccess: page.takeFocus });
-            }}
-          >
-            {t('resume')}
-          </Button>
-        ) : null}
         {status === 'finished' || status === 'abandoned' ? <StartReading item={item} page={page} again /> : null}
+        {/* The same Reading goes on. One just finished here has Undo instead. */}
+        <Resume item={item} isJustFinished={isJustFinished} change={change} onDone={page.takeFocus} />
       </div>
       <Failure error={change.error} />
       {/* A book just finished takes its rating above. */}

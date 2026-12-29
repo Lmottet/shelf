@@ -59,16 +59,17 @@ While a book is being read, one press shows only those (the "reading" status fil
 ## Actions
 
 - **Open** a book, a Series or an Author. "Add" is in the navigation.
-- **Start** a book not started yet, in one press, dated today. When the Edition's Length is
-  unknown, it first asks for the page count, chapter count or duration in a small dialog that can
-  be skipped (principles 4 and 8).
+- **Start** a book not started yet, in one press, dated today. The button is an icon. When the
+  Edition's Length is unknown, the book just started offers to add the page count, chapter count or
+  duration (principles 4 and 8).
 - **Finish** a book being read in one press, dated today, then offer the rating, as on Home.
+- **Log progress** and **Stop** are in the menu beside Finish.
+- **Undo** a Finish or a Stop made here.
 
 A book you start or finish stays where it is until you leave the page or change the search,
 filters or sort, even when it no longer matches.
 
-Re-reading, stopping, rating at any other time, Tags, lending and removing are on the book page.
-Logging progress is on Home and the book page.
+Re-reading, rating at any other time, Tags, lending and removing are on the book page.
 
 ## States
 
@@ -82,4 +83,4 @@ The search text, the filters and the sort.
 ## Endpoints
 
 Search, sorts and filters run in the browser, over `GET /me/library/items`. Starting a Reading sends
-today's date, and the Length if given.
+today's date. A Length added after goes to `POST /editions/{id}/length`.
