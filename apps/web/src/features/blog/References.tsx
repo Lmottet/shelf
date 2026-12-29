@@ -2,13 +2,13 @@ import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import type { BlogReference, Edition } from '@shelf/contract/model';
+import type { BlogReference, EditionCard } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
 import { useLanguage } from '@/libs/i18n';
 import { formatList } from '@/utils/format';
 
-function Book({ edition }: Readonly<{ edition: Edition }>) {
+function Book({ edition }: Readonly<{ edition: EditionCard }>) {
   const language = useLanguage();
   const authors = edition.authors.map((author) => author.name);
   const series = edition.series.map(({ name, label, position }) => {

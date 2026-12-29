@@ -17308,7 +17308,7 @@
             ],
             "properties": {
               "edition": {
-                "$ref": "#/components/schemas/Edition"
+                "$ref": "#/components/schemas/EditionCard"
               },
               "kind": {
                 "type": "string",
@@ -17995,6 +17995,60 @@
           },
           "source": {
             "$ref": "#/components/schemas/Source"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "EditionCard": {
+        "type": "object",
+        "description": "An Edition as the public blog shows it: what a reader without a Session\ngets, and no more.",
+        "required": [
+          "id",
+          "title",
+          "authors",
+          "series"
+        ],
+        "properties": {
+          "authors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorRef"
+            },
+            "description": "In the order the book lists them."
+          },
+          "bnf_retrieved_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day data was retrieved from the BnF, `YYYY-MM-DD`; null when none\nof it is from there. Its licence asks for the source and this date to\nbe named wherever the data is shown."
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publication_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesMembership"
+            },
+            "description": "The Series it is in, by Series name."
           },
           "title": {
             "type": "string"

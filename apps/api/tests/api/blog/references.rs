@@ -211,8 +211,30 @@ async fn an_edition_card_carries_its_catalogue_data_and_nothing_from_a_library(p
     assert_eq!(card["publication_year"], 1885);
     assert_eq!(card["authors"][0]["name"], "Zola");
     assert_eq!(card["series"][0]["name"], "Les Rougon-Macquart");
-    // Exactly what the catalogue says of the Edition: no Library field.
-    assert_eq!(*card, catalogued);
+    // What the catalogue says of the Edition, in the fields a reader is given
+    // and no other.
+    let mut shown: Vec<&str> = card
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    shown.sort_unstable();
+    assert_eq!(
+        shown,
+        [
+            "authors",
+            "bnf_retrieved_on",
+            "cover_url",
+            "id",
+            "publication_year",
+            "series",
+            "title",
+        ]
+    );
+    for field in shown {
+        assert_eq!(card[field], catalogued[field], "{field}");
+    }
     assert!(card.get("in_my_library").is_none(), "{card}");
     assert!(!public.to_string().contains("secret"));
 

@@ -45,6 +45,7 @@ export * from './createManualEdition';
 export * from './currentReading';
 export * from './discordLink';
 export * from './edition';
+export * from './editionCard';
 export * from './editionHolders';
 export * from './editionOwner';
 export * from './finishedReading';

@@ -57,6 +57,7 @@ The Author and Series merges call `blog::references::repoint` in their transacti
 
 ## Blog, Meetings, push, timer
 
+- `references::hold_targets` is how both `blog::references` and `meetings::references` hold what they point at: the one place that lock order's catalogue step is written for References.
 - `blog` builds its Edition cards with `editions::by_ids` and reads Series and Author names with its own SQL, never calling `series` or `authors`. `blog::images` is the only caller of `storage`.
 - `meetings::write` holds the Admin writes and the notification columns (`schedule_set_at`, `changed_at` and its flags). `meetings::answers` owns the Answers and builds what says who is coming (the counts, `my_answer`, the lists), writing under the same Meeting row lock.
 - `meetings::notifications` owns which pushes are due, to whom, their claims and their fr/en wording, and calls `push`. `meetings::posts` owns the Discord Meeting posts (French wording) and sends them through `discord::posts`; it asks `meetings::answers` how many are going, and shares with `meetings::notifications` the rules of `meetings::schedule` (the quiet time after an edit, the evening before) and the start in words of `meetings::dates`.

@@ -11,7 +11,8 @@ use uuid::Uuid;
 
 use crate::{
     editions::{self, Edition},
-    error::{ApiError, ProblemCode},
+    error::ApiError,
+    references::hold_targets,
 };
 
 const MAX_REFERENCES: usize = 10;
@@ -67,31 +68,15 @@ impl References {
         of_kind.map(|r| r.id).collect()
     }
 
-    /// Refuse a target that does not exist, and hold the others until commit,
-    /// so that none is deleted or merged away under the write.
-    ///
-    /// Ask before locking the Meeting: targets are locked first, in id order, as
-    /// a merge locks its pair.
+    /// [`hold_targets`] of these.
     pub(super) async fn hold_targets(&self, tx: &mut PgConnection) -> Result<(), ApiError> {
-        let editions = sqlx::query_scalar!(
-            "SELECT id FROM editions WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
+        hold_targets(
+            tx,
             &self.ids(MeetingReferenceKind::Edition),
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-        let series = sqlx::query_scalar!(
-            "SELECT id FROM series WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
             &self.ids(MeetingReferenceKind::Series),
+            &[],
         )
-        .fetch_all(&mut *tx)
-        .await?;
-        if editions.len() + series.len() < self.0.len() {
-            return Err(ApiError::Refused {
-                code: ProblemCode::ReferenceNotFound,
-                detail: "a Reference names nothing in the shared catalogue".into(),
-            });
-        }
-        Ok(())
+        .await
     }
 
     /// Make these the References of `meeting`, in place of any it had. The

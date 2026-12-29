@@ -5,13 +5,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BlogReferenceName } from './blogReferenceName';
-import type { Edition } from './edition';
+import type { EditionCard } from './editionCard';
 
 /**
  * A Reference as its card: the catalogue's current metadata.
  */
 export type BlogReference = {
-  edition: Edition;
+  edition: EditionCard;
   kind: 'edition';
 } | {
   kind: 'series';
