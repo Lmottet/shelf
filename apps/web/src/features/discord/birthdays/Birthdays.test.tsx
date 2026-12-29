@@ -16,6 +16,7 @@ import {
 } from '@shelf/contract';
 
 import { aMe, apiUrl, meHandler } from '@/test/api';
+import { fakeContent } from '@/test/fake-content';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -40,51 +41,21 @@ function aBirthday(overrides: Partial<Birthday> = {}): Birthday {
 
 const fig = aBirthday({ id: 'birthday-fig', name: 'Fig', month: 3, day: 10, body: 'Seeds', guild_ids: [] });
 
-interface Written {
-  birthdays: Birthday[];
-  sent: BirthdayInput[];
-  deleted: string[];
-}
-
-type Resolver = (info: { request: Request }) => Promise<Response>;
-
-/** Replacing and deleting one Birthday, as the API does. */
-function birthdayHandlers(state: Written, id: string, replace: Resolver) {
-  const remove = () => {
-    state.deleted.push(id);
-    state.birthdays = state.birthdays.filter((other) => other.id !== id);
-    return new HttpResponse(null, { status: 204 });
-  };
-  const putUrl = apiUrl(getReplaceBirthdayUrl(id));
-  const goneUrl = apiUrl(getDeleteBirthdayUrl(id));
-  return [http.put(putUrl, replace), http.delete(goneUrl, remove)];
-}
-
 /** The API holding these Birthdays, recording what is written to it. */
 function api(birthdays: Birthday[], language: Language = 'en') {
-  const state: Written = { birthdays, sent: [], deleted: [] };
-  const write =
-    (id: string, status: number) =>
-    async ({ request }: { request: Request }) => {
-      const input = (await request.json()) as BirthdayInput;
-      state.sent.push(input);
-      const saved = { id, ...input };
-      state.birthdays = [...state.birthdays.filter((other) => other.id !== id), saved];
-      return HttpResponse.json(saved, { status });
-    };
+  const { state, handlers } = fakeContent<BirthdayInput, Birthday>(
+    birthdays,
+    { list: getListBirthdaysUrl(), create: getCreateBirthdayUrl(), replace: getReplaceBirthdayUrl, remove: getDeleteBirthdayUrl },
+    { newId: 'birthday-new' },
+  );
   const guildsUrl = apiUrl(getListGuildsUrl());
   const channelsUrl = apiUrl(getListGuildChannelsUrl(book.id));
-  const listUrl = apiUrl(getListBirthdaysUrl());
-  const postUrl = apiUrl(getCreateBirthdayUrl());
-  const create = write('birthday-new', 201);
   server.use(
     meHandler(aMe({ role: 'admin', language })),
     http.get(guildsUrl, () => HttpResponse.json([book])),
     // The Guild cards, where the Discord section opens.
     http.get(channelsUrl, () => HttpResponse.json([])),
-    http.get(listUrl, () => HttpResponse.json(state.birthdays)),
-    http.post(postUrl, create),
-    ...birthdays.flatMap(({ id }) => birthdayHandlers(state, id, write(id, 200))),
+    ...handlers,
   );
   return state;
 }

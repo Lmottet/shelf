@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw';
 
 import {
+  getListItemLoansUrl,
+  getListItemQuotesUrl,
   getListLibraryItemsUrl,
   type Format,
   type Ownership,
@@ -10,7 +12,8 @@ import {
   type SeriesMembership,
 } from '@shelf/contract';
 
-import { apiUrl } from './api';
+import { aMe, apiUrl, meHandler } from './api';
+import { server } from './server';
 
 interface ItemOptions {
   author?: string;
@@ -75,4 +78,21 @@ export function aQuote(item: OwnLibraryItem): Quote {
 /** `GET /me/library/items` answers with what `items` holds when it is asked. */
 export function itemsHandler(items: () => OwnLibraryItem[] = () => []) {
   return http.get(apiUrl(getListLibraryItemsUrl()), () => HttpResponse.json(items()));
+}
+
+/** The library of a User reading in English, held in memory: change `items` to change what it answers. */
+export function fakeLibrary(...items: OwnLibraryItem[]) {
+  const held = { items };
+  server.use(
+    meHandler(aMe({ language: 'en' })),
+    itemsHandler(() => held.items),
+  );
+  return held;
+}
+
+/** No Quote and no Loan, unless some Quotes are given. */
+export function quotesAndLoans(book: OwnLibraryItem, quotes: Quote[] = []) {
+  const quotesUrl = apiUrl(getListItemQuotesUrl(book.id));
+  const loansUrl = apiUrl(getListItemLoansUrl(book.id));
+  return [http.get(quotesUrl, () => HttpResponse.json(quotes)), http.get(loansUrl, () => HttpResponse.json([]))];
 }
