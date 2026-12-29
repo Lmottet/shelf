@@ -2,7 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { getAddLibraryItemUrl, getGetAuthorUrl, getGetEditionHoldersUrl, getGetEditionUrl, getListLibraryItemsUrl } from '@shelf/contract';
+import {
+  getAddLibraryItemUrl,
+  getCreateReadingUrl,
+  getGetAuthorUrl,
+  getGetEditionHoldersUrl,
+  getGetEditionUrl,
+  getListLibraryItemsUrl,
+} from '@shelf/contract';
 import type { AddItem, AuthorPage, OwnLibraryItem } from '@shelf/contract/model';
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
@@ -34,11 +41,30 @@ describe('An Author', () => {
     renderApp(`/authors/${id}`, en);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Octavia Butler' })).toBeVisible();
-    expect(await screen.findByText('You have it · Finished')).toBeVisible();
+    expect(await screen.findByText('You · Finished')).toBeVisible();
     expect(screen.getByText('1987 · English')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Dawn' })).toHaveAttribute('href', `/books/${other.edition.id}`);
     expect(screen.queryByRole('button', { name: 'Wishlist: Kindred' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Wishlist: Dawn' })).toBeVisible();
+  });
+
+  it('starts a book of yours from its row', async () => {
+    const mine = anItem('Kindred');
+    const held = fakeLibrary(mine);
+    const startUrl = apiUrl(getCreateReadingUrl(mine.id));
+    server.use(
+      authorHandler({ editions: [mine.edition] }),
+      http.post(startUrl, () => {
+        held.items = [{ ...mine, reading_status: 'reading', current_reading: { id: 'r1' } }];
+        return HttpResponse.json({ id: 'r1' }, { status: 201 });
+      }),
+    );
+    const { user } = renderApp(`/authors/${id}`, en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+
+    expect(await screen.findByRole('button', { name: 'Finish Kindred' })).toBeVisible();
+    expect(screen.getByText('You · Reading')).toBeVisible();
   });
 
   it('puts a book on your Wishlist in one press, and keeps your place', async () => {

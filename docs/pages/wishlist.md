@@ -40,6 +40,8 @@ The list does not say who in the group owns a book: that is on the book page.
 "Got it" only ever means owning. Borrowing a wished book is a separate flow that starts on the book
 page, with who it is from.
 
+A Wishlist book can also be started and finished here, as on [My library](library.md).
+
 ## States
 
 - **Empty Wishlist:** one warm line and "Add a book".

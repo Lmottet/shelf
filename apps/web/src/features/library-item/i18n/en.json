@@ -113,7 +113,7 @@
   "yours": {
     "have": "You have it",
     "wishlist": "On your Wishlist",
-    "mark": "{{have}} · {{status}}",
+    "mark": "You · {{status}}",
     "failed": "Your books didn’t load."
   }
 }

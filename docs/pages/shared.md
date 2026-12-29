@@ -55,6 +55,9 @@ On desktop, from about 1024 px wide, opening a book or a Meeting from a list kee
   autosave.
 - Leaving a page with unsaved changes asks first.
 
+A book of yours in a list that is not a Library (a Series, an Author, a Meeting) also offers Start
+or Finish beside its mark, as on [My library](library.md).
+
 ## Confirming
 
 Finishing and stopping a Reading can be taken back on the spot. Nothing else has an undo. A confirmation is asked only when something typed or recorded would be lost for

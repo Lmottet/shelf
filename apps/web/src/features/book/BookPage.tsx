@@ -22,6 +22,7 @@ import { Holders } from './Holders';
 import { textLink } from './Parts';
 import { TheirCopy } from './TheirCopy';
 import { YourCopy } from './YourCopy';
+import { YourStrip } from './YourStrip';
 
 const route = getRouteApi('/_authenticated/_frame/books/$editionId');
 
@@ -58,7 +59,12 @@ function Copy({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: st
   const isIgnored = libraryId === undefined || (library.data ? !theirs : isNotFound(library.error));
   let shown = null;
   if (libraryId !== undefined && theirs && library.data) {
-    shown = <TheirCopy key={libraryId} editionId={edition.id} libraryId={libraryId} name={library.data.library.owner.display_name} item={theirs} />;
+    shown = (
+      <div className='flex flex-col gap-8'>
+        <YourStrip editionId={edition.id} />
+        <TheirCopy key={libraryId} editionId={edition.id} libraryId={libraryId} name={library.data.library.owner.display_name} item={theirs} />
+      </div>
+    );
   } else if (!isIgnored) {
     shown = library.error ? <LoadFailure error={library.error} onRetry={() => void library.refetch()} /> : <Loading />;
   }
