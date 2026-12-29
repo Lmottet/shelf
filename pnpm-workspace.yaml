@@ -36,7 +36,7 @@ allowBuilds:
   # Its binary comes from the platform package (an optional dependency): the script would only fetch it again.
   "@sentry/cli": false
   esbuild: false
-  # Wrangler only uploads static files here: it never runs the local Worker runtime or resizes images.
+  # The local Worker runtime comes from workerd's platform package, and nothing resizes images.
   sharp: false
   workerd: false
 permissions:

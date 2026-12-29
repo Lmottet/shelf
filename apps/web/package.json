@@ -36,6 +36,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
     "@eslint-react/eslint-plugin": "5.30.10",
     "@eslint/js": "catalog:",
     "@sentry/vite-plugin": "11.29.0",
@@ -51,6 +52,7 @@
     "@types/react-dom": "19.3.0",
     "@typescript/native": "catalog:",
     "@vitejs/plugin-react": "6.4.0",
+    "cf": "1.4.0",
     "eslint": "10.17.0",
     "eslint-config-prettier": "catalog:",
     "eslint-plugin-react-hooks": "7.1.1",
@@ -63,7 +65,6 @@
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
     "vite": "8.4.6",
-    "vitest": "catalog:",
-    "wrangler": "4.177.0"
+    "vitest": "catalog:"
   }
 }

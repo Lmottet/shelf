@@ -208,11 +208,11 @@ Use **two buckets**: `shelf-blog` for production and `shelf-blog-dev` for local 
 
 ### Web app
 
-Static assets on Cloudflare Workers (`apps/web/wrangler.jsonc`, which names the custom domain). Every Deploy builds it with `API_BASE_URL` as `VITE_API_URL` and runs `wrangler deploy`, once the API release is healthy.
+Static assets on Cloudflare Workers (`apps/web/cloudflare.config.ts`, which names the custom domain). Every Deploy builds it with `API_BASE_URL` as `VITE_API_URL` and runs `cf deploy --prebuilt`, once the API release is healthy.
 
 - **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
 - The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
-- **Security headers:** the build writes `dist/_headers` (`apps/web/src/libs/security-headers.ts`), which Cloudflare applies to every asset. Its Content Security Policy allows the API in `VITE_API_URL` and the inline scripts of `index.html`, so a script Cloudflare injects (Web Analytics, Rocket Loader) is blocked until the policy names it.
+- **Security headers:** the build writes `_headers` beside the assets (`apps/web/src/libs/security-headers.ts`), which Cloudflare applies to every asset. Its Content Security Policy allows the API in `VITE_API_URL` and the inline scripts of `index.html`, so a script Cloudflare injects (Web Analytics, Rocket Loader) is blocked until the policy names it.
 - **Error reports:** the deploy gives the build `SENTRY_WEB_DSN` and uploads its source maps with `SENTRY_AUTH_TOKEN`, then deletes them. A failed upload (Sentry down, a bad token) only warns, and that release's web stacks stay minified. **A Deploy fails before releasing the API while either is missing**, so set both before merging the change that reads them:
   1. In Sentry, set up the project `shelf-web` as `shelf-api` was ("Error reports (Sentry)"): IP storage off, the `$user.geo.**` removal rule, one email alert on a new issue or a regression. (Done 2026-12-27.)
   2. Its DSN (Settings > Client Keys) goes in the `SENTRY_WEB_DSN` **variable** of the `production` Environment: it is public, the built page holds it.

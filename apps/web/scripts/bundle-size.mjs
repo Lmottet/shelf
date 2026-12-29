@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
  */
 const budget = 300_000;
 
-/** The gzipped size of the entry script and of everything `dist/index.html` preloads with it. */
+/** The gzipped size of the entry script and of everything the built `index.html` preloads with it. */
 export function firstLoadBytes(dist) {
   const page = readFileSync(join(dist, 'index.html'), 'utf8');
   const scripts = page
@@ -23,7 +23,7 @@ export function firstLoadBytes(dist) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const bytes = firstLoadBytes(resolve(import.meta.dirname, '../dist'));
+  const bytes = firstLoadBytes(resolve(import.meta.dirname, '../.cloudflare/output/v1/workers/default/assets'));
   const inKb = (value) => `${(value / 1000).toFixed(1)} kB`;
   console.log(`First load: ${inKb(bytes)} of gzipped JavaScript, budget ${inKb(budget)}.`);
   if (bytes > budget) {

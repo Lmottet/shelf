@@ -1,3 +1,4 @@
+import { cloudflare } from '@cloudflare/vite-plugin';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
 import { sentryVitePlugin } from '@sentry/vite-plugin';
@@ -75,6 +76,8 @@ export default defineConfig(({ mode }) => {
       tanstackRouter({ autoCodeSplitting: true, target: 'react', routeFileIgnorePattern: String.raw`\.(test|spec)\.tsx?$` }),
       react(),
       tailwindcss(),
+      // Vitest runs the app in jsdom, not in the Workers runtime.
+      mode !== 'test' && cloudflare({ types: { generate: false } }),
       env && headersFile(env.VITE_API_URL, env.VITE_SENTRY_DSN),
       env && uploadToken ? sourceMapUpload(uploadToken) : undefined,
     ],
