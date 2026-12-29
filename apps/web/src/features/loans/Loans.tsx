@@ -16,8 +16,8 @@ import { useBorrowedLoans, useOwnLoans } from '@/domain/loan/queries';
 
 import { lendButtonId, LendDialog } from './LendDialog';
 import { LoanEntry, loanTitleId } from './LoanEntry';
-import { canAdd, groupLoans, searchLoans, type LoanRow } from './loans';
 import { LoansBeside } from './LoansBeside';
+import { canAdd, groupLoans, searchLoans, type LoanRow } from './rows';
 
 const searchId = 'loan-search';
 
