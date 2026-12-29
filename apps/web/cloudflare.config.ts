@@ -9,7 +9,12 @@ export default defineConfig({
     name: 'shelf-web',
     compatibilityDate: '2026-12-22',
     entrypoint: './src/worker/index.ts',
-    env: { ASSETS: bindings.assets() },
+    env: {
+      ASSETS: bindings.assets(),
+      // One reader's blog pages that are not already cached. The namespace is any number no other
+      // rate limiter of the account uses.
+      READS: bindings.rateLimit({ namespace: '1001', simple: { limit: 60, period: 60 } }),
+    },
     assets: {
       // Every unknown path answers index.html, so the router handles deep links and reloads.
       notFoundHandling: 'single-page-application',

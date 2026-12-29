@@ -25,6 +25,8 @@ allows 10 ms of CPU per request.
   writes it again on each visit to `/`.
 - **The Worker also serves `/assets/*`**, to have them kept for good and to answer 404 for a file
   that is not there.
+- **The Worker limits each reader** (60 requests a minute that reach it) before it asks the API, and
+  sets its own headers: the blog's policy allows no script.
 - **Dark mode is CSS**: the shared dark tokens, under `prefers-color-scheme`.
 - **The Worker's errors stay in Cloudflare's logs**, an exception to ADR 0015: no Sentry SDK, which
   would cost CPU time and a second allow-list. An uptime monitor on `/blog` says when it is down.
@@ -61,6 +63,7 @@ framework.
 - A deploy empties the cache. While it is on, static files count towards the 100,000 free requests a
   day.
 - The API sees the Worker's address, not the reader's, so all blog reads share one rate-limit bucket.
+  The Worker's own limit keeps one reader from spending it. It counts per Cloudflare location.
 - `cf` and version 2 of the plugin date from December 2026 and may still move. `cf migrate` refuses
   TanStack Router projects, so `cloudflare.config.ts` is written by hand.
 - `deploy.yml` and `infra/SETUP.md` move from Wrangler to `cf` with the change.

@@ -4,6 +4,7 @@
 import { listPublicPosts } from '@/domain/blog/public';
 import { blogFeedHref } from '@/features/blog/links';
 import { hasMemberMarker, memberCookie } from '@/libs/cookies/member-marker';
+import { blogPolicy, commonHeaders } from '@/libs/page-headers';
 
 import { atomFeed, sitemap } from './feeds';
 import { listPage, notFoundPage, postPage, type Page } from './Pages';
@@ -12,17 +13,9 @@ import { cached, logLoadFailure } from './policy';
 export interface Bindings {
   /** The built web app. */
   ASSETS: { fetch: (request: Request | URL) => Promise<Response> };
+  /** How often one reader may make the Worker ask the API (cloudflare.config.ts). */
+  READS: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
 }
-
-/** `_headers` sets these on the assets, never on what a Worker writes: they are copied over. */
-const securityHeaderNames = [
-  'content-security-policy',
-  'permissions-policy',
-  'referrer-policy',
-  'strict-transport-security',
-  'x-content-type-options',
-  'x-frame-options',
-];
 
 /** As the API's slugs are (apps/api/src/blog/slug.rs): nothing else goes into its address. */
 const slugPath = /^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
@@ -30,33 +23,47 @@ const slugPath = /^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 /** How long `/` waits to learn whether there is a Post, before serving the app. */
 const homePatience = 3000;
 
-/** Every response the Worker writes itself goes through here. */
-async function respond(env: Bindings, address: URL, body: string | null, status: number, init: Record<string, string>) {
-  const shell = await env.ASSETS.fetch(new URL('/', address));
-  const headers = new Headers(init);
-  for (const name of securityHeaderNames) {
-    const value = shell.headers.get(name);
-    if (value !== null) headers.set(name, value);
-  }
-  return new Response(body, { status, headers });
+/** Every response the Worker writes itself goes through here: `_headers` sets nothing on those. */
+function respond(body: string | null, status: number, init: Record<string, string>) {
+  return new Response(body, { status, headers: { ...init, ...commonHeaders, 'content-security-policy': blogPolicy } });
 }
 
-const html = (env: Bindings, address: URL, page: Page) =>
-  respond(env, address, page.html, page.status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': page.cacheControl });
+const html = (page: Page) => respond(page.html, page.status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': page.cacheControl });
 
-async function xmlDocument(env: Bindings, address: URL, type: string, write: (origin: string) => Promise<string>) {
+async function xmlDocument(address: URL, type: string, write: (origin: string) => Promise<string>) {
   try {
     const body = await write(address.origin);
-    return await respond(env, address, body, 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': cached });
+    return respond(body, 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': cached });
   } catch (error) {
     logLoadFailure(address, error);
-    return respond(env, address, '', 503, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+    return respond('', 503, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
   }
 }
 
-async function hasPosts(): Promise<boolean> {
+/**
+ * Whether this reader may make the API work once more. The API limits by address, and sees one for
+ * every reader of the blog, so one of them must not spend what all share.
+ */
+async function isAllowed(request: Request, env: Bindings): Promise<boolean> {
+  const { success } = await env.READS.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' });
+  return success;
+}
+
+const tooMany = () =>
+  respond('Too many requests', 429, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' });
+
+/** How long an isolate goes on with its answer about there being a Post. */
+const remembered = 5 * 60_000;
+
+// Per set of bindings, so per isolate.
+const postsSeen = new WeakMap<Bindings, { any: boolean; until: number }>();
+
+async function hasPosts(env: Bindings): Promise<boolean> {
+  const seen = postsSeen.get(env);
+  if (seen && Date.now() < seen.until) return seen.any;
   try {
     const { posts } = await listPublicPosts({}, AbortSignal.timeout(homePatience));
+    postsSeen.set(env, { any: posts.length > 0, until: Date.now() + remembered });
     return posts.length > 0;
   } catch (error) {
     console.error('could not tell whether the blog has a Post', { error: String(error) });
@@ -68,8 +75,8 @@ async function hasPosts(): Promise<boolean> {
 async function home(request: Request, env: Bindings, address: URL): Promise<Response> {
   const isMember = hasMemberMarker(request.headers.get('cookie') ?? '');
   // A member is not made to wait for the API.
-  if (!isMember && (await hasPosts())) {
-    return respond(env, address, null, 302, { location: '/blog', 'cache-control': 'private, no-store' });
+  if (!isMember && (await hasPosts(env))) {
+    return respond(null, 302, { location: '/blog', 'cache-control': 'private, no-store' });
   }
   const app = await env.ASSETS.fetch(request);
   const response = new Response(app.body, app);
@@ -83,10 +90,10 @@ async function home(request: Request, env: Bindings, address: URL): Promise<Resp
  * A built file, named after its content, so it never changes. A missing one answers the app's page,
  * which would be kept under a script's address: it is a 404 instead.
  */
-async function asset(request: Request, env: Bindings, address: URL): Promise<Response> {
+async function asset(request: Request, env: Bindings): Promise<Response> {
   const file = await env.ASSETS.fetch(request);
   if (file.headers.get('content-type')?.startsWith('text/html')) {
-    return respond(env, address, 'Not found', 404, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    return respond('Not found', 404, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
   }
   const response = new Response(file.body, file);
   if (file.ok || file.status === 304) response.headers.set('cache-control', 'public, max-age=31536000, immutable');
@@ -98,15 +105,24 @@ async function route(request: Request, env: Bindings): Promise<Response> {
   const { pathname, search } = address;
   if (request.method !== 'GET' && request.method !== 'HEAD') return env.ASSETS.fetch(request);
   if (pathname === '/') return home(request, env, address);
-  if (pathname === '/blog') return html(env, address, await listPage(address));
-  if (pathname === '/blog/') return respond(env, address, null, 308, { location: `/blog${search}` });
-  if (pathname === blogFeedHref) return xmlDocument(env, address, 'application/atom+xml', atomFeed);
-  if (pathname === '/blog/sitemap.xml') return xmlDocument(env, address, 'application/xml', sitemap);
-  if (pathname.startsWith('/blog/')) {
-    const slug = slugPath.exec(pathname)?.[1];
-    return html(env, address, slug === undefined ? notFoundPage() : await postPage(address, slug));
+  if (pathname === '/blog/') return respond(null, 308, { location: `/blog${search}` });
+  if (pathname === '/blog' || pathname.startsWith('/blog/')) return blog(request, env, address);
+  return pathname.startsWith('/assets/') ? asset(request, env) : env.ASSETS.fetch(request);
+}
+
+/** The blog's own addresses, each of which asks the API. */
+async function blog(request: Request, env: Bindings, address: URL): Promise<Response> {
+  const { pathname, search } = address;
+  // A link typed or pasted with a slash at its end names the same Post.
+  if (pathname.length > '/blog/'.length && pathname.endsWith('/') && slugPath.test(pathname.slice(0, -1))) {
+    return respond(null, 308, { location: `${pathname.slice(0, -1)}${search}` });
   }
-  return pathname.startsWith('/assets/') ? asset(request, env, address) : env.ASSETS.fetch(request);
+  if (!(await isAllowed(request, env))) return tooMany();
+  if (pathname === '/blog') return html(await listPage(address));
+  if (pathname === blogFeedHref) return xmlDocument(address, 'application/atom+xml', atomFeed);
+  if (pathname === '/blog/sitemap.xml') return xmlDocument(address, 'application/xml', sitemap);
+  const slug = slugPath.exec(pathname)?.[1];
+  return html(slug === undefined ? notFoundPage() : await postPage(address, slug));
 }
 
 export default { fetch: route };
