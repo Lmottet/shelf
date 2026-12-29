@@ -35,7 +35,7 @@ extend-glob = [
     "fr.ts",
     "fr.json",
     # The app's description, and what machines are told about it.
-    "apps/web/index.html",
+    "index.html",
     "llms.txt",
     "member-pages.ts",
     "admin-pages.ts",
