@@ -1,9 +1,9 @@
 import type { BlogPostSummary } from '@shelf/contract/model';
 
 import { listPublicPosts } from '@/domain/blog/public';
-import { blogListHref, blogPostHref } from '@/features/blog/links';
+import { blogFeedHref, blogListHref, blogPostHref } from '@/features/blog/links';
 
-const patience = 15_000;
+import { patience } from './policy';
 
 /** The Free plan allows 50 requests to other hosts per request: 800 Posts fit under this. */
 const mostPages = 40;
@@ -21,7 +21,7 @@ const changedAt = (post: BlogPostSummary) => post.updated_at ?? post.published_a
 /** The newest Posts of both languages, with excerpts only. */
 export async function atomFeed(origin: string): Promise<string> {
   const { posts } = await listPublicPosts({}, AbortSignal.timeout(patience));
-  const feed = origin + '/blog/feed.xml';
+  const feed = origin + blogFeedHref;
   const updated =
     posts
       .map((post) => changedAt(post))

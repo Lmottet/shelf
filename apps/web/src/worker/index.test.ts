@@ -123,6 +123,16 @@ describe('the list', () => {
     expect(await response.text()).toContain('href="/blog?language=en&amp;cursor=older"');
   });
 
+  it('does not find a page address the API cannot read', async () => {
+    server.use(
+      http.get(listUrl, () =>
+        HttpResponse.json(aProblem(400, 'validation'), { status: 400, headers: { 'content-type': 'application/problem+json' } }),
+      ),
+    );
+    const response = await ask('/blog?cursor=junk');
+    expect(response.status).toBe(404);
+  });
+
   it('refuses a language that does not exist', async () => {
     const response = await ask('/blog?language=de');
     expect(response.status).toBe(404);
@@ -140,6 +150,13 @@ describe('the feed and the sitemap', () => {
     expect(feed.querySelector(':scope entry > title')?.textContent).toBe(post.title);
     expect(feed.querySelector(':scope entry > summary')?.textContent).toBe(post.excerpt);
     expect(feed.querySelector(':scope entry > content')).toBeNull();
+  });
+
+  it.each(['/blog/feed.xml', '/blog/sitemap.xml'])('answers 503 for %s when the API fails', async (path) => {
+    server.use(failing(getListBlogPostsUrl(), 500, 'internal'));
+    const response = await ask(path);
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
   it('follows every page of the list into the sitemap', async () => {
@@ -164,6 +181,7 @@ describe('the home address', () => {
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('/blog');
     expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'self'");
   });
 
   it('serves the app while the blog is empty', async () => {
@@ -194,5 +212,6 @@ describe('a built file', () => {
   it('that is missing is a 404, not the app’s page', async () => {
     const response = await ask('/assets/gone.js');
     expect(response.status).toBe(404);
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'self'");
   });
 });

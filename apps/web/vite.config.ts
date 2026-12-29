@@ -11,7 +11,7 @@ import { parseEnv } from './src/libs/env-schema.ts';
 import { securityHeaders } from './src/libs/security-headers.ts';
 import { warnOfFailedUpload } from './src/libs/source-map-warning.ts';
 
-/** Writes `dist/_headers`, from what this build calls and the page it ships. */
+/** Writes `_headers` beside the assets, from what this build calls and the page it ships. */
 function headersFile(apiUrl: string, sentryDsn: string | undefined): Plugin {
   return {
     name: 'shelf:headers-file',

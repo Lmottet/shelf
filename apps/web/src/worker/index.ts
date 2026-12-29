@@ -2,10 +2,12 @@
 // built assets' caching. `cloudflare.config.ts` says which paths reach it; the rest are static files.
 
 import { listPublicPosts } from '@/domain/blog/public';
+import { blogFeedHref } from '@/features/blog/links';
 import { hasMemberMarker, memberCookie } from '@/utils/member-marker';
 
 import { atomFeed, sitemap } from './feeds';
 import { listPage, notFoundPage, postPage, type Page } from './Pages';
+import { cached, logLoadFailure } from './policy';
 
 export interface Bindings {
   /** The built web app. */
@@ -28,9 +30,10 @@ const slugPath = /^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 /** How long `/` waits to learn whether there is a Post, before serving the app. */
 const homePatience = 3000;
 
-async function respond(env: Bindings, address: URL, body: string, status: number, type: string, cacheControl: string) {
+/** Every response the Worker writes itself goes through here. */
+async function respond(env: Bindings, address: URL, body: string | null, status: number, init: Record<string, string>) {
   const shell = await env.ASSETS.fetch(new URL('/', address));
-  const headers = new Headers({ 'content-type': type, 'cache-control': cacheControl });
+  const headers = new Headers(init);
   for (const name of securityHeaderNames) {
     const value = shell.headers.get(name);
     if (value !== null) headers.set(name, value);
@@ -39,15 +42,15 @@ async function respond(env: Bindings, address: URL, body: string, status: number
 }
 
 const html = (env: Bindings, address: URL, page: Page) =>
-  respond(env, address, page.html, page.status, 'text/html; charset=utf-8', page.cacheControl);
+  respond(env, address, page.html, page.status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': page.cacheControl });
 
 async function xmlDocument(env: Bindings, address: URL, type: string, write: (origin: string) => Promise<string>) {
   try {
     const body = await write(address.origin);
-    return await respond(env, address, body, 200, `${type}; charset=utf-8`, 'public, max-age=300, stale-while-revalidate=86400');
+    return await respond(env, address, body, 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': cached });
   } catch (error) {
-    console.error('the blog could not load', { path: address.pathname, error: String(error) });
-    return respond(env, address, '', 503, 'text/plain; charset=utf-8', 'no-store');
+    logLoadFailure(address, error);
+    return respond(env, address, '', 503, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
   }
 }
 
@@ -66,7 +69,7 @@ async function home(request: Request, env: Bindings, address: URL): Promise<Resp
   const isMember = hasMemberMarker(request.headers.get('cookie') ?? '');
   // A member is not made to wait for the API.
   if (!isMember && (await hasPosts())) {
-    return new Response(null, { status: 302, headers: { location: '/blog', 'cache-control': 'private, no-store' } });
+    return respond(env, address, null, 302, { location: '/blog', 'cache-control': 'private, no-store' });
   }
   const app = await env.ASSETS.fetch(request);
   const response = new Response(app.body, app);
@@ -80,10 +83,10 @@ async function home(request: Request, env: Bindings, address: URL): Promise<Resp
  * A built file, named after its content, so it never changes. A missing one answers the app's page,
  * which would be kept under a script's address: it is a 404 instead.
  */
-async function asset(request: Request, env: Bindings): Promise<Response> {
+async function asset(request: Request, env: Bindings, address: URL): Promise<Response> {
   const file = await env.ASSETS.fetch(request);
   if (file.headers.get('content-type')?.startsWith('text/html')) {
-    return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
+    return respond(env, address, 'Not found', 404, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
   }
   const response = new Response(file.body, file);
   if (file.ok || file.status === 304) response.headers.set('cache-control', 'public, max-age=31536000, immutable');
@@ -96,14 +99,14 @@ async function route(request: Request, env: Bindings): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return env.ASSETS.fetch(request);
   if (pathname === '/') return home(request, env, address);
   if (pathname === '/blog') return html(env, address, await listPage(address));
-  if (pathname === '/blog/') return new Response(null, { status: 308, headers: { location: `/blog${search}` } });
-  if (pathname === '/blog/feed.xml') return xmlDocument(env, address, 'application/atom+xml', atomFeed);
+  if (pathname === '/blog/') return respond(env, address, null, 308, { location: `/blog${search}` });
+  if (pathname === blogFeedHref) return xmlDocument(env, address, 'application/atom+xml', atomFeed);
   if (pathname === '/blog/sitemap.xml') return xmlDocument(env, address, 'application/xml', sitemap);
   if (pathname.startsWith('/blog/')) {
     const slug = slugPath.exec(pathname)?.[1];
     return html(env, address, slug === undefined ? notFoundPage() : await postPage(address, slug));
   }
-  return pathname.startsWith('/assets/') ? asset(request, env) : env.ASSETS.fetch(request);
+  return pathname.startsWith('/assets/') ? asset(request, env, address) : env.ASSETS.fetch(request);
 }
 
 export default { fetch: route };

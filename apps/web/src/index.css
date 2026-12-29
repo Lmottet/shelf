@@ -16,7 +16,17 @@
 }
 
 /* Dark mode is the .dark class (set from prefers-color-scheme, see src/libs/color-scheme.ts). */
-@custom-variant dark (&:is(.dark *));
+/* The blog runs no script, so nothing sets the class there: it follows the system's scheme. */
+@custom-variant dark {
+  &:is(.dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:is(.blog *) {
+      @slot;
+    }
+  }
+}
 
 /* Exposes the shared tokens as Tailwind colours and radii. Lives here, never in the shared file. */
 @theme inline {

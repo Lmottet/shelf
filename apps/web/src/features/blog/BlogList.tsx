@@ -61,10 +61,11 @@ export function BlogList({
   posts,
   picked,
   nextCursor,
-}: Readonly<{ posts: readonly BlogPostSummary[]; picked?: Language; nextCursor?: string | null }>) {
+  isOlder = false,
+}: Readonly<{ posts: readonly BlogPostSummary[]; picked?: Language; nextCursor?: string | null; isOlder?: boolean }>) {
   const { t } = useTranslation('blog');
   // Nothing at all to filter: the line says it, without the language links.
-  const isEmptyBlog = posts.length === 0 && !picked;
+  const isEmptyBlog = posts.length === 0 && !picked && !isOlder;
   return (
     <div className='flex flex-col gap-5'>
       <h1 className='text-4xl leading-[1.15] font-semibold tracking-tight'>{t('title')}</h1>
@@ -76,6 +77,12 @@ export function BlogList({
             {t('allPosts')}
           </a>
         </p>
+      ) : null}
+      {/* A page past the last Post: the ones it listed have since been unpublished. */}
+      {isOlder && !picked && posts.length === 0 ? (
+        <a href={blogListHref()} className='self-start rounded-sm py-2 font-medium text-primary underline focus-ring'>
+          {t('allPosts')}
+        </a>
       ) : null}
       {posts.length > 0 ? (
         <ul className='-mt-5 divide-y'>

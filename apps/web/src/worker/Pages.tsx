@@ -1,5 +1,5 @@
 import type { Language } from '@shelf/contract/model';
-import { ApiError } from '@shelf/shared';
+import { ApiError, isLanguage } from '@shelf/shared';
 
 import { getPublicPost, listPublicPosts } from '@/domain/blog/public';
 import { BlogList } from '@/features/blog/BlogList';
@@ -10,16 +10,11 @@ import { createStaticI18n } from '@/libs/i18n';
 
 import { renderDocument, type PageHead } from './Document';
 import { renderMarkdown } from './markdown';
+import { cached, logLoadFailure, patience } from './policy';
 
 import '@/components/i18n';
 import '@/features/blog/i18n';
 import '@/features/library-item/i18n';
-
-/** How long a page waits for the API before saying it can't load. */
-const patience = 15_000;
-
-/** What the API's own answers say (apps/api/src/blog/public.rs): a change shows within minutes. */
-const cached = 'public, max-age=300, stale-while-revalidate=86400';
 
 export interface Page {
   html: string;
@@ -38,7 +33,7 @@ export function notFoundPage(language: Language = 'fr'): Page {
 /** A missing Post or an address the API can't read is "not found"; anything else, "can't load". */
 function failurePage(error: unknown, address: URL, language: Language): Page {
   if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return notFoundPage(language);
-  console.error('the blog could not load', { path: address.pathname, error: String(error) });
+  logLoadFailure(address, error);
   const instance = createStaticI18n(language);
   const head = { title: instance.t('blog:loadFailed') };
   return {
@@ -50,7 +45,7 @@ function failurePage(error: unknown, address: URL, language: Language): Page {
 
 export async function listPage(address: URL): Promise<Page> {
   const asked = address.searchParams.get('language');
-  if (asked !== null && asked !== 'fr' && asked !== 'en') return notFoundPage();
+  if (asked !== null && !isLanguage(asked)) return notFoundPage();
   const picked = asked ?? undefined;
   const cursor = address.searchParams.get('cursor') ?? undefined;
   try {
@@ -60,7 +55,7 @@ export async function listPage(address: URL): Promise<Page> {
       title: `${instance.t('blog:title')} · ${instance.t('app:appName')}`,
       url: address.origin + blogListHref(picked, cursor),
     };
-    return found(renderDocument(instance, head, <BlogList posts={posts} picked={picked} nextCursor={next_cursor} />));
+    return found(renderDocument(instance, head, <BlogList posts={posts} picked={picked} nextCursor={next_cursor} isOlder={cursor !== undefined} />));
   } catch (error) {
     return failurePage(error, address, picked ?? 'fr');
   }

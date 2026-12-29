@@ -8,7 +8,7 @@ import { blogListHref } from './links';
 export function BlogLayout({ children }: Readonly<{ children: ReactNode }>) {
   const { t } = useTranslation(['blog', 'app']);
   return (
-    <div className='mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 sm:px-6'>
+    <div className='blog mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 sm:px-6'>
       <header className='flex items-center justify-between gap-4 border-b py-2'>
         <a href={blogListHref()} className='rounded-sm py-2 font-serif text-xl font-semibold tracking-tight focus-ring'>
           {t('app:appName')}

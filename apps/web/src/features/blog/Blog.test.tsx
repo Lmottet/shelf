@@ -1,4 +1,4 @@
-// The blog's parts on their own: no route draws them until the Worker does (ADR 0013).
+// The blog's parts on their own. The pages the Worker makes of them: worker/index.test.ts.
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -92,6 +92,13 @@ describe('the list', () => {
     show(<BlogList posts={[]} />);
     expect(screen.getByText('Nothing published yet.')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('leads back to all Posts from an older page that has emptied', () => {
+    show(<BlogList posts={[]} isOlder />);
+    expect(screen.queryByText('Nothing published yet.')).not.toBeInTheDocument();
+    expect(href('All posts')).toBe('/blog');
+    expect(href('Atom feed')).toBe('/blog/feed.xml');
   });
 
   it('leads back to all Posts when a language has none', () => {

@@ -12,7 +12,8 @@ allows 10 ms of CPU per request.
 **Decision**:
 
 - **One Worker in `apps/web`, same deploy.** It answers `/`, `/blog`, `/blog/{slug}`,
-  `/blog/feed.xml` and `/blog/sitemap.xml`. Every other path stays a static file that never runs it.
+  `/blog/feed.xml`, `/blog/sitemap.xml` and `/assets/*` (below). Every other path stays a static file
+  that never runs it.
 - **React renders to a string, and nothing hydrates.** The Worker reuses the app's components,
   stylesheet and contract client. Reading a Post downloads no application JavaScript.
 - **`markdown-it` with raw HTML off** renders Post bodies.

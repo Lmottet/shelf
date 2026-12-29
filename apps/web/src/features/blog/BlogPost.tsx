@@ -33,7 +33,7 @@ export function BlogPost({ post, bodyHtml }: Readonly<{ post: PublicBlogPost; bo
         ) : null}
         <header className='flex max-w-[58ch] flex-col gap-3'>
           <h1 className='text-4xl leading-[1.15] font-semibold tracking-tight wrap-anywhere'>{post.title}</h1>
-          <PostFacts post={post} withUpdate />
+          <PostFacts post={post} isOwnPage />
           {post.rating ? (
             <p className='flex items-center gap-2 text-sm font-medium'>
               {t('verdict')}
