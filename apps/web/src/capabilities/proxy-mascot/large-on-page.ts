@@ -1,30 +1,42 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useState } from 'react';
 
-/** How many large ones are on the page: while there is one, the frame's stays away. */
-let count = 0;
+/** The large ones on the page, by id: while there is one, the frame's stays away. */
+const larges = new Set<string>();
 const listeners = new Set<() => void>();
 
-function add(step: 1 | -1) {
-  count += step;
-  for (const tell of listeners) tell();
+function tellAll() {
+  for (const listener of listeners) listener();
 }
 
-function subscribe(tell: () => void) {
-  listeners.add(tell);
+/** `tell` hears how things stand at once, then at each change. */
+function watch(tell: (isLarge: boolean) => void) {
+  const listener = () => {
+    tell(larges.size > 0);
+  };
+  listeners.add(listener);
+  listener();
   return () => {
-    listeners.delete(tell);
+    listeners.delete(listener);
   };
 }
 
 /** For a large one: while its caller is on the page, it is the only Proxy there. */
 export function useStandsAlone() {
-  // Before the browser paints, so that two are never seen.
+  const id = useId();
   useLayoutEffect(() => {
-    add(1);
+    larges.add(id);
+    tellAll();
     return () => {
-      add(-1);
+      larges.delete(id);
+      tellAll();
     };
-  }, []);
+  }, [id]);
 }
 
-export const useIsLargeOnPage = () => useSyncExternalStore(subscribe, () => count > 0);
+export function useIsLargeOnPage() {
+  const [isLarge, setIsLarge] = useState(false);
+  // Layout effects, here and above, so that two are never painted even when both arrive at once, as
+  // at a wrong address loaded directly. `useSyncExternalStore` would start listening after the paint.
+  useLayoutEffect(() => watch(setIsLarge), []);
+  return isLarge;
+}
