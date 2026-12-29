@@ -3,7 +3,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
-import { useSongs } from '@/domain/song/queries';
+import { useSongs } from '@/domain/discord-content/queries';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { CommandReply } from '@shelf/contract/model';
 
 import { Button } from '@/components/ui/button';
-import { useCommandReplies } from '@/domain/command-reply/queries';
+import { useCommandReplies } from '@/domain/discord-content/queries';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';

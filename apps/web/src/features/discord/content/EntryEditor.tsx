@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useNavigate, type LinkProps } from '@tanstack/react-router';
 
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
@@ -13,16 +13,16 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
+import { useShowChange, type Change, type Content } from '@/domain/discord-content/queries';
 
 interface EntryEditorProps<Values extends FieldValues, Entry extends { id: string }> {
   title: string;
   form: UseFormReturn<Values>;
   /** The fields. */
   children: ReactNode;
-  /** The list this kind of entry belongs to: its cache and its page. */
-  listKey: QueryKey;
-  /** Applies a change to the entries in what the cache holds, when that is more than the entries. */
-  changeHeld?: (held: unknown, change: (entries: Entry[]) => Entry[]) => unknown;
+  /** The kind of entry this is. */
+  content: Content<Entry>;
+  /** The page of its list. */
   listTo: NonNullable<LinkProps['to']>;
   save: (values: Values) => Promise<Entry>;
   /**
@@ -47,15 +47,14 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   title,
   form,
   children,
-  listKey,
-  changeHeld = (held, change) => change(held as Entry[]),
+  content,
   listTo,
   save,
   refused,
   removal,
 }: Readonly<EntryEditorProps<Values, Entry>>) {
   const { t } = useTranslation(['discord', 'errors']);
-  const queryClient = useQueryClient();
+  const show = useShowChange(content);
   const navigate = useNavigate();
   const leavingRef = useRef(false);
   const isOpenRef = useRef(true);
@@ -68,14 +67,12 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   const { isDirty } = form.formState;
 
   // To the list first: this page would not find a deleted entry in a list already without it.
-  const done = async (change: (entries: Entry[]) => Entry[]) => {
+  const done = (change: Change<Entry>) => {
     leavingRef.current = true;
-    await queryClient.cancelQueries({ queryKey: listKey });
-    // A save can end after the page was left: where they went is where they stay.
-    if (isOpenRef.current) await navigate({ to: listTo });
-    queryClient.setQueryData(listKey, (held: unknown) => (held === undefined ? undefined : changeHeld(held, change)));
-    // The API orders the list.
-    void queryClient.invalidateQueries({ queryKey: listKey });
+    return show(change, async () => {
+      // A save can end after the page was left: where they went is where they stay.
+      if (isOpenRef.current) await navigate({ to: listTo });
+    });
   };
 
   const saving = useMutation({

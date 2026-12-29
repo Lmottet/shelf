@@ -4,7 +4,6 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Birthday } from '@shelf/contract/model';
-import { birthdayList } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
@@ -12,7 +11,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/comp
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { removeBirthday, saveBirthday, useBirthdays } from '@/domain/birthday/queries';
+import { birthdays, useBirthdays } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
@@ -85,18 +84,18 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
     <EntryEditor
       title={birthday ? t('birthdays.edit') : t('birthdays.create')}
       form={form}
-      listKey={birthdayList.key()}
+      content={birthdays}
       listTo='/admin/discord/birthdays'
       save={({ name, month, day, body, scope }) => {
         const input = { name, month: Number(month), day: Number(day), body, guild_ids: sentScope(scope, guilds.data).guild_ids };
-        return saveBirthday(birthday?.id, input);
+        return birthdays.save(birthday?.id, input);
       }}
       {...(birthday
         ? {
             removal: {
               id: birthday.id,
               title: t('birthdays.deleteTitle', { name: birthday.name }),
-              remove: () => removeBirthday(birthday.id),
+              remove: () => birthdays.remove(birthday.id),
             },
           }
         : {})}

@@ -5,14 +5,13 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import type { CommandReply, CommandReplyList, ReplyCommand } from '@shelf/contract/model';
-import { commandReplyList } from '@shelf/shared';
+import type { CommandReply, ReplyCommand } from '@shelf/contract/model';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import { removeCommandReply, saveCommandReply, useCommandReplies } from '@/domain/command-reply/queries';
+import { commandReplies, useCommandReplies } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
@@ -73,22 +72,18 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
     <EntryEditor
       title={reply ? t('commandReplies.edit') : t('commandReplies.create')}
       form={form}
-      listKey={commandReplyList.key()}
-      changeHeld={(held, change) => {
-        const kept = held as CommandReplyList;
-        return { ...kept, replies: change(kept.replies) };
-      }}
+      content={commandReplies}
       listTo='/admin/discord/command-replies'
       save={({ command, reply: text, scope }) => {
         const input = { command, reply: text, ...sentScope(scope, guilds.data) };
-        return saveCommandReply(reply?.id, input);
+        return commandReplies.save(reply?.id, input);
       }}
       {...(reply
         ? {
             removal: {
               id: reply.id,
               title: t('commandReplies.deleteTitle', { command: reply.command, reply: excerpt(reply.reply) }),
-              remove: () => removeCommandReply(reply.id),
+              remove: () => commandReplies.remove(reply.id),
             },
           }
         : {})}
