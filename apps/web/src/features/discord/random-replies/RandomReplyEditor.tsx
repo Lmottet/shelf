@@ -7,7 +7,7 @@ import type { RandomReply } from '@shelf/contract/model';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Field } from '@/components/form/Field';
 import { Textarea } from '@/components/ui/textarea';
 import { randomReplies, useRandomReplies } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
@@ -55,9 +55,6 @@ function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
       scope: scopeOf(held),
     },
   });
-  // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof replyRule>, true>;
-  const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
     <EntryEditor
@@ -79,20 +76,9 @@ function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
           }
         : {})}
     >
-      <FormField
-        control={form.control}
-        name='reply'
-        rules={{ validate: replyRule }}
-        render={({ field, fieldState }) => (
-          <FormItem>
-            <FormLabel>{t('randomReplies.reply')}</FormLabel>
-            <FormControl>
-              <Textarea rows={6} {...field} />
-            </FormControl>
-            <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-          </FormItem>
-        )}
-      />
+      <Field control={form.control} name='reply' label={t('randomReplies.reply')} rules={{ validate: replyRule }}>
+        {(field) => <Textarea rows={6} {...field} />}
+      </Field>
       <ScopeFormField />
     </EntryEditor>
   );

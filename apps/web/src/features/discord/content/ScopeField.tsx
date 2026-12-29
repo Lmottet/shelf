@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Loading } from '@/components/feedback/Loading';
+import { Fieldset } from '@/components/form/Fieldset';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useGuilds } from '@/domain/guild/queries';
@@ -13,7 +14,7 @@ import { sortedIds, type Scope } from './scope';
 interface ScopeFieldProps {
   value: Scope;
   onChange: (scope: Scope) => void;
-  /** What is wrong with the choice, already translated. */
+  /** The key of what is wrong with the choice. */
   error: string | undefined;
   /** False for a kind that must always name its Guilds. */
   allowAll?: boolean;
@@ -32,8 +33,7 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
   };
 
   return (
-    <fieldset className='flex flex-col gap-2' aria-describedby={error ? `${id}-error` : undefined}>
-      <legend className='mb-2 text-sm font-medium'>{t('content.scope')}</legend>
+    <Fieldset legend={t('content.scope')} error={error}>
       {allowAll
         ? [true, false].map((all) => (
             <label key={String(all)} className='flex items-center gap-2'>
@@ -78,11 +78,6 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
           ) : null}
         </div>
       ) : null}
-      {error ? (
-        <p id={`${id}-error`} className='text-sm text-destructive'>
-          {error}
-        </p>
-      ) : null}
-    </fieldset>
+    </Fieldset>
   );
 }

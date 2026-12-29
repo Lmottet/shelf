@@ -7,10 +7,12 @@ import { useTranslation } from 'react-i18next';
 import { displayNameRefusal, displayNameRefusalMessageKey, meKeys, validateDisplayName } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { Field } from '@/components/form/Field';
+import { FieldMessagesContext } from '@/components/form/field-messages';
 import { CenteredPage } from '@/components/layout/CenteredPage';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { saveDisplayName } from '@/domain/me/queries';
 import { shownLanguage } from '@/libs/i18n';
@@ -18,11 +20,12 @@ import { takeReturnPath } from '@/utils/return-path';
 
 const route = getRouteApi('/_authenticated/display-name');
 
+const namespaces = ['displayName', 'errors'] as const;
+
 interface Values {
   displayName: string;
 }
 
-/** A field error holds the message's key, translated when shown. */
 type MessageKey = ReturnType<typeof displayNameRefusalMessageKey>;
 
 /** The shared rule, as a form rule: true, or the key of what is wrong. */
@@ -36,7 +39,7 @@ function checkDisplayName(value: string): true | MessageKey {
  * language on screen is saved with it, since Me's is only a default until then.
  */
 export function DisplayNameStep() {
-  const { t, i18n } = useTranslation(['displayName', 'errors']);
+  const { t, i18n } = useTranslation(namespaces);
   useDocumentTitle(t('title'));
   const { me } = route.useRouteContext();
   const queryClient = useQueryClient();
@@ -72,28 +75,19 @@ export function DisplayNameStep() {
         <h1 className='text-2xl font-semibold'>{t('title')}</h1>
         <p className='text-muted-foreground'>{t('intro')}</p>
       </div>
-      <Form {...form}>
-        <form noValidate className='flex flex-col gap-4' onSubmit={(event) => void submit(event)}>
-          <FormField
-            control={form.control}
-            name='displayName'
-            rules={{ validate: checkDisplayName }}
-            render={({ field, fieldState }) => (
-              <FormItem>
-                <FormLabel>{t('label')}</FormLabel>
-                <FormControl>
-                  <Input autoComplete='nickname' autoFocus {...field} />
-                </FormControl>
-                <FormMessage>{fieldState.error?.message ? t(fieldState.error.message as MessageKey) : null}</FormMessage>
-              </FormItem>
-            )}
-          />
-          {failure === undefined ? null : <ErrorAlert>{t(displayNameRefusalMessageKey(failure))}</ErrorAlert>}
-          <Button type='submit' size='lg' disabled={save.isPending}>
-            {t('submit')}
-          </Button>
-        </form>
-      </Form>
+      <FieldMessagesContext value={namespaces}>
+        <Form {...form}>
+          <form noValidate className='flex flex-col gap-4' onSubmit={(event) => void submit(event)}>
+            <Field control={form.control} name='displayName' label={t('label')} rules={{ validate: checkDisplayName }}>
+              {(field) => <Input autoComplete='nickname' autoFocus {...field} />}
+            </Field>
+            {failure === undefined ? null : <ErrorAlert>{t(displayNameRefusalMessageKey(failure))}</ErrorAlert>}
+            <Button type='submit' size='lg' disabled={save.isPending}>
+              {t('submit')}
+            </Button>
+          </form>
+        </Form>
+      </FieldMessagesContext>
     </CenteredPage>
   );
 }

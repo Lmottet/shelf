@@ -7,7 +7,7 @@ import type { Birthday } from '@shelf/contract/model';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Field } from '@/components/form/Field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
@@ -76,9 +76,6 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
       scope: { all_guilds: false, guild_ids: sortedIds(birthday?.guild_ids ?? []) },
     },
   });
-  // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule> | ReturnType<typeof dayRule>, true> | 'birthdays.monthRequired';
-  const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
     <EntryEditor
@@ -100,78 +97,38 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
           }
         : {})}
     >
-      <FormField
-        control={form.control}
-        name='name'
-        rules={{ validate: nameRule }}
-        render={({ field, fieldState }) => (
-          <FormItem>
-            <FormLabel>{t('birthdays.name')}</FormLabel>
-            <FormControl>
-              <Input autoComplete='off' {...field} />
-            </FormControl>
-            <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-          </FormItem>
-        )}
-      />
+      <Field control={form.control} name='name' label={t('birthdays.name')} rules={{ validate: nameRule }}>
+        {(field) => <Input autoComplete='off' {...field} />}
+      </Field>
       <div className='flex flex-wrap items-start gap-3'>
-        <FormField
-          control={form.control}
-          name='day'
-          rules={{ validate: dayRule }}
-          render={({ field, fieldState }) => (
-            <FormItem>
-              <FormLabel>{t('birthdays.day')}</FormLabel>
-              <FormControl>
-                <NativeSelect {...field}>
-                  <NativeSelectOption value=''>{t('birthdays.choose')}</NativeSelectOption>
-                  {DAYS.map((day) => (
-                    <NativeSelectOption key={day} value={day}>
-                      {day}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </FormControl>
-              <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-            </FormItem>
+        <Field control={form.control} name='day' label={t('birthdays.day')} rules={{ validate: dayRule }}>
+          {(field) => (
+            <NativeSelect {...field}>
+              <NativeSelectOption value=''>{t('birthdays.choose')}</NativeSelectOption>
+              {DAYS.map((day) => (
+                <NativeSelectOption key={day} value={day}>
+                  {day}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
           )}
-        />
-        <FormField
-          control={form.control}
-          name='month'
-          rules={{ required: 'birthdays.monthRequired', deps: 'day' }}
-          render={({ field, fieldState }) => (
-            <FormItem>
-              <FormLabel>{t('birthdays.month')}</FormLabel>
-              <FormControl>
-                <NativeSelect {...field}>
-                  <NativeSelectOption value=''>{t('birthdays.choose')}</NativeSelectOption>
-                  {MONTHS.map((month) => (
-                    <NativeSelectOption key={month} value={month}>
-                      {monthName(month, i18n.resolvedLanguage)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </FormControl>
-              <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-            </FormItem>
+        </Field>
+        <Field control={form.control} name='month' label={t('birthdays.month')} rules={{ required: 'birthdays.monthRequired', deps: 'day' }}>
+          {(field) => (
+            <NativeSelect {...field}>
+              <NativeSelectOption value=''>{t('birthdays.choose')}</NativeSelectOption>
+              {MONTHS.map((month) => (
+                <NativeSelectOption key={month} value={month}>
+                  {monthName(month, i18n.resolvedLanguage)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
           )}
-        />
+        </Field>
       </div>
-      <FormField
-        control={form.control}
-        name='body'
-        rules={{ validate: bodyRule }}
-        render={({ field, fieldState }) => (
-          <FormItem>
-            <FormLabel>{t('birthdays.body')}</FormLabel>
-            <FormControl>
-              <Textarea rows={8} {...field} />
-            </FormControl>
-            <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-          </FormItem>
-        )}
-      />
+      <Field control={form.control} name='body' label={t('birthdays.body')} rules={{ validate: bodyRule }}>
+        {(field) => <Textarea rows={8} {...field} />}
+      </Field>
       <ScopeFormField allowAll={false} />
     </EntryEditor>
   );

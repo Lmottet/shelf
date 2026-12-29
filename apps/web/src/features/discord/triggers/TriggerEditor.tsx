@@ -7,7 +7,7 @@ import type { Trigger } from '@shelf/contract/model';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
-import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Field } from '@/components/form/Field';
 import { Textarea } from '@/components/ui/textarea';
 import { triggers, useTriggers } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
@@ -77,9 +77,6 @@ function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
       scope: scopeOf(trigger),
     },
   });
-  // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof keywordsRule> | ReturnType<typeof replyRule>, true>;
-  const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
     <EntryEditor
@@ -101,35 +98,18 @@ function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
           }
         : {})}
     >
-      <FormField
+      <Field
         control={form.control}
         name='keywords'
+        label={t('triggers.keywords')}
         rules={{ validate: keywordsRule }}
-        render={({ field, fieldState }) => (
-          <FormItem>
-            <FormLabel>{t('triggers.keywords')}</FormLabel>
-            <FormControl>
-              <Textarea rows={4} {...field} />
-            </FormControl>
-            <FormDescription>{t('triggers.keywordsHint')}</FormDescription>
-            <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name='reply'
-        rules={{ validate: replyRule }}
-        render={({ field, fieldState }) => (
-          <FormItem>
-            <FormLabel>{t('triggers.reply')}</FormLabel>
-            <FormControl>
-              <Textarea rows={6} {...field} />
-            </FormControl>
-            <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-          </FormItem>
-        )}
-      />
+        description={t('triggers.keywordsHint')}
+      >
+        {(field) => <Textarea rows={4} {...field} />}
+      </Field>
+      <Field control={form.control} name='reply' label={t('triggers.reply')} rules={{ validate: replyRule }}>
+        {(field) => <Textarea rows={6} {...field} />}
+      </Field>
       <ScopeFormField />
     </EntryEditor>
   );

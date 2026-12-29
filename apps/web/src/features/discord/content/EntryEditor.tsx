@@ -11,6 +11,7 @@ import { errorMessageKey } from '@shelf/shared';
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { useShowChange, type Change, type Content } from '@/domain/discord-content/queries';
@@ -100,34 +101,36 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   return (
     <section className='flex flex-col gap-4'>
       <h2 className='font-serif text-2xl font-semibold'>{title}</h2>
-      <Form {...form}>
-        <form noValidate className='flex flex-col gap-4' onSubmit={(event) => void submit(event)}>
-          {children}
-          {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
-          <div className='flex flex-wrap justify-between gap-3'>
-            <Button type='submit' disabled={isBusy}>
-              {t('content.save')}
-            </Button>
-            {removal ? (
-              <ConfirmDialog
-                trigger={
-                  <Button type='button' variant='outline' disabled={isBusy}>
-                    {t('delete')}
-                  </Button>
-                }
-                title={removal.title}
-                description={t('content.deleteWarning')}
-                cancel={t('cancel')}
-                confirm={t('deleteConfirm')}
-                onConfirm={() => {
-                  saving.reset();
-                  deleting.mutate();
-                }}
-              />
-            ) : null}
-          </div>
-        </form>
-      </Form>
+      <FieldMessagesContext value='discord'>
+        <Form {...form}>
+          <form noValidate className='flex flex-col gap-4' onSubmit={(event) => void submit(event)}>
+            {children}
+            {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
+            <div className='flex flex-wrap justify-between gap-3'>
+              <Button type='submit' disabled={isBusy}>
+                {t('content.save')}
+              </Button>
+              {removal ? (
+                <ConfirmDialog
+                  trigger={
+                    <Button type='button' variant='outline' disabled={isBusy}>
+                      {t('delete')}
+                    </Button>
+                  }
+                  title={removal.title}
+                  description={t('content.deleteWarning')}
+                  cancel={t('cancel')}
+                  confirm={t('deleteConfirm')}
+                  onConfirm={() => {
+                    saving.reset();
+                    deleting.mutate();
+                  }}
+                />
+              ) : null}
+            </div>
+          </form>
+        </Form>
+      </FieldMessagesContext>
       <UnsavedChangesGuard unsaved={() => isDirty && !leavingRef.current} />
     </section>
   );
