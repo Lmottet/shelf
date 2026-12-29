@@ -54,5 +54,10 @@
     "title": "Page not found",
     "description": "This address doesn’t lead to any page.",
     "backHome": "Back to home"
+  },
+  "spoiler": {
+    "show": "Show",
+    "tag": "Show spoiler Tag",
+    "removeFilter": "Remove the spoiler Tag filter"
   }
 }

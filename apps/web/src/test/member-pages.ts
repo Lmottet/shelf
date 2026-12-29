@@ -1,9 +1,20 @@
 import { http, HttpResponse } from 'msw';
 
-import { getGetEditionHoldersUrl, getGetEditionUrl, getGetOwnDiscordLinkUrl } from '@shelf/contract';
+import {
+  getGetEditionHoldersUrl,
+  getGetEditionUrl,
+  getGetLibraryBadgesUrl,
+  getGetLibraryStatsUrl,
+  getGetOwnDiscordLinkUrl,
+  getListLibrariesUrl,
+  getListReadingNowUrl,
+  getViewLibraryUrl,
+} from '@shelf/contract';
 
 import { apiUrl, aProblem, problemResponse } from './api';
+import { noBadges, noStats } from './home';
 import { anItem } from './library';
+import { aLibraryView } from './member-library';
 
 const bookId = '01936f7e-0000-7000-8000-0000000000b1';
 
@@ -21,9 +32,9 @@ export const memberPages = [
   { path: '/authors/01936f7e-0000-7000-8000-0000000000a1', fr: 'Auteur', en: 'Author' },
   { path: '/series/01936f7e-0000-7000-8000-0000000000e1', fr: 'Série', en: 'Series' },
   { path: '/group', fr: 'Le groupe', en: 'The group' },
-  { path: '/libraries/01936f7e-0000-7000-8000-000000000002', fr: 'Bibliothèque', en: 'Library' },
-  { path: '/libraries/01936f7e-0000-7000-8000-000000000002/wishlist', fr: 'Liste d’envies', en: 'Wishlist' },
-  { path: '/libraries/01936f7e-0000-7000-8000-000000000002/stats', fr: 'Statistiques', en: 'Stats' },
+  { path: '/libraries/01936f7e-0000-7000-8000-000000000002', fr: 'Grace', en: 'Grace' },
+  { path: '/libraries/01936f7e-0000-7000-8000-000000000002/wishlist', fr: 'Grace', en: 'Grace' },
+  { path: '/libraries/01936f7e-0000-7000-8000-000000000002/stats', fr: 'Grace', en: 'Grace' },
   { path: '/meetings', fr: 'Club de lecture', en: 'Book club' },
   { path: '/meetings/01936f7e-0000-7000-8000-0000000000c1', fr: 'Rencontre', en: 'Meeting' },
   { path: '/stats', fr: 'Statistiques', en: 'Stats' },
@@ -40,5 +51,17 @@ export function quietBook() {
   return [
     http.get(editionUrl, () => HttpResponse.json(edition)),
     http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
+  ];
+}
+
+/** The group and the Library of `memberPages`, with nothing in them but one book. */
+export function quietGroup() {
+  const view = aLibraryView('Grace', [anItem('Kindred')]);
+  return [
+    http.get(apiUrl(getListLibrariesUrl()), () => HttpResponse.json([view.library])),
+    http.get(apiUrl(getListReadingNowUrl()), () => HttpResponse.json([])),
+    http.get(apiUrl(getViewLibraryUrl(':id')), () => HttpResponse.json(view)),
+    http.get(apiUrl(getGetLibraryStatsUrl(':id')), () => HttpResponse.json(noStats)),
+    http.get(apiUrl(getGetLibraryBadgesUrl(':id')), () => HttpResponse.json(noBadges)),
   ];
 }

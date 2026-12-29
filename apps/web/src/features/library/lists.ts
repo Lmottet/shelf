@@ -2,7 +2,8 @@ import type { ComponentType } from 'react';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
-import { librarySorts, wishlistSorts, type Sort } from './criteria';
+import { librarySorts, wishlistSorts, type Sort } from '@/features/shelves/criteria';
+
 import { LibraryBook } from './LibraryBook';
 import type { ShelfBookProps } from './shelf-book';
 import { WishlistBook } from './WishlistBook';

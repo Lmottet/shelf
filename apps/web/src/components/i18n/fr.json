@@ -54,5 +54,10 @@
     "title": "Page introuvable",
     "description": "Cette adresse ne mène à aucune page.",
     "backHome": "Retour à l’accueil"
+  },
+  "spoiler": {
+    "show": "Afficher",
+    "tag": "Afficher le tag spoiler",
+    "removeFilter": "Retirer le filtre du tag spoiler"
   }
 }

@@ -59,6 +59,7 @@
   },
   "how": {
     "title": "How you read",
+    "theirTitle": "How they read",
     "formats": "Books finished by format",
     "tags": "Most frequent Tags",
     "rating": "Average rating: {{rating}} out of 5",

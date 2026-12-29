@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
-import { holdInPlace, select, type Criteria, type Sort } from './criteria';
+import { holdInPlace, select, type Criteria, type Sort } from '@/features/shelves/criteria';
 
 /**
  * What stands on a list's shelves, following fresh data, except for what you acted on here: it

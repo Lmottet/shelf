@@ -7,42 +7,18 @@ import type { YearGoal } from '@shelf/contract/model';
 
 import { Button } from '@/components/ui/button';
 import { isRecent } from '@/domain/library-item/reading';
-import { useLanguage } from '@/libs/i18n';
+import { GoalProgress } from '@/features/stats-view/GoalProgress';
+import { currentYear } from '@/features/stats-view/year';
 import { useQuietLines } from '@/libs/quiet-lines';
 import { cn } from '@/utils/cn';
-import { formatDay } from '@/utils/format';
 
 import { GoalDialog } from './GoalDialog';
-import { currentYear } from './year';
 
-/** How far a year's goal is, in words and as a bar. Nothing says whether you are behind. */
+/** How far the goal is, with a quiet line the first time it shows as just reached. */
 function Progress({ year, goal }: Readonly<{ year: number; goal: YearGoal }>) {
   const { t } = useTranslation('stats');
-  const language = useLanguage();
   const [justReached] = useQuietLines(isRecent(goal.reached_on) ? [`goal:${year}`] : []);
-  const isReached = goal.progress >= goal.target;
-  const number = new Intl.NumberFormat(language);
-
-  return (
-    <div className='flex flex-col gap-2'>
-      <p className='flex flex-wrap items-baseline gap-x-2'>
-        <span className='tabular text-3xl font-semibold'>
-          {t('goal.of', { progress: number.format(goal.progress), target: number.format(goal.target) })}
-        </span>
-        <span className='text-sm text-muted-foreground'>{t(goal.unit === 'books' ? 'goal.books' : 'goal.pages', { count: goal.target })}</span>
-      </p>
-      <div aria-hidden className={cn('h-2 overflow-hidden rounded-full', isReached ? 'bg-highlight-soft' : 'bg-primary-soft')}>
-        <div
-          className={cn('h-full rounded-full', isReached ? 'bg-highlight' : 'bg-primary')}
-          style={{ width: `${Math.min(100, (goal.progress / goal.target) * 100)}%` }}
-        />
-      </div>
-      {goal.reached_on ? (
-        <p className='text-sm text-muted-foreground'>{t('goal.reachedOn', { date: formatDay(goal.reached_on, language) })}</p>
-      ) : null}
-      {justReached ? <p className='text-sm'>{t('goal.justReached')}</p> : null}
-    </div>
-  );
+  return <GoalProgress goal={goal}>{justReached ? <p className='text-sm'>{t('goal.justReached')}</p> : null}</GoalProgress>;
 }
 
 /** The year's Reading goal, or the way to set one: offered for this year, discreet for another. */

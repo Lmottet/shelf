@@ -1,12 +1,12 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import type { Edition, OwnLibraryItem, Progress } from '@shelf/contract/model';
+import type { Edition, OwnLibraryItem, ReadingPosition } from '@shelf/contract/model';
 
 import { splitMinutes } from '@/domain/library-item/length';
 
 /** Where a book being read stands: page, chapter or time left, with the percentage when the Length is known. */
-function position(edition: Edition, progress: Progress, t: TFunction<'libraryItem'>): string {
+function position(edition: Edition, progress: ReadingPosition, t: TFunction<'libraryItem'>, isPercentSaid = true): string {
   let at: string;
   switch (progress.unit) {
     case 'page':
@@ -26,11 +26,15 @@ function position(edition: Edition, progress: Progress, t: TFunction<'libraryIte
       break;
     }
   }
-  return progress.percent == null ? at : `${at} · ${t('entry.percent', { percent: progress.percent })}`;
+  return !isPercentSaid || progress.percent == null ? at : `${at} · ${t('entry.percent', { percent: progress.percent })}`;
 }
 
 /** Where a book stands, for one being read. */
-export function readingPosition(item: OwnLibraryItem, t: TFunction<'libraryItem'>): string | null {
+export function positionOf(edition: Edition, progress: ReadingPosition, t: TFunction<'libraryItem'>): string {
+  return position(edition, progress, t, false);
+}
+
+export function readingPosition(item: Pick<OwnLibraryItem, 'edition' | 'reading_status' | 'progress'>, t: TFunction<'libraryItem'>): string | null {
   return item.reading_status === 'reading' && item.progress ? position(item.edition, item.progress, t) : null;
 }
 

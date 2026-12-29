@@ -44,9 +44,3 @@ Adding a book you found is done on its page.
 ## In the address
 
 The search text.
-
-## Endpoints
-
-- `GET /libraries`: the members and their names.
-- `GET /editions/owned?q=`: the search, at most 50 books, saying whether there are more.
-- `GET /libraries/reading`: reading now, already in its order.

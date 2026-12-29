@@ -10,6 +10,13 @@ export const librarySorts = ['added', 'title', 'author', 'rating', 'finished'] a
 export const wishlistSorts = ['added', 'title'] as const;
 export type Sort = (typeof librarySorts)[number];
 
+/**
+ * What a shelf needs of a book: yours, or a member's, which has no day of adding and no current
+ * Reading (so no finish date).
+ */
+export type ShelfItem = Pick<OwnLibraryItem, 'id' | 'edition' | 'ownership' | 'lent' | 'rating' | 'tags' | 'reading_status' | 'progress'> &
+  Partial<Pick<OwnLibraryItem, 'created_at' | 'current_reading'>>;
+
 export const statuses = Object.values(ReadingStatus);
 export const ownerships = [Ownership.owned, Ownership.borrowed] as const;
 export const formats = Object.values(Format);
@@ -39,7 +46,13 @@ export const librarySearch = z.object({
   tags: ids,
   format: choices(formats),
 });
-export type Criteria = z.infer<typeof librarySearch>;
+
+/** What the address of a member's books holds: no finish date, and "not in my books". */
+export const memberSorts = ['added', 'title', 'author', 'rating'] as const;
+export const memberSearch = z.extend(librarySearch, { sort: lenient(z.enum(memberSorts)), others: lenient(z.literal(true)) });
+
+export type Criteria = z.infer<typeof librarySearch> & { others?: true };
+export type MemberCriteria = z.infer<typeof memberSearch>;
 
 export const wishlistSearch = z.object({
   q: textParam,
@@ -47,26 +60,34 @@ export const wishlistSearch = z.object({
 });
 
 /** Every filter left out. The search text is not one. */
-export const noFilters = { status: undefined, own: undefined, lent: undefined, tags: undefined, format: undefined } satisfies Criteria;
+export const noFilters = {
+  status: undefined,
+  own: undefined,
+  lent: undefined,
+  others: undefined,
+  tags: undefined,
+  format: undefined,
+} satisfies Criteria;
 
 function isPicked(values?: readonly unknown[]): boolean {
   return values !== undefined && values.length > 0;
 }
 
 /** Whether anything narrows the list. */
-export function isNarrowed({ q, status, own, lent, tags, format }: Criteria): boolean {
-  return [Boolean(q?.trim()), isPicked(status), isPicked(own), lent === true, isPicked(tags), isPicked(format)].some(Boolean);
+export function isNarrowed({ q, status, own, lent, others, tags, format }: Criteria): boolean {
+  return [Boolean(q?.trim()), isPicked(status), isPicked(own), lent === true, others === true, isPicked(tags), isPicked(format)].some(Boolean);
 }
 
 /** Every word typed is in the title, an Author's name or a Series' name. */
-function isTextMatch(item: OwnLibraryItem, typed: string): boolean {
+function isTextMatch(item: ShelfItem, typed: string): boolean {
   const { title, authors, series } = item.edition;
   return hasWords(typed, [title, ...authors.map((author) => author.name), ...series.map((entry) => entry.name)]);
 }
 
 /** Each filter narrows. Within status, ownership or Format several choices widen; several Tags narrow. */
-export function isMatch(item: OwnLibraryItem, { q, status, own, lent, tags, format }: Criteria): boolean {
+export function isMatch(item: ShelfItem, { q, status, own, lent, others, tags, format }: Criteria, isMine?: (item: ShelfItem) => boolean): boolean {
   return (
+    (!others || !isMine?.(item)) &&
     (!q?.trim() || isTextMatch(item, q)) &&
     (!status?.length || status.includes(item.reading_status)) &&
     (!own?.length || own.some((ownership) => ownership === item.ownership)) &&
@@ -77,13 +98,13 @@ export function isMatch(item: OwnLibraryItem, { q, status, own, lent, tags, form
 }
 
 /** The Tags on these books, each once, by name. */
-export function tagsOn(items: readonly OwnLibraryItem[], language: string): Tag[] {
+export function tagsOn(items: readonly ShelfItem[], language: string): Tag[] {
   const tags = Object.fromEntries(items.flatMap((item) => item.tags).map((tag) => [tag.id, tag]));
   return Object.values(tags).toSorted((a, b) => a.name.localeCompare(b.name, language));
 }
 
 /** The day the current Reading was finished; a book being re-read, or stopped, has none. */
-export function finishedOn(item: OwnLibraryItem): string {
+export function finishedOn(item: ShelfItem): string {
   return item.current_reading?.outcome === 'finished' ? (item.current_reading.finished_on ?? '') : '';
 }
 
@@ -91,7 +112,7 @@ export function finishedOn(item: OwnLibraryItem): string {
  * The first Author each Series is filed under: the one most of its books here name first, else that
  * of the earliest, so that one volume credited to someone else stays with the rest.
  */
-function seriesAuthors(items: readonly OwnLibraryItem[]): ReadonlyMap<string, string> {
+function seriesAuthors(items: readonly ShelfItem[]): ReadonlyMap<string, string> {
   const counts = new Map<string, Map<string, { books: number; earliest: number }>>();
   for (const { edition } of items) {
     const name = edition.authors[0]?.name;
@@ -114,15 +135,15 @@ function seriesAuthors(items: readonly OwnLibraryItem[]): ReadonlyMap<string, st
  * The API gives each Author one name, so this goes by its last word; then the Author's Series in
  * position order, then the books outside one by title.
  */
-function authorKey(item: OwnLibraryItem, filedUnder: ReadonlyMap<string, string>) {
+function authorKey(item: ShelfItem, filedUnder: ReadonlyMap<string, string>) {
   const series = item.edition.series[0];
   const name = (series && filedUnder.get(series.series_id)) ?? item.edition.authors[0]?.name ?? '';
   return { surname: name.split(' ').at(-1) ?? '', name, series: series?.name ?? '', position: series?.position ?? Number.MAX_SAFE_INTEGER };
 }
 
-function compare(sort: Sort, language: string, filedUnder: ReadonlyMap<string, string>): (a: OwnLibraryItem, b: OwnLibraryItem) => number {
+function compare(sort: Sort, language: string, filedUnder: ReadonlyMap<string, string>): (a: ShelfItem, b: ShelfItem) => number {
   const words = new Intl.Collator(language, { sensitivity: 'base', numeric: true });
-  const byTitle = (a: OwnLibraryItem, b: OwnLibraryItem) => words.compare(a.edition.title, b.edition.title);
+  const byTitle = (a: ShelfItem, b: ShelfItem) => words.compare(a.edition.title, b.edition.title);
   switch (sort) {
     case 'title':
       return byTitle;
@@ -147,16 +168,23 @@ function compare(sort: Sort, language: string, filedUnder: ReadonlyMap<string, s
       // Dates are `YYYY-MM-DD`; none sorts after every date.
       return (a, b) => finishedOn(b).localeCompare(finishedOn(a));
     case 'added':
-      return (a, b) => b.created_at.localeCompare(a.created_at);
+      // With no day of adding, ties keep the order `select` starts from: the API's, reversed.
+      return (a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '');
   }
 }
 
 /** The items matching the criteria, in their order. `items` come oldest first, as the API sends them. */
-export function select(items: readonly OwnLibraryItem[], criteria: Criteria, sort: Sort, language: string): OwnLibraryItem[] {
+export function select<Item extends ShelfItem>(
+  items: readonly Item[],
+  criteria: Criteria,
+  sort: Sort,
+  language: string,
+  isMine?: (item: ShelfItem) => boolean,
+): Item[] {
   // Newest first before sorting, so that ties keep "recently added".
   return items
     .toReversed()
-    .filter((item) => isMatch(item, criteria))
+    .filter((item) => isMatch(item, criteria, isMine))
     .toSorted(compare(sort, language, seriesAuthors(items)));
 }
 

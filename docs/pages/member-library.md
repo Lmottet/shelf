@@ -75,8 +75,5 @@ The tab, the search text, the filters, the sort and the year.
 
 ## Endpoints
 
-- `GET /libraries/{id}`: the name and every book.
-- `GET /me/library/items`: your books, for the marks and "not in my books".
-- `GET /libraries/{id}/stats?year=` and `GET /libraries/{id}/badges`. The all-time stats and the
-  Badges also say whether the stats tab is shown.
-- `GET /libraries/{id}/finished-readings?year=`: their finished books.
+- `GET /libraries/{id}/stats` (all time) and `GET /libraries/{id}/badges` also say whether the stats
+  tab is shown.

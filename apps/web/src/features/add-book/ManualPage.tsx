@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useCreateEdition, useEditionSearch, useFindByIsbn } from '@/domain/edition/queries';
 import { AddButtons } from '@/features/library-item/AddButtons';
+import { useDebounced } from '@/utils/use-debounced';
 
 import { AuthorsField } from './AuthorsField';
 import { BookFacts } from './BookFacts';
@@ -27,7 +28,6 @@ import { editionOf, emptyBook, type ManualValues } from './manual-book';
 import { Matches } from './Matches';
 import { OptionalFields } from './OptionalFields';
 import { useAddBook } from './use-add-book';
-import { useDebounced } from './use-debounced';
 
 const route = getRouteApi('/_authenticated/_frame/library/add/manual');
 const formats = ['physical', 'ebook', 'audio'] as const;

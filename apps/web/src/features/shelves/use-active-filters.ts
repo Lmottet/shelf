@@ -20,6 +20,7 @@ export function useActiveFilters(criteria: Criteria, tags: readonly Tag[]): { ke
       without: { status: toggled(criteria.status, status) },
     })),
     ...(criteria.own ?? []).map((own) => ({ key: own, name: t(`toolbar.${own}`), without: { own: toggled(criteria.own, own) } })),
+    ...(criteria.others ? [{ key: 'others', name: t('toolbar.others'), without: { others: undefined } }] : []),
     ...(criteria.lent ? [{ key: 'lent', name: t('toolbar.lent'), without: { lent: undefined } }] : []),
     ...tags
       .filter((tag) => criteria.tags?.includes(tag.id))
