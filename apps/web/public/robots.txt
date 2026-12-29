@@ -1,3 +1,15 @@
+# The blog is there to be found and quoted, not to train models. These names
+# are the ones each company documents for training; its search and the fetches
+# its users ask for go by other names and stay allowed.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: meta-externalagent
+User-agent: CCBot
+User-agent: Amazonbot
+Disallow: /
+
 User-agent: *
 Allow: /
 Sitemap: https://hexbound.page/blog/sitemap.xml

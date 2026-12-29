@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { i18n } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 
+import type { Language } from '@shelf/contract/model';
 import tokens from '@shelf/shared/tokens.css?raw';
 
 import { BlogLayout } from '@/features/blog/BlogLayout';
@@ -24,8 +25,49 @@ export interface PageHead {
   description?: string;
   /** The page's own full address: none on a page that says something went wrong. */
   url?: string;
-  image?: string;
-  kind?: 'article' | 'website';
+  siteName?: string;
+  language?: Language;
+  image?: { url: string; alt: string };
+  /** Given for a Post, and only for one. */
+  article?: { published: string; modified: string; author: string };
+  /** schema.org data, written as JSON-LD. */
+  linkedData?: object;
+}
+
+const locales: Record<Language, string> = { fr: 'fr_FR', en: 'en_GB' };
+
+/** JSON that cannot end the element holding it, whatever a title says. */
+const inScript = (data: object) => JSON.stringify(data).replaceAll('<', String.raw`\u003c`);
+
+function Preview({ head }: Readonly<{ head: PageHead }>) {
+  const { article, image } = head;
+  return (
+    <>
+      <link rel='canonical' href={head.url} />
+      <meta property='og:url' content={head.url} />
+      <meta property='og:type' content={article ? 'article' : 'website'} />
+      <meta property='og:title' content={head.title} />
+      {head.description === undefined ? null : <meta property='og:description' content={head.description} />}
+      {head.siteName === undefined ? null : <meta property='og:site_name' content={head.siteName} />}
+      {head.language === undefined ? null : <meta property='og:locale' content={locales[head.language]} />}
+      {image ? (
+        <>
+          <meta property='og:image' content={image.url} />
+          <meta property='og:image:alt' content={image.alt} />
+          <meta name='twitter:card' content='summary_large_image' />
+        </>
+      ) : null}
+      {article ? (
+        <>
+          <meta name='author' content={article.author} />
+          <meta property='article:published_time' content={article.published} />
+          <meta property='article:modified_time' content={article.modified} />
+        </>
+      ) : null}
+      {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- data of ours, unable to close its element. */}
+      {head.linkedData ? <script type='application/ld+json' dangerouslySetInnerHTML={{ __html: inScript(head.linkedData) }} /> : null}
+    </>
+  );
 }
 
 /** A whole page of the blog, as a string. */
@@ -40,18 +82,7 @@ export function renderDocument(instance: i18n, head: PageHead, children: ReactNo
         <link rel='icon' href='/favicon.svg' type='image/svg+xml' />
         <title>{head.title}</title>
         {head.description === undefined ? null : <meta name='description' content={head.description} />}
-        {head.url === undefined ? (
-          <meta name='robots' content='noindex' />
-        ) : (
-          <>
-            <link rel='canonical' href={head.url} />
-            <meta property='og:url' content={head.url} />
-            <meta property='og:type' content={head.kind ?? 'website'} />
-            <meta property='og:title' content={head.title} />
-            {head.description === undefined ? null : <meta property='og:description' content={head.description} />}
-            {head.image === undefined ? null : <meta property='og:image' content={head.image} />}
-          </>
-        )}
+        {head.url === undefined ? <meta name='robots' content='noindex' /> : <Preview head={head} />}
         <link rel='alternate' type='application/atom+xml' href={blogFeedHref} />
         <link rel='stylesheet' href={stylesheet} />
         <style>{darkStyle}</style>

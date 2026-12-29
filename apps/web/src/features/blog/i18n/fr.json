@@ -1,5 +1,6 @@
 {
   "title": "Blog",
+  "description": "Les avis et les lectures d’un club de lecture.",
   "signIn": "Se connecter",
   "feed": "Flux Atom",
   "languages": "Articles par langue",
@@ -17,6 +18,7 @@
   "mentioned": "Cités dans cet article",
   "series": "Série",
   "author": "Autrice ou auteur",
+  "bnf": "Source : BnF, {{date}}",
   "notFound": {
     "title": "Page introuvable",
     "description": "Cette adresse ne mène à aucun article."
