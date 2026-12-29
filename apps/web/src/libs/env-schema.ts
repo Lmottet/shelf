@@ -14,6 +14,8 @@ const envSchema = z.object({
   ),
   // Error reports: only a production build with one sends any. A variable unset in CI arrives empty.
   VITE_SENTRY_DSN: z.pipe(emptyAsUnset, z.optional(httpsUrl)),
+  // Where image uploads go. Without it, the built app's policy lets none leave.
+  VITE_IMAGE_UPLOAD_ORIGIN: z.pipe(emptyAsUnset, z.optional(httpsUrl)),
   // The commit this build is made from: the release its reports name.
   VITE_GIT_SHA: z.optional(z.string({ error: 'must be text' })),
 });
