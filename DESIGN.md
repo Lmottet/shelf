@@ -231,7 +231,7 @@ Mobile approximates these with `shadow-sm`/`shadow-md` in black at low opacity (
 
 ## Shapes
 
-Softly bound: 12px is the base radius (`--radius`), with 8px and 10px for small controls, 16px for cards, and full pills for badges. Covers are 2:3 with a tighter spine-side corner (3px) than the fore-edge (6px). Borders are 1px.
+Softly bound: 12px is the base radius (`--radius`), with 8px and 10px for small controls, 16px for cards, and full pills for badges. A cover's place is 2:3; the book stands at its bottom left in the image's own shape, never cropped or stretched, with a tighter spine-side corner (3px) than the fore-edge (6px). Borders are 1px.
 
 ## Components
 
@@ -241,7 +241,7 @@ All live as owned code: web in `apps/web/src/components/ui/` (shadcn), mobile in
 - **Input**: card stock with a field-edge border; on focus the border and a 1px ring turn sage; invalid turns both crimson, with the message in crimson text below.
 - **Badge**: a quiet pill for Tags, Formats and Reading status: `neutral`, `primary`, `highlight`, `outline`, `solid`, `destructive`.
 - **Card**: card stock, rule border, 16px radius, 20px inset, `shadow-sm`. Never nested.
-- **Cover** (signature): a 2:3 book with spine crease and cover shadow, at `xs` (40px), `sm` (64px), `md` (96px), `lg` (144px) and `shelf` (96px, 144px from 640px). An image fills the 2:3 shape, cropped a little when its own differs. Without a cover, or when the URL fails, a placeholder sets the title in Playfair (and the author from `md`) on a cloth tone chosen by `coverTone(seed)` from `@shelf/shared`, so a book keeps its colour on every screen and both apps. A title whose longest word would not fit a line steps down one or two sizes (`coverTitleStep`, measured for Playfair), so "Middlemarch" never reads "Middlemar / ch"; only a word too long even then wraps.
+- **Cover** (signature): a 2:3 book with spine crease and cover shadow, at `xs` (40px), `sm` (64px), `md` (96px), `lg` (144px) and `shelf` (96px, 144px from 640px). An image stands at the bottom left of that 2:3 place in its own shape, so a narrower one is slimmer and a wider one shorter; it is never cropped. Without a cover, or when the URL fails, a placeholder sets the title in Playfair (and the author from `md`) on a cloth tone chosen by `coverTone(seed)` from `@shelf/shared`, so a book keeps its colour on every screen and both apps. A title whose longest word would not fit a line steps down one or two sizes (`coverTitleStep`, measured for Playfair), so "Middlemarch" never reads "Middlemar / ch"; only a word too long even then wraps.
 - **Shelf ledge**: a 12px walnut gradient under a row of covers, with its own short gradient drop below rather than a shadow token, for a visible depth (see `/specimen`).
 - **Section tabs**: under the page heading, a row of label-size links on a rule line; the current one in walnut ink with a 2px sage underline. A count or short note sits beside the heading (`TitleNote`).
 - **Book on a shelf**: a `shelf` cover on the ledge, then, left-aligned below, the book title, authors, Series links, pills and stars, progress, Tags and a Format other than paper, and one or two small buttons. The grid fills as many columns as fit, three on a phone (two below 352px). Search, sort and filters stay stuck to the top; on a phone the sort is an icon beside the search and the filters have their own row, which wraps rather than scroll.
