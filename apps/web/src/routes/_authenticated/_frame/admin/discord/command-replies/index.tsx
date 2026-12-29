@@ -3,13 +3,14 @@ import '@/features/discord/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
 import { CommandReplies } from '@/features/discord/command-replies/CommandReplies';
+import { textParam } from '@/utils/search-param';
 
 const repliesSearch = z.object({
-  /** What the list is filtered by. The router reads `?q=1` as a number. */
-  q: z.coerce.string().optional().catch(undefined),
+  /** What the list is filtered by. */
+  q: textParam,
 });
 
 export const Route = createFileRoute('/_authenticated/_frame/admin/discord/command-replies/')({
