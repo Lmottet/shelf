@@ -10,7 +10,7 @@ function page(body: string) {
 /** What a reader reads, on one line. A space is put after each tag, so that blocks don't run together. */
 function textOf(body: string) {
   const spaced = renderMarkdown(body).replaceAll(/<\/(p|h\d|li|td|th|pre|blockquote)>/g, ' </$1>');
-  const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? '';
+  const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent;
   return text.split(/\s+/).filter(Boolean).join(' ');
 }
 

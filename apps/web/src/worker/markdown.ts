@@ -13,7 +13,8 @@ markdown.core.ruler.push('section_headings', ({ tokens }) => {
 
 // The images after the first screen wait until a reader gets near them.
 markdown.core.ruler.push('lazy_images', ({ tokens }) => {
-  for (const child of tokens.flatMap((token) => token.children ?? [])) {
+  const inline = tokens.flatMap((token) => token.children ?? []);
+  for (const child of inline) {
     if (child.type === 'image') child.attrSet('loading', 'lazy');
   }
 });
