@@ -27,11 +27,17 @@ const post: PublicBlogPost = {
 
 const app = '<!doctype html><div id="app"></div>';
 
+/** The static files there are; any other path answers the app's page. */
+const files = new Map([
+  ['/assets/index.css', ['body{}', 'text/css']],
+  ['/.well-known/assetlinks.json', ['[]', 'application/json']],
+]);
+
 const assets: Bindings['ASSETS'] = {
   fetch: (request) => {
     const { pathname } = new URL(request instanceof Request ? request.url : request);
-    const isStyle = pathname === '/assets/index.css';
-    return Promise.resolve(new Response(isStyle ? 'body{}' : app, { headers: { 'content-type': isStyle ? 'text/css' : 'text/html' } }));
+    const found = files.get(pathname);
+    return Promise.resolve(new Response(found?.[0] ?? app, { headers: { 'content-type': found?.[1] ?? 'text/html' } }));
   },
 };
 
@@ -261,5 +267,18 @@ describe('a built file', () => {
     const response = await ask('/assets/gone.js');
     expect(response.status).toBe(404);
     expect(response.headers.get('content-security-policy')).toContain("script-src 'none'");
+  });
+});
+
+describe('a file machines look for', () => {
+  it.each(['/sitemap.xml', '/.well-known/ard.json', '/.well-known/ai-catalog.json'])('is a 404 at %s when there is none', async (path) => {
+    const response = await ask(path);
+    expect(response.status).toBe(404);
+  });
+
+  it('is served as it is when there is one', async () => {
+    const response = await ask('/.well-known/assetlinks.json');
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('[]');
   });
 });
