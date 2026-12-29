@@ -11,7 +11,7 @@ use super::{
     lifecycle,
     references::{self, BlogReferenceInput},
     slug,
-    view::{self, AdminBlogPost},
+    view::{self, AdminBlogPost, AdminBlogPostSummary},
 };
 use crate::{
     auth::AdminUser,
@@ -169,15 +169,13 @@ pub(crate) async fn create(
     operation_id = "list_admin_blog_posts",
     path = "/admin/blog/posts",
     tag = "blog",
-    responses((status = 200, description = "Every Post", body = Vec<AdminBlogPost>))
+    responses((status = 200, description = "Every Post", body = Vec<AdminBlogPostSummary>))
 )]
 pub(crate) async fn list(
     _admin: AdminUser,
     State(state): State<AppState>,
-) -> Result<Json<Vec<AdminBlogPost>>, ApiError> {
-    Ok(Json(
-        view::all(&mut *state.db.acquire().await?, state.storage.as_deref()).await?,
-    ))
+) -> Result<Json<Vec<AdminBlogPostSummary>>, ApiError> {
+    Ok(Json(view::all(&state.db).await?))
 }
 
 /// One Blog Post.
@@ -287,7 +285,7 @@ impl BlogPostChanges {
 /// Edit a Blog Post.
 ///
 /// Published or not: only what the body names changes. A published Post keeps
-/// a body. Images the Post no longer uses are removed once an hour old.
+/// a body. An image the Post has not used for 30 days is removed by a later edit.
 #[utoipa::path(
     patch,
     operation_id = "update_blog_post",
@@ -382,19 +380,17 @@ pub(crate) async fn update(
         .await
         .map_err(error::taken("blog_posts_slug_key", SLUG_TAKEN))?;
     }
-    // Committed before the sweep, which calls storage: no connection is held
-    // while it answers. A failure from here on loses only the answer of an
-    // edit that can be sent again.
+    // Committed before the sweep, which calls storage on its own. A failure
+    // from here on loses only the answer of an edit that can be sent again.
     tx.commit().await?;
-    images::sweep(&state, id).await;
-    Ok(Json(
-        view::one(
-            &mut *state.db.acquire().await?,
-            state.storage.as_deref(),
-            id,
-        )
-        .await?,
-    ))
+    let post = view::one(
+        &mut *state.db.acquire().await?,
+        state.storage.as_deref(),
+        id,
+    )
+    .await;
+    images::sweep_later(&state, id);
+    Ok(Json(post?))
 }
 
 /// Set a Blog Post's References.
@@ -439,7 +435,7 @@ pub(crate) async fn set_references(
     responses(
         (status = 204, description = "Deleted"),
         (status = 404, description = "No such Post", body = Problem, content_type = "application/problem+json"),
-        (status = 502, description = "Image storage failed, so the Post is kept (`image_storage_failed`)", body = Problem, content_type = "application/problem+json"),
+        (status = 502, description = "Image storage failed, so the Post is kept, as a draft (`image_storage_failed`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn delete(
@@ -449,10 +445,16 @@ pub(crate) async fn delete(
 ) -> Result<StatusCode, ApiError> {
     // The objects first, while the Post still says where they are.
     if let Some(storage) = state.storage.as_deref() {
-        let known = sqlx::query_scalar!("SELECT id FROM blog_posts WHERE id = $1", id.get())
-            .fetch_optional(&state.db)
-            .await?;
-        if known.is_none() {
+        // Out of readers' sight before that: should storage fail halfway, no one
+        // meets a Post with images missing, and the delete can be sent again.
+        let hidden = sqlx::query!(
+            "UPDATE blog_posts SET status = $2 WHERE id = $1",
+            id.get(),
+            BlogPostStatus::Draft as BlogPostStatus,
+        )
+        .execute(&state.db)
+        .await?;
+        if hidden.rows_affected() == 0 {
             return Err(ApiError::NotFound);
         }
         images::remove_all(&state, storage, id).await?;

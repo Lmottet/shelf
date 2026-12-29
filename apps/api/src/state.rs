@@ -1,7 +1,7 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use sqlx::PgPool;
-use tokio::sync::Notify;
+use tokio::{sync::Notify, task::JoinSet};
 
 use crate::{
     auth::google::GoogleSignIn,
@@ -9,6 +9,7 @@ use crate::{
     config::Config,
     discord::{self, Discord, SlashCommand},
     lookup::IsbnLookup,
+    middleware::logging_panic,
     push::Expo,
     ratelimit::RateLimiter,
     storage::Storage,
@@ -38,6 +39,8 @@ pub struct AppState {
     /// Wakes the timer after a write that changes what is due. `notify_one`,
     /// so a wake sent while the timer runs is kept.
     pub timer_wake: Arc<Notify>,
+    /// Work a request leaves behind, which a test waits for.
+    background: Arc<Mutex<JoinSet<()>>>,
 }
 
 impl AppState {
@@ -58,6 +61,7 @@ impl AppState {
             storage,
             push,
             timer_wake: Arc::default(),
+            background: Arc::default(),
             config,
             db,
             clock,
@@ -68,5 +72,32 @@ impl AppState {
             discord,
             slash_commands: discord::commands::all().into(),
         }
+    }
+
+    /// Run `work` without making anyone wait for it; a panic is logged under
+    /// `task`.
+    pub(crate) fn spawn(
+        &self,
+        task: &'static str,
+        work: impl Future<Output = ()> + Send + 'static,
+    ) {
+        let mut tasks = self
+            .background
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        // Those done are forgotten.
+        while tasks.try_join_next().is_some() {}
+        tasks.spawn(logging_panic(task, work));
+    }
+
+    /// Wait for the work spawned so far.
+    pub async fn background_done(&self) {
+        let mut tasks = std::mem::take(
+            &mut *self
+                .background
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
+        while tasks.join_next().await.is_some() {}
     }
 }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE blog_images i\n         SET unused_since = CASE\n                 WHEN p.poster_image_id IS NOT DISTINCT FROM i.id OR strpos(p.body, i.id::text) > 0\n                     THEN NULL\n                 ELSE COALESCE(i.unused_since, $2)\n             END\n         FROM blog_posts p\n         WHERE p.id = $1 AND i.post_id = p.id AND i.confirmed_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9e9aa4d0a374c2e4390ec88e37556dbbc07c89a7d997279006628e7356961f4f"
+}

@@ -1,6 +1,7 @@
 //! The image tokens of a stored body. A body never holds where an image is
-//! served from, which changes with the image domain: a Markdown image is stored
-//! with a token naming its object, and read back with a URL. Pure text work;
+//! served from, which changes with the image domain: a Markdown image, or a link
+//! to one of the images, is stored with a token naming its object, and read
+//! back with a URL. Pure text work;
 //! [`super::images`] says which images a Post has.
 
 use std::ops::Range;
@@ -37,8 +38,8 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
             found.push((start..start + url.len(), format!("{TOKEN}{name}")));
         }
     };
-    // The images open at this point.
-    let mut open: Vec<OpenImage> = Vec::new();
+    // The images and links open at this point.
+    let mut open: Vec<OpenTarget> = Vec::new();
     let mut events = parser.into_offset_iter();
     while let Some((event, range)) = events.next() {
         match event {
@@ -47,14 +48,25 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
                 dest_url,
                 id,
                 ..
-            }) => open.push(OpenImage {
-                alt_end: range.start + 2,
+            }) => open.push(OpenTarget {
+                alt_end: range.start + "![".len(),
                 url: dest_url.into_string(),
                 link_type,
                 label: id.into_string(),
             }),
-            Event::End(TagEnd::Image) => {
-                let Some(OpenImage {
+            Event::Start(Tag::Link {
+                link_type,
+                dest_url,
+                id,
+                ..
+            }) => open.push(OpenTarget {
+                alt_end: range.start + "[".len(),
+                url: dest_url.into_string(),
+                link_type,
+                label: id.into_string(),
+            }),
+            Event::End(TagEnd::Image | TagEnd::Link) => {
+                let Some(OpenTarget {
                     alt_end,
                     url,
                     link_type,
@@ -63,7 +75,7 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
                 else {
                     continue;
                 };
-                // An image in an alt text is part of that text.
+                // What is inside another's text is part of that text.
                 if let Some(outer) = open.last_mut() {
                     outer.alt_end = outer.alt_end.max(range.end);
                 }
@@ -78,8 +90,8 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
                 }
             }
             _ => {
-                if let Some(image) = open.last_mut() {
-                    image.alt_end = image.alt_end.max(range.end);
+                if let Some(target) = open.last_mut() {
+                    target.alt_end = target.alt_end.max(range.end);
                 }
             }
         }
@@ -94,9 +106,9 @@ pub(super) fn urls_to_tokens(body: &str, folder: &str, names: &[String]) -> Stri
     stored
 }
 
-/// An image the parser is inside of.
-struct OpenImage {
-    /// Where its alt text ends, so far.
+/// An image or a link the parser is inside of.
+struct OpenTarget {
+    /// Where its alt text, or a link's text, ends, so far.
     alt_end: usize,
     url: String,
     link_type: LinkType,
@@ -140,7 +152,7 @@ mod tests {
     }
 
     #[test]
-    fn markdown_images_become_tokens_and_back() {
+    fn markdown_images_and_links_to_them_become_tokens_and_back() {
         let url = format!("{FOLDER}{ONE}");
         let other = format!("{FOLDER}{TWO}");
         for (typed, stored) in [
@@ -158,7 +170,13 @@ mod tests {
             ),
             (
                 format!("[![a]({url})]({other})"),
-                format!("[![a](shelf-image:{ONE})]({other})"),
+                format!("[![a](shelf-image:{ONE})](shelf-image:{TWO})"),
+            ),
+            (
+                format!("[en **grand**]({url} \"t\") [r][r]\n\n[r]: {other}\n"),
+                format!(
+                    "[en **grand**](shelf-image:{ONE} \"t\") [r][r]\n\n[r]: shelf-image:{TWO}\n"
+                ),
             ),
             (
                 format!("![x ![b]({other})]({url})"),
@@ -177,7 +195,7 @@ mod tests {
     #[test]
     fn anything_else_stays_as_typed() {
         for typed in [
-            format!("[lien]({FOLDER}{ONE}) et {FOLDER}{ONE}"),
+            format!("{FOLDER}{ONE} et <{FOLDER}{ONE}>"),
             format!("`![a]({FOLDER}{ONE})`"),
             format!("![a]({FOLDER}{ONE}?w=1)"),
             format!("![a](https://img.example.test/blog/q/{ONE})"),

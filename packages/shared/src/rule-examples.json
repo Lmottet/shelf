@@ -1,5 +1,12 @@
 {
   "about": "Rules the API enforces and @shelf/shared copies. Both test suites run these: apps/api (rule_examples.rs) and me.test.ts, isbn.test.ts; the push channels, wording.rs and club.test.ts; scrubbed error text, report.rs and error-report.test.ts. Change a rule by changing its examples first.",
+  "blogMarkdown": [
+    { "markdown": "# Titre\n\nUn **très** *bon* livre.", "text": "Titre Un très bon livre." },
+    { "markdown": "Un [lien](https://example.com) et ~~non~~.", "text": "Un lien et non." },
+    { "markdown": "- [x] lu\n- [ ] à lire", "text": "[x] lu [ ] à lire" },
+    { "markdown": "| a | b |\n|---|---|\n| 1 | 2 |", "text": "a b 1 2" },
+    { "markdown": "Avant\n\n![une carte](https://example.com/a.png)\n\naprès", "text": "Avant après" }
+  ],
   "pushChannels": {
     "meetings": "meetings",
     "answerRequests": "answer-requests",

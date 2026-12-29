@@ -14,6 +14,7 @@ use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
+use tracing::Instrument as _;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -33,9 +34,12 @@ use super::tokens::{TOKEN, TYPES, tokens_to_urls, urls_to_tokens};
 const MAX_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_ALT_CHARS: usize = 300;
 const UPLOAD_TTL: Duration = Duration::from_mins(10);
-/// How old an image is before a save may remove it, so that an upload survives
-/// until the body names it.
+/// How old an upload never confirmed, or an object no image names, is before a
+/// save may remove it, so that an upload still on its way survives.
 const GRACE: time::Duration = time::Duration::HOUR;
+/// How long an image stays once nothing in its Post uses it, so that it can be
+/// put back, and a page read from a cache still finds it.
+const UNUSED_KEPT: time::Duration = time::Duration::days(30);
 /// How long a save spends sweeping: the next one carries on.
 const SWEEP_BUDGET: Duration = Duration::from_secs(8);
 
@@ -204,10 +208,20 @@ pub(super) fn with_tokens(
     }
 }
 
-/// Remove the images the Post no longer uses, and the objects under its prefix
-/// that no image of it names, once older than [`GRACE`]. A save has already
-/// happened: a failure is only logged, and the next save tries again.
-pub(super) async fn sweep(state: &AppState, post: BlogPostId) {
+/// [`sweep`] on its own, so that the save it follows does not wait for storage.
+pub(super) fn sweep_later(state: &AppState, post: BlogPostId) {
+    let owned = state.clone();
+    state.spawn(
+        "blog image sweep",
+        async move { sweep(&owned, post).await }.instrument(tracing::Span::current()),
+    );
+}
+
+/// Remove the images the Post has not used for [`UNUSED_KEPT`], and, once older
+/// than [`GRACE`], its uploads never confirmed and the objects under its prefix
+/// that no image of it names. A save has already happened: a failure is only
+/// logged, and the next save tries again.
+async fn sweep(state: &AppState, post: BlogPostId) {
     let Some(storage) = state.storage.as_deref() else {
         return;
     };
@@ -221,7 +235,8 @@ pub(super) async fn sweep(state: &AppState, post: BlogPostId) {
 }
 
 async fn try_sweep(state: &AppState, storage: &Storage, post: BlogPostId) -> Result<(), ApiError> {
-    let before = state.clock.now() - GRACE;
+    let now = state.clock.now();
+    let before = now - GRACE;
     // Rows go first, under the Post's lock, so no save can start using one.
     // An object that then stays is one without a row.
     let mut tx = state.db.begin().await?;
@@ -232,14 +247,28 @@ async fn try_sweep(state: &AppState, storage: &Storage, post: BlogPostId) -> Res
     .fetch_optional(&mut *tx)
     .await?;
     // The body uses an image by its token, or by a link to it: both hold its id.
+    sqlx::query!(
+        "UPDATE blog_images i
+         SET unused_since = CASE
+                 WHEN p.poster_image_id IS NOT DISTINCT FROM i.id OR strpos(p.body, i.id::text) > 0
+                     THEN NULL
+                 ELSE COALESCE(i.unused_since, $2)
+             END
+         FROM blog_posts p
+         WHERE p.id = $1 AND i.post_id = p.id AND i.confirmed_at IS NOT NULL",
+        post.get(),
+        now,
+    )
+    .execute(&mut *tx)
+    .await?;
     let unused = sqlx::query_scalar!(
-        "DELETE FROM blog_images i USING blog_posts p
-         WHERE p.id = $1 AND i.post_id = p.id AND i.created_at < $2
-           AND (i.confirmed_at IS NULL
-                OR (p.poster_image_id IS DISTINCT FROM i.id AND strpos(p.body, i.id::text) = 0))
-         RETURNING i.object_key",
+        "DELETE FROM blog_images
+         WHERE post_id = $1
+           AND ((confirmed_at IS NULL AND created_at < $2) OR unused_since < $3)
+         RETURNING object_key",
         post.get(),
         before,
+        now - UNUSED_KEPT,
     )
     .fetch_all(&mut *tx)
     .await?;
@@ -382,6 +411,24 @@ pub(crate) async fn sign(
     Ok((StatusCode::CREATED, Json(upload)))
 }
 
+/// The width and height in pixels of a file that is of this type.
+fn dimensions(file: &[u8], content_type: &str) -> Option<(i32, i32)> {
+    let found = match imagesize::image_type(file).ok()? {
+        imagesize::ImageType::Png => "image/png",
+        imagesize::ImageType::Jpeg => "image/jpeg",
+        imagesize::ImageType::Webp => "image/webp",
+        _ => return None,
+    };
+    if found != content_type {
+        return None;
+    }
+    let size = imagesize::blob_size(file).ok()?;
+    Some((
+        i32::try_from(size.width).ok()?,
+        i32::try_from(size.height).ok()?,
+    ))
+}
+
 /// An image that can now be used.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct ConfirmedBlogImage {
@@ -391,8 +438,8 @@ pub(crate) struct ConfirmedBlogImage {
 
 /// Confirm an image upload.
 ///
-/// Checks that storage holds what was announced. An object of another type or
-/// size is removed, and its upload with it.
+/// Checks that storage holds what was announced, and that the file is an image
+/// of that type. Anything else is removed, and its upload with it.
 #[utoipa::path(
     post,
     operation_id = "confirm_blog_image",
@@ -445,7 +492,14 @@ pub(crate) async fn confirm(
     // Within the cap, since what was declared is.
     let announced = object.content_type == row.content_type
         && i64::try_from(object.bytes) == Ok(row.declared_bytes);
-    if !announced {
+    // Its type is only what the upload claimed: the file itself is read.
+    let size = if announced {
+        let file = storage.get(&row.object_key, state.clock.now()).await?;
+        dimensions(&file, &row.content_type)
+    } else {
+        None
+    };
+    let Some((width, height)) = size else {
         // The object first: should that fail, the row still names it.
         storage.delete(&row.object_key, state.clock.now()).await?;
         sqlx::query!(
@@ -458,11 +512,15 @@ pub(crate) async fn confirm(
             code: ProblemCode::ImageMismatch,
             detail: "the uploaded file is not of the announced type and size".into(),
         });
-    }
+    };
     let kept = sqlx::query!(
-        "UPDATE blog_images SET confirmed_at = COALESCE(confirmed_at, $2) WHERE id = $1",
+        "UPDATE blog_images
+         SET confirmed_at = COALESCE(confirmed_at, $2), width = $3, height = $4
+         WHERE id = $1",
         image.get(),
         state.clock.now(),
+        width,
+        height,
     )
     .execute(&state.db)
     .await?;
