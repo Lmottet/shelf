@@ -25,6 +25,9 @@ Someone already signed in is sent to Home.
 
 Copy addresses nobody as "tu" or "vous" (principle 1).
 
+Proxy sits large over the name. On a short screen he gives up size, then leaves, before the button
+would have to be scrolled to.
+
 ## Actions
 
 - Sign in with Google.
