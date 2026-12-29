@@ -93,6 +93,39 @@ pub struct Edition {
     bnf_retrieved_on: Option<Day>,
 }
 
+/// An Edition as the public blog shows it: what a reader without a Session
+/// gets, and no more.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub(crate) struct EditionCard {
+    id: Uuid,
+    title: String,
+    /// In the order the book lists them.
+    authors: Vec<AuthorRef>,
+    /// The Series it is in, by Series name.
+    series: Vec<SeriesMembership>,
+    cover_url: Option<String>,
+    publication_year: Option<i32>,
+    /// The day data was retrieved from the BnF, `YYYY-MM-DD`; null when none
+    /// of it is from there. Its licence asks for the source and this date to
+    /// be named wherever the data is shown.
+    #[schema(value_type = Option<String>, format = Date)]
+    bnf_retrieved_on: Option<Day>,
+}
+
+impl From<Edition> for EditionCard {
+    fn from(edition: Edition) -> Self {
+        Self {
+            id: edition.id,
+            title: edition.title,
+            authors: edition.authors,
+            series: edition.series,
+            cover_url: edition.cover_url,
+            publication_year: edition.publication_year,
+            bnf_retrieved_on: edition.bnf_retrieved_on,
+        }
+    }
+}
+
 impl Edition {
     pub(crate) fn title(&self) -> &str {
         &self.title

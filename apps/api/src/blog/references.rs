@@ -11,9 +11,10 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    editions::{self, Edition},
-    error::{ApiError, ProblemCode},
+    editions::{self, EditionCard},
+    error::ApiError,
     ids::BlogPostId,
+    references::hold_targets,
 };
 
 const MAX_REFERENCES: usize = 30;
@@ -45,7 +46,7 @@ pub(crate) struct BlogReferenceName {
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub(crate) enum BlogReference {
-    Edition { edition: Box<Edition> },
+    Edition { edition: Box<EditionCard> },
     Series { series: BlogReferenceName },
     Author { author: BlogReferenceName },
 }
@@ -78,7 +79,7 @@ pub(super) async fn of_posts(
         };
         let card = if let Some(id) = row.edition_id {
             editions.get(&id).map(|edition| BlogReference::Edition {
-                edition: Box::new(edition.clone()),
+                edition: Box::new(edition.clone().into()),
             })
         } else if let Some(series) = named(row.series_id, row.series_name) {
             Some(BlogReference::Series { series })
@@ -179,44 +180,6 @@ impl From<BlogReferenceInput> for ReferenceTarget {
     }
 }
 
-/// Refuse a target that does not exist, and hold the others until commit, so
-/// that none is deleted or merged away under the write.
-///
-/// Targets are locked before any Post, here and by [`lock_posts`]'s callers, and
-/// in id order like a merge locks its pair: a save, a merge and a deletion
-/// cannot deadlock.
-async fn hold_targets(tx: &mut PgConnection, targets: &[ReferenceTarget]) -> Result<(), ApiError> {
-    let editions: Vec<Uuid> = targets.iter().filter_map(|t| t.edition).collect();
-    let series: Vec<Uuid> = targets.iter().filter_map(|t| t.series).collect();
-    let authors: Vec<Uuid> = targets.iter().filter_map(|t| t.author).collect();
-    let found_editions = sqlx::query_scalar!(
-        "SELECT id FROM editions WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
-        &editions,
-    )
-    .fetch_all(&mut *tx)
-    .await?;
-    let found_series = sqlx::query_scalar!(
-        "SELECT id FROM series WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
-        &series,
-    )
-    .fetch_all(&mut *tx)
-    .await?;
-    let found_authors = sqlx::query_scalar!(
-        "SELECT id FROM authors WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
-        &authors,
-    )
-    .fetch_all(&mut *tx)
-    .await?;
-    let found = found_editions.len() + found_series.len() + found_authors.len();
-    if found < targets.len() {
-        return Err(ApiError::Refused {
-            code: ProblemCode::ReferenceNotFound,
-            detail: "a Reference names nothing in the shared catalogue".into(),
-        });
-    }
-    Ok(())
-}
-
 /// Replace the References of a Post with this ordered list, a target listed
 /// twice keeping its first place.
 pub(super) async fn replace(
@@ -238,7 +201,10 @@ pub(super) async fn replace(
     }
 
     // Held before the Post, but an unknown Post is still told first.
-    let held = hold_targets(&mut *tx, &targets).await;
+    let editions: Vec<Uuid> = targets.iter().filter_map(|t| t.edition).collect();
+    let series: Vec<Uuid> = targets.iter().filter_map(|t| t.series).collect();
+    let authors: Vec<Uuid> = targets.iter().filter_map(|t| t.author).collect();
+    let held = hold_targets(&mut *tx, &editions, &series, &authors).await;
     sqlx::query!(
         "SELECT id FROM blog_posts WHERE id = $1 FOR UPDATE",
         id.get(),

@@ -33,6 +33,7 @@ pub(crate) mod quotes;
 pub mod ratelimit;
 pub(crate) mod reading_now;
 pub(crate) mod readings;
+pub(crate) mod references;
 pub mod report;
 pub mod router;
 pub(crate) mod series;
