@@ -21,7 +21,7 @@ describe('a Session that expires while the User is signed in', () => {
     // Clearing the cache cancels the failed query itself.
     await expect(queryClient.query({ ...meQuery, staleTime: 0 })).rejects.toThrow();
 
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/login');
     });
@@ -38,7 +38,7 @@ describe('a Session that expires while the User is signed in', () => {
     await queryClient.invalidateQueries({ queryKey: meKeys.all });
     await router.navigate({ to: '/', search: { shelf: 3 } });
 
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ redirect: '/?shelf=3' });
     expect(queryClient.getQueryData(meKeys.detail())).toBeUndefined();
   });
@@ -51,7 +51,7 @@ describe('a Session that expires while the User is signed in', () => {
     });
     const { router } = renderApp('/');
 
-    await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    await screen.findByRole('link', { name: 'Se connecter' });
     expect(router.state.location.pathname).toBe('/login');
     expect(calls).toBe(1);
     server.events.removeAllListeners();
@@ -94,7 +94,7 @@ describe('a Session left idle for a while', () => {
     server.use(meHandler(aProblem(401, 'unauthenticated')));
     await act(() => expect(unwrap(getMe())).rejects.toThrow());
 
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ redirect: '/' });
   });
 });

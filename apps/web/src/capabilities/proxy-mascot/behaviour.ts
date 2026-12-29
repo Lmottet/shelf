@@ -4,9 +4,9 @@ import { REST, type Pose } from './pose';
 export type Act = 'blink' | 'ear' | 'tail' | 'yawn' | 'greet';
 
 /** Seconds from the moment he appears to the first of each act he does by himself. */
-const FIRST = { blink: 2.2, tail: 3, ear: 4, yawn: 24 };
+const FIRST = { blink: 4.4, tail: 6, ear: 8, yawn: 48 };
 /** Then how long until the next: at least the first number of seconds, at most both together. */
-const PAUSE = { blink: [5.5, 5.5], tail: [5, 6], ear: [6, 8], yawn: [40, 40] } as const;
+const PAUSE = { blink: [11, 11], tail: [10, 12], ear: [12, 16], yawn: [80, 80] } as const;
 const BY_HIMSELF = ['blink', 'tail', 'ear', 'yawn'] as const;
 
 const YAWN_LENGTH = 5;

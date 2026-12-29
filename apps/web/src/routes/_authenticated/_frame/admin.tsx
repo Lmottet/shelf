@@ -4,6 +4,7 @@ import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
 
 import { isAdmin } from '@shelf/shared';
 
+import { LargeProxy } from '@/capabilities/proxy-mascot/LargeProxy';
 import { NotFound } from '@/components/feedback/NotFound';
 
 /**
@@ -17,5 +18,5 @@ export const Route = createFileRoute('/_authenticated/_frame/admin')({
   component: Outlet,
   // Here, so that it takes this route’s place in the frame. Without it the frame’s own would take
   // the whole frame’s place.
-  notFoundComponent: NotFound,
+  notFoundComponent: () => <NotFound picture={<LargeProxy />} />,
 });

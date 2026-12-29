@@ -3,6 +3,7 @@ import { getRouteApi, Link, Navigate } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
+import { LargeProxy } from '@/capabilities/proxy-mascot/LargeProxy';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import { apiReturnPath } from '@/utils/return-path';
 
 const route = getRouteApi('/login');
 
-/** The sign-in page: one Google button, and why the last attempt failed, if it did. */
+/** The sign-in page: one button, to Google, and why the last attempt failed, if it did. */
 export function LoginPage() {
   const { t } = useTranslation(['login', 'app']);
   const { redirect, error } = route.useSearch();
@@ -26,13 +27,14 @@ export function LoginPage() {
 
   return (
     <CenteredPage>
+      <LargeProxy isCrowded={error !== undefined} />
       <div className='flex flex-col gap-2'>
         <h1 className='text-2xl font-semibold'>{t('app:appName')}</h1>
         <p className='text-muted-foreground'>{t('intro')}</p>
       </div>
       {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('googleUnavailable') : t('refused')}</ErrorAlert>}
       <Button asChild size='lg'>
-        <a href={googleStart}>{t('signInWithGoogle')}</a>
+        <a href={googleStart}>{t('signIn')}</a>
       </Button>
       <Link to='/privacy' className='self-center text-sm text-muted-foreground underline underline-offset-4'>
         {t('privacy')}

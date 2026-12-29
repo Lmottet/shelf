@@ -41,6 +41,13 @@ describe('what Proxy does with his time', () => {
     expect(most(poses, 'lift')).toBe(0);
   });
 
+  it('yawns for the first time after about three quarters of a minute', () => {
+    const behaviour = createBehaviour(seeded(8));
+
+    expect(most(watch(behaviour, 47), 'yawn')).toBe(0);
+    expect(most(watch(behaviour, 4), 'yawn')).toBeGreaterThan(0.5);
+  });
+
   it('never jumps from one frame to the next', () => {
     const behaviour = createBehaviour(seeded(2));
     const poses = [...watch(behaviour, 120)];
@@ -84,7 +91,7 @@ describe('what Proxy does with his time', () => {
 
 describe('the drawing of a pose', () => {
   it('is made of numbers, whatever he does', () => {
-    const poses = watch(createBehaviour(seeded(6)), 40, { x: -1, y: 1 });
+    const poses = watch(createBehaviour(seeded(6)), 60, { x: -1, y: 1 });
     expect(most(poses, 'yawn')).toBeGreaterThan(0.99);
     for (const pose of poses) expect(JSON.stringify(partsOf(pose))).not.toMatch(/NaN|Infinity|null|undefined/);
   });

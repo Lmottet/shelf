@@ -141,7 +141,7 @@ describe('/link-discord', () => {
   it('keeps the token through sign-in, out of every address', async () => {
     server.use(signedOut());
     const first = renderApp('/link-discord#secret-token', en);
-    const google = await screen.findByRole('link', { name: 'Sign in with Google' });
+    const google = await screen.findByRole('link', { name: 'Sign in' });
     expect(google.getAttribute('href')).not.toContain('secret-token');
     expect(first.router.state.location.pathname).toBe('/login');
     expect(first.router.state.location.href).not.toContain('secret-token');
@@ -173,7 +173,7 @@ describe('/link-discord', () => {
     sessionStorage.setItem('shelf.discordLinkRequest', 'secret-token');
     renderApp('/login', en);
 
-    await screen.findByRole('link', { name: 'Sign in with Google' });
+    await screen.findByRole('link', { name: 'Sign in' });
     expect(sessionStorage).toHaveLength(0);
   });
 });

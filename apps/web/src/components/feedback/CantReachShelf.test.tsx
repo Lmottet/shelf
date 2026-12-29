@@ -163,7 +163,7 @@ describe('when the API cannot say who is signed in', () => {
     state.me = signedOut();
     await user().click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ redirect: '/?shelf=2' });
   });
 
@@ -216,7 +216,7 @@ describe('when the API answers', () => {
     const state = api();
     renderApp('/login', en);
 
-    expect(await screen.findByRole('link', { name: 'Sign in with Google' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     await later(60_000);
 
     expect(screen.queryByRole('heading', { name: 'Can’t reach Hexbound' })).not.toBeInTheDocument();

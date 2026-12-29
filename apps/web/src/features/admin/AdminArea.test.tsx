@@ -158,8 +158,8 @@ describe('the tabs of the Catalogue', () => {
   });
 });
 
-// Generated for each menu, so never equal from one render to the next.
-const radixIds = /radix-[^"]+/g;
+// Generated for each menu, and for each drawing of Proxy, so never equal from one render to the next.
+const generatedIds = /radix-[^"]+|_r_[0-9a-z]+_/g;
 
 describe('a User who is not an Admin', () => {
   it.each(['/admin', '/admin/catalogue', '/admin/meetings', '/admin/discord/songs', '/admin/nope', ...adminPages.map(({ path }) => path)])(
@@ -174,7 +174,7 @@ describe('a User who is not an Admin', () => {
       const { router, container } = renderApp(path, en);
 
       expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-      expect(container.outerHTML.replaceAll(radixIds, '')).toBe(expected.replaceAll(radixIds, ''));
+      expect(container.outerHTML.replaceAll(generatedIds, '')).toBe(expected.replaceAll(generatedIds, ''));
       expect(router.state.location.pathname).toBe(path);
     },
   );
@@ -188,7 +188,7 @@ describe('signing in on the way to an Admin address', () => {
   ])('brings an Admin back from %s', async (path, fromGoogle, arrival) => {
     server.use(meHandler(aProblem(401, 'unauthenticated')));
     const signedOut = renderApp(path, en);
-    await screen.findByRole('link', { name: 'Sign in with Google' });
+    await screen.findByRole('link', { name: 'Sign in' });
     expect(signedOut.router.state.location.search).toEqual({ redirect: path });
     signedOut.unmount();
 
