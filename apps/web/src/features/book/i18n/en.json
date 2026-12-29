@@ -116,5 +116,22 @@
   "aMember": "A member",
   "theirCopy": "{{name}}’s copy",
   "backToYours": "Back to yours",
-  "showSpoiler": "Show spoiler"
+  "showSpoiler": "Show spoiler",
+  "short": {
+    "series": "Series",
+    "notes": "Notes",
+    "quote": "Quote",
+    "tag": "Tag",
+    "reading": "Past reading",
+    "entry": "Past day",
+    "length": {
+      "pages": "Page count",
+      "chapters": "Chapter count",
+      "duration": "Duration"
+    }
+  },
+  "removeFromSeries": "Remove from the Series",
+  "removeSeriesTitle": "Remove from {{name}}?",
+  "removeSeriesDescription": "This removes it for everyone in the group.",
+  "changeOwnership": "Change whose it is"
 }

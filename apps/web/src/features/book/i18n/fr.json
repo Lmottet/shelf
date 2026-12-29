@@ -116,5 +116,22 @@
   "aMember": "Un membre",
   "theirCopy": "L’exemplaire de {{name}}",
   "backToYours": "Revenir au tien",
-  "showSpoiler": "Voir le spoiler"
+  "showSpoiler": "Voir le spoiler",
+  "short": {
+    "series": "Série",
+    "notes": "Notes",
+    "quote": "Citation",
+    "tag": "Tag",
+    "reading": "Lecture passée",
+    "entry": "Jour passé",
+    "length": {
+      "pages": "Nombre de pages",
+      "chapters": "Nombre de chapitres",
+      "duration": "Durée"
+    }
+  },
+  "removeFromSeries": "Retirer de la série",
+  "removeSeriesTitle": "Retirer de {{name}} ?",
+  "removeSeriesDescription": "Ce sera retiré pour tout le monde dans le groupe.",
+  "changeOwnership": "Changer à qui il est"
 }

@@ -48,6 +48,7 @@ export function Notes({ item }: Readonly<{ item: OwnLibraryItem }>) {
         editing ? null : (
           <Button
             ref={opener('notes')}
+            aria-label={item.notes ? undefined : t('addNotes')}
             variant='ghost'
             size='sm'
             className={`-mr-3 ${touch}`}
@@ -56,7 +57,7 @@ export function Notes({ item }: Readonly<{ item: OwnLibraryItem }>) {
             }}
           >
             {item.notes ? null : <Plus aria-hidden />}
-            {t(item.notes ? 'correctNotes' : 'addNotes')}
+            {t(item.notes ? 'correctNotes' : 'short.notes')}
           </Button>
         )
       }

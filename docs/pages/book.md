@@ -92,7 +92,7 @@ Allowed on any book in your Library, the Wishlist included.
 ### The book itself
 
 - **Series:** any member adds, changes or removes this book's Series and position, for everyone,
-  and can create a Series. Removing doesn't ask. Renaming is on the Series page.
+  and can create a Series. Removing is in the form that edits the position, and asks first, saying it is for everyone. Renaming is on the Series page.
 - **Nothing else is editable**, including by whoever added a book by hand: an Admin corrects it, from
   Admin mode. There is no "report a mistake".
 

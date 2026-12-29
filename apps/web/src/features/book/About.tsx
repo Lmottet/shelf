@@ -2,6 +2,7 @@ import { useId, useState, type SubmitEvent } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, SeriesMembership } from '@shelf/contract/model';
@@ -15,7 +16,7 @@ import { useLanguage } from '@/libs/i18n';
 import { languageName } from '@/utils/format';
 
 import { useDirty } from './Dirty';
-import { Failure, field, FormButtons, Section, textLink, touch, useEditing } from './Parts';
+import { AskFirst, Failure, field, FormButtons, Section, textLink, touch, useEditing } from './Parts';
 import { useWording } from './wording';
 
 /** A number orders the Series; anything else is only how it is printed. */
@@ -29,6 +30,7 @@ function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edition; en
   const { t } = useTranslation('book');
   const id = useId();
   const set = useSetSeries(edition.id);
+  const remove = useRemoveSeries(edition.id);
   const [name, setName] = useState('');
   const held = entry?.label ?? (entry?.position == null ? '' : String(entry.position));
   const [position, setPosition] = useState(held);
@@ -95,7 +97,22 @@ function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edition; en
           {t('seriesRequired')}
         </p>
       ) : null}
-      <Failure error={set.error} />
+      {entry ? (
+        <div className='self-start'>
+          <AskFirst
+            label={t('removeFromSeries')}
+            name={t('removeSeries', { name: entry.name })}
+            title={t('removeSeriesTitle', { name: entry.name })}
+            description={t('removeSeriesDescription')}
+            confirm={t('remove')}
+            isBusy={remove.isPending}
+            onConfirm={() => {
+              remove.mutate(entry.series_id, { onSuccess: onClose });
+            }}
+          />
+        </div>
+      ) : null}
+      <Failure error={set.error ?? remove.error} />
     </form>
   );
 }
@@ -104,7 +121,6 @@ export function About({ edition }: Readonly<{ edition: Edition }>) {
   const { t } = useTranslation(['book', 'domain']);
   const language = useLanguage();
   const { length, day } = useWording();
-  const remove = useRemoveSeries(edition.id);
   const { editing, open, close, opener } = useEditing();
   const facts = [
     t(formatLabelKey(edition.format)),
@@ -141,18 +157,6 @@ export function About({ edition }: Readonly<{ edition: Edition }>) {
                     >
                       {t('correct')}
                     </Button>
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      className={touch}
-                      aria-label={t('removeSeries', { name: entry.name })}
-                      disabled={remove.isPending}
-                      onClick={() => {
-                        remove.mutate(entry.series_id);
-                      }}
-                    >
-                      {t('remove')}
-                    </Button>
                   </div>
                 )}
               </li>
@@ -164,6 +168,7 @@ export function About({ edition }: Readonly<{ edition: Edition }>) {
         <SeriesForm edition={edition} onClose={close} />
       ) : (
         <Button
+          aria-label={t('addSeries')}
           ref={opener('new')}
           variant='link'
           className={`self-start px-0 ${touch}`}
@@ -171,10 +176,10 @@ export function About({ edition }: Readonly<{ edition: Edition }>) {
             open('new');
           }}
         >
-          {t('addSeries')}
+          <Plus aria-hidden />
+          {t('short.series')}
         </Button>
       )}
-      <Failure error={remove.error} />
       <p className='tabular text-sm wrap-anywhere text-muted-foreground'>{facts.join(' · ')}</p>
       {edition.is_manual ? <p className='text-sm text-muted-foreground'>{t('byHand')}</p> : null}
       {edition.bnf_retrieved_on ? <p className='text-sm text-muted-foreground'>{t('bnf', { date: day(edition.bnf_retrieved_on) })}</p> : null}

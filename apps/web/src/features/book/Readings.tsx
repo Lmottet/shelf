@@ -218,6 +218,7 @@ function History({ item, reading }: Readonly<{ item: OwnLibraryItem; reading: Re
       </ul>
       {editing !== 'new' && isOpen(reading) ? (
         <Button
+          aria-label={t('addEntry')}
           ref={opener('new')}
           variant='ghost'
           size='sm'
@@ -227,7 +228,7 @@ function History({ item, reading }: Readonly<{ item: OwnLibraryItem; reading: Re
           }}
         >
           <Plus aria-hidden />
-          {t('addEntry')}
+          {t('short.entry')}
         </Button>
       ) : null}
       {editing === 'new' ? <EntryForm item={item} reading={reading} onClose={close} /> : null}
@@ -333,6 +334,7 @@ export function Readings({ item }: Readonly<{ item: OwnLibraryItem }>) {
       action={
         editing === 'new' ? null : (
           <Button
+            aria-label={t('addReading')}
             ref={opener('new')}
             variant='ghost'
             size='sm'
@@ -342,7 +344,7 @@ export function Readings({ item }: Readonly<{ item: OwnLibraryItem }>) {
             }}
           >
             <Plus aria-hidden />
-            {t('addReading')}
+            {t('short.reading')}
           </Button>
         )
       }
