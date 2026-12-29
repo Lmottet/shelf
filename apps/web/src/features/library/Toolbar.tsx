@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 
-import { ArrowUpDown, ChevronDown, X } from 'lucide-react';
+import { ArrowUpDown, Check, ChevronDown, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
@@ -159,13 +159,15 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           <div className='flex w-full flex-wrap gap-1.5 sm:contents'>
             {isToggleShown ? (
               <Button
-                variant={isOnlyReading ? 'secondary' : 'outline'}
+                variant='outline'
                 aria-pressed={isOnlyReading}
-                className='max-sm:h-11 max-sm:gap-1'
+                // It stands alone for what is filtered, with no chip: a tick and the accent, not a shade.
+                className='aria-pressed:border-primary aria-pressed:bg-accent max-sm:h-11 max-sm:gap-1'
                 onClick={() => {
                   onChange({ status: isOnlyReading ? undefined : ['reading'] });
                 }}
               >
+                {isOnlyReading ? <Check aria-hidden /> : null}
                 {t('domain:readingStatus.reading')}
                 <span aria-hidden className='tabular text-muted-foreground'>
                   {countWith({ status: ['reading'] })}

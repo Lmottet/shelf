@@ -121,14 +121,17 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
           <p className='max-w-full text-sm wrap-anywhere text-muted-foreground sm:-mt-1'>
             {edition.authors.map((author, index) => (
               <Fragment key={author.id}>
-                {index > 0 ? ', ' : null}
-                <Link
-                  to='/authors/$authorId'
-                  params={{ authorId: author.id }}
-                  className='inline-block rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5'
-                >
-                  {author.name}
-                </Link>
+                {/* The comma is kept with its name, so that it never starts a line. */}
+                <span className='inline-block max-sm:py-1.5'>
+                  <Link
+                    to='/authors/$authorId'
+                    params={{ authorId: author.id }}
+                    className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5'
+                  >
+                    {author.name}
+                  </Link>
+                  {index < edition.authors.length - 1 ? ',' : null}
+                </span>{' '}
               </Fragment>
             ))}
           </p>

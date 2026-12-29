@@ -57,7 +57,7 @@ export function ReadingActions({ item, finished, onFinished, onAct }: Readonly<R
       <StartReading item={item} onAct={onAct} />
       {reading ? (
         <Button
-          variant='outline'
+          variant='secondary'
           size='sm'
           className='max-sm:h-11'
           disabled={finish.isPending}

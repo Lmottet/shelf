@@ -37,7 +37,7 @@ export function StartReading({ item, onAct }: Readonly<{ item: OwnLibraryItem; o
 
   const button = (
     <Button
-      variant='secondary'
+      variant='outline'
       size='sm'
       className='max-sm:h-11 max-sm:px-2'
       disabled={start.isPending}

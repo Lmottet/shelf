@@ -52,7 +52,7 @@ The finish date shows on the books while they are sorted by it. A sort with noth
 rating, no finished book) says so.
 
 How many match shows above the books, and a change of search, filters or sort made while further
-down brings their start back up. Each choice in a menu says how many books it would show.
+down brings their start back up. Each choice in a menu says how many books it has within the search and the other filters.
 
 While a book is being read, one press shows only those (the "reading" status filter).
 
