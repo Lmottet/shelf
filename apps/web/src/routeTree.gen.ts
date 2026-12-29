@@ -27,6 +27,7 @@ import { Route as AuthenticatedFrameAdminMembersRouteImport } from './routes/_au
 import { Route as AuthenticatedFrameAuthorsAuthorIdRouteImport } from './routes/_authenticated/_frame/authors/$authorId'
 import { Route as AuthenticatedFrameBooksEditionIdRouteImport } from './routes/_authenticated/_frame/books/$editionId'
 import { Route as AuthenticatedFrameLibraryTabsRouteImport } from './routes/_authenticated/_frame/library/_tabs'
+import { Route as AuthenticatedFrameLibraryAddRouteImport } from './routes/_authenticated/_frame/library/add'
 import { Route as AuthenticatedFrameMeetingsIndexRouteImport } from './routes/_authenticated/_frame/meetings/index'
 import { Route as AuthenticatedFrameMeetingsMeetingIdRouteImport } from './routes/_authenticated/_frame/meetings/$meetingId'
 import { Route as AuthenticatedFrameSeriesSeriesIdRouteImport } from './routes/_authenticated/_frame/series/$seriesId'
@@ -167,6 +168,12 @@ const AuthenticatedFrameLibraryTabsRoute =
     path: '/library',
     getParentRoute: () => AuthenticatedFrameRoute,
   } as any)
+const AuthenticatedFrameLibraryAddRoute =
+  AuthenticatedFrameLibraryAddRouteImport.update({
+    id: '/library/add',
+    path: '/library/add',
+    getParentRoute: () => AuthenticatedFrameRoute,
+  } as any)
 const AuthenticatedFrameMeetingsIndexRoute =
   AuthenticatedFrameMeetingsIndexRouteImport.update({
     id: '/meetings/',
@@ -277,15 +284,15 @@ const AuthenticatedFrameLibraryTabsWishlistRoute =
   } as any)
 const AuthenticatedFrameLibraryAddIndexRoute =
   AuthenticatedFrameLibraryAddIndexRouteImport.update({
-    id: '/library/add/',
-    path: '/library/add/',
-    getParentRoute: () => AuthenticatedFrameRoute,
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedFrameLibraryAddRoute,
   } as any)
 const AuthenticatedFrameLibraryAddManualRoute =
   AuthenticatedFrameLibraryAddManualRouteImport.update({
-    id: '/library/add/manual',
-    path: '/library/add/manual',
-    getParentRoute: () => AuthenticatedFrameRoute,
+    id: '/manual',
+    path: '/manual',
+    getParentRoute: () => AuthenticatedFrameLibraryAddRoute,
   } as any)
 const AuthenticatedFrameAdminCatalogueTabsAuthorsRoute =
   AuthenticatedFrameAdminCatalogueTabsAuthorsRouteImport.update({
@@ -442,6 +449,7 @@ export interface FileRoutesByFullPath {
   '/authors/$authorId': typeof AuthenticatedFrameAuthorsAuthorIdRoute
   '/books/$editionId': typeof AuthenticatedFrameBooksEditionIdRoute
   '/library': typeof AuthenticatedFrameLibraryTabsRouteWithChildren
+  '/library/add': typeof AuthenticatedFrameLibraryAddRouteWithChildren
   '/meetings/$meetingId': typeof AuthenticatedFrameMeetingsMeetingIdRoute
   '/series/$seriesId': typeof AuthenticatedFrameSeriesSeriesIdRoute
   '/admin/': typeof AuthenticatedFrameAdminIndexRoute
@@ -563,6 +571,7 @@ export interface FileRoutesById {
   '/_authenticated/_frame/authors/$authorId': typeof AuthenticatedFrameAuthorsAuthorIdRoute
   '/_authenticated/_frame/books/$editionId': typeof AuthenticatedFrameBooksEditionIdRoute
   '/_authenticated/_frame/library/_tabs': typeof AuthenticatedFrameLibraryTabsRouteWithChildren
+  '/_authenticated/_frame/library/add': typeof AuthenticatedFrameLibraryAddRouteWithChildren
   '/_authenticated/_frame/meetings/$meetingId': typeof AuthenticatedFrameMeetingsMeetingIdRoute
   '/_authenticated/_frame/series/$seriesId': typeof AuthenticatedFrameSeriesSeriesIdRoute
   '/_authenticated/_frame/admin/': typeof AuthenticatedFrameAdminIndexRoute
@@ -626,6 +635,7 @@ export interface FileRouteTypes {
     | '/authors/$authorId'
     | '/books/$editionId'
     | '/library'
+    | '/library/add'
     | '/meetings/$meetingId'
     | '/series/$seriesId'
     | '/admin/'
@@ -746,6 +756,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_frame/authors/$authorId'
     | '/_authenticated/_frame/books/$editionId'
     | '/_authenticated/_frame/library/_tabs'
+    | '/_authenticated/_frame/library/add'
     | '/_authenticated/_frame/meetings/$meetingId'
     | '/_authenticated/_frame/series/$seriesId'
     | '/_authenticated/_frame/admin/'
@@ -928,6 +939,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameLibraryTabsRouteImport
       parentRoute: typeof AuthenticatedFrameRoute
     }
+    '/_authenticated/_frame/library/add': {
+      id: '/_authenticated/_frame/library/add'
+      path: '/library/add'
+      fullPath: '/library/add'
+      preLoaderRoute: typeof AuthenticatedFrameLibraryAddRouteImport
+      parentRoute: typeof AuthenticatedFrameRoute
+    }
     '/_authenticated/_frame/meetings/': {
       id: '/_authenticated/_frame/meetings/'
       path: '/meetings'
@@ -1056,17 +1074,17 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/_frame/library/add/': {
       id: '/_authenticated/_frame/library/add/'
-      path: '/library/add'
+      path: '/'
       fullPath: '/library/add/'
       preLoaderRoute: typeof AuthenticatedFrameLibraryAddIndexRouteImport
-      parentRoute: typeof AuthenticatedFrameRoute
+      parentRoute: typeof AuthenticatedFrameLibraryAddRoute
     }
     '/_authenticated/_frame/library/add/manual': {
       id: '/_authenticated/_frame/library/add/manual'
-      path: '/library/add/manual'
+      path: '/manual'
       fullPath: '/library/add/manual'
       preLoaderRoute: typeof AuthenticatedFrameLibraryAddManualRouteImport
-      parentRoute: typeof AuthenticatedFrameRoute
+      parentRoute: typeof AuthenticatedFrameLibraryAddRoute
     }
     '/_authenticated/_frame/admin/catalogue/_tabs/authors': {
       id: '/_authenticated/_frame/admin/catalogue/_tabs/authors'
@@ -1392,6 +1410,24 @@ const AuthenticatedFrameLibraryTabsRouteWithChildren =
     AuthenticatedFrameLibraryTabsRouteChildren,
   )
 
+interface AuthenticatedFrameLibraryAddRouteChildren {
+  AuthenticatedFrameLibraryAddManualRoute: typeof AuthenticatedFrameLibraryAddManualRoute
+  AuthenticatedFrameLibraryAddIndexRoute: typeof AuthenticatedFrameLibraryAddIndexRoute
+}
+
+const AuthenticatedFrameLibraryAddRouteChildren: AuthenticatedFrameLibraryAddRouteChildren =
+  {
+    AuthenticatedFrameLibraryAddManualRoute:
+      AuthenticatedFrameLibraryAddManualRoute,
+    AuthenticatedFrameLibraryAddIndexRoute:
+      AuthenticatedFrameLibraryAddIndexRoute,
+  }
+
+const AuthenticatedFrameLibraryAddRouteWithChildren =
+  AuthenticatedFrameLibraryAddRoute._addFileChildren(
+    AuthenticatedFrameLibraryAddRouteChildren,
+  )
+
 interface AuthenticatedFrameRouteChildren {
   AuthenticatedFrameAdminRoute: typeof AuthenticatedFrameAdminRouteWithChildren
   AuthenticatedFrameGroupRoute: typeof AuthenticatedFrameGroupRoute
@@ -1401,14 +1437,13 @@ interface AuthenticatedFrameRouteChildren {
   AuthenticatedFrameAuthorsAuthorIdRoute: typeof AuthenticatedFrameAuthorsAuthorIdRoute
   AuthenticatedFrameBooksEditionIdRoute: typeof AuthenticatedFrameBooksEditionIdRoute
   AuthenticatedFrameLibraryTabsRoute: typeof AuthenticatedFrameLibraryTabsRouteWithChildren
+  AuthenticatedFrameLibraryAddRoute: typeof AuthenticatedFrameLibraryAddRouteWithChildren
   AuthenticatedFrameMeetingsMeetingIdRoute: typeof AuthenticatedFrameMeetingsMeetingIdRoute
   AuthenticatedFrameSeriesSeriesIdRoute: typeof AuthenticatedFrameSeriesSeriesIdRoute
   AuthenticatedFrameMeetingsIndexRoute: typeof AuthenticatedFrameMeetingsIndexRoute
   AuthenticatedFrameLibrariesLibraryIdStatsRoute: typeof AuthenticatedFrameLibrariesLibraryIdStatsRoute
   AuthenticatedFrameLibrariesLibraryIdWishlistRoute: typeof AuthenticatedFrameLibrariesLibraryIdWishlistRoute
-  AuthenticatedFrameLibraryAddManualRoute: typeof AuthenticatedFrameLibraryAddManualRoute
   AuthenticatedFrameLibrariesLibraryIdIndexRoute: typeof AuthenticatedFrameLibrariesLibraryIdIndexRoute
-  AuthenticatedFrameLibraryAddIndexRoute: typeof AuthenticatedFrameLibraryAddIndexRoute
 }
 
 const AuthenticatedFrameRouteChildren: AuthenticatedFrameRouteChildren = {
@@ -1422,6 +1457,8 @@ const AuthenticatedFrameRouteChildren: AuthenticatedFrameRouteChildren = {
   AuthenticatedFrameBooksEditionIdRoute: AuthenticatedFrameBooksEditionIdRoute,
   AuthenticatedFrameLibraryTabsRoute:
     AuthenticatedFrameLibraryTabsRouteWithChildren,
+  AuthenticatedFrameLibraryAddRoute:
+    AuthenticatedFrameLibraryAddRouteWithChildren,
   AuthenticatedFrameMeetingsMeetingIdRoute:
     AuthenticatedFrameMeetingsMeetingIdRoute,
   AuthenticatedFrameSeriesSeriesIdRoute: AuthenticatedFrameSeriesSeriesIdRoute,
@@ -1430,12 +1467,8 @@ const AuthenticatedFrameRouteChildren: AuthenticatedFrameRouteChildren = {
     AuthenticatedFrameLibrariesLibraryIdStatsRoute,
   AuthenticatedFrameLibrariesLibraryIdWishlistRoute:
     AuthenticatedFrameLibrariesLibraryIdWishlistRoute,
-  AuthenticatedFrameLibraryAddManualRoute:
-    AuthenticatedFrameLibraryAddManualRoute,
   AuthenticatedFrameLibrariesLibraryIdIndexRoute:
     AuthenticatedFrameLibrariesLibraryIdIndexRoute,
-  AuthenticatedFrameLibraryAddIndexRoute:
-    AuthenticatedFrameLibraryAddIndexRoute,
 }
 
 const AuthenticatedFrameRouteWithChildren =

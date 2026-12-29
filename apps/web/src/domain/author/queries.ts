@@ -1,0 +1,16 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+
+import { searchAuthors } from '@shelf/contract';
+import { authorKeys } from '@shelf/shared';
+
+import { unwrap } from '@/libs/api';
+
+/** The Authors whose name holds the text. Blank asks nothing: the API refuses it. */
+export function useAuthorSearch(text: string) {
+  return useQuery({
+    queryKey: authorKeys.search(text),
+    queryFn: ({ signal }) => unwrap(searchAuthors({ q: text }, { signal })),
+    enabled: text !== '',
+    placeholderData: keepPreviousData,
+  });
+}

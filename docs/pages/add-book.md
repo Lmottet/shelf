@@ -98,14 +98,9 @@ was opened with, and nothing else typed.
 
 ## Endpoints
 
-- `GET /me/library/items`: to know whether you already have the book.
-- `POST /editions/lookup`, with `bypass_miss_cache` for "Try again" after "not found", and
-  `POST /editions/lookup/confirm` for a book only Google Books knows.
-- `POST /me/library/items` to add. `PATCH /me/library/items/{id}` (ownership) for "Got it" and "I
-  own it now": a book on your Wishlist also answers 409 to an add, so the page checks first.
-- `GET /me/loans/borrowed`, then `POST /me/loans/{id}/borrowed-item` when a member already recorded
-  the Loan.
-- `POST /me/library/items/{id}/loans` for "from whom", with `started_on` unless the date was cleared.
-- `GET /editions/{id}/holders` for the members who own it.
-- `GET /editions?q=` for the books Hexbound already has, `GET /authors` for Author suggestions,
-  `POST /editions` to create the book.
+- A book on your Wishlist also answers 409 to an add, so the page reads your own items first.
+  "Got it" and "I own it now" are changes of ownership.
+- The borrowed press reads the Loans naming you as borrower, and takes an open one with no item
+  yet instead of adding.
+- A create refused for its ISBN names no book: a search by that ISBN finds it.
+- "Too many lookups" says how long from `Retry-After`.

@@ -146,6 +146,30 @@ export const libraryKeys = {
   badges: () => [...libraryKeys.all, 'badges'] as const,
 };
 
+/** Cache keys for the shared Editions. */
+export const editionKeys = {
+  /** Prefix of every query about Editions. */
+  all: ['editions'] as const,
+  /** What a lookup of this ISBN-13 answered (`POST /editions/lookup`). */
+  lookup: (isbn: string) => [...editionKeys.all, 'lookup', isbn] as const,
+  /** The Editions a text finds (`GET /editions?q=`). */
+  search: (text: string) => [...editionKeys.all, 'search', text] as const,
+  /** Who holds an Edition (`GET /editions/{id}/holders`). */
+  holders: (id: string) => [...editionKeys.all, 'holders', id] as const,
+};
+
+/** Cache keys for Authors. */
+export const authorKeys = {
+  /** The Authors whose name holds a text (`GET /authors?q=`). */
+  search: (text: string) => ['authors', 'search', text] as const,
+};
+
+/** Cache keys for Loans. */
+export const loanKeys = {
+  /** The Loans naming you as borrower (`GET /me/loans/borrowed`). */
+  borrowed: () => ['loans', 'borrowed'] as const,
+};
+
 type MeetingListKey = DataTag<readonly ['meetings', 'list'], MeetingSummary[], ApiError>;
 type MeetingDetailKey = DataTag<readonly ['meetings', 'detail', string], Meeting, ApiError>;
 

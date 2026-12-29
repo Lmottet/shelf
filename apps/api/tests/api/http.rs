@@ -45,6 +45,22 @@ async fn unknown_route_is_problem_json_with_matching_request_id() {
 }
 
 #[tokio::test]
+async fn the_web_app_can_read_how_long_to_wait() {
+    let req = Request::get("/nope")
+        .header("origin", "http://localhost:5173")
+        .body(Body::empty())
+        .unwrap();
+    let res = send_unchecked(app(), req).await;
+    let exposed = res.headers()["access-control-expose-headers"]
+        .to_str()
+        .unwrap();
+    assert!(
+        exposed.split(',').any(|name| name == "retry-after"),
+        "{exposed}"
+    );
+}
+
+#[tokio::test]
 async fn wrong_method_is_problem_json() {
     let req = Request::post("/healthz")
         .header("origin", "http://localhost:5173")

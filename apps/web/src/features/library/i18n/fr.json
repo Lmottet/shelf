@@ -8,7 +8,6 @@
     "quotes": "Citations"
   },
   "add": "Ajouter un livre",
-  "addManual": "Ajouter un livre à la main",
   "count_one": "{{count}} livre",
   "count_other": "{{count}} livres",
   "countMatching": "{{shown}} sur {{count}}",

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
+  addLibraryItem,
   addProgressEntry,
   createReading,
   getOwnLibraryBadges,
@@ -12,7 +13,7 @@ import {
   updateLibraryItem,
   updateReading,
 } from '@shelf/contract';
-import type { LengthChange, OwnLibraryItem } from '@shelf/contract/model';
+import type { AddItem, LengthChange, OwnLibraryItem } from '@shelf/contract/model';
 import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -142,4 +143,33 @@ export async function findLosses(item: OwnLibraryItem) {
     quotes.length > 0 ? ('quotes' as const) : null,
     loans.length > 0 ? ('loans' as const) : null,
   ].filter((loss) => loss !== null);
+}
+
+/** Puts an Edition in your Library. It is in the list by the time this has answered. */
+export function useAddItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (item: AddItem) => unwrap(addLibraryItem(item)),
+    onSuccess: async (item) => {
+      await queryClient.cancelQueries({ queryKey: libraryKeys.ownItems() });
+      queryClient.setQueryData(libraryKeys.ownItems(), (held) => held && [...held.filter((other) => other.id !== item.id), item]);
+      void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+    },
+    // A 409 means it is there already: read what it is now.
+    onError: useLibraryRefresh(),
+  });
+}
+
+/** A Wishlist or borrowed item becomes one you own, answered with the item as saved. */
+export function useOwnAsOwned() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unwrap(updateLibraryItem(id, { ownership: 'owned' })),
+    onSuccess: async (item) => {
+      await queryClient.cancelQueries({ queryKey: libraryKeys.ownItems() });
+      queryClient.setQueryData(libraryKeys.ownItems(), (held) => held?.map((other) => (other.id === item.id ? item : other)));
+      void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+    },
+    onError: useLibraryRefresh(),
+  });
 }

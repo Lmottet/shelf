@@ -1,16 +1,13 @@
-import '@/features/library/i18n';
+import '@/features/add-book/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
+import { z } from 'zod/mini';
 
-import { PageTitle } from '@/components/layout/PageTitle';
+import { AddBookPage } from '@/features/add-book/AddBookPage';
+import { digitsParam } from '@/utils/search-param';
 
 export const Route = createFileRoute('/_authenticated/_frame/library/add/')({
-  component: Page,
+  validateSearch: z.object({ isbn: digitsParam }),
+  component: AddBookPage,
 });
-
-function Page() {
-  const { t } = useTranslation('library');
-  return <PageTitle>{t('add')}</PageTitle>;
-}

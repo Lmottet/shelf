@@ -5,3 +5,6 @@ export const lenient = <Schema extends z.core.$ZodType>(schema: Schema) => z.cat
 
 /** Typed text. The router reads `?q=1` as a number. */
 export const textParam = lenient(z.coerce.string());
+
+/** Digits, such as an ISBN: written as a number, so that the address holds them without quotes. */
+export const digitsParam = lenient(z.union([z.number(), z.string()]));
