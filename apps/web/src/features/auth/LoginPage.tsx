@@ -3,6 +3,7 @@ import { getRouteApi, Link, Navigate } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
+import { LargeProxy } from '@/capabilities/proxy-mascot/LargeProxy';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { CenteredPage } from '@/components/layout/CenteredPage';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ export function LoginPage() {
 
   return (
     <CenteredPage>
+      <LargeProxy isCrowded={error !== undefined} />
       <div className='flex flex-col gap-2'>
         <h1 className='text-2xl font-semibold'>{t('app:appName')}</h1>
         <p className='text-muted-foreground'>{t('intro')}</p>

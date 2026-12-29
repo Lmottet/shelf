@@ -18,6 +18,16 @@ beforeEach(() => {
   // jsdom does not scroll; the router's scroll restoration calls this on every navigation.
   vi.spyOn(globalThis, 'scrollTo').mockImplementation(() => undefined);
   Element.prototype.scrollIntoView = () => undefined;
+  // jsdom has neither, and Proxy, on every signed-in page, asks both: whether motion is reduced, and
+  // whether he is in sight. Nothing ever is, so nothing moves unless a test says so.
+  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
 });
 
 afterEach(() => {
