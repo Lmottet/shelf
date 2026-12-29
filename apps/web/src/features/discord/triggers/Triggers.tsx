@@ -35,7 +35,7 @@ export function Triggers() {
           <Link to='/admin/discord/triggers/$triggerId' params={{ triggerId: trigger.id }} className='font-medium wrap-break-word underline'>
             {trigger.keywords.join(', ')}
           </Link>
-          <p className='text-muted-foreground line-clamp-2 text-sm wrap-break-word whitespace-pre-line'>{trigger.reply}</p>
+          <p className='line-clamp-2 text-sm wrap-break-word whitespace-pre-line text-muted-foreground'>{trigger.reply}</p>
           <ScopeSummary scope={trigger} />
         </div>
       )}

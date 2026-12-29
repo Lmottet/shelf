@@ -105,19 +105,19 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
                 <input
                   type='radio'
                   name={id}
-                  className='accent-primary size-4'
+                  className='size-4 accent-primary'
                   checked={field.value === command.name}
                   onChange={() => {
                     field.onChange(command.name);
                   }}
                 />
                 <span>
-                  /{command.name} <span className='text-muted-foreground text-sm'>{description(command)}</span>
+                  /{command.name} <span className='text-sm text-muted-foreground'>{description(command)}</span>
                 </span>
               </label>
             ))}
             {fieldState.error ? (
-              <p id={`${id}-error`} className='text-destructive text-sm'>
+              <p id={`${id}-error`} className='text-sm text-destructive'>
                 {message(fieldState.error.message)}
               </p>
             ) : null}

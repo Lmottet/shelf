@@ -18,7 +18,7 @@ export function PrivacyPage() {
       </div>
       <div className='flex flex-col gap-3'>
         <PageTitle>{t('title')}</PageTitle>
-        <p className='text-muted-foreground text-sm'>{t('updated')}</p>
+        <p className='text-sm text-muted-foreground'>{t('updated')}</p>
         <p>{t('intro')}</p>
         <p>
           {t('responsible')}{' '}

@@ -6,7 +6,7 @@ import { cn } from '@/utils/cn';
 const stars = [1, 2, 3, 4, 5] as const;
 
 function StarShape({ filled }: Readonly<{ filled: boolean }>) {
-  return <Star aria-hidden className={cn('text-primary size-3.5', filled && 'fill-current')} />;
+  return <Star aria-hidden className={cn('size-3.5 text-primary', filled && 'fill-current')} />;
 }
 
 /** Your rating, as read. */
@@ -35,7 +35,7 @@ export function RatingInput({ title, rating, onRate }: Readonly<{ title: string;
           onClick={() => {
             onRate(star);
           }}
-          className='focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 [&_svg]:size-5'
+          className='flex size-7 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5'
         >
           <StarShape filled={star <= rating} />
         </button>

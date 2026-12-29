@@ -34,7 +34,7 @@ export function LoginPage() {
       <Button asChild size='lg'>
         <a href={googleStart}>{t('signInWithGoogle')}</a>
       </Button>
-      <Link to='/privacy' className='text-muted-foreground self-center text-sm underline underline-offset-4'>
+      <Link to='/privacy' className='self-center text-sm text-muted-foreground underline underline-offset-4'>
         {t('privacy')}
       </Link>
     </CenteredPage>

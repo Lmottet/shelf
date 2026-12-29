@@ -20,14 +20,14 @@ export function SectionWithTabs({
       <div>
         <div className='flex flex-wrap items-baseline gap-x-4 gap-y-1'>
           <PageTitle>{title}</PageTitle>
-          <div ref={setSlot} className='text-muted-foreground tabular text-sm' />
+          <div ref={setSlot} className='tabular text-sm text-muted-foreground' />
         </div>
         <nav aria-label={navLabel} className='mt-3 flex flex-wrap gap-x-3 border-b sm:gap-x-6'>
           {tabs.map(({ label, link }) => (
             <Link
               key={link.to}
               {...link}
-              className='text-muted-foreground hover:text-foreground [&.active]:text-foreground [&.active]:border-primary focus-visible:ring-ring -mb-px border-b-2 border-transparent py-2 text-sm font-medium outline-none focus-visible:ring-2'
+              className='-mb-px border-b-2 border-transparent py-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&.active]:border-primary [&.active]:text-foreground'
             >
               {label}
             </Link>
