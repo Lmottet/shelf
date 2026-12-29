@@ -1,16 +1,15 @@
+import '@/capabilities/unsaved-changes/i18n';
+import '@/features/library-item/i18n';
 import '@/features/series/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
+import { z } from 'zod/mini';
 
-import { PageTitle } from '@/components/layout/PageTitle';
+import { SeriesPage } from '@/features/series/SeriesPage';
+import { textParam } from '@/utils/search-param';
 
 export const Route = createFileRoute('/_authenticated/_frame/series/$seriesId')({
-  component: Page,
+  validateSearch: z.object({ language: textParam }),
+  component: SeriesPage,
 });
-
-function Page() {
-  const { t } = useTranslation('series');
-  return <PageTitle>{t('title')}</PageTitle>;
-}

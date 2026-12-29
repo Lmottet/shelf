@@ -1,3 +1,14 @@
 {
-  "title": "Series"
+  "title": "Series",
+  "empty": "No book here yet.",
+  "books": "Books in the series",
+  "position": "Position {{position}}",
+  "noPosition": "No position",
+  "rename": "Rename",
+  "name": "Series name",
+  "nameRequired": "Write a name.",
+  "save": "Save",
+  "cancel": "Cancel",
+  "language": "Language",
+  "allLanguages": "All"
 }
