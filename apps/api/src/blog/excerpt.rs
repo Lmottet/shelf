@@ -6,9 +6,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 const MAX_CHARS: usize = 200;
 
 /// The Markdown a body is written in, beyond `CommonMark`.
-pub(super) const OPTIONS: Options = Options::ENABLE_TABLES
-    .union(Options::ENABLE_STRIKETHROUGH)
-    .union(Options::ENABLE_TASKLISTS);
+pub(super) const OPTIONS: Options = Options::ENABLE_TABLES.union(Options::ENABLE_STRIKETHROUGH);
 
 /// The body without its Markdown, on one line, cut at a word boundary.
 pub(super) fn from_body(body: &str) -> String {
@@ -71,6 +69,19 @@ mod tests {
             "Titre Un très bon livre, lu deux fois. a b cité x y 1 2 non fin"
         );
         assert_eq!(from_body("**foo**bar"), "foobar");
+    }
+
+    /// The page's renderer runs the same ones (apps/web/src/worker/markdown.test.ts).
+    #[test]
+    fn a_body_reads_as_the_shared_examples_say() {
+        let examples: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../packages/shared/src/rule-examples.json"
+        ))
+        .expect("rule-examples.json parses");
+        for case in examples["blogMarkdown"].as_array().expect("cases") {
+            let body = case["markdown"].as_str().expect("markdown");
+            assert_eq!(from_body(body), case["text"], "{body}");
+        }
     }
 
     #[test]

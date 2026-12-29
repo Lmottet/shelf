@@ -33,12 +33,18 @@ impl Blog {
         self.call("POST", &path, Some(&self.u.admin), None).await
     }
 
-    /// Storage answers every `HEAD` with this object, until the next call.
+    /// Storage holds this object, until the next call.
     pub(super) async fn storage_holds(&self, content_type: &str, bytes: usize) {
+        self.storage_holds_file(content_type, picture(content_type, bytes))
+            .await;
+    }
+
+    pub(super) async fn storage_holds_file(&self, content_type: &str, file: Vec<u8>) {
         self.u.app.mock.reset().await;
         self.storage_is_empty().await;
-        let object = ResponseTemplate::new(200).set_body_raw(vec![0; bytes], content_type);
-        self.storage_answers("HEAD", object).await;
+        let object = ResponseTemplate::new(200).set_body_raw(file, content_type);
+        self.storage_answers("HEAD", object.clone()).await;
+        self.storage_answers("GET", object).await;
     }
 
     pub(super) async fn storage_answers(&self, verb: &str, answer: ResponseTemplate) {
@@ -50,8 +56,8 @@ impl Blog {
     }
 
     pub(super) async fn confirmed(&self, post: &Value) -> String {
-        let image = self.signed(post, 7).await;
-        self.storage_holds("image/png", 7).await;
+        let image = self.signed(post, 32).await;
+        self.storage_holds("image/png", 32).await;
         let (status, got) = self.confirm(post, &image).await;
         assert_eq!(status, 200, "{got}");
         image
@@ -80,6 +86,18 @@ impl Blog {
             .map(|r| r.method.to_string())
             .collect()
     }
+}
+
+/// A file of `bytes` bytes that starts as a 4 by 3 image of this type does.
+pub(super) fn picture(content_type: &str, bytes: usize) -> Vec<u8> {
+    let header: &[u8] = match content_type {
+        "image/jpeg" => b"\xFF\xD8\xFF\xC0\0\x0B\x08\0\x03\0\x04\x01\x01\x11\0",
+        "image/webp" => b"RIFF\x16\0\0\0WEBPVP8X\x0A\0\0\0\0\0\0\0\x03\0\0\x02\0\0",
+        _ => b"\x89PNG\r\n\x1a\n\0\0\0\x0DIHDR\0\0\0\x04\0\0\0\x03",
+    };
+    let mut file = header.to_vec();
+    file.resize(bytes, 0);
+    file
 }
 
 pub(super) fn url_of(post: &Value, image: &str) -> String {
@@ -197,6 +215,43 @@ async fn another_type_or_size_is_removed(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_file_that_is_not_an_image_of_its_type_is_removed(pool: PgPool) {
+    let b = blog(pool.clone()).await;
+    let post = b.draft("T").await;
+    for file in [vec![0; 100], picture("image/jpeg", 100)] {
+        let image = b.signed(&post, 100).await;
+        // Announced as a PNG, as storage repeats it.
+        b.storage_holds_file("image/png", file).await;
+        b.storage_answers("DELETE", ResponseTemplate::new(204))
+            .await;
+        let answer = b.confirm(&post, &image).await;
+        assert_eq!(code_of(&answer), (422, "image_mismatch"));
+        assert_eq!(b.storage_calls().await, ["HEAD", "GET", "DELETE"]);
+    }
+    assert_eq!(b.admin_view(&post).await["images"], json!([]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn confirming_records_the_size_in_pixels(pool: PgPool) {
+    let b = blog(pool.clone()).await;
+    let post = b.draft("T").await;
+    for content_type in ["image/png", "image/jpeg", "image/webp"] {
+        let (status, upload) = b.sign(&post, content_type, 100).await;
+        assert_eq!(status, 201, "{upload}");
+        let image = upload["image_id"].as_str().unwrap();
+        b.storage_holds(content_type, 100).await;
+        let (status, got) = b.confirm(&post, image).await;
+        assert_eq!(status, 200, "{content_type}: {got}");
+    }
+    let sizes: Vec<(Option<i32>, Option<i32>)> =
+        sqlx::query_as("SELECT width, height FROM blog_images")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(sizes, [(Some(4), Some(3)); 3]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_missing_object_or_a_failing_storage_keeps_the_upload(pool: PgPool) {
     let b = blog(pool).await;
     let post = b.draft("T").await;
@@ -276,7 +331,7 @@ async fn a_poster_is_a_confirmed_image_of_the_post_with_an_alt(pool: PgPool) {
     let post = b.draft("T").await;
     let elsewhere = b.draft("Autre").await;
     let theirs = b.confirmed(&elsewhere).await;
-    let pending = b.signed(&post, 7).await;
+    let pending = b.signed(&post, 32).await;
     for image in [theirs, pending, uuid::Uuid::now_v7().to_string()] {
         let answer = b
             .set_poster(&post, json!({ "image_id": image, "alt": "x" }))
@@ -285,7 +340,7 @@ async fn a_poster_is_a_confirmed_image_of_the_post_with_an_alt(pool: PgPool) {
     }
     // Another Post's image cannot be confirmed through this one.
     assert_eq!(
-        b.confirm(&elsewhere, &b.signed(&post, 7).await).await.0,
+        b.confirm(&elsewhere, &b.signed(&post, 32).await).await.0,
         404
     );
 
@@ -306,12 +361,12 @@ async fn a_second_admin_uploads_to_the_first_ones_post(pool: PgPool) {
     let b = blog(pool).await;
     let post = b.draft("T").await;
     let sign = format!("{}/images", path_of(&post));
-    let body = json!({ "content_type": "image/png", "bytes": 7 });
+    let body = json!({ "content_type": "image/png", "bytes": 32 });
     let (status, upload) = b.call("POST", &sign, Some(&b.other), Some(body)).await;
     assert_eq!(status, 201, "{upload}");
 
     let image = upload["image_id"].as_str().unwrap();
-    b.storage_holds("image/png", 7).await;
+    b.storage_holds("image/png", 32).await;
     let confirm = format!("{sign}/{image}/confirm");
     let (status, got) = b.call("POST", &confirm, Some(&b.other), None).await;
     assert_eq!(status, 200, "{got}");
@@ -321,10 +376,10 @@ async fn a_second_admin_uploads_to_the_first_ones_post(pool: PgPool) {
 async fn only_admins_upload(pool: PgPool) {
     let b = blog(pool).await;
     let post = b.draft("T").await;
-    let image = b.signed(&post, 7).await;
+    let image = b.signed(&post, 32).await;
     let sign = format!("{}/images", path_of(&post));
     let confirm = format!("{sign}/{image}/confirm");
-    let body = json!({ "content_type": "image/png", "bytes": 7 });
+    let body = json!({ "content_type": "image/png", "bytes": 32 });
     for (path, body) in [(sign, Some(body)), (confirm, None)] {
         for (bearer, expected) in [(None, 401), (Some(b.u.ann.as_str()), 403)] {
             let (status, problem) = b.call("POST", &path, bearer, body.clone()).await;
@@ -351,7 +406,7 @@ async fn without_storage_uploads_are_unavailable_and_posts_still_work(pool: PgPo
     };
 
     let sign = format!("{}/images", path_of(&post));
-    let body = json!({ "content_type": "image/png", "bytes": 7 });
+    let body = json!({ "content_type": "image/png", "bytes": 32 });
     let answer = call("POST", &sign, Some(body)).await;
     assert_eq!(code_of(&answer), (503, "image_storage_unavailable"));
     let answer = call("POST", &format!("{sign}/{image}/confirm"), None).await;

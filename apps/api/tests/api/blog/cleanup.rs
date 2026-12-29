@@ -154,7 +154,7 @@ async fn inline_images_follow_the_image_domain(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn saving_sweeps_what_the_post_no_longer_uses_after_an_hour(pool: PgPool) {
+async fn saving_sweeps_abandoned_uploads_and_keeps_an_unused_image(pool: PgPool) {
     let b = blog(pool).await;
     let post = b.draft("T").await;
     let inline = b.confirmed(&post).await;
@@ -196,14 +196,57 @@ async fn saving_sweeps_what_the_post_no_longer_uses_after_an_hour(pool: PgPool) 
     b.patch(&post, json!({})).await;
 
     let mut gone = vec![
-        key_of(&post, &unused),
         key_of(&post, &pending),
         key_of(&post, "orphan"),
         key_of(&post, "second-page"),
     ];
     gone.sort();
     assert_eq!(b.deleted().await, gone);
-    assert_eq!(b.image_ids(&post).await, [inline, poster, linked, fresh]);
+    assert_eq!(
+        b.image_ids(&post).await,
+        [inline, poster, linked, unused, fresh]
+    );
+}
+
+/// As if the Post had stopped using its images this many days sooner.
+async fn age_unused(db: &PgPool, days: i32) {
+    sqlx::query("UPDATE blog_images SET unused_since = unused_since - make_interval(days => $1)")
+        .bind(days)
+        .execute(db)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_image_goes_thirty_days_after_the_post_stops_using_it(pool: PgPool) {
+    let b = blog(pool.clone()).await;
+    let post = b.draft("T").await;
+    let image = b.confirmed(&post).await;
+    let shown = json!({ "body": format!("![a]({})", url_of(&post, &image)) });
+    b.u.app.mock.reset().await;
+    b.storage_is_empty().await;
+    b.storage_answers("DELETE", ResponseTemplate::new(204))
+        .await;
+    // Older than any grace period: its age is not what counts.
+    b.u.app.clock.advance(Duration::hours(2));
+
+    b.patch(&post, shown.clone()).await;
+    b.patch(&post, json!({ "body": "Sans image." })).await;
+    age_unused(&pool, 29).await;
+    b.patch(&post, json!({})).await;
+    assert_eq!(b.deleted().await, [] as [String; 0]);
+
+    // Put back, its thirty days start over.
+    b.patch(&post, shown).await;
+    b.patch(&post, json!({ "body": "Sans image." })).await;
+    age_unused(&pool, 29).await;
+    b.patch(&post, json!({})).await;
+    assert_eq!(b.deleted().await, [] as [String; 0]);
+
+    age_unused(&pool, 2).await;
+    b.patch(&post, json!({})).await;
+    assert_eq!(b.deleted().await, [key_of(&post, &image)]);
+    assert_eq!(b.image_ids(&post).await, [] as [String; 0]);
 }
 
 /// A listing is asked of the bucket itself, not of a key in it.
@@ -220,7 +263,8 @@ async fn a_failing_sweep_does_not_fail_the_save(pool: PgPool) {
     let logs = capture();
     let b = blog(pool).await;
     let post = b.draft("T").await;
-    b.confirmed(&post).await;
+    // Never confirmed: the first edit after an hour removes it.
+    b.signed(&post, 7).await;
     b.u.app.clock.advance(Duration::hours(2));
     for verb in ["DELETE", "GET"] {
         b.u.app.mock.reset().await;
@@ -289,6 +333,9 @@ async fn a_post_whose_images_cannot_be_removed_is_kept(pool: PgPool) {
     let b = blog(pool).await;
     let post = b.draft("T").await;
     let image = b.confirmed(&post).await;
+    set_display_name(&b.u, &b.u.admin, "Lio").await;
+    let publish = format!("{}/publish", path_of(&post));
+    b.call("POST", &publish, Some(&b.u.admin), None).await;
     let delete = async |path: &str| b.call("DELETE", path, Some(&b.u.admin), None).await;
 
     // The listing fails, then a removal does.
@@ -311,6 +358,9 @@ async fn a_post_whose_images_cannot_be_removed_is_kept(pool: PgPool) {
     assert_eq!(code_of(&answer), (502, "image_storage_failed"));
 
     assert_eq!(b.image_ids(&post).await, [image]);
+    // Kept, but no longer where readers meet it.
+    let (_, kept) = b.call("GET", &path_of(&post), Some(&b.u.admin), None).await;
+    assert_eq!(kept["status"], "draft");
     // No such Post is not a matter for storage.
     let unknown = format!("{POSTS}/{}", uuid::Uuid::now_v7());
     assert_eq!(delete(&unknown).await.0, 404);

@@ -74,8 +74,6 @@ async fn references_are_kept_in_order_replaced_and_cleared(pool: PgPool) {
     );
     let (_, got) = b.call("GET", &path_of(&post), Some(&b.u.admin), None).await;
     assert_eq!(got, set);
-    let (_, all) = b.call("GET", POSTS, Some(&b.u.admin), None).await;
-    assert_eq!(all[0], set);
 
     let reordered = [reference("author", &author), reference("series", &series)];
     let (status, set) = b.refer(&post, &reordered).await;
