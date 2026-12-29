@@ -24,6 +24,7 @@ export function AppHeader() {
   const signOut = useSignOut();
   const { me } = useRouteContext({ from: '/_authenticated' });
   const isAdminAddress = useRouterState({ select: ({ location }) => /^\/admin(\/|$)/.test(location.pathname) });
+  const isAdding = useRouterState({ select: ({ location }) => location.pathname.startsWith('/library/add') });
   // Not the address alone: to anyone else it is a wrong one.
   const isAdminMode = isAdminAddress && isAdmin(me);
   return (
@@ -40,8 +41,8 @@ export function AppHeader() {
           <PlacesNav places={isAdminMode ? adminPlaces : memberPlaces} />
         </div>
         <div className='ml-auto flex min-w-0 items-center gap-1'>
-          {isAdminMode ? null : (
-            <Button asChild size='sm'>
+          {isAdminMode || isAdding ? null : (
+            <Button asChild size='sm' className='max-sm:h-11'>
               <Link to='/library/add'>
                 <Plus aria-hidden />
                 {t('frame.add')}

@@ -33,7 +33,7 @@ export const memberPages = [
   { path: '/library/loans', fr: 'Ma bibliothèque', en: 'My library' },
   { path: '/library/quotes', fr: 'Ma bibliothèque', en: 'My library' },
   { path: '/library/add', fr: 'Ajouter un livre', en: 'Add a book' },
-  { path: '/library/add/manual', fr: 'Ajouter un livre à la main', en: 'Add a book by hand' },
+  { path: '/library/add/manual', fr: 'Ajouter à la main', en: 'Add by hand' },
   // A book is headed by its own title: `quietBook` answers for this one.
   { path: `/books/${bookId}`, fr: 'Kindred', en: 'Kindred' },
   // An Author and a Series are headed by their names: `quietBook` answers for these too.

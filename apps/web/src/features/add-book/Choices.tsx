@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { AddButtons } from '@/features/library-item/AddButtons';
 
+import { useIntent } from './intent';
+
 const size = 'h-10 max-sm:h-11';
 
 interface ChoicesProps {
@@ -28,6 +30,7 @@ interface ChoicesProps {
 export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Readonly<ChoicesProps>) {
   const { t } = useTranslation(['addBook', 'libraryItem', 'errors']);
   const items = useOwnItems();
+  const lead = useIntent();
   const failure = error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null;
   const held = editionId === undefined ? undefined : items.data?.find((item) => item.edition.id === editionId);
 
@@ -39,7 +42,7 @@ export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Re
   if (!held) {
     return (
       <>
-        <AddButtons title={title} isBusy={isBusy} onPick={onPick} />
+        <AddButtons title={title} isBusy={isBusy} onPick={onPick} lead={lead} />
         {failure}
       </>
     );

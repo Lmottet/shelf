@@ -190,12 +190,23 @@ describe('adding a book by ISBN', () => {
     });
   });
 
+  it('fills the choice it came for, on both pages that add', async () => {
+    fakeLibrary();
+    const { user, router } = renderApp('/library/add?as=borrowed', en);
+
+    await user.click(await screen.findByRole('link', { name: 'No ISBN? Search by title' }));
+
+    expect(await screen.findByRole('button', { name: 'Borrowed' })).toHaveClass('bg-primary');
+    expect(screen.getByRole('button', { name: 'Add as owned' })).not.toHaveClass('bg-primary');
+    expect(router.state.location.search).toEqual({ as: 'borrowed' });
+  });
+
   it('offers only "Try again" when it could not check', async () => {
     fakeLibrary();
     lookupAnswers({ status: 'unavailable' });
     renderApp(`/library/add?isbn=${ISBN}`, en);
     await screen.findByText('Couldn’t check just now.');
-    expect(screen.getAllByRole('link', { name: 'Add it by hand' })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'No ISBN? Search by title' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
@@ -355,7 +366,7 @@ describe('the list of what was added', () => {
     await user.click(await press(`Add as owned: ${TITLE}`));
     await screen.findByRole('region', { name: 'Just added' });
 
-    await user.click(screen.getByRole('link', { name: 'Add it by hand' }));
+    await user.click(screen.getByRole('link', { name: 'No ISBN? Search by title' }));
     await screen.findByRole('textbox', { name: 'Title' });
     await router.navigate({ to: '/library/add' });
     expect(await screen.findByRole('region', { name: 'Just added' })).toBeInTheDocument();

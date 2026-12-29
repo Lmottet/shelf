@@ -1,6 +1,6 @@
 {
   "title": "Ajouter un livre",
-  "manualTitle": "Ajouter un livre à la main",
+  "manualTitle": "Ajouter à la main",
   "isbn": "ISBN",
   "isbnHint": "Tape-le ou colle-le",
   "invalidIsbn": "Ce n’est pas un ISBN valide.",
@@ -55,5 +55,7 @@
     "taken": "Hexbound a déjà un livre avec cet ISBN.",
     "back": "Revenir au formulaire",
     "hoursRange": "Un nombre entier de 0 à {{max}}."
-  }
+  },
+  "isbnWhere": "Le code sous le code-barres, au dos du livre.",
+  "noIsbn": "Pas d’ISBN ? Chercher par titre"
 }

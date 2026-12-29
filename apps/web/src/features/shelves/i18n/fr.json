@@ -17,7 +17,7 @@
   },
   "noMatch": "Aucun livre ne correspond.",
   "noMatchClear": {
-    "library": "Effacer la recherche et les filtres",
+    "library": "Tout effacer",
     "wishlist": "Effacer la recherche"
   },
   "toolbar": {

@@ -37,7 +37,7 @@ const isConflict = (error: unknown) => error instanceof ApiError && error.code =
 /** Type in a book no provider knows, unless Hexbound has it already. */
 export function ManualPage() {
   const { t } = useTranslation(['addBook', 'domain', 'errors']);
-  const { isbn = '' } = route.useSearch();
+  const { isbn = '', as: intent } = route.useSearch();
   const navigate = route.useNavigate();
   const form = useForm<ManualValues>({ defaultValues: emptyBook(String(isbn)) });
   const { control } = form;
@@ -62,7 +62,7 @@ export function ManualPage() {
 
   const book = useAddBook(() => {
     addedRef.current = true;
-    void navigate({ to: '/library/add', search: {} });
+    void navigate({ to: '/library/add', search: { as: intent } });
   });
 
   /** A 409 means a book has this ISBN: it is found and offered. */
@@ -128,7 +128,7 @@ export function ManualPage() {
       ) : (
         <FieldMessagesContext value={['addBook']}>
           <Form {...form}>
-            <form noValidate onSubmit={(event) => void save('owned')(event)} className='flex flex-col gap-6'>
+            <form noValidate onSubmit={(event) => void save(intent ?? 'owned')(event)} className='flex flex-col gap-6'>
               <div className='flex flex-col gap-2'>
                 <Field
                   control={control}
@@ -183,7 +183,7 @@ export function ManualPage() {
               </Field>
               <OptionalFields control={control} format={format} />
               <div className='flex flex-col items-center gap-3 sm:items-start'>
-                <AddButtons title={title.trim()} isBusy={isBusy} isFirstSubmit onPick={(how) => void save(how)()} />
+                <AddButtons title={title.trim()} isBusy={isBusy} isFirstSubmit lead={intent} onPick={(how) => void save(how)()} />
                 {!isTaken && create.error ? <ErrorAlert>{t(errorMessageKey(create.error))}</ErrorAlert> : null}
                 {isTaken ? <ErrorAlert>{t('manual.taken')}</ErrorAlert> : null}
                 {find.error ? <ErrorAlert>{t(errorMessageKey(find.error))}</ErrorAlert> : null}

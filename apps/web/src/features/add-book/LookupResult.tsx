@@ -12,14 +12,16 @@ import { useConfirmLookup, useLookup, useLookupAfresh } from '@/domain/edition/q
 
 import { BookFacts } from './BookFacts';
 import { Choices } from './Choices';
+import { useIntent } from './intent';
 import { useAddBook } from './use-add-book';
 
 const link = 'rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring';
 
 function ByHand({ isbn, label }: Readonly<{ isbn: string; label: 'byHand' | 'notThis' }>) {
   const { t } = useTranslation('addBook');
+  const intent = useIntent();
   return (
-    <Link to='/library/add/manual' search={{ isbn: Number(isbn) }} className={link}>
+    <Link to='/library/add/manual' search={{ isbn: Number(isbn), as: intent }} className={link}>
       {t(label)}
     </Link>
   );

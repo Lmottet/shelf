@@ -77,7 +77,8 @@
       "borrowed": "Tu l’as emprunté."
     },
     "gotIt": "Je l’ai",
-    "ownNow": "Il est à moi maintenant"
+    "ownNow": "Il est à moi maintenant",
+    "as": "L’ajouter comme"
   },
   "loan": {
     "lender": "Prêté par",

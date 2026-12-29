@@ -25,7 +25,11 @@ export function Rating({ rating, isTheirs = false }: Readonly<{ rating: number; 
 export function RatingInput({ title, rating, onRate }: Readonly<{ title: string; rating: number; onRate: (rating: number) => void }>) {
   const { t } = useTranslation('libraryItem');
   return (
-    <div role='group' aria-label={t('actions.rate', { title })} className='-ml-1 grid grid-cols-[repeat(5,minmax(0,1.75rem))]'>
+    <div
+      role='group'
+      aria-label={t('actions.rate', { title })}
+      className='-ml-1 grid grid-cols-[repeat(5,minmax(0,1.75rem))] max-sm:grid-cols-[repeat(5,minmax(0,2.75rem))]'
+    >
       {stars.map((star) => (
         <button
           key={star}

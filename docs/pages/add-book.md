@@ -77,6 +77,9 @@ Authors, year, language and Format, enough to tell two Editions apart.
 They also appear when a lookup led here with an ISBN, since the book may have been typed in
 without one. Picking one does not give it that ISBN: only an Admin corrects a book.
 
+Coming from an empty Wishlist or an empty Borrowed list, that choice is the filled one (`?as=`),
+and Enter in the form by hand takes it. The header's "Add" is not shown on the two adding pages.
+
 ## States
 
 - **Nothing typed yet:** the field, and the link to adding by hand.
