@@ -9,9 +9,9 @@
   "privacy": "Privacy",
   "name": "Display name",
   "save": "Save",
-  "sessions": "Signed-in devices",
+  "sessions": "Sessions",
   "kind": {
-    "web": "Browser",
+    "web": "Web",
     "mobile": "Phone"
   },
   "thisOne": "{{kind}} · this one",

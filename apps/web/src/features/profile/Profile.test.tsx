@@ -251,7 +251,7 @@ const revokes = (answer: () => Response) => {
   const url = apiUrl(getRevokeSessionUrl(phone.id));
   return http.delete(url, answer);
 };
-const devices = () => screen.findByRole('region', { name: 'Signed-in devices' });
+const devices = () => screen.findByRole('region', { name: 'Sessions' });
 async function rows() {
   const region = await devices();
   return within(region).findAllByRole('listitem');
@@ -268,13 +268,13 @@ async function signOutEverywhere() {
   return within(region).getByRole('button', { name: 'Sign out everywhere' });
 }
 
-describe('the signed-in devices', () => {
+describe('the Sessions', () => {
   it('lists this one first, then the most recently used', async () => {
     server.use(signedIn(), unlinked(), lists(oldBrowser, phone, here));
     renderApp('/profile', en);
 
     const [first, second, third] = await rows();
-    expect(first).toHaveTextContent('Browser · this one');
+    expect(first).toHaveTextContent('Web · this one');
     expect(second).toHaveTextContent('Phone');
     expect(second).toHaveTextContent('Last used December 20, 2026');
     expect(second).toHaveTextContent('Signed in since November 2, 2026');

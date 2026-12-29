@@ -77,7 +77,12 @@ describe('a User without a display name', () => {
 });
 
 const signsOut = (answer: () => Response) => http.post(apiUrl(getLogoutUrl()), answer);
-const signedOutAnswer = () => new HttpResponse(null, { status: 204 });
+/** A sign-out the API accepts, after which `GET /me` knows nobody. */
+function signedOutAnswer() {
+  const nobody = aProblem(401, 'unauthenticated');
+  server.use(meHandler(nobody));
+  return new HttpResponse(null, { status: 204 });
+}
 const failedAnswer = () => problemResponse(aProblem(500, 'internal'));
 
 describe('the account menu on the step', () => {

@@ -36,16 +36,19 @@ function OwnLink() {
 
   return (
     <>
-      <p className='wrap-break-word'>{t('linkedAs', { name: link.data.discord_name })}</p>
-      <Button
-        variant='outline'
-        disabled={unlink.isPending}
-        onClick={() => {
-          unlink.mutate();
-        }}
-      >
-        {t('unlink')}
-      </Button>
+      <div className='flex w-full flex-wrap items-center justify-between gap-3'>
+        <p className='min-w-0 wrap-break-word'>{t('linkedAs', { name: link.data.discord_name })}</p>
+        <Button
+          variant='outline'
+          size='sm'
+          disabled={unlink.isPending}
+          onClick={() => {
+            unlink.mutate();
+          }}
+        >
+          {t('unlink')}
+        </Button>
+      </div>
       {unlink.error === null ? null : <ErrorAlert>{t(errorMessageKey(unlink.error))}</ErrorAlert>}
     </>
   );

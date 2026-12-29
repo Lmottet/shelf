@@ -9,12 +9,12 @@
   "privacy": "Confidentialité",
   "name": "Nom d’affichage",
   "save": "Enregistrer",
-  "sessions": "Appareils connectés",
+  "sessions": "Sessions",
   "kind": {
-    "web": "Navigateur",
+    "web": "Web",
     "mobile": "Téléphone"
   },
-  "thisOne": "{{kind}} · cet appareil",
+  "thisOne": "{{kind}} · celle-ci",
   "lastUsed": "Dernière utilisation : {{date}}",
   "since": "Connecté depuis le {{date}}",
   "signOut": "Se déconnecter",
