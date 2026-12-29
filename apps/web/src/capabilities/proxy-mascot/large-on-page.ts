@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useState } from 'react';
 
-/** The large ones on the page, by id: while there is one, the frame's stays away. */
-const larges = new Set<string>();
+/** The large ones on the page: while there is one, the frame's stays away. */
+const largeIds = new Set<string>();
 const listeners = new Set<() => void>();
 
 function tellAll() {
@@ -11,7 +11,7 @@ function tellAll() {
 /** `tell` hears how things stand at once, then at each change. */
 function watch(tell: (isLarge: boolean) => void) {
   const listener = () => {
-    tell(larges.size > 0);
+    tell(largeIds.size > 0);
   };
   listeners.add(listener);
   listener();
@@ -24,10 +24,10 @@ function watch(tell: (isLarge: boolean) => void) {
 export function useStandsAlone() {
   const id = useId();
   useLayoutEffect(() => {
-    larges.add(id);
+    largeIds.add(id);
     tellAll();
     return () => {
-      larges.delete(id);
+      largeIds.delete(id);
       tellAll();
     };
   }, [id]);
