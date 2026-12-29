@@ -1,6 +1,6 @@
 // The repo's shared rules (eslint.rules.mjs), plus the guards that keep this package platform-neutral.
 import eslint from '@eslint/js';
-import prettier from 'eslint-plugin-prettier/recommended';
+import prettier from 'eslint-config-prettier/flat';
 import sonarjs from 'eslint-plugin-sonarjs';
 import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores } from 'eslint/config';
@@ -34,7 +34,7 @@ const platformImports = [
 ];
 
 export default defineConfig([
-  globalIgnores(['node_modules/**', 'scripts/**', '*.config.*']),
+  globalIgnores(['node_modules/**']),
 
   eslint.configs.recommended,
   unicorn.configs.recommended,
@@ -66,6 +66,9 @@ export default defineConfig([
       ],
     },
   },
+
+  // Configs: plain Node, outside the TypeScript project.
+  { files: ['**/*.{js,mjs}', '*.config.ts'], extends: [tseslint.configs.disableTypeChecked], rules: styleRules },
 
   {
     files: ['**/*.test.ts'],

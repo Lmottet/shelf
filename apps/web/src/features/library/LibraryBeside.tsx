@@ -29,7 +29,7 @@ export function LibraryBeside({ ids, summary }: Readonly<{ ids: readonly string[
 
   return (
     <>
-      <li className='bg-background text-muted-foreground tabular sticky top-0 z-20 px-2 pb-1 text-xs'>{summary}</li>
+      <li className='tabular sticky top-0 z-20 bg-background px-2 pb-1 text-xs text-muted-foreground'>{summary}</li>
       {entries}
     </>
   );

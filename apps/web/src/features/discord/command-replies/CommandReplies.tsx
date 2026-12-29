@@ -44,7 +44,7 @@ export function CommandReplies() {
         key: command.name,
         title: (
           <>
-            /{command.name} <span className='text-muted-foreground text-sm font-normal'>{description(command)}</span>
+            /{command.name} <span className='text-sm font-normal text-muted-foreground'>{description(command)}</span>
           </>
         ),
         has: (reply: CommandReply) => reply.command === command.name,

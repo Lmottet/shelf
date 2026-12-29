@@ -34,7 +34,7 @@ export function UserMenu({ signOut }: Readonly<{ signOut: ReturnType<typeof useS
       <DropdownMenuContent align='end' className='min-w-48'>
         <DropdownMenuLabel className='truncate font-normal'>
           <span className='block truncate font-medium'>{name}</span>
-          <span className='text-muted-foreground block truncate text-xs'>{me.email}</span>
+          <span className='block truncate text-xs text-muted-foreground'>{me.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>

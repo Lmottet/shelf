@@ -1,6 +1,6 @@
 const { defineConfig, globalIgnores } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
-const prettierRecommended = require('eslint-plugin-prettier/recommended');
+const prettier = require('eslint-config-prettier/flat');
 const query = require('@tanstack/eslint-plugin-query');
 const tseslint = require('typescript-eslint');
 
@@ -23,5 +23,5 @@ module.exports = defineConfig([
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
     },
   },
-  prettierRecommended,
+  prettier,
 ]);

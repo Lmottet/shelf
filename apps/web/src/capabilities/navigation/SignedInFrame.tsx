@@ -19,12 +19,12 @@ export function SignedInFrame() {
             event.preventDefault();
             document.querySelector<HTMLElement>('#main')?.focus();
           }}
-          className='bg-card focus-visible:ring-ring sr-only rounded-lg text-sm font-medium outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus-visible:ring-2'
+          className='sr-only rounded-lg bg-card text-sm font-medium outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus-visible:ring-2 focus-visible:ring-ring'
         >
           {t('frame.skip')}
         </a>
         <AppHeader />
-        <main id='main' tabIndex={-1} className='outline-none mx-auto w-full max-w-5xl flex-1 p-4 max-lg:pb-24 sm:p-6 sm:max-lg:pb-24'>
+        <main id='main' tabIndex={-1} className='mx-auto w-full max-w-5xl flex-1 p-4 outline-none max-lg:pb-24 sm:p-6 sm:max-lg:pb-24'>
           <Outlet />
         </main>
       </div>

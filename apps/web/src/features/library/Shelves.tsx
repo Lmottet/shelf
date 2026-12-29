@@ -129,8 +129,8 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
         }}
       />
       {/* A sort that has nothing to go by leaves the order as it was: said, not left to guess. */}
-      {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-muted-foreground text-sm'>{t('noRatings')}</p> : null}
-      {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? <p className='text-muted-foreground text-sm'>{t('noFinished')}</p> : null}
+      {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
+      {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? <p className='text-sm text-muted-foreground'>{t('noFinished')}</p> : null}
       {shown.length === 0 ? (
         <div className='flex flex-col items-center gap-4 py-16 text-center'>
           <p>{t('noMatch')}</p>
@@ -146,7 +146,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
           </Button>
         </div>
       ) : (
-        <ul className='-mx-2 grid grid-cols-3 gap-y-8 max-[22rem]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] overflow-x-clip pt-1 pb-2'>
+        <ul className='-mx-2 grid grid-cols-3 gap-y-8 overflow-x-clip pt-1 pb-2 max-[22rem]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]'>
           {shown.map((item, index) => (
             <BookEntry
               key={item.id}

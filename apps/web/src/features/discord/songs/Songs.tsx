@@ -35,7 +35,7 @@ export function Songs() {
           <Link to='/admin/discord/songs/$songId' params={{ songId: song.id }} className='font-medium wrap-break-word underline'>
             {song.name}
           </Link>
-          <p className='text-muted-foreground line-clamp-2 text-sm wrap-break-word whitespace-pre-line'>{song.body}</p>
+          <p className='line-clamp-2 text-sm wrap-break-word whitespace-pre-line text-muted-foreground'>{song.body}</p>
           <ScopeSummary scope={song} />
         </div>
       )}

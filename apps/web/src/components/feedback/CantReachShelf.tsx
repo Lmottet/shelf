@@ -5,12 +5,10 @@ import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { healthz } from '@shelf/contract';
-
 import { CenteredPage } from '@/components/layout/CenteredPage';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Button } from '@/components/ui/button';
-import { unwrap } from '@/libs/api';
+import { checkHealth } from '@/libs/api';
 import { canTellWhoIsSignedIn, ShelfUnreachableError } from '@/libs/session/session';
 
 const healthCheckEveryMs = 10_000;
@@ -49,7 +47,7 @@ function CantReachShelf() {
     };
     const check = async () => {
       try {
-        await unwrap(healthz({ signal: unmounted.signal }));
+        await checkHealth(unmounted.signal);
         await retry();
       } catch {
         // The API is not there yet.

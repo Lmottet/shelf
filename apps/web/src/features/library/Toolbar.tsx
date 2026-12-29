@@ -55,10 +55,10 @@ function Choice({ checked, count, onToggle, children }: Readonly<{ checked: bool
       }}
     >
       {/* The empty box says several can be ticked; the tick is drawn in it. */}
-      <span aria-hidden className='border-muted-foreground pointer-events-none absolute left-2 size-3.5 rounded-[4px] border' />
+      <span aria-hidden className='pointer-events-none absolute left-2 size-3.5 rounded-[4px] border border-muted-foreground' />
       {children}
       {count === undefined ? null : (
-        <span aria-hidden className='text-muted-foreground tabular ml-auto pl-4 text-xs'>
+        <span aria-hidden className='tabular ml-auto pl-4 text-xs text-muted-foreground'>
           {count}
         </span>
       )}
@@ -111,7 +111,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
     ) : null;
 
   return (
-    <div className='bg-background sticky top-0 z-20 -mx-2 -my-2 flex flex-col gap-2 p-2'>
+    <div className='sticky top-0 z-20 -mx-2 -my-2 flex flex-col gap-2 bg-background p-2'>
       <div className='flex flex-wrap gap-1.5 sm:gap-2'>
         <AddressInput
           id={searchId}
@@ -125,7 +125,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           className='w-full max-sm:h-11 sm:w-80'
         />
         {/* One scrolling row on a phone, part of the row above from 640 px; the padding keeps focus rings whole. */}
-        <div className='-m-1 flex max-w-[calc(100%+0.5rem)] gap-1.5 [scrollbar-width:none] overflow-x-auto p-1 sm:contents'>
+        <div className='-m-1 flex max-w-[calc(100%+0.5rem)] [scrollbar-width:none] gap-1.5 overflow-x-auto p-1 sm:contents'>
           <Menu
             label={
               <>
@@ -161,7 +161,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
                   }}
                 >
                   {t('domain:readingStatus.reading')}
-                  <span aria-hidden className='text-muted-foreground tabular'>
+                  <span aria-hidden className='tabular text-muted-foreground'>
                     {readingCount}
                   </span>
                 </Button>

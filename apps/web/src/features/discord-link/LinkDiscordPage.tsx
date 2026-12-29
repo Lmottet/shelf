@@ -98,7 +98,7 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
           {t('cancel')}
         </Button>
       </div>
-      {isAlreadyLinked ? null : <p className='text-muted-foreground text-sm'>{t('question')}</p>}
+      {isAlreadyLinked ? null : <p className='text-sm text-muted-foreground'>{t('question')}</p>}
     </>
   );
 }
