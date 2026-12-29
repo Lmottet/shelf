@@ -5,6 +5,7 @@ interface ContractResult {
   data: unknown;
   /** What was asked: the contract's fetch glue adds it to every answer. */
   request?: { method: string; path: string };
+  headers?: { get(name: string): string | null };
 }
 
 /** The members of a generated contract result whose status is 2xx. */
@@ -42,11 +43,14 @@ export class ApiError extends Error {
   readonly body?: unknown;
   /** The operation that answered, e.g. `GET /editions/{id}`: no id in it. Unset for a network failure. */
   readonly operation?: string;
+  /** Seconds to wait before asking again, when the answer said (`Retry-After`). */
+  readonly retryAfter?: number;
 
-  constructor(fields: ApiErrorFields, operation?: string) {
+  constructor(fields: ApiErrorFields, operation?: string, retryAfter?: number) {
     super(describe(fields), fields.kind === 'network' ? { cause: fields.cause } : undefined);
     this.kind = fields.kind;
     this.operation = operation;
+    this.retryAfter = retryAfter;
     switch (fields.kind) {
       case 'problem':
         this.status = fields.status;
@@ -120,5 +124,7 @@ function toApiError(result: ContractResult): ApiError {
   const parsed = problemSchema.safeParse(result.data);
   if (!parsed.success) return new ApiError({ kind: 'unexpected_response', status: result.status, body: result.data }, operation);
   const { code, title, detail, request_id: requestId } = parsed.data;
-  return new ApiError({ kind: 'problem', status: result.status, code, title, detail, requestId }, operation);
+  const seconds = Number(result.headers?.get('retry-after') ?? NaN);
+  const retryAfter = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
+  return new ApiError({ kind: 'problem', status: result.status, code, title, detail, requestId }, operation, retryAfter);
 }

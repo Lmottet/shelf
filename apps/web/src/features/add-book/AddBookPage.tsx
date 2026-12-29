@@ -1,0 +1,121 @@
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+
+import { getRouteApi, Link } from '@tanstack/react-router';
+
+import { useTranslation } from 'react-i18next';
+
+import { normalizeIsbn } from '@shelf/shared';
+
+import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
+import { PageTitle } from '@/components/layout/PageTitle';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+import { useAdded } from './Added';
+import { completeIsbn, isWrongIsbn } from './isbn';
+import { JustAdded } from './JustAdded';
+import { LoanForm } from './LoanForm';
+import { LookupResult } from './LookupResult';
+
+const route = getRouteApi('/_authenticated/_frame/library/add/');
+
+/** Put a book in your Library from its ISBN, one after another. */
+export function AddBookPage() {
+  const { t } = useTranslation('addBook');
+  const id = useId();
+  const { isbn: asked } = route.useSearch();
+  const navigate = route.useNavigate();
+  const { books, asking, ask, dirtyRef } = useAdded();
+  const [typed, setTyped] = useState<string | null>(null);
+  const [isEntered, setIsEntered] = useState(false);
+  const [askedFor, setAskedFor] = useState<string | null>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const address = asked === undefined ? undefined : String(asked);
+  const text = typed ?? address ?? '';
+  const isbn = address === undefined ? undefined : (normalizeIsbn(address) ?? undefined);
+  const isWrong = isWrongIsbn(text) || (isEntered && text !== '' && normalizeIsbn(text) === null);
+  const toAsk = books.find((book) => book.itemId === asking);
+
+  // On arriving, ready for an ISBN; with one in the address, its book comes first.
+  const [isFocusedOnArrival] = useState(asked === undefined);
+  useEffect(() => {
+    if (isFocusedOnArrival) fieldRef.current?.focus();
+  }, [isFocusedOnArrival]);
+
+  const look = (next: string | undefined) => void navigate({ search: next === undefined ? {} : { isbn: Number(next) }, replace: true });
+
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    setIsEntered(true);
+    const next = normalizeIsbn(text);
+    if (next) look(next);
+  };
+
+  // Added: empty and ready for the next one.
+  const ready = () => {
+    setTyped(null);
+    setIsEntered(false);
+    look(undefined);
+    fieldRef.current?.focus();
+  };
+
+  return (
+    <div className='mx-auto flex w-full max-w-3xl flex-col gap-10'>
+      <UnsavedChangesGuard unsaved={() => dirtyRef.current} />
+      <div className='flex flex-col gap-5'>
+        <PageTitle>{t('title')}</PageTitle>
+        <div className='flex flex-col items-start gap-1.5'>
+          <form noValidate onSubmit={submit} className='flex w-full flex-col gap-1.5'>
+            <Label htmlFor={id}>{t('isbn')}</Label>
+            <Input
+              ref={fieldRef}
+              id={id}
+              className='tabular h-11 text-base'
+              autoComplete='off'
+              enterKeyHint='search'
+              placeholder={t('isbnHint')}
+              aria-invalid={isWrong || undefined}
+              aria-describedby={isWrong ? `${id}-error` : undefined}
+              value={text}
+              onFocus={(event) => {
+                event.target.select();
+              }}
+              onChange={(event) => {
+                const next = event.target.value;
+                setTyped(next);
+                setIsEntered(false);
+                const complete = completeIsbn(next);
+                if (complete) {
+                  look(complete);
+                  // The next one typed or scanned replaces it.
+                  const input = event.target;
+                  requestAnimationFrame(() => {
+                    if (input.value === next) input.select();
+                  });
+                } else if (asked !== undefined) look(undefined);
+              }}
+            />
+          </form>
+          {isWrong ? (
+            <p id={`${id}-error`} role='alert' className='text-sm text-destructive'>
+              {t('invalidIsbn')}
+            </p>
+          ) : null}
+          <Link to='/library/add/manual' className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'>
+            {t('byHand')}
+          </Link>
+        </div>
+      </div>
+      {isbn === undefined ? null : <LookupResult key={isbn} isbn={isbn} onAdded={ready} />}
+      <div className={books.length > 0 ? 'flex flex-col gap-4' : 'contents'}>
+        <JustAdded
+          onAsk={(itemId) => {
+            setAskedFor(itemId);
+            ask(itemId);
+          }}
+        />
+        {toAsk && !toAsk.lender ? <LoanForm key={toAsk.itemId} book={toAsk} isAskedFor={askedFor === toAsk.itemId} /> : null}
+      </div>
+    </div>
+  );
+}

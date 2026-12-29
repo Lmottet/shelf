@@ -53,6 +53,14 @@ describe('unwrap', () => {
     });
   });
 
+  it('keeps how long a refusal says to wait', async () => {
+    const unwrap = createUnwrap({ onUnauthorized: ignore });
+    const headers = new Headers({ 'retry-after': '42' });
+    const call: Promise<getMeResponse> = Promise.resolve({ status: 429, data: problem(429, 'rate_limited'), headers });
+
+    await expect(thrownBy(unwrap(call))).resolves.toMatchObject({ retryAfter: 42 });
+  });
+
   it('reports a 401 to the callback the app supplied, then throws', async () => {
     const reported: unknown[] = [];
     const unwrap = createUnwrap({

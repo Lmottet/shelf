@@ -1,0 +1,191 @@
+import { useRef, useState } from 'react';
+
+import { getRouteApi } from '@tanstack/react-router';
+
+import { useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+
+import type { Edition, Ownership } from '@shelf/contract/model';
+import { ApiError, errorMessageKey, normalizeIsbn } from '@shelf/shared';
+
+import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { Field } from '@/components/form/Field';
+import { FieldMessagesContext } from '@/components/form/field-messages';
+import { PageTitle } from '@/components/layout/PageTitle';
+import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { useCreateEdition, useEditionSearch, useFindByIsbn } from '@/domain/edition/queries';
+
+import { AuthorsField } from './AuthorsField';
+import { BookFacts } from './BookFacts';
+import { AddButtons, Choices } from './Choices';
+import { editionOf, emptyBook, type ManualValues } from './manual-book';
+import { Matches } from './Matches';
+import { OptionalFields } from './OptionalFields';
+import { useAddBook } from './use-add-book';
+import { useDebounced } from './use-debounced';
+
+const route = getRouteApi('/_authenticated/_frame/library/add/manual');
+const formats = ['physical', 'ebook', 'audio'] as const;
+
+const isConflict = (error: unknown) => error instanceof ApiError && error.code === 'conflict';
+
+/** Type in a book no provider knows, unless Hexbound has it already. */
+export function ManualPage() {
+  const { t } = useTranslation(['addBook', 'domain', 'errors']);
+  const { isbn = '' } = route.useSearch();
+  const navigate = route.useNavigate();
+  const form = useForm<ManualValues>({ defaultValues: emptyBook(String(isbn)) });
+  const { control } = form;
+  const [title, format] = useWatch({ control, name: ['title', 'format'] });
+  const [authors, author] = useWatch({ control, name: ['authors', 'author'] });
+  const matches = useEditionSearch(useDebounced(title.trim()));
+  const create = useCreateEdition();
+  const find = useFindByIsbn();
+  const [picked, setPicked] = useState<Edition | null>(null);
+  const [taken, setTaken] = useState<Edition | null>(null);
+  const addedRef = useRef(false);
+  const { isDirty } = form.formState;
+
+  const book = useAddBook(() => {
+    addedRef.current = true;
+    void navigate({ to: '/library/add', search: {} });
+  });
+
+  /** A 409 means a book has this ISBN: it is found and offered. */
+  const offerTaken = (error: unknown, typed: string) => {
+    const isbn13 = normalizeIsbn(typed);
+    if (!isbn13 || !isConflict(error)) return;
+    find.mutate(isbn13, {
+      onSuccess: ({ editions }) => {
+        setTaken(editions[0] ?? null);
+      },
+    });
+  };
+
+  const save = (how: Ownership) =>
+    form.handleSubmit((values) => {
+      create.reset();
+      setTaken(null);
+      create.mutate(editionOf(values), {
+        // Created: from here on a failed add is tried again without creating it twice.
+        onSuccess: (edition) => {
+          setPicked(edition);
+          book.add(edition, how);
+        },
+        onError: (error) => {
+          offerTaken(error, values.isbn);
+        },
+      });
+    });
+
+  const isBusy = create.isPending || find.isPending || book.isBusy;
+  const isTaken = isConflict(create.error);
+  const found = (matches.data?.editions ?? []).slice(0, 4);
+
+  return (
+    <div className='mx-auto flex w-full max-w-xl flex-col gap-8'>
+      <UnsavedChangesGuard unsaved={() => !addedRef.current && isDirty} />
+      <PageTitle>{t('manualTitle')}</PageTitle>
+      {picked ? (
+        <div className='flex flex-col items-center gap-6 sm:items-start'>
+          <BookFacts book={picked} seed={picked.id}>
+            <Choices
+              editionId={picked.id}
+              title={picked.title}
+              isBusy={book.isBusy}
+              error={book.error}
+              onPick={(how) => {
+                book.add(picked, how);
+              }}
+              onOwnIt={book.ownIt}
+            />
+          </BookFacts>
+          <Button
+            variant='ghost'
+            className='max-sm:h-11'
+            onClick={() => {
+              setPicked(null);
+            }}
+          >
+            {t('manual.back')}
+          </Button>
+        </div>
+      ) : (
+        <FieldMessagesContext value={['addBook']}>
+          <Form {...form}>
+            <form noValidate onSubmit={(event) => void save('owned')(event)} className='flex flex-col gap-6'>
+              <div className='flex flex-col gap-2'>
+                <Field
+                  control={control}
+                  name='title'
+                  label={t('manual.title')}
+                  rules={{
+                    validate: (typed) => {
+                      const trimmed = typed.trim();
+                      return trimmed ? trimmed.length <= 500 || 'manual.tooLong' : 'manual.titleRequired';
+                    },
+                  }}
+                >
+                  {(field) => <Input autoComplete='off' {...field} value={field.value} />}
+                </Field>
+                {title.trim() && found.length > 0 ? (
+                  <section aria-labelledby='matches' className='flex flex-col gap-1.5'>
+                    <h2 id='matches' className='text-xs font-medium text-muted-foreground'>
+                      {t('manual.matches')}
+                    </h2>
+                    <Matches editions={found} onPick={setPicked} />
+                  </section>
+                ) : null}
+              </div>
+              <AuthorsField
+                chosen={authors}
+                typed={author}
+                onChange={(next) => {
+                  form.setValue('authors', next, { shouldDirty: true });
+                }}
+                onType={(next) => {
+                  form.setValue('author', next, { shouldDirty: true });
+                }}
+              />
+              <Field control={control} name='format' label={t('manual.format')}>
+                {(field) => (
+                  <NativeSelect {...field} value={field.value}>
+                    {formats.map((value) => (
+                      <NativeSelectOption key={value} value={value}>
+                        {t(`domain:format.${value}`)}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                )}
+              </Field>
+              <Field
+                control={control}
+                name='isbn'
+                label={t('manual.isbn')}
+                rules={{ validate: (typed) => typed.trim() === '' || normalizeIsbn(typed) !== null || 'invalidIsbn' }}
+              >
+                {(field) => <Input autoComplete='off' className='tabular' {...field} value={field.value} />}
+              </Field>
+              <OptionalFields control={control} format={format} />
+              <div className='flex flex-col items-center gap-3 sm:items-start'>
+                <AddButtons title={title.trim()} isBusy={isBusy} isFirstSubmit onPick={(how) => void save(how)()} />
+                {!isTaken && create.error ? <ErrorAlert>{t(errorMessageKey(create.error))}</ErrorAlert> : null}
+                {isTaken ? <ErrorAlert>{t('manual.taken')}</ErrorAlert> : null}
+                {find.error ? <ErrorAlert>{t(errorMessageKey(find.error))}</ErrorAlert> : null}
+                {isTaken && taken ? (
+                  <div className='w-full'>
+                    <Matches editions={[taken]} onPick={setPicked} />
+                  </div>
+                ) : null}
+              </div>
+            </form>
+          </Form>
+        </FieldMessagesContext>
+      )}
+    </div>
+  );
+}

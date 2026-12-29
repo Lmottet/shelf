@@ -10,7 +10,12 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
  */
 export function UnsavedChangesGuard({ unsaved }: Readonly<{ unsaved: () => boolean }>) {
   const { t } = useTranslation('unsavedChanges');
-  const blocker = useBlocker({ shouldBlockFn: unsaved, enableBeforeUnload: unsaved, withResolver: true });
+  const blocker = useBlocker({
+    // A change of the search or hash alone leaves nothing behind.
+    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname && unsaved(),
+    enableBeforeUnload: unsaved,
+    withResolver: true,
+  });
 
   return (
     <ConfirmDialog
