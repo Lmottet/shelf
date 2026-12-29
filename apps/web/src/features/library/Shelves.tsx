@@ -149,6 +149,12 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
         <p role='status' className='tabular text-sm text-muted-foreground empty:sr-only'>
           {isNarrowed(criteria) ? count : null}
         </p>
+        {/* A phone's sort button is an icon, and the sort is remembered: hidden from readers, who hear it on the button. */}
+        {sort === 'added' ? null : (
+          <p aria-hidden className='text-sm text-muted-foreground sm:hidden'>
+            {t('toolbar.sort')} {t(`toolbar.sorts.${sort}`)}
+          </p>
+        )}
         {/* A sort that has nothing to go by leaves the order as it was: said, not left to guess. */}
         {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
         {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? <p className='text-sm text-muted-foreground'>{t('noFinished')}</p> : null}

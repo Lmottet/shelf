@@ -58,9 +58,10 @@ function Actions({ item, page, finished, onFinished }: Readonly<ReadingActionsPr
       <StartReading item={item} page={page} />
       {reading ? (
         <Button
-          variant='secondary'
+          variant='outline'
           size='sm'
-          className='max-sm:h-11'
+          // Stronger than "Start": it is for the few books being read.
+          className='border-primary bg-accent max-sm:h-11'
           disabled={finish.isPending}
           aria-label={t('actions.finishBook', { title: item.edition.title })}
           onClick={() => {
