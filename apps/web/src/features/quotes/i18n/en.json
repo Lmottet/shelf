@@ -1,0 +1,22 @@
+{
+  "count_one": "{{count}} quote",
+  "count_other": "{{count}} quotes",
+  "countMatching": "{{shown}} of {{count}}",
+  "search": "Search passage, comment, title or author",
+  "searchHint": "Passage, book, author",
+  "sort": "Sort:",
+  "sorts": {
+    "newest": "Newest first",
+    "book": "By book"
+  },
+  "page": "p. {{number}}",
+  "chapter": "chapter {{number}}",
+  "copy": "Copy",
+  "copied": "Copied",
+  "copyQuote": "Copy the passage {{number}} from {{title}}",
+  "copyFailed": "Couldn’t copy. Select the passage and copy it yourself.",
+  "empty": "Keep the passages you love here: you add one from a book’s page.",
+  "toLibrary": "Go to my books",
+  "noMatch": "No quote matches.",
+  "clear": "Clear search"
+}

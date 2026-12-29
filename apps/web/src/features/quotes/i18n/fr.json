@@ -1,0 +1,22 @@
+{
+  "count_one": "{{count}} citation",
+  "count_other": "{{count}} citations",
+  "countMatching": "{{shown}} sur {{count}}",
+  "search": "Chercher un passage, un commentaire, un titre, un auteur",
+  "searchHint": "Passage, livre, auteur",
+  "sort": "Trier :",
+  "sorts": {
+    "newest": "Plus récentes",
+    "book": "Par livre"
+  },
+  "page": "p. {{number}}",
+  "chapter": "chapitre {{number}}",
+  "copy": "Copier",
+  "copied": "Copié",
+  "copyQuote": "Copier le passage {{number}} de {{title}}",
+  "copyFailed": "La copie n’a pas marché. Sélectionne le passage et copie-le toi-même.",
+  "empty": "Garde ici les passages que tu aimes : tu les ajoutes depuis la page d’un livre.",
+  "toLibrary": "Voir mes livres",
+  "noMatch": "Aucune citation ne correspond.",
+  "clear": "Effacer la recherche"
+}

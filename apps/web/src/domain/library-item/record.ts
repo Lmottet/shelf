@@ -7,6 +7,7 @@ import {
   createReading,
   detachTag,
   listItemQuotes,
+  listOwnQuotes,
   listProgressEntries,
   listReadings,
   removeProgressEntry,
@@ -42,6 +43,10 @@ export function useProgressEntries(itemId: string, readingId: string) {
     queryKey: libraryKeys.progress(itemId, readingId),
     queryFn: ({ signal }) => unwrap(listProgressEntries(itemId, readingId, { signal })),
   });
+}
+
+export function useOwnQuotes() {
+  return useQuery({ queryKey: libraryKeys.ownQuotes(), queryFn: ({ signal }) => unwrap(listOwnQuotes({ signal })) });
 }
 
 export function useQuotes(itemId: string) {
