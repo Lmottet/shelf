@@ -25,6 +25,9 @@ allows 10 ms of CPU per request.
   writes it again on each visit to `/`.
 - **The Worker also serves `/assets/*`**, to have them kept for good and to answer 404 for a file
   that is not there.
+- **The Worker answers 404 for a missing `/sitemap.xml` or `/.well-known/*` file**, which would
+  otherwise be the app's page: a crawler reads that as a broken file. A file added under
+  `public/` at such a path is served as it is.
 - **The Worker sets its own headers**: the blog's policy allows no script.
 - **Dark mode is CSS**: the shared dark tokens, under `prefers-color-scheme`.
 - **The Worker's errors stay in Cloudflare's logs**, an exception to ADR 0015: no Sentry SDK, which

@@ -16,7 +16,7 @@ export default defineConfig({
       // Every unknown path answers index.html, so the router handles deep links and reloads.
       notFoundHandling: 'single-page-application',
       // Every other path is a static file that never runs the Worker.
-      runWorkerFirst: ['/', '/blog', '/blog/*', '/assets/*'],
+      runWorkerFirst: ['/', '/blog', '/blog/*', '/assets/*', '/sitemap.xml', '/.well-known/*'],
     },
     // Pages are kept as their `Cache-Control` says.
     cache: { enabled: true },

@@ -1,0 +1,9 @@
+# Hexbound
+
+> La bibliothèque d’un club de lecture, sur invitation. Seul le blog est public.
+
+## Blog
+
+- [Les billets](https://hexbound.page/blog): les avis et les lectures du club
+- [Flux Atom](https://hexbound.page/blog/feed.xml): les derniers billets
+- [Plan du site](https://hexbound.page/blog/sitemap.xml): toutes les pages publiques

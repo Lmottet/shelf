@@ -1,5 +1,6 @@
-// The Worker (ADR 0013): the public blog as plain HTML, the signed-out redirect on `/`, and the
-// built assets' caching. `cloudflare.config.ts` says which paths reach it; the rest are static files.
+// The Worker (ADR 0013): the public blog as plain HTML, the signed-out redirect on `/`, the
+// built assets' caching, and a 404 for a missing file that machines ask for.
+// `cloudflare.config.ts` says which paths reach it; the rest are static files.
 
 import { listPublicPosts } from '@/domain/blog/public';
 import { blogFeedHref } from '@/features/blog/links';
@@ -72,17 +73,22 @@ async function home(request: Request, env: Bindings, address: URL): Promise<Resp
   return response;
 }
 
+/** A static file, or a 404 where there is none: the assets answer the app's page instead. */
+async function file(request: Request, env: Bindings): Promise<Response> {
+  const found = await env.ASSETS.fetch(request);
+  const isAppPage = found.headers.get('content-type')?.startsWith('text/html');
+  return isAppPage ? respond('Not found', 404, { 'content-type': 'text/plain', 'cache-control': 'no-store' }) : found;
+}
+
 /**
- * A built file, named after its content, so it never changes. A missing one answers the app's page,
- * which would be kept under a script's address: it is a 404 instead.
+ * A built file, named after its content, so it never changes. A missing one must not keep the app's
+ * page under a script's address.
  */
 async function asset(request: Request, env: Bindings): Promise<Response> {
-  const file = await env.ASSETS.fetch(request);
-  if (file.headers.get('content-type')?.startsWith('text/html')) {
-    return respond('Not found', 404, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
-  }
-  const response = new Response(file.body, file);
-  if (file.ok || file.status === 304) response.headers.set('cache-control', 'public, max-age=31536000, immutable');
+  const built = await file(request, env);
+  if (built.status === 404) return built;
+  const response = new Response(built.body, built);
+  if (built.ok || built.status === 304) response.headers.set('cache-control', 'public, max-age=31536000, immutable');
   return response;
 }
 
@@ -93,7 +99,10 @@ async function route(request: Request, env: Bindings): Promise<Response> {
   if (pathname === '/') return home(request, env, address);
   if (pathname === '/blog/') return respond(null, 308, { location: `/blog${search}` });
   if (pathname === '/blog' || pathname.startsWith('/blog/')) return blog(request, env, address);
-  return pathname.startsWith('/assets/') ? asset(request, env) : env.ASSETS.fetch(request);
+  if (pathname.startsWith('/assets/')) return asset(request, env);
+  // Where crawlers and Android look for files: the app's page there reads as a broken one.
+  if (pathname === '/sitemap.xml' || pathname.startsWith('/.well-known/')) return file(request, env);
+  return env.ASSETS.fetch(request);
 }
 
 /** The blog's own addresses, each of which asks the API. */
