@@ -219,7 +219,7 @@ describe('saving the name', () => {
   it('continues to the page the User wanted before signing in with Google', async () => {
     server.use(meHandler(aProblem(401, 'unauthenticated')));
     const first = renderApp('/?shelf=2', { languages: ['en'] });
-    await screen.findByRole('link', { name: 'Sign in with Google' });
+    await screen.findByRole('link', { name: 'Sign in' });
     first.unmount();
 
     // Google signs the User in and the API sends them to `/`.

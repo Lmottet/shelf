@@ -31,6 +31,16 @@ describe('/profile', () => {
     expect(router.state.location.pathname).toBe('/profile');
   });
 
+  it('links to the privacy page', async () => {
+    server.use(signedIn(), unlinked());
+    const { router, user } = renderApp('/profile', en);
+
+    await user.click(await screen.findByRole('link', { name: 'Privacy' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/privacy');
+  });
+
   it('says how to link when nothing is linked', async () => {
     server.use(signedIn(), unlinked());
     renderApp('/profile', en);
