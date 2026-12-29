@@ -20,7 +20,7 @@ const OTHER = 'other';
 const field = 'h-9 max-sm:h-11';
 
 /** Who lent you a book just added, and since when. Optional, and never takes focus by itself. */
-export function LoanForm({ book, isAskedFor }: Readonly<{ book: AddedBook; isAskedFor: boolean }>) {
+export function LoanForm({ book, isAskedFor, onClose }: Readonly<{ book: AddedBook; isAskedFor: boolean; onClose: () => void }>) {
   const { t } = useTranslation(['addBook', 'errors']);
   const id = useId();
   const { ask, lent, dirtyRef } = useAdded();
@@ -69,6 +69,7 @@ export function LoanForm({ book, isAskedFor }: Readonly<{ book: AddedBook; isAsk
         onSuccess: () => {
           dirtyRef.current = false;
           lent(book.itemId, shown);
+          onClose();
         },
       },
     );
@@ -144,6 +145,7 @@ export function LoanForm({ book, isAskedFor }: Readonly<{ book: AddedBook; isAsk
             onClick={() => {
               dirtyRef.current = false;
               ask(null);
+              onClose();
             }}
           >
             {t('loan.skip')}

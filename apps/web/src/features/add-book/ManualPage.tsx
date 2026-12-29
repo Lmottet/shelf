@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { getRouteApi } from '@tanstack/react-router';
 
@@ -49,6 +49,15 @@ export function ManualPage() {
   const [taken, setTaken] = useState<Edition | null>(null);
   const addedRef = useRef(false);
   const { isDirty } = form.formState;
+  // The form and the book picked replace each other: focus goes to what took its place.
+  const backRef = useRef<HTMLButtonElement>(null);
+  const wasPickedRef = useRef(false);
+  const { setFocus } = form;
+  useEffect(() => {
+    if (picked) backRef.current?.focus();
+    else if (wasPickedRef.current) setFocus('title');
+    wasPickedRef.current = picked !== null;
+  }, [picked, setFocus]);
 
   const book = useAddBook(() => {
     addedRef.current = true;
@@ -105,6 +114,7 @@ export function ManualPage() {
             />
           </BookFacts>
           <Button
+            ref={backRef}
             variant='ghost'
             className='max-sm:h-11'
             onClick={() => {

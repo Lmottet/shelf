@@ -38,7 +38,7 @@ export function OptionalFields({ control, format }: Readonly<{ control: Control<
             label={t('manual.hours')}
             className='w-28'
             messageValues={{ max: MAX_HOURS }}
-            rules={{ validate: within(0, MAX_HOURS, 'manual.number') }}
+            rules={{ validate: within(0, MAX_HOURS, 'manual.hoursRange') }}
           >
             {(field) => <Input inputMode='numeric' className='tabular' {...field} value={field.value} />}
           </Field>

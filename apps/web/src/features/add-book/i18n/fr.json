@@ -17,9 +17,9 @@
   "owned": "Je l’ai",
   "wishlist": "Envie",
   "borrowed": "Emprunté",
-  "ownedBook": "J’ai {{title}}",
-  "wishlistBook": "Ajouter {{title}} à ta liste d’envies",
-  "borrowedBook": "J’ai emprunté {{title}}",
+  "ownedBook": "Je l’ai : {{title}}",
+  "wishlistBook": "Envie : {{title}}",
+  "borrowedBook": "Emprunté : {{title}}",
   "have": {
     "owned": "Tu l’as déjà.",
     "wishlist": "Il est dans ta liste d’envies.",
@@ -38,7 +38,7 @@
   },
   "borrowedFrom": "Emprunté à {{name}}",
   "whoLent": "Prêté par qui ?",
-  "whoLentBook": "Qui t’a prêté {{title}} ?",
+  "whoLentBook": "Prêté par qui ? {{title}}",
   "addedBook": "{{title}}, {{how}}",
   "loan": {
     "lender": "Prêté par",
@@ -79,6 +79,7 @@
     "cover": "Adresse de l’image de couverture",
     "coverInvalid": "Une adresse qui commence par https://",
     "taken": "Hexbound a déjà un livre avec cet ISBN.",
-    "back": "Revenir au formulaire"
+    "back": "Revenir au formulaire",
+    "hoursRange": "Un nombre entier de 0 à {{max}}."
   }
 }

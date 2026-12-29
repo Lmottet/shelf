@@ -97,7 +97,7 @@ describe('adding a book by ISBN', () => {
     expect(asked).toEqual([{ isbn: ISBN }]);
     expect(sent).toEqual([]);
 
-    await user.click(await press(`Add ${TITLE} as owned`));
+    await user.click(await press(`Add as owned: ${TITLE}`));
 
     const shelf = await screen.findByRole('region', { name: 'Just added' });
     expect(within(shelf).getByRole('link', { name: `${TITLE}, Owned` })).toHaveAttribute('href', `/books/${edition.id}`);
@@ -141,7 +141,7 @@ describe('adding a book by ISBN', () => {
 
     expect(await screen.findByText(said)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See the book' })).toHaveAttribute('href', `/books/${item.edition.id}`);
-    expect(screen.queryByRole('button', { name: `Add ${TITLE} as owned` })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Add as owned: ${TITLE}` })).not.toBeInTheDocument();
     if (!action) return;
     await user.click(screen.getByRole('button', { name: action }));
     expect(await screen.findByRole('region', { name: 'Just added' })).toBeInTheDocument();
@@ -166,11 +166,11 @@ describe('adding a book by ISBN', () => {
     const { user } = renderApp(`/library/add?isbn=${ISBN}`, en);
 
     expect(await screen.findByRole('link', { name: 'Not this book' })).toHaveAttribute('href', `/library/add/manual?isbn=${ISBN}`);
-    await user.click(await press(`Add ${TITLE} as owned`));
+    await user.click(await press(`Add as owned: ${TITLE}`));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
 
     const sent = addHandler(held, edition);
-    await user.click(await press(`Add ${TITLE} as owned`));
+    await user.click(await press(`Add as owned: ${TITLE}`));
     expect(await screen.findByRole('region', { name: 'Just added' })).toBeInTheDocument();
     expect(confirms).toBe(1);
     expect(sent).toHaveLength(1);
@@ -183,7 +183,7 @@ describe('adding a book by ISBN', () => {
 
     await screen.findByText('We don’t know this ISBN yet.');
     const byHand = screen.getAllByRole('link', { name: 'Add it by hand' });
-    expect(byHand.map((link) => link.getAttribute('href'))).toEqual(['/library/add/manual', `/library/add/manual?isbn=${ISBN}`]);
+    expect(byHand.map((link) => link.getAttribute('href'))).toEqual([`/library/add/manual?isbn=${ISBN}`]);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => {
       expect(asked).toEqual([{ isbn: ISBN }, { isbn: ISBN, bypass_miss_cache: true }]);
@@ -226,10 +226,10 @@ describe('a borrowed book', () => {
     );
     const { user } = renderApp(`/library/add?isbn=${ISBN}`, en);
 
-    await user.click(await press(`Add ${TITLE} as borrowed`));
+    await user.click(await press(`Borrowed: ${TITLE}`));
 
     expect(await screen.findByText('Borrowed from Marc')).toBeInTheDocument();
-    expect(screen.queryByRole('form', { name: `Who lent you ${TITLE}?` })).not.toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: `Who lent it? ${TITLE}` })).not.toBeInTheDocument();
   });
 
   it('asks who lent it, offering the owners who have not lent it out', async () => {
@@ -249,8 +249,8 @@ describe('a borrowed book', () => {
     );
     const { user } = renderApp(`/library/add?isbn=${ISBN}`, en);
 
-    await user.click(await press(`Add ${TITLE} as borrowed`));
-    const form = await screen.findByRole('form', { name: `Who lent you ${TITLE}?` });
+    await user.click(await press(`Borrowed: ${TITLE}`));
+    const form = await screen.findByRole('form', { name: `Who lent it? ${TITLE}` });
     // It never takes focus from the field by itself.
     expect(field()).toHaveFocus();
     await within(form).findByRole('option', { name: 'Marc' });
@@ -281,7 +281,7 @@ describe('adding by hand', () => {
     await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'A Zine');
     await user.type(screen.getByRole('textbox', { name: 'Authors' }), 'Ada{Enter}');
     await user.type(screen.getByRole('textbox', { name: 'Pages' }), '40');
-    await user.click(screen.getByRole('button', { name: 'Add A Zine to your Wishlist' }));
+    await user.click(screen.getByRole('button', { name: 'Wishlist: A Zine' }));
 
     expect(await screen.findByRole('region', { name: 'Just added' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/library/add');
@@ -310,7 +310,7 @@ describe('adding by hand', () => {
     const matches = await screen.findByRole('region', { name: 'Already in Hexbound' });
     await user.click(within(matches).getByRole('button', { name: /A Zine/ }));
 
-    expect(await press('Add A Zine as owned')).toBeInTheDocument();
+    expect(await press('Add as owned: A Zine')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
   });
 
@@ -326,7 +326,7 @@ describe('adding by hand', () => {
     const { user } = renderApp(`/library/add/manual?isbn=${ISBN}`, en);
 
     await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'My own');
-    await user.click(screen.getByRole('button', { name: 'Add My own as owned' }));
+    await user.click(screen.getByRole('button', { name: 'Add as owned: My own' }));
 
     expect(await screen.findByText('Hexbound already has a book with this ISBN.')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /A Zine/ })).toBeInTheDocument();
@@ -352,7 +352,7 @@ describe('the list of what was added', () => {
     lookupAnswers(found(edition));
     addHandler(held, edition);
     const { user, router } = renderApp(`/library/add?isbn=${ISBN}`, en);
-    await user.click(await press(`Add ${TITLE} as owned`));
+    await user.click(await press(`Add as owned: ${TITLE}`));
     await screen.findByRole('region', { name: 'Just added' });
 
     await user.click(screen.getByRole('link', { name: 'Add it by hand' }));

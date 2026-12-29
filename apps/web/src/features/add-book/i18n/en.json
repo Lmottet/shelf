@@ -17,9 +17,9 @@
   "owned": "Add as owned",
   "wishlist": "Wishlist",
   "borrowed": "Borrowed",
-  "ownedBook": "Add {{title}} as owned",
-  "wishlistBook": "Add {{title}} to your Wishlist",
-  "borrowedBook": "Add {{title}} as borrowed",
+  "ownedBook": "Add as owned: {{title}}",
+  "wishlistBook": "Wishlist: {{title}}",
+  "borrowedBook": "Borrowed: {{title}}",
   "have": {
     "owned": "You already have it.",
     "wishlist": "It’s on your Wishlist.",
@@ -38,7 +38,7 @@
   },
   "borrowedFrom": "Borrowed from {{name}}",
   "whoLent": "Who lent it?",
-  "whoLentBook": "Who lent you {{title}}?",
+  "whoLentBook": "Who lent it? {{title}}",
   "addedBook": "{{title}}, {{how}}",
   "loan": {
     "lender": "Lent by",
@@ -79,6 +79,7 @@
     "cover": "Cover image address",
     "coverInvalid": "An address starting with https://",
     "taken": "Hexbound already has a book with this ISBN.",
-    "back": "Back to the form"
+    "back": "Back to the form",
+    "hoursRange": "A whole number from 0 to {{max}}."
   }
 }

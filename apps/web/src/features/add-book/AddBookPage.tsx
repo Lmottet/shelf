@@ -10,6 +10,7 @@ import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChang
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useLookup } from '@/domain/edition/queries';
 
 import { useAdded } from './Added';
 import { completeIsbn, isWrongIsbn } from './isbn';
@@ -34,6 +35,8 @@ export function AddBookPage() {
   const text = typed ?? address ?? '';
   const isbn = address === undefined ? undefined : (normalizeIsbn(address) ?? undefined);
   const isWrong = isWrongIsbn(text) || (isEntered && text !== '' && normalizeIsbn(text) === null);
+  // An unknown ISBN has its own link, which carries it.
+  const isUnknown = useLookup(isbn).data?.status === 'not_found';
   const toAsk = books.find((book) => book.itemId === asking);
 
   // On arriving, ready for an ISBN; with one in the address, its book comes first.
@@ -72,6 +75,7 @@ export function AddBookPage() {
               id={id}
               className='tabular h-11 text-base'
               autoComplete='off'
+              inputMode='numeric'
               enterKeyHint='search'
               placeholder={t('isbnHint')}
               aria-invalid={isWrong || undefined}
@@ -101,9 +105,11 @@ export function AddBookPage() {
               {t('invalidIsbn')}
             </p>
           ) : null}
-          <Link to='/library/add/manual' className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'>
-            {t('byHand')}
-          </Link>
+          {isUnknown ? null : (
+            <Link to='/library/add/manual' className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'>
+              {t('byHand')}
+            </Link>
+          )}
         </div>
       </div>
       {isbn === undefined ? null : <LookupResult key={isbn} isbn={isbn} onAdded={ready} />}
@@ -114,7 +120,9 @@ export function AddBookPage() {
             ask(itemId);
           }}
         />
-        {toAsk && !toAsk.lender ? <LoanForm key={toAsk.itemId} book={toAsk} isAskedFor={askedFor === toAsk.itemId} /> : null}
+        {toAsk && !toAsk.lender ? (
+          <LoanForm key={toAsk.itemId} book={toAsk} isAskedFor={askedFor === toAsk.itemId} onClose={() => fieldRef.current?.focus()} />
+        ) : null}
       </div>
     </div>
   );
