@@ -25,7 +25,7 @@ export function Rating({ rating }: Readonly<{ rating: number }>) {
 export function RatingInput({ title, rating, onRate }: Readonly<{ title: string; rating: number; onRate: (rating: number) => void }>) {
   const { t } = useTranslation('libraryItem');
   return (
-    <div role='group' aria-label={t('actions.rate', { title })} className='-ml-1 flex'>
+    <div role='group' aria-label={t('actions.rate', { title })} className='-ml-1 grid grid-cols-[repeat(5,minmax(0,1.75rem))]'>
       {stars.map((star) => (
         <button
           key={star}
@@ -35,7 +35,7 @@ export function RatingInput({ title, rating, onRate }: Readonly<{ title: string;
           onClick={() => {
             onRate(star);
           }}
-          className='flex size-7 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5'
+          className='flex h-7 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 [&_svg]:size-5'
         >
           <StarShape filled={star <= rating} />
         </button>

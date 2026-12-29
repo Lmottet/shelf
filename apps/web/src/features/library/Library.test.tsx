@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   getCreateReadingUrl,
@@ -314,6 +314,38 @@ describe('My library', () => {
 
     expect(await screen.findByText('Ebook')).toBeVisible();
     expect(screen.queryByText('Paper')).not.toBeInTheDocument();
+  });
+
+  it('counts each choice within the other filters, and says reading only once', async () => {
+    library(anItem('Kindred', { reading: true }), anItem('Piranesi'), anItem('Dune', { format: 'ebook' }));
+    const { user } = renderApp('/library?format=ebook', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Reading status' }));
+    expect(await screen.findByRole('menuitemcheckbox', { name: 'Not started' })).toHaveTextContent('1');
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Reading' })).toHaveTextContent('0');
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Remove the Ebook filter' }));
+    await user.click(screen.getByRole('button', { name: 'Reading' }));
+    expect(await screen.findByText('1 of 3')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Remove the Reading filter' })).not.toBeInTheDocument();
+  });
+
+  it('brings the first results up when the list is narrowed from further down', async () => {
+    library(anItem('Kindred'), anItem('Piranesi'));
+    const scrollBy = vi.spyOn(globalThis, 'scrollBy').mockImplementation(() => undefined);
+    const { user } = renderApp('/library', en);
+
+    const search = await screen.findByRole('searchbox');
+    // jsdom lays nothing out: the results start 500 px above the toolbar's end.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, this.querySelector('ul') ? -500 : 0, 0, 0);
+    });
+    await user.type(search, 'p');
+
+    await waitFor(() => {
+      expect(scrollBy).toHaveBeenCalledWith(0, -500);
+    });
   });
 
   it('shows only the books being read in one press', async () => {

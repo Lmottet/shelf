@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Link, useRouter } from '@tanstack/react-router';
 
@@ -72,6 +72,20 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
     document.querySelector<HTMLElement>(`#${bookTitleId(returnedTo)}`)?.focus({ preventScroll: true });
   }, [isLoaded, returnedTo]);
 
+  // Set by the toolbar alone: coming back to the list keeps its place.
+  const isAskedRef = useRef(false);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const asked = JSON.stringify({ ...criteria, sort });
+  useLayoutEffect(() => {
+    const results = resultsRef.current;
+    const toolbar = results?.previousElementSibling;
+    if (!results || !toolbar || !isAskedRef.current) return;
+    isAskedRef.current = false;
+    // Scrolled past their start: bring the first results up to just under the toolbar.
+    const above = results.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom;
+    if (above < 0) window.scrollBy(0, above);
+  }, [asked]);
+
   const filters = useActiveFilters(criteria, tagsOn(listed, language));
 
   if (items.isPending) return <Loading />;
@@ -113,63 +127,72 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
 
   return (
     <div className='flex flex-col gap-6'>
-      <TitleNote>
-        <span role='status'>{count}</span>
-      </TitleNote>
+      <TitleNote>{t('count', { count: listed.length })}</TitleNote>
       <Toolbar
         criteria={criteria}
         sort={sort}
         sorts={sorts}
         isEmpty={shown.length === 0}
         items={list === 'library' ? listed : undefined}
-        onChange={onSearch}
+        onChange={(change) => {
+          isAskedRef.current = true;
+          onSearch(change);
+        }}
         onSort={(picked) => {
+          isAskedRef.current = true;
           remember(list, picked);
           onSearch({ sort: picked });
         }}
       />
-      {/* A sort that has nothing to go by leaves the order as it was: said, not left to guess. */}
-      {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
-      {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? <p className='text-sm text-muted-foreground'>{t('noFinished')}</p> : null}
-      {shown.length === 0 ? (
-        <div className='flex flex-col items-center gap-4 py-16 text-center'>
-          <p>{t('noMatch')}</p>
-          <Button
-            variant='outline'
-            className='max-sm:h-11'
-            onClick={(event) => {
-              refocusSearch(event);
-              onSearch({ ...noFilters, q: undefined });
-            }}
-          >
-            {t(`noMatchClear.${list}`)}
-          </Button>
-        </div>
-      ) : (
-        <ul className='-mx-2 grid grid-cols-3 gap-y-8 overflow-x-clip pt-1 pb-2 max-[22rem]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]'>
-          {shown.map((item, index) => (
-            <BookEntry
-              key={item.id}
-              item={item}
-              list={list}
-              isFinishDateShown={sort === 'finished'}
-              onOpen={() => {
-                openedFrom.set(historyKey(), item.id);
-                keep(<LibraryBeside ids={shown.map((one) => one.id)} summary={summary} />, '/books/');
+      {/* Tall enough while narrowed that the toolbar stays stuck however few match. */}
+      <div ref={resultsRef} className={isNarrowed(criteria) ? 'flex min-h-svh flex-col gap-4' : 'flex flex-col gap-4'}>
+        {/* Where the eye is when filtering. Always there, so that what it then says is announced. */}
+        <p role='status' className='tabular text-sm text-muted-foreground empty:sr-only'>
+          {isNarrowed(criteria) ? count : null}
+        </p>
+        {/* A sort that has nothing to go by leaves the order as it was: said, not left to guess. */}
+        {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
+        {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? <p className='text-sm text-muted-foreground'>{t('noFinished')}</p> : null}
+        {shown.length === 0 ? (
+          <div className='flex flex-col items-center gap-4 py-16 text-center'>
+            <p>{t('noMatch')}</p>
+            <Button
+              variant='outline'
+              className='max-sm:h-11'
+              onClick={(event) => {
+                refocusSearch(event);
+                onSearch({ ...noFilters, q: undefined });
               }}
-              onAct={() => {
-                hold(item.id, index);
-              }}
-              onGot={() => {
-                keepGot(item.id);
-              }}
-              onRemoved={() => {
-                focusAfter(index);
-              }}
-            />
-          ))}
-        </ul>
-      )}
+            >
+              {t(`noMatchClear.${list}`)}
+            </Button>
+          </div>
+        ) : (
+          <ul className='-mx-2 grid grid-cols-3 gap-y-8 overflow-x-clip pt-1 pb-2 max-[22rem]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]'>
+            {shown.map((item, index) => (
+              <BookEntry
+                key={item.id}
+                item={item}
+                list={list}
+                isFinishDateShown={sort === 'finished'}
+                onOpen={() => {
+                  openedFrom.set(historyKey(), item.id);
+                  keep(<LibraryBeside ids={shown.map((one) => one.id)} summary={summary} />, '/books/');
+                }}
+                onAct={() => {
+                  hold(item.id, index);
+                }}
+                onGot={() => {
+                  keepGot(item.id);
+                }}
+                onRemoved={() => {
+                  focusAfter(index);
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

@@ -29,7 +29,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
       key={entry.series_id}
       to='/series/$seriesId'
       params={{ seriesId: entry.series_id }}
-      className='max-w-full rounded-sm text-sm wrap-anywhere text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-2'
+      className='max-w-full rounded-sm text-sm wrap-anywhere text-muted-foreground underline decoration-border underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-2'
     >
       {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(separator)}
     </Link>
@@ -112,20 +112,20 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
             to='/books/$editionId'
             params={{ editionId: edition.id }}
             onClick={onOpen}
-            className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+            className='block rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
           >
             {edition.title}
           </Link>
         </h2>
         {edition.authors.length > 0 ? (
-          <p className='-mt-1 max-w-full text-sm wrap-anywhere text-muted-foreground'>
+          <p className='max-w-full text-sm wrap-anywhere text-muted-foreground sm:-mt-1'>
             {edition.authors.map((author, index) => (
               <Fragment key={author.id}>
                 {index > 0 ? ', ' : null}
                 <Link
                   to='/authors/$authorId'
                   params={{ authorId: author.id }}
-                  className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                  className='inline-block rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5'
                 >
                   {author.name}
                 </Link>

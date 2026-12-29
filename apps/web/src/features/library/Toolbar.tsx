@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 
-import { ChevronDown, X } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-import { formats, noFilters, ownerships, statuses, tagsOn, type Criteria, type Sort } from './criteria';
+import { formats, isMatch, noFilters, ownerships, statuses, tagsOn, type Criteria, type Sort } from './criteria';
 import { toggled, useActiveFilters } from './use-active-filters';
 
 const searchId = 'list-search';
@@ -28,13 +28,14 @@ export function refocusSearch(event: MouseEvent) {
   if (event.detail === 0) document.querySelector<HTMLElement>(`#${searchId}`)?.focus();
 }
 
-function Menu({ label, children }: Readonly<{ label: ReactNode; children: ReactNode }>) {
+function Menu({ label, isIconOnPhone, children }: Readonly<{ label: ReactNode; isIconOnPhone?: boolean; children: ReactNode }>) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant='outline' className='max-sm:h-11 max-sm:gap-1'>
-          {label}
-          <ChevronDown aria-hidden />
+        <Button variant='outline' className={isIconOnPhone ? 'max-sm:size-11 max-sm:px-0' : 'max-sm:h-11 max-sm:gap-1'}>
+          {isIconOnPhone ? <ArrowUpDown aria-hidden className='sm:hidden' /> : null}
+          <span className={isIconOnPhone ? 'max-sm:sr-only' : undefined}>{label}</span>
+          <ChevronDown aria-hidden className={isIconOnPhone ? 'max-sm:hidden' : undefined} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='min-w-48'>
@@ -48,6 +49,7 @@ function Menu({ label, children }: Readonly<{ label: ReactNode; children: ReactN
 function Choice({ checked, count, onToggle, children }: Readonly<{ checked: boolean; count?: number; onToggle: () => void; children: ReactNode }>) {
   return (
     <DropdownMenuCheckboxItem
+      className='max-sm:min-h-11'
       checked={checked}
       onCheckedChange={onToggle}
       onSelect={(event) => {
@@ -84,11 +86,15 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
   const tags = items ? tagsOn(items, i18n.language) : undefined;
 
   const active = useActiveFilters(criteria, tags ?? []);
-  /** How many books on the list each choice would show on its own. */
-  const countOf = (isCounted: (item: OwnLibraryItem) => boolean) => items?.filter((item) => isCounted(item)).length;
+  /** How many books a choice would show, the search and the other filters still applied. */
+  const countWith = (change: Criteria) => items?.filter((item) => isMatch(item, { ...criteria, ...change })).length;
 
-  const readingCount = countOf((item) => item.reading_status === 'reading');
+  // The whole list decides whether the toggle shows, so that it never goes while pressed.
+  const isToggleShown = items?.some((item) => item.reading_status === 'reading') ?? false;
   const isOnlyReading = criteria.status?.length === 1 && criteria.status[0] === 'reading';
+
+  // The pressed toggle already says it.
+  const chips = active.filter((chip) => !(isToggleShown && isOnlyReading && chip.key === 'reading'));
 
   const tagGroup = (label: string, group: Tag[]) =>
     group.length > 0 ? (
@@ -99,7 +105,8 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           <Choice
             key={tag.id}
             checked={criteria.tags?.includes(tag.id) ?? false}
-            count={countOf((item) => item.tags.some((one) => one.id === tag.id))}
+            // Tags narrow: this one on top of those picked.
+            count={countWith({ tags: [...new Set([...(criteria.tags ?? []), tag.id])] })}
             onToggle={() => {
               onChange({ tags: toggled(criteria.tags, tag.id) });
             }}
@@ -122,134 +129,135 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
           onChange={(q) => {
             onChange({ q: q || undefined });
           }}
-          className='w-full max-sm:h-11 sm:w-80'
+          // Beside the sort's 44 px button on a phone.
+          className='w-[calc(100%-3.125rem)] max-sm:h-11 sm:w-80'
         />
-        {/* One scrolling row on a phone, part of the row above from 640 px; the padding keeps focus rings whole. */}
-        <div className='-m-1 flex max-w-[calc(100%+0.5rem)] [scrollbar-width:none] gap-1.5 overflow-x-auto p-1 sm:contents'>
-          <Menu
-            label={
-              <>
-                {/* Out of sight on a phone, where the row has no room for it. */}
-                <span className='text-muted-foreground max-sm:sr-only'>{t('toolbar.sort')}</span>
-                {t(`toolbar.sorts.${sort}`)}
-              </>
-            }
-          >
-            <DropdownMenuRadioGroup
-              value={sort}
-              onValueChange={(value) => {
-                const picked = sorts.find((one) => one === value);
-                if (picked) onSort(picked);
-              }}
-            >
-              {sorts.map((one) => (
-                <DropdownMenuRadioItem key={one} value={one}>
-                  {t(`toolbar.sorts.${one}`)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </Menu>
-          {tags ? (
+        <Menu
+          isIconOnPhone
+          label={
             <>
-              {readingCount ? (
-                <Button
-                  variant={isOnlyReading ? 'secondary' : 'outline'}
-                  aria-pressed={isOnlyReading}
-                  className='max-sm:h-11 max-sm:gap-1'
-                  onClick={() => {
-                    onChange({ status: isOnlyReading ? undefined : ['reading'] });
-                  }}
-                >
-                  {t('domain:readingStatus.reading')}
-                  <span aria-hidden className='tabular text-muted-foreground'>
-                    {readingCount}
-                  </span>
-                </Button>
-              ) : null}
-              <Menu label={t('toolbar.status')}>
-                {statuses.map((status) => (
-                  <Choice
-                    key={status}
-                    checked={criteria.status?.includes(status) ?? false}
-                    count={countOf((item) => item.reading_status === status)}
-                    onToggle={() => {
-                      onChange({ status: toggled(criteria.status, status) });
-                    }}
-                  >
-                    {t(`domain:readingStatus.${status}`)}
-                  </Choice>
-                ))}
-              </Menu>
-              <Menu label={t('toolbar.filters')}>
-                <DropdownMenuLabel>{t('toolbar.ownership')}</DropdownMenuLabel>
-                {ownerships.map((own) => (
-                  <Choice
-                    key={own}
-                    checked={criteria.own?.includes(own) ?? false}
-                    count={countOf((item) => item.ownership === own)}
-                    onToggle={() => {
-                      onChange({ own: toggled(criteria.own, own) });
-                    }}
-                  >
-                    {t(`toolbar.${own}`)}
-                  </Choice>
-                ))}
-                {/* Apart from the two above: it narrows them, where they widen each other. */}
-                <DropdownMenuSeparator />
-                <Choice
-                  checked={criteria.lent ?? false}
-                  count={countOf((item) => item.lent)}
-                  onToggle={() => {
-                    onChange({ lent: criteria.lent ? undefined : true });
-                  }}
-                >
-                  {t('toolbar.lentOnly')}
-                </Choice>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t('toolbar.format')}</DropdownMenuLabel>
-                {formats.map((format) => (
-                  <Choice
-                    key={format}
-                    checked={criteria.format?.includes(format) ?? false}
-                    count={countOf((item) => item.edition.format === format)}
-                    onToggle={() => {
-                      onChange({ format: toggled(criteria.format, format) });
-                    }}
-                  >
-                    {t(`domain:format.${format}`)}
-                  </Choice>
-                ))}
-                {tagGroup(
-                  t('toolbar.tags'),
-                  tags.filter((tag) => !tag.is_mood),
-                )}
-                {tagGroup(
-                  t('toolbar.moods'),
-                  tags.filter((tag) => tag.is_mood),
-                )}
-              </Menu>
+              <span className='text-muted-foreground'>{t('toolbar.sort')}</span> {t(`toolbar.sorts.${sort}`)}
             </>
-          ) : null}
-        </div>
+          }
+        >
+          <DropdownMenuRadioGroup
+            value={sort}
+            onValueChange={(value) => {
+              const picked = sorts.find((one) => one === value);
+              if (picked) onSort(picked);
+            }}
+          >
+            {sorts.map((one) => (
+              <DropdownMenuRadioItem key={one} value={one} className='max-sm:min-h-11'>
+                {t(`toolbar.sorts.${one}`)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </Menu>
+        {tags ? (
+          // Its own row on a phone, wrapping so that none is off screen; part of the row above from 640 px.
+          <div className='flex w-full flex-wrap gap-1.5 sm:contents'>
+            {isToggleShown ? (
+              <Button
+                variant={isOnlyReading ? 'secondary' : 'outline'}
+                aria-pressed={isOnlyReading}
+                className='max-sm:h-11 max-sm:gap-1'
+                onClick={() => {
+                  onChange({ status: isOnlyReading ? undefined : ['reading'] });
+                }}
+              >
+                {t('domain:readingStatus.reading')}
+                <span aria-hidden className='tabular text-muted-foreground'>
+                  {countWith({ status: ['reading'] })}
+                </span>
+              </Button>
+            ) : null}
+            <Menu label={t('toolbar.status')}>
+              {statuses.map((status) => (
+                <Choice
+                  key={status}
+                  checked={criteria.status?.includes(status) ?? false}
+                  count={countWith({ status: [status] })}
+                  onToggle={() => {
+                    onChange({ status: toggled(criteria.status, status) });
+                  }}
+                >
+                  {t(`domain:readingStatus.${status}`)}
+                </Choice>
+              ))}
+            </Menu>
+            <Menu label={t('toolbar.filters')}>
+              <DropdownMenuLabel>{t('toolbar.ownership')}</DropdownMenuLabel>
+              {ownerships.map((own) => (
+                <Choice
+                  key={own}
+                  checked={criteria.own?.includes(own) ?? false}
+                  count={countWith({ own: [own] })}
+                  onToggle={() => {
+                    onChange({ own: toggled(criteria.own, own) });
+                  }}
+                >
+                  {t(`toolbar.${own}`)}
+                </Choice>
+              ))}
+              {/* Apart from the two above: it narrows them, where they widen each other. */}
+              <DropdownMenuSeparator />
+              <Choice
+                checked={criteria.lent ?? false}
+                count={countWith({ lent: true })}
+                onToggle={() => {
+                  onChange({ lent: criteria.lent ? undefined : true });
+                }}
+              >
+                {t('toolbar.lentOnly')}
+              </Choice>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t('toolbar.format')}</DropdownMenuLabel>
+              {formats.map((format) => (
+                <Choice
+                  key={format}
+                  checked={criteria.format?.includes(format) ?? false}
+                  count={countWith({ format: [format] })}
+                  onToggle={() => {
+                    onChange({ format: toggled(criteria.format, format) });
+                  }}
+                >
+                  {t(`domain:format.${format}`)}
+                </Choice>
+              ))}
+              {tagGroup(
+                t('toolbar.tags'),
+                tags.filter((tag) => !tag.is_mood),
+              )}
+              {tagGroup(
+                t('toolbar.moods'),
+                tags.filter((tag) => tag.is_mood),
+              )}
+            </Menu>
+          </div>
+        ) : null}
       </div>
-      {active.length > 0 ? (
-        <div className='-m-1 flex items-center gap-2 overflow-x-auto p-1 sm:flex-wrap'>
-          {active.map(({ key, name, without }) => (
-            <Button
-              key={key}
-              variant='secondary'
-              size='sm'
-              className='rounded-full max-sm:h-11'
-              aria-label={t('toolbar.remove', { name })}
-              onClick={(event) => {
-                refocusSearch(event);
-                onChange(without);
-              }}
-            >
-              {name}
-              <X aria-hidden />
-            </Button>
-          ))}
+      {chips.length > 0 ? (
+        <div className='flex items-center gap-2 sm:flex-wrap'>
+          {/* The chips scroll on a phone; "Clear all" stays in view beside them. */}
+          <div className='-m-1 flex min-w-0 gap-2 overflow-x-auto p-1 sm:contents'>
+            {chips.map(({ key, name, without }) => (
+              <Button
+                key={key}
+                variant='secondary'
+                size='sm'
+                className='rounded-full max-sm:h-11'
+                aria-label={t('toolbar.remove', { name })}
+                onClick={(event) => {
+                  refocusSearch(event);
+                  onChange(without);
+                }}
+              >
+                {name}
+                <X aria-hidden />
+              </Button>
+            ))}
+          </div>
           {isEmpty ? null : (
             <Button
               variant='link'
