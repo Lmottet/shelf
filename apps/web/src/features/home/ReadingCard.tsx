@@ -99,7 +99,8 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
               }}
             />
           ) : null}
-          <div className='flex flex-col items-start gap-1'>
+          {/* Asked, the question and Finish make one line of their own, under Save. */}
+          <div className={reading && atEnd ? 'flex w-full flex-wrap items-center gap-x-3' : 'flex flex-col items-start gap-1'}>
             {/* There before it says anything, so that what it then says is announced. */}
             <p role='status' className='text-sm font-semibold empty:sr-only'>
               {reading && atEnd ? t('progress.finished') : null}
