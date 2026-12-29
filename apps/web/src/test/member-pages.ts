@@ -6,12 +6,14 @@ import {
   getGetEditionUrl,
   getGetLibraryBadgesUrl,
   getGetLibraryStatsUrl,
+  getGetMeetingUrl,
   getGetOwnDiscordLinkUrl,
   getGetSeriesUrl,
   getListLibrariesUrl,
   getListReadingNowUrl,
   getViewLibraryUrl,
 } from '@shelf/contract';
+import type { Meeting } from '@shelf/contract/model';
 
 import { apiUrl, aProblem, problemResponse } from './api';
 import { noBadges, noStats } from './home';
@@ -21,6 +23,7 @@ import { aLibraryView } from './member-library';
 const bookId = '01936f7e-0000-7000-8000-0000000000b1';
 const authorId = '01936f7e-0000-7000-8000-0000000000a1';
 const seriesId = '01936f7e-0000-7000-8000-0000000000e1';
+const meetingId = '01936f7e-0000-7000-8000-0000000000c1';
 
 /** Every member address but `/profile`, which has a page of its own, with its title in each language. */
 export const memberPages = [
@@ -41,7 +44,8 @@ export const memberPages = [
   { path: '/libraries/01936f7e-0000-7000-8000-000000000002/wishlist', fr: 'Grace', en: 'Grace' },
   { path: '/libraries/01936f7e-0000-7000-8000-000000000002/stats', fr: 'Grace', en: 'Grace' },
   { path: '/meetings', fr: 'Club de lecture', en: 'Book club' },
-  { path: '/meetings/01936f7e-0000-7000-8000-0000000000c1', fr: 'Rencontre', en: 'Meeting' },
+  // A Meeting is headed by its date: `quietMeeting` answers for this one.
+  { path: `/meetings/${meetingId}`, fr: 'Samedi 15 janvier 2000', en: 'Saturday, January 15, 2000' },
   { path: '/stats', fr: 'Statistiques', en: 'Stats' },
 ] as const;
 
@@ -59,6 +63,20 @@ export function quietBook() {
     http.get(editionUrl, () => HttpResponse.json(edition)),
     http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
   ];
+}
+
+/** The Meeting of `memberPages`, long past, with nothing to discuss and nobody going. */
+export function quietMeeting() {
+  const meeting = {
+    id: meetingId,
+    starts_at: '2000-01-15T17:00:00Z',
+    counts: { going: 0, not_going: 0, no_answer: 0 },
+    references: [],
+    going: [],
+    not_going: [],
+  } satisfies Meeting;
+  const meetingUrl = apiUrl(getGetMeetingUrl(meetingId));
+  return [http.get(meetingUrl, () => HttpResponse.json(meeting))];
 }
 
 /** The group and the Library of `memberPages`, with nothing in them but one book. */

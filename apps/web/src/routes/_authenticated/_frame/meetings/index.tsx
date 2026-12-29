@@ -1,16 +1,10 @@
+import '@/features/meeting-view/i18n';
 import '@/features/meetings/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
-
-import { PageTitle } from '@/components/layout/PageTitle';
+import { MeetingsPage } from '@/features/meetings/MeetingsPage';
 
 export const Route = createFileRoute('/_authenticated/_frame/meetings/')({
-  component: Page,
+  component: MeetingsPage,
 });
-
-function Page() {
-  const { t } = useTranslation('meetings');
-  return <PageTitle>{t('title')}</PageTitle>;
-}

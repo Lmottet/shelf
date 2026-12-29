@@ -8,16 +8,8 @@
   "meeting": {
     "heading": "Club de lecture",
     "answer": "Répondre",
-    "going": "J’y vais",
-    "notGoing": "Je n’y vais pas",
-    "cancelled": "Annulée",
-    "youGo": "Tu y vas.",
-    "youSkip": "Tu n’y vas pas.",
-    "yourAnswer": "Ta réponse pour {{date}}",
     "who": "Y vont : {{names}}",
     "nobody": "Personne n’a encore dit venir.",
-    "unnamed": "Un membre",
-    "books": "Livres",
     "peekGoing": "Tu y vas",
     "peekNotGoing": "Tu n’y vas pas"
   },

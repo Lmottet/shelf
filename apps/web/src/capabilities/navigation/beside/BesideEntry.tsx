@@ -14,9 +14,11 @@ interface EntryProps extends ComponentProps<'a'> {
   note?: string | null;
   /** Tells two entries of one address apart, in a list that can hold a book twice. */
   entryKey?: string;
+  /** For a heading that is not a book's title, such as a date: the serif is for books. */
+  plain?: boolean;
 }
 
-function Entry({ cover, heading, subtitle, note, className, entryKey, href, onClick, ...props }: Readonly<EntryProps>) {
+function Entry({ cover, heading, subtitle, note, className, entryKey, plain, href, onClick, ...props }: Readonly<EntryProps>) {
   const { picked, pick } = useBeside();
   // Another entry of the same address was chosen: this one is not the one open.
   const isOther = entryKey !== undefined && picked !== null && picked.key !== entryKey && picked.pathname === href;
@@ -40,7 +42,7 @@ function Entry({ cover, heading, subtitle, note, className, entryKey, href, onCl
       >
         {cover ? <span aria-hidden>{cover}</span> : null}
         <span className='flex min-w-0 flex-col gap-0.5'>
-          <span className='font-serif text-sm leading-snug font-semibold wrap-anywhere'>{heading}</span>
+          <span className={cn('text-sm leading-snug font-semibold wrap-anywhere', !plain && 'font-serif')}>{heading}</span>
           {subtitle ? <span className='text-xs wrap-break-word text-muted-foreground'>{subtitle}</span> : null}
           {note ? <span className='text-xs text-muted-foreground'>{note}</span> : null}
         </span>

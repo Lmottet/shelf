@@ -56,9 +56,9 @@ const noWiring = {
   allowTypeImports: true,
   message: 'Nothing imports the files that wire the app.',
 };
-/** A feature is itself and those others share: `library-item`, `shelves` and `stats-view`. */
+/** A feature is itself and those others share: `library-item`, `meeting-view`, `shelves` and `stats-view`. */
 const otherFeatures = [
-  '^@/features/(?!(library-item|shelves|stats-view)/)',
+  '^@/features/(?!(library-item|meeting-view|shelves|stats-view)/)',
   'Features do not import each other. A shared one is named in this rule.',
 ];
 /** Domain calls the API, and libs for the Session and reachability. */

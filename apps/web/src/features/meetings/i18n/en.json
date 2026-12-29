@@ -1,4 +1,21 @@
 {
   "title": "Book club",
-  "meeting": "Meeting"
+  "meeting": "Meeting",
+  "upcoming": "Upcoming",
+  "past": "Past",
+  "nothingUpcoming": "No meeting planned yet. The next one will show up here.",
+  "goingCount_one": "{{count}} going",
+  "goingCount_other": "{{count}} going",
+  "nobodyGoing": "Nobody going yet",
+  "books": "Books",
+  "series": "Series",
+  "who": "Who’s going",
+  "going": "Going",
+  "notGoing": "Not going",
+  "nobody": "Nobody has said they’re going yet.",
+  "byAdmin": "(set by an admin)",
+  "noAnswer_one": "{{count}} hasn’t answered",
+  "noAnswer_other": "{{count}} haven’t answered",
+  "youGo": "You’re going",
+  "youSkip": "You’re not going"
 }
