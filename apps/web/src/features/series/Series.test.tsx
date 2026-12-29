@@ -12,6 +12,8 @@ import { server } from '@/test/server';
 
 const en = { languages: ['en'] };
 const id = 'patternist';
+const seriesUrl = apiUrl(getGetSeriesUrl(id));
+const renameUrl = apiUrl(getRenameSeriesUrl(id));
 
 const anEdition = (title: string, language: string | null) => ({
   ...anItem(title, { author: 'Octavia Butler' }).edition,
@@ -41,8 +43,8 @@ function aSeries() {
 function fakeSeries(series: SeriesPage = aSeries()) {
   const held = { series, renames: [] as SeriesName[] };
   server.use(
-    http.get(apiUrl(getGetSeriesUrl(id)), () => HttpResponse.json(held.series)),
-    http.patch(apiUrl(getRenameSeriesUrl(id)), async ({ request }) => {
+    http.get(seriesUrl, () => HttpResponse.json(held.series)),
+    http.patch(renameUrl, async ({ request }) => {
       const body = (await request.json()) as SeriesName;
       held.renames.push(body);
       held.series = { ...held.series, name: body.name };
@@ -121,7 +123,7 @@ describe('A Series', () => {
   it('keeps what was typed when the rename is refused, and asks before leaving', async () => {
     fakeLibrary();
     fakeSeries();
-    server.use(http.patch(apiUrl(getRenameSeriesUrl(id)), () => problemResponse(aProblem(422, 'validation'))));
+    server.use(http.patch(renameUrl, () => problemResponse(aProblem(422, 'validation'))));
     const { user, router } = renderApp(`/series/${id}`, en);
 
     await user.click(await screen.findByRole('button', { name: 'Rename' }));

@@ -12,9 +12,12 @@ import { server } from '@/test/server';
 
 const en = { languages: ['en'] };
 const id = 'butler';
+const authorUrl = apiUrl(getGetAuthorUrl(id));
+const itemAddUrl = apiUrl(getAddLibraryItemUrl());
+const itemsUrl = apiUrl(getListLibraryItemsUrl());
 
 const authorHandler = (author: Partial<AuthorPage> = {}) =>
-  http.get(apiUrl(getGetAuthorUrl(id)), () => HttpResponse.json({ id, name: 'Octavia Butler', editions: [], ...author }));
+  http.get(authorUrl, () => HttpResponse.json({ id, name: 'Octavia Butler', editions: [], ...author }));
 
 /** A book of hers you have, and one you don't. */
 function books() {
@@ -44,7 +47,7 @@ describe('An Author', () => {
     const sent: AddItem[] = [];
     server.use(
       authorHandler({ editions: editions.slice(1) }),
-      http.post(apiUrl(getAddLibraryItemUrl()), async ({ request }) => {
+      http.post(itemAddUrl, async ({ request }) => {
         sent.push((await request.json()) as AddItem);
         const added: OwnLibraryItem = { ...other, ownership: 'wishlist' };
         held.items = [added];
@@ -68,7 +71,7 @@ describe('An Author', () => {
     fakeLibrary();
     server.use(
       authorHandler({ editions: editions.slice(1) }),
-      http.post(apiUrl(getAddLibraryItemUrl()), () => problemResponse(aProblem(422, 'validation'))),
+      http.post(itemAddUrl, () => problemResponse(aProblem(422, 'validation'))),
     );
     const { user } = renderApp(`/authors/${id}`, en);
 
@@ -83,7 +86,7 @@ describe('An Author', () => {
     fakeLibrary();
     server.use(
       authorHandler({ editions }),
-      http.get(apiUrl(getListLibraryItemsUrl()), () => problemResponse(aProblem(422, 'validation'))),
+      http.get(itemsUrl, () => problemResponse(aProblem(422, 'validation'))),
     );
     renderApp(`/authors/${id}`, en);
 
@@ -95,10 +98,12 @@ describe('An Author', () => {
   it('keeps the list beside a book opened from it', async () => {
     const { other, editions } = books();
     fakeLibrary();
+    const editionUrl = apiUrl(getGetEditionUrl(other.edition.id));
+    const holdersUrl = apiUrl(getGetEditionHoldersUrl(other.edition.id));
     server.use(
       authorHandler({ editions }),
-      http.get(apiUrl(getGetEditionUrl(other.edition.id)), () => HttpResponse.json(other.edition)),
-      http.get(apiUrl(getGetEditionHoldersUrl(other.edition.id)), () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
+      http.get(editionUrl, () => HttpResponse.json(other.edition)),
+      http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
     );
     const { user, router } = renderApp(`/authors/${id}`, en);
 
@@ -119,7 +124,7 @@ describe('An Author', () => {
 
   it('is not found when the API has no such Author', async () => {
     fakeLibrary();
-    server.use(http.get(apiUrl(getGetAuthorUrl(id)), () => problemResponse(aProblem(404, 'not_found'))));
+    server.use(http.get(authorUrl, () => problemResponse(aProblem(404, 'not_found'))));
     renderApp(`/authors/${id}`, en);
 
     expect(await screen.findByRole('link', { name: /home/i })).toBeVisible();
