@@ -107,8 +107,8 @@ impl Storage {
         format!("{}{key}", self.public_base_url)
     }
 
-    /// A URL that takes one `PUT` of exactly `bytes` bytes sent as
-    /// `content_type`, for `ttl` from `at`. Both headers are signed, so storage
+    /// A URL that takes a `PUT` of exactly `bytes` bytes sent as
+    /// `content_type`, as often as asked, for `ttl` from `at`. Both headers are signed, so storage
     /// refuses any other.
     pub(crate) fn presigned_put(
         &self,
@@ -152,6 +152,20 @@ impl Storage {
             content_type: header(header::CONTENT_TYPE).unwrap_or_default().to_string(),
             bytes,
         }))
+    }
+
+    /// The bytes of the object at `key`. Only for one known to be small.
+    pub(crate) async fn get(&self, key: &str, at: OffsetDateTime) -> Result<Vec<u8>, ApiError> {
+        let url = self
+            .bucket
+            .get_object(Some(&self.credentials), key)
+            .sign_with_time(OWN_CALL_TTL, &timestamp(at)?);
+        let res = self.send(Method::GET, url, "GET").await?;
+        if !res.status().is_success() {
+            return Err(failed("GET", res.status()));
+        }
+        let bytes = res.bytes().await.map_err(|e| unanswered("GET", e))?;
+        Ok(bytes.into())
     }
 
     /// Remove the object at `key`. One that is not there is already removed.

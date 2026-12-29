@@ -52,7 +52,10 @@ impl Blog {
         bearer: Option<&str>,
         body: Option<Value>,
     ) -> (u16, Value) {
-        api(&self.u.app, method, path, bearer, body).await
+        let answer = api(&self.u.app, method, path, bearer, body).await;
+        // What the request left behind, so that a test sees it done.
+        self.u.app.state.background_done().await;
+        answer
     }
 
     /// A draft by the first Admin.
