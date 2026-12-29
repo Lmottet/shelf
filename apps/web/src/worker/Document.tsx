@@ -36,7 +36,8 @@ export function renderDocument(instance: i18n, head: PageHead, children: ReactNo
         <meta charSet='utf-8' />
         <meta name='viewport' content='width=device-width, initial-scale=1.0' />
         <meta name='color-scheme' content='light dark' />
-        <link rel='icon' href='data:,' />
+        <link rel='icon' href='/favicon.ico' sizes='32x32' />
+        <link rel='icon' href='/favicon.svg' type='image/svg+xml' />
         <title>{head.title}</title>
         {head.description === undefined ? null : <meta name='description' content={head.description} />}
         {head.url === undefined ? (
