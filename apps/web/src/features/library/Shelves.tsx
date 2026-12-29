@@ -77,20 +77,19 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
   if (items.isPending) return <Loading />;
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
 
+  /** For the button of an empty state: the last book shown was just removed, so focus would be lost. */
+  const takeLostFocus = (element: HTMLElement | null) => {
+    if (!element || !emptiedRef.current) return;
+    emptiedRef.current = false;
+    element.focus();
+  };
+
   if (listed.length === 0) {
     return (
       <div className='flex flex-col items-center gap-4 py-16 text-center'>
         <p className='text-lg'>{t(`empty.${list}`)}</p>
         <Button asChild>
-          <Link
-            to='/library/add'
-            ref={(link) => {
-              // The last book was just removed: focus would be lost.
-              if (!link || !emptiedRef.current) return;
-              emptiedRef.current = false;
-              link.focus();
-            }}
-          >
+          <Link to='/library/add' ref={takeLostFocus}>
             <Plus aria-hidden />
             {t('add')}
           </Link>
@@ -135,6 +134,7 @@ export function Shelves({ list, criteria, sorts, onSearch }: Readonly<ShelvesPro
         <div className='flex flex-col items-center gap-4 py-16 text-center'>
           <p>{t('noMatch')}</p>
           <Button
+            ref={takeLostFocus}
             variant='outline'
             className='max-sm:h-11'
             onClick={(event) => {

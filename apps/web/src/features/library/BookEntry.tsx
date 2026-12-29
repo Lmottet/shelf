@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
+import { readingStatusLabelKey } from '@shelf/shared';
 
 import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
@@ -29,7 +30,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
       key={entry.series_id}
       to='/series/$seriesId'
       params={{ seriesId: entry.series_id }}
-      className='max-w-full rounded-sm text-sm wrap-anywhere text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:py-2'
+      className='max-w-full rounded-sm text-sm wrap-anywhere text-primary focus-ring hover:underline max-sm:py-2'
     >
       {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(separator)}
     </Link>
@@ -48,7 +49,7 @@ function Marks({ item, isRatingShown, isGot }: Readonly<{ item: OwnLibraryItem; 
     <div className='flex flex-wrap items-center gap-1.5'>
       {isStarted ? (
         <Badge variant={status === 'reading' ? 'primary' : 'neutral'} className={pill}>
-          {t(`domain:readingStatus.${status}`)}
+          {t(readingStatusLabelKey(status))}
         </Badge>
       ) : null}
       {rating ? <Rating rating={rating} /> : null}
@@ -112,7 +113,7 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
             to='/books/$editionId'
             params={{ editionId: edition.id }}
             onClick={onOpen}
-            className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+            className='rounded-sm focus-ring hover:underline'
           >
             {edition.title}
           </Link>
@@ -122,11 +123,7 @@ export function BookEntry({ item, list, isFinishDateShown, onOpen, onAct, onGot,
             {edition.authors.map((author, index) => (
               <Fragment key={author.id}>
                 {index > 0 ? ', ' : null}
-                <Link
-                  to='/authors/$authorId'
-                  params={{ authorId: author.id }}
-                  className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
-                >
+                <Link to='/authors/$authorId' params={{ authorId: author.id }} className='rounded-sm focus-ring hover:underline'>
                   {author.name}
                 </Link>
               </Fragment>

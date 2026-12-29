@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 
 /** The way into Admin mode, for Admins only. */
 export function AdminModeSection() {
-  const { t } = useTranslation('admin');
+  const { t } = useTranslation('profile');
   const { me } = useRouteContext({ from: '/_authenticated' });
   if (!isAdmin(me)) return null;
 
@@ -17,7 +17,7 @@ export function AdminModeSection() {
     <Button variant='outline' className='self-start' asChild>
       <Link to='/admin'>
         <ShieldCheck aria-hidden />
-        {t('mode')}
+        {t('adminMode')}
       </Link>
     </Button>
   );
