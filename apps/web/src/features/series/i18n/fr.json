@@ -1,3 +1,14 @@
 {
-  "title": "Série"
+  "title": "Série",
+  "empty": "Pas encore de livre ici.",
+  "books": "Les livres de la série",
+  "position": "Tome {{position}}",
+  "noPosition": "Sans numéro",
+  "rename": "Renommer",
+  "name": "Nom de la série",
+  "nameRequired": "Écris un nom.",
+  "save": "Enregistrer",
+  "cancel": "Annuler",
+  "language": "Langue",
+  "allLanguages": "Toutes"
 }

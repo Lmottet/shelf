@@ -1,16 +1,10 @@
 import '@/features/author/i18n';
+import '@/features/library-item/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
-
-import { PageTitle } from '@/components/layout/PageTitle';
+import { AuthorPage } from '@/features/author/AuthorPage';
 
 export const Route = createFileRoute('/_authenticated/_frame/authors/$authorId')({
-  component: Page,
+  component: AuthorPage,
 });
-
-function Page() {
-  const { t } = useTranslation('author');
-  return <PageTitle>{t('title')}</PageTitle>;
-}

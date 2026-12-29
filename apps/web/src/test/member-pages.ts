@@ -1,11 +1,13 @@
 import { http, HttpResponse } from 'msw';
 
 import {
+  getGetAuthorUrl,
   getGetEditionHoldersUrl,
   getGetEditionUrl,
   getGetLibraryBadgesUrl,
   getGetLibraryStatsUrl,
   getGetOwnDiscordLinkUrl,
+  getGetSeriesUrl,
   getListLibrariesUrl,
   getListReadingNowUrl,
   getViewLibraryUrl,
@@ -17,6 +19,8 @@ import { anItem } from './library';
 import { aLibraryView } from './member-library';
 
 const bookId = '01936f7e-0000-7000-8000-0000000000b1';
+const authorId = '01936f7e-0000-7000-8000-0000000000a1';
+const seriesId = '01936f7e-0000-7000-8000-0000000000e1';
 
 /** Every member address but `/profile`, which has a page of its own, with its title in each language. */
 export const memberPages = [
@@ -29,8 +33,9 @@ export const memberPages = [
   { path: '/library/add/manual', fr: 'Ajouter un livre à la main', en: 'Add a book by hand' },
   // A book is headed by its own title: `quietBook` answers for this one.
   { path: `/books/${bookId}`, fr: 'Kindred', en: 'Kindred' },
-  { path: '/authors/01936f7e-0000-7000-8000-0000000000a1', fr: 'Auteur', en: 'Author' },
-  { path: '/series/01936f7e-0000-7000-8000-0000000000e1', fr: 'Série', en: 'Series' },
+  // An Author and a Series are headed by their names: `quietBook` answers for these too.
+  { path: `/authors/${authorId}`, fr: 'Octavia Butler', en: 'Octavia Butler' },
+  { path: `/series/${seriesId}`, fr: 'Patternist', en: 'Patternist' },
   { path: '/group', fr: 'Le groupe', en: 'The group' },
   { path: '/libraries/01936f7e-0000-7000-8000-000000000002', fr: 'Grace', en: 'Grace' },
   { path: '/libraries/01936f7e-0000-7000-8000-000000000002/wishlist', fr: 'Grace', en: 'Grace' },
@@ -43,12 +48,14 @@ export const memberPages = [
 /** `GET /me/discord-link` for a User with no link, which `/profile` asks for. */
 export const noDiscordLink = () => http.get(apiUrl(getGetOwnDiscordLinkUrl()), () => problemResponse(aProblem(404, 'not_found')));
 
-/** The book of `memberPages`, which nobody has. */
+/** The book of `memberPages`, which nobody has, and its Author and Series, with no book. */
 export function quietBook() {
   const edition = { ...anItem('Kindred').edition, id: bookId };
   const editionUrl = apiUrl(getGetEditionUrl(bookId));
   const holdersUrl = apiUrl(getGetEditionHoldersUrl(bookId));
   return [
+    http.get(apiUrl(getGetAuthorUrl(authorId)), () => HttpResponse.json({ id: authorId, name: 'Octavia Butler', editions: [] })),
+    http.get(apiUrl(getGetSeriesUrl(seriesId)), () => HttpResponse.json({ id: seriesId, name: 'Patternist', rows: [] })),
     http.get(editionUrl, () => HttpResponse.json(edition)),
     http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
   ];

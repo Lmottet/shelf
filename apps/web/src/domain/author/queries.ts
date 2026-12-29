@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
-import { searchAuthors } from '@shelf/contract';
+import { getAuthor, searchAuthors } from '@shelf/contract';
 import { authorKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -13,4 +13,9 @@ export function useAuthorSearch(text: string) {
     enabled: text !== '',
     placeholderData: keepPreviousData,
   });
+}
+
+/** An Author and their books, by publication year then title. */
+export function useAuthor(id: string) {
+  return useQuery({ queryKey: authorKeys.detail(id), queryFn: ({ signal }) => unwrap(getAuthor(id, { signal })) });
 }

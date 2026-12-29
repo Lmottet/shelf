@@ -188,6 +188,10 @@ export const tagKeys = {
 
 /** Cache keys for Series. */
 export const seriesKeys = {
+  /** Prefix of every query about Series. */
+  all: ['series'] as const,
+  /** One Series with its books (`GET /series/{id}`). */
+  detail: (id: string) => [...seriesKeys.all, 'detail', id] as const,
   /** The Series whose name holds a text (`GET /series?q=`). */
   search: (text: string) => ['series', 'search', text] as const,
 };
@@ -216,6 +220,8 @@ export const editionKeys = {
 
 /** Cache keys for Authors. */
 export const authorKeys = {
+  /** One Author with their books (`GET /authors/{id}`). */
+  detail: (id: string) => ['authors', 'detail', id] as const,
   /** The Authors whose name holds a text (`GET /authors?q=`). */
   search: (text: string) => ['authors', 'search', text] as const,
 };

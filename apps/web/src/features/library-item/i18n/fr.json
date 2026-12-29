@@ -104,6 +104,7 @@
   "yours": {
     "have": "Tu l’as",
     "wishlist": "Dans ta liste d’envies",
-    "mark": "{{have}} · {{status}}"
+    "mark": "{{have}} · {{status}}",
+    "failed": "Tes livres ne se sont pas chargés."
   }
 }
