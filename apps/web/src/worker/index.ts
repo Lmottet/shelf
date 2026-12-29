@@ -3,7 +3,7 @@
 
 import { listPublicPosts } from '@/domain/blog/public';
 import { blogFeedHref } from '@/features/blog/links';
-import { hasMemberMarker, memberCookie } from '@/utils/member-marker';
+import { hasMemberMarker, memberCookie } from '@/libs/cookies/member-marker';
 
 import { atomFeed, sitemap } from './feeds';
 import { listPage, notFoundPage, postPage, type Page } from './Pages';

@@ -18,6 +18,9 @@ investigation to Claude, at no cost (ADR 0009). The spec is issue #365.
 - **What leaves** is an allow-list: error message and stack, route, request id, release, User UUID
   and platform details. No bodies, headers, cookies, query strings or IP addresses. Production only.
 
+**Exception**: the public blog's Worker reports nothing to Sentry; its errors stay in Cloudflare's logs
+(ADR 0013).
+
 **Considered**:
 
 - Sentry Logs for the logs too: one place, but the free query window is no longer than Render's, and

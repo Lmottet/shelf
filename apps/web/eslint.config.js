@@ -66,7 +66,7 @@ const noApiCalls = { regex: '^@shelf/contract$', allowTypeImports: true, message
 const leavesFeature = 'A relative path leaves the feature: import from @/.';
 
 export default defineConfig([
-  globalIgnores(['.cloudflare/**', 'node_modules/**', 'src/routeTree.gen.ts']),
+  globalIgnores(['.cloudflare/**', 'dist/**', 'node_modules/**', 'src/routeTree.gen.ts']),
 
   eslint.configs.recommended,
   reactHooks.configs.flat.recommended,

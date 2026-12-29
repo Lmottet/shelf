@@ -44,6 +44,7 @@ export async function sitemap(origin: string): Promise<string> {
     for (const post of posts) urls.push(`<url><loc>${xml(origin + blogPostHref(post.slug))}</loc><lastmod>${changedAt(post)}</lastmod></url>`);
     if (!next_cursor) break;
     cursor = next_cursor;
+    if (page === mostPages - 1) console.error('the sitemap leaves out the oldest Posts', { pages: mostPages });
   }
   return `<?xml version="1.0" encoding="utf-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`;
 }

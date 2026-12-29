@@ -7,8 +7,8 @@ import { getMe, logout, type Me } from '@shelf/contract';
 import { isDisplayNameMissing, isUnauthorized, meKeys, meQueryOptions } from '@shelf/shared';
 
 import { connection, unwrap } from '@/libs/api';
+import { forgetMember, rememberMember } from '@/libs/cookies/member-marker';
 import { chooseLanguage } from '@/libs/i18n';
-import { forgetMember, rememberMember } from '@/utils/member-marker';
 import { rememberReturnPath, takeReturnPath } from '@/utils/return-path';
 
 // The Session: who is signed in, what a signed-in page needs first, and how the Session ends.

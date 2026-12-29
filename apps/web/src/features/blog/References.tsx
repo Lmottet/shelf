@@ -36,7 +36,7 @@ function Name({ name, kind }: Readonly<{ name: string; kind: 'series' | 'author'
   const { t } = useTranslation('blog');
   return (
     <li className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-4'>
-      <h3 className='min-w-0 font-serif text-lg leading-snug font-semibold wrap-anywhere'>{name}</h3>
+      <h3 className='min-w-0 text-lg leading-snug font-semibold wrap-anywhere'>{name}</h3>
       <p className='text-sm text-muted-foreground'>{t(kind)}</p>
     </li>
   );

@@ -159,6 +159,13 @@ describe('the feed and the sitemap', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
+  it('says so in the logs when there are too many Posts for the sitemap', async () => {
+    server.use(http.get(listUrl, () => HttpResponse.json({ posts: [post], next_cursor: 'more' })));
+    const response = await ask('/blog/sitemap.xml');
+    expect(response.status).toBe(200);
+    expect(console.error).toHaveBeenCalledWith('the sitemap leaves out the oldest Posts', { pages: 40 });
+  });
+
   it('follows every page of the list into the sitemap', async () => {
     server.use(
       http.get(listUrl, ({ request }) => {
