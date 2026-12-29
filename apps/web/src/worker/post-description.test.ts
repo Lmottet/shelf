@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BlogReference, PublicBlogPost } from '@shelf/contract/model';
 
-import { postHead } from './head';
+import { feedEntry, postHead, sitemapEntry } from './post-description';
 
 const post: PublicBlogPost = {
   slug: 'germinal',
@@ -25,6 +25,18 @@ const dataOf = (changes: Partial<PublicBlogPost>) =>
   JSON.stringify(postHead({ ...post, ...changes }, 'https://hexbound.test', 'Hexbound').linkedData);
 
 describe('what a Post says to machines', () => {
+  it('gives the page, the feed and the sitemap one address and one date of change', () => {
+    const edited = { ...post, updated_at: '2026-12-05T10:00:00Z' };
+    const head = postHead(edited, 'https://hexbound.test', 'Hexbound');
+    const address = 'https://hexbound.test/blog/germinal';
+
+    expect(head.url).toBe(address);
+    expect(head.article?.modified).toBe(edited.updated_at);
+    expect(feedEntry(edited, 'https://hexbound.test')).toContain(`<id>${address}</id>`);
+    expect(feedEntry(edited, 'https://hexbound.test')).toContain(`<updated>${edited.updated_at}</updated>`);
+    expect(sitemapEntry(edited, 'https://hexbound.test')).toBe(`<url><loc>${address}</loc><lastmod>${edited.updated_at}</lastmod></url>`);
+  });
+
   it('describes a Post, with no review of no book', () => {
     expect(dataOf({})).toContain('"@type":"BlogPosting"');
     expect(dataOf({})).not.toContain('"Review"');

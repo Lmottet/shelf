@@ -8,9 +8,9 @@ import { BlogLoadFailure, BlogNotFound } from '@/features/blog/BlogStates';
 import { createStaticI18n } from '@/libs/i18n';
 
 import { renderDocument } from './Document';
-import { listHead, postHead } from './head';
 import { renderMarkdown } from './markdown';
 import { cached, logLoadFailure, patience } from './policy';
+import { listHead, postHead } from './post-description';
 
 import '@/components/i18n';
 import '@/features/blog/i18n';
