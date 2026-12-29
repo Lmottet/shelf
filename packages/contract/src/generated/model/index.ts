@@ -8,6 +8,7 @@
 export * from './acceptSuggestion';
 export * from './addItem';
 export * from './adminBlogPost';
+export * from './adminBlogPostSummary';
 export * from './answer';
 export * from './answerCounts';
 export * from './answerInput';

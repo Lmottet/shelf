@@ -8,6 +8,7 @@ import type {
   AcceptSuggestion,
   AddItem,
   AdminBlogPost,
+  AdminBlogPostSummary,
   AnswerInput,
   AuthorPage,
   AuthorRef,
@@ -143,7 +144,7 @@ const jsonRequestOptions = <Method extends string>(method: Method, body: unknown
 });
 
 export type listAdminBlogPostsResponse200 = {
-  data: AdminBlogPost[]
+  data: AdminBlogPostSummary[]
   status: 200
 }
 
@@ -526,7 +527,7 @@ export const getUpdateBlogPostUrl = (id: string,) => {
 
 /**
  * Published or not: only what the body names changes. A published Post keeps
- * a body. Images the Post no longer uses are removed once an hour old.
+ * a body. An image the Post has not used for 30 days is removed by a later edit.
  * @summary Edit a Blog Post.
  */
 export const updateBlogPost = async (id: string,
@@ -699,8 +700,8 @@ export const getConfirmBlogImageUrl = (id: string,
 }
 
 /**
- * Checks that storage holds what was announced. An object of another type or
- * size is removed, and its upload with it.
+ * Checks that storage holds what was announced, and that the file is an image
+ * of that type. Anything else is removed, and its upload with it.
  * @summary Confirm an image upload.
  */
 export const confirmBlogImage = async (id: string,
