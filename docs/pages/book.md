@@ -111,6 +111,8 @@ sections are hidden (principle 4).
 Their spoiler Quotes (passage and comment) and spoiler Tags stay blurred until you press them, for
 that visit only. Your own are never blurred.
 
+When you have the book too, your Reading status and Start or Finish stand above their copy.
+
 `?with=` works for anyone whose Library has the book, whether owned, borrowed or on the Wishlist. If
 their Library doesn't have it, it is ignored.
 

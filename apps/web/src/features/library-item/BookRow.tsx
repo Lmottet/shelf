@@ -8,12 +8,13 @@ import type { Edition } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
 import { useAddItem, useOwnItems } from '@/domain/library-item/queries';
 
+import { RowActions } from './RowActions';
 import { useYours } from './yours';
+import { YoursBadge } from './YoursBadge';
 
 /** The id of a row's title link, where focus goes back to. */
 export const rowLinkId = (editionId: string) => `book-${editionId}`;
@@ -28,11 +29,13 @@ function YourPlace({ edition, describedBy, markId }: Readonly<{ edition: Edition
   const mark = useYours()(edition.id);
   const add = useAddItem();
   if (!items.data) return null;
-  if (mark) {
+  const item = items.data.find((held) => held.edition.id === edition.id);
+  if (mark && item) {
     return (
-      <Badge id={markId} className='text-left whitespace-normal'>
-        {mark}
-      </Badge>
+      <>
+        <YoursBadge id={markId} mark={mark} />
+        <RowActions key={item.id} item={item} linkId={rowLinkId(edition.id)} />
+      </>
     );
   }
   return (

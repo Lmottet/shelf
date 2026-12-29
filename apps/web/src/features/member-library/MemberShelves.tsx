@@ -5,11 +5,11 @@ import type { LibraryItemView, Tag } from '@shelf/contract/model';
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { useSpoilers, type Spoilers } from '@/components/base/spoilers';
 import { TitleNote } from '@/components/layout/TitleNote';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { BeingRead } from '@/features/library-item/BeingRead';
 import { useYours } from '@/features/library-item/yours';
+import { YoursBadge } from '@/features/library-item/YoursBadge';
 import { BookEntry } from '@/features/shelves/BookEntry';
 import { isNarrowed, memberSorts, noFilters, select, tagsOn, wishlistSorts, type MemberCriteria } from '@/features/shelves/criteria';
 import { bookTitleId } from '@/features/shelves/focus';
@@ -225,7 +225,7 @@ function Books({ libraryId, shown, summary, spoilers, remember }: Readonly<Books
           <BookEntry
             key={item.id}
             item={item}
-            theirs={{ libraryId, spoilers, yours: yours ? <Badge className='text-left whitespace-normal'>{yours}</Badge> : null }}
+            theirs={{ libraryId, spoilers, yours: yours ? <YoursBadge mark={yours} /> : null }}
             onOpen={() => {
               remember(bookTitleId(item.id));
               const ids = shown.map((one) => one.id);

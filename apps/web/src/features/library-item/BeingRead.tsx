@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 
 import type { Edition, ReadingPosition } from '@shelf/contract/model';
 
-import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
 
 import { positionOf } from './wording';
+import { YoursBadge } from './YoursBadge';
 
 interface BeingReadProps {
   edition: Edition;
@@ -66,7 +66,7 @@ export function BeingRead({ edition, progress, libraryId, yours, linkId, onOpen 
             <span className='tabular text-sm'>{t('entry.percent', { percent })}</span>
           </div>
         )}
-        {yours ? <Badge className='text-left whitespace-normal'>{yours}</Badge> : null}
+        {yours ? <YoursBadge mark={yours} /> : null}
       </div>
     </li>
   );

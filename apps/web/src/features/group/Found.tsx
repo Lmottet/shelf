@@ -7,12 +7,12 @@ import type { OwnedEdition } from '@shelf/contract/model';
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
 import { useOwnedSearch } from '@/domain/edition/queries';
 import { useLibraries } from '@/domain/library-item/member';
 import { useYours } from '@/features/library-item/yours';
+import { YoursBadge } from '@/features/library-item/YoursBadge';
 import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 
 import { foundId } from './book-link';
@@ -54,7 +54,7 @@ function FoundBook({ book, yours, ownLibraryId, onOpen }: Readonly<FoundBookProp
           </Link>
         </h2>
         {authors ? <p className='max-w-full text-sm wrap-anywhere text-muted-foreground'>{authors}</p> : null}
-        {yours ? <Badge className='text-left whitespace-normal'>{yours}</Badge> : null}
+        {yours ? <YoursBadge mark={yours} /> : null}
         <ul aria-label={t('owners', { title: edition.title })} className='flex flex-wrap gap-x-4 gap-y-1 text-sm'>
           {owners.map((owner) => (
             <li key={owner.item_id} className='wrap-anywhere'>
