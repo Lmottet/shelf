@@ -25,7 +25,7 @@ function SeriesLinks({ series }: Readonly<{ series: OwnLibraryItem['edition']['s
       key={entry.series_id}
       to='/series/$seriesId'
       params={{ seriesId: entry.series_id }}
-      className='text-primary focus-visible:ring-ring max-w-full rounded-sm text-sm wrap-anywhere outline-none hover:underline focus-visible:ring-2'
+      className='max-w-full rounded-sm text-sm wrap-anywhere text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
     >
       {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(' · ')}
     </Link>
@@ -91,9 +91,9 @@ export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Reado
       {/* The ledge: each book draws its part, and the last one runs it to the end of the shelf. */}
       <div
         aria-hidden
-        className='from-shelf to-shelf-edge relative -mr-px h-3 bg-linear-to-b after:absolute after:right-px after:left-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent'
+        className='relative -mr-px h-3 bg-linear-to-b from-shelf to-shelf-edge after:absolute after:top-full after:right-px after:left-0 after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent'
       >
-        <div className='from-shelf to-shelf-edge absolute inset-y-0 left-full hidden w-screen bg-linear-to-b group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
+        <div className='absolute inset-y-0 left-full hidden w-screen bg-linear-to-b from-shelf to-shelf-edge group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
       </div>
       <div className='flex flex-col items-start gap-1 px-2 pt-2.5'>
         <Link
@@ -101,15 +101,15 @@ export function BookEntry({ item, list, onOpen, onAct, onGot, onRemoved }: Reado
           to='/books/$editionId'
           params={{ editionId: edition.id }}
           onClick={onOpen}
-          className='focus-visible:ring-ring max-w-full rounded-sm font-serif text-lg leading-snug font-semibold wrap-anywhere hyphens-auto outline-none hover:underline focus-visible:ring-2'
+          className='max-w-full rounded-sm font-serif text-lg leading-snug font-semibold wrap-anywhere hyphens-auto outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
         >
           {edition.title}
         </Link>
-        {authors ? <p className='text-muted-foreground -mt-1 max-w-full text-sm wrap-anywhere'>{authors}</p> : null}
+        {authors ? <p className='-mt-1 max-w-full text-sm wrap-anywhere text-muted-foreground'>{authors}</p> : null}
         <SeriesLinks series={edition.series} />
         <Marks item={item} isRatingShown={!finished} isGot={isGot} />
         {at ? <p className='tabular max-w-full text-xs wrap-anywhere'>{at}</p> : null}
-        <p className='text-muted-foreground max-w-full text-xs wrap-anywhere'>{details}</p>
+        <p className='max-w-full text-xs wrap-anywhere text-muted-foreground'>{details}</p>
         <div className='mt-1'>
           {list === 'library' ? (
             <ReadingActions

@@ -31,7 +31,7 @@ export function AppHeader() {
       <div className='mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4 sm:px-6'>
         <Link
           to='/'
-          className='focus-visible:ring-ring focus-visible:ring-offset-background shrink-0 rounded-sm font-serif text-xl font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
+          className='shrink-0 rounded-sm font-serif text-xl font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
         >
           {t('appName')}
         </Link>

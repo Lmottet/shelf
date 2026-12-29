@@ -1,4 +1,4 @@
-import { configure } from '@shelf/contract';
+import { configure, healthz } from '@shelf/contract';
 import { createApiConnection } from '@shelf/shared';
 
 import { env } from './env';
@@ -16,3 +16,6 @@ configure({ baseUrl: env.VITE_API_URL, credentials: 'include' });
 
 /** Turns a contract call into its data or a thrown `ApiError`, e.g. `unwrap(getMe({ signal }))`. */
 export const { unwrap } = connection;
+
+/** Resolves when the API answers `GET /healthz`, which needs no Session and no database. */
+export const checkHealth = (signal: AbortSignal) => unwrap(healthz({ signal }));

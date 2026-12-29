@@ -10,10 +10,10 @@ export function ScopeSummary({ scope }: Readonly<{ scope: Scope }>) {
   const { t, i18n } = useTranslation('discord');
   const guilds = useGuilds();
   if (isShownNowhere(scope)) return <Badge variant='destructive'>{t('content.nowhere')}</Badge>;
-  if (scope.all_guilds) return <span className='text-muted-foreground text-sm'>{t('content.allGuilds')}</span>;
+  if (scope.all_guilds) return <span className='text-sm text-muted-foreground'>{t('content.allGuilds')}</span>;
   if (!guilds.data) return null;
   const names = guilds.data
     .filter((guild) => scope.guild_ids.includes(guild.id))
     .map((guild) => (guild.left_at ? t('content.leftGuild', { name: guild.name }) : guild.name));
-  return <span className='text-muted-foreground text-sm wrap-break-word'>{new Intl.ListFormat(i18n.resolvedLanguage).format(names)}</span>;
+  return <span className='text-sm wrap-break-word text-muted-foreground'>{new Intl.ListFormat(i18n.resolvedLanguage).format(names)}</span>;
 }

@@ -17,7 +17,7 @@ function Entry({ cover, heading, subtitle, note, className, ...props }: Readonly
     <li>
       <a
         className={cn(
-          'hover:bg-accent focus-visible:ring-ring [&.active]:bg-primary-soft flex gap-3 rounded-lg p-2 outline-none focus-visible:ring-2 focus-visible:ring-inset',
+          'flex gap-3 rounded-lg p-2 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&.active]:bg-primary-soft',
           className,
         )}
         {...props}
@@ -25,8 +25,8 @@ function Entry({ cover, heading, subtitle, note, className, ...props }: Readonly
         {cover ? <span aria-hidden>{cover}</span> : null}
         <span className='flex min-w-0 flex-col gap-0.5'>
           <span className='font-serif text-sm leading-snug font-semibold wrap-anywhere hyphens-auto'>{heading}</span>
-          {subtitle ? <span className='text-muted-foreground text-xs wrap-break-word'>{subtitle}</span> : null}
-          {note ? <span className='text-muted-foreground text-xs'>{note}</span> : null}
+          {subtitle ? <span className='text-xs wrap-break-word text-muted-foreground'>{subtitle}</span> : null}
+          {note ? <span className='text-xs text-muted-foreground'>{note}</span> : null}
         </span>
       </a>
     </li>

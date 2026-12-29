@@ -40,7 +40,7 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
               <input
                 type='radio'
                 name={id}
-                className='accent-primary size-4'
+                className='size-4 accent-primary'
                 checked={value.all_guilds === all}
                 onChange={() => {
                   onChange({ ...value, all_guilds: all });
@@ -56,7 +56,7 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
             <label key={guild.id} className='flex items-center gap-2'>
               <input
                 type='checkbox'
-                className='accent-primary size-4'
+                className='size-4 accent-primary'
                 checked={value.guild_ids.includes(guild.id)}
                 onChange={(event) => {
                   toggle(guild.id, event.target.checked);
@@ -67,7 +67,7 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
             </label>
           ))}
           {guilds.isPending ? <Loading className='py-1' /> : null}
-          {guilds.data?.length === 0 ? <p className='text-muted-foreground text-sm'>{t('empty')}</p> : null}
+          {guilds.data?.length === 0 ? <p className='text-sm text-muted-foreground'>{t('empty')}</p> : null}
           {guilds.isLoadingError ? (
             <>
               <ErrorAlert>{t('content.guildsError')}</ErrorAlert>
@@ -79,7 +79,7 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
         </div>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className='text-destructive text-sm'>
+        <p id={`${id}-error`} className='text-sm text-destructive'>
           {error}
         </p>
       ) : null}

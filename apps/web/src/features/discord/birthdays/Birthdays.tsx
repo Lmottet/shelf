@@ -38,7 +38,7 @@ export function Birthdays() {
             {birthday.name}
           </Link>
           <p className='text-sm'>{date(birthday.month, birthday.day)}</p>
-          <p className='text-muted-foreground line-clamp-2 text-sm wrap-break-word whitespace-pre-line'>{birthday.body}</p>
+          <p className='line-clamp-2 text-sm wrap-break-word whitespace-pre-line text-muted-foreground'>{birthday.body}</p>
           <ScopeSummary scope={{ all_guilds: false, guild_ids: birthday.guild_ids }} />
         </div>
       )}

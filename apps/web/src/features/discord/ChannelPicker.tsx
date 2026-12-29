@@ -52,7 +52,7 @@ export function ChannelPicker({ guild, onPick }: Readonly<ChannelPickerProps>) {
           </NativeSelectOption>
         ))}
       </NativeSelect>
-      {isMissing && channels.data ? <p className='text-destructive text-sm'>{t('unavailableChannelHint')}</p> : null}
+      {isMissing && channels.data ? <p className='text-sm text-destructive'>{t('unavailableChannelHint')}</p> : null}
       {channels.isLoadingError ? <LoadFailure error={channels.error} message={t('channelsError')} onRetry={() => void channels.refetch()} /> : null}
     </div>
   );
