@@ -15,6 +15,7 @@ import {
 import { NNBSP } from '@shelf/shared';
 
 import { aMe, apiUrl, meHandler } from '@/test/api';
+import { fakeContent } from '@/test/fake-content';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -26,36 +27,16 @@ const rain = aTrigger({ id: 'trigger-rain', keywords: ['drizzle'], reply: 'Umbre
 
 /** The API holding these Triggers, recording what is written to it. */
 function api(triggers: Trigger[], language: Language = 'en') {
-  const state = { triggers, sent: [] as TriggerInput[], deleted: [] as string[] };
-  const create = async ({ request }: { request: Request }) => {
-    const input = (await request.json()) as TriggerInput;
-    state.sent.push(input);
-    const trigger = { id: 'trigger-new', ...input };
-    state.triggers = [...state.triggers, trigger];
-    return HttpResponse.json(trigger, { status: 201 });
-  };
-  const changes = triggers.flatMap(({ id }) => [
-    http.put(apiUrl(getReplaceTriggerUrl(id)), async ({ request }) => {
-      const input = (await request.json()) as TriggerInput;
-      state.sent.push(input);
-      state.triggers = state.triggers.map((other) => (other.id === id ? { id, ...input } : other));
-      return HttpResponse.json({ id, ...input });
-    }),
-    http.delete(apiUrl(getDeleteTriggerUrl(id)), () => {
-      state.deleted.push(id);
-      state.triggers = state.triggers.filter((other) => other.id !== id);
-      return new HttpResponse(null, { status: 204 });
-    }),
-  ]);
+  const { state, handlers } = fakeContent<TriggerInput, Trigger>(
+    triggers,
+    { list: getListTriggersUrl(), create: getCreateTriggerUrl(), replace: getReplaceTriggerUrl, remove: getDeleteTriggerUrl },
+    { newId: 'trigger-new' },
+  );
   const guildsUrl = apiUrl(getListGuildsUrl());
-  const listUrl = apiUrl(getListTriggersUrl());
-  const postUrl = apiUrl(getCreateTriggerUrl());
   server.use(
     meHandler(aMe({ role: 'admin', language })),
     http.get(guildsUrl, () => HttpResponse.json([])),
-    http.get(listUrl, () => HttpResponse.json(state.triggers)),
-    http.post(postUrl, create),
-    ...changes,
+    ...handlers,
   );
   return state;
 }

@@ -15,6 +15,7 @@ import {
 import { NNBSP } from '@shelf/shared';
 
 import { aMe, apiUrl, meHandler } from '@/test/api';
+import { fakeContent } from '@/test/fake-content';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -26,36 +27,16 @@ const rain = aReply({ id: 'reply-rain', reply: 'Umbrella', all_guilds: false });
 
 /** The API holding these Random replies, recording what is written to it. */
 function api(replies: RandomReply[], language: Language = 'en') {
-  const state = { replies, sent: [] as RandomReplyInput[], deleted: [] as string[] };
-  const create = async ({ request }: { request: Request }) => {
-    const input = (await request.json()) as RandomReplyInput;
-    state.sent.push(input);
-    const reply = { id: 'reply-new', ...input };
-    state.replies = [...state.replies, reply];
-    return HttpResponse.json(reply, { status: 201 });
-  };
-  const changes = replies.flatMap(({ id }) => [
-    http.put(apiUrl(getReplaceRandomReplyUrl(id)), async ({ request }) => {
-      const input = (await request.json()) as RandomReplyInput;
-      state.sent.push(input);
-      state.replies = state.replies.map((other) => (other.id === id ? { id, ...input } : other));
-      return HttpResponse.json({ id, ...input });
-    }),
-    http.delete(apiUrl(getDeleteRandomReplyUrl(id)), () => {
-      state.deleted.push(id);
-      state.replies = state.replies.filter((other) => other.id !== id);
-      return new HttpResponse(null, { status: 204 });
-    }),
-  ]);
+  const { state, handlers } = fakeContent<RandomReplyInput, RandomReply>(
+    replies,
+    { list: getListRandomRepliesUrl(), create: getCreateRandomReplyUrl(), replace: getReplaceRandomReplyUrl, remove: getDeleteRandomReplyUrl },
+    { newId: 'reply-new' },
+  );
   const guildsUrl = apiUrl(getListGuildsUrl());
-  const listUrl = apiUrl(getListRandomRepliesUrl());
-  const postUrl = apiUrl(getCreateRandomReplyUrl());
   server.use(
     meHandler(aMe({ role: 'admin', language })),
     http.get(guildsUrl, () => HttpResponse.json([])),
-    http.get(listUrl, () => HttpResponse.json(state.replies)),
-    http.post(postUrl, create),
-    ...changes,
+    ...handlers,
   );
   return state;
 }

@@ -16,6 +16,7 @@ import {
 } from '@shelf/contract';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { fakeContent } from '@/test/fake-content';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -30,52 +31,20 @@ function aReply(overrides: Partial<CommandReply> = {}): CommandReply {
 
 const purr = aReply({ id: 'reply-purr', command: 'meow', reply: 'Purr' });
 
-interface Written {
-  replies: CommandReply[];
-  sent: CommandReplyInput[];
-  deleted: string[];
-}
-
-/** Replacing and deleting one reply, as the API does. */
-function replyHandlers(state: Written, id: string) {
-  const replace = async ({ request }: { request: Request }) => {
-    const input = (await request.json()) as CommandReplyInput;
-    state.sent.push(input);
-    const saved = { id, ...input };
-    state.replies = state.replies.map((other) => (other.id === id ? saved : other));
-    return HttpResponse.json(saved);
-  };
-  const remove = () => {
-    state.deleted.push(id);
-    state.replies = state.replies.filter((other) => other.id !== id);
-    return new HttpResponse(null, { status: 204 });
-  };
-  const putUrl = apiUrl(getReplaceCommandReplyUrl(id));
-  const goneUrl = apiUrl(getDeleteCommandReplyUrl(id));
-  return [http.put(putUrl, replace), http.delete(goneUrl, remove)];
-}
-
 /** The API holding these replies, recording what is written to it. */
 function api(replies: CommandReply[], language: Language = 'en') {
-  const state: Written = { replies, sent: [], deleted: [] };
-  const create = async ({ request }: { request: Request }) => {
-    const input = (await request.json()) as CommandReplyInput;
-    state.sent.push(input);
-    const reply = { id: 'reply-new', ...input };
-    state.replies = [...state.replies, reply];
-    return HttpResponse.json(reply, { status: 201 });
-  };
+  const { state, handlers } = fakeContent<CommandReplyInput, CommandReply>(
+    replies,
+    { list: getListCommandRepliesUrl(), create: getCreateCommandReplyUrl(), replace: getReplaceCommandReplyUrl, remove: getDeleteCommandReplyUrl },
+    { newId: 'reply-new', listed: (held) => ({ commands: [cry, meow, howl], replies: held }) },
+  );
   const guildsUrl = apiUrl(getListGuildsUrl());
   const channelsUrl = apiUrl(getListGuildChannelsUrl('none'));
-  const listUrl = apiUrl(getListCommandRepliesUrl());
-  const postUrl = apiUrl(getCreateCommandReplyUrl());
   server.use(
     meHandler(aMe({ role: 'admin', language })),
     http.get(guildsUrl, () => HttpResponse.json([])),
     http.get(channelsUrl, () => HttpResponse.json([])),
-    http.get(listUrl, () => HttpResponse.json({ commands: [cry, meow, howl], replies: state.replies })),
-    http.post(postUrl, create),
-    ...replies.flatMap((reply) => replyHandlers(state, reply.id)),
+    ...handlers,
   );
   return state;
 }
