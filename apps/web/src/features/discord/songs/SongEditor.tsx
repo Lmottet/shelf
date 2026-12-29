@@ -8,7 +8,7 @@ import { ApiError } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Field } from '@/components/form/Field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { songs, useSongs } from '@/domain/discord-content/queries';
@@ -59,9 +59,6 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
       scope: scopeOf(song),
     },
   });
-  // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof nameRule> | ReturnType<typeof bodyRule>, true> | 'songs.nameTaken';
-  const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
     <EntryEditor
@@ -76,34 +73,12 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
       refused={(error) => (error instanceof ApiError && error.code === 'conflict' ? { field: 'name', message: 'songs.nameTaken' } : undefined)}
       {...(song ? { removal: { id: song.id, title: t('songs.deleteTitle', { name: song.name }), remove: () => songs.remove(song.id) } } : {})}
     >
-      <FormField
-        control={form.control}
-        name='name'
-        rules={{ validate: nameRule }}
-        render={({ field, fieldState }) => (
-          <FormItem>
-            <FormLabel>{t('songs.name')}</FormLabel>
-            <FormControl>
-              <Input autoComplete='off' {...field} />
-            </FormControl>
-            <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name='body'
-        rules={{ validate: bodyRule }}
-        render={({ field, fieldState }) => (
-          <FormItem>
-            <FormLabel>{t('songs.body')}</FormLabel>
-            <FormControl>
-              <Textarea rows={8} {...field} />
-            </FormControl>
-            <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-          </FormItem>
-        )}
-      />
+      <Field control={form.control} name='name' label={t('songs.name')} rules={{ validate: nameRule }}>
+        {(field) => <Input autoComplete='off' {...field} />}
+      </Field>
+      <Field control={form.control} name='body' label={t('songs.body')} rules={{ validate: bodyRule }}>
+        {(field) => <Textarea rows={8} {...field} />}
+      </Field>
       <ScopeFormField />
     </EntryEditor>
   );

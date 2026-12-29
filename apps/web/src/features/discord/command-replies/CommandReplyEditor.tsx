@@ -9,7 +9,9 @@ import type { CommandReply, ReplyCommand } from '@shelf/contract/model';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Field } from '@/components/form/Field';
+import { Fieldset } from '@/components/form/Fieldset';
+import { FormField } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
 import { commandReplies, useCommandReplies } from '@/domain/discord-content/queries';
 import { useGuilds } from '@/domain/guild/queries';
@@ -64,9 +66,6 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
       scope: scopeOf(reply),
     },
   });
-  // A field error holds the message's key, translated when shown.
-  type MessageKey = Exclude<ReturnType<typeof replyRule>, true> | 'commandReplies.commandRequired';
-  const message = (error: string | undefined) => (error ? t(error as MessageKey) : undefined);
 
   return (
     <EntryEditor
@@ -93,8 +92,7 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
         name='command'
         rules={{ required: 'commandReplies.commandRequired' }}
         render={({ field, fieldState }) => (
-          <fieldset className='flex flex-col gap-2' aria-describedby={fieldState.error ? `${id}-error` : undefined}>
-            <legend className='mb-2 text-sm font-medium'>{t('commandReplies.command')}</legend>
+          <Fieldset legend={t('commandReplies.command')} error={fieldState.error?.message}>
             {commands.map((command) => (
               <label key={command.name} className='flex items-center gap-2'>
                 <input
@@ -111,28 +109,12 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
                 </span>
               </label>
             ))}
-            {fieldState.error ? (
-              <p id={`${id}-error`} className='text-sm text-destructive'>
-                {message(fieldState.error.message)}
-              </p>
-            ) : null}
-          </fieldset>
+          </Fieldset>
         )}
       />
-      <FormField
-        control={form.control}
-        name='reply'
-        rules={{ validate: replyRule }}
-        render={({ field, fieldState }) => (
-          <FormItem>
-            <FormLabel>{t('commandReplies.reply')}</FormLabel>
-            <FormControl>
-              <Textarea rows={8} {...field} />
-            </FormControl>
-            <FormMessage>{message(fieldState.error?.message)}</FormMessage>
-          </FormItem>
-        )}
-      />
+      <Field control={form.control} name='reply' label={t('commandReplies.reply')} rules={{ validate: replyRule }}>
+        {(field) => <Textarea rows={8} {...field} />}
+      </Field>
       <ScopeFormField />
     </EntryEditor>
   );
