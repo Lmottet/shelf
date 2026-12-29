@@ -157,7 +157,7 @@ function Image({ src, alt, isBook, isStatic, isKnown, onGone, onLoad, onError }:
     if (element && isKnownAtMountRef.current && !(element.complete && element.naturalWidth > 0)) onGoneRef.current();
   }, []);
   return (
-    <div className={isBook ? cn('absolute bottom-0 left-0 w-max', SPINE, isStatic && STRIPS) : 'absolute inset-0 opacity-0'}>
+    <div className={isBook ? cn('absolute bottom-0 left-0 w-max', SPINE, isStatic && ['bg-background', STRIPS]) : 'absolute inset-0 opacity-0'}>
       <img
         ref={imageRef}
         srcSet={coverSrcSet(src)}
