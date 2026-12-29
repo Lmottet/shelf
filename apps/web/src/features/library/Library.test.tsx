@@ -2,7 +2,15 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
-import { getCreateReadingUrl, getListLibraryItemsUrl, getRemoveLibraryItemUrl, getUpdateLibraryItemUrl, getUpdateReadingUrl } from '@shelf/contract';
+import {
+  getCreateReadingUrl,
+  getGetEditionHoldersUrl,
+  getGetEditionUrl,
+  getListLibraryItemsUrl,
+  getRemoveLibraryItemUrl,
+  getUpdateLibraryItemUrl,
+  getUpdateReadingUrl,
+} from '@shelf/contract';
 
 import { aHold, apiUrl, aProblem, problemResponse } from '@/test/api';
 import { anItem, aQuote, aReading, fakeLibrary, quotesAndLoans } from '@/test/library';
@@ -523,9 +531,16 @@ describe('My library', () => {
   });
 
   it('shows a book alone at its address', async () => {
-    fakeLibrary(anItem('Kindred'));
-    renderApp('/books/abc', en);
-    expect(await screen.findByRole('heading', { name: 'Book' })).toBeVisible();
+    const { edition } = anItem('Kindred');
+    fakeLibrary();
+    const editionUrl = apiUrl(getGetEditionUrl(edition.id));
+    const holdersUrl = apiUrl(getGetEditionHoldersUrl(edition.id));
+    server.use(
+      http.get(editionUrl, () => HttpResponse.json(edition)),
+      http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
+    );
+    renderApp(`/books/${edition.id}`, en);
+    expect(await screen.findByRole('heading', { name: 'Kindred' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Your list' })).not.toBeInTheDocument();
   });
 });

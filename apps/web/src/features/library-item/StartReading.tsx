@@ -14,8 +14,13 @@ import { useStartReading } from '@/domain/library-item/queries';
 import { LengthDialog } from './LengthDialog';
 import type { ActingPage } from './page';
 
-/** Start, in one press, or through the dialog that asks for an unknown Length. */
-export function StartReading({ item, page }: Readonly<{ item: OwnLibraryItem; page: ActingPage }>) {
+/** Start, or `again` once finished or stopped, in one press or through the dialog that asks for an unknown Length. */
+export function StartReading({
+  item,
+  page,
+  again = false,
+  isLead = false,
+}: Readonly<{ item: OwnLibraryItem; page: ActingPage; again?: boolean; isLead?: boolean }>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const [asking, setAsking] = useState(false);
   const startedRef = useRef(false);
@@ -37,17 +42,18 @@ export function StartReading({ item, page }: Readonly<{ item: OwnLibraryItem; pa
 
   const button = (
     <Button
-      variant='outline'
+      // Sage where it is what a page is for; on a shelf it is one of many.
+      variant={isLead ? 'default' : 'outline'}
       size='sm'
-      className='max-sm:h-11 max-sm:px-2'
+      className={isLead ? 'max-sm:h-11' : 'max-sm:h-11 max-sm:px-2'}
       disabled={start.isPending}
-      aria-label={t('actions.startBook', { title: item.edition.title })}
+      aria-label={t(again ? 'actions.readAgainBook' : 'actions.startBook', { title: item.edition.title })}
       onClick={() => {
         // With a Length to ask for, the press opens the dialog instead.
         if (!isAsked) begin();
       }}
     >
-      {t('actions.start')}
+      {t(again ? 'actions.readAgain' : 'actions.start')}
     </Button>
   );
   const trigger = isAsked ? <DialogTrigger asChild>{button}</DialogTrigger> : button;
@@ -63,7 +69,7 @@ export function StartReading({ item, page }: Readonly<{ item: OwnLibraryItem; pa
         setAsking(open);
       }}
     >
-      {item.reading_status === 'not_started' ? trigger : null}
+      {item.reading_status === 'not_started' || (again && item.reading_status !== 'reading') ? trigger : null}
       {failure && !asking ? <ErrorAlert>{failure}</ErrorAlert> : null}
       <LengthDialog
         format={item.edition.format}

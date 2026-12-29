@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { addBorrowedItem, listBorrowedLoans, startLoan } from '@shelf/contract';
-import type { NewLoan } from '@shelf/contract/model';
-import { libraryKeys, loanKeys } from '@shelf/shared';
+import { addBorrowedItem, deleteLoan, listBorrowedLoans, listItemLoans, returnLoan, startLoan, updateLoan } from '@shelf/contract';
+import type { NewLoan, UpdateLoan } from '@shelf/contract/model';
+import { editionKeys, libraryKeys, loanKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
@@ -15,10 +15,13 @@ export const borrowedQuery = {
 /** A change to a Loan changes your Library and the list of what you borrowed. */
 function useLoanRefresh() {
   const queryClient = useQueryClient();
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: loanKeys.borrowed() });
-    void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
-  };
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: loanKeys.borrowed() }),
+      queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
+      // Who has a book, and whether their copy is out.
+      queryClient.invalidateQueries({ queryKey: editionKeys.all }),
+    ]);
 }
 
 /** Takes into your Library the book a member recorded having lent you. */
@@ -29,4 +32,35 @@ export function useAddBorrowedItem() {
 /** Records who you borrowed an item from. */
 export function useStartLoan(itemId: string) {
   return useMutation({ mutationFn: (loan: NewLoan) => unwrap(startLoan(itemId, loan)), onSettled: useLoanRefresh() });
+}
+
+/** The Loans recorded on one of your items. */
+export function useItemLoans(itemId: string) {
+  return useQuery({ queryKey: libraryKeys.loans(itemId), queryFn: ({ signal }) => unwrap(listItemLoans(itemId, { signal })) });
+}
+
+export function useBorrowedLoans() {
+  return useQuery(borrowedQuery);
+}
+
+/** Marks a Loan returned today. */
+export function useReturnLoan() {
+  return useMutation({ mutationFn: (loanId: string) => unwrap(returnLoan(loanId, {})), onSettled: useLoanRefresh() });
+}
+
+/** Corrects a Loan's dates or who it is with, or reopens it. */
+export function useChangeLoan() {
+  return useMutation({
+    mutationFn: ({ loanId, change }: { loanId: string; change: UpdateLoan }) => unwrap(updateLoan(loanId, change)),
+    onSettled: useLoanRefresh(),
+  });
+}
+
+export function useDeleteLoan() {
+  return useMutation({
+    mutationFn: async (loanId: string) => {
+      await unwrap(deleteLoan(loanId));
+    },
+    onSettled: useLoanRefresh(),
+  });
 }

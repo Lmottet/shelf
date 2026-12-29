@@ -10,45 +10,9 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
+import { AddButtons } from '@/features/library-item/AddButtons';
 
 const size = 'h-10 max-sm:h-11';
-
-/** Owned, Wishlist and borrowed, one press each. */
-export function AddButtons({
-  title,
-  isBusy,
-  onPick,
-  isFirstSubmit = false,
-}: Readonly<{ title: string; isBusy: boolean; onPick: (how: Ownership) => void; isFirstSubmit?: boolean }>) {
-  const { t } = useTranslation('addBook');
-  const isNamed = title !== '';
-  return (
-    <div className='flex flex-wrap justify-center gap-2 sm:justify-start'>
-      {(['owned', 'wishlist', 'borrowed'] as const).map((how) => {
-        const isSubmit = isFirstSubmit && how === 'owned';
-        return (
-          <Button
-            key={how}
-            type={isSubmit ? 'submit' : 'button'}
-            variant={how === 'owned' ? 'default' : 'outline'}
-            className={size}
-            disabled={isBusy}
-            aria-label={isNamed ? t(`${how}Book`, { title }) : undefined}
-            onClick={
-              isSubmit
-                ? undefined
-                : () => {
-                    onPick(how);
-                  }
-            }
-          >
-            {t(how)}
-          </Button>
-        );
-      })}
-    </div>
-  );
-}
 
 interface ChoicesProps {
   /** Missing for a book Hexbound doesn't have yet, which nobody can have added. */
@@ -62,7 +26,7 @@ interface ChoicesProps {
 
 /** What can be done with the book shown, after saying whether you have it already. */
 export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Readonly<ChoicesProps>) {
-  const { t } = useTranslation(['addBook', 'errors']);
+  const { t } = useTranslation(['addBook', 'libraryItem', 'errors']);
   const items = useOwnItems();
   const failure = error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null;
   const held = editionId === undefined ? undefined : items.data?.find((item) => item.edition.id === editionId);
@@ -83,7 +47,7 @@ export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Re
 
   return (
     <>
-      <p className='font-medium'>{t(`have.${held.ownership}`)}</p>
+      <p className='font-medium'>{t(`libraryItem:add.have.${held.ownership}`)}</p>
       <div className='flex flex-wrap items-center justify-center gap-3 sm:justify-start'>
         {held.ownership === 'owned' ? null : (
           <Button
@@ -93,7 +57,7 @@ export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Re
               onOwnIt(held.id);
             }}
           >
-            {t(held.ownership === 'wishlist' ? 'gotIt' : 'ownNow')}
+            {t(held.ownership === 'wishlist' ? 'libraryItem:add.gotIt' : 'libraryItem:add.ownNow')}
           </Button>
         )}
         <Link

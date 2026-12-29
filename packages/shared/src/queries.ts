@@ -144,12 +144,52 @@ export const libraryKeys = {
   stats: (year: number) => [...libraryKeys.all, 'stats', year] as const,
   /** Your Streak and Badges (`GET /me/library/badges`). */
   badges: () => [...libraryKeys.all, 'badges'] as const,
+  /** The Readings of one of your items (`GET /me/library/items/{id}/readings`). */
+  readings: (itemId: string) => [...libraryKeys.all, 'readings', itemId] as const,
+  /** The progress of one Reading (`GET .../readings/{reading_id}/progress`). */
+  progress: (itemId: string, readingId: string) => [...libraryKeys.all, 'progress', itemId, readingId] as const,
+  /** The Quotes of one of your items (`GET /me/library/items/{id}/quotes`). */
+  quotes: (itemId: string) => [...libraryKeys.all, 'quotes', itemId] as const,
+  /** The Loans of one of your items (`GET /me/library/items/{id}/loans`). */
+  loans: (itemId: string) => [...libraryKeys.all, 'loans', itemId] as const,
+};
+
+/** Cache keys for what another member's Library shows (`GET /libraries/{id}/...`). */
+export const memberLibraryKeys = {
+  all: ['member-library'] as const,
+  view: (libraryId: string) => [...memberLibraryKeys.all, libraryId] as const,
+  readings: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'readings'] as const,
+  progress: (libraryId: string, itemId: string, readingId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'progress', readingId] as const,
+  quotes: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'quotes'] as const,
+  loans: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'loans'] as const,
+};
+
+/** Cache keys for Tags. */
+export const tagKeys = {
+  /** Every Tag (`GET /tags`). */
+  list: () => ['tags', 'list'] as const,
+  /** Your own suggestions (`GET /me/tag-suggestions`). */
+  ownSuggestions: () => ['tags', 'own-suggestions'] as const,
+};
+
+/** Cache keys for Series. */
+export const seriesKeys = {
+  /** The Series whose name holds a text (`GET /series?q=`). */
+  search: (text: string) => ['series', 'search', text] as const,
+};
+
+/** Cache keys for members. */
+export const userKeys = {
+  /** Every member by name (`GET /users/names`). */
+  names: () => ['users', 'names'] as const,
 };
 
 /** Cache keys for the shared Editions. */
 export const editionKeys = {
   /** Prefix of every query about Editions. */
   all: ['editions'] as const,
+  /** One Edition (`GET /editions/{id}`). */
+  detail: (id: string) => [...editionKeys.all, 'detail', id] as const,
   /** What a lookup of this ISBN-13 answered (`POST /editions/lookup`). */
   lookup: (isbn: string) => [...editionKeys.all, 'lookup', isbn] as const,
   /** The Editions a text finds (`GET /editions?q=`). */

@@ -28,6 +28,15 @@ beforeEach(() => {
       disconnect = () => undefined;
     },
   );
+  // Nor this one, which a Switch inside a form asks for its size.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = () => undefined;
+      unobserve = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
 });
 
 afterEach(() => {

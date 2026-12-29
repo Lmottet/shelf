@@ -1,8 +1,11 @@
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 
-import { getGetOwnDiscordLinkUrl } from '@shelf/contract';
+import { getGetEditionHoldersUrl, getGetEditionUrl, getGetOwnDiscordLinkUrl } from '@shelf/contract';
 
 import { apiUrl, aProblem, problemResponse } from './api';
+import { anItem } from './library';
+
+const bookId = '01936f7e-0000-7000-8000-0000000000b1';
 
 /** Every member address but `/profile`, which has a page of its own, with its title in each language. */
 export const memberPages = [
@@ -13,7 +16,8 @@ export const memberPages = [
   { path: '/library/quotes', fr: 'Ma bibliothèque', en: 'My library' },
   { path: '/library/add', fr: 'Ajouter un livre', en: 'Add a book' },
   { path: '/library/add/manual', fr: 'Ajouter un livre à la main', en: 'Add a book by hand' },
-  { path: '/books/01936f7e-0000-7000-8000-0000000000b1', fr: 'Livre', en: 'Book' },
+  // A book is headed by its own title: `quietBook` answers for this one.
+  { path: `/books/${bookId}`, fr: 'Kindred', en: 'Kindred' },
   { path: '/authors/01936f7e-0000-7000-8000-0000000000a1', fr: 'Auteur', en: 'Author' },
   { path: '/series/01936f7e-0000-7000-8000-0000000000e1', fr: 'Série', en: 'Series' },
   { path: '/group', fr: 'Le groupe', en: 'The group' },
@@ -27,3 +31,14 @@ export const memberPages = [
 
 /** `GET /me/discord-link` for a User with no link, which `/profile` asks for. */
 export const noDiscordLink = () => http.get(apiUrl(getGetOwnDiscordLinkUrl()), () => problemResponse(aProblem(404, 'not_found')));
+
+/** The book of `memberPages`, which nobody has. */
+export function quietBook() {
+  const edition = { ...anItem('Kindred').edition, id: bookId };
+  const editionUrl = apiUrl(getGetEditionUrl(bookId));
+  const holdersUrl = apiUrl(getGetEditionHoldersUrl(bookId));
+  return [
+    http.get(editionUrl, () => HttpResponse.json(edition)),
+    http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
+  ];
+}

@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FocusEvent, type SubmitEvent } from 'r
 
 import { useTranslation } from 'react-i18next';
 
-import type { Format, OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
+import type { Edition, Format, OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -51,9 +51,16 @@ interface ProgressFormProps {
   onSaved: (entry: ProgressEntry) => void;
 }
 
+/** Whether an entry says the last page or chapter is reached, or no time is left. */
+export function isAtEnd(edition: Edition, { unit, position }: ProgressEntry): boolean {
+  if (unit === 'remaining_minutes') return position === 0;
+  const length = unit === 'page' ? edition.page_count : edition.chapter_count;
+  return length != null && position >= length;
+}
+
 /** Type where you are and confirm: dated today. */
 export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<ProgressFormProps>) {
-  const { t } = useTranslation(['home', 'errors']);
+  const { t } = useTranslation(['libraryItem', 'errors']);
   const id = useId();
   const log = useLogProgress(item);
   const [typed, setTyped] = useState<Typed | null>(null);

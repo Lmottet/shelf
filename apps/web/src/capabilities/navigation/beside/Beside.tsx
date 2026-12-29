@@ -16,11 +16,27 @@ interface Held {
   under: string;
   /** The address of the list, so that the navigation can keep its place marked. */
   from: string;
+  /** Where the list stands in the history, to go straight back to it. */
+  at: number;
 }
 
-const BesideContext = createContext<{ entries: Entries; from: string | null; keep: (entries: Entries, under: string) => void }>({
+interface Beside {
+  entries: Entries;
+  from: string | null;
+  /** How far back in the history the list is. */
+  stepsBack: number;
+  /** The entry chosen last, to mark it alone when a list holds its address twice. */
+  picked: { key: string; pathname: string } | null;
+  pick: (picked: { key: string; pathname: string }) => void;
+  keep: (entries: Entries, under: string) => void;
+}
+
+const BesideContext = createContext<Beside>({
   entries: null,
   from: null,
+  stepsBack: 0,
+  picked: null,
+  pick: () => undefined,
   keep: () => undefined,
 });
 
@@ -36,15 +52,21 @@ export function BesideProvider({ children }: Readonly<{ children: ReactNode }>) 
     if (held && !pathname.startsWith(held.under)) setHeld(null);
   }
 
+  const index = useRouterState({ select: ({ location }) => location.state.__TSR_index });
+  const [picked, setPicked] = useState<{ key: string; pathname: string } | null>(null);
   const value = useMemo(
     () => ({
       entries: held?.entries ?? null,
       from: held?.from ?? null,
+      stepsBack: held ? index - held.at : 0,
+      picked,
+      pick: setPicked,
       keep: (entries: Entries, under: string) => {
-        setHeld({ entries, under, from: pathname });
+        setPicked(null);
+        setHeld({ entries, under, from: pathname, at: index });
       },
     }),
-    [held, pathname],
+    [held, pathname, index, picked],
   );
   return <BesideContext value={value}>{children}</BesideContext>;
 }
@@ -55,7 +77,7 @@ export const useBeside = () => use(BesideContext);
 export function WithBeside({ children }: Readonly<{ children: ReactNode }>) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { entries } = useBeside();
+  const { entries, stepsBack } = useBeside();
   const listRef = useRef<HTMLElement>(null);
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
 
@@ -84,7 +106,8 @@ export function WithBeside({ children }: Readonly<{ children: ReactNode }>) {
           variant='outline'
           size='sm'
           onClick={() => {
-            router.history.back();
+            // Straight to the list, past any other edition or person's copy opened since.
+            router.history.go(-Math.max(stepsBack, 1));
           }}
         >
           <ArrowLeft aria-hidden className='lg:hidden' />
