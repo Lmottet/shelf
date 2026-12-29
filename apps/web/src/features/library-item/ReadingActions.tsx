@@ -87,8 +87,9 @@ function Actions({ item, page, finished, onFinished }: Readonly<ReadingActionsPr
  * Start a book not started, finish one being read, then rate it: one press each, dated today.
  * `isJustFinished` lets the page leave out its own rating while the one to give stands below.
  */
-export function useReadingActions(item: OwnLibraryItem, page: ActingPage) {
-  const [isJustFinished, setIsJustFinished] = useState(false);
+export function useReadingActions(item: OwnLibraryItem, page: ActingPage, { finishedElsewhere = false } = {}) {
+  // A book finished elsewhere and not yet said so gets the same line and rating as one finished here.
+  const [isJustFinished, setIsJustFinished] = useState(finishedElsewhere);
   const actions = (
     <Actions
       item={item}

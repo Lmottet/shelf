@@ -1,3 +1,46 @@
 {
-  "title": "Accueil"
+  "title": "Accueil",
+  "heading": "En cours",
+  "emptyLibrary": "Ta prochaine lecture commence ici.",
+  "addBook": "Ajouter un livre",
+  "noneReading": "Tu ne lis rien en ce moment.",
+  "toLibrary": "Commencer un livre dans Ma bibliothèque",
+  "progress": {
+    "page": "Page",
+    "chapter": "Chapitre",
+    "timeLeft": "Temps restant",
+    "hours": "Heures",
+    "minutes": "Minutes",
+    "save": "Valider",
+    "saveBook": "Noter où tu en es dans {{title}}",
+    "number": "Il faut un nombre entier.",
+    "time": "Il faut des heures et des minutes, avec moins de 60 minutes.",
+    "finished": "Terminé ?",
+    "saved": "C’est noté."
+  },
+  "meeting": {
+    "heading": "Club de lecture",
+    "peek": "Club de lecture · {{date}}",
+    "answer": "Répondre",
+    "going": "J’y vais",
+    "notGoing": "Je n’y vais pas",
+    "cancelled": "Annulée",
+    "youGo": "Tu y vas.",
+    "youSkip": "Tu n’y vas pas.",
+    "yourAnswer": "Ta réponse pour {{date}}",
+    "who": "Y vont : {{names}}",
+    "nobody": "Personne n’a encore dit venir.",
+    "unnamed": "Un membre",
+    "books": "Livres"
+  },
+  "numbers": {
+    "label": "Ta lecture",
+    "goalOf": "{{progress}} sur {{target}}",
+    "books": "livres cette année",
+    "pages": "pages cette année",
+    "goalReached": "Objectif atteint.",
+    "streak_one": "jour d’affilée",
+    "streak_other": "jours d’affilée",
+    "newBadge": "Nouveau badge : {{name}}."
+  }
 }

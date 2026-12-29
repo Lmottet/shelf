@@ -1,3 +1,46 @@
 {
-  "title": "Home"
+  "title": "Home",
+  "heading": "Reading",
+  "emptyLibrary": "Your next read starts here.",
+  "addBook": "Add a book",
+  "noneReading": "You’re not reading anything right now.",
+  "toLibrary": "Start a book in My library",
+  "progress": {
+    "page": "Page",
+    "chapter": "Chapter",
+    "timeLeft": "Time left",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "save": "Save",
+    "saveBook": "Save where you are in {{title}}",
+    "number": "Enter a whole number.",
+    "time": "Enter hours and minutes, with minutes under 60.",
+    "finished": "Finished?",
+    "saved": "Saved."
+  },
+  "meeting": {
+    "heading": "Book club",
+    "peek": "Book club · {{date}}",
+    "answer": "Answer",
+    "going": "Going",
+    "notGoing": "Not going",
+    "cancelled": "Cancelled",
+    "youGo": "You’re going.",
+    "youSkip": "You’re not going.",
+    "yourAnswer": "Your answer for {{date}}",
+    "who": "Going: {{names}}",
+    "nobody": "Nobody has said they’re going yet.",
+    "unnamed": "A member",
+    "books": "Books"
+  },
+  "numbers": {
+    "label": "Your reading",
+    "goalOf": "{{progress}} of {{target}}",
+    "books": "books this year",
+    "pages": "pages this year",
+    "goalReached": "Goal reached.",
+    "streak_one": "day in a row",
+    "streak_other": "days in a row",
+    "newBadge": "New badge: {{name}}."
+  }
 }

@@ -14,7 +14,7 @@ describe('a Session that expires while the User is signed in', () => {
   it('sends the User to /login on the next request, forgetting cached data and keeping the path', async () => {
     server.use(meHandler(aMe({ language: 'en' })));
     const { router, queryClient } = renderApp('/?shelf=2', { languages: ['en'] });
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' })).toBeInTheDocument();
 
     // The Session is revoked elsewhere; the next request any screen makes gets a 401.
     server.use(meHandler(aProblem(401, 'unauthenticated')));
@@ -32,7 +32,7 @@ describe('a Session that expires while the User is signed in', () => {
   it('also when the 401 comes while a signed-in page loads', async () => {
     server.use(meHandler(aMe({ language: 'en' })));
     const { router, queryClient } = renderApp('/', { languages: ['en'] });
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Reading' })).toBeInTheDocument();
 
     server.use(meHandler(aProblem(401, 'unauthenticated')));
     await queryClient.invalidateQueries({ queryKey: meKeys.all });
@@ -64,7 +64,7 @@ vi.setConfig({ testTimeout: 20_000 });
 async function idleOnHome() {
   server.use(meHandler(aMe({ language: 'en' })));
   const app = renderApp('/', { languages: ['en'] });
-  expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Reading' })).toBeInTheDocument();
   await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
   return app;
 }

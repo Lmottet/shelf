@@ -1,16 +1,12 @@
+import '@/capabilities/unsaved-changes/i18n';
+import '@/components/i18n';
 import '@/features/home/i18n';
+import '@/features/library-item/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
-
-import { PageTitle } from '@/components/layout/PageTitle';
+import { Home } from '@/features/home/Home';
 
 export const Route = createFileRoute('/_authenticated/_frame/')({
-  component: Page,
+  component: Home,
 });
-
-function Page() {
-  const { t } = useTranslation('home');
-  return <PageTitle>{t('title')}</PageTitle>;
-}

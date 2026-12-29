@@ -11,11 +11,11 @@ const signedIn = () => meHandler(aMe({ language: 'en' }));
 const en = { languages: ['en'] };
 
 const places = [
-  { name: 'Home', path: '/' },
-  { name: 'My library', path: '/library' },
-  { name: 'The group', path: '/group' },
-  { name: 'Book club', path: '/meetings' },
-  { name: 'Stats', path: '/stats' },
+  { name: 'Home', path: '/', heading: 'Reading' },
+  { name: 'My library', path: '/library', heading: 'My library' },
+  { name: 'The group', path: '/group', heading: 'The group' },
+  { name: 'Book club', path: '/meetings', heading: 'Book club' },
+  { name: 'Stats', path: '/stats', heading: 'Stats' },
 ];
 
 async function linksOf(name: string) {
@@ -32,13 +32,13 @@ async function follow(user: ReturnType<typeof renderApp>['user'], navigation: st
 const current = (links: HTMLElement[]) => links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent);
 
 describe('the member navigation', () => {
-  it.each(places)('leads to $name and marks it as the current one', async ({ name, path }) => {
+  it.each(places)('leads to $name and marks it as the current one', async ({ name, path, heading }) => {
     server.use(itemsHandler(), signedIn());
     const { router, user } = renderApp(path === '/' ? '/stats' : '/', en);
 
     await follow(user, 'Navigation', name);
 
-    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(path);
     expect(current(await linksOf('Navigation'))).toEqual([name]);
   });

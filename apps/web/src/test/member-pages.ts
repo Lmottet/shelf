@@ -6,7 +6,7 @@ import { apiUrl, aProblem, problemResponse } from './api';
 
 /** Every member address but `/profile`, which has a page of its own, with its title in each language. */
 export const memberPages = [
-  { path: '/', fr: 'Accueil', en: 'Home' },
+  { path: '/', fr: 'En cours', en: 'Reading' },
   { path: '/library', fr: 'Ma bibliothèque', en: 'My library' },
   { path: '/library/wishlist', fr: 'Ma bibliothèque', en: 'My library' },
   { path: '/library/loans', fr: 'Ma bibliothèque', en: 'My library' },

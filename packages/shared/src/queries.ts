@@ -7,6 +7,8 @@ import type {
   Guild,
   GuildChannel,
   Me,
+  Meeting,
+  MeetingSummary,
   OwnLibraryItem,
   RandomReply,
   Song,
@@ -138,6 +140,23 @@ export const libraryKeys = {
   all: ['library'] as const,
   /** Every item of your Library, Wishlist included, oldest first (`GET /me/library/items`). */
   ownItems: () => [...libraryKeys.all, 'own-items'] as const as OwnItemsKey,
+  /** Your reading figures and goal for a year (`GET /me/library/stats`). */
+  stats: (year: number) => [...libraryKeys.all, 'stats', year] as const,
+  /** Your Streak and Badges (`GET /me/library/badges`). */
+  badges: () => [...libraryKeys.all, 'badges'] as const,
+};
+
+type MeetingListKey = DataTag<readonly ['meetings', 'list'], MeetingSummary[], ApiError>;
+type MeetingDetailKey = DataTag<readonly ['meetings', 'detail', string], Meeting, ApiError>;
+
+/** Cache keys for Meetings. */
+export const meetingKeys = {
+  /** Prefix of every query about Meetings: invalidate it after an Answer. */
+  all: ['meetings'] as const,
+  /** Every Meeting (`GET /meetings`): the upcoming ones soonest first, then the past ones. */
+  list: () => [...meetingKeys.all, 'list'] as const as MeetingListKey,
+  /** One Meeting with who answered (`GET /meetings/{id}`). */
+  detail: (id: string) => [...meetingKeys.all, 'detail', id] as const as MeetingDetailKey,
 };
 
 /** Query options for your Library Items. `fetchItems` is the app's configured call, as for {@link meQueryOptions}. */
