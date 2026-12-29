@@ -83,6 +83,14 @@ export function bringToLife(host: HTMLElement): () => void {
     },
     { signal },
   );
+  // He is pressed for the fun of it: focus stays where it was, in the field being typed in say.
+  host.addEventListener(
+    'mousedown',
+    (event) => {
+      event.preventDefault();
+    },
+    { signal },
+  );
   host.addEventListener(
     'click',
     () => {

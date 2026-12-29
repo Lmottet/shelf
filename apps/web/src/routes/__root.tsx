@@ -2,6 +2,7 @@ import '@/components/i18n';
 
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 
+import { LargeProxy } from '@/capabilities/proxy-mascot/LargeProxy';
 import { ErrorScreen } from '@/components/feedback/ErrorScreen';
 import { NotFound } from '@/components/feedback/NotFound';
 import { CenteredPage } from '@/components/layout/CenteredPage';
@@ -19,7 +20,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   // router's default, inside the frame's <main>.
   notFoundComponent: () => (
     <CenteredPage>
-      <NotFound />
+      <NotFound picture={<LargeProxy />} />
     </CenteredPage>
   ),
 });

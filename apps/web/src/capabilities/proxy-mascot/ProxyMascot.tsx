@@ -84,7 +84,7 @@ export function ProxyMascot({ small = false, className }: Readonly<ProxyMascotPr
       aria-hidden
       data-slot='proxy-mascot'
       className={cn(
-        'relative isolate motion-safe:cursor-pointer',
+        'relative isolate',
         '[--lamp-edge:rgb(224_168_104/0.16)] [--lamp:rgb(224_168_104/0.5)] [--shelf-top:#94704f]',
         'dark:[--lamp-edge:rgb(176_112_74/0.3)] dark:[--lamp:rgb(230_166_104/0.78)] dark:[--shelf-top:#7d5c44]',
         "before:pointer-events-none before:absolute before:-inset-x-[14%] before:-top-[8%] before:bottom-[8%] before:-z-10 before:content-['']",

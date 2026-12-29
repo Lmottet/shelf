@@ -79,6 +79,14 @@ Errors appear where the action was. There are no toasts.
 
 A deleted thing and a wrong address show the same "we can't find this" page, with a link to
 Home. A non-Admin opening `/admin/...` sees it too. Beside a list, it fills only the detail side.
+Only a wrong address has Proxy large over it.
+
+## Proxy
+
+Proxy, the mascot, is decoration on the web: on every signed-in page, always in view where the
+screen is wide enough to hold him beside the page and otherwise at its end, and large on sign-in
+and on a wrong address. Never two at once. He never reacts to what the app does, says nothing, and
+never stands over text or a control. The other pages outside the app's frame don't have him.
 
 ## Loading
 

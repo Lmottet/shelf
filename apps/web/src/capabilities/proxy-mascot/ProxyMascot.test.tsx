@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -139,6 +139,13 @@ describe('ProxyMascot', () => {
     pass(0.6);
 
     expect(pupil('rx')).toBeGreaterThan(calm + 5);
+  });
+
+  it('leaves focus where it is when clicked', () => {
+    const { cat } = show();
+
+    // Not prevented, a press would take focus from the field being typed in.
+    expect(fireEvent.mouseDown(cat)).toBe(false);
   });
 
   it('leaves nothing running when he goes', () => {
