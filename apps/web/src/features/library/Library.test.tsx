@@ -22,6 +22,23 @@ const en = { languages: ['en'] };
 
 const titles = () => screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('link')[0]?.textContent);
 
+/** Loads a cover, leaves the page and comes back: the slot it then has. */
+async function coverSeenAgain(url: string) {
+  const book = anItem('Kindred');
+  fakeLibrary({ ...book, edition: { ...book.edition, cover_url: url } });
+  const { user } = renderApp('/library', en);
+  await screen.findByRole('heading', { level: 2, name: 'Kindred' });
+  fireEvent.load(document.querySelector('[data-slot="cover"] img') ?? document.body);
+
+  await user.click(screen.getByRole('link', { name: 'Wishlist' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('heading', { level: 2, name: 'Kindred' })).not.toBeInTheDocument();
+  });
+  await user.click(screen.getByRole('link', { name: 'Books' }));
+  await screen.findByRole('heading', { level: 2, name: 'Kindred' });
+  return document.querySelector('[data-slot="cover"]');
+}
+
 describe('My library', () => {
   it('lists owned and borrowed books, newest first, with their count', async () => {
     fakeLibrary(
@@ -418,23 +435,22 @@ describe('My library', () => {
     expect(cover?.textContent).toBe('');
   });
 
-  it('shows a cover that has loaded before at once, with no placeholder again', async () => {
-    const book = anItem('Kindred');
-    fakeLibrary({ ...book, edition: { ...book.edition, cover_url: 'http://covers.test/seen.jpg' } });
-    const { user } = renderApp('/library', en);
-    await screen.findByRole('heading', { level: 2, name: 'Kindred' });
-    fireEvent.load(document.querySelector('[data-slot="cover"] img') ?? document.body);
+  it('shows a cover the browser still has at once, with no placeholder again', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(304);
+    const cover = await coverSeenAgain('http://covers.test/kept.jpg');
 
-    await user.click(screen.getByRole('link', { name: 'Wishlist' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { level: 2, name: 'Kindred' })).not.toBeInTheDocument();
-    });
-    await user.click(screen.getByRole('link', { name: 'Books' }));
-    await screen.findByRole('heading', { level: 2, name: 'Kindred' });
-
-    const cover = document.querySelector('[data-slot="cover"]');
     expect(cover?.textContent).toBe('');
     expect(cover?.querySelector('img')).toHaveAttribute('loading', 'eager');
+  });
+
+  it('puts the placeholder back under a cover the browser has to fetch again', async () => {
+    // jsdom fetches no image, so this one is never at hand.
+    const cover = await coverSeenAgain('http://covers.test/dropped.jpg');
+    expect(cover).toHaveTextContent('Kindred');
+
+    fireEvent.load(cover?.querySelector('img') ?? document.body);
+    expect(cover?.textContent).toBe('');
   });
 
   it('says the format only when it is not paper', async () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { cva, type VariantProps } from 'class-variance-authority';
 
@@ -18,7 +18,7 @@ const TONE: Record<CoverTone, string> = {
 const coverVariants = cva(
   // A book's place on a shelf, 2:3. The book stands at its bottom left in the cover's own shape, so
   // nothing is cropped; the sizes of its container are what hold the image in.
-  '[container-type:size] relative aspect-[2/3] shrink-0',
+  '[container-type:size] relative isolate aspect-[2/3] shrink-0',
   {
     variants: {
       size: {
@@ -53,7 +53,7 @@ const STATIC_SLOT = '[clip-path:inset(-2px_-2px_-20px_-20px)]';
 const STRIPS = "after:absolute after:bottom-0 after:left-full after:h-full after:w-[100cqw] after:bg-background after:content-['']";
 const STRIP_ABOVE = 'absolute bottom-full left-0 h-[calc(100cqh+2px)] w-full bg-background';
 
-/** Covers that have loaded since the page was opened: the browser has them, so they show at once. */
+/** Covers that have loaded since the page was opened: the browser most likely still has them. */
 const seenCovers = new Set<string>();
 
 /**
@@ -141,14 +141,25 @@ interface ImageProps {
   isStatic: boolean;
   /** Loaded before: asked for and painted with the rest of the page. */
   isKnown: boolean;
+  /** Loaded before, yet the browser no longer has it at hand. */
+  onGone: () => void;
   onLoad: () => void;
   onError: () => void;
 }
 
-function Image({ src, alt, isBook, isStatic, isKnown, onLoad, onError }: Readonly<ImageProps>) {
+function Image({ src, alt, isBook, isStatic, isKnown, onGone, onLoad, onError }: Readonly<ImageProps>) {
+  const imageRef = useRef<HTMLImageElement>(null);
+  const isKnownAtMountRef = useRef(isKnown);
+  const onGoneRef = useRef(onGone);
+  // Before the first paint: a cover the browser has to fetch again gets its placeholder, not a hole.
+  useLayoutEffect(() => {
+    const element = imageRef.current;
+    if (element && isKnownAtMountRef.current && !(element.complete && element.naturalWidth > 0)) onGoneRef.current();
+  }, []);
   return (
     <div className={isBook ? cn('absolute bottom-0 left-0 w-max', SPINE, isStatic && STRIPS) : 'absolute inset-0 opacity-0'}>
       <img
+        ref={imageRef}
         srcSet={coverSrcSet(src)}
         alt={alt}
         loading={isKnown ? 'eager' : 'lazy'}
@@ -168,8 +179,10 @@ function Cover({ title, author, src, seed = title, isStatic = false, size = 'md'
   const [loaded, setLoaded] = useState<string | null>(null);
   const hasImage = !!src && failed !== src;
   const isKnown = !!src && seenCovers.has(src);
+  // The address of a known cover the browser turned out not to have at hand.
+  const [gone, setGone] = useState<string | null>(null);
   // Until the image is in, the placeholder stands under it: a slow cover is never an empty box.
-  const isShown = !isStatic && hasImage && (loaded === src || isKnown);
+  const isShown = !isStatic && hasImage && (loaded === src || (isKnown && gone !== src));
   // While an image is coming, its own alt text says the title; a static page leaves it to the placeholder.
   const isTitleHere = isStatic || !hasImage;
 
@@ -187,11 +200,15 @@ function Cover({ title, author, src, seed = title, isStatic = false, size = 'md'
       )}
       {hasImage ? (
         <Image
+          key={src}
           src={src}
           alt={isTitleHere ? '' : title}
           isBook={isStatic || isShown}
           isStatic={isStatic}
           isKnown={isKnown}
+          onGone={() => {
+            setGone(src);
+          }}
           onLoad={() => {
             seenCovers.add(src);
             setLoaded(src);
