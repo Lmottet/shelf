@@ -18,6 +18,7 @@ import { useGuilds } from '@/domain/guild/queries';
 
 import { EntryEditor } from '../content/EntryEditor';
 import { excerpt } from '../content/excerpt';
+import type { MessageKey } from '../content/message-key';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
 import { MESSAGE_CHARS, textRule } from '../content/text-rule';
@@ -90,7 +91,7 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
       <FormField
         control={form.control}
         name='command'
-        rules={{ required: 'commandReplies.commandRequired' }}
+        rules={{ required: 'commandReplies.commandRequired' satisfies MessageKey }}
         render={({ field, fieldState }) => (
           <Fieldset legend={t('commandReplies.command')} error={fieldState.error?.message}>
             {commands.map((command) => (

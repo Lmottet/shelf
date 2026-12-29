@@ -16,6 +16,8 @@ import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { useShowChange, type Change, type Content } from '@/domain/discord-content/queries';
 
+import type { MessageKey } from './message-key';
+
 interface EntryEditorProps<Values extends FieldValues, Entry extends { id: string }> {
   title: string;
   form: UseFormReturn<Values>;
@@ -30,7 +32,7 @@ interface EntryEditorProps<Values extends FieldValues, Entry extends { id: strin
    * The field a refusal of the API belongs under, with its message's key; `undefined` to say it by
    * the button. Called while rendering: it only answers.
    */
-  refused?: (error: Error) => { field: Path<Values>; message: string } | undefined;
+  refused?: (error: Error) => { field: Path<Values>; message: MessageKey } | undefined;
   /** Absent while the entry does not exist yet. */
   removal?: {
     remove: () => Promise<unknown>;
