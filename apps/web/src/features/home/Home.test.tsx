@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getAddProgressEntryUrl, getAnswerMeetingUrl, getListLibraryItemsUrl, getUpdateReadingUrl } from '@shelf/contract';
 import type { MeetingSummary, OwnLibraryItem } from '@shelf/contract/model';
 
+import { today } from '@/domain/library-item/item';
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
 import { badgesHandler, meetingHandlers, statsHandler } from '@/test/home';
 import { anItem, aReading, fakeLibrary } from '@/test/library';
@@ -13,8 +14,8 @@ import { server } from '@/test/server';
 
 const en = { languages: ['en'] };
 
-/** A day counted from today, as the API writes it. */
-const day = (from: number) => new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
+/** A day counted from today, the club's as the app counts it: UTC is a day behind for part of each night. */
+const day = (from: number) => new Date(Date.parse(today()) + from * 86_400_000).toISOString().slice(0, 10);
 
 function aBook(title: string, position: number, on: string, pages = 300): OwnLibraryItem {
   return { ...anItem(title, { reading: true, pages }), progress: { unit: 'page', position, on, percent: Math.round((position / pages) * 100) } };

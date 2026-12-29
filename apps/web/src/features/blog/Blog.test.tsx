@@ -122,8 +122,8 @@ describe('a Post', () => {
     const page = document.createElement('div');
     page.innerHTML = renderToStaticMarkup(inEnglish(<BlogPost post={post} bodyHtml='<p>The text.</p>' />));
     document.body.append(page);
-    const cover = page.querySelector('img[src="https://images.test/cover.jpg"]');
-    expect(cover).not.toHaveClass('opacity-0');
+    const cover = page.querySelector('img[srcset^="https://images.test/cover.jpg "]');
+    expect(cover?.closest('.opacity-0')).toBeNull();
     // The title is said by the placeholder under it, which a broken image leaves showing.
     expect(cover).toHaveAttribute('alt', '');
     expect(within(page).getByRole('img', { name: 'The Long Night' })).toBeInTheDocument();
