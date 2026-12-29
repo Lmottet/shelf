@@ -107,6 +107,8 @@ jobs:
         env:
           VITE_API_URL: ${{ vars.API_BASE_URL }}
           VITE_SENTRY_DSN: ${{ vars.SENTRY_WEB_DSN }}
+          # R2's S3 endpoint, where an Admin's browser uploads a Post's images.
+          VITE_IMAGE_UPLOAD_ORIGIN: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           VITE_GIT_SHA: ${{ github.sha }}
           # Uploads the source maps, then deletes them (apps/web/vite.config.ts).
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

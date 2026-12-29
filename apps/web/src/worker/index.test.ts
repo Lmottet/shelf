@@ -27,21 +27,38 @@ const post: PublicBlogPost = {
 
 const app = '<!doctype html><div id="app"></div>';
 
-const env: Bindings = {
-  ASSETS: {
-    fetch: (request) => {
-      const { pathname } = new URL(request instanceof Request ? request.url : request);
-      const isStyle = pathname === '/assets/index.css';
-      return Promise.resolve(
-        new Response(isStyle ? 'body{}' : app, {
-          headers: { 'content-type': isStyle ? 'text/css' : 'text/html', 'content-security-policy': "default-src 'self'" },
-        }),
-      );
-    },
+const assets: Bindings['ASSETS'] = {
+  fetch: (request) => {
+    const { pathname } = new URL(request instanceof Request ? request.url : request);
+    const isStyle = pathname === '/assets/index.css';
+    return Promise.resolve(new Response(isStyle ? 'body{}' : app, { headers: { 'content-type': isStyle ? 'text/css' : 'text/html' } }));
   },
 };
 
-const ask = (path: string, headers?: Record<string, string>) => worker.fetch(new Request(`https://hexbound.test${path}`, { headers }), env);
+/** The readers the Worker counted, and those it now refuses. */
+const counted: string[] = [];
+const refused = new Set<string>();
+
+const bindings = (): Bindings => ({
+  ASSETS: assets,
+  READS: {
+    limit: ({ key }) => {
+      counted.push(key);
+      return Promise.resolve({ success: !refused.has(key) });
+    },
+  },
+});
+
+// New for each test: the Worker remembers what it learnt for one set of bindings.
+const current = { env: bindings() };
+
+beforeEach(() => {
+  counted.length = 0;
+  refused.clear();
+  current.env = bindings();
+});
+
+const ask = (path: string, headers?: Record<string, string>) => worker.fetch(new Request(`https://hexbound.test${path}`, { headers }), current.env);
 
 async function textOf(path: string) {
   const response = await ask(path);
@@ -72,7 +89,8 @@ describe('a Post', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('public, max-age=300, stale-while-revalidate=86400');
-    expect(response.headers.get('content-security-policy')).toBe("default-src 'self'");
+    expect(response.headers.get('content-security-policy')).toContain("script-src 'none'");
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(page.documentElement.lang).toBe('en');
     expect(page.querySelector('h1')?.textContent).toBe(post.title);
     expect(page.querySelector(':scope .blog-prose > h2')?.textContent).toBe('Why');
@@ -105,6 +123,17 @@ describe('a Post', () => {
     expect(response.status).toBe(503);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.text()).toContain('href="/blog/winter-reading"');
+  });
+});
+
+describe('an address with a slash at its end', () => {
+  it.each([
+    ['/blog/winter-reading/', '/blog/winter-reading'],
+    ['/blog/?language=en', '/blog?language=en'],
+  ])('leads %s to the address without it', async (asked, led) => {
+    const response = await ask(asked);
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(led);
   });
 });
 
@@ -188,7 +217,22 @@ describe('the home address', () => {
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('/blog');
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    expect(response.headers.get('content-security-policy')).toBe("default-src 'self'");
+    expect(response.headers.get('content-security-policy')).toContain("script-src 'none'");
+  });
+
+  it('asks once, then remembers that there is a Post', async () => {
+    let asked = 0;
+    server.use(
+      http.get(listUrl, () => {
+        asked += 1;
+        return HttpResponse.json({ posts: [post], next_cursor: null });
+      }),
+    );
+    await ask('/');
+    const again = await ask('/');
+
+    expect(again.status).toBe(302);
+    expect(asked).toBe(1);
   });
 
   it('serves the app while the blog is empty', async () => {
@@ -219,6 +263,25 @@ describe('a built file', () => {
   it('that is missing is a 404, not the app’s page', async () => {
     const response = await ask('/assets/gone.js');
     expect(response.status).toBe(404);
-    expect(response.headers.get('content-security-policy')).toBe("default-src 'self'");
+    expect(response.headers.get('content-security-policy')).toContain("script-src 'none'");
+  });
+});
+
+describe('a reader who asks for too much', () => {
+  it('is refused without the API being asked', async () => {
+    refused.add('203.0.113.7');
+    const response = await ask('/blog/anything', { 'cf-connecting-ip': '203.0.113.7' });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('60');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(counted).toEqual(['203.0.113.7']);
+  });
+
+  it('leaves the others reading', async () => {
+    refused.add('203.0.113.7');
+    server.use(aPost);
+    const response = await ask('/blog/winter-reading', { 'cf-connecting-ip': '198.51.100.1' });
+    expect(response.status).toBe(200);
   });
 });

@@ -12,7 +12,7 @@ import { securityHeaders } from './src/libs/security-headers.ts';
 import { warnOfFailedUpload } from './src/libs/source-map-warning.ts';
 
 /** Writes `_headers` beside the assets, from what this build calls and the page it ships. */
-function headersFile(apiUrl: string, sentryDsn: string | undefined): Plugin {
+function headersFile(apiUrl: string, sentryDsn: string | undefined, uploadOrigin: string | undefined): Plugin {
   return {
     name: 'shelf:headers-file',
     apply: 'build',
@@ -22,7 +22,7 @@ function headersFile(apiUrl: string, sentryDsn: string | undefined): Plugin {
     generateBundle(_, bundle) {
       const page = bundle['index.html'];
       if (page?.type !== 'asset') this.error('no index.html to write _headers for');
-      this.emitFile({ type: 'asset', fileName: '_headers', source: securityHeaders(apiUrl, String(page.source), sentryDsn) });
+      this.emitFile({ type: 'asset', fileName: '_headers', source: securityHeaders(apiUrl, String(page.source), sentryDsn, uploadOrigin) });
     },
   };
 }
@@ -82,7 +82,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       // Vitest runs the app in jsdom, not in the Workers runtime.
       mode !== 'test' && cloudflare({ types: { generate: false } }),
-      env && headersFile(env.VITE_API_URL, env.VITE_SENTRY_DSN),
+      env && headersFile(env.VITE_API_URL, env.VITE_SENTRY_DSN, env.VITE_IMAGE_UPLOAD_ORIGIN),
       env && uploadToken ? sourceMapUpload(uploadToken) : undefined,
     ],
     resolve: { tsconfigPaths: true },

@@ -39,6 +39,11 @@ describe('the headers every page of the web app is served with', () => {
     expect(directive('connect-src')).toEqual(["'self'", 'https://api.example.test', 'https://o1.ingest.de.sentry.io']);
   });
 
+  it('lets an Admin upload a Post’s images to storage', () => {
+    const built = securityHeaders('https://api.example.test', html, undefined, 'https://account.r2.cloudflarestorage.com');
+    expect(built).toContain("connect-src 'self' https://api.example.test https://account.r2.cloudflarestorage.com;");
+  });
+
   it('allows no reporting host in a build without a DSN', () => {
     expect(securityHeaders('https://api.example.test', html)).toContain("connect-src 'self' https://api.example.test;");
   });
