@@ -28,7 +28,7 @@ describe('the privacy page', () => {
   it('leads back into the app', async () => {
     const { router, user } = renderApp('/privacy', { languages: ['en'] });
 
-    const back = await screen.findByRole('link', { name: 'Back to Hexbound' });
+    const back = await screen.findByRole('link', { name: 'Home' });
     server.use(meHandler(aProblem(401, 'unauthenticated')));
     await user.click(back);
 
