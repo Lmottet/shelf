@@ -29,7 +29,7 @@ function Header({ edition }: Readonly<{ edition: Edition }>) {
   useDocumentTitle(edition.title);
   const authors = edition.authors.map((author) => author.name).join(', ');
   return (
-    <header className='flex items-end gap-4 sm:gap-8'>
+    <div className='flex items-end gap-4 sm:gap-8'>
       <Cover size='lg' title={edition.title} author={authors} src={edition.cover_url} seed={edition.id} className='max-sm:w-28' />
       <div className='flex min-w-0 flex-col gap-2'>
         <h1 className='text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere sm:text-4xl'>{edition.title}</h1>
@@ -46,7 +46,7 @@ function Header({ edition }: Readonly<{ edition: Edition }>) {
           </p>
         ) : null}
       </div>
-    </header>
+    </div>
   );
 }
 
