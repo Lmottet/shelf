@@ -4,5 +4,6 @@
   "discord": "Discord",
   "linkedAs": "Lié en tant que {{name}}.",
   "unlink": "Délier",
-  "howToLink": "Pour lier ton compte Discord, tape /link sur Discord."
+  "howToLink": "Pour lier ton compte Discord, tape /link sur Discord.",
+  "adminMode": "Mode administrateur"
 }

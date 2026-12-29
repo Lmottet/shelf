@@ -41,7 +41,7 @@ export function PlacesNav({ places }: Readonly<{ places: readonly ((typeof membe
           key={link.to}
           {...link}
           {...(link.to !== '/' && from?.startsWith(link.to) ? { 'aria-current': 'true' as const } : {})}
-          className='flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-center text-[0.6875rem] leading-tight font-medium tracking-tight text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-foreground lg:flex-none lg:rounded-lg lg:px-3 lg:text-sm lg:tracking-normal lg:whitespace-nowrap'
+          className='flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-center text-[0.6875rem] leading-tight font-medium tracking-tight text-muted-foreground focus-ring focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-foreground lg:flex-none lg:rounded-lg lg:px-3 lg:text-sm lg:tracking-normal lg:whitespace-nowrap'
         >
           <Icon aria-hidden className='size-5 lg:hidden' />
           {t(label)}

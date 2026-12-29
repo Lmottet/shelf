@@ -2,46 +2,24 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  getCreateReadingUrl,
-  getListItemLoansUrl,
-  getListItemQuotesUrl,
-  getListLibraryItemsUrl,
-  getRemoveLibraryItemUrl,
-  getUpdateLibraryItemUrl,
-  getUpdateReadingUrl,
-  type OwnLibraryItem,
-  type Quote,
-} from '@shelf/contract';
+import { getCreateReadingUrl, getListLibraryItemsUrl, getRemoveLibraryItemUrl, getUpdateLibraryItemUrl, getUpdateReadingUrl } from '@shelf/contract';
 
-import { aHold, aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
-import { anItem, aQuote, aReading, itemsHandler } from '@/test/library';
+import { aHold, apiUrl, aProblem, problemResponse } from '@/test/api';
+import { anItem, aQuote, aReading, fakeLibrary, quotesAndLoans } from '@/test/library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
 const en = { languages: ['en'] };
 
-function library(...items: OwnLibraryItem[]) {
-  const held = { items };
-  server.use(
-    meHandler(aMe({ language: 'en' })),
-    itemsHandler(() => held.items),
-  );
-  return held;
-}
-
 const titles = () => screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('link')[0]?.textContent);
-
-/** No Quote and no Loan, unless some Quotes are given. */
-function quotesAndLoans(book: OwnLibraryItem, quotes: Quote[] = []) {
-  const quotesUrl = apiUrl(getListItemQuotesUrl(book.id));
-  const loansUrl = apiUrl(getListItemLoansUrl(book.id));
-  return [http.get(quotesUrl, () => HttpResponse.json(quotes)), http.get(loansUrl, () => HttpResponse.json([]))];
-}
 
 describe('My library', () => {
   it('lists owned and borrowed books, newest first, with their count', async () => {
-    library(anItem('Kindred', { ownership: 'borrowed' }), anItem('Piranesi', { lent: true, rating: 5 }), anItem('Wished', { ownership: 'wishlist' }));
+    fakeLibrary(
+      anItem('Kindred', { ownership: 'borrowed' }),
+      anItem('Piranesi', { lent: true, rating: 5 }),
+      anItem('Wished', { ownership: 'wishlist' }),
+    );
     renderApp('/library', en);
 
     expect(await screen.findByText('2 books')).toBeVisible();
@@ -52,14 +30,14 @@ describe('My library', () => {
   });
 
   it('invites to add a first book', async () => {
-    library();
+    fakeLibrary();
     renderApp('/library', en);
     expect(await screen.findByText('Your shelves are waiting for their first book.')).toBeVisible();
     expect(screen.getAllByRole('link', { name: 'Add a book' }).length).toBeGreaterThan(0);
   });
 
   it('searches as you type, keeps it in the address, and offers to clear when nothing matches', async () => {
-    library(anItem('Kindred'), anItem('Piranesi'));
+    fakeLibrary(anItem('Kindred'), anItem('Piranesi'));
     const { user, router } = renderApp('/library', en);
 
     await user.type(await screen.findByRole('searchbox'), 'pira');
@@ -73,7 +51,7 @@ describe('My library', () => {
   });
 
   it('remembers the sort picked, and lets the address win', async () => {
-    library(anItem('Beloved'), anItem('Atonement'));
+    fakeLibrary(anItem('Beloved'), anItem('Atonement'));
     const first = renderApp('/library', en);
     await first.user.click(await screen.findByRole('button', { name: /Recently added/ }));
     await first.user.click(await screen.findByRole('menuitemradio', { name: 'Title' }));
@@ -82,18 +60,18 @@ describe('My library', () => {
     });
     first.unmount();
 
-    library(anItem('Beloved'), anItem('Atonement'));
+    fakeLibrary(anItem('Beloved'), anItem('Atonement'));
     const second = renderApp('/library', en);
     expect(await screen.findByRole('button', { name: /Title/ })).toBeVisible();
     second.unmount();
 
-    library(anItem('Beloved'), anItem('Atonement'));
+    fakeLibrary(anItem('Beloved'), anItem('Atonement'));
     renderApp('/library?sort=added', en);
     expect(await screen.findByRole('button', { name: /Recently added/ })).toBeVisible();
   });
 
   it('filters by Reading status and lists the filter in use', async () => {
-    library(anItem('Kindred'), anItem('Piranesi', { finished: '2026-05-01' }));
+    fakeLibrary(anItem('Kindred'), anItem('Piranesi', { finished: '2026-05-01' }));
     const { user } = renderApp('/library', en);
     await user.click(await screen.findByRole('button', { name: 'Reading status' }));
     await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Finished' }));
@@ -105,7 +83,7 @@ describe('My library', () => {
 
   it('starts a book in one press and keeps it there though it no longer matches', async () => {
     const book = anItem('Kindred');
-    const held = library(book);
+    const held = fakeLibrary(book);
     let sent: unknown;
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(
@@ -125,7 +103,7 @@ describe('My library', () => {
 
   it('asks for an unknown Length, which can be given', async () => {
     const book = anItem('Kindred', { pages: null });
-    library(book);
+    fakeLibrary(book);
     let sent: unknown;
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(
@@ -147,9 +125,57 @@ describe('My library', () => {
     });
   });
 
+  it.each([
+    ['page', 'physical', 120, 40, 'p. 120 of 300 · 40%'],
+    ['chapter', 'ebook', 3, null, 'chapter 3'],
+    ['remaining_minutes', 'audio', 125, null, '2 h 05 left'],
+    ['remaining_minutes', 'audio', 45, null, '45 min left'],
+  ] as const)('says where a book being read stands, by %s', async (unit, format, position, percent, said) => {
+    const book = anItem('Kindred', { reading: true, format });
+    fakeLibrary({ ...book, progress: { on: '2026-01-02', unit, position, percent } });
+    renderApp('/library', en);
+
+    expect(await screen.findByText(said)).toBeVisible();
+  });
+
+  it('refuses a Length past what the field takes, naming the maximum', async () => {
+    const book = anItem('Kindred', { pages: null });
+    fakeLibrary(book);
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.type(await screen.findByLabelText('Page count'), '100001');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+
+    expect(await screen.findByText('A whole number from 0 to 100000.')).toBeInTheDocument();
+  });
+
+  it('sends the Length of an audiobook in minutes', async () => {
+    const book = anItem('Kindred', { format: 'audio' });
+    fakeLibrary(book);
+    let sent: unknown;
+    const startUrl = apiUrl(getCreateReadingUrl(book.id));
+    server.use(
+      http.post(startUrl, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(aReading(book), { status: 201 });
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
+    await user.type(await screen.findByLabelText('Hours'), '11');
+    await user.type(screen.getByLabelText('Minutes'), '5');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+
+    await waitFor(() => {
+      expect(sent).toMatchObject({ length: { duration_minutes: 665 } });
+    });
+  });
+
   it('finishes a book, then offers the rating', async () => {
     const book = anItem('Kindred', { reading: true });
-    const held = library(book);
+    const held = fakeLibrary(book);
     let rated: unknown;
     const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
     const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
@@ -179,7 +205,7 @@ describe('My library', () => {
 
   it('saves two quick ratings one after the other', async () => {
     const book = anItem('Kindred', { reading: true });
-    const held = library(book);
+    const held = fakeLibrary(book);
     const first = aHold();
     const sent: number[] = [];
     const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
@@ -215,7 +241,7 @@ describe('My library', () => {
 
   it('says why a start failed, beside the button', async () => {
     const book = anItem('Kindred');
-    library(book);
+    fakeLibrary(book);
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(http.post(startUrl, () => problemResponse(aProblem(404, 'not_found'))));
     const { user } = renderApp('/library', en);
@@ -228,7 +254,7 @@ describe('My library', () => {
 
   it('keeps the list beside a book opened from it, not beside one opened by its address', async () => {
     const book = anItem('Kindred');
-    library(book, anItem('Piranesi'));
+    fakeLibrary(book, anItem('Piranesi'));
     const { user, router } = renderApp('/library?q=i', en);
 
     await user.click(await screen.findByRole('link', { name: 'Kindred' }));
@@ -247,7 +273,7 @@ describe('My library', () => {
   });
 
   it('clears the search along with the filters, and leaves focus in the search field', async () => {
-    library(anItem('Kindred'), anItem('Piranesi', { finished: '2026-01-01' }));
+    fakeLibrary(anItem('Kindred'), anItem('Piranesi', { finished: '2026-01-01' }));
     const { user, router } = renderApp('/library?q=pira&status=finished', en);
 
     const clearAll = await screen.findByRole('button', { name: 'Clear all' });
@@ -261,7 +287,7 @@ describe('My library', () => {
   });
 
   it('offers one way to clear when nothing matches', async () => {
-    library(anItem('Kindred'));
+    fakeLibrary(anItem('Kindred'));
     renderApp('/library?q=zzz&status=finished', en);
 
     expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeVisible();
@@ -269,7 +295,7 @@ describe('My library', () => {
   });
 
   it('gives focus back to the book you opened when you return', async () => {
-    library(anItem('Kindred'), anItem('Piranesi'));
+    fakeLibrary(anItem('Kindred'), anItem('Piranesi'));
     const { user, router } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('link', { name: 'Kindred' }));
@@ -282,7 +308,7 @@ describe('My library', () => {
   });
 
   it('names the page in the document title, tab by tab', async () => {
-    library(anItem('Kindred'));
+    fakeLibrary(anItem('Kindred'));
     const { user } = renderApp('/library', en);
 
     await waitFor(() => {
@@ -296,7 +322,7 @@ describe('My library', () => {
 
   it('heads each book, and names it while its cover loads', async () => {
     const book = anItem('Kindred');
-    library({ ...book, edition: { ...book.edition, cover_url: 'http://covers.test/kindred.jpg' } });
+    fakeLibrary({ ...book, edition: { ...book.edition, cover_url: 'http://covers.test/kindred.jpg' } });
     renderApp('/library', en);
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Kindred' })).toBeVisible();
@@ -309,7 +335,7 @@ describe('My library', () => {
   });
 
   it('says the format only when it is not paper', async () => {
-    library(anItem('Kindred'), anItem('Piranesi', { format: 'ebook' }));
+    fakeLibrary(anItem('Kindred'), anItem('Piranesi', { format: 'ebook' }));
     renderApp('/library', en);
 
     expect(await screen.findByText('Ebook')).toBeVisible();
@@ -317,7 +343,7 @@ describe('My library', () => {
   });
 
   it('counts each choice within the other filters, and says reading only once', async () => {
-    library(anItem('Kindred', { reading: true }), anItem('Piranesi'), anItem('Dune', { format: 'ebook' }));
+    fakeLibrary(anItem('Kindred', { reading: true }), anItem('Piranesi'), anItem('Dune', { format: 'ebook' }));
     const { user } = renderApp('/library?format=ebook', en);
 
     await user.click(await screen.findByRole('button', { name: 'Reading status' }));
@@ -332,7 +358,7 @@ describe('My library', () => {
   });
 
   it('brings the first results up when the list is narrowed from further down', async () => {
-    library(anItem('Kindred'), anItem('Piranesi'));
+    fakeLibrary(anItem('Kindred'), anItem('Piranesi'));
     const scrollBy = vi.spyOn(globalThis, 'scrollBy').mockImplementation(() => undefined);
     const { user } = renderApp('/library', en);
 
@@ -349,7 +375,7 @@ describe('My library', () => {
   });
 
   it('shows only the books being read in one press', async () => {
-    library(anItem('Kindred', { reading: true }), anItem('Piranesi'));
+    fakeLibrary(anItem('Kindred', { reading: true }), anItem('Piranesi'));
     const { user, router } = renderApp('/library', en);
 
     const reading = await screen.findByRole('button', { name: 'Reading' });
@@ -363,7 +389,7 @@ describe('My library', () => {
 
   it('keeps what was typed when a start fails', async () => {
     const book = anItem('Kindred', { pages: null });
-    library(book);
+    fakeLibrary(book);
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(http.post(startUrl, () => problemResponse(aProblem(404, 'not_found'))));
     const { user } = renderApp('/library', en);
@@ -378,7 +404,7 @@ describe('My library', () => {
 
   it('shows a start that was saved though the list cannot be read again', async () => {
     const book = anItem('Kindred');
-    library(book);
+    fakeLibrary(book);
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
     const listUrl = apiUrl(getListLibraryItemsUrl());
     server.use(
@@ -396,7 +422,7 @@ describe('My library', () => {
   });
 
   it('takes a single filter value from the address', async () => {
-    library(anItem('Kindred'), anItem('Piranesi', { finished: '2026-05-01' }));
+    fakeLibrary(anItem('Kindred'), anItem('Piranesi', { finished: '2026-05-01' }));
     renderApp('/library?status=finished', en);
 
     expect(await screen.findByText('1 of 2')).toBeVisible();
@@ -405,7 +431,7 @@ describe('My library', () => {
 
   it('says a book is finished, rated or not', async () => {
     const book = anItem('Kindred', { reading: true, rating: 3 });
-    library(book);
+    fakeLibrary(book);
     const finishUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
     server.use(http.patch(finishUrl, () => HttpResponse.json(aReading(book, { outcome: 'finished' }))));
     const { user } = renderApp('/library', en);
@@ -418,7 +444,7 @@ describe('My library', () => {
   it('lets a book changed elsewhere go, keeping the one you just started', async () => {
     const kept = anItem('Kindred');
     const other = anItem('Piranesi');
-    const held = library(kept, other);
+    const held = fakeLibrary(kept, other);
     const startUrl = apiUrl(getCreateReadingUrl(kept.id));
     server.use(
       http.post(startUrl, () => {
@@ -440,7 +466,7 @@ describe('My library', () => {
   });
 
   it('says under the field that a Length is out of range', async () => {
-    library(anItem('Kindred', { pages: null }));
+    fakeLibrary(anItem('Kindred', { pages: null }));
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
@@ -452,7 +478,7 @@ describe('My library', () => {
 
   it('stays open while a start is being saved, so that it cannot be started twice', async () => {
     const book = anItem('Kindred', { pages: null });
-    library(book);
+    fakeLibrary(book);
     let posts = 0;
     const startUrl = apiUrl(getCreateReadingUrl(book.id));
     server.use(
@@ -474,7 +500,7 @@ describe('My library', () => {
   });
 
   it('refuses a Length that is not a whole number', async () => {
-    library(anItem('Kindred', { pages: null }));
+    fakeLibrary(anItem('Kindred', { pages: null }));
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
@@ -485,7 +511,7 @@ describe('My library', () => {
   });
 
   it('gives focus back to Start when the Length is not given after all', async () => {
-    library(anItem('Kindred', { pages: null }));
+    fakeLibrary(anItem('Kindred', { pages: null }));
     const { user } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
@@ -497,7 +523,7 @@ describe('My library', () => {
   });
 
   it('shows a book alone at its address', async () => {
-    library(anItem('Kindred'));
+    fakeLibrary(anItem('Kindred'));
     renderApp('/books/abc', en);
     expect(await screen.findByRole('heading', { name: 'Book' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Your list' })).not.toBeInTheDocument();
@@ -507,7 +533,7 @@ describe('My library', () => {
 describe('Wishlist', () => {
   it('marks a book as yours and keeps it there', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
-    const held = library(book);
+    const held = fakeLibrary(book);
     const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
       http.patch(itemUrl, () => {
@@ -525,7 +551,7 @@ describe('Wishlist', () => {
 
   it('counts a book just got among those searched', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
-    const held = library(book);
+    const held = fakeLibrary(book);
     const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
       http.patch(itemUrl, () => {
@@ -543,7 +569,7 @@ describe('Wishlist', () => {
 
   it('drops an earlier failure once something else is pressed', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist', rating: 4 });
-    library(book);
+    fakeLibrary(book);
     const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
       ...quotesAndLoans(book),
@@ -562,7 +588,7 @@ describe('Wishlist', () => {
 
   it('keeps a book just got through a change of sort', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
-    const held = library(book, anItem('Atonement', { ownership: 'wishlist' }));
+    const held = fakeLibrary(book, anItem('Atonement', { ownership: 'wishlist' }));
     const itemUrl = apiUrl(getUpdateLibraryItemUrl(book.id));
     server.use(
       http.patch(itemUrl, () => {
@@ -585,7 +611,7 @@ describe('Wishlist', () => {
   it('moves focus to the next book after a removal', async () => {
     const next = anItem('Atonement', { ownership: 'wishlist' });
     const book = anItem('Kindred', { ownership: 'wishlist' });
-    const held = library(next, book);
+    const held = fakeLibrary(next, book);
     const removalUrl = apiUrl(getRemoveLibraryItemUrl(book.id));
     server.use(
       ...quotesAndLoans(book),
@@ -603,9 +629,30 @@ describe('Wishlist', () => {
     });
   });
 
+  it('moves focus to the clear button when the only searched book is removed', async () => {
+    const other = anItem('Atonement', { ownership: 'wishlist' });
+    const book = anItem('Kindred', { ownership: 'wishlist' });
+    const held = fakeLibrary(other, book);
+    const removalUrl = apiUrl(getRemoveLibraryItemUrl(book.id));
+    server.use(
+      ...quotesAndLoans(book),
+      http.delete(removalUrl, () => {
+        held.items = [other];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp('/library/wishlist?q=kindred', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Remove Kindred' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Clear search' })).toHaveFocus();
+    });
+  });
+
   it('removes a book with nothing recorded without asking', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist' });
-    const held = library(book);
+    const held = fakeLibrary(book);
     const itemUrl = apiUrl(getRemoveLibraryItemUrl(book.id));
     server.use(
       ...quotesAndLoans(book),
@@ -623,7 +670,7 @@ describe('Wishlist', () => {
 
   it('asks first, naming what would be lost', async () => {
     const book = anItem('Kindred', { ownership: 'wishlist', rating: 4 });
-    library(book);
+    fakeLibrary(book);
     server.use(...quotesAndLoans(book, [aQuote(book)]));
     const { user } = renderApp('/library/wishlist', en);
 

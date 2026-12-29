@@ -4,7 +4,8 @@ import '@/features/library-item/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { wishlistSearch, wishlistSorts } from '@/features/library/criteria';
+import { wishlistSearch } from '@/features/library/criteria';
+import { wishlist } from '@/features/library/lists';
 import { Shelves } from '@/features/library/Shelves';
 
 export const Route = createFileRoute('/_authenticated/_frame/library/_tabs/wishlist')({
@@ -17,9 +18,8 @@ function Page() {
   const navigate = Route.useNavigate();
   return (
     <Shelves
-      list='wishlist'
+      list={wishlist}
       criteria={search}
-      sorts={wishlistSorts}
       onSearch={(change) =>
         void navigate({
           // `Shelves` speaks of My library's criteria: keep only what the Wishlist's address holds.

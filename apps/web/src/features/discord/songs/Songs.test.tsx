@@ -17,6 +17,7 @@ import {
 import { NNBSP } from '@shelf/shared';
 
 import { aHold, aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { fakeContent } from '@/test/fake-content';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -51,53 +52,21 @@ function channelsHandler(guild: Guild) {
   return http.get(apiUrl(getListGuildChannelsUrl(guild.id)), () => HttpResponse.json([]));
 }
 
-interface Written {
-  songs: Song[];
-  sent: SongInput[];
-  deleted: string[];
-}
-
-/** Replacing and deleting one Song, as the API does. */
-function songHandlers(state: Written, id: string) {
-  const replace = async ({ request }: { request: Request }) => {
-    const input = (await request.json()) as SongInput;
-    state.sent.push(input);
-    const saved = { id, ...input };
-    state.songs = state.songs.map((other) => (other.id === id ? saved : other));
-    return HttpResponse.json(saved);
-  };
-  const remove = () => {
-    state.deleted.push(id);
-    state.songs = state.songs.filter((other) => other.id !== id);
-    return new HttpResponse(null, { status: 204 });
-  };
-  const putUrl = apiUrl(getReplaceSongUrl(id));
-  const goneUrl = apiUrl(getDeleteSongUrl(id));
-  return [http.put(putUrl, replace), http.delete(goneUrl, remove)];
-}
-
 /** The API holding these Songs, recording what is written to it. */
 function api(songs: Song[], language: Language = 'en') {
-  const state: Written = { songs, sent: [], deleted: [] };
-  const create = async ({ request }: { request: Request }) => {
-    const input = (await request.json()) as SongInput;
-    state.sent.push(input);
-    const song = { id: 'song-new', ...input };
-    state.songs = [...state.songs, song];
-    return HttpResponse.json(song, { status: 201 });
-  };
+  const { state, handlers } = fakeContent<SongInput, Song>(
+    songs,
+    { list: getListSongsUrl(), create: getCreateSongUrl(), replace: getReplaceSongUrl, remove: getDeleteSongUrl },
+    { newId: 'song-new' },
+  );
   const guildsUrl = apiUrl(getListGuildsUrl());
-  const listUrl = apiUrl(getListSongsUrl());
-  const postUrl = apiUrl(getCreateSongUrl());
   server.use(
     meHandler(aMe({ role: 'admin', language })),
     http.get(guildsUrl, () => HttpResponse.json([book, atlas])),
     // The Guild cards, where the Discord section opens.
     channelsHandler(book),
     channelsHandler(atlas),
-    http.get(listUrl, () => HttpResponse.json(state.songs)),
-    http.post(postUrl, create),
-    ...songs.flatMap((song) => songHandlers(state, song.id)),
+    ...handlers,
   );
   return state;
 }
@@ -155,6 +124,14 @@ describe('the list of Songs', () => {
     expect(await screen.findByRole('link', { name: 'Pear polka' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Filter' })).toHaveValue('ete');
     expect(screen.queryByRole('link', { name: 'Apple waltz' })).not.toBeInTheDocument();
+  });
+
+  it('matches each word typed, in any order', async () => {
+    api([aSong(), pear]);
+    renderApp('/admin/discord/songs?q=waltz%20apple', { languages: ['en'] });
+
+    expect(await screen.findByRole('link', { name: 'Apple waltz' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Pear polka' })).not.toBeInTheDocument();
   });
 
   it('says in French that there is nothing', async () => {

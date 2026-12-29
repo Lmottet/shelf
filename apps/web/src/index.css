@@ -7,6 +7,14 @@
 /* The tokens shared with mobile: plain CSS variables in :root and :root:where(.dark), inside @layer theme. */
 @import '@shelf/shared/tokens.css';
 
+/* The ring of a link or button that is not a shadcn one; each adds its own offset or inset. */
+@utility focus-ring {
+  outline-style: none;
+  &:focus-visible {
+    @apply ring-2 ring-ring;
+  }
+}
+
 /* Dark mode is the .dark class (set from prefers-color-scheme, see src/libs/color-scheme.ts). */
 @custom-variant dark (&:is(.dark *));
 

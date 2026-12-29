@@ -1,37 +1,21 @@
-import { Link, Outlet } from '@tanstack/react-router';
+import { linkOptions } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { useDocumentTitle } from '@/components/layout/use-document-title';
+import { SectionWithTabs } from '@/components/layout/SectionWithTabs';
 
-/** The Discord section of the Admin area: its title and sub-navigation around each of its pages. */
+const tabs = [
+  // Exact: every other tab's address starts with this one.
+  { label: 'guilds', link: linkOptions({ to: '/admin/discord', activeOptions: { exact: true } }) },
+  { label: 'songs.title', link: linkOptions({ to: '/admin/discord/songs' }) },
+  { label: 'triggers.title', link: linkOptions({ to: '/admin/discord/triggers' }) },
+  { label: 'randomReplies.title', link: linkOptions({ to: '/admin/discord/random-replies' }) },
+  { label: 'commandReplies.title', link: linkOptions({ to: '/admin/discord/command-replies' }) },
+  { label: 'birthdays.title', link: linkOptions({ to: '/admin/discord/birthdays' }) },
+] as const;
+
+/** The Discord section of the Admin area: its title and tabs around each of its pages. */
 export function DiscordLayout() {
   const { t } = useTranslation('discord');
-  useDocumentTitle(t('title'));
-  return (
-    <div className='flex flex-col gap-4'>
-      <h1 className='text-2xl font-semibold'>{t('title')}</h1>
-      <nav aria-label={t('nav')} className='flex flex-wrap gap-4 border-b pb-2'>
-        <Link to='/admin/discord' activeOptions={{ exact: true }} className='font-medium text-muted-foreground [&.active]:text-foreground'>
-          {t('guilds')}
-        </Link>
-        <Link to='/admin/discord/songs' className='font-medium text-muted-foreground [&.active]:text-foreground'>
-          {t('songs.title')}
-        </Link>
-        <Link to='/admin/discord/triggers' className='font-medium text-muted-foreground [&.active]:text-foreground'>
-          {t('triggers.title')}
-        </Link>
-        <Link to='/admin/discord/random-replies' className='font-medium text-muted-foreground [&.active]:text-foreground'>
-          {t('randomReplies.title')}
-        </Link>
-        <Link to='/admin/discord/command-replies' className='font-medium text-muted-foreground [&.active]:text-foreground'>
-          {t('commandReplies.title')}
-        </Link>
-        <Link to='/admin/discord/birthdays' className='font-medium text-muted-foreground [&.active]:text-foreground'>
-          {t('birthdays.title')}
-        </Link>
-      </nav>
-      <Outlet />
-    </div>
-  );
+  return <SectionWithTabs title={t('title')} navLabel={t('nav')} tabs={tabs.map(({ label, link }) => ({ label: t(label), link }))} />;
 }

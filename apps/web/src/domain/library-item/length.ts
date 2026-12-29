@@ -1,0 +1,30 @@
+import type { Edition, Format, LengthChange } from '@shelf/contract/model';
+
+// How long an Edition is, counted in the unit of its Format: pages, chapters or minutes.
+
+/** Where each Format keeps an Edition's Length. */
+export const lengthFields = {
+  physical: 'page_count',
+  ebook: 'chapter_count',
+  audio: 'duration_minutes',
+} as const satisfies Record<Format, keyof LengthChange>;
+
+export function isLengthUnknown(edition: Edition): boolean {
+  return edition[lengthFields[edition.format]] == null;
+}
+
+/** The highest number each Format's field takes; for audio it is the minutes beside the hours. */
+export const lengthMaximums = { physical: 100_000, ebook: 10_000, audio: 59 } as const satisfies Record<Format, number>;
+
+/** The last whole hour under the API's 100,000 minutes. */
+export const MAX_HOURS = 1665;
+
+/** What the API takes for a typed Length (`hours` counts for audio only); nothing typed is no Length. */
+export function typedLength(format: Format, hours: number, count: number): LengthChange | undefined {
+  const total = (format === 'audio' ? hours * 60 : 0) + count;
+  return total > 0 ? { [lengthFields[format]]: total } : undefined;
+}
+
+export function splitMinutes(total: number): { hours: number; minutes: number } {
+  return { hours: Math.floor(total / 60), minutes: total % 60 };
+}

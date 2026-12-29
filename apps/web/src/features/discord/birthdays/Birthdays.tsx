@@ -1,23 +1,21 @@
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
 import { useBirthdays } from '@/domain/discord-content/queries';
+import { useLanguage } from '@/libs/i18n';
+import { formatDayAndMonth } from '@/utils/format';
 
 import { ContentList } from '../content/ContentList';
 import { ScopeSummary } from '../content/ScopeSummary';
-import { dayAndMonth } from './date';
-
-const route = getRouteApi('/_authenticated/_frame/admin/discord/birthdays/');
 
 /** Every Birthday, through the year. */
 export function Birthdays() {
-  const { t, i18n } = useTranslation('discord');
-  const { q = '' } = route.useSearch();
-  const navigate = route.useNavigate();
+  const language = useLanguage();
+  const { t } = useTranslation('discord');
   const birthdays = useBirthdays();
-  const date = (month: number, day: number) => dayAndMonth(month, day, i18n.resolvedLanguage);
+  const date = (month: number, day: number) => formatDayAndMonth(month, day, language);
 
   return (
     <ContentList
@@ -30,8 +28,6 @@ export function Birthdays() {
       }
       query={birthdays}
       texts={(birthday) => [birthday.name, birthday.body, date(birthday.month, birthday.day)]}
-      filter={q}
-      onFilter={(filter) => void navigate({ search: { q: filter || undefined }, replace: true })}
       row={(birthday) => (
         <div className='flex flex-col gap-1'>
           <Link to='/admin/discord/birthdays/$birthdayId' params={{ birthdayId: birthday.id }} className='font-medium wrap-break-word underline'>

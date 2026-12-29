@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useLanguage } from '@/libs/i18n';
 
 import { formats, isMatch, noFilters, ownerships, statuses, tagsOn, type Criteria, type Sort } from './criteria';
 import { toggled, useActiveFilters } from './use-active-filters';
@@ -82,8 +83,9 @@ interface ToolbarProps {
 
 /** Search, sort and, on My library, the filters, with those in use listed under them. */
 export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, items }: Readonly<ToolbarProps>) {
-  const { t, i18n } = useTranslation(['library', 'domain']);
-  const tags = items ? tagsOn(items, i18n.language) : undefined;
+  const language = useLanguage();
+  const { t } = useTranslation(['library', 'domain']);
+  const tags = items ? tagsOn(items, language) : undefined;
 
   const active = useActiveFilters(criteria, tags ?? []);
   /** How many books a choice would show, the search and the other filters still applied. */

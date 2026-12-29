@@ -1,12 +1,12 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import type { OwnLibraryItem } from '@shelf/contract/model';
+import type { Edition, OwnLibraryItem, Progress } from '@shelf/contract/model';
+
+import { splitMinutes } from '@/domain/library-item/length';
 
 /** Where a book being read stands: page, chapter or time left, with the percentage when the Length is known. */
-export function position(item: OwnLibraryItem, t: TFunction<'libraryItem'>): string | null {
-  const { progress, edition } = item;
-  if (!progress) return null;
+function position(edition: Edition, progress: Progress, t: TFunction<'libraryItem'>): string {
   let at: string;
   switch (progress.unit) {
     case 'page':
@@ -20,9 +20,8 @@ export function position(item: OwnLibraryItem, t: TFunction<'libraryItem'>): str
         : t('entry.chapter', { position: progress.position });
       break;
     case 'remaining_minutes': {
-      const hours = Math.floor(progress.position / 60);
-      const minutes = String(progress.position % 60).padStart(2, '0');
-      const time = hours ? t('entry.hoursMinutes', { hours, minutes }) : t('entry.minutes', { minutes: progress.position });
+      const { hours, minutes } = splitMinutes(progress.position);
+      const time = hours ? t('entry.hoursMinutes', { hours, minutes: String(minutes).padStart(2, '0') }) : t('entry.minutes', { minutes });
       at = t('entry.timeLeft', { time });
       break;
     }
@@ -32,7 +31,7 @@ export function position(item: OwnLibraryItem, t: TFunction<'libraryItem'>): str
 
 /** Where a book stands, for one being read. */
 export function readingPosition(item: OwnLibraryItem, t: TFunction<'libraryItem'>): string | null {
-  return item.reading_status === 'reading' ? position(item, t) : null;
+  return item.reading_status === 'reading' && item.progress ? position(item.edition, item.progress, t) : null;
 }
 
 /** Where you are with a book; nothing for one not started. */
