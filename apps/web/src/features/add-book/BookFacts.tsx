@@ -6,8 +6,7 @@ import type { CandidateView, Edition } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
 import { useLanguage } from '@/libs/i18n';
-
-import { languageName } from './languages';
+import { languageName } from '@/utils/format';
 
 /** What a book shows before it is added: an Edition, or what Google Books says of one. */
 export function BookFacts({ book, seed, children }: Readonly<{ book: Edition | CandidateView; seed: string; children: ReactNode }>) {

@@ -129,24 +129,13 @@ their Library doesn't have it, it is ignored.
 
 ## Endpoints
 
-- `GET /editions/{id}`: the book. `GET /editions/{id}/holders`: who has it, and your item's id.
-- `GET /me/library/items`: your copy (status, rating, notes, Tags, progress).
-- `GET`, `POST /me/library/items/{id}/readings`, `PATCH` and `DELETE .../readings/{reading_id}`,
-  `GET` and `POST .../readings/{reading_id}/progress`, and `PATCH` and `DELETE .../progress/{entry_id}`.
-- `GET` and `POST /me/library/items/{id}/quotes`, and `PATCH` and `DELETE .../quotes/{quote_id}`.
-- `POST /me/library/items` to add, `PATCH` (rating, notes, ownership) and
-  `DELETE /me/library/items/{id}`.
-- `GET /tags`, `PUT` and `DELETE /me/library/items/{id}/tags/{tag_id}`, `POST /tag-suggestions`,
-  `GET /me/tag-suggestions`.
-- `GET`, `POST /me/library/items/{id}/loans`, `PATCH` and `DELETE /me/loans/{id}`,
-  `POST /me/loans/{id}/return`.
-- `GET /me/loans/borrowed` for a Loan where a member lent to you, and
-  `POST /me/loans/{id}/borrowed-item`.
-- `GET /users/names` for the members you can lend to.
-- `POST /editions/{id}/length`.
-- `GET /series`, `POST /series`, `PUT` and `DELETE /editions/{id}/series/{series_id}`.
-- Someone else's copy: `GET /libraries/{id}` (the name and the books), and its
-  `.../items/{item_id}/readings`, `.../readings/{reading_id}/progress`, `.../quotes` and
-  `.../loans`.
+Only what the name of a call does not say.
 
-There is no read of a single Library Item of your own. The list of your books does the job.
+- `GET /editions/{id}/holders` also gives your item's id.
+- There is no read of a single Library Item of your own: the list of your books does the job.
+- `GET /me/library/items/{id}/loans` holds only the Loans you recorded. One a member recorded, lending
+  to you, comes from `GET /me/loans/borrowed`.
+- Resuming a stopped Reading is a `PATCH` with `finished_on: null`. With an `outcome` sent too, a
+  cleared date is an unknown one.
+- `POST /editions/{id}/length` fills only a Length that is unknown.
+- A new Series is created first, then the book is put in it.

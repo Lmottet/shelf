@@ -54,3 +54,12 @@ export function formatShortDateAndTime(at: string, language: Language) {
 export function formatList(items: readonly string[], language: Language) {
   return new Intl.ListFormat(language).format(items);
 }
+
+/** A 3-letter code as a name in the language shown, or the code where the browser has none. */
+export function languageName(code: string, language: Language): string {
+  try {
+    return new Intl.DisplayNames([language], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}

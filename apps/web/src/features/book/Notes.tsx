@@ -1,0 +1,68 @@
+import { useState, type SubmitEvent } from 'react';
+
+import { Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
+import type { OwnLibraryItem } from '@shelf/contract/model';
+
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { useSaveNotes } from '@/domain/library-item/record';
+
+import { useDirty } from './Dirty';
+import { Failure, FormButtons, Section, touch, useEditing } from './Parts';
+
+function NotesForm({ item, onClose }: Readonly<{ item: OwnLibraryItem; onClose: () => void }>) {
+  const { t } = useTranslation('book');
+  const save = useSaveNotes(item.id);
+  const [text, setText] = useState(item.notes ?? '');
+  useDirty(text !== (item.notes ?? ''));
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    save.mutate(text.trim() || null, { onSuccess: onClose });
+  };
+  return (
+    <form onSubmit={submit} className='flex flex-col gap-2'>
+      <Textarea
+        aria-label={t('notes')}
+        autoFocus
+        maxLength={20_000}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+      />
+      <Failure error={save.error} />
+      <FormButtons isBusy={save.isPending} onCancel={onClose} />
+    </form>
+  );
+}
+
+export function Notes({ item }: Readonly<{ item: OwnLibraryItem }>) {
+  const { t } = useTranslation('book');
+  const { editing, open, close, opener } = useEditing();
+  return (
+    <Section
+      title={t('notes')}
+      action={
+        editing ? null : (
+          <Button
+            ref={opener('notes')}
+            variant='ghost'
+            size='sm'
+            className={`-mr-3 ${touch}`}
+            onClick={() => {
+              open('notes');
+            }}
+          >
+            {item.notes ? null : <Plus aria-hidden />}
+            {t(item.notes ? 'correctNotes' : 'addNotes')}
+          </Button>
+        )
+      }
+    >
+      {editing ? <NotesForm item={item} onClose={close} /> : null}
+      {!editing && item.notes ? <p className='wrap-anywhere whitespace-pre-line'>{item.notes}</p> : null}
+    </Section>
+  );
+}

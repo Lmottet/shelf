@@ -27,7 +27,9 @@
     "gotIt": "Je l’ai",
     "gotBook": "Je l’ai : {{title}}",
     "remove": "Retirer",
-    "removeBook": "Retirer {{title}}"
+    "removeBook": "Retirer {{title}}",
+    "readAgain": "Relire",
+    "readAgainBook": "Relire {{title}}"
   },
   "length": {
     "title": "Quelle est la longueur de ce livre ?",
@@ -52,5 +54,50 @@
     "loans": "les prêts",
     "confirm": "Retirer",
     "cancel": "Annuler"
+  },
+  "add": {
+    "owned": "Je l’ai",
+    "wishlist": "Envie",
+    "borrowed": "Emprunté",
+    "ownedBook": "Je l’ai : {{title}}",
+    "wishlistBook": "Envie : {{title}}",
+    "borrowedBook": "Emprunté : {{title}}",
+    "have": {
+      "owned": "Tu l’as déjà.",
+      "wishlist": "Il est dans ta liste d’envies.",
+      "borrowed": "Tu l’as emprunté."
+    },
+    "gotIt": "Je l’ai",
+    "ownNow": "Il est à moi maintenant"
+  },
+  "loan": {
+    "lender": "Prêté par",
+    "choose": "Choisir…",
+    "other": "Quelqu’un d’autre",
+    "name": "Son nom",
+    "since": "Depuis le",
+    "save": "Enregistrer",
+    "skip": "Passer",
+    "chooseFirst": "Choisis qui te l’a prêté.",
+    "nameRequired": "Écris son nom.",
+    "nameTooLong": "100 caractères maximum.",
+    "future": "Pas après aujourd’hui.",
+    "borrower": "Prêté à",
+    "chooseBorrower": "Choisis à qui tu le prêtes."
+  },
+  "progress": {
+    "page": "Page",
+    "chapter": "Chapitre",
+    "timeLeft": "Temps restant",
+    "hours": "Heures",
+    "minutes": "Minutes",
+    "save": "Valider",
+    "saveBook": "Valider où tu en es dans {{title}}",
+    "number": "Il faut un nombre entier.",
+    "time": "Il faut des heures et des minutes, avec moins de 60 minutes.",
+    "finished": "Terminé ?",
+    "saved": "C’est noté.",
+    "hoursUnit": "h",
+    "minutesUnit": "min"
   }
 }

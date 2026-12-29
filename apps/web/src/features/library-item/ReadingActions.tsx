@@ -22,6 +22,8 @@ interface ReadingActionsProps {
   onFinished: () => void;
   /** How a page sets Finish among its own controls. */
   finishClassName?: string;
+  /** Start is what the page is for. */
+  isStartLead?: boolean;
 }
 
 /** Says a book just finished is so, and takes its rating. */
@@ -51,14 +53,14 @@ function AfterFinishing({ item, finished, page }: Readonly<Pick<ReadingActionsPr
   );
 }
 
-function Actions({ item, page, finished, onFinished, finishClassName }: Readonly<ReadingActionsProps>) {
+function Actions({ item, page, finished, onFinished, finishClassName, isStartLead }: Readonly<ReadingActionsProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const finish = useFinishReading(item);
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
 
   return (
     <div className='flex flex-col items-start gap-1'>
-      <StartReading item={item} page={page} />
+      <StartReading item={item} page={page} isLead={isStartLead} />
       {reading ? (
         <Button
           variant='outline'
@@ -90,7 +92,11 @@ function Actions({ item, page, finished, onFinished, finishClassName }: Readonly
  * Start a book not started, finish one being read, then rate it: one press each, dated today.
  * `isJustFinished` lets the page leave out its own rating while the one to give stands below.
  */
-export function useReadingActions(item: OwnLibraryItem, page: ActingPage, { finishedElsewhere = false, finishClassName = '' } = {}) {
+export function useReadingActions(
+  item: OwnLibraryItem,
+  page: ActingPage,
+  { finishedElsewhere = false, finishClassName = '', isStartLead = false } = {},
+) {
   // A book finished elsewhere and not yet said so gets the same line and rating as one finished here.
   const [isJustFinished, setIsJustFinished] = useState(finishedElsewhere);
   const actions = (
@@ -99,6 +105,7 @@ export function useReadingActions(item: OwnLibraryItem, page: ActingPage, { fini
       page={page}
       finished={isJustFinished}
       finishClassName={finishClassName}
+      isStartLead={isStartLead}
       onFinished={() => {
         setIsJustFinished(true);
       }}

@@ -4,8 +4,7 @@ import type { Edition } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
 import { useLanguage } from '@/libs/i18n';
-
-import { languageName } from './languages';
+import { languageName } from '@/utils/format';
 
 /** Books Hexbound already has, each with enough to tell two apart. */
 export function Matches({ editions, onPick }: Readonly<{ editions: readonly Edition[]; onPick: (edition: Edition) => void }>) {

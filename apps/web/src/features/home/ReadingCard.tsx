@@ -4,22 +4,14 @@ import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import type { Edition, OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
+import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
+import { isAtEnd, ProgressForm } from '@/features/library-item/ProgressForm';
 import { useReadingActions } from '@/features/library-item/ReadingActions';
 import { readingPosition } from '@/features/library-item/wording';
 
-import { ProgressForm } from './ProgressForm';
-
 const titleId = (itemId: string) => `home-book-${itemId}`;
-
-/** Whether an entry says the last page or chapter is reached, or no time is left. */
-function isAtEnd(edition: Edition, { unit, position }: ProgressEntry): boolean {
-  if (unit === 'remaining_minutes') return position === 0;
-  const length = unit === 'page' ? edition.page_count : edition.chapter_count;
-  return length != null && position >= length;
-}
 
 interface ReadingCardProps {
   item: OwnLibraryItem;
@@ -30,7 +22,6 @@ interface ReadingCardProps {
 
 /** A book being read: where you are, the field to say you got further, and Finish. */
 export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<ReadingCardProps>) {
-  const { t } = useTranslation('home');
   const { t: itemT } = useTranslation('libraryItem');
   const { edition } = item;
   const [atEnd, setAtEnd] = useState(false);
@@ -103,7 +94,7 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
           <div className={reading && atEnd ? 'flex w-full flex-wrap items-center gap-x-3' : 'flex flex-col items-start gap-1'}>
             {/* There before it says anything, so that what it then says is announced. */}
             <p role='status' className='text-sm font-semibold empty:sr-only'>
-              {reading && atEnd ? t('progress.finished') : null}
+              {reading && atEnd ? itemT('progress.finished') : null}
             </p>
             {actions}
           </div>

@@ -5,21 +5,6 @@
   "addBook": "Add a book",
   "noneReading": "You’re not reading anything right now.",
   "toLibrary": "Start a book in My library",
-  "progress": {
-    "page": "Page",
-    "chapter": "Chapter",
-    "timeLeft": "Time left",
-    "hours": "Hours",
-    "minutes": "Minutes",
-    "save": "Save",
-    "saveBook": "Save where you are in {{title}}",
-    "number": "Enter a whole number.",
-    "time": "Enter hours and minutes, with minutes under 60.",
-    "finished": "Finished?",
-    "saved": "Saved.",
-    "hoursUnit": "h",
-    "minutesUnit": "min"
-  },
   "meeting": {
     "heading": "Book club",
     "answer": "Answer",

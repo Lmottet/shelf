@@ -1,0 +1,292 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse, type HttpHandler, type HttpResponseResolver } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import {
+  getAddLibraryItemUrl,
+  getAddQuoteUrl,
+  getCreateReadingUrl,
+  getCreateSeriesUrl,
+  getGetEditionHoldersUrl,
+  getGetEditionUrl,
+  getListBorrowedLoansUrl,
+  getListItemLoansUrl,
+  getListItemQuotesUrl,
+  getListLibraryItemLoansUrl,
+  getListLibraryItemQuotesUrl,
+  getListLibraryItemReadingsUrl,
+  getListReadingsUrl,
+  getRemoveLibraryItemUrl,
+  getSetEditionSeriesUrl,
+  getUpdateLibraryItemUrl,
+  getUpdateReadingUrl,
+  getViewLibraryUrl,
+  type EditionHolders,
+  type NewQuote,
+  type NewReading,
+  type OwnLibraryItem,
+  type Quote,
+  type UpdateReading,
+} from '@shelf/contract';
+
+import { apiUrl, aProblem, problemResponse } from '@/test/api';
+import { anItem, aQuote, aReading, fakeLibrary } from '@/test/library';
+import { renderApp } from '@/test/render-app';
+import { server } from '@/test/server';
+
+const en = { languages: ['en'] };
+const [get, post, put, patch, del] = (['get', 'post', 'put', 'patch', 'delete'] as const).map(
+  (method) => (path: string, resolver: HttpResponseResolver) => http[method](apiUrl(path), resolver),
+) as [Handle, Handle, Handle, Handle, Handle];
+type Handle = (path: string, resolver: HttpResponseResolver) => HttpHandler;
+const nobody: EditionHolders = { owners: [], others: [], same_tome: [] };
+
+/** What the page reads of one book of yours, or of one you do not hold. */
+function reads(item: OwnLibraryItem, { quotes = [], holders = nobody }: { quotes?: Quote[]; holders?: EditionHolders } = {}) {
+  server.use(
+    get(getGetEditionUrl(item.edition.id), () => HttpResponse.json(item.edition)),
+    get(getGetEditionHoldersUrl(item.edition.id), () => HttpResponse.json(holders)),
+    get(getListItemQuotesUrl(item.id), () => HttpResponse.json(quotes)),
+    get(getListItemLoansUrl(item.id), () => HttpResponse.json([])),
+    get(getListBorrowedLoansUrl(), () => HttpResponse.json([])),
+    get(getListReadingsUrl(item.id), () => HttpResponse.json(item.current_reading ? [aReading(item)] : [])),
+  );
+}
+
+const open = (item: OwnLibraryItem, search = '') => renderApp(`/books/${item.edition.id}${search}`, en);
+
+describe('A book', () => {
+  it('shows the book, your copy and what can be added to it', async () => {
+    const item = anItem('Piranesi', { author: 'Susanna Clarke' });
+    fakeLibrary(item);
+    reads(item);
+    open(item);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Piranesi' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Susanna Clarke' })).toBeVisible();
+    const copy = screen.getByRole('region', { name: 'Your copy' });
+    expect(await within(copy).findByRole('button', { name: 'Start Piranesi' })).toBeVisible();
+    expect(await within(copy).findByRole('button', { name: 'Add a quote' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Who has it' })).not.toBeInTheDocument();
+  });
+
+  it('offers the three ways to have a book you do not hold, and adds it', async () => {
+    const item = anItem('Kindred');
+    const library = fakeLibrary();
+    reads(item);
+    server.use(
+      post(getAddLibraryItemUrl(), () => {
+        library.items = [item];
+        return HttpResponse.json(item, { status: 201 });
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: /Owned/i }));
+    expect(await screen.findByRole('button', { name: 'Lend' })).toBeVisible();
+  });
+
+  it('stops a Reading today, and offers to resume or read again', async () => {
+    const item = anItem('Kindred', { reading: true });
+    const library = fakeLibrary(item);
+    reads(item);
+    const sent: UpdateReading[] = [];
+    server.use(
+      patch(getUpdateReadingUrl(item.id, `${item.id}-r`), async ({ request }) => {
+        sent.push((await request.json()) as UpdateReading);
+        library.items = [{ ...item, reading_status: 'abandoned' }];
+        return HttpResponse.json(aReading(item, { outcome: 'abandoned' }));
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Stop' }));
+    expect(await screen.findByRole('button', { name: 'Resume' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Read Kindred again' })).toBeVisible();
+    expect(sent).toEqual([{ outcome: 'abandoned', finished_on: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string }]);
+  });
+
+  it('writes a Quote in place, and says what keeps it from being saved', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    const quotes: Quote[] = [];
+    reads(item, { quotes });
+    const sent: NewQuote[] = [];
+    server.use(
+      post(getAddQuoteUrl(item.id), async ({ request }) => {
+        const quote = (await request.json()) as NewQuote;
+        sent.push(quote);
+        quotes.push({ ...aQuote(item), text: quote.text });
+        return HttpResponse.json(quotes[0], { status: 201 });
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Add a quote' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Type the passage.');
+    await user.type(screen.getByRole('textbox', { name: 'Passage' }), 'I lost an arm.');
+    await user.type(screen.getByRole('textbox', { name: 'Number' }), '9');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('I lost an arm.', { selector: 'blockquote' })).toBeVisible();
+    // The button that opened the form is there again, and has focus back.
+    expect(screen.getByRole('button', { name: 'Add a quote' })).toHaveFocus();
+    expect(sent).toEqual([{ text: 'I lost an arm.', location: { kind: 'page', number: 9 }, comment: null, spoiler: false }]);
+  });
+
+  it('says why a save was refused, where the action was', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    reads(item);
+    server.use(patch(getUpdateLibraryItemUrl(item.id), () => problemResponse(aProblem(409, 'loan_open'))));
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Wishlist' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+  });
+
+  it('asks before removing a book with something recorded, and names it', async () => {
+    const item = anItem('Kindred', { rating: 4 });
+    const library = fakeLibrary(item);
+    reads(item, { quotes: [aQuote(item)] });
+    server.use(
+      del(getRemoveLibraryItemUrl(item.id), () => {
+        library.items = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Remove from my books' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(/rating/i);
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    // The page stays, and offers the book again.
+    expect(await screen.findByRole('button', { name: /Owned/i })).toBeVisible();
+  });
+
+  it('shows someone’s copy in the place of yours, their spoilers hidden until pressed', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary();
+    reads(item, {
+      holders: {
+        owners: [{ library_id: 'lib-2', item_id: item.id, lent: true, user: { id: 'u-2', display_name: 'Grace' } }],
+        others: [],
+        same_tome: [],
+      },
+    });
+    server.use(
+      get(getViewLibraryUrl('lib-2'), () =>
+        HttpResponse.json({
+          library: { id: 'lib-2', is_own: false, owner: { id: 'u-2', display_name: 'Grace' } },
+          items: [{ ...item, lent: true, notes: null }],
+        }),
+      ),
+      get(getListLibraryItemQuotesUrl('lib-2', item.id), () => HttpResponse.json([{ ...aQuote(item), text: 'The ending.', spoiler: true }])),
+      get(getListLibraryItemReadingsUrl('lib-2', item.id), () => HttpResponse.json([])),
+      get(getListLibraryItemLoansUrl('lib-2', item.id), () => HttpResponse.json([])),
+    );
+    const { user, router } = open(item);
+
+    await user.click(await screen.findByRole('link', { name: 'Grace' }));
+    expect(await screen.findByRole('heading', { name: 'Grace’s copy' })).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: 'Show spoiler' }));
+    expect(screen.getByText('The ending.')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Readings' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Back to yours' }));
+    expect(await screen.findByRole('heading', { name: 'Your copy' })).toBeVisible();
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({});
+    });
+  });
+
+  it('ignores a person who does not have the book, and says so of a book that does not exist', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary();
+    reads(item);
+    server.use(
+      get(getViewLibraryUrl('lib-9'), () => problemResponse(aProblem(404, 'not_found'))),
+      get(getGetEditionUrl('nothing'), () => problemResponse(aProblem(404, 'not_found'))),
+    );
+    const first = open(item, '?with=lib-9');
+    expect(await screen.findByRole('heading', { name: 'Your copy' })).toBeVisible();
+    first.unmount();
+
+    renderApp('/books/nothing', en);
+    expect(await screen.findByRole('heading', { name: /not found|no such|nothing/i })).toBeVisible();
+  });
+
+  it('adds a past Reading with its end left unknown, not today', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    reads(item);
+    const sent: NewReading[] = [];
+    server.use(
+      post(getCreateReadingUrl(item.id), async ({ request }) => {
+        sent.push((await request.json()) as NewReading);
+        return HttpResponse.json(aReading(item, { outcome: 'finished' }), { status: 201 });
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Add a past reading' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ outcome: 'finished' }]);
+    });
+  });
+
+  it('creates a Series on the way to putting the book in it', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    reads(item);
+    const sent: unknown[] = [];
+    server.use(
+      http.get(apiUrl('/series'), () => HttpResponse.json([])),
+      post(getCreateSeriesUrl(), async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ id: 's-1', name: 'Patternist' }, { status: 201 });
+      }),
+      put(getSetEditionSeriesUrl(item.edition.id, 's-1'), async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(item.edition);
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Add to a Series' }));
+    await user.type(screen.getByRole('combobox', { name: 'Series' }), 'Patternist');
+    await user.type(screen.getByRole('textbox', { name: 'Position' }), '2,5');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ name: 'Patternist' }, { position: 2.5 }]);
+    });
+  });
+
+  it('goes straight back to the list from a copy opened beside it', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    reads(item, {
+      holders: {
+        owners: [{ library_id: 'lib-2', item_id: item.id, lent: false, user: { id: 'u-2', display_name: 'Grace' } }],
+        others: [],
+        same_tome: [],
+      },
+    });
+    server.use(get(getViewLibraryUrl('lib-2'), () => problemResponse(aProblem(404, 'not_found'))));
+    const { user, router } = renderApp('/library?q=Kin', en);
+
+    await user.click(await screen.findByRole('link', { name: 'Kindred' }));
+    await user.click(await screen.findByRole('link', { name: 'Grace' }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ with: 'lib-2' });
+    });
+    await user.click(screen.getByRole('button', { name: /Full view/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/library');
+    });
+    expect(router.state.location.search).toEqual({ q: 'Kin' });
+  });
+});

@@ -1,4 +1,5 @@
 import '@/features/add-book/i18n';
+import '@/features/library-item/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 

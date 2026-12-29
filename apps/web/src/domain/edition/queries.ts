@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { confirmLookup, createEdition, getEditionHolders, lookupIsbn, searchEditions } from '@shelf/contract';
-import type { CreateManualEdition, LookupResult } from '@shelf/contract/model';
-import { editionKeys } from '@shelf/shared';
+import { confirmLookup, createEdition, fillEditionLength, getEdition, getEditionHolders, lookupIsbn, searchEditions } from '@shelf/contract';
+import type { CreateManualEdition, LengthChange, LookupResult } from '@shelf/contract/model';
+import { editionKeys, libraryKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
@@ -67,5 +67,22 @@ export function useHolders(editionId: string) {
   return useQuery({
     queryKey: editionKeys.holders(editionId),
     queryFn: ({ signal }) => unwrap(getEditionHolders(editionId, { signal })),
+  });
+}
+
+export function useEdition(editionId: string) {
+  return useQuery({ queryKey: editionKeys.detail(editionId), queryFn: ({ signal }) => unwrap(getEdition(editionId, { signal })) });
+}
+
+/** Fills a Length nobody had given. */
+export function useFillLength(editionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (length: LengthChange) => unwrap(fillEditionLength(editionId, length)),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: editionKeys.detail(editionId) }),
+        queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
+      ]),
   });
 }
