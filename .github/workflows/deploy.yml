@@ -115,13 +115,10 @@ jobs:
         run: pnpm --filter @shelf/web build
       # What is in the build output is served to anyone, and a failed upload may leave maps there.
       - name: No source map left to publish
-        run: find apps/web/.cloudflare/output apps/web/www/.cloudflare/output -name '*.map' -print -delete
+        run: find apps/web/.cloudflare/output -name '*.map' -print -delete
       - name: Deploy to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: "false"
-        run: |
-          pnpm --filter @shelf/web exec cf deploy --prebuilt
-          # www.: a Worker of its own that only redirects.
-          cd apps/web/www && pnpm exec cf deploy --prebuilt
+        run: pnpm --filter @shelf/web exec cf deploy --prebuilt
