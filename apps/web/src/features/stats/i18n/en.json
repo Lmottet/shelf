@@ -1,3 +1,68 @@
 {
-  "title": "Stats"
+  "title": "Stats",
+  "year": "Year",
+  "allTime": "All time",
+  "goal": {
+    "title": "{{year}} Reading goal",
+    "description": "Choose books or pages, and how many.",
+    "of": "{{progress}} of {{target}}",
+    "books_one": "book",
+    "books_other": "books",
+    "pages_one": "page",
+    "pages_other": "pages",
+    "reachedOn": "Reached on {{date}}",
+    "justReached": "Goal reached.",
+    "set": "Set a goal",
+    "addPast": "Add a goal for {{year}}",
+    "edit": "Edit",
+    "unit": "Count",
+    "inBooks": "Books",
+    "inPages": "Pages",
+    "target": "Target",
+    "range": "Enter a whole number from 1 to {{max}}.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "remove": "Remove goal"
+  },
+  "figures": {
+    "books_one": "book finished",
+    "books_other": "books finished",
+    "pages_one": "page read",
+    "pages_other": "pages read",
+    "noPageCount_one": "{{count}} book has no page count and is left out.",
+    "noPageCount_other": "{{count}} books have no page count and are left out."
+  },
+  "chart": {
+    "books": "Books finished by month",
+    "pages": "Pages read by month",
+    "monthBooks_one": "{{month}}: {{count}} book",
+    "monthBooks_other": "{{month}}: {{count}} books",
+    "monthPages_one": "{{month}}: {{count}} page",
+    "monthPages_other": "{{month}}: {{count}} pages"
+  },
+  "books": {
+    "noDate": "No date",
+    "noneInYear": "No book finished in {{year}}.",
+    "never": "The books you finish will gather here.",
+    "toLibrary": "Go to My library"
+  },
+  "streak": {
+    "title": "Streak",
+    "current_one": "day in a row",
+    "current_other": "days in a row",
+    "longest_one": "Longest: {{count}} day",
+    "longest_other": "Longest: {{count}} days"
+  },
+  "badges": {
+    "title": "Badges",
+    "new": "New badge."
+  },
+  "how": {
+    "title": "How you read",
+    "formats": "Books finished by format",
+    "tags": "Most frequent Tags",
+    "rating": "Average rating: {{rating}} out of 5",
+    "loans_one": "{{count}} loan to members",
+    "loans_other": "{{count}} loans to members"
+  }
 }

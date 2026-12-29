@@ -140,8 +140,10 @@ export const libraryKeys = {
   all: ['library'] as const,
   /** Every item of your Library, Wishlist included, oldest first (`GET /me/library/items`). */
   ownItems: () => [...libraryKeys.all, 'own-items'] as const as OwnItemsKey,
-  /** Your reading figures and goal for a year (`GET /me/library/stats`). */
-  stats: (year: number) => [...libraryKeys.all, 'stats', year] as const,
+  /** Your reading figures and goal for a year, or all time for `null` (`GET /me/library/stats`). */
+  stats: (year: number | null) => [...libraryKeys.all, 'stats', year] as const,
+  /** The books you finished in a year, or ever for `null` (`GET /me/library/finished-readings`). */
+  finished: (year: number | null) => [...libraryKeys.all, 'finished', year] as const,
   /** Your Streak and Badges (`GET /me/library/badges`). */
   badges: () => [...libraryKeys.all, 'badges'] as const,
   /** The Readings of one of your items (`GET /me/library/items/{id}/readings`). */
