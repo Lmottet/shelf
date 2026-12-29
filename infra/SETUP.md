@@ -213,7 +213,7 @@ Static assets on Cloudflare Workers, and a small Worker for the public blog (`ap
 - **The token:** Cloudflare > My Profile > API Tokens > Create Token, template **Edit Cloudflare Workers**, limited to your account and your domain's zone. Store it as the `CLOUDFLARE_API_TOKEN` secret of the `production` Environment, and the account ID (in the dashboard URL) as the `CLOUDFLARE_ACCOUNT_ID` variable.
 - The app is served on the bare domain. Don't create a DNS record for it: the first deploy creates it, and refuses to take over an existing one.
 - **Security headers:** the build writes `_headers` beside the assets (`apps/web/src/libs/security-headers.ts`), which Cloudflare applies to every asset. Its Content Security Policy allows the API in `VITE_API_URL` and the inline scripts of `index.html`, so a script Cloudflare injects (Web Analytics, Rocket Loader) is blocked until the policy names it.
-- **The blog's Worker:** it copies those headers onto the pages it writes. Its errors are in the dashboard (Workers & Pages > `shelf-web` > Logs); nothing is emailed, so add an uptime monitor on `https://<your-domain>/blog` beside the API's ("Domain and uptime"). `apps/web/public/robots.txt` names the sitemap's address: change it with the domain.
+- **The blog's Worker:** it copies those headers onto the pages it writes. Its errors are in the dashboard (Workers & Pages > `shelf-web` > Logs); nothing is emailed, so the blog has its own uptime monitor ("Domain and uptime"). `apps/web/public/robots.txt` names the sitemap's address: change it with the domain.
 - **Rolling back a deploy:** revert the merge commit and merge the revert. A deploy that failed leaves the previous one live.
 - **Error reports:** the deploy gives the build `SENTRY_WEB_DSN` and uploads its source maps with `SENTRY_AUTH_TOKEN`, then deletes them. A failed upload (Sentry down, a bad token) only warns, and that release's web stacks stay minified. **A Deploy fails before releasing the API while either is missing**, so set both before merging the change that reads them:
   1. In Sentry, set up the project `shelf-web` as `shelf-api` was ("Error reports (Sentry)"): IP storage off, the `$user.geo.**` removal rule, one email alert on a new issue or a regression. (Done 2026-12-27.)
@@ -231,6 +231,7 @@ Adding or changing the `api.` address also means: `PUBLIC_API_URL` and `WEB_ORIG
 - Two [UptimeRobot](https://uptimerobot.com) HTTP monitors on the domain, every 5 minutes, both alerting by email (both up since 2026-12-27):
   - `https://api.<your-domain>/healthz`: the API is up. The ping also keeps the free instance awake.
   - `https://api.<your-domain>/healthz/bot`: fails with 503 once the bot has been disconnected from Discord for more than 5 minutes. It stays green while no `DISCORD_BOT_TOKEN` is set.
+- One UptimeRobot **keyword** monitor on `https://<your-domain>/blog`, every 5 minutes, alerting by email when the keyword `application/atom+xml` (the feed link) does **not** exist. A plain HTTP monitor would stay green with the Worker gone: the app's page answers 200 at any address.
 - Render's own health check (`render.yaml`) stays on `/healthz`, so a bot problem never restarts the API.
 
 ## Rollback
