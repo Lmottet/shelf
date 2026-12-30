@@ -57,8 +57,8 @@ describe('the signed-in frame', () => {
     const { user } = renderApp('/');
 
     await screen.findByRole('button', { name: `Menu${NNBSP}: Ada` });
-    // The skip link, the app name, the five places, “Add”, then the user menu.
-    for (let stop = 0; stop < 9; stop++) await user.tab();
+    // The skip link, the app name, the five places, then the user menu.
+    for (let stop = 0; stop < 8; stop++) await user.tab();
     expect(screen.getByRole('button', { name: `Menu${NNBSP}: Ada` })).toHaveFocus();
     await user.keyboard('{Enter}');
 
