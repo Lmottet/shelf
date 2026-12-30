@@ -8,12 +8,15 @@ import {
   getGetAuthorUrl,
   getGetEditionHoldersUrl,
   getGetEditionUrl,
+  getGetOwnLibraryBadgesUrl,
   getGetSeriesUrl,
   getListReadingsUrl,
+  getStartSittingUrl,
   getViewLibraryUrl,
 } from '@shelf/contract';
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
+import { noBadges } from '@/test/home';
 import { anItem, aReading, fakeLibrary, quotesAndLoans } from '@/test/library';
 import { aLibraryView, graceId } from '@/test/member-library';
 import { renderApp } from '@/test/render-app';
@@ -70,6 +73,27 @@ describe('a read', () => {
 });
 
 describe('after a change', () => {
+  it('reads your Badges again once the timer is started', async () => {
+    const item = anItem('Kindred', { reading: true });
+    fakeLibrary(item);
+    const badges = counted(getGetOwnLibraryBadgesUrl(), noBadges);
+    const startUrl = apiUrl(getStartSittingUrl(':id', ':readingId'));
+    const sitting = { id: 's', started_at: new Date().toISOString(), ended_at: null };
+    server.use(http.post(startUrl, () => HttpResponse.json(sitting, { status: 201 })));
+    const { router, user } = renderApp('/stats', en);
+    await waitFor(() => {
+      expect(badges.times).toBe(1);
+    });
+
+    await router.navigate({ to: '/' });
+    await user.click(await screen.findByRole('button', { name: 'Start timer: Kindred' }));
+    await router.navigate({ to: '/stats' });
+
+    await waitFor(() => {
+      expect(badges.times).toBe(2);
+    });
+  });
+
   it('reads who holds the book again, and your Library as members see it', async () => {
     const item = anItem('Kindred');
     const edition = { ...item.edition, id: bookId };

@@ -6,7 +6,7 @@ import { editionSubjects, type Subject } from '@/libs/invalidation';
 export const itemSubjects = ['library-item', 'reading', 'progress-entry', 'loan', 'tag', ...editionSubjects] as const satisfies readonly Subject[];
 
 /** Figures for a year: what was read, its pages and Tags, the Loans given and the Reading goal. */
-export const statsSubjects = [...itemSubjects, 'reading-goal'] as const satisfies readonly Subject[];
+export const statsSubjects = [...itemSubjects, 'reading-goal', 'sitting'] as const satisfies readonly Subject[];
 
 /** Books finished, each with your rating. */
 export const finishedSubjects = ['library-item', 'reading', ...editionSubjects] as const satisfies readonly Subject[];
@@ -20,9 +20,16 @@ export const badgeSubjects = [
   'quote',
   'loan',
   'reading-goal',
+  'sitting',
 ] as const satisfies readonly Subject[];
 
 /** Readings and progress entries: their percentages are worked out from the Edition's Length. */
 export const readingSubjects = ['reading', 'progress-entry', 'edition'] as const satisfies readonly Subject[];
 
 export const quoteSubjects = ['quote'] as const satisfies readonly Subject[];
+
+/** The Sittings of one Reading, which go with it. */
+export const sittingSubjects = ['sitting', 'reading'] as const satisfies readonly Subject[];
+
+/** The running timer, with the title of the book it is on. */
+export const timerSubjects = [...sittingSubjects, 'library-item', 'edition'] as const satisfies readonly Subject[];

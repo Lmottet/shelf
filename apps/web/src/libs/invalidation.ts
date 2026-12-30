@@ -22,6 +22,7 @@ export type Subject =
   | 'reading-goal'
   | 'series'
   | 'session'
+  | 'sitting'
   | 'song'
   | 'tag'
   | 'tag-suggestion'

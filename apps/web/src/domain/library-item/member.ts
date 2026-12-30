@@ -18,7 +18,7 @@ import { memberLibraryKeys } from '@shelf/shared';
 import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
 
-import { badgeSubjects, finishedSubjects, itemSubjects, quoteSubjects, readingSubjects, statsSubjects } from './subjects';
+import { badgeSubjects, finishedSubjects, itemSubjects, quoteSubjects, readingSubjects, sittingSubjects, statsSubjects } from './subjects';
 
 // Someone else's copy, read-only.
 
@@ -110,6 +110,7 @@ export function useMemberLoans(libraryId: string, itemId: string) {
 
 export function useMemberSittings(libraryId: string, itemId: string, readingId: string) {
   return useQuery({
+    meta: { shows: sittingSubjects },
     queryKey: memberLibraryKeys.sittings(libraryId, itemId, readingId),
     queryFn: ({ signal }) => unwrap(listLibraryItemSittings(libraryId, itemId, readingId, { signal })),
   });
