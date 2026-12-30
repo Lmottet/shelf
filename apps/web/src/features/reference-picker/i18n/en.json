@@ -1,0 +1,15 @@
+{
+  "chosen": "Books and series chosen",
+  "chosenAll": "Books, series and authors chosen",
+  "results": "Found",
+  "series": "Series",
+  "author": "Author",
+  "hint": "Search by title, author, ISBN or series name. Up to {{max}}.",
+  "hintAll": "Search books by title, author or ISBN, series and authors by name. Up to {{max}}.",
+  "full": "That’s {{max}}, the most it takes.",
+  "none": "Nothing found.",
+  "up": "Move {{name}} up",
+  "down": "Move {{name}} down",
+  "remove": "Remove {{name}}",
+  "add": "Not found? Add it by ISBN (new tab)"
+}

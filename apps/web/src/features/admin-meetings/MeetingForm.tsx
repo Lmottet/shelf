@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Meeting, MeetingChanges, NewMeeting } from '@shelf/contract/model';
@@ -14,9 +14,9 @@ import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { ReferencePicker } from '@/features/reference-picker/ReferencePicker';
 
-import { changesOf, endOf, inputOf, instantOf, isDay, isWebAddress, valuesOf, type MeetingValues } from './form-values';
-import { ReferencesField } from './ReferencesField';
+import { changesOf, endOf, inputOf, instantOf, isDay, isWebAddress, MAX_REFERENCES, valuesOf, type MeetingValues } from './form-values';
 
 /** Who hears of a save, going by the start typed. */
 function WhoIsTold({ start, isNew }: Readonly<{ start: string | null; isNew: boolean }>) {
@@ -121,7 +121,11 @@ export function MeetingForm({ meeting, isBusy, error, isLeaving, onSave }: Reado
             >
               {(field) => <Input type='url' autoComplete='off' maxLength={2000} {...field} />}
             </Field>
-            <ReferencesField control={form.control} />
+            <Controller
+              control={form.control}
+              name='references'
+              render={({ field }) => <ReferencePicker label={t('books.label')} value={field.value} onChange={field.onChange} max={MAX_REFERENCES} />}
+            />
             <Field control={form.control} name='description' label={t('form.description')}>
               {(field) => <Textarea rows={5} maxLength={2000} {...field} />}
             </Field>

@@ -1,4 +1,5 @@
 import '@/features/meeting-view/i18n';
+import '@/features/reference-picker/i18n';
 
 import { registerTranslations } from '@/libs/i18n/registry';
 

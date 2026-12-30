@@ -1,0 +1,117 @@
+{
+  "title": "Blog",
+  "new": "New post",
+  "drafts": "Drafts",
+  "published": "Published",
+  "empty": "No post yet.",
+  "by": "By {{name}}",
+  "publishedOn": "Published on {{date}}",
+  "updatedOn": "Updated {{date}}",
+  "draft": "Draft",
+  "create": {
+    "name": "Title",
+    "language": "Language",
+    "submit": "Create the draft",
+    "cancel": "Cancel",
+    "description": "The post opens as a draft. Its address is made from the title."
+  },
+  "back": "All posts",
+  "offer": {
+    "text": "This browser kept text from {{when}} that wasn’t saved.",
+    "restore": "Restore it",
+    "discard": "Discard it",
+    "title": "Discard the unsaved text?",
+    "warning": "What this browser kept goes for good. The saved post stays.",
+    "keep": "Keep it"
+  },
+  "actions": {
+    "save": "Save",
+    "saved": "Saved.",
+    "publish": "Publish",
+    "unpublish": "Unpublish",
+    "liveNote": "Saving changes what readers see.",
+    "firstNote": "The first publish fixes the address and the date for good.",
+    "textFailed": "The text and details weren’t saved. {{reason}}",
+    "referencesFailed": "The books, series and authors weren’t saved. {{reason}}"
+  },
+  "leave": "Not saved to Hexbound. This browser keeps a copy you can restore.",
+  "form": {
+    "title": "Title",
+    "titleRequired": "Give the post a title.",
+    "body": "Text",
+    "bodyHint": "Markdown.",
+    "excerpt": "Excerpt",
+    "excerptHint": "Left empty, the start of the text is shown.",
+    "language": "Language",
+    "rating": "Your rating",
+    "noRating": "Remove the rating",
+    "slug": "Address",
+    "slugHint": "Lowercase letters, numbers and hyphens.",
+    "slugFrozen": "Fixed since the first publish.",
+    "slugInvalid": "Use lowercase letters and numbers, joined by single hyphens, 80 characters at most.",
+    "slugTaken": "Another post already has this address.",
+    "references": "Books, series and authors"
+  },
+  "details": "What goes with it",
+  "poster": {
+    "title": "Poster",
+    "choose": "Pick one of the post’s images",
+    "image": "Image {{number}}",
+    "upload": "Upload a poster",
+    "uploading": "Uploading…",
+    "remove": "Remove the poster",
+    "alt": "Poster description",
+    "altHint": "What it shows, for readers who can’t see it.",
+    "altRequired": "Describe the poster."
+  },
+  "toolbar": {
+    "label": "Formatting",
+    "bold": "Bold (Ctrl+B)",
+    "italic": "Italic (Ctrl+I)",
+    "heading": "Heading",
+    "link": "Link (Ctrl+K)",
+    "bullet": "Bulleted list",
+    "number": "Numbered list",
+    "quote": "Quote",
+    "image": "Image",
+    "memo": "Markdown memo"
+  },
+  "memo": {
+    "title": "Markdown memo",
+    "description": "What you can type by hand.",
+    "bold": "bold",
+    "italic": "italic",
+    "heading": "Heading",
+    "link": "words",
+    "list": "item",
+    "quote": "quoted line",
+    "table": "Table",
+    "rule": "A line across the page",
+    "close": "Close"
+  },
+  "image": {
+    "title": "Add an image",
+    "description": "Describe it for readers who can’t see it. You can leave this empty.",
+    "alt": "Image description",
+    "add": "Add",
+    "adding": "Uploading…",
+    "cancel": "Cancel",
+    "type": "The image must be a PNG, JPEG or WebP.",
+    "size": "The image must be 5 MB or less.",
+    "failed": "The image couldn’t be uploaded."
+  },
+  "view": {
+    "label": "View",
+    "write": "Write",
+    "preview": "Preview",
+    "hide": "Hide the preview",
+    "show": "Show the preview"
+  },
+  "delete": {
+    "action": "Delete the post",
+    "title": "Delete “{{name}}”?",
+    "warning": "It goes for good, with its images.",
+    "keep": "Keep it",
+    "confirm": "Delete it"
+  }
+}

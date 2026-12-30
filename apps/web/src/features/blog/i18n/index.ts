@@ -1,3 +1,5 @@
+import '@/features/post-view/i18n';
+
 import { registerTranslations } from '@/libs/i18n/registry';
 
 import en from './en.json';

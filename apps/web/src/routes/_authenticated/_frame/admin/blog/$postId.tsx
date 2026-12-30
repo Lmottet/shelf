@@ -1,16 +1,9 @@
-import '@/features/admin/i18n';
+import '@/features/admin-blog/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
-
-import { PageTitle } from '@/components/layout/PageTitle';
+import { PostPage } from '@/features/admin-blog/PostPage';
 
 export const Route = createFileRoute('/_authenticated/_frame/admin/blog/$postId')({
-  component: Page,
+  component: PostPage,
 });
-
-function Page() {
-  const { t } = useTranslation('admin');
-  return <PageTitle>{t('post')}</PageTitle>;
-}

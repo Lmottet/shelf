@@ -6,19 +6,12 @@
   "languages": "Articles par langue",
   "all": "Tous",
   "older": "Articles plus anciens",
-  "by": "Par {{name}}",
-  "updated": "Mis à jour le {{date}}",
-  "verdict": "Avis",
   "nothing": "Rien de publié pour l’instant.",
   "nothingInLanguage": {
     "fr": "Aucun article en français.",
     "en": "Aucun article en anglais."
   },
   "allPosts": "Tous les articles",
-  "mentioned": "Cités dans cet article",
-  "series": "Série",
-  "author": "Autrice ou auteur",
-  "bnf": "Source : BnF, {{date}}",
   "notFound": {
     "title": "Page introuvable",
     "description": "Cette adresse ne mène à aucun article."

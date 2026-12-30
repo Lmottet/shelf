@@ -30,8 +30,3 @@ The Blog place in Admin mode.
 ## In the address
 
 Nothing.
-
-## Endpoints
-
-- `GET /admin/blog/posts`.
-- `POST /admin/blog/posts`.

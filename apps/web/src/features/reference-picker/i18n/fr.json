@@ -1,0 +1,15 @@
+{
+  "chosen": "Livres et séries choisis",
+  "chosenAll": "Livres, séries et auteurs choisis",
+  "results": "Trouvés",
+  "series": "Série",
+  "author": "Autrice ou auteur",
+  "hint": "Cherche par titre, auteur, ISBN ou nom de série. {{max}} au maximum.",
+  "hintAll": "Cherche un livre par titre, auteur ou ISBN, une série ou un auteur par son nom. {{max}} au plus.",
+  "full": "{{max}}, c’est le maximum.",
+  "none": "Rien trouvé.",
+  "up": "Monter {{name}}",
+  "down": "Descendre {{name}}",
+  "remove": "Retirer {{name}}",
+  "add": "Introuvable ? Ajoute-le par ISBN (nouvel onglet)"
+}

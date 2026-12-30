@@ -10,6 +10,7 @@ export type Subject =
   | 'answer'
   | 'author'
   | 'birthday'
+  | 'blog-post'
   | 'command-reply'
   | 'discord-link'
   | 'edition'

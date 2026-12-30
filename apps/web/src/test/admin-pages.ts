@@ -7,7 +7,8 @@ export const adminPages = [
   { path: '/admin/meetings/new', fr: 'Nouvelle rencontre', en: 'New meeting' },
   { path: `/admin/meetings/${id}`, fr: 'Mardi 14 janvier 2020', en: 'Tuesday, January 14, 2020' },
   { path: '/admin/blog', fr: 'Blog', en: 'Blog' },
-  { path: `/admin/blog/${id}`, fr: 'Article', en: 'Blog post' },
+  // Its title is the one of `aPost()` (`./blog`), which its page must be served.
+  { path: `/admin/blog/${id}`, fr: 'Winter reads', en: 'Winter reads' },
   { path: '/admin/catalogue/books', fr: 'Catalogue', en: 'Catalogue' },
   { path: `/admin/catalogue/books/${id}`, fr: 'Livre', en: 'Book' },
   { path: '/admin/catalogue/authors', fr: 'Catalogue', en: 'Catalogue' },

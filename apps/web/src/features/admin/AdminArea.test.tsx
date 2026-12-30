@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { adminPages } from '@/test/admin-pages';
 import { aMe, aProblem, meHandler } from '@/test/api';
+import { aPost, postReads } from '@/test/blog';
 import { itemsHandler } from '@/test/library';
 import { adminMeetingReads } from '@/test/meetings';
 import { memberPages, noDiscordLink } from '@/test/member-pages';
@@ -14,7 +15,7 @@ const asMember = () => meHandler(aMe({ language: 'en', role: 'member' }));
 const en = { languages: ['en'] };
 
 beforeEach(() => {
-  server.use(...adminMeetingReads());
+  server.use(...adminMeetingReads(), ...postReads(() => [aPost()]));
 });
 
 const places = [

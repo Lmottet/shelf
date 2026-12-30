@@ -4,9 +4,9 @@ import type { BlogPostSummary, Language } from '@shelf/contract/model';
 import { languages } from '@shelf/shared';
 
 import { Button } from '@/components/ui/button';
+import { PostFacts } from '@/features/post-view/PostFacts';
 
 import { blogFeedHref, blogListHref, blogPostHref } from './links';
-import { PostFacts } from './PostFacts';
 
 /** All, or one language: plain links, the current one underlined. */
 function Languages({ picked }: Readonly<{ picked: Language | undefined }>) {

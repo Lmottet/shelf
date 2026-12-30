@@ -6,19 +6,12 @@
   "languages": "Posts by language",
   "all": "All",
   "older": "Older posts",
-  "by": "By {{name}}",
-  "updated": "Updated {{date}}",
-  "verdict": "Verdict",
   "nothing": "Nothing published yet.",
   "nothingInLanguage": {
     "fr": "No post in French.",
     "en": "No post in English."
   },
   "allPosts": "All posts",
-  "mentioned": "Mentioned in this post",
-  "series": "Series",
-  "author": "Author",
-  "bnf": "Source: BnF, {{date}}",
   "notFound": {
     "title": "We can’t find this",
     "description": "This address doesn’t lead to any post."
