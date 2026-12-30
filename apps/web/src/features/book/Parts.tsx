@@ -19,7 +19,7 @@ export const textLink = 'rounded-sm font-medium text-primary underline underline
 /** A section with something in it takes a row of its own, under a rule. */
 export const filled = 'basis-full border-t pt-4';
 /** An empty one is only the button that fills it: they share a last row. */
-export const bare = `order-2 ${touch}`;
+export const bare = `relative -left-2.5 order-2 ${touch}`;
 
 /** One part of the page under its own heading, with what can be added to it beside the heading. */
 export function Section({

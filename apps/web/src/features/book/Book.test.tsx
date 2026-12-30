@@ -62,6 +62,28 @@ async function act(user: ReturnType<typeof renderApp>['user'], name: string) {
   await user.click(await screen.findByRole('menuitem', { name }));
 }
 
+/** Grace holds the book too, with a spoiler written about it. */
+function graceHas(item: OwnLibraryItem) {
+  reads(item, {
+    holders: {
+      owners: [{ library_id: 'lib-2', item_id: item.id, lent: true, user: { id: 'u-2', display_name: 'Grace' } }],
+      others: [],
+      same_tome: [],
+    },
+  });
+  server.use(
+    get(getViewLibraryUrl('lib-2'), () =>
+      HttpResponse.json({
+        library: { id: 'lib-2', is_own: false, owner: { id: 'u-2', display_name: 'Grace' } },
+        items: [{ ...item, lent: true, notes: null }],
+      }),
+    ),
+    get(getListLibraryItemQuotesUrl('lib-2', item.id), () => HttpResponse.json([{ ...aQuote(item), text: 'The ending.', spoiler: true }])),
+    get(getListLibraryItemReadingsUrl('lib-2', item.id), () => HttpResponse.json([])),
+    get(getListLibraryItemLoansUrl('lib-2', item.id), () => HttpResponse.json([])),
+  );
+}
+
 describe('A book', () => {
   it('shows the book, your copy and what can be added to it', async () => {
     const item = anItem('Piranesi', { author: 'Susanna Clarke' });
@@ -114,6 +136,11 @@ describe('A book', () => {
     expect(await screen.findByRole('button', { name: 'Resume' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Read Kindred again' })).toBeVisible();
     expect(sent).toEqual([{ outcome: 'abandoned', finished_on: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string }]);
+
+    await user.click(screen.getByRole('button', { name: 'Resume' }));
+    await waitFor(() => {
+      expect(sent.at(-1)).toEqual({ finished_on: null });
+    });
   });
 
   it('writes a Quote in place, and says what keeps it from being saved', async () => {
@@ -206,24 +233,7 @@ describe('A book', () => {
   it('shows someone’s copy in the place of yours, their spoilers hidden until pressed', async () => {
     const item = anItem('Kindred');
     fakeLibrary();
-    reads(item, {
-      holders: {
-        owners: [{ library_id: 'lib-2', item_id: item.id, lent: true, user: { id: 'u-2', display_name: 'Grace' } }],
-        others: [],
-        same_tome: [],
-      },
-    });
-    server.use(
-      get(getViewLibraryUrl('lib-2'), () =>
-        HttpResponse.json({
-          library: { id: 'lib-2', is_own: false, owner: { id: 'u-2', display_name: 'Grace' } },
-          items: [{ ...item, lent: true, notes: null }],
-        }),
-      ),
-      get(getListLibraryItemQuotesUrl('lib-2', item.id), () => HttpResponse.json([{ ...aQuote(item), text: 'The ending.', spoiler: true }])),
-      get(getListLibraryItemReadingsUrl('lib-2', item.id), () => HttpResponse.json([])),
-      get(getListLibraryItemLoansUrl('lib-2', item.id), () => HttpResponse.json([])),
-    );
+    graceHas(item);
     const { user, router } = open(item);
 
     await user.click(await screen.findByRole('link', { name: 'Grace' }));
@@ -237,6 +247,22 @@ describe('A book', () => {
     await waitFor(() => {
       expect(router.state.location.search).toEqual({});
     });
+  });
+
+  it('keeps what you were typing while you look at someone else’s copy', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    graceHas(item);
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Add notes' }));
+    await user.type(screen.getByRole('textbox', { name: /notes/i }), 'Half a thought');
+    await user.click(screen.getByRole('link', { name: 'Grace' }));
+    expect(await screen.findByRole('heading', { name: 'Grace’s copy' })).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Back to yours' }));
+
+    expect(await screen.findByRole('textbox', { name: /notes/i })).toHaveValue('Half a thought');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('ignores a person who does not have the book, and says so of a book that does not exist', async () => {

@@ -108,7 +108,7 @@ function Score({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const rate = useRating(item);
   const rating = rate.isPending ? rate.variables : item.rating;
   return (
-    <div className='flex flex-col items-start gap-2'>
+    <div className='flex flex-col items-start gap-2 max-sm:-ml-2'>
       <RatingInput title={item.edition.title} rating={rating ?? 0} onRate={rate.mutate} />
       <Failure error={rate.error} />
     </div>
