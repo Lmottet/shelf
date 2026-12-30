@@ -32,8 +32,8 @@ interface ShelvesProps {
   onSearch: (change: Criteria) => void;
 }
 
-/** What an empty list asks to add. */
-const emptyListSearch = { library: {}, wishlist: { as: 'wishlist' } } as const;
+/** What each list asks to add. */
+const searchToAdd = { library: {}, wishlist: { as: 'wishlist' } } as const;
 
 /** My library or the Wishlist: the books on their shelves, searched, sorted and filtered in the browser. */
 export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
@@ -64,8 +64,8 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
   if (listed.length === 0) {
     return (
       <EmptyState message={t(`empty.${name}`)}>
-        <Button asChild variant='outline' className='max-sm:h-11'>
-          <Link to='/library/add' search={emptyListSearch[name]} ref={takeLostFocus}>
+        <Button asChild className='max-sm:h-11'>
+          <Link to='/library/add' search={searchToAdd[name]} ref={takeLostFocus}>
             <Plus aria-hidden />
             {t('add')}
           </Link>
@@ -88,7 +88,15 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
 
   return (
     <div className='flex flex-col gap-6'>
-      <TitleNote>{t('count', { count: listed.length })}</TitleNote>
+      <TitleNote>
+        <span>{t('count', { count: listed.length })}</span>
+        <Button asChild size='sm' className='ml-auto max-sm:h-11'>
+          <Link to='/library/add' search={searchToAdd[name]}>
+            <Plus aria-hidden />
+            {t('add')}
+          </Link>
+        </Button>
+      </TitleNote>
       <Toolbar
         criteria={criteria}
         sort={sort}

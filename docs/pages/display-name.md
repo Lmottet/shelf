@@ -1,7 +1,6 @@
 # Choosing a name (`/display-name`)
 
-Shared rules are in [`shared.md`](shared.md). Outside the app's frame: no navigation and no "Add",
-but the header's account menu.
+Shared rules are in [`shared.md`](shared.md). Outside the app's frame: no navigation, only the header's account menu.
 
 ## Purpose
 

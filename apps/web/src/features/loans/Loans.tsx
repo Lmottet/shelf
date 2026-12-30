@@ -176,7 +176,7 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
             // Borrowed draws on both lists.
             failed !== null,
             <Empty text={t('emptyBorrowed')}>
-              <Button asChild variant='outline' className='max-sm:h-11'>
+              <Button asChild className='max-sm:h-11'>
                 <Link to='/library/add' search={{ as: 'borrowed' }}>
                   <Plus aria-hidden />
                   {t('add')}

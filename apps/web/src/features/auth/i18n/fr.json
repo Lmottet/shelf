@@ -1,5 +1,5 @@
 {
-  "intro": "On se connecte, et on retrouve sa $t(domain:library, lowercase).",
+  "intro": "Connecte-toi pour retrouver ta $t(domain:library, lowercase).",
   "signIn": "Continuer avec Google",
   "privacy": "Confidentialité",
   "refused": "La connexion n’a pas marché. Hexbound est sur invitation : mieux vaut utiliser le compte Google invité, ou demander à la personne qui a envoyé l’invitation.",

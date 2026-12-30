@@ -80,13 +80,12 @@ describe('entering and leaving Admin mode', () => {
 });
 
 describe('the Admin navigation', () => {
-  it('replaces the member one, without “Add”', async () => {
+  it('replaces the member one', async () => {
     server.use(asAdmin());
     renderApp('/admin/members', en);
 
     expect(hrefs(await linksOf('Navigation'))).toEqual(places.map(({ name, path }) => [name, path]));
     expect(screen.getAllByRole('navigation', { name: 'Navigation' })).toHaveLength(1);
-    expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Add' })).not.toBeInTheDocument();
   });
 
   it.each([

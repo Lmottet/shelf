@@ -47,7 +47,6 @@ describe('a User without a display name', () => {
     expect(await screen.findByRole('heading', { name: 'Choose your display name' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/display-name');
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Add' })).not.toBeInTheDocument();
   });
 
   it('finds the field filled in with their Google name', async () => {
