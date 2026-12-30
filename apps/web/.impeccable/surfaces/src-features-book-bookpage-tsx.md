@@ -8,7 +8,7 @@ related_targets: []
 # The book page (issue #421)
 
 Mode: operate. Audience: a member looking at or updating one book, on phone and desktop equally.
-Source of behaviour: docs/pages/book.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 
 ## Decided with the maintainer (2026-12-29)

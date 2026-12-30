@@ -8,7 +8,7 @@ related_targets: []
 # A member's Library (issue #424)
 
 Mode: operate. Audience: a member looking through another's books, Wishlist and stats, read-only, on desktop and phone equally.
-Source of behaviour: docs/pages/member-library.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts, no telemetry.
 
 ## Decided with the maintainer (2026-12-29)

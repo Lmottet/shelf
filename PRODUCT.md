@@ -48,7 +48,7 @@ There are no real testimonials, user counts, press or blog content yet. Do not i
 
 ## UX Principles
 
-They apply to both apps, to push notifications and to the Discord bot, which speaks in the same voice: its replies, command descriptions and Meeting posts follow principles 1 and 2 and "Words on screen". Only the texts Admins write for it (Songs, Triggers, Birthdays, replies) keep their own tone. Page files (`docs/pages/`) cite the principles by number.
+They apply to both apps, to push notifications and to the Discord bot, which speaks in the same voice: its replies, command descriptions and Meeting posts follow principles 1 and 2 and "Words on screen". Only the texts Admins write for it (Songs, Triggers, Birthdays, replies) keep their own tone. `docs/pages/shared.md` cites the principles by number.
 
 1. **Everyday words.** Copy says "book", not Library Item. `GLOSSARY.md` rules code and docs; "Words on screen" rules copy. French is casual, the way you would say it aloud to a friend (« Ça n’a pas marché », not « L’opération a échoué »), without slang. It says "tu", never "vous", and addresses someone only where that helps, sign-in's description included; sign-in's error messages, the privacy page and the public blog address nobody directly (the English privacy page says "you").
 2. **Warm in few places.** First visit, empty states, a finished book and a Badge get one warm line each. Everything else is plain: no jokes, mascot voice or exclamation marks. Proxy, the mascot, is a comfy visual on the web: silent and delicately interactive, but not the voice.

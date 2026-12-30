@@ -8,7 +8,7 @@ related_targets: []
 # Admin Meetings (issue #429)
 
 Mode: operate. Audience: an Admin at a desk, planning a Meeting, changing it, and recording who came.
-Source of behaviour: docs/pages/admin-meetings.md, admin-meeting.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world at Admin density, WCAG 2.2 AA, fr and en, no toasts, no drawers, no terracotta.
 
 ## Decided with the maintainer (2026-12-30)

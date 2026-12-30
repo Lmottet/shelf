@@ -8,7 +8,7 @@ related_targets: ['src/features/auth/LoginPage.tsx', 'src/features/display-name/
 # Sign-in, display name and Profile (issue #428)
 
 Mode: operate. Audience: an invited person signing in for the first time, and a member changing their name or language or signing a device out.
-Source of behaviour: docs/pages/login.md, display-name.md, profile.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 
 ## Decided with the maintainer (2026-12-29)

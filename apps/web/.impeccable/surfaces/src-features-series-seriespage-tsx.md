@@ -8,7 +8,7 @@ related_targets: ['src/features/author/AuthorPage.tsx']
 # The Author and Series pages (issue #425)
 
 Mode: operate. Audience: a member looking along an author's or a series' books, on phone and desktop equally.
-Source of behaviour: docs/pages/author.md, series.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 
 ## Decided with the maintainer (2026-12-29)

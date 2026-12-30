@@ -1,8 +1,7 @@
 # Behaviour shared by every page
 
-Page files in this folder rely on these rules and don't restate them. A page file says only where
-it needs something else. They describe behaviour, not layout or styling. A page file states intended behaviour; its `Web:` issue
-says whether it is built. Once built, code and tests win on detail. Principle numbers are the
+The rules every screen follows, which no single piece of code states. They describe behaviour, not
+layout or styling; what one screen does is in its code and tests. Principle numbers are the
 "UX Principles" in [`PRODUCT.md`](../../PRODUCT.md).
 
 ## Choosing a member
@@ -13,8 +12,7 @@ someone outside the group lets you type a name instead.
 ## "Yours" marks
 
 A list of books that is not your own Library marks each book you have: "you have it" (owned or
-borrowed) or "on your Wishlist", and finished, being read or stopped, in the words of
-[My library](library.md). A wished book reads "You · Wishlist · " followed by where you are with it.
+borrowed) or "on your Wishlist", and finished, being read or stopped. A wished book reads "You · Wishlist · " followed by where you are with it.
 Other books show nothing. The group shows the marks only, with no Start or Finish.
 
 ## Authors and Series typed by hand
@@ -27,11 +25,6 @@ spaces, is that one.
 A quiet line (principle 3) is for something dated today or yesterday, shown once beside what it is
 about. This browser remembers which it has shown, on any page, so another device shows them once
 more. A reached Reading goal's Badge adds no second line.
-
-## Endpoints
-
-A page's "Endpoints" section lists what to build against. Once the page is built, only the calls that
-are not obvious stay.
 
 ## Page, dialog, or in place
 
@@ -62,7 +55,7 @@ On desktop, from about 1024 px wide, opening a book or a Meeting from a list kee
 - Leaving a page with unsaved changes asks first.
 
 A book of yours in a list that is not a Library (a Series, an Author, a Meeting) also offers Start
-or Finish beside its mark, as on [My library](library.md).
+or Finish beside its mark, in one press, dated today.
 
 ## Confirming
 

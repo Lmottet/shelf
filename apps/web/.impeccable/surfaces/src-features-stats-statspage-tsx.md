@@ -8,7 +8,7 @@ related_targets: []
 # Stats (issue #423)
 
 Mode: operate. Audience: a member looking back at a year of reading (about 15 to 35 books) and setting a goal, on phone or desktop.
-Source of behaviour: docs/pages/stats.md, shared.md. Frame: #417. Out of scope: the read-only stats tab of another member's Library.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417. Out of scope: the read-only stats tab of another member's Library.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts, no chart library.
 
 ## Decided with the maintainer (2026-12-29)

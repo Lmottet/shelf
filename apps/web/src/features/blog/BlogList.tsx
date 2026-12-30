@@ -56,7 +56,7 @@ function Entry({ post }: Readonly<{ post: BlogPostSummary }>) {
   );
 }
 
-/** The published Posts, a page at a time (docs/pages/blog.md). */
+/** The published Posts, a page at a time. */
 export function BlogList({
   posts,
   picked,

@@ -1,6 +1,6 @@
 import type { PostValues } from './post-values';
 
-// Unsaved text kept in this browser (docs/pages/admin-post.md), so that a crash or a lost Session
+// Unsaved text kept in this browser, so that a crash or a lost Session
 // loses nothing. It never leaves the browser.
 
 export interface LocalCopy {

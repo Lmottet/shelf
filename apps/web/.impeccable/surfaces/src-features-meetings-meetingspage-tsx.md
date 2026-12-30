@@ -8,7 +8,7 @@ related_targets: ['src/features/meetings/MeetingPage.tsx']
 # Book club and Meeting pages (issue #426)
 
 Mode: operate. Audience: a member, on a phone or desktop, checking when the club meets and what to read, and saying whether they are going.
-Source of behaviour: docs/pages/meetings.md, meeting.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 
 ## Decided with the maintainer (2026-12-29)

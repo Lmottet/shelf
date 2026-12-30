@@ -8,7 +8,7 @@ related_targets: ['src/features/admin-catalogue/SuggestionsPage.tsx', 'src/featu
 # Admin Tags and Tag Suggestions (issue #432)
 
 Mode: operate. Audience: an Admin at a desk, keeping the Tag list and clearing Suggestions.
-Source of behaviour: docs/pages/admin-tags.md, admin-tag-suggestions.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world at Admin density, WCAG 2.2 AA, fr and en, no toasts, no drawers, no terracotta.
 
 ## Decided with the maintainer (2026-12-30, "go" on the brief)

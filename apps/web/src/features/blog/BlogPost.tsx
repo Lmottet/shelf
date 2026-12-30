@@ -17,7 +17,7 @@ function BackToList() {
 }
 
 /**
- * One Post (docs/pages/blog-post.md), shown in its own language: the i18n instance must be in it.
+ * One Post, shown in its own language: the i18n instance must be in it.
  * `bodyHtml` is the body, its Markdown already rendered with raw HTML off.
  */
 export function BlogPost({ post, bodyHtml }: Readonly<{ post: PublicBlogPost; bodyHtml: string }>) {
