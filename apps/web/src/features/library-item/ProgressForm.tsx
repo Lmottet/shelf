@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { useLogProgress } from '@/domain/library-item/queries';
@@ -20,13 +21,11 @@ const standing = ({ progress, edition }: OwnLibraryItem): Typed =>
 interface ProgressFormProps {
   item: OwnLibraryItem;
   readingId: string;
-  /** Says whether something typed is not saved yet. */
-  onDirty: (isDirty: boolean) => void;
   onSaved: (entry: ProgressEntry) => void;
 }
 
 /** Type where you are and confirm: dated today. */
-export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<ProgressFormProps>) {
+export function ProgressForm({ item, readingId, onSaved }: Readonly<ProgressFormProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const id = useId();
   const log = useLogProgress(item);
@@ -50,12 +49,7 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
     };
   }, [isSaved]);
 
-  useEffect(() => {
-    onDirty(isDirty);
-    return () => {
-      onDirty(false);
-    };
-  }, [isDirty, onDirty]);
+  useDirty(isDirty);
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();

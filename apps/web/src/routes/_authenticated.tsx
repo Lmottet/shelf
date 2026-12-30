@@ -2,6 +2,7 @@ import '@/components/i18n';
 
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
+import { DirtyProvider } from '@/capabilities/unsaved-changes/Dirty';
 import { GuardError } from '@/components/feedback/CantReachShelf';
 import { requireSignedIn } from '@/libs/session/session';
 
@@ -14,5 +15,13 @@ export const Route = createFileRoute('/_authenticated')({
   errorComponent: GuardError,
   // In the main bundle with the route: with no network, its own chunk could not be fetched.
   codeSplitGroupings: [['component']],
-  component: Outlet,
+  component: SignedIn,
 });
+
+function SignedIn() {
+  return (
+    <DirtyProvider>
+      <Outlet />
+    </DirtyProvider>
+  );
+}

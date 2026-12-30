@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
-import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { Cover } from '@/components/ui/cover';
 import { authorNames } from '@/domain/edition/author-names';
 import { isAtEnd } from '@/features/library-item/position';
@@ -37,8 +36,6 @@ export function ReadingCard({ item, finishedElsewhere }: Readonly<ReadingCardPro
     },
     { finishedElsewhere, menu: 'stop' },
   );
-  const setDirty = useDirty();
-  const setTimerDirty = useDirty();
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
   const at = readingPosition(item, itemT);
   const percent = reading ? item.progress?.percent : null;
@@ -81,7 +78,6 @@ export function ReadingCard({ item, finishedElsewhere }: Readonly<ReadingCardPro
             <ProgressForm
               item={item}
               readingId={reading.id}
-              onDirty={setDirty}
               onSaved={(entry) => {
                 setAtEnd(isAtEnd(edition, entry));
               }}
@@ -91,7 +87,6 @@ export function ReadingCard({ item, finishedElsewhere }: Readonly<ReadingCardPro
             itemId={item.id}
             readingId={reading?.id ?? null}
             title={edition.title}
-            onDirty={setTimerDirty}
             onStopped={(at) => {
               setAtEnd(isAtEnd(edition, at));
             }}

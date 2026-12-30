@@ -143,8 +143,6 @@ function Bar({ percent }: Readonly<{ percent: number | null | undefined }>) {
 function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finishedElsewhere: boolean }>) {
   const { t: itemT } = useTranslation('libraryItem');
   const [atEnd, setAtEnd] = useState(false);
-  const onDirty = useDirty();
-  const onTimerDirty = useDirty();
   const change = useChangeReading(item.id);
   const page = {
     keepInPlace: () => undefined,
@@ -181,7 +179,6 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
           <ProgressForm
             item={item}
             readingId={reading.id}
-            onDirty={onDirty}
             onSaved={(entry) => {
               setAtEnd(isAtEnd(item.edition, entry));
             }}
@@ -199,7 +196,6 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
         itemId={item.id}
         readingId={reading?.id ?? null}
         title={item.edition.title}
-        onDirty={onTimerDirty}
         onStopped={(at) => {
           setAtEnd(isAtEnd(item.edition, at));
         }}
