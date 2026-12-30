@@ -138,7 +138,7 @@ export function MemberShelves({ libraryId, items, list, criteria, onSearch }: Re
           />
           <div ref={resultsRef} className={isAsked ? 'flex min-h-svh flex-col gap-4' : 'flex flex-col gap-4'}>
             <p role='status' className='tabular text-sm text-muted-foreground empty:sr-only'>
-              {isAsked ? count : null}
+              {isAsked && !isAwaitingMine ? count : null}
             </p>
             <SortLine sort={sort} hasRatings={listed.some((item) => item.rating != null)} />
             <OwnItemsFailure />

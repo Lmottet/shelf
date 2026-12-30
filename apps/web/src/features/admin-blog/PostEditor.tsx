@@ -270,7 +270,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
 
   const failure = publish.error ?? unpublish.error ?? remove.error;
   // The field a refusal is about may be far from the button pressed.
-  const refusedField = (['body', 'posterAlt', 'slug'] as const).find((name) => form.formState.errors[name]);
+  const refusedField = (['title', 'body', 'posterAlt', 'slug'] as const).find((name) => form.formState.errors[name]);
   useEffect(() => {
     if (!refusedField) return;
     requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());

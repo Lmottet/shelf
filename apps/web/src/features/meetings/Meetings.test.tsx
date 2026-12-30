@@ -175,6 +175,16 @@ describe('A Meeting', () => {
     expect(screen.queryByRole('navigation', { name: 'Your list' })).not.toBeInTheDocument();
   });
 
+  it('still says who was going to a cancelled Meeting, and what you answered', async () => {
+    const counts = { going: 2, not_going: 0, no_answer: 0 };
+    fakeMeetings([aMeeting({ cancelled_at: inDays(0), my_answer: 'going', counts })]);
+    renderApp('/meetings', en);
+
+    expect(await screen.findByText('2 going')).toBeVisible();
+    expect(screen.getByText('You had answered that you were going.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Going' })).not.toBeInTheDocument();
+  });
+
   it('stays readable when cancelled, with no way to answer', async () => {
     fakeMeetings([aMeeting({ cancelled_at: inDays(0), link: 'https://meet.example/club' })]);
     renderApp('/meetings/m1', en);

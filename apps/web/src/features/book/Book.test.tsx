@@ -254,6 +254,20 @@ describe('A book', () => {
     expect(await screen.findByRole('button', { name: /Owned/i })).toBeVisible();
   });
 
+  it('says a Loan is still open before removing a book a member recorded lending you', async () => {
+    const item = { ...anItem('Kindred'), ownership: 'borrowed' as const };
+    fakeLibrary(item);
+    reads(item);
+    const loan = { id: 'loan-1', edition: item.edition, lender: { id: 'u2', display_name: 'Lou' }, borrowed_item_id: item.id };
+    server.use(get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])));
+    const { user } = open(item);
+
+    await screen.findByRole('button', { name: 'Start Kindred' });
+    await act(user, 'Remove from my books');
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('You still have it on loan.');
+  });
+
   it('shows someone’s copy in the place of yours, their spoilers hidden until pressed', async () => {
     const item = anItem('Kindred');
     fakeLibrary();

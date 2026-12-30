@@ -48,7 +48,8 @@ function Book({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: st
     shown = library.error ? <LoadFailure error={library.error} onRetry={() => void library.refetch()} /> : <Loading />;
   }
   // Your copy does not wait on theirs, nor go with it.
-  const isYours = isIgnored || Boolean(library.error);
+  // A failed read again leaves their copy shown.
+  const isYours = isIgnored || library.isLoadingError;
 
   return (
     // Each thing once: narrow, the cover beside the title; wide, a rail that stays, with who has the book.
