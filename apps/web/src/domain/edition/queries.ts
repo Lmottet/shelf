@@ -49,6 +49,7 @@ export function useLookup(isbn: string | undefined): Lookup & { isAsking: boolea
 
 const scannedQuery = (isbn: string) => ({
   ...lookupQuery(isbn),
+  // Said again for `libs/declarations.test.ts`, which reads the source and not what is spread.
   meta: lookupDeclaration,
   // A book found stays as it is: a change elsewhere must not look the whole list up again, under the limit.
   staleTime: (query: { state: { data?: LookupResult } }) => (query.state.data?.status === 'found' ? ('static' as const) : Infinity),
@@ -92,6 +93,7 @@ export function useScannedLookups(isbns: readonly string[]): Lookup[] {
 export function useLookupAfresh(isbn: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // A read: its answer goes into the lookup's.
     meta: { modifies: [] },
     mutationFn: () => unwrap(lookupIsbn({ isbn, bypass_miss_cache: true })),
     onSuccess: (result) => queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), result),
@@ -102,7 +104,8 @@ export function useLookupAfresh(isbn: string) {
 export function useConfirmLookup() {
   const queryClient = useQueryClient();
   return useMutation({
-    meta: { modifies: ['edition', 'author'] },
+    // The book saved brings its Authors and Series.
+    meta: { modifies: [...editionSubjects] },
     mutationFn: (isbn: string) => unwrap(confirmLookup({ isbn })),
     onSuccess: (edition, isbn) => {
       queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), { status: 'found', edition, source: edition.source });
@@ -149,6 +152,7 @@ export function useOwnedSearch(text: string) {
 
 /** Asks which Editions have an ISBN, once, for a create the API refused. */
 export function useFindByIsbn() {
+  // A search, made once: it changes nothing.
   return useMutation({
     meta: { modifies: [] },
     mutationFn: (isbn: string) => unwrap(searchEditions({ q: isbn })),

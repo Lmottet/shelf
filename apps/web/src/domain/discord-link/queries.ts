@@ -85,6 +85,7 @@ export function useLinkRequest(token: string) {
     // Linked meanwhile: show which side.
     onError: (error) => (isNotFound(error) ? undefined : preview.refetch()),
   });
+  // The request is thrown away: nothing was linked, so nothing shown changes.
   const cancel = useMutation({ meta: { modifies: [] }, mutationFn: () => spending(unwrap(cancelDiscordLink({ token }))) });
   return { preview, confirm, cancel };
 }

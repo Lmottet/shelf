@@ -5,7 +5,7 @@ import type { NewLoan, UpdateLoan } from '@shelf/contract/model';
 import { libraryKeys, loanKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
-import { editionSubjects, type MutationDeclaration, type QueryDeclaration } from '@/libs/invalidation';
+import { editionSubjects, type MutationDeclaration } from '@/libs/invalidation';
 
 /** What a Loan of either side shows. */
 const loanSubjects = ['loan', 'user', ...editionSubjects] as const;
@@ -43,7 +43,7 @@ export function useStartLoan(itemId: string) {
 }
 
 const itemLoansQuery = (itemId: string) => ({
-  meta: { shows: ['loan', 'user'] } satisfies QueryDeclaration,
+  meta: { shows: loanSubjects },
   queryKey: libraryKeys.loans(itemId),
   queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listItemLoans(itemId, { signal })),
 });

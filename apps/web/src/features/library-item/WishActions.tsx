@@ -31,6 +31,7 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
   });
   const remove = useRemoveItem(item, onRemoved);
   const check = useMutation({
+    // Only reads what would be lost.
     meta: { modifies: [] },
     mutationFn: async () => {
       const losses = await findLosses(item);

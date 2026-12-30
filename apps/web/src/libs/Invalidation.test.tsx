@@ -44,11 +44,12 @@ function aBookWithoutLength() {
   server.use(...quotesAndLoans(item));
   const edition = item.edition;
   counted(getGetEditionHoldersUrl(edition.id), { owners: [], others: [], same_tome: [] });
-  counted(getListReadingsUrl(item.id), [aReading(item)]);
+  // Their percentages are worked out from the Length.
+  const readings = counted(getListReadingsUrl(item.id), [aReading(item)]);
   counted(getGetEditionUrl(edition.id), edition);
   const author = counted(getGetAuthorUrl(authorId), { id: authorId, name: 'Octavia Butler', editions: [edition] });
   const series = counted(getGetSeriesUrl(seriesId), { id: seriesId, name: 'Patternist', rows: [] });
-  return { item, author, series };
+  return { item, author, series, readings };
 }
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
@@ -111,7 +112,7 @@ describe('after a change', () => {
     ['saved', () => HttpResponse.json({})],
     ['refused', () => problemResponse(aProblem(422, 'validation'))],
   ])('reads the Author and the Series again once a Length is %s', async (outcome, answer) => {
-    const { item, author, series } = aBookWithoutLength();
+    const { item, author, series, readings } = aBookWithoutLength();
     let isAnswered = false;
     const fillUrl = apiUrl(getFillEditionLengthUrl(item.edition.id));
     server.use(
@@ -138,6 +139,10 @@ describe('after a change', () => {
       await screen.findByRole('alert');
       await user.click(within(screen.getByRole('alert').closest('form') as HTMLElement).getByRole('button', { name: 'Cancel' }));
     }
+
+    await waitFor(() => {
+      expect(readings.times).toBe(2);
+    });
 
     await router.navigate({ to: '/authors/$authorId', params: { authorId } });
     await waitFor(() => {

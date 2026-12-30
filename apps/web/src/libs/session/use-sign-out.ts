@@ -22,6 +22,7 @@ export function useSignOutEverywhere() {
   const router = useRouter();
 
   return useMutation({
+    // The whole cache goes with the Session.
     meta: { modifies: [] },
     mutationFn: revokeAllSessions,
     onSuccess: () => endSession(router, queryClient),

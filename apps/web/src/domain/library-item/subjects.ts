@@ -22,8 +22,7 @@ export const badgeSubjects = [
   'reading-goal',
 ] as const satisfies readonly Subject[];
 
-export const readingSubjects = ['reading', 'progress-entry'] as const satisfies readonly Subject[];
-
-export const progressSubjects = ['progress-entry', 'reading'] as const satisfies readonly Subject[];
+/** Readings and progress entries: their percentages are worked out from the Edition's Length. */
+export const readingSubjects = ['reading', 'progress-entry', 'edition'] as const satisfies readonly Subject[];
 
 export const quoteSubjects = ['quote'] as const satisfies readonly Subject[];

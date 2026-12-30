@@ -18,7 +18,7 @@ import { memberLibraryKeys } from '@shelf/shared';
 import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
 
-import { badgeSubjects, finishedSubjects, itemSubjects, progressSubjects, quoteSubjects, readingSubjects, statsSubjects } from './subjects';
+import { badgeSubjects, finishedSubjects, itemSubjects, quoteSubjects, readingSubjects, statsSubjects } from './subjects';
 
 // Someone else's copy, read-only.
 
@@ -86,7 +86,7 @@ export function useMemberReadings(libraryId: string, itemId: string) {
 
 export function useMemberProgress(libraryId: string, itemId: string, readingId: string) {
   return useQuery({
-    meta: { shows: [...progressSubjects] },
+    meta: { shows: [...readingSubjects] },
     queryKey: memberLibraryKeys.progress(libraryId, itemId, readingId),
     queryFn: ({ signal }) => unwrap(listLibraryItemProgressEntries(libraryId, itemId, readingId, { signal })),
   });

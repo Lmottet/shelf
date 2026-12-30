@@ -33,7 +33,7 @@ import { libraryKeys } from '@shelf/shared';
 import { unwrap } from '@/libs/api';
 import { editionSubjects, type Subject } from '@/libs/invalidation';
 
-import { progressSubjects, quoteSubjects, readingSubjects } from './subjects';
+import { quoteSubjects, readingSubjects } from './subjects';
 
 // What you record on one of your items: Readings, progress, Quotes, notes, Tags and ownership.
 
@@ -47,7 +47,7 @@ export function useReadings(itemId: string) {
 
 export function useProgressEntries(itemId: string, readingId: string) {
   return useQuery({
-    meta: { shows: progressSubjects },
+    meta: { shows: readingSubjects },
     queryKey: libraryKeys.progress(itemId, readingId),
     queryFn: ({ signal }) => unwrap(listProgressEntries(itemId, readingId, { signal })),
   });

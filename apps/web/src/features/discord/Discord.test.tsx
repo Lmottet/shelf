@@ -153,7 +153,8 @@ describe('the Discord section of the Admin area', () => {
 describe('the settings on a Guild card', () => {
   it('saves each switch on its own, at once', async () => {
     const sent: UpdateGuild[] = [];
-    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()), updateHandler(aGuild(), sent));
+    const shown = aGuild();
+    server.use(admin(), guildsHandler([shown]), channelsHandler(shown), updateHandler(shown, sent));
     const { user } = renderApp('/admin/discord', { languages: ['en'] });
     const guild = await card('Book Club');
 
@@ -380,7 +381,11 @@ describe('the next random song on a Guild card', () => {
   const singing = aGuild({ songs_enabled: true, next_song_at: '2027-01-05T13:30:00Z' });
 
   it('shows when it is, and picks another time', async () => {
-    const reset = http.post(apiUrl(getResetNextSongUrl(singing.id)), () => HttpResponse.json({ ...singing, next_song_at: '2027-01-08T17:05:00Z' }));
+    const picked = { ...singing, next_song_at: '2027-01-08T17:05:00Z' };
+    const reset = http.post(apiUrl(getResetNextSongUrl(singing.id)), () => {
+      server.use(guildsHandler([picked]));
+      return HttpResponse.json(picked);
+    });
     server.use(admin(), guildsHandler([singing]), channelsHandler(singing), reset);
     const { user } = renderApp('/admin/discord', { languages: ['en'] });
     const guild = await card('Book Club');

@@ -74,6 +74,7 @@ function useLoans(item: OwnLibraryItem) {
 function useBorrowPress(item: OwnLibraryItem, askWho: () => void) {
   const borrow = useBorrowWished();
   const press = useMutation({
+    // What it calls declares what it changes.
     meta: { modifies: [] },
     mutationFn: () => borrow(item),
     onSuccess: ({ item: borrowed, loan }) => {
