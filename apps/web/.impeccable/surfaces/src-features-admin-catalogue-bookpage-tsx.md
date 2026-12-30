@@ -1,8 +1,8 @@
 ---
 version: 1
-slug: "src-features-admin-catalogue-bookpage-tsx"
-primary_target: "src/features/admin-catalogue/BookPage.tsx"
-related_targets: ["src/features/admin-catalogue/BooksPage.tsx"]
+slug: 'src-features-admin-catalogue-bookpage-tsx'
+primary_target: 'src/features/admin-catalogue/BookPage.tsx'
+related_targets: ['src/features/admin-catalogue/BooksPage.tsx']
 ---
 
 # Admin books pages (issue #403)
