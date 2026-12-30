@@ -329,10 +329,12 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
                 {isSaved && !isUnsaved ? t('actions.saved') : null}
               </p>
             </div>
-            {isPublished ? <p className='text-sm text-muted-foreground'>{t('actions.liveNote')}</p> : null}
-            {post.slug_frozen ? null : <p className='text-sm text-muted-foreground'>{t('actions.firstNote')}</p>}
             <SaveFailures text={update.error} references={references.error} />
             {failure && !fieldFor(failure) ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
+          </div>
+          <div className='-mt-4 flex flex-col gap-1'>
+            {isPublished ? <p className='text-sm text-muted-foreground'>{t('actions.liveNote')}</p> : null}
+            {post.slug_frozen ? null : <p className='text-sm text-muted-foreground'>{t('actions.firstNote')}</p>}
           </div>
           <TitleField form={form} />
           <Writing post={post} form={form} values={values} />

@@ -73,7 +73,8 @@ describe('Enter', () => {
     ['  * one|^', '  * one\n  * |^'],
     ['9. nine|^', '9. nine\n10. |^'],
     ['> said|^', '> said\n> |^'],
-    ['- one\n- |^', '- one\n|^'],
+    ['- one\n- |^', '- one\n\n|^'],
+    ['- |^', '|^'],
   ])('continues or ends %s', (input, output) => {
     expect(run(input, enter)).toBe(output);
   });

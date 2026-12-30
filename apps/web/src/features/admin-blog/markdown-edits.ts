@@ -93,7 +93,9 @@ export function enter(text: string, start: number, end: number): Edit | null {
   const [prefix, indent = '', bullet = '', number, dot = '', quote = ''] = found;
   const next = text.indexOf('\n', start);
   const isEmpty = text.slice(from + prefix.length, next === -1 ? text.length : next).trim() === '';
-  if (isEmpty) return { from, to: from + prefix.length, insert: '', select: [from, from] };
+  // A blank line ends it: a line right under a list or a quote would still be part of it.
+  const gap = from > 0 ? '\n' : '';
+  if (isEmpty) return { from, to: from + prefix.length, insert: gap, select: [from + gap.length, from + gap.length] };
   const plain = bullet ? `${bullet} ` : quote;
   const marker = number === undefined ? plain : `${Number(number) + 1}${dot} `;
   const insert = `\n${indent}${marker}`;
