@@ -1,0 +1,18 @@
+{
+  "authors": "Authors",
+  "authorsHint": "Type a name, then pick it or add it",
+  "addAuthor": "Add “{{name}}”",
+  "removeAuthor": "Remove {{name}}",
+  "moveUp": "Move {{name}} up",
+  "moveDown": "Move {{name}} down",
+  "seriesName": "Series",
+  "seriesPosition": "Position",
+  "seriesRequired": "Type the Series’ name.",
+  "removeSeries": "Remove from {{name}}",
+  "removeFromSeries": "Remove from the Series",
+  "removeSeriesTitle": "Remove from {{name}}?",
+  "removeSeriesDescription": "This removes it for everyone in the group.",
+  "save": "Save",
+  "cancel": "Cancel",
+  "remove": "Remove"
+}

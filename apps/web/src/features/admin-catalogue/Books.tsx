@@ -12,6 +12,7 @@ import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
 import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
 import { Cover } from '@/components/ui/cover';
 import { useAuthor } from '@/domain/author/queries';
+import { useEditionSearch } from '@/domain/edition/queries';
 import { positionOf } from '@/domain/series/position';
 import { useSeries } from '@/domain/series/queries';
 import { useLanguage } from '@/libs/i18n';
@@ -45,6 +46,11 @@ function SeriesBeside({ id }: Readonly<{ id: string }>) {
   return series.data?.rows.flatMap((row) =>
     row.editions.map(({ edition }) => <AdminEntry key={edition.id} edition={edition} note={positionOf(row, language)} />),
   );
+}
+
+function SearchBeside({ text }: Readonly<{ text: string }>) {
+  const found = useEditionSearch(text);
+  return found.data?.editions.map((edition) => <AdminEntry key={edition.id} edition={edition} />);
 }
 
 /** How a book of the list is opened. Without it a row is only read, as in a merge's preview. */
@@ -141,6 +147,32 @@ export function SeriesList({ rows, open }: Readonly<{ rows: readonly SeriesRow[]
         );
       })}
     </ol>
+  );
+}
+
+/** What the Admin's search found, each with what tells one book from another. */
+export function FoundBooks({ text, editions }: Readonly<{ text: string; editions: readonly Edition[] }>) {
+  const { t } = useTranslation(['adminCatalogue', 'domain']);
+  const language = useLanguage();
+  const open = useOpen(<SearchBeside text={text} />);
+  return (
+    <ul className='divide-y border-y'>
+      {editions.map((edition) => (
+        <Book
+          key={edition.id}
+          edition={edition}
+          authors={authorsOf(edition)}
+          facts={[
+            edition.publication_year ?? null,
+            edition.language ? languageName(edition.language, language) : null,
+            t(formatLabelKey(edition.format)),
+            edition.isbn13 ? t('found.isbn', { isbn: edition.isbn13 }) : null,
+            edition.is_manual ? t('found.byHand') : null,
+          ]}
+          open={open}
+        />
+      ))}
+    </ul>
   );
 }
 

@@ -18,10 +18,10 @@ import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useCreateEdition, useEditionSearch, useFindByIsbn } from '@/domain/edition/queries';
+import { AuthorsField } from '@/features/edition-fields/AuthorsField';
 import { AddButtons } from '@/features/library-item/AddButtons';
 import { useDebounced } from '@/utils/use-debounced';
 
-import { AuthorsField } from './AuthorsField';
 import { BookFacts } from './BookFacts';
 import { Choices } from './Choices';
 import { editionOf, emptyBook, type ManualValues } from './manual-book';

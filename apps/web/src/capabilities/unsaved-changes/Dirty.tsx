@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
 
-import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
+import { UnsavedChangesGuard } from './UnsavedChangesGuard';
 
 const DirtyContext = createContext<(id: string, isDirty: boolean) => void>(() => undefined);
 

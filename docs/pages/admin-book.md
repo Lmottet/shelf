@@ -43,6 +43,4 @@ Nothing but the book.
 
 ## Endpoints
 
-- `GET /editions/{id}`, `PATCH /editions/{id}`.
-- `GET /authors` for suggestions.
-- `GET /series`, `POST /series`, `PUT` and `DELETE /editions/{id}/series/{series_id}`.
+- `PATCH /editions/{id}` is sent only what changed: it refuses a provider's ISBN even unchanged.

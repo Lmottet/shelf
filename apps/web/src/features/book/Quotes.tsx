@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Quote, QuoteLocationKind } from '@shelf/contract/model';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,7 +15,6 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAddQuote, useChangeQuote, useQuotes, useRemoveQuote } from '@/domain/library-item/record';
 
-import { useDirty } from './Dirty';
 import { AskFirst, bare, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
 
 /** A passage as copied, with where it is and what you said of it. */

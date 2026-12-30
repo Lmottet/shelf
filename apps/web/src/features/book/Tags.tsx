@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Badge } from '@/components/ui/badge';
@@ -16,7 +17,6 @@ import { useToggleTag } from '@/domain/library-item/record';
 import { useOwnSuggestions, useSuggestTag, useTags } from '@/domain/tag/queries';
 import { fold } from '@/utils/fold';
 
-import { useDirty } from './Dirty';
 import { bare, Failure, field, filled, Section, touch, useEditing } from './Parts';
 
 /** A Tag with its own colour beside its name. */

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 import { readingStatusLabelKey } from '@shelf/shared';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,7 +26,6 @@ import { readingPosition } from '@/features/library-item/wording';
 import { useQuietLines } from '@/libs/quiet-lines';
 import { cn } from '@/utils/cn';
 
-import { useDirty } from './Dirty';
 import { Failure, field, FormButtons, touch, useEditing } from './Parts';
 import { ReadingEntry } from './Readings';
 import { useWording } from './wording';

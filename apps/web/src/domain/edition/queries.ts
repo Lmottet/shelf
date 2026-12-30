@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient, ty
 
 import {
   confirmLookup,
+  correctEdition,
   createEdition,
   fillEditionLength,
   getEdition,
@@ -12,7 +13,16 @@ import {
   searchEditions,
   searchOwnedEditions,
 } from '@shelf/contract';
-import type { CreateManualEdition, Edition, EditionHolders, FoundEditions, LengthChange, LookupResult, OwnedEditions } from '@shelf/contract/model';
+import type {
+  CorrectEdition,
+  CreateManualEdition,
+  Edition,
+  EditionHolders,
+  FoundEditions,
+  LengthChange,
+  LookupResult,
+  OwnedEditions,
+} from '@shelf/contract/model';
 import { editionKeys, editionQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -135,7 +145,7 @@ export function useCreateEdition() {
 }
 
 /** The books Hexbound has whose title and Authors hold every word, or the one with that ISBN. Blank finds none. */
-export function useEditionSearch(text: string, { isReadOnReturn = false } = {}) {
+export function useEditionSearch(text: string, { isReadOnReturn = false, keepsPrevious = false } = {}) {
   return useQuery({
     // For a search whose book may have been added in another tab meanwhile.
     refetchOnWindowFocus: isReadOnReturn ? 'always' : true,
@@ -143,6 +153,7 @@ export function useEditionSearch(text: string, { isReadOnReturn = false } = {}) 
     queryKey: editionKeys.search(text),
     queryFn: ({ signal }) => unwrap(searchEditions({ q: text }, { signal })),
     enabled: text !== '',
+    placeholderData: keepsPrevious ? keepPreviousData : undefined,
   });
 }
 
@@ -154,6 +165,19 @@ export function useOwnedSearch(text: string) {
     queryFn: ({ signal }) => unwrap(searchOwnedEditions({ q: text }, { signal })),
     enabled: text !== '',
     placeholderData: keepPreviousData,
+  });
+}
+
+/** An Admin's correction of a book, for everyone. It may create Authors. */
+export function useCorrectEdition(editionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { modifies: ['edition', 'author'] },
+    mutationFn: (change: CorrectEdition) => unwrap(correctEdition(editionId, change)),
+    onSuccess: async (edition) => {
+      await queryClient.cancelQueries({ queryKey: editionKeys.detail(editionId) });
+      queryClient.setQueryData<Edition>(editionKeys.detail(editionId), edition);
+    },
   });
 }
 

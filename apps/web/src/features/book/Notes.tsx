@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useSaveNotes } from '@/domain/library-item/record';
 
-import { useDirty } from './Dirty';
 import { bare, Failure, filled, FormButtons, Section, touch, useEditing } from './Parts';
 
 function NotesForm({ item, onClose }: Readonly<{ item: OwnLibraryItem; onClose: () => void }>) {
