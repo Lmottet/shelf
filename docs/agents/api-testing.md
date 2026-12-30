@@ -17,4 +17,4 @@ Create a throwaway database on the same server (`shelf_<branch>`), point `DATABA
 - `FakeGoogle` (`tests/api/support/google.rs`) signs ID tokens with a throwaway RSA key kept in `tests/api/support/` (not a secret) and plays JWKS and the token endpoint, PKCE check included.
 - `users(pool)` returns a `Users`: the app, the pool and the tokens of a signed-in Admin and two Users; `bearer_for` adds more.
 - The `users` trigger blocks deleting or demoting an Admin; a manual SQL demote must disable it first.
-- A test that asserts real elapsed time is named `timing_…`, and `.config/nextest.toml` runs it alone.
+- A test that a busy machine could fail (an upper bound on real time, or a short real timeout) is named `timing_…`, and `.config/nextest.toml` runs it alone. A lower bound, or waiting out a long timeout, needs no such name.
