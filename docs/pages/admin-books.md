@@ -26,11 +26,8 @@ Nothing says who has a book, nor that someone does.
 
 - **Nothing typed yet:** the search field.
 - **Nothing found:** says so.
+- **More books than are listed:** says so.
 
 ## In the address
 
 The search text.
-
-## Endpoints
-
-- `GET /editions?q=`: every book, at most 50, saying when there are more.

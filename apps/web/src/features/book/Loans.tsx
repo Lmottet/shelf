@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
 import { meKeys } from '@shelf/shared';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,6 @@ import { useMemberNames } from '@/domain/member/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 import { isLenderUnknown, useBorrowWished } from '@/features/library-item/use-take-book';
 
-import { useDirty } from './Dirty';
 import { AskFirst, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
 import { useWording } from './wording';
 

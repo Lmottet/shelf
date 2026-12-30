@@ -2,8 +2,7 @@ import type { CreateManualEdition, Format } from '@shelf/contract/model';
 import { normalizeIsbn } from '@shelf/shared';
 
 import { typedLength } from '@/domain/library-item/length';
-
-import { withAuthor, type ChosenAuthor } from './AuthorsField';
+import { withAuthor, type ChosenAuthor } from '@/features/edition-fields/AuthorsField';
 
 export interface ManualValues {
   title: string;

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -16,10 +17,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useChangeReading, useClearRating, useSetOwnership } from '@/domain/library-item/record';
+import { SeriesForm } from '@/features/edition-fields/SeriesForm';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 
-import { SeriesForm } from './About';
-import { useDirty } from './Dirty';
 import { Failure } from './Parts';
 import { useRemoveBook } from './RemoveBook';
 
