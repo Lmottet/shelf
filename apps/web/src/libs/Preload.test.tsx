@@ -91,6 +91,38 @@ describe('preloading a page', () => {
     expect(timesAsked(getViewLibraryUrl(graceId))).toBe(1);
   });
 
+  it('then opening a book asks its read once', async () => {
+    aListedBook();
+    const { user } = renderApp(`/series/${seriesId}`, en);
+    await heading('Patternist');
+    const link = await screen.findByRole('link', { name: /Kindred/ });
+
+    await user.hover(link);
+    await settle();
+    await user.click(link);
+    await heading('Kindred');
+
+    // Held from the Series page, so the hover asked nothing and opening it asked once.
+    expect(timesAsked(getGetEditionUrl(bookId))).toBe(1);
+  });
+
+  it('of a book that fails leaves the screen as it is, and the page then says so', async () => {
+    const editionUrl = apiUrl(getGetEditionUrl(bookId));
+    const refusal = aProblem(500, 'internal');
+    server.use(http.get(editionUrl, () => problemResponse(refusal)));
+    const { router } = await aStartingPage();
+
+    await router.preloadRoute({ to: '/books/$editionId', params: { editionId: bookId } });
+    await waitFor(() => {
+      expect(timesAsked(getGetEditionUrl(bookId))).toBeGreaterThan(0);
+    });
+    expect(router.state.location.pathname).toBe('/library/add/manual');
+    expect(screen.getByRole('heading', { level: 1, name: 'Add by hand' })).toBeInTheDocument();
+
+    await router.navigate({ to: '/books/$editionId', params: { editionId: bookId } });
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
   it.each([
     ['is not there', 404, 'not_found', () => screen.findByRole('heading', { name: 'Page not found' })],
     ['fails', 500, 'internal', () => screen.findByRole('button', { name: 'Try again' })],

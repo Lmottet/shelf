@@ -286,12 +286,8 @@ export function ownItemsQueryOptions(fetchItems: (signal: AbortSignal) => Promis
 // The one read a detail page's main spinner waits on, which a route also starts ahead of the page.
 // Each `fetch…` is the app's configured call, as for {@link meQueryOptions}.
 
-type EditionKey = DataTag<ReturnType<typeof editionKeys.detail>, Edition, ApiError>;
-type AuthorKey = DataTag<ReturnType<typeof authorKeys.detail>, AuthorPage, ApiError>;
-type SeriesKey = DataTag<ReturnType<typeof seriesKeys.detail>, SeriesPage, ApiError>;
-type LibraryViewKey = DataTag<ReturnType<typeof memberLibraryKeys.view>, LibraryView, ApiError>;
-
 export function editionQueryOptions(id: string, fetchEdition: (signal: AbortSignal) => Promise<Edition>) {
+  type EditionKey = DataTag<ReturnType<typeof editionKeys.detail>, Edition, ApiError>;
   return {
     queryKey: editionKeys.detail(id) as EditionKey,
     queryFn: ({ signal }: QueryFunctionContext<EditionKey>) => fetchEdition(signal),
@@ -299,6 +295,7 @@ export function editionQueryOptions(id: string, fetchEdition: (signal: AbortSign
 }
 
 export function authorQueryOptions(id: string, fetchAuthor: (signal: AbortSignal) => Promise<AuthorPage>) {
+  type AuthorKey = DataTag<ReturnType<typeof authorKeys.detail>, AuthorPage, ApiError>;
   return {
     queryKey: authorKeys.detail(id) as AuthorKey,
     queryFn: ({ signal }: QueryFunctionContext<AuthorKey>) => fetchAuthor(signal),
@@ -306,6 +303,7 @@ export function authorQueryOptions(id: string, fetchAuthor: (signal: AbortSignal
 }
 
 export function seriesQueryOptions(id: string, fetchSeries: (signal: AbortSignal) => Promise<SeriesPage>) {
+  type SeriesKey = DataTag<ReturnType<typeof seriesKeys.detail>, SeriesPage, ApiError>;
   return {
     queryKey: seriesKeys.detail(id) as SeriesKey,
     queryFn: ({ signal }: QueryFunctionContext<SeriesKey>) => fetchSeries(signal),
@@ -320,6 +318,7 @@ export function meetingQueryOptions(id: string, fetchMeeting: (signal: AbortSign
 }
 
 export function memberLibraryQueryOptions(libraryId: string, fetchLibrary: (signal: AbortSignal) => Promise<LibraryView>) {
+  type LibraryViewKey = DataTag<ReturnType<typeof memberLibraryKeys.view>, LibraryView, ApiError>;
   return {
     queryKey: memberLibraryKeys.view(libraryId) as LibraryViewKey,
     queryFn: ({ signal }: QueryFunctionContext<LibraryViewKey>) => fetchLibrary(signal),
