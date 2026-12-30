@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useId } from 'react';
 
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { errorMessageKey } from '@shelf/shared';
@@ -7,9 +8,11 @@ import { errorMessageKey } from '@shelf/shared';
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
+import { Field } from '@/components/form/Field';
+import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useHolders } from '@/domain/edition/queries';
 import { today } from '@/domain/library-item/item';
@@ -34,6 +37,12 @@ interface PersonLoanFormProps {
   onDirty?: (isDirty: boolean) => void;
   onSaved: (name: string) => void;
   onCancel: () => void;
+}
+
+interface Values {
+  person: string;
+  name: string;
+  since: string;
 }
 
 /** The members there are to choose from, and how reading them went. */
@@ -69,13 +78,10 @@ export function PersonLoanForm({
   const id = useId();
   const { members, query } = usePeople(way, editionId);
   const start = useStartLoan(itemId);
-  const [person, setPerson] = useState('');
-  const [name, setName] = useState('');
-  const [firstSince] = useState(today);
-  const [since, setSince] = useState(firstSince);
-  const [problem, setProblem] = useState<'chooseFirst' | 'chooseBorrower' | 'nameRequired' | 'nameTooLong' | 'future' | null>(null);
-  const selectRef = useRef<HTMLSelectElement>(null);
-  const isDirty = person !== '' || name !== '' || since !== firstSince;
+  const form = useForm<Values>({ defaultValues: { person: '', name: '', since: today() } });
+  const person = useWatch({ control: form.control, name: 'person' });
+  const { isDirty } = form.formState;
+  const { setFocus } = form;
 
   const report = useDirty(isDirty);
   useEffect(() => {
@@ -86,26 +92,17 @@ export function PersonLoanForm({
   }, [isDirty, onDirty]);
 
   useEffect(() => {
-    if (isFocused) selectRef.current?.focus();
-  }, [isFocused]);
+    if (isFocused) setFocus('person');
+  }, [isFocused, setFocus]);
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    const typed = name.trim();
-    let wrong: typeof problem = null;
-    if (person === '') wrong = way === 'borrow' ? 'chooseFirst' : 'chooseBorrower';
-    else if (person === OTHER && typed === '') wrong = 'nameRequired';
-    else if (person === OTHER && typed.length > 100) wrong = 'nameTooLong';
-    else if (since > today()) wrong = 'future';
-    setProblem(wrong);
-    start.reset();
-    if (wrong) return;
-    const member = way === 'borrow' ? { lender_id: person } : { borrower_id: person };
-    const who = person === OTHER ? { name: typed } : member;
-    const shown = person === OTHER ? typed : (members.find((one) => one.id === person)?.name ?? '');
+  const save = (values: Values) => {
+    const typed = values.name.trim();
+    const member = way === 'borrow' ? { lender_id: values.person } : { borrower_id: values.person };
+    const who = values.person === OTHER ? { name: typed } : member;
+    const shown = values.person === OTHER ? typed : (members.find((one) => one.id === values.person)?.name ?? '');
     start.mutate(
       // A cleared date is an unknown one.
-      { ...who, ...(since && { started_on: since }) },
+      { ...who, ...(values.since && { started_on: values.since }) },
       {
         onSuccess: () => {
           // What opens next may ask before this form is gone.
@@ -116,90 +113,86 @@ export function PersonLoanForm({
       },
     );
   };
+  // An earlier refusal of the server is not said beside what a field now says.
+  const submit = form.handleSubmit(save, () => {
+    start.reset();
+  });
 
-  const failure = (problem ? t(`loan.${problem}`) : null) ?? (start.error ? t(errorMessageKey(start.error)) : null);
+  // Asked of someone outside the group only.
+  const nameRules = {
+    required: (name: string, values: Values) => values.person !== OTHER || name.trim() !== '' || 'loan.nameRequired',
+    length: (name: string, values: Values) => values.person !== OTHER || name.trim().length <= 100 || 'loan.nameTooLong',
+  };
 
   return (
-    <form
-      noValidate
-      onSubmit={submit}
-      aria-labelledby={`${id}-title`}
-      className={cn('flex w-full flex-col gap-3', !isPlain && 'rounded-lg bg-secondary p-4')}
-    >
-      <p id={`${id}-title`} className={isPlain ? 'sr-only' : 'font-medium wrap-anywhere'}>
-        {heading}
-      </p>
-      <div className='flex flex-wrap items-end gap-3'>
-        <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${id}-person`}>{t(way === 'borrow' ? 'loan.lender' : 'loan.borrower')}</Label>
-          <NativeSelect
-            ref={selectRef}
-            id={`${id}-person`}
-            className={field}
-            value={person}
-            onChange={(event) => {
-              setPerson(event.target.value);
-              setProblem(null);
-            }}
-          >
-            <NativeSelectOption value=''>{t('loan.choose')}</NativeSelectOption>
-            {members.map((member) => (
-              <NativeSelectOption key={member.id} value={member.id}>
-                {member.name}
-              </NativeSelectOption>
-            ))}
-            <NativeSelectOption value={OTHER}>{t('loan.other')}</NativeSelectOption>
-          </NativeSelect>
-        </div>
-        {person === OTHER ? (
-          <div className='flex flex-col gap-1.5'>
-            <Label htmlFor={`${id}-name`}>{t('loan.name')}</Label>
-            <Input
-              id={`${id}-name`}
-              autoComplete='off'
-              className={field}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setProblem(null);
-              }}
-            />
+    <FieldMessagesContext value='libraryItem'>
+      <Form {...form}>
+        <form
+          noValidate
+          onSubmit={(event) => void submit(event)}
+          aria-labelledby={`${id}-title`}
+          className={cn('flex w-full flex-col gap-3', !isPlain && 'rounded-lg bg-secondary p-4')}
+        >
+          <p id={`${id}-title`} className={isPlain ? 'sr-only' : 'font-medium wrap-anywhere'}>
+            {heading}
+          </p>
+          <div className='flex flex-wrap items-start gap-3'>
+            <Field
+              control={form.control}
+              name='person'
+              label={t(way === 'borrow' ? 'loan.lender' : 'loan.borrower')}
+              rules={{ validate: (chosen) => chosen !== '' || (way === 'borrow' ? 'loan.chooseFirst' : 'loan.chooseBorrower') }}
+              className='gap-1.5'
+            >
+              {(input) => (
+                <NativeSelect className={field} {...input}>
+                  <NativeSelectOption value=''>{t('loan.choose')}</NativeSelectOption>
+                  {members.map((member) => (
+                    <NativeSelectOption key={member.id} value={member.id}>
+                      {member.name}
+                    </NativeSelectOption>
+                  ))}
+                  <NativeSelectOption value={OTHER}>{t('loan.other')}</NativeSelectOption>
+                </NativeSelect>
+              )}
+            </Field>
+            {person === OTHER ? (
+              <Field control={form.control} name='name' label={t('loan.name')} rules={{ validate: nameRules }} className='gap-1.5'>
+                {(input) => <Input autoComplete='off' className={field} {...input} />}
+              </Field>
+            ) : null}
+            <Field
+              control={form.control}
+              name='since'
+              label={t('loan.since')}
+              rules={{ validate: (since) => since <= today() || 'loan.future' }}
+              className='gap-1.5'
+            >
+              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+            </Field>
+            {/* Level with the controls, under their labels. */}
+            <div className='flex gap-1 sm:pt-5'>
+              <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
+                {t('loan.save')}
+              </Button>
+              <Button
+                type='button'
+                variant='ghost'
+                className={field}
+                disabled={start.isPending}
+                onClick={() => {
+                  report(false);
+                  onCancel();
+                }}
+              >
+                {cancel}
+              </Button>
+            </div>
           </div>
-        ) : null}
-        <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${id}-since`}>{t('loan.since')}</Label>
-          <Input
-            id={`${id}-since`}
-            type='date'
-            max={today()}
-            className={`tabular ${field}`}
-            value={since}
-            onChange={(event) => {
-              setSince(event.target.value);
-              setProblem(null);
-            }}
-          />
-        </div>
-        <div className='flex gap-1'>
-          <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
-            {t('loan.save')}
-          </Button>
-          <Button
-            type='button'
-            variant='ghost'
-            className={field}
-            disabled={start.isPending}
-            onClick={() => {
-              report(false);
-              onCancel();
-            }}
-          >
-            {cancel}
-          </Button>
-        </div>
-      </div>
-      {failure ? <ErrorAlert>{failure}</ErrorAlert> : null}
-      {query.isError ? <LoadFailure error={query.error} onRetry={() => void query.refetch()} /> : null}
-    </form>
+          {start.error ? <ErrorAlert>{t(errorMessageKey(start.error))}</ErrorAlert> : null}
+          {query.isError ? <LoadFailure error={query.error} onRetry={() => void query.refetch()} /> : null}
+        </form>
+      </Form>
+    </FieldMessagesContext>
   );
 }

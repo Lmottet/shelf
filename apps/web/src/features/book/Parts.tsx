@@ -7,9 +7,6 @@ import { errorMessageKey } from '@shelf/shared';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { today } from '@/domain/library-item/item';
 import { cn } from '@/utils/cn';
 
 export const field = 'h-9 max-sm:h-11';
@@ -87,11 +84,14 @@ export function AskFirst({
   );
 }
 
+/** Where a row of labelled fields starts them all at the top, what has no label starts level with their controls. */
+export const unlabelled = 'sm:pt-5';
+
 /** Save and Cancel, at the foot of a form. */
-export function FormButtons({ isBusy, onCancel }: Readonly<{ isBusy: boolean; onCancel?: () => void }>) {
+export function FormButtons({ isBusy, onCancel, className }: Readonly<{ isBusy: boolean; onCancel?: () => void; className?: string }>) {
   const { t } = useTranslation('book');
   return (
-    <div className='flex gap-1'>
+    <div className={cn('flex gap-1', className)}>
       <Button type='submit' variant='outline' className={field} disabled={isBusy}>
         {t('save')}
       </Button>
@@ -100,26 +100,6 @@ export function FormButtons({ isBusy, onCancel }: Readonly<{ isBusy: boolean; on
           {t('cancel')}
         </Button>
       ) : null}
-    </div>
-  );
-}
-
-/** A labelled day, never after today. */
-export function DayField({ label, value, onChange }: Readonly<{ label: string; value: string; onChange: (day: string) => void }>) {
-  const id = useId();
-  return (
-    <div className='flex flex-col gap-1.5'>
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        type='date'
-        max={today()}
-        className={`tabular ${field}`}
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
     </div>
   );
 }
