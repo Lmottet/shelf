@@ -218,6 +218,11 @@ jobs:
         run: sqlx migrate run --source apps/api/migrations
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # CREATE DATABASE copies template1, so each test's database starts migrated and sqlx finds
+      # nothing to apply. A test that needs an empty one resets it (support::migrations::before).
+      - name: Migrate template1, which the test databases copy
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        run: sqlx migrate run --source apps/api/migrations --database-url "${DATABASE_URL%/*}/template1"
       - name: Docs build without warnings
         if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: cargo doc --no-deps --locked
@@ -243,6 +248,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      # It creates its own databases and expects them empty.
+      - name: Empty template1 again
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        run: psql "${DATABASE_URL%/*}/template1" -v ON_ERROR_STOP=1 -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public'
       - name: The release's migration check
         if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: node --test infra/try-migrations.test.mjs
