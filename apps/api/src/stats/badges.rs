@@ -202,7 +202,7 @@ fn finishes(history: &History) -> Vec<Finish> {
                 on: r.on?,
                 item: r.item,
                 format: r.format,
-                page_count: r.page_count,
+                page_count: r.length.page_count,
             })
         })
         .collect()

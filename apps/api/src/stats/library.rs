@@ -13,7 +13,7 @@ use uuid::Uuid;
 use super::{
     Period, StatsQuery, Subject,
     goals::{self, GoalUnit},
-    loans_given,
+    loans_given, own_units,
     pages::{self, Gain},
 };
 use crate::{
@@ -42,10 +42,20 @@ pub(crate) struct LibraryStats {
     /// its Reading, and the rest of the book on the day it is finished, against
     /// the Edition's current page count.
     pages_read: i64,
+    /// Ebook chapters read: the chapters each Reading got past, and the rest of
+    /// an ebook on the day it is finished. The same reading as `pages_read`, not
+    /// extra.
+    chapters_read: i64,
+    /// Minutes of audiobook listened to, at 1x speed, counted the same way.
+    minutes_listened: i64,
     /// Abandoned Readings, never counted as finished.
     abandoned: i64,
     /// Finished Readings whose Edition has no page count.
     finished_without_page_count: i64,
+    /// Finished Readings of an ebook whose Edition has no chapter count.
+    finished_without_chapter_count: i64,
+    /// Finished Readings of an audiobook whose Edition has no duration.
+    finished_without_duration: i64,
     /// Loans to another User still named on them, returned or not, by the day
     /// each started, or was recorded when it has none.
     loans_given: i64,
@@ -104,6 +114,8 @@ struct Counts {
     books_finished: i64,
     abandoned: i64,
     finished_without_page_count: i64,
+    finished_without_chapter_count: i64,
+    finished_without_duration: i64,
     /// The day of each book finished, oldest first, where it is known.
     finishes: Vec<(Date, i64)>,
     months: [i64; 12],
@@ -115,6 +127,8 @@ fn counts(ended: &[Ended]) -> Counts {
         books_finished: 0,
         abandoned: 0,
         finished_without_page_count: 0,
+        finished_without_chapter_count: 0,
+        finished_without_duration: 0,
         finishes: Vec::new(),
         months: [0; 12],
         formats: Format::ALL.map(|format| FormatCount {
@@ -128,8 +142,17 @@ fn counts(ended: &[Ended]) -> Counts {
             continue;
         }
         counts.books_finished += 1;
-        if reading.page_count.is_none() {
+        if reading.length.page_count.is_none() {
             counts.finished_without_page_count += 1;
+        }
+        match reading.format {
+            Format::Ebook if reading.length.chapter_count.is_none() => {
+                counts.finished_without_chapter_count += 1;
+            }
+            Format::Audio if reading.length.duration_minutes.is_none() => {
+                counts.finished_without_duration += 1;
+            }
+            _ => {}
         }
         if let Some(on) = reading.on {
             counts.finishes.push((on, 1));
@@ -276,8 +299,12 @@ async fn stats(
         year: period.year,
         books_finished: counts.books_finished,
         pages_read: gains.iter().map(|gain| gain.pages).sum::<i64>() + undated_pages,
+        chapters_read: own_units::chapters_read(&history, period),
+        minutes_listened: own_units::minutes_listened(&history, period),
         abandoned: counts.abandoned,
         finished_without_page_count: counts.finished_without_page_count,
+        finished_without_chapter_count: counts.finished_without_chapter_count,
+        finished_without_duration: counts.finished_without_duration,
         loans_given: given.len().try_into().map_err(anyhow::Error::from)?,
         months,
         goal,
@@ -344,6 +371,7 @@ pub(crate) async fn get_of_library(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editions::Length;
     use time::macros::date;
 
     fn rated(item: u128, rating: Option<i16>) -> Ended {
@@ -355,7 +383,11 @@ mod tests {
             rating,
             edition: Uuid::nil(),
             format: Format::ALL[0],
-            page_count: None,
+            length: Length {
+                page_count: None,
+                chapter_count: None,
+                duration_minutes: None,
+            },
         }
     }
 
