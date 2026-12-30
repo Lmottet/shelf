@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
+import { isLenderUnknown } from '@/features/library-item/use-take-book';
 
 import { useAdded } from './Added';
 
@@ -34,7 +35,7 @@ export function JustAdded({ onAsk }: Readonly<{ onAsk: (itemId: string) => void 
                     <Badge variant='primary' className='text-center whitespace-normal'>
                       {book.loan?.lenderName ? t('borrowedFrom', { name: book.loan.lenderName }) : t(`how.${book.how}`)}
                     </Badge>
-                    {book.how === 'borrowed' && book.loan === undefined && asking !== book.itemId ? (
+                    {isLenderUnknown(book.how, book.loan) && asking !== book.itemId ? (
                       <Button
                         variant='link'
                         size='sm'

@@ -12,6 +12,9 @@ export interface RecordedLoan {
   lenderName: string | null;
 }
 
+/** Whether "from whom?" is still to ask of a book: borrowed, with no Loan recorded. */
+export const isLenderUnknown = (how: Ownership, loan?: RecordedLoan) => how === 'borrowed' && loan === undefined;
+
 /** An item as put in your Library. */
 export interface Taken {
   item: OwnLibraryItem;

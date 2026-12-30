@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLookup } from '@/domain/edition/queries';
+import { isLenderUnknown } from '@/features/library-item/use-take-book';
 
 import { useAdded } from './Added';
 import { completeIsbn, isWrongIsbn } from './isbn';
@@ -173,7 +174,7 @@ export function AddBookPage() {
             ask(itemId);
           }}
         />
-        {toAsk && toAsk.loan === undefined ? (
+        {toAsk && isLenderUnknown(toAsk.how, toAsk.loan) ? (
           <LoanForm key={toAsk.itemId} book={toAsk} isAskedFor={askedFor === toAsk.itemId} onClose={() => fieldRef.current?.focus()} />
         ) : null}
       </div>
