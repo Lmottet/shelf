@@ -14,8 +14,8 @@ import { Cover } from '@/components/ui/cover';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { authorNames } from '@/domain/edition/author-names';
+import type { Lookup } from '@/domain/edition/lookup-state';
 import { useScannedLookups } from '@/domain/edition/queries';
-import type { ScannedLookup } from '@/domain/edition/scanned-lookup';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { pressFor } from '@/features/library-item/use-take-book';
 import { cn } from '@/utils/cn';
@@ -67,7 +67,7 @@ function Choice({ onChange, ...props }: Readonly<ChoiceProps>) {
 
 interface EntryProps {
   isbn: string;
-  lookup: ScannedLookup;
+  lookup: Lookup;
   /** What the press will do, once your books are read. */
   will?: ReturnType<typeof outcomeKey>;
   /** How this book is chosen. */

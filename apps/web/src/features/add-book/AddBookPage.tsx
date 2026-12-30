@@ -43,7 +43,7 @@ export function AddBookPage() {
   const isbn = address === undefined ? undefined : (normalizeIsbn(address) ?? undefined);
   const isWrong = isWrongIsbn(text) || (isEntered && text !== '' && normalizeIsbn(text) === null);
   // An unknown ISBN has its own link, which carries it.
-  const isUnknown = useLookup(isbn).data?.status === 'not_found';
+  const isUnknown = useLookup(isbn).state === 'not_found';
   const toAsk = books.find((book) => book.itemId === asking);
   const reader = useBarcodeReader();
   // Phones and tablets: a laptop's webcam is no barcode scanner.

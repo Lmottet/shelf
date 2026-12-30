@@ -931,6 +931,33 @@ describe('too many lookups', () => {
   }, 10_000);
 });
 
+describe('scanning a book whose typed lookup is refused for being too many', () => {
+  it('waits its turn all the same', async () => {
+    const typed = Promise.withResolvers<undefined>();
+    let asked = 0;
+    lookups();
+    server.use(
+      http.post(urlLookupIsbn, async () => {
+        asked += 1;
+        if (asked > 1) return undefined;
+        await typed.promise;
+        const response = problemResponse(aProblem(429, 'rate_limited'));
+        response.headers.set('retry-after', '1');
+        return response;
+      }),
+    );
+    const phone = onAPhone();
+
+    await phone.user.type(await screen.findByRole('textbox', { name: 'ISBN' }), PIRANESI);
+    // Scanned while the typed lookup is still on its way.
+    await scanAll(phone, PIRANESI);
+    typed.resolve(undefined);
+
+    expect(await within(await list()).findByRole('heading', { name: piranesi }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  }, 10_000);
+});
+
 /** A valid ISBN-13 for each number. */
 const isbnOf = (number: number) => {
   const stem = `978${String(number).padStart(9, '0')}`;

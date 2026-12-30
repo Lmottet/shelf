@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
+import type { Lookup } from '@/domain/edition/lookup-state';
 import { useScannedLookup } from '@/domain/edition/queries';
-import type { ScannedLookup } from '@/domain/edition/scanned-lookup';
 
 import { AwaitedBook } from './AwaitedBook';
 import { BookFacts } from './BookFacts';
@@ -12,7 +12,7 @@ import { useLookupFailure } from './lookup-failure';
 import { TryAgain } from './TryAgain';
 
 /** The book a scan found, or what there is to say instead. */
-function Book({ isbn, lookup }: Readonly<{ isbn: string; lookup: ScannedLookup }>) {
+function Book({ isbn, lookup }: Readonly<{ isbn: string; lookup: Lookup }>) {
   const { t } = useTranslation('addBook');
   const failed = useLookupFailure();
   if (lookup.state === 'waiting') return <AwaitedBook />;

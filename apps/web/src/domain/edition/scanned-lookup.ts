@@ -1,7 +1,5 @@
-import type { UseQueryResult } from '@tanstack/react-query';
-
 import { lookupIsbn } from '@shelf/contract';
-import type { CandidateView, Edition, LookupResult } from '@shelf/contract/model';
+import type { LookupResult } from '@shelf/contract/model';
 import { ApiError } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -9,6 +7,7 @@ import { unwrap } from '@/libs/api';
 // Scanned books are looked up by themselves: nobody is there to try again on each.
 
 export const isNoAnswer = (error: unknown) => error instanceof ApiError && error.kind === 'network';
+export const isTooMany = (error: unknown) => error instanceof ApiError && error.status === 429;
 
 /** Resolves once the browser says it is online, or the lookup is no longer wanted. */
 function untilOnline(signal: AbortSignal): Promise<void> {
@@ -50,33 +49,9 @@ export async function lookupWhenItCan(isbn: string, signal: AbortSignal): Promis
       return await unwrap(lookupIsbn({ isbn }, { signal }));
     } catch (error) {
       if (isNoAnswer(error) && !navigator.onLine) continue;
-      if (!(error instanceof ApiError && error.status === 429)) throw error;
+      if (!(error instanceof ApiError && isTooMany(error))) throw error;
       // The limit lets one more through every 2 seconds.
       await forTurn((error.retryAfter ?? 2) * 1000, signal);
     }
   }
-}
-
-/** What there is to say of a scanned book. */
-export type ScannedLookup = { lookAgain: () => void } & (
-  | { state: 'found'; edition: Edition }
-  | { state: 'candidate'; candidate: CandidateView }
-  | { state: 'not_found' }
-  | { state: 'unavailable' }
-  | { state: 'waiting' }
-  | { state: 'failed'; error: Error }
-);
-
-export function scannedLookup({ data, error, fetchStatus, isFetching, refetch }: UseQueryResult<LookupResult>): ScannedLookup {
-  const lookAgain = () => void refetch();
-  if (data === undefined) {
-    // A failure shows once it has stopped trying.
-    return error === null || isFetching ? { state: 'waiting', lookAgain } : { state: 'failed', error, lookAgain };
-  }
-  // Asked again after "couldn't check": on its way, as at first.
-  const isAskedAgain = data.status === 'unavailable' && fetchStatus !== 'idle';
-  if (isAskedAgain) return { state: 'waiting', lookAgain };
-  if (data.status === 'found') return { state: 'found', edition: data.edition, lookAgain };
-  if (data.status === 'candidate') return { state: 'candidate', candidate: data.candidate, lookAgain };
-  return { state: data.status, lookAgain };
 }
