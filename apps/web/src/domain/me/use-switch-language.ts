@@ -40,5 +40,6 @@ export function useSwitchLanguage(me: Me) {
     return made;
   };
 
-  return useMutation({ mutationFn: (language: Language) => sessionSwitch().switchTo(language) });
+  // The switch shows and saves the language itself: nothing is read again.
+  return useMutation({ meta: { modifies: [] }, mutationFn: (language: Language) => sessionSwitch().switchTo(language) });
 }

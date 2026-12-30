@@ -13,15 +13,26 @@ import {
   searchOwnedEditions,
 } from '@shelf/contract';
 import type { CreateManualEdition, LengthChange, LookupResult } from '@shelf/contract/model';
-import { editionKeys, libraryKeys } from '@shelf/shared';
+import { editionKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { editionSubjects } from '@/libs/invalidation';
 
 import { lookupState, type Lookup } from './lookup-state';
 import { isNoAnswer, isTooMany, lookupWhenItCan } from './scanned-lookup';
 
+/**
+ * No change asks a lookup again: it is rate limited, so only the User does. A change that knows the
+ * new answer writes it into the cache.
+ */
+const lookupDeclaration = { shows: [] };
+
+/** Who owns what, and who holds it, beside the books themselves. */
+const holdingSubjects = ['library-item', 'loan', 'user', ...editionSubjects] as const;
+
 /** What the sources say of an ISBN-13. Kept for the visit: a lookup is rate limited, so only the User asks again. */
 const lookupQuery = (isbn: string) => ({
+  meta: lookupDeclaration,
   queryKey: editionKeys.lookup(isbn),
   queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(lookupIsbn({ isbn }, { signal })),
   staleTime: Infinity,
@@ -38,6 +49,8 @@ export function useLookup(isbn: string | undefined): Lookup & { isAsking: boolea
 
 const scannedQuery = (isbn: string) => ({
   ...lookupQuery(isbn),
+  // Said again for `libs/declarations.test.ts`, which reads the source and not what is spread.
+  meta: lookupDeclaration,
   // A book found stays as it is: a change elsewhere must not look the whole list up again, under the limit.
   staleTime: (query: { state: { data?: LookupResult } }) => (query.state.data?.status === 'found' ? ('static' as const) : Infinity),
   queryFn: ({ signal }: { signal: AbortSignal }) => lookupWhenItCan(isbn, signal),
@@ -80,6 +93,8 @@ export function useScannedLookups(isbns: readonly string[]): Lookup[] {
 export function useLookupAfresh(isbn: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // A read: its answer goes into the lookup's.
+    meta: { modifies: [] },
     mutationFn: () => unwrap(lookupIsbn({ isbn, bypass_miss_cache: true })),
     onSuccess: (result) => queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), result),
   });
@@ -89,6 +104,8 @@ export function useLookupAfresh(isbn: string) {
 export function useConfirmLookup() {
   const queryClient = useQueryClient();
   return useMutation({
+    // The book saved brings its Authors and Series.
+    meta: { modifies: [...editionSubjects] },
     mutationFn: (isbn: string) => unwrap(confirmLookup({ isbn })),
     onSuccess: (edition, isbn) => {
       queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), { status: 'found', edition, source: edition.source });
@@ -100,14 +117,22 @@ export function useConfirmLookup() {
 export function useCreateEdition() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { modifies: ['edition', 'author'] },
     mutationFn: (edition: CreateManualEdition) => unwrap(createEdition(edition)),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: editionKeys.all }),
+    onSuccess: (edition) => {
+      if (!edition.isbn13) return;
+      queryClient.setQueryData<LookupResult>(
+        editionKeys.lookup(edition.isbn13),
+        (held) => held && { status: 'found', edition, source: edition.source },
+      );
+    },
   });
 }
 
 /** The books Hexbound has whose title and Authors hold every word, or the one with that ISBN. Blank finds none. */
 export function useEditionSearch(text: string) {
   return useQuery({
+    meta: { shows: [...editionSubjects] },
     queryKey: editionKeys.search(text),
     queryFn: ({ signal }) => unwrap(searchEditions({ q: text }, { signal })),
     enabled: text !== '',
@@ -117,6 +142,7 @@ export function useEditionSearch(text: string) {
 /** The books someone owns that the text finds, with their owners. What it found stays up while the next text is asked. */
 export function useOwnedSearch(text: string) {
   return useQuery({
+    meta: { shows: [...holdingSubjects] },
     queryKey: editionKeys.owned(text),
     queryFn: ({ signal }) => unwrap(searchOwnedEditions({ q: text }, { signal })),
     enabled: text !== '',
@@ -126,30 +152,34 @@ export function useOwnedSearch(text: string) {
 
 /** Asks which Editions have an ISBN, once, for a create the API refused. */
 export function useFindByIsbn() {
-  return useMutation({ mutationFn: (isbn: string) => unwrap(searchEditions({ q: isbn })) });
+  // A search, made once: it changes nothing.
+  return useMutation({
+    meta: { modifies: [] },
+    mutationFn: (isbn: string) => unwrap(searchEditions({ q: isbn })),
+  });
 }
 
 /** Who holds an Edition. */
 export function useHolders(editionId: string) {
   return useQuery({
+    meta: { shows: [...holdingSubjects] },
     queryKey: editionKeys.holders(editionId),
     queryFn: ({ signal }) => unwrap(getEditionHolders(editionId, { signal })),
   });
 }
 
 export function useEdition(editionId: string) {
-  return useQuery({ queryKey: editionKeys.detail(editionId), queryFn: ({ signal }) => unwrap(getEdition(editionId, { signal })) });
+  return useQuery({
+    meta: { shows: [...editionSubjects] },
+    queryKey: editionKeys.detail(editionId),
+    queryFn: ({ signal }) => unwrap(getEdition(editionId, { signal })),
+  });
 }
 
 /** Fills a Length nobody had given. */
 export function useFillLength(editionId: string) {
-  const queryClient = useQueryClient();
   return useMutation({
+    meta: { modifies: ['edition'], awaited: true },
     mutationFn: (length: LengthChange) => unwrap(fillEditionLength(editionId, length)),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: editionKeys.detail(editionId) }),
-        queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
-      ]),
   });
 }

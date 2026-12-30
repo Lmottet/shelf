@@ -1,17 +1,21 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { deleteGuild, endSilence, listGuildChannels, listGuilds, resetNextSong, updateGuild, type Guild, type UpdateGuild } from '@shelf/contract';
-import { discordContentKeys, guildChannelsQueryOptions, guildKeys, guildsQueryOptions } from '@shelf/shared';
+import { guildChannelsQueryOptions, guildKeys, guildsQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
 export function useGuilds() {
-  return useQuery(guildsQueryOptions((signal) => unwrap(listGuilds({ signal }))));
+  return useQuery({ ...guildsQueryOptions((signal) => unwrap(listGuilds({ signal }))), meta: { shows: ['guild'] } });
 }
 
 /** The channels Discord says the bot can post in right now. */
 export function useGuildChannels(guildId: string) {
-  return useQuery(guildChannelsQueryOptions(guildId, (signal) => unwrap(listGuildChannels(guildId, { signal }))));
+  return useQuery({
+    ...guildChannelsQueryOptions(guildId, (signal) => unwrap(listGuildChannels(guildId, { signal }))),
+    // Each read asks Discord: no change does.
+    meta: { shows: [] },
+  });
 }
 
 function useShowSaved() {
@@ -46,32 +50,24 @@ export function useChosenGuild(guild: Guild): Guild {
 export function useUpdateGuild(guildId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { modifies: ['guild'] },
     mutationKey: choiceKey(guildId),
     scope: inTurn(guildId),
     mutationFn: (change: UpdateGuild) => unwrap(updateGuild(guildId, change)),
     onMutate: () => queryClient.cancelQueries({ queryKey: guildKeys.list() }),
     onSuccess: useShowSaved(),
-    // The Guild may be gone. Not awaited: the message must not wait for the list.
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
-    },
   });
 }
 
 export function useRemoveGuild(guildId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { modifies: ['guild', 'song', 'trigger', 'random-reply', 'command-reply', 'birthday'] },
     mutationFn: () => unwrap(deleteGuild(guildId)),
     onSuccess: async () => {
       // As above: a late list must not bring the card back.
       await queryClient.cancelQueries({ queryKey: guildKeys.list() });
       queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.filter((other) => other.id !== guildId));
-      // Entries shown in it have lost it.
-      void queryClient.invalidateQueries({ queryKey: discordContentKeys.all });
-    },
-    // Refused: the bot may be back in the Guild.
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
     },
   });
 }
@@ -79,6 +75,7 @@ export function useRemoveGuild(guildId: string) {
 export function useEndSilence(guildId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { modifies: ['guild'] },
     scope: inTurn(guildId),
     mutationFn: () => unwrap(endSilence(guildId)),
     onSuccess: async () => {
@@ -88,21 +85,16 @@ export function useEndSilence(guildId: string) {
         guilds?.map((other) => (other.id === guildId ? { ...other, silenced_until: null } : other)),
       );
     },
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
-    },
   });
 }
 
 export function useResetNextSong(guildId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { modifies: ['guild'] },
     scope: inTurn(guildId),
     mutationFn: () => unwrap(resetNextSong(guildId)),
     onMutate: () => queryClient.cancelQueries({ queryKey: guildKeys.list() }),
     onSuccess: useShowSaved(),
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: guildKeys.list() });
-    },
   });
 }
