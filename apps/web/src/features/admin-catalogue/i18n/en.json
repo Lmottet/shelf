@@ -16,7 +16,6 @@
   "moving_one": "{{count}} book moves.",
   "moving_other": "{{count}} books move.",
   "author": {
-    "title": "Author",
     "search": "Search authors",
     "none": "No author by that name.",
     "merge": {
@@ -43,7 +42,6 @@
     }
   },
   "series": {
-    "title": "Series",
     "search": "Search series",
     "none": "No series by that name.",
     "merge": {

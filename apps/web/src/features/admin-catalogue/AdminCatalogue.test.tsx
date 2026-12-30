@@ -37,7 +37,7 @@ interface Held {
 const notFound = () => problemResponse(aProblem(404, 'not_found'));
 
 /** An API holding Authors or Series, and what was sent to it. */
-function fakeApi(kind: 'authors' | 'series', entries: Held[], { refusesDelete = false } = {}) {
+function fakeApi(kind: 'authors' | 'series', entries: Held[], { refusesDelete = false, refusesChanges = false } = {}) {
   const held = { entries, sent: [] as unknown[], searched: [] as string[] };
   const isAuthors = kind === 'authors';
   const find = (id: unknown) => held.entries.find((entry) => entry.id === id);
@@ -70,6 +70,7 @@ function fakeApi(kind: 'authors' | 'series', entries: Held[], { refusesDelete = 
     http.patch(renameUrl, async ({ request, params: { id } }) => {
       const { name } = (await request.json()) as { name: string };
       held.sent.push({ rename: name });
+      if (refusesChanges) return problemResponse(aProblem(500, 'internal'));
       const entry = find(id);
       if (!entry) return notFound();
       entry.name = name;
@@ -88,6 +89,7 @@ function fakeApi(kind: 'authors' | 'series', entries: Held[], { refusesDelete = 
     http.post(mergeUrl, async ({ request, params: { id } }) => {
       const { into } = (await request.json()) as { into: string };
       held.sent.push({ merge: id, into });
+      if (refusesChanges) return problemResponse(aProblem(500, 'internal'));
       const source = find(id);
       const target = find(into);
       if (!source || !target) return notFound();
@@ -210,6 +212,55 @@ describe('an Author in Admin mode', () => {
     expect(await screen.findByRole('link', { name: 'Emma' })).toBeInTheDocument();
     expect(api.sent).toEqual([{ merge: 'herbert', into: 'frank' }]);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps what was typed and chosen when a change is refused', async () => {
+    fakeApi('authors', [herbert(), frank()], { refusesChanges: true });
+    const { user } = renderApp('/admin/catalogue/authors/herbert', en);
+
+    const field = await screen.findByRole('textbox', { name: 'Name' });
+    await user.type(field, ' Jr{Enter}');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(field).toHaveValue('F. Herbert Jr');
+
+    await press(user, 'Merge into…');
+    await user.type(screen.getByRole('searchbox'), 'frank');
+    await press(user, 'Frank Herbert');
+    await press(user, 'Merge');
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Merge' }));
+
+    expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 3, name: 'Frank Herbert' })).toBeInTheDocument();
+  });
+
+  it('leaves the focus in the name field once a merge target is chosen', async () => {
+    fakeApi('authors', [herbert(), frank()]);
+    const { user } = renderApp('/admin/catalogue/authors/herbert', en);
+
+    await press(user, 'Merge into…');
+    await user.type(screen.getByRole('searchbox'), 'frank');
+    await press(user, 'Frank Herbert');
+    await screen.findByRole('heading', { level: 3, name: 'Frank Herbert' });
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, ' Jr');
+
+    expect(field).toHaveValue('F. Herbert Jr');
+    expect(field).toHaveFocus();
+  });
+
+  it('can still leave a merge whose target cannot be read', async () => {
+    const api = fakeApi('authors', [herbert(), frank()]);
+    const { user } = renderApp('/admin/catalogue/authors/herbert', en);
+
+    await press(user, 'Merge into…');
+    await user.type(screen.getByRole('searchbox'), 'frank');
+    const match = await screen.findByRole('button', { name: 'Frank Herbert' });
+    api.entries = api.entries.filter((entry) => entry.id !== 'frank');
+    await user.click(match);
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    await press(user, 'Choose another');
+
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
   it('offers no deletion while a book lists them', async () => {

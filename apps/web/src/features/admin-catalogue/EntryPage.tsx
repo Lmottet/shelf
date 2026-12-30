@@ -138,6 +138,9 @@ function Confirm({
   );
 }
 
+/** One function for good: an inline one would take the focus back at every render. */
+const focusOnArrival = (node: HTMLElement | null) => node?.focus();
+
 /** The merge, in place: find the one that stays, look at its books, confirm. */
 function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Readonly<MergeProps>) {
   const { t } = useTranslation(['adminCatalogue', 'errors']);
@@ -191,35 +194,39 @@ function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Reado
           </Button>
         </>
       ) : (
-        <Target id={into}>
-          {(target, books) => (
-            <>
-              {/* Takes the focus of the match that was pressed, which is gone. */}
-              <h3 ref={(node) => node?.focus()} tabIndex={-1} className='rounded-sm text-lg font-semibold wrap-anywhere focus-ring'>
-                {target.name}
-              </h3>
-              {target.editions.length === 0 ? <p>{t('noBooks')}</p> : books}
-              {merge.error ? <ErrorAlert>{t(errorMessageKey(merge.error))}</ErrorAlert> : null}
-              <div className='flex flex-wrap gap-3'>
-                <Confirm kind={kind} entry={entry} target={target} isBusy={isBusy} onConfirm={onConfirm} />
-                <Button
-                  variant='ghost'
-                  className='max-sm:h-11'
-                  disabled={isBusy}
-                  onClick={() => {
-                    merge.reset();
-                    setInto(null);
-                  }}
-                >
-                  {t(`${kind}.merge.other`)}
-                </Button>
-                <Button variant='ghost' className='max-sm:h-11' disabled={isBusy} onClick={onClose}>
-                  {t(`${kind}.merge.cancel`)}
-                </Button>
-              </div>
-            </>
-          )}
-        </Target>
+        <>
+          <Target id={into}>
+            {(target, books) => (
+              <>
+                {/* Takes the focus of the match that was pressed, which is gone. */}
+                <h3 ref={focusOnArrival} tabIndex={-1} className='rounded-sm text-lg font-semibold wrap-anywhere focus-ring'>
+                  {target.name}
+                </h3>
+                {target.editions.length === 0 ? <p>{t('noBooks')}</p> : books}
+                {merge.error ? <ErrorAlert>{t(errorMessageKey(merge.error))}</ErrorAlert> : null}
+                <div>
+                  <Confirm kind={kind} entry={entry} target={target} isBusy={isBusy} onConfirm={onConfirm} />
+                </div>
+              </>
+            )}
+          </Target>
+          <div className='flex flex-wrap gap-3'>
+            <Button
+              variant='ghost'
+              className='max-sm:h-11'
+              disabled={isBusy}
+              onClick={() => {
+                merge.reset();
+                setInto(null);
+              }}
+            >
+              {t(`${kind}.merge.other`)}
+            </Button>
+            <Button variant='ghost' className='max-sm:h-11' disabled={isBusy} onClick={onClose}>
+              {t(`${kind}.merge.cancel`)}
+            </Button>
+          </div>
+        </>
       )}
     </section>
   );
@@ -279,7 +286,8 @@ export function EntryPage({ kind, entry, books, changes, isLeaving, Target, kept
               {t('careTitle')}
             </h2>
             {remove.error ? <ErrorAlert>{t(errorMessageKey(remove.error))}</ErrorAlert> : null}
-            {kept ? <p className='max-w-prose text-sm text-muted-foreground'>{kept}</p> : null}
+            {/* A refusal has just said it. */}
+            {kept && !remove.error ? <p className='max-w-prose text-sm text-muted-foreground'>{kept}</p> : null}
             <div className='flex flex-wrap gap-3'>
               <Button
                 ref={(node) => {

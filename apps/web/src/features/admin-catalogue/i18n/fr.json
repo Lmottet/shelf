@@ -16,7 +16,6 @@
   "moving_one": "{{count}} livre bouge.",
   "moving_other": "{{count}} livres bougent.",
   "author": {
-    "title": "Auteur",
     "search": "Chercher un auteur",
     "none": "Aucun auteur à ce nom.",
     "merge": {
@@ -43,7 +42,6 @@
     }
   },
   "series": {
-    "title": "Série",
     "search": "Chercher une série",
     "none": "Aucune série à ce nom.",
     "merge": {
