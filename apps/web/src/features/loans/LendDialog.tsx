@@ -5,8 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
-import { LoadFailure } from '@/components/feedback/LoadFailure';
-import { Loading } from '@/components/feedback/Loading';
+import { Loaded } from '@/components/feedback/Loaded';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -90,66 +89,67 @@ function LendSteps({ onDone }: Readonly<{ onDone: () => void }>) {
     dirtyRef.current = isDirty;
   }, []);
 
-  if (items.isPending) return <Loading />;
-  if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
+  const content = (held: NonNullable<typeof items.data>) => {
+    const books = held
+      .filter((item) => item.ownership === 'owned' && !item.lent)
+      .toSorted((a, b) => a.edition.title.localeCompare(b.edition.title, language));
+    const picked = books.find((item) => item.id === pickedId);
 
-  const books = items.data
-    .filter((item) => item.ownership === 'owned' && !item.lent)
-    .toSorted((a, b) => a.edition.title.localeCompare(b.edition.title, language));
-  const picked = books.find((item) => item.id === pickedId);
-
-  if (!picked) {
+    if (!picked) {
+      return (
+        <>
+          {books.length === 0 ? (
+            <p>{t('noBook')}</p>
+          ) : (
+            <Picker
+              books={books}
+              onPick={(item) => {
+                setPickedId(item.id);
+              }}
+            />
+          )}
+          <CloseButton />
+        </>
+      );
+    }
     return (
-      <>
-        {books.length === 0 ? (
-          <p>{t('noBook')}</p>
-        ) : (
-          <Picker
-            books={books}
-            onPick={(item) => {
-              setPickedId(item.id);
-            }}
-          />
-        )}
-        <CloseButton />
-      </>
-    );
-  }
-  return (
-    <div className='flex flex-col items-start gap-3'>
-      <div className='flex items-center gap-3'>
-        <span aria-hidden>
-          <Cover size='sm' title={picked.edition.title} src={picked.edition.cover_url} seed={picked.edition.id} />
-        </span>
-        <div className='flex min-w-0 flex-col items-start'>
-          <p className='font-serif font-semibold wrap-anywhere'>{picked.edition.title}</p>
-          <Button
-            variant='link'
-            size='sm'
-            className='px-0 max-sm:h-11'
-            onClick={() => {
-              setPickedId(null);
-            }}
-          >
-            {t('otherBook')}
-          </Button>
+      <div className='flex flex-col items-start gap-3'>
+        <div className='flex items-center gap-3'>
+          <span aria-hidden>
+            <Cover size='sm' title={picked.edition.title} src={picked.edition.cover_url} seed={picked.edition.id} />
+          </span>
+          <div className='flex min-w-0 flex-col items-start'>
+            <p className='font-serif font-semibold wrap-anywhere'>{picked.edition.title}</p>
+            <Button
+              variant='link'
+              size='sm'
+              className='px-0 max-sm:h-11'
+              onClick={() => {
+                setPickedId(null);
+              }}
+            >
+              {t('otherBook')}
+            </Button>
+          </div>
         </div>
+        <PersonLoanForm
+          way='lend'
+          editionId={picked.edition.id}
+          itemId={picked.id}
+          heading={t('whoTo')}
+          cancel={t('cancel')}
+          isFocused
+          isPlain
+          onDirty={onDirty}
+          onSaved={onDone}
+          onCancel={onDone}
+        />
+        <UnsavedChangesGuard unsaved={() => dirtyRef.current} />
       </div>
-      <PersonLoanForm
-        way='lend'
-        editionId={picked.edition.id}
-        itemId={picked.id}
-        heading={t('whoTo')}
-        cancel={t('cancel')}
-        isFocused
-        isPlain
-        onDirty={onDirty}
-        onSaved={onDone}
-        onCancel={onDone}
-      />
-      <UnsavedChangesGuard unsaved={() => dirtyRef.current} />
-    </div>
-  );
+    );
+  };
+
+  return <Loaded query={items}>{content}</Loaded>;
 }
 
 export const lendButtonId = 'lend-book';
