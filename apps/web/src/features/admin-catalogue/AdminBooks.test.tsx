@@ -139,6 +139,7 @@ describe('the Admin books search', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dune' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Your list' })).toHaveTextContent('Dune Messiah');
+    expect(document.title).toBe('Dune · Hexbound');
 
     router.history.back();
     await waitFor(() => {

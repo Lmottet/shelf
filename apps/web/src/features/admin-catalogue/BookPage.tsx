@@ -51,15 +51,15 @@ function Book({ edition }: Readonly<{ edition: Edition }>) {
         {edition.is_manual ? <p className='text-sm text-muted-foreground'>{t('book.byHand')}</p> : null}
       </div>
       {/* The cover above the form, or beside it where there is room. */}
-      <div className='grid grid-cols-[minmax(0,1fr)] items-start gap-6 @xl:grid-cols-[11rem_minmax(0,1fr)] @xl:gap-8'>
-        <div className='@xl:sticky @xl:top-4'>
+      <div className='grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8'>
+        <div className='lg:sticky lg:top-4'>
           <Cover
-            size='lg'
+            size='md'
             title={edition.title}
             author={edition.authors.map((author) => author.name).join(', ')}
             src={preview}
             seed={edition.id}
-            className='w-24 @xl:w-full'
+            className='w-24 lg:w-full'
           />
         </div>
         <div className='flex max-w-xl min-w-0 flex-col gap-8'>
@@ -76,12 +76,13 @@ export function BookPage() {
   const { t } = useTranslation('adminCatalogue');
   const { editionId } = route.useParams();
   const edition = useEdition(editionId);
-  useDocumentTitle(t('book.pageTitle'));
+  // Also the book’s title: held already, its page is drawn at once, and this would rename it after.
+  useDocumentTitle(edition.data?.title ?? t('book.pageTitle'));
 
   return (
     <WithBeside>
       {/* A book chosen beside this one starts afresh. */}
-      <div key={editionId} className='@container w-full max-w-4xl min-w-0'>
+      <div key={editionId} className='w-full max-w-4xl min-w-0'>
         <Loaded query={edition}>
           {(book) => (
             <DirtyProvider>
