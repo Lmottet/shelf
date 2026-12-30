@@ -10,6 +10,7 @@ import { formatLabelKey } from '@shelf/shared';
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { Loaded } from '@/components/feedback/Loaded';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
+import { positionOf } from '@/domain/series/position';
 import { useSeries } from '@/domain/series/queries';
 import { BookRow } from '@/features/library-item/BookRow';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
@@ -19,7 +20,7 @@ import { cn } from '@/utils/cn';
 import { languageName } from '@/utils/format';
 
 import { LanguageFilter } from './LanguageFilter';
-import { inLanguage, languagesOf, positionOf } from './rows';
+import { inLanguage, languagesOf } from './rows';
 import { SeriesBeside } from './SeriesBeside';
 import { SeriesName } from './SeriesName';
 

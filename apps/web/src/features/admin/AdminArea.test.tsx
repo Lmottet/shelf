@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { adminPages } from '@/test/admin-pages';
+import { adminCatalogueReads, adminPages } from '@/test/admin-pages';
 import { aMe, aProblem, meHandler } from '@/test/api';
 import { aPost, postReads } from '@/test/blog';
 import { itemsHandler } from '@/test/library';
@@ -110,6 +110,11 @@ describe('the Admin navigation', () => {
 });
 
 describe('every Admin address', () => {
+  // Not for the whole file: the member pages share these reads, and their tests expect none.
+  beforeEach(() => {
+    server.use(...adminCatalogueReads());
+  });
+
   it.each(adminPages)('$path opens a page with its title, in French and in English', async ({ path, fr, en: title }) => {
     server.use(meHandler(aMe({ language: 'fr', role: 'admin' })));
     const french = renderApp(path);

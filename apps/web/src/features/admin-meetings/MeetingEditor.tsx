@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
@@ -8,6 +8,7 @@ import type { Meeting } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { WithBeside } from '@/capabilities/navigation/beside/Beside';
+import { useLeaving } from '@/capabilities/unsaved-changes/use-leaving';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Loaded } from '@/components/feedback/Loaded';
@@ -22,27 +23,6 @@ import { formatInstantDay, formatMeetingDay, formatMeetingTimes } from '@/utils/
 import { Answers } from './Answers';
 import { MeetingForm } from './MeetingForm';
 import { ReferenceNames } from './ReferenceNames';
-
-/**
- * Leaves the page for what was done on it, without the unsaved form asking. A change can end after
- * the page was left: where the Admin went is where they stay.
- */
-function useLeaving() {
-  const leavingRef = useRef(false);
-  const isOpenRef = useRef(true);
-  useEffect(() => {
-    isOpenRef.current = true;
-    return () => {
-      isOpenRef.current = false;
-    };
-  }, []);
-  const leave = async (go: () => Promise<unknown>) => {
-    if (!isOpenRef.current) return;
-    leavingRef.current = true;
-    await go();
-  };
-  return { isLeaving: () => leavingRef.current, leave };
-}
 
 /** The page of a new Meeting: saving it announces it, and shows its page. */
 export function NewMeetingPage() {

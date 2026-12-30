@@ -1,0 +1,69 @@
+{
+  "search": {
+    "more": "Type more letters to narrow the list.",
+    "found_one": "{{count}} found",
+    "found_other": "{{count}} found"
+  },
+  "name": "Name",
+  "save": "Save",
+  "nameRequired": "Write a name.",
+  "books": "Books",
+  "noBooks": "No book here yet.",
+  "position": "Position {{position}}",
+  "noPosition": "No position",
+  "careTitle": "Merge or delete",
+  "moving_zero": "No book moves.",
+  "moving_one": "{{count}} book moves.",
+  "moving_other": "{{count}} books move.",
+  "author": {
+    "search": "Search authors",
+    "none": "No author by that name.",
+    "merge": {
+      "action": "Merge into…",
+      "title": "Merge into another author",
+      "hint": "This one is the duplicate and disappears. Search for the author who stays.",
+      "search": "Search for the author who stays",
+      "other": "Choose another",
+      "cancel": "Cancel",
+      "submit": "Merge",
+      "confirmTitle": "Merge {{name}} into {{into}}?",
+      "confirmWarning": "{{name}} disappears and {{into}} stays.",
+      "already_one": "{{count}} book already lists {{into}}: it now lists them once.",
+      "already_other": "{{count}} books already list {{into}}: they now list them once.",
+      "keep": "Keep both"
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete {{name}}?",
+      "warning": "Any blog post pointing to them loses that link.",
+      "keep": "Keep them",
+      "confirm": "Delete them",
+      "listed": "A book still lists this author, so you can’t delete them. Merge them instead."
+    }
+  },
+  "series": {
+    "search": "Search series",
+    "none": "No series by that name.",
+    "merge": {
+      "action": "Merge into…",
+      "title": "Merge into another series",
+      "hint": "This one is the duplicate and disappears. Search for the series that stays.",
+      "search": "Search for the series that stays",
+      "other": "Choose another",
+      "cancel": "Cancel",
+      "submit": "Merge",
+      "confirmTitle": "Merge {{name}} into {{into}}?",
+      "confirmWarning": "{{name}} disappears and {{into}} stays. Books keep their position.",
+      "already_one": "{{count}} book is already in {{into}} and keeps its position there.",
+      "already_other": "{{count}} books are already in {{into}} and keep their position there.",
+      "keep": "Keep both"
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete {{name}}?",
+      "warning": "Its books stay but lose their place in it. Any blog post or meeting pointing to it loses that link.",
+      "keep": "Keep it",
+      "confirm": "Delete it"
+    }
+  }
+}

@@ -1,16 +1,9 @@
-import '@/features/admin/i18n';
+import '@/features/admin-catalogue/i18n';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useTranslation } from 'react-i18next';
-
-import { PageTitle } from '@/components/layout/PageTitle';
+import { SeriesPage } from '@/features/admin-catalogue/SeriesPage';
 
 export const Route = createFileRoute('/_authenticated/_frame/admin/catalogue/series/$seriesId')({
-  component: Page,
+  component: SeriesPage,
 });
-
-function Page() {
-  const { t } = useTranslation('admin');
-  return <PageTitle>{t('oneSeries')}</PageTitle>;
-}

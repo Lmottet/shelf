@@ -33,8 +33,3 @@ From [Admin Authors](admin-authors.md) or [a book](admin-book.md) in Admin mode.
 ## In the address
 
 Nothing but the Author.
-
-## Endpoints
-
-- `GET /authors/{id}`, `PATCH /authors/{id}`, `DELETE /authors/{id}`.
-- `GET /authors?q=` and `POST /authors/{id}/merge`.

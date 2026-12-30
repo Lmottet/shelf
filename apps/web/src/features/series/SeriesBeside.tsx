@@ -1,9 +1,10 @@
+import { positionOf } from '@/domain/series/position';
 import { useSeries } from '@/domain/series/queries';
 import { EditionBeside } from '@/features/library-item/EditionBeside';
 import { useYours } from '@/features/library-item/yours';
 import { useLanguage } from '@/libs/i18n';
 
-import { inLanguage, positionOf } from './rows';
+import { inLanguage } from './rows';
 
 /** A Series' books as the page listed them, kept beside one of them. */
 export function SeriesBeside({ seriesId, language }: Readonly<{ seriesId: string; language: string | undefined }>) {
