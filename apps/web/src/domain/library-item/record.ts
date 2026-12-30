@@ -1,10 +1,8 @@
 import { useMutation, useMutationState, useQuery } from '@tanstack/react-query';
 
 import {
-  addProgressEntry,
   addQuote,
   applyTag,
-  createReading,
   detachTag,
   listItemQuotes,
   listOwnQuotes,
@@ -13,10 +11,8 @@ import {
   removeProgressEntry,
   removeQuote,
   removeReading,
-  updateLibraryItem,
   updateProgressEntry,
   updateQuote,
-  updateReading,
 } from '@shelf/contract';
 import type {
   NewProgressEntry,
@@ -34,6 +30,7 @@ import { libraryKeys } from '@shelf/shared';
 import { unwrap } from '@/libs/api';
 import { editionSubjects, type Subject } from '@/libs/invalidation';
 
+import { entryAddition, itemChange, readingAddition, readingChange } from './calls';
 import { quoteSubjects, readingSubjects } from './subjects';
 
 // What you record on one of your items: Readings, progress, Quotes, notes, Tags and ownership.
@@ -84,19 +81,19 @@ function useRecord<Variables, Result>(modifies: readonly Subject[], mutationFn: 
   });
 }
 
-export const useAddReading = (itemId: string) => useRecord(['reading', 'edition'], (reading: NewReading) => unwrap(createReading(itemId, reading)));
+export const useAddReading = (itemId: string) =>
+  useRecord(readingAddition.meta.modifies, (reading: NewReading) => readingAddition.send(itemId, reading));
 
 export const useChangeReading = (itemId: string) =>
-  // Ending a Reading stops its timer and may log the end of the book.
-  useRecord(['reading', 'sitting', 'progress-entry'], ({ readingId, change }: { readingId: string; change: UpdateReading }) =>
-    unwrap(updateReading(itemId, readingId, change)),
+  useRecord(readingChange.meta.modifies, ({ readingId, change }: { readingId: string; change: UpdateReading }) =>
+    readingChange.send(itemId, readingId, change),
   );
 
 export const useRemoveReading = (itemId: string) =>
   useRecord(['reading', 'progress-entry'], (readingId: string) => unwrap(removeReading(itemId, readingId)));
 
 export const useAddEntry = (itemId: string, readingId: string) =>
-  useRecord(['progress-entry'], (entry: NewProgressEntry) => unwrap(addProgressEntry(itemId, readingId, entry)));
+  useRecord(entryAddition.meta.modifies, (entry: NewProgressEntry) => entryAddition.send(itemId, readingId, entry));
 
 export const useChangeEntry = (itemId: string, readingId: string) =>
   useRecord(['progress-entry'], ({ entryId, change }: { entryId: string; change: UpdateProgressEntry }) =>
@@ -113,14 +110,14 @@ export const useChangeQuote = (itemId: string) =>
 
 export const useRemoveQuote = (itemId: string) => useRecord(['quote'], (quoteId: string) => unwrap(removeQuote(itemId, quoteId)));
 
-export const useSaveNotes = (itemId: string) => useRecord(['library-item'], (notes: string | null) => unwrap(updateLibraryItem(itemId, { notes })));
+export const useSaveNotes = (itemId: string) => useRecord(itemChange.meta.modifies, (notes: string | null) => itemChange.send(itemId, { notes }));
 
 /** Clears your rating. */
 export const useClearRating = (itemId: string) =>
-  useRecord(['library-item'], () => unwrap(updateLibraryItem(itemId, { rating: null })), `rating-${itemId}`);
+  useRecord(itemChange.meta.modifies, () => itemChange.send(itemId, { rating: null }), `rating-${itemId}`);
 
 export const useSetOwnership = (itemId: string) =>
-  useRecord(['library-item'], (ownership: Ownership) => unwrap(updateLibraryItem(itemId, { ownership })));
+  useRecord(itemChange.meta.modifies, (ownership: Ownership) => itemChange.send(itemId, { ownership }));
 
 const tagsScope = (itemId: string) => `tags-${itemId}`;
 

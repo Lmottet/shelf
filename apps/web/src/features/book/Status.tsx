@@ -12,10 +12,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { useFillLength } from '@/domain/edition/queries';
-import { today } from '@/domain/library-item/item';
 import { isLengthUnknown } from '@/domain/library-item/length';
 import { useRating } from '@/domain/library-item/queries';
-import { isRecent } from '@/domain/library-item/reading';
+import { endedToday, isRecent, resumed } from '@/domain/library-item/reading';
 import { useChangeReading } from '@/domain/library-item/record';
 import { LengthFields, useLengthForm } from '@/features/library-item/LengthFields';
 import { isAtEnd } from '@/features/library-item/position';
@@ -105,7 +104,7 @@ function Resume({ item, change, onDone }: Readonly<{ item: OwnLibraryItem; chang
       className={touch}
       disabled={change.isPending}
       onClick={() => {
-        change.mutate({ readingId: ended.id, change: { finished_on: null } }, { onSuccess: onDone });
+        change.mutate({ readingId: ended.id, change: resumed }, { onSuccess: onDone });
       }}
     >
       <Play aria-hidden />
@@ -155,7 +154,7 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
   const reading = status === 'reading' ? item.current_reading : null;
   const line = <Line item={item} />;
   const stop = (readingId: string) => {
-    change.mutate({ readingId, change: { finished_on: today(), outcome: 'abandoned' } }, { onSuccess: page.takeFocus });
+    change.mutate({ readingId, change: endedToday('abandoned') }, { onSuccess: page.takeFocus });
   };
 
   return (

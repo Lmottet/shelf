@@ -2,7 +2,7 @@ import { createContext, use, useMemo, useRef, useState, type ReactNode, type Ref
 
 import type { Ownership } from '@shelf/contract/model';
 
-import { isLenderUnknown, type RecordedLoan } from '@/features/library-item/use-take-book';
+import { isLenderUnknown, type RecordedLoan } from '@/domain/library-item/take';
 
 /** A book added since the page was opened. */
 export interface AddedBook {

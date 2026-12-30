@@ -1,6 +1,12 @@
-import type { OwnLibraryItem } from '@shelf/contract/model';
+import type { OwnLibraryItem, UpdateReading } from '@shelf/contract/model';
 
 import { today } from './item';
+
+/** What ends the Reading in progress today: the book was finished, or it was stopped. */
+export const endedToday = (outcome: 'finished' | 'abandoned'): UpdateReading => ({ finished_on: today(), outcome });
+
+/** What takes back a Finish or a Stop: without its finish date, the Reading is in progress again. */
+export const resumed: UpdateReading = { finished_on: null };
 
 /** The last day something was recorded on a book's current Reading. */
 function lastDay(item: OwnLibraryItem): string {
