@@ -1,7 +1,7 @@
 {
   "title": "Blog",
   "description": "Les avis et les lectures d’un club de lecture.",
-  "signIn": "Se connecter",
+  "openApp": "Ouvrir Hexbound",
   "feed": "Flux Atom",
   "languages": "Articles par langue",
   "all": "Tous",

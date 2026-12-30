@@ -60,7 +60,7 @@ describe('the blog’s header', () => {
   it('names the blog and leads to sign-in', () => {
     show(<BlogLayout>text</BlogLayout>);
     expect(href('Hexbound')).toBe('/blog');
-    expect(href('Sign in')).toBe('/login');
+    expect(href('Open Hexbound')).toBe('/');
   });
 });
 

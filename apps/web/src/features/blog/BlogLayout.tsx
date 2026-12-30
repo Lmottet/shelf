@@ -13,8 +13,8 @@ export function BlogLayout({ children }: Readonly<{ children: ReactNode }>) {
         <a href={blogListHref()} className='rounded-sm py-2 font-serif text-xl font-semibold tracking-tight focus-ring'>
           {t('app:appName')}
         </a>
-        <a href='/login' className='rounded-sm py-3 text-sm font-medium text-muted-foreground focus-ring hover:text-foreground hover:underline'>
-          {t('signIn')}
+        <a href='/' className='rounded-sm py-3 text-sm font-medium text-muted-foreground focus-ring hover:text-foreground hover:underline'>
+          {t('openApp')}
         </a>
       </header>
       <main className='flex-1 py-8 sm:py-10'>{children}</main>
