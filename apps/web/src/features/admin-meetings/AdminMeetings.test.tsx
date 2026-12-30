@@ -56,8 +56,8 @@ function fakeApi(meetings: Meeting[], { refusesAsCancelled = false } = {}) {
   const removalUrl = apiUrl(getDeleteMeetingUrl(':id'));
   const answerUrl = apiUrl(getSetMeetingAnswerUrl(':id', ':userId'));
   const clearUrl = apiUrl(getClearMeetingAnswerUrl(':id', ':userId'));
-  const editionsUrl = apiUrl(getSearchEditionsUrl());
-  const seriesUrl = apiUrl(getSearchSeriesUrl());
+  const editionsUrl = apiUrl(getSearchEditionsUrl({ q: '' }).replace(/\?.*/, ''));
+  const seriesUrl = apiUrl(getSearchSeriesUrl({ q: '' }).replace(/\?.*/, ''));
   const create = async ({ request }: { request: Request }) => {
     const body = (await request.json()) as NewMeeting;
     held.sent.push(body);
@@ -339,9 +339,9 @@ describe('a saved Meeting', () => {
     const soon = aMeeting({ starts_at: inDays(5) });
     fakeApi([soon]);
     const found = { editions: [] as ReturnType<typeof anEdition>[] };
-    const searchUrl = apiUrl(getSearchEditionsUrl());
+    const searchUrl = apiUrl(getSearchEditionsUrl({ q: '' }).replace(/\?.*/, ''));
     server.use(http.get(searchUrl, () => HttpResponse.json(found)));
-    const seriesUrl = apiUrl(getSearchSeriesUrl());
+    const seriesUrl = apiUrl(getSearchSeriesUrl({ q: '' }).replace(/\?.*/, ''));
     server.use(http.get(seriesUrl, () => HttpResponse.json([])));
     const { user } = await openMeeting(soon);
     await user.type(field('Books and series'), 'dune');

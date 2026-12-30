@@ -44,9 +44,9 @@ function Results({ text, taken, onPick }: Readonly<{ text: string; taken: Readon
   // Read again on return from the tab that adds a book, however fresh.
   const editions = useEditionSearch(text, { isReadOnReturn: true });
   const series = useSeriesSearch(text);
-  const failed = [editions, series].find((query) => query.isError);
+  const failed = [editions, series].find((query) => query.isLoadingError);
   if (failed) return <LoadFailure error={failed.error} onRetry={() => void Promise.all([editions.refetch(), series.refetch()])} />;
-  if (editions.isPending || series.isPending) return <Loading />;
+  if (editions.data === undefined || series.data === undefined) return <Loading />;
 
   const books = editions.data.editions.filter((edition) => !taken.has(edition.id)).slice(0, SHOWN);
   const found = series.data.filter((one) => !taken.has(one.id)).slice(0, SHOWN);
