@@ -213,7 +213,7 @@ Web loads both as self-hosted variable fonts (Fontsource). Mobile loads one file
 
 ## Layout
 
-A centred column (max 64rem on the web, `max-w-5xl`) with 16px gutters, 24px from `sm` up. Sections step apart by 40px and group their own content at 20px. Mobile screens sit inside the safe area with 24px insets. Layouts must survive French text about 25% longer than English: buttons and pills never truncate, rows wrap.
+A centred column (max 64rem on the web, `max-w-5xl`) with 16px gutters, 24px from `sm` up. Sections step apart by 40px and group their own content at 20px. Mobile screens sit inside the safe area with 24px insets. Layouts must survive French text about 25% longer than English: buttons and pills never truncate, rows wrap. A message saying there is nothing to show, under a page title or toolbar, keeps their left edge; only a screen that centres its own heading too (not found, a crash) centres it.
 
 ## Elevation & Depth
 

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnedEdition } from '@shelf/contract/model';
 
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { EmptyState } from '@/components/feedback/EmptyState';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
@@ -93,12 +94,11 @@ export function Found({ text, onClear }: Readonly<{ text: string; onClear: () =>
   return (
     <section aria-label={t('results')} aria-busy={found.isPlaceholderData}>
       {editions.length === 0 ? (
-        <div className='flex flex-col items-center gap-4 py-12 text-center'>
-          <p>{t('nothing')}</p>
+        <EmptyState message={t('nothing')}>
           <Button variant='outline' className='max-sm:h-11' onClick={onClear}>
             {t('clear')}
           </Button>
-        </div>
+        </EmptyState>
       ) : (
         <ul className='grid gap-x-8 md:grid-cols-2'>
           {editions.map((book) => (

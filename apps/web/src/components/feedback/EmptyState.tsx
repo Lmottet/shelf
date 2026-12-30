@@ -8,10 +8,10 @@ interface EmptyStateProps {
   children?: ReactNode;
 }
 
-/** A page or a list with nothing to show. */
+/** A page or a list with nothing to show. It keeps the left edge of the title above it. */
 export function EmptyState({ message, isAnnounced = false, children }: Readonly<EmptyStateProps>) {
   return (
-    <div className='flex flex-col items-center gap-4 py-16 text-center'>
+    <div className='flex flex-col items-start gap-4'>
       <p role={isAnnounced ? 'status' : undefined} className='text-lg'>
         {message}
       </p>
