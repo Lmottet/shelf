@@ -6,7 +6,6 @@
   "remove": "Retirer",
   "delete": "Supprimer",
   "done": "Fini",
-  "wholeNumber": "Il faut un nombre entier.",
   "now": "en cours",
   "unknownDate": "date inconnue",
   "pages_one": "{{count}} page",
@@ -93,8 +92,6 @@
   "removeReadingTitle": "Retirer cette lecture ?",
   "removeReadingDescription": "« {{reading}} », sa progression et ses temps de lecture seront perdus pour de bon.",
   "removeBook": "Retirer de mes livres",
-  "stillLent": "Il est encore prêté.",
-  "stillBorrowed": "Le prêt est encore en cours.",
   "seriesEntry": "{{name}}, tome {{position}}",
   "addSeries": "Ajouter à une série",
   "correctSeries": "Modifier le tome dans {{name}}",
@@ -132,5 +129,6 @@
   "noSittings": "Aucun temps de lecture pour l’instant.",
   "addSitting": "Ajouter un temps de lecture",
   "removeSittingTitle": "Retirer ce temps de lecture ?",
-  "deleteOwnLoanDescription": "« {{loan}} » sera supprimé. Seulement s’il a été noté par erreur."
+  "deleteOwnLoanDescription": "« {{loan}} » sera supprimé. Seulement s’il a été noté par erreur.",
+  "wholeNumber": "Il faut un nombre entier."
 }

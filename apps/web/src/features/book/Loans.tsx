@@ -1,12 +1,11 @@
 import { useCallback, useId, useState, type SubmitEvent } from 'react';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 
 import { BookCheck, Handshake, Undo2, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
-import { meKeys } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
@@ -18,7 +17,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useOwnAsOwned } from '@/domain/library-item/queries';
 import { useSetOwnership } from '@/domain/library-item/record';
 import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
-import { useMemberNames } from '@/domain/member/queries';
+import { useOtherMembers } from '@/domain/member/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 import { isLenderUnknown, useBorrowWished } from '@/features/library-item/use-take-book';
 
@@ -251,10 +250,7 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
   const { t } = useTranslation(['book', 'libraryItem']);
   const id = useId();
   const change = useChangeLoan();
-  const queryClient = useQueryClient();
-  const names = useMemberNames(loan.whoCanChange === 'member-or-name');
-  const me = queryClient.getQueryData(meKeys.detail())?.id;
-  const members = (names.data ?? []).filter((user) => user.id !== me);
+  const { members } = useOtherMembers(loan.whoCanChange === 'member-or-name');
   const [since, setSince] = useState(loan.started_on ?? '');
   const [back, setBack] = useState(loan.returned_on ?? '');
   const [person, setPerson] = useState<string | null>(null);

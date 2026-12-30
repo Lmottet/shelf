@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { authorNames } from '@/domain/edition/author-names';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 import { useLanguage } from '@/libs/i18n';
 import { hasWords } from '@/utils/match-words';
 
-const authorsOf = (item: OwnLibraryItem) => item.edition.authors.map((author) => author.name).join(', ');
+const authorsOf = (item: OwnLibraryItem) => authorNames(item.edition.authors);
 
 /** Picks one of your owned books that is at home. */
 function Picker({ books, onPick }: Readonly<{ books: readonly OwnLibraryItem[]; onPick: (item: OwnLibraryItem) => void }>) {

@@ -58,10 +58,16 @@ export function useItemLoans(itemId: string) {
 }
 
 /** The open Loan of an item you borrowed, as it is now, whoever recorded it: who lent it, `null` if they have no name. */
+export function useReadBorrowed() {
+  const queryClient = useQueryClient();
+  return () => queryClient.query({ ...borrowedQuery, staleTime: 0 });
+}
+
 export function useReadOpenLoan() {
   const queryClient = useQueryClient();
+  const readBorrowed = useReadBorrowed();
   return async (itemId: string): Promise<{ lenderName: string | null } | undefined> => {
-    const theirs = await queryClient.query({ ...borrowedQuery, staleTime: 0 });
+    const theirs = await readBorrowed();
     const recorded = theirs.find((loan) => loan.borrowed_item_id === itemId && !loan.returned_on);
     if (recorded) return { lenderName: recorded.lender.display_name ?? null };
     const yours = await queryClient.query({ ...itemLoansQuery(itemId), staleTime: 0 });

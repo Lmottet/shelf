@@ -91,7 +91,7 @@ function Suggestions() {
   const { t } = useTranslation('book');
   const mine = useOwnSuggestions();
   const shown = (mine.data ?? []).filter((suggestion) => suggestion.status !== 'accepted');
-  if (mine.isError) return <LoadFailure error={mine.error} onRetry={() => void mine.refetch()} />;
+  if (mine.isLoadingError) return <LoadFailure error={mine.error} onRetry={() => void mine.refetch()} />;
   if (shown.length === 0) return null;
   return (
     <div className='flex flex-col gap-1 border-t pt-3 text-sm'>

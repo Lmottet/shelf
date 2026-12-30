@@ -62,7 +62,9 @@
     "quotes": "your quotes",
     "loans": "its loans",
     "confirm": "Remove",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "stillLent": "It is still lent.",
+    "stillBorrowed": "You still have it on loan."
   },
   "add": {
     "owned": "Add as owned",
@@ -73,7 +75,7 @@
     "borrowedBook": "Borrowed: {{title}}",
     "have": {
       "owned": "You already have it.",
-      "wishlist": "It’s on your Wishlist.",
+      "wishlist": "It’s on your wishlist.",
       "borrowed": "You borrowed it."
     },
     "gotIt": "Got it",
@@ -113,7 +115,7 @@
   },
   "yours": {
     "have": "You have it",
-    "wishlist": "On your Wishlist",
+    "wishlist": "On your wishlist",
     "mark": "You · {{status}}",
     "failed": "Your books didn’t load.",
     "wishedMark": "You · Wishlist · {{status}}"

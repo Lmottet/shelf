@@ -1,5 +1,6 @@
 import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useOwnQuotes } from '@/domain/library-item/record';
 
 /** Your Quotes as the list showed them, kept beside one of their books. */
@@ -18,7 +19,7 @@ export function QuotesBeside({ ids }: Readonly<{ ids: readonly string[] }>) {
         replace
         cover={<Cover size='sm' title={edition.title} src={edition.cover_url} seed={edition.id} />}
         heading={edition.title}
-        subtitle={edition.authors.map((author) => author.name).join(', ')}
+        subtitle={authorNames(edition.authors)}
         // One line of the passage tells two Quotes of a book apart.
         note={text.length > 60 ? `${text.slice(0, 60).trimEnd()}…` : text}
       />

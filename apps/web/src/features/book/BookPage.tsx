@@ -13,6 +13,7 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useEdition } from '@/domain/edition/queries';
 import { useMemberLibrary } from '@/domain/library-item/member';
 import { useOwnItems } from '@/domain/library-item/queries';
@@ -78,7 +79,7 @@ function Book({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: st
         <Cover
           size='lg'
           title={edition.title}
-          author={edition.authors.map((author) => author.name).join(', ')}
+          author={authorNames(edition.authors)}
           src={edition.cover_url}
           seed={edition.id}
           className='col-start-1 row-start-1 w-24 @xl:w-full'

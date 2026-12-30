@@ -1,10 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { deleteAuthor, getAuthor, mergeAuthor, renameAuthor, searchAuthors } from '@shelf/contract';
-import type { AuthorPage, AuthorRef } from '@shelf/contract/model';
+import type { AuthorPage } from '@shelf/contract/model';
 import { authorKeys, authorQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { useForgetEntry } from '@/libs/forget-entry';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
 import { fold } from '@/utils/fold';
@@ -65,20 +66,7 @@ export function useRenameAuthor(id: string) {
   });
 }
 
-/**
- * Forgets an Author who is gone. `leave` runs first, so that their page is off the screen before
- * it could read them again and find nothing.
- */
-function useForgetAuthor(id: string) {
-  const queryClient = useQueryClient();
-  const searches = { queryKey: authorKeys.searches() };
-  return async (leave: () => Promise<unknown>) => {
-    await queryClient.cancelQueries(searches);
-    await leave();
-    queryClient.setQueriesData<AuthorRef[]>(searches, (held) => held?.filter((author) => author.id !== id));
-    queryClient.removeQueries({ queryKey: authorKeys.detail(id) });
-  };
-}
+const useForgetAuthor = (id: string) => useForgetEntry(id, { searches: authorKeys.searches(), detail: authorKeys.detail(id) });
 
 /** Moves this Author's books to `into`, who stays. */
 export function useMergeAuthor(id: string, leave: (into: string) => Promise<unknown>) {

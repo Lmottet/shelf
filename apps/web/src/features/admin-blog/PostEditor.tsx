@@ -110,7 +110,7 @@ function TitleField({ form }: Readonly<{ form: ReturnType<typeof usePostForm>['f
   const { t } = useTranslation('adminBlog');
   return (
     <Field control={form.control} name='title' label={t('form.title')} rules={{ validate: (title) => title.trim() !== '' || 'form.titleRequired' }}>
-      {(field) => <Input autoComplete='off' maxLength={200} aria-required className='font-serif text-lg font-semibold md:text-lg' {...field} />}
+      {(field) => <Input autoComplete='off' maxLength={200} aria-required className='text-lg font-semibold md:text-lg' {...field} />}
     </Field>
   );
 }
@@ -212,8 +212,8 @@ function Offer({ copy, onRestore, onDiscard }: Readonly<{ copy: LocalCopy; onRes
 /** Whether this browser takes a copy at all: the leave warning must not promise one otherwise. */
 function canKeep() {
   try {
-    localStorage.setItem('hexbound.probe', '1');
-    localStorage.removeItem('hexbound.probe');
+    localStorage.setItem('shelf.storage-check', '1');
+    localStorage.removeItem('shelf.storage-check');
     return true;
   } catch {
     return false;

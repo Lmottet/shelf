@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
-
 import { useTranslation } from 'react-i18next';
 
-import { errorMessageKey, meKeys } from '@shelf/shared';
+import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
@@ -15,7 +13,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useHolders } from '@/domain/edition/queries';
 import { today } from '@/domain/library-item/item';
 import { useStartLoan } from '@/domain/loan/queries';
-import { useMemberNames } from '@/domain/member/queries';
+import { useOtherMembers } from '@/domain/member/queries';
 import { cn } from '@/utils/cn';
 
 const OTHER = 'other';
@@ -39,9 +37,8 @@ interface PersonLoanFormProps {
 
 /** The members there are to choose from, and how reading them went. */
 function usePeople(way: PersonLoanFormProps['way'], editionId: string) {
-  const queryClient = useQueryClient();
   const holders = useHolders(editionId);
-  const names = useMemberNames(way === 'lend');
+  const others = useOtherMembers(way === 'lend');
   if (way === 'borrow') {
     // Those who own it and have not lent it out.
     const members = (holders.data?.owners ?? [])
@@ -50,9 +47,8 @@ function usePeople(way: PersonLoanFormProps['way'], editionId: string) {
       .filter((member) => member.name !== '');
     return { members, query: holders };
   }
-  const me = queryClient.getQueryData(meKeys.detail())?.id;
-  const members = (names.data ?? []).filter((user) => user.id !== me).map((user) => ({ id: user.id, name: user.display_name }));
-  return { members, query: names };
+  const members = others.members.map((user) => ({ id: user.id, name: user.display_name }));
+  return { members, query: others.query };
 }
 
 /** A Loan of yours: a member or someone outside the group, and since when. */

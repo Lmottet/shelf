@@ -120,7 +120,7 @@ describe('after a change', () => {
     await router.navigate({ to: '/authors/$authorId', params: { authorId } });
 
     await user.click(await screen.findByRole('button', { name: 'Wishlist: Kindred' }));
-    await screen.findByText('On your Wishlist');
+    await screen.findByText('On your wishlist');
 
     await router.navigate({ to: '/books/$editionId', params: { editionId: bookId } });
     await waitFor(() => {
@@ -152,7 +152,7 @@ describe('after a change', () => {
     await router.navigate({ to: '/books/$editionId', params: { editionId: item.edition.id } });
 
     await user.click(await screen.findByRole('button', { name: 'Add the page count' }));
-    const count = screen.getByRole('textbox', { name: 'Page count' });
+    const count = screen.getByRole('spinbutton', { name: 'Page count' });
     await user.type(count, '320');
     await user.click(within(count.closest('form') as HTMLElement).getByRole('button', { name: 'Save' }));
     await waitFor(() => {

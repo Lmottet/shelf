@@ -10,6 +10,7 @@ import { useBeside, WithBeside } from '@/capabilities/navigation/beside/Beside';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
+import { authorNames } from '@/domain/edition/author-names';
 import { useMeeting } from '@/domain/meeting/queries';
 import { BookRow } from '@/features/library-item/BookRow';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
@@ -49,7 +50,7 @@ function Books({ meetingId, references }: Readonly<{ meetingId: string; referenc
               }}
             >
               {reference.edition.authors.length > 0 ? (
-                <p className='max-w-full text-sm wrap-anywhere'>{reference.edition.authors.map((author) => author.name).join(', ')}</p>
+                <p className='max-w-full text-sm wrap-anywhere'>{authorNames(reference.edition.authors)}</p>
               ) : null}
             </BookRow>
           ) : (

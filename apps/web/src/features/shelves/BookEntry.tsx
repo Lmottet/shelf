@@ -11,6 +11,7 @@ import { SpoilerName } from '@/components/base/SpoilerName';
 import type { Spoilers } from '@/components/base/spoilers';
 import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { Rating } from '@/features/library-item/Rating';
 import { readingPosition } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
@@ -94,7 +95,7 @@ export function BookEntry({
   const { edition } = item;
   const finishDay = isFinishDateShown ? finishedOn(item) : '';
   const at = readingPosition(item, t);
-  const authors = edition.authors.map((author) => author.name).join(', ');
+  const authors = authorNames(edition.authors);
   // Paper is what most books are: only the other formats are said.
   const format = edition.format === 'physical' ? [] : [t(`domain:format.${edition.format}`)];
   const details = [

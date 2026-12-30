@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, RunningSitting } from '@shelf/contract/model';
 
-import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
+import { DirtyProvider, useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
@@ -75,10 +75,8 @@ function useAwayTimer(shown: readonly { item: OwnLibraryItem }[]) {
   return held && shown.every(({ item }) => item.id !== held.item_id) ? held : null;
 }
 
-function AwayTimer({ sitting, onDirty }: Readonly<{ sitting: RunningSitting; onDirty: (itemId: string, isDirty: boolean) => void }>) {
-  const [setDirty] = useState(() => (isDirty: boolean) => {
-    onDirty(`${sitting.item_id}:timer`, isDirty);
-  });
+function AwayTimer({ sitting }: Readonly<{ sitting: RunningSitting }>) {
+  const setDirty = useDirty();
   return (
     <SittingTimer
       itemId={sitting.item_id}
@@ -129,44 +127,39 @@ export function Home() {
   const away = useAwayTimer(books);
   const [openedAt] = useState(() => Date.now());
   const next = nextMeetings(meetings.data ?? [], openedAt);
-  const dirtyRef = useRef(new Set<string>());
-  const onDirty = useCallback((itemId: string, isDirty: boolean) => {
-    if (isDirty) dirtyRef.current.add(itemId);
-    else dirtyRef.current.delete(itemId);
-  }, []);
-
   // The line at the top leads to the next one that is held, if there is one.
   const peeked = next.find((meeting) => !meeting.cancelled_at) ?? next[0];
 
   return (
-    <div className='flex flex-col gap-4 sm:gap-6'>
-      <UnsavedChangesGuard unsaved={() => dirtyRef.current.size > 0} />
-      {/* A phone reads the Meeting line first. */}
-      <div className='flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between'>
-        <PageTitle documentTitle={t('title')}>{t('heading')}</PageTitle>
-        {peeked && books.length > 0 ? <MeetingPeek meeting={peeked} /> : null}
-      </div>
-      {away && items.data ? <AwayTimer sitting={away} onDirty={onDirty} /> : null}
-      <Loaded query={items}>
-        {(held) =>
-          books.length === 0 ? (
-            <NoBooks isLibraryEmpty={held.every((item) => item.ownership === 'wishlist' && item.reading_status === 'not_started')} />
-          ) : (
-            <ul className='grid gap-3 lg:grid-cols-2'>
-              {books.map(({ item, finishedElsewhere }) => (
-                <ReadingCard key={item.id} item={item} finishedElsewhere={finishedElsewhere} onDirty={onDirty} />
-              ))}
-            </ul>
-          )
-        }
-      </Loaded>
-      {/* Set apart from the books, which they are not one of. */}
-      <div className='mt-2 grid items-start gap-3 empty:hidden sm:mt-4 lg:grid-cols-2'>
-        <div className='flex flex-col gap-3 empty:hidden'>
-          <Loaded query={meetings}>{() => next.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} />)}</Loaded>
+    <DirtyProvider>
+      <div className='flex flex-col gap-4 sm:gap-6'>
+        {/* A phone reads the Meeting line first. */}
+        <div className='flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between'>
+          <PageTitle documentTitle={t('title')}>{t('heading')}</PageTitle>
+          {peeked && books.length > 0 ? <MeetingPeek meeting={peeked} /> : null}
         </div>
-        <Numbers />
+        {away && items.data ? <AwayTimer sitting={away} /> : null}
+        <Loaded query={items}>
+          {(held) =>
+            books.length === 0 ? (
+              <NoBooks isLibraryEmpty={held.every((item) => item.ownership === 'wishlist' && item.reading_status === 'not_started')} />
+            ) : (
+              <ul className='grid gap-3 lg:grid-cols-2'>
+                {books.map(({ item, finishedElsewhere }) => (
+                  <ReadingCard key={item.id} item={item} finishedElsewhere={finishedElsewhere} />
+                ))}
+              </ul>
+            )
+          }
+        </Loaded>
+        {/* Set apart from the books, which they are not one of. */}
+        <div className='mt-2 grid items-start gap-3 empty:hidden sm:mt-4 lg:grid-cols-2'>
+          <div className='flex flex-col gap-3 empty:hidden'>
+            <Loaded query={meetings}>{() => next.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} />)}</Loaded>
+          </div>
+          <Numbers />
+        </div>
       </div>
-    </div>
+    </DirtyProvider>
   );
 }

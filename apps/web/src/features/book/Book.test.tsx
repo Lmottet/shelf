@@ -204,7 +204,7 @@ describe('A book', () => {
     const { user } = open(item);
 
     await screen.findByRole('button', { name: 'Start Kindred' });
-    await act(user, 'Move to Wishlist');
+    await act(user, 'Move to wishlist');
     expect(await screen.findByRole('alert')).toBeVisible();
   });
 
@@ -384,7 +384,7 @@ describe('A book', () => {
 
     await screen.findByRole('button', { name: /Owned/i });
     await user.click(screen.getByRole('button', { name: 'Actions' }));
-    expect(await screen.findByRole('menuitem', { name: 'Add to a Series' })).toBeVisible();
+    expect(await screen.findByRole('menuitem', { name: 'Add to a series' })).toBeVisible();
     expect(screen.queryByRole('menuitem', { name: 'Lend' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Remove from my books' })).not.toBeInTheDocument();
   });
@@ -427,7 +427,7 @@ describe('A book', () => {
     );
     const { user } = open(item);
 
-    await act(user, 'Add to a Series');
+    await act(user, 'Add to a series');
     await user.type(await screen.findByRole('combobox', { name: 'Series' }), 'Patternist');
     await user.type(screen.getByRole('textbox', { name: 'Position' }), '2,5');
     await user.click(screen.getByRole('button', { name: 'Save' }));

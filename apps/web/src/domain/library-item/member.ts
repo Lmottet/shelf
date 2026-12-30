@@ -20,6 +20,7 @@ import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
 
+import { ofYear } from './of-year';
 import { badgeSubjects, finishedSubjects, itemSubjects, quoteSubjects, readingSubjects, sittingSubjects, statsSubjects } from './subjects';
 
 // Someone else's copy, read-only.
@@ -44,8 +45,6 @@ export function useReadingNow() {
     queryFn: ({ signal }) => unwrap(listReadingNow({ signal })),
   });
 }
-
-const ofYear = (year: number | null) => (year === null ? undefined : { year });
 
 export function useMemberStats(libraryId: string, year: number | null) {
   return useQuery({

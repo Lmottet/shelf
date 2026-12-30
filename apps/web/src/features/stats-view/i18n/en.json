@@ -3,7 +3,7 @@
   "year": "Year",
   "allTime": "All time",
   "goal": {
-    "title": "{{year}} Reading goal",
+    "title": "{{year}} reading goal",
     "description": "Choose books or pages, and how many.",
     "of": "{{progress}} of {{target}}",
     "books_one": "book",
@@ -70,7 +70,7 @@
     "title": "How you read",
     "theirTitle": "How they read",
     "formats": "Books finished by format",
-    "tags": "Most frequent Tags",
+    "tags": "Most frequent tags",
     "rating": "Average rating: {{rating}} out of 5",
     "loans_one": "{{count}} loan to members",
     "loans_other": "{{count}} loans to members"

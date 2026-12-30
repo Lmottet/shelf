@@ -359,7 +359,7 @@ describe('writing a Post', () => {
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard it' }));
 
     expect(screen.queryByRole('button', { name: 'Restore it' })).not.toBeInTheDocument();
-    expect(localStorage.getItem(`hexbound.post-draft.${POST_ID}`)).toBeNull();
+    expect(localStorage.getItem(`shelf.post-draft.${POST_ID}`)).toBeNull();
   });
 
   it('asks before leaving with unsaved text, saying it is kept', async () => {
@@ -375,7 +375,7 @@ describe('writing a Post', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/admin/blog');
     });
-    expect(localStorage.getItem(`hexbound.post-draft.${POST_ID}`)).toContain('Unsaved.');
+    expect(localStorage.getItem(`shelf.post-draft.${POST_ID}`)).toContain('Unsaved.');
   });
 
   it('deletes the Post once confirmed, without asking about unsaved text', async () => {
@@ -390,6 +390,6 @@ describe('writing a Post', () => {
     await screen.findByText('No post yet.');
     expect(router.state.location.pathname).toBe('/admin/blog');
     expect(api.sent).toEqual([['delete', null]]);
-    expect(localStorage.getItem(`hexbound.post-draft.${POST_ID}`)).toBeNull();
+    expect(localStorage.getItem(`shelf.post-draft.${POST_ID}`)).toBeNull();
   });
 });

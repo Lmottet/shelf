@@ -1,5 +1,6 @@
 import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { useStatusText } from '@/features/library-item/wording';
 
@@ -21,7 +22,7 @@ export function LibraryBeside({ ids, summary }: Readonly<{ ids: readonly string[
           replace
           cover={<Cover size='sm' title={edition.title} src={edition.cover_url} seed={edition.id} />}
           heading={edition.title}
-          subtitle={edition.authors.map((author) => author.name).join(', ')}
+          subtitle={authorNames(edition.authors)}
           note={statusText(item)}
         />
       );

@@ -76,7 +76,7 @@ describe('a member’s Library', () => {
     expect(screen.getByRole('status')).toHaveTextContent('1 of 2');
   });
 
-  it('can leave out the books you have too, keeping those only on your Wishlist', async () => {
+  it('can leave out the books you have too, keeping those only on your wishlist', async () => {
     const owned = anItem('Kindred');
     const wanted = anItem('Piranesi', { ownership: 'wishlist' });
     fakeLibrary(owned, wanted);
@@ -89,20 +89,20 @@ describe('a member’s Library', () => {
     });
   });
 
-  it('blurs a spoiler Tag until it is pressed', async () => {
+  it('blurs a spoiler tag until it is pressed', async () => {
     const item = anItem('Kindred', { tags: ['Ending'] });
     fakeLibrary();
     grace({ ...item, tags: item.tags.map((tag) => ({ ...tag, is_spoiler: true })) });
     const { user } = renderApp(address, en);
 
-    const hidden = await screen.findByRole('button', { name: 'Show spoiler Tag' });
+    const hidden = await screen.findByRole('button', { name: 'Show spoiler tag' });
     await user.click(hidden);
 
     expect(screen.getByText('Ending')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Show spoiler Tag' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show spoiler tag' })).not.toBeInTheDocument();
   });
 
-  it('shows their Wishlist on its own tab, and at the Library address when there is nothing else', async () => {
+  it('shows their wishlist on its own tab, and at the Library address when there is nothing else', async () => {
     fakeLibrary();
     grace(anItem('Dune', { ownership: 'wishlist' }));
     renderApp(address, en);

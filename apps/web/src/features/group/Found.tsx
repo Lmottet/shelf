@@ -10,6 +10,7 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useOwnedSearch } from '@/domain/edition/queries';
 import { useLibraries } from '@/domain/library-item/member';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
@@ -31,7 +32,7 @@ interface FoundBookProps {
 function FoundBook({ book, yours, ownLibraryId, onOpen }: Readonly<FoundBookProps>) {
   const { t } = useTranslation('group');
   const { edition, owners } = book;
-  const authors = edition.authors.map((author) => author.name).join(', ');
+  const authors = authorNames(edition.authors);
   const id = foundId(edition.id);
   const open = () => {
     onOpen(id);

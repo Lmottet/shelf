@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 
 import {
   createBirthday,
@@ -133,6 +133,15 @@ export function useCommandReplies<Selected>(select: (list: CommandReplyList) => 
 
 export function useBirthdays() {
   return useQuery({ ...birthdayList.options((signal) => unwrap(listBirthdays({ signal }))), meta: { shows: [birthdays.subject] } });
+}
+
+/** A change to one kind of content, saved or deleted. */
+export function useContentChange<Values, Result>(
+  { subject }: { subject: Subject },
+  change: (values: Values) => Promise<Result>,
+  handlers: { onSuccess: (result: Result) => unknown; onError?: (error: Error) => void },
+) {
+  return useMutation({ meta: { modifies: [subject] }, mutationFn: change, ...handlers });
 }
 
 /**

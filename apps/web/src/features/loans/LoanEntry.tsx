@@ -10,6 +10,7 @@ import { errorMessageKey } from '@shelf/shared';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { today } from '@/domain/library-item/item';
 import { useAddBorrowedItem, useReturnLoan } from '@/domain/loan/queries';
 import { useLanguage } from '@/libs/i18n';
@@ -170,7 +171,7 @@ export function LoanEntry({ onOpen, ...loan }: Readonly<LoanEntryProps>) {
   const { row, isPast } = loan;
   const { edition } = row;
   const { title } = edition;
-  const authors = edition.authors.map((author) => author.name).join(', ');
+  const authors = authorNames(edition.authors);
 
   return (
     <li className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]'>

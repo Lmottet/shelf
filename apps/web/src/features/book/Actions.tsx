@@ -19,16 +19,16 @@ import {
 import { useChangeReading, useClearRating, useSetOwnership } from '@/domain/library-item/record';
 import { SeriesForm } from '@/features/edition-fields/SeriesForm';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
+import { useRemoval } from '@/features/library-item/Removal';
 
 import { Failure } from './Parts';
-import { useRemoveBook } from './RemoveBook';
 
 /** The changes to your copy. They live here, not in the menu, which is gone by the time they are answered. */
 function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
   const change = useChangeReading(item.id);
   const clear = useClearRating(item.id);
   const set = useSetOwnership(item.id);
-  const removal = useRemoveBook(item);
+  const removal = useRemoval(item);
   const finished = item.reading_status === 'finished' ? item.current_reading : null;
   return {
     error: change.error ?? clear.error ?? set.error ?? removal.error,

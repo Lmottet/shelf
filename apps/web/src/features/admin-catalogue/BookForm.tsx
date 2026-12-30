@@ -2,7 +2,7 @@ import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition } from '@shelf/contract/model';
-import { ApiError, errorMessageKey, formatLabelKey, normalizeIsbn } from '@shelf/shared';
+import { ApiError, errorMessageKey, normalizeIsbn } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -15,13 +15,11 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useCorrectEdition } from '@/domain/edition/queries';
 import { lengthMaximums, MAX_HOURS } from '@/domain/library-item/length';
 import { AuthorsField } from '@/features/edition-fields/AuthorsField';
-import { useLanguage } from '@/libs/i18n';
-import { bookLanguages } from '@/utils/book-languages';
-import { languageName } from '@/utils/format';
+import { FormatOptions } from '@/features/edition-fields/FormatOptions';
+import { LanguageOptions } from '@/features/edition-fields/LanguageOptions';
 
 import { correctionOf, valuesOf, type BookValues } from './book-values';
 
-const formats = ['physical', 'ebook', 'audio'] as const;
 /** The most Authors the API takes. */
 const MOST_AUTHORS = 50;
 /** The longest cover address the API takes, in bytes. */
@@ -100,7 +98,6 @@ function useSave(edition: Edition, form: UseFormReturn<BookValues>) {
 /** Every field of a book, corrected for everyone with one Save. */
 export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: UseFormReturn<BookValues> }>) {
   const { t } = useTranslation(['adminCatalogue', 'domain', 'errors']);
-  const language = useLanguage();
   const saved = valuesOf(edition);
   const rules = rulesOf(saved);
   const { control } = form;
@@ -108,9 +105,6 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
   const { isDirty } = form.formState;
   useDirty(isDirty);
   const { correct, save } = useSave(edition, form);
-  // A language nobody can pick by hand stays offered, or saving would drop it.
-  const codes = saved.language && !bookLanguages.includes(saved.language) ? [...bookLanguages, saved.language] : bookLanguages;
-  const languages = codes.map((code) => ({ code, name: languageName(code, language) })).toSorted((a, b) => a.name.localeCompare(b.name, language));
   const hasTooManyAuthors = authors.length > MOST_AUTHORS;
   const isIsbnTaken = correct.variables?.isbn13 !== undefined && isConflict(correct.error);
 
@@ -155,11 +149,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
           <Field control={control} name='format' label={t('book.format')}>
             {(field) => (
               <NativeSelect {...field} value={field.value}>
-                {formats.map((value) => (
-                  <NativeSelectOption key={value} value={value}>
-                    {t(formatLabelKey(value))}
-                  </NativeSelectOption>
-                ))}
+                <FormatOptions />
               </NativeSelect>
             )}
           </Field>
@@ -178,11 +168,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
               {(field) => (
                 <NativeSelect {...field} value={field.value}>
                   <NativeSelectOption value=''>{t('book.noLanguage')}</NativeSelectOption>
-                  {languages.map(({ code, name }) => (
-                    <NativeSelectOption key={code} value={code}>
-                      {name}
-                    </NativeSelectOption>
-                  ))}
+                  <LanguageOptions saved={saved.language} />
                 </NativeSelect>
               )}
             </Field>
