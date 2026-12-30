@@ -223,7 +223,7 @@ async fn an_admin_email_already_bound_to_another_identity_is_refused(pool: PgPoo
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn timing_callback_failures_are_byte_identical_and_slow(pool: PgPool) {
+async fn callback_failures_are_byte_identical_and_slow(pool: PgPool) {
     let (app, google) = setup(pool).await;
     let mut seen = Vec::new();
     for token in [

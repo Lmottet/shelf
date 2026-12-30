@@ -461,7 +461,7 @@ async fn a_command_that_panics_is_answered_with_a_failure(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn timing_a_command_that_never_ends_is_answered_with_a_failure(pool: PgPool) {
+async fn a_command_that_never_ends_is_answered_with_a_failure(pool: PgPool) {
     let commands = vec![command::<Ping>(Menu::Global, never_ends).into()];
     let u = with_commands(pool, commands, &[TOKEN]).await;
     discord_hears_back(&u, accepted()).await;

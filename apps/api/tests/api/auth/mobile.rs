@@ -60,7 +60,7 @@ async fn mobile_sign_in_checks_the_nonce_only_when_one_is_sent(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn timing_mobile_failures_are_byte_identical_slow_and_create_nothing(pool: PgPool) {
+async fn mobile_failures_are_byte_identical_slow_and_create_nothing(pool: PgPool) {
     let (app, _google) = setup(pool).await;
     let good = || IdToken::new("s", ADMIN_EMAIL).aud(MOBILE_AUD);
     let bodies = vec![

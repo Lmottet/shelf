@@ -286,7 +286,7 @@ async fn a_failing_sweep_does_not_fail_the_save(pool: PgPool) {
 
 /// Waits out the storage client's own timeout.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn timing_a_sweep_that_times_out_says_so(pool: PgPool) {
+async fn a_sweep_that_times_out_says_so(pool: PgPool) {
     let logs = capture();
     let b = blog(pool).await;
     let post = b.draft("T").await;
