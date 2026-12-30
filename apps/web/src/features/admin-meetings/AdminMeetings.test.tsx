@@ -353,6 +353,20 @@ describe('a saved Meeting', () => {
     expect(await screen.findByRole('button', { name: /Dune/ })).toBeVisible();
   });
 
+  it('says there are more books than the search shows', async () => {
+    const soon = aMeeting({ starts_at: inDays(5) });
+    fakeApi([soon]);
+    const editions = [1, 2, 3, 4, 5, 6, 7].map((tome) => anEdition(`dune-${String(tome)}`, `Dune ${String(tome)}`));
+    const searchUrl = apiUrl(getSearchEditionsUrl({ q: '' }).replace(/\?.*/, ''));
+    server.use(http.get(searchUrl, () => HttpResponse.json({ editions })));
+    const seriesUrl = apiUrl(getSearchSeriesUrl({ q: '' }).replace(/\?.*/, ''));
+    server.use(http.get(seriesUrl, () => HttpResponse.json([])));
+    const { user } = await openMeeting(soon);
+    await user.type(field('Books and series'), 'dune');
+
+    expect(await screen.findByText('There are more: type more to narrow them down.')).toBeVisible();
+  });
+
   it('that is gone says so', async () => {
     fakeApi([]);
     renderApp('/admin/meetings/gone', en);

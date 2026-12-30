@@ -11,5 +11,6 @@
   "up": "Monter {{name}}",
   "down": "Descendre {{name}}",
   "remove": "Retirer {{name}}",
-  "add": "Introuvable ? Ajoute-le par ISBN (nouvel onglet)"
+  "add": "Introuvable ? Ajoute-le par ISBN (nouvel onglet)",
+  "more": "Il y en a d’autres : précise ta recherche."
 }

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { Meeting, MeetingAnswer } from '@shelf/contract/model';
 
-import { WithBeside } from '@/capabilities/navigation/beside/Beside';
+import { useBeside, WithBeside } from '@/capabilities/navigation/beside/Beside';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
@@ -20,12 +20,15 @@ import { useLanguage } from '@/libs/i18n';
 import { cn } from '@/utils/cn';
 import { formatMeetingDay, formatMeetingTimes } from '@/utils/format';
 
+import { MeetingBooksBeside } from './MeetingBooksBeside';
+
 const route = getRouteApi('/_authenticated/_frame/meetings/$meetingId');
 
 const sectionHeading = 'font-serif text-2xl font-semibold tracking-tight';
 
-function Books({ references }: Readonly<{ references: Meeting['references'] }>) {
+function Books({ meetingId, references }: Readonly<{ meetingId: string; references: Meeting['references'] }>) {
   const { t } = useTranslation('meetings');
+  const { keep } = useBeside();
   const remember = useReturnToOpened(true);
   if (references.length === 0) return null;
   return (
@@ -35,7 +38,16 @@ function Books({ references }: Readonly<{ references: Meeting['references'] }>) 
       <ul aria-label={t('books')} className='divide-y border-y'>
         {references.map((reference) =>
           reference.kind === 'edition' ? (
-            <BookRow key={reference.edition.id} headingAs='h3' edition={reference.edition} facts={[]} onOpen={remember}>
+            <BookRow
+              key={reference.edition.id}
+              headingAs='h3'
+              edition={reference.edition}
+              facts={[]}
+              onOpen={(linkId) => {
+                remember(linkId);
+                keep(<MeetingBooksBeside meetingId={meetingId} />, '/books/');
+              }}
+            >
               {reference.edition.authors.length > 0 ? (
                 <p className='max-w-full text-sm wrap-anywhere'>{reference.edition.authors.map((author) => author.name).join(', ')}</p>
               ) : null}
@@ -111,7 +123,7 @@ function Details({ meeting, now }: Readonly<{ meeting: Meeting; now: number }>) 
         <MeetingPlace meeting={meeting} />
         <YourAnswer meeting={meeting} className='mt-2' />
       </div>
-      <Books references={meeting.references} />
+      <Books meetingId={meeting.id} references={meeting.references} />
       {meeting.description ? <p className='max-w-prose wrap-anywhere whitespace-pre-line'>{meeting.description}</p> : null}
       <Attendance meeting={meeting} />
     </>

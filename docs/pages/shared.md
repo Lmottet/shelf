@@ -44,7 +44,7 @@ are not obvious stay.
 ## Beside a list
 
 On desktop, from about 1024 px wide, opening a book or a Meeting from a list keeps that list
-(the books of a Series or an Author included) beside it, and "Back to the list", over that list, goes back to it at full width.
+(the books of a Series, an Author or a Meeting included) beside it, and "Back to the list", over that list, goes back to it at full width.
 
 - The side list holds what the list showed, its search and filters applied, and scrolls to what is
   open. "Back to the list" returns to where you were in the list.

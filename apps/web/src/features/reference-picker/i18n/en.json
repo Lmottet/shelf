@@ -11,5 +11,6 @@
   "up": "Move {{name}} up",
   "down": "Move {{name}} down",
   "remove": "Remove {{name}}",
-  "add": "Not found? Add it by ISBN (new tab)"
+  "add": "Not found? Add it by ISBN (new tab)",
+  "more": "There are more: type more to narrow them down."
 }
