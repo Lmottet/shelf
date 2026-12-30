@@ -54,8 +54,5 @@ Nothing but the Meeting.
 
 ## Endpoints
 
-- `GET /meetings/{id}`: the Meeting, and every member in one of its three lists.
-- `POST /meetings`, `PATCH /meetings/{id}`.
-- `POST /meetings/{id}/cancel`, `DELETE /meetings/{id}`.
-- `PUT` and `DELETE /meetings/{id}/answers/{user_id}`.
-- `GET /editions?q=` and `GET /series` for suggestions.
+- `GET /meetings/{id}` puts every member in one of its three lists.
+- `PATCH /meetings/{id}` is sent only what was changed.

@@ -1,0 +1,73 @@
+{
+  "title": "Rencontres",
+  "new": "Nouvelle rencontre",
+  "upcoming": "À venir",
+  "past": "Passées",
+  "empty": "Aucune rencontre pour l’instant.",
+  "counts": {
+    "going_one": "{{count}} vient",
+    "going_other": "{{count}} viennent",
+    "notGoing_one": "{{count}} ne vient pas",
+    "notGoing_other": "{{count}} ne viennent pas",
+    "noAnswer_one": "{{count}} sans réponse",
+    "noAnswer_other": "{{count}} sans réponse"
+  },
+  "form": {
+    "when": "Quand",
+    "date": "Date",
+    "time": "Heure de début",
+    "endTime": "Heure de fin (facultatif)",
+    "endDate": "Date de fin, si un autre jour",
+    "paris": "À l’heure de Paris, où que tu sois.",
+    "place": "Lieu (facultatif)",
+    "link": "Lien (facultatif)",
+    "description": "Description (facultatif)",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "dateRequired": "Choisis une date.",
+    "timeRequired": "Indique une heure de début.",
+    "endTimeRequired": "Indique aussi une heure de fin, ou vide la date de fin.",
+    "endNotAfter": "La fin doit être après le début.",
+    "linkInvalid": "Il faut une adresse web qui commence par http:// ou https://."
+  },
+  "told": {
+    "new": "En enregistrant, tout le groupe est prévenu.",
+    "changes": "Le groupe est prévenu d’une nouvelle date, d’une nouvelle heure, d’un nouveau lieu ou d’un nouveau lien, pas d’un changement de fin, de livres ou de description. Les réponses sont gardées.",
+    "past": "Ce début est passé\u202f: personne n’est prévenu."
+  },
+  "books": {
+    "label": "Livres et séries",
+    "chosen": "Livres et séries choisis",
+    "results": "Trouvés",
+    "series": "Série",
+    "hint": "Cherche par titre, auteur, ISBN ou nom de série. {{max}} au maximum.",
+    "full": "Ça fait {{max}}, le maximum pour une rencontre.",
+    "none": "Rien trouvé.",
+    "up": "Monter {{name}}",
+    "down": "Descendre {{name}}",
+    "remove": "Retirer {{name}}",
+    "add": "Introuvable\u202f? Ajoute-le par ISBN (nouvel onglet)"
+  },
+  "answers": {
+    "title": "Réponses",
+    "going": "Vient",
+    "notGoing": "Ne vient pas",
+    "none": "Sans réponse",
+    "byAdmin": "(saisi par un admin)"
+  },
+  "cancel": {
+    "action": "Annuler la rencontre",
+    "title": "Annuler la rencontre du {{day}}\u202f?",
+    "warning": "C’est définitif. La rencontre reste dans l’historique et le groupe est prévenu. Ce qui n’est pas enregistré est perdu.",
+    "warningStarted": "C’est définitif. La rencontre reste dans l’historique. Ce qui n’est pas enregistré est perdu.",
+    "keep": "La garder"
+  },
+  "delete": {
+    "action": "Supprimer",
+    "title": "Supprimer la rencontre du {{day}}\u202f?",
+    "warning": "Elle disparaît pour de bon, avec les réponses de tout le monde. Personne n’est prévenu.",
+    "warningUpcoming": "Elle disparaît pour de bon, avec les réponses de tout le monde. Personne n’est prévenu. Si la rencontre n’a pas lieu, annule-la plutôt.",
+    "keep": "La garder",
+    "confirm": "La supprimer"
+  }
+}

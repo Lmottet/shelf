@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { addSitting, getRunningSitting, listSittings, removeSitting, startSitting, stopSitting, updateSitting } from '@shelf/contract';
 import type { NewSitting, SittingTimes } from '@shelf/contract/model';
-import { ApiError, CLUB_TIME_ZONE, libraryKeys } from '@shelf/shared';
+import { ApiError, libraryKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
@@ -15,20 +15,6 @@ export interface SittingRef {
   itemId: string;
   readingId: string;
   sittingId: string;
-}
-
-/** An instant as the club's clock reads it, in the shape of a `datetime-local` field. */
-export function toClubTime(at: string | number): string {
-  const read = new Intl.DateTimeFormat('sv-SE', { timeZone: CLUB_TIME_ZONE, dateStyle: 'short', timeStyle: 'short' });
-  return read.format(new Date(at)).replace(' ', 'T');
-}
-
-/** The instant the club's clock reads `typed`, as the API takes it. */
-export function fromClubTime(typed: string): string {
-  const wall = Date.parse(`${typed}Z`);
-  const offset = (at: number) => Date.parse(`${toClubTime(at)}Z`) - at;
-  // Twice: the offset that applies is the one at the instant, not at the wall time.
-  return new Date(wall - offset(wall - offset(wall))).toISOString();
 }
 
 export function useRunningSitting() {

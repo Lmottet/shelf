@@ -32,7 +32,3 @@ Nobody answers from this list.
 ## In the address
 
 Nothing.
-
-## Endpoints
-
-- `GET /meetings`.
