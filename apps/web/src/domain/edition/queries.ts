@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   confirmLookup,
@@ -15,17 +15,38 @@ import { editionKeys, libraryKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
+import { isNoAnswer, lookupWhenItCan, scannedLookup } from './scanned-lookup';
+
 /** What the sources say of an ISBN-13. Kept for the visit: a lookup is rate limited, so only the User asks again. */
+const lookupQuery = (isbn: string) => ({
+  queryKey: editionKeys.lookup(isbn),
+  queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(lookupIsbn({ isbn }, { signal })),
+  staleTime: Infinity,
+  retry: false,
+  refetchOnReconnect: false,
+  refetchOnWindowFocus: false,
+});
+
 export function useLookup(isbn: string | undefined) {
-  return useQuery({
-    queryKey: editionKeys.lookup(isbn ?? ''),
-    queryFn: ({ signal }) => unwrap(lookupIsbn({ isbn: isbn ?? '' }, { signal })),
-    enabled: isbn !== undefined,
-    staleTime: Infinity,
-    retry: false,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
-  });
+  return useQuery({ ...lookupQuery(isbn ?? ''), enabled: isbn !== undefined });
+}
+
+const scannedQuery = (isbn: string) => ({
+  ...lookupQuery(isbn),
+  // A book found stays as it is: a change elsewhere must not look the whole list up again, under the limit.
+  staleTime: (query: { state: { data?: LookupResult } }) => (query.state.data?.status === 'found' ? ('static' as const) : Infinity),
+  queryFn: ({ signal }: { signal: AbortSignal }) => lookupWhenItCan(isbn, signal),
+  // A request lost on a weak signal is made again when it returns.
+  refetchOnReconnect: (query: { state: { error: Error | null } }) => isNoAnswer(query.state.error),
+});
+
+export function useScannedLookup(isbn: string) {
+  return scannedLookup(useQuery(scannedQuery(isbn)));
+}
+
+/** One lookup for each scanned ISBN, in their order. */
+export function useScannedLookups(isbns: readonly string[]) {
+  return useQueries({ queries: isbns.map((isbn) => scannedQuery(isbn)) }).map((query) => scannedLookup(query));
 }
 
 /** "Try again" after "not found": asks the providers, whatever they last said. */
@@ -38,11 +59,11 @@ export function useLookupAfresh(isbn: string) {
 }
 
 /** Saves the book only Google Books knows. The lookup then answers with it, so that it is confirmed once. */
-export function useConfirmLookup(isbn: string) {
+export function useConfirmLookup() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => unwrap(confirmLookup({ isbn })),
-    onSuccess: (edition) => {
+    mutationFn: (isbn: string) => unwrap(confirmLookup({ isbn })),
+    onSuccess: (edition, isbn) => {
       queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), { status: 'found', edition, source: edition.source });
     },
   });

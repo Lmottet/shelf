@@ -46,9 +46,9 @@ function Copy({ item, isAsking, onAsk }: Readonly<{ item: OwnLibraryItem } & Ask
 export function YourCopy({ edition, isAsking, onAsk }: Readonly<{ edition: Edition } & Asking>) {
   const { t } = useTranslation('book');
   const items = useOwnItems();
-  const take = useTakeBook((item, lender) => {
+  const take = useTakeBook((item, loan) => {
     // What follows a borrowed press: from whom, unless a member recorded it.
-    onAsk(item.ownership === 'borrowed' && !lender);
+    onAsk(item.ownership === 'borrowed' && !loan);
   });
   const item = items.data?.find((held) => held.edition.id === edition.id);
 

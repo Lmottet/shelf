@@ -39,9 +39,27 @@ export function useStartLoan(itemId: string) {
   return useMutation({ mutationFn: (loan: NewLoan) => unwrap(startLoan(itemId, loan)), onSettled: useLoanRefresh() });
 }
 
+const itemLoansQuery = (itemId: string) => ({
+  queryKey: libraryKeys.loans(itemId),
+  queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listItemLoans(itemId, { signal })),
+});
+
 /** The Loans recorded on one of your items. */
 export function useItemLoans(itemId: string) {
-  return useQuery({ queryKey: libraryKeys.loans(itemId), queryFn: ({ signal }) => unwrap(listItemLoans(itemId, { signal })) });
+  return useQuery(itemLoansQuery(itemId));
+}
+
+/** The open Loan of an item you borrowed, as it is now, whoever recorded it: who lent it, `null` if they have no name. */
+export function useReadOpenLoan() {
+  const queryClient = useQueryClient();
+  return async (itemId: string): Promise<{ lenderName: string | null } | undefined> => {
+    const theirs = await queryClient.query({ ...borrowedQuery, staleTime: 0 });
+    const recorded = theirs.find((loan) => loan.borrowed_item_id === itemId && !loan.returned_on);
+    if (recorded) return { lenderName: recorded.lender.display_name ?? null };
+    const yours = await queryClient.query({ ...itemLoansQuery(itemId), staleTime: 0 });
+    const own = yours.find((loan) => loan.direction === 'received' && !loan.returned_on);
+    return own && { lenderName: own.borrower?.display_name ?? own.name ?? null };
+  };
 }
 
 export function useBorrowedLoans() {

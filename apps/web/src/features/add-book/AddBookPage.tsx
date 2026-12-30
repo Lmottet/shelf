@@ -2,12 +2,15 @@ import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 
 import { getRouteApi, Link } from '@tanstack/react-router';
 
+import { ScanBarcode } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { normalizeIsbn } from '@shelf/shared';
 
+import { useBarcodeReader } from '@/capabilities/barcode-reader/context';
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { PageTitle } from '@/components/layout/PageTitle';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLookup } from '@/domain/edition/queries';
@@ -15,8 +18,11 @@ import { useLookup } from '@/domain/edition/queries';
 import { useAdded } from './Added';
 import { completeIsbn, isWrongIsbn } from './isbn';
 import { JustAdded } from './JustAdded';
+import { LazyScanner } from './LazyScanner';
 import { LoanForm } from './LoanForm';
 import { LookupResult } from './LookupResult';
+import { useScanList } from './scan-list';
+import { ScanList } from './ScanList';
 
 const route = getRouteApi('/_authenticated/_frame/library/add/');
 
@@ -38,6 +44,19 @@ export function AddBookPage() {
   // An unknown ISBN has its own link, which carries it.
   const isUnknown = useLookup(isbn).data?.status === 'not_found';
   const toAsk = books.find((book) => book.itemId === asking);
+  const reader = useBarcodeReader();
+  // Phones and tablets: a laptop's webcam is no barcode scanner.
+  const [canScan] = useState(() => matchMedia('(pointer: coarse)').matches && reader.canOpen());
+  const [isScanning, setIsScanning] = useState(false);
+  const scans = useScanList();
+  /** The book in the scan list that was scanned again. */
+  const [repeated, setRepeated] = useState<string>();
+
+  const didSaveScan = (next: string) => {
+    const isNew = scans.keep(next);
+    setRepeated(isNew ? undefined : next);
+    return isNew;
+  };
 
   // On arriving, ready for an ISBN; with one in the address, its book comes first.
   const [isFocusedOnArrival] = useState(asked === undefined);
@@ -73,35 +92,50 @@ export function AddBookPage() {
         <div className='flex flex-col items-start gap-1.5'>
           <form noValidate onSubmit={submit} className='flex w-full flex-col gap-1.5'>
             <Label htmlFor={id}>{t('isbn')}</Label>
-            <Input
-              ref={fieldRef}
-              id={id}
-              className='tabular h-11 text-base'
-              autoComplete='off'
-              inputMode='numeric'
-              enterKeyHint='search'
-              placeholder={t('isbnHint')}
-              aria-invalid={isWrong || undefined}
-              aria-describedby={isWrong ? `${id}-error ${hint}` : hint}
-              value={text}
-              onFocus={(event) => {
-                event.target.select();
-              }}
-              onChange={(event) => {
-                const next = event.target.value;
-                setTyped(next);
-                setIsEntered(false);
-                const complete = completeIsbn(next);
-                if (complete) {
-                  look(complete);
-                  // The next one typed or scanned replaces it.
-                  const input = event.target;
-                  requestAnimationFrame(() => {
-                    if (input.value === next) input.select();
-                  });
-                } else if (asked !== undefined) look(undefined);
-              }}
-            />
+            <div className='flex gap-2'>
+              <Input
+                ref={fieldRef}
+                id={id}
+                className='tabular h-11 min-w-0 text-base'
+                autoComplete='off'
+                inputMode='numeric'
+                enterKeyHint='search'
+                placeholder={t('isbnHint')}
+                aria-invalid={isWrong || undefined}
+                aria-describedby={isWrong ? `${id}-error ${hint}` : hint}
+                value={text}
+                onFocus={(event) => {
+                  event.target.select();
+                }}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setTyped(next);
+                  setIsEntered(false);
+                  const complete = completeIsbn(next);
+                  if (complete) {
+                    look(complete);
+                    // The next one typed or scanned replaces it.
+                    const input = event.target;
+                    requestAnimationFrame(() => {
+                      if (input.value === next) input.select();
+                    });
+                  } else if (asked !== undefined) look(undefined);
+                }}
+              />
+              {canScan ? (
+                <Button
+                  type='button'
+                  variant='highlight'
+                  className='h-11'
+                  onClick={() => {
+                    setIsScanning(true);
+                  }}
+                >
+                  <ScanBarcode aria-hidden />
+                  {t('scan.button')}
+                </Button>
+              ) : null}
+            </div>
           </form>
           <p id={hint} className='text-sm text-muted-foreground'>
             {t('isbnWhere')}
@@ -122,6 +156,15 @@ export function AddBookPage() {
           )}
         </div>
       </div>
+      {isScanning ? (
+        <LazyScanner
+          onRead={didSaveScan}
+          onClose={() => {
+            setIsScanning(false);
+          }}
+        />
+      ) : null}
+      <ScanList repeated={repeated} />
       {isbn === undefined ? null : <LookupResult key={isbn} isbn={isbn} onAdded={ready} />}
       <div className={books.length > 0 ? 'flex flex-col gap-4' : 'contents'}>
         <JustAdded
@@ -130,7 +173,7 @@ export function AddBookPage() {
             ask(itemId);
           }}
         />
-        {toAsk && !toAsk.lender ? (
+        {toAsk && toAsk.loan === undefined ? (
           <LoanForm key={toAsk.itemId} book={toAsk} isAskedFor={askedFor === toAsk.itemId} onClose={() => fieldRef.current?.focus()} />
         ) : null}
       </div>

@@ -3,6 +3,7 @@ import { http, HttpResponse, type HttpHandler, type HttpResponseResolver } from 
 import { describe, expect, it } from 'vitest';
 
 import {
+  getAddBorrowedItemUrl,
   getAddLibraryItemUrl,
   getAddQuoteUrl,
   getCreateReadingUrl,
@@ -115,6 +116,29 @@ describe('A book', () => {
     await screen.findByRole('button', { name: 'Start Kindred' });
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Lend' })).toBeVisible();
+  });
+
+  it('asks nothing when a member with no name recorded lending it', async () => {
+    const item = { ...anItem('Kindred'), ownership: 'borrowed' as const };
+    const library = fakeLibrary();
+    reads(item);
+    const loan = { id: 'loan-1', edition: item.edition, lender: { id: 'u2', display_name: null } };
+    server.use(
+      get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])),
+      post(getAddBorrowedItemUrl(loan.id), () => {
+        library.items = [item];
+        return HttpResponse.json(item, { status: 201 });
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: /borrowed/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /borrowed: kindred/i })).not.toBeInTheDocument();
+    });
+    // The form would come a moment after the book.
+    await expect(screen.findByRole('combobox', { name: 'Lent by' }, { timeout: 500 })).rejects.toThrow();
   });
 
   it('stops a Reading today, and offers to resume or read again', async () => {

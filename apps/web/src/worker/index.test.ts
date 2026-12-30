@@ -83,6 +83,7 @@ describe('a Post', () => {
     expect(response.headers.get('cache-control')).toBe('public, max-age=300, stale-while-revalidate=86400');
     expect(response.headers.get('content-security-policy')).toContain("script-src 'none'");
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('permissions-policy')).toBe('camera=(), geolocation=(), microphone=()');
     expect(page.documentElement.lang).toBe('en');
     expect(page.querySelector('h1')?.textContent).toBe(post.title);
     expect(page.querySelector(':scope .blog-prose > h2')?.textContent).toBe('Why');

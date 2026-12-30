@@ -9,6 +9,7 @@ import {
   getCreateEditionUrl,
   getGetEditionHoldersUrl,
   getListBorrowedLoansUrl,
+  getListItemLoansUrl,
   getLookupIsbnUrl,
   getSearchAuthorsUrl,
   getSearchEditionsUrl,
@@ -375,5 +376,102 @@ describe('the list of what was added', () => {
     await router.navigate({ to: '/library/add' });
     await screen.findByRole('textbox', { name: 'ISBN' });
     expect(screen.queryByRole('region', { name: 'Just added' })).not.toBeInTheDocument();
+  });
+});
+
+describe('an add refused because the book got there first', () => {
+  it('makes a Wishlist book owned, as pressed', async () => {
+    const held = fakeLibrary();
+    const edition = anEdition();
+    const item = { ...anItem(TITLE, { ownership: 'wishlist' }), edition };
+    const changed: unknown[] = [];
+    lookupAnswers(found(edition));
+    server.use(
+      http.post(urlAddLibraryItem, () => {
+        // Put on the Wishlist from elsewhere, after the page read your books.
+        held.items = [item];
+        return problemResponse(aProblem(409, 'conflict'));
+      }),
+      http.patch(urlUpdateLibraryItem, async ({ request }) => {
+        changed.push(await request.json());
+        const owned = { ...item, ownership: 'owned' as const };
+        held.items = [owned];
+        return HttpResponse.json(owned);
+      }),
+    );
+    const { user } = renderApp('/library/add', en);
+
+    await user.type(await screen.findByRole('textbox', { name: 'ISBN' }), ISBN);
+    await user.click(await press(`Add as owned: ${TITLE}`));
+
+    expect(await screen.findByRole('region', { name: 'Just added' })).toHaveTextContent(TITLE);
+    expect(changed).toEqual([{ ownership: 'owned' }]);
+  });
+});
+
+describe('a borrowed add refused because the book is already borrowed', () => {
+  const edition = anEdition();
+  const item: OwnLibraryItem = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
+  const aMember = { id: 'loan-1', edition, lender: { id: 'u2', display_name: 'Marc' }, borrowed_item_id: item.id };
+  const byName = { id: 'loan-2', direction: 'received', name: 'Ana' };
+
+  const urlItemLoans = apiUrl(getListItemLoansUrl(item.id));
+
+  it.each([
+    ['a member recorded its Loan', [aMember], [], false],
+    ['you recorded its Loan yourself', [], [byName], false],
+    ['no Loan is recorded', [], [], true],
+  ])('when %s', async (_case, theirs, yours, isAsked) => {
+    const held = fakeLibrary();
+    lookupAnswers(found(edition));
+    catalogue();
+    server.use(
+      http.get(urlListBorrowedLoans, () => HttpResponse.json(theirs)),
+      http.get(urlItemLoans, () => HttpResponse.json(yours)),
+      http.post(urlAddLibraryItem, () => {
+        // Added by a press whose answer was lost.
+        held.items = [item];
+        return problemResponse(aProblem(409, 'conflict'));
+      }),
+    );
+    const { user } = renderApp('/library/add', en);
+
+    await user.type(await screen.findByRole('textbox', { name: 'ISBN' }), ISBN);
+    await user.click(await press(`Borrowed: ${TITLE}`));
+
+    expect(await screen.findByRole('region', { name: 'Just added' })).toHaveTextContent(TITLE);
+    const asked = screen.findByRole('combobox', { name: 'Lent by' }, { timeout: 500 });
+    if (isAsked) await expect(asked).resolves.toBeInTheDocument();
+    else await expect(asked).rejects.toThrow();
+  });
+});
+
+describe('an owned add refused because the book is borrowed', () => {
+  it('makes it owned, and says nothing of who had lent it', async () => {
+    const held = fakeLibrary();
+    const edition = anEdition();
+    const item: OwnLibraryItem = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
+    const theirs = [{ id: 'loan-1', edition, lender: { id: 'u2', display_name: 'Marc' }, borrowed_item_id: item.id }];
+    lookupAnswers(found(edition));
+    server.use(
+      borrowedLoans(theirs),
+      http.post(urlAddLibraryItem, () => {
+        held.items = [item];
+        return problemResponse(aProblem(409, 'conflict'));
+      }),
+      http.patch(urlUpdateLibraryItem, () => {
+        const owned = { ...item, ownership: 'owned' as const };
+        held.items = [owned];
+        return HttpResponse.json(owned);
+      }),
+    );
+    const { user } = renderApp('/library/add', en);
+
+    await user.type(await screen.findByRole('textbox', { name: 'ISBN' }), ISBN);
+    await user.click(await press(`Add as owned: ${TITLE}`));
+
+    const added = await screen.findByRole('region', { name: 'Just added' });
+    expect(added).toHaveTextContent('Owned');
+    expect(added).not.toHaveTextContent('Marc');
   });
 });

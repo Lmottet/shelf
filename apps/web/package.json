@@ -34,7 +34,8 @@
     "react-hook-form": "7.94.0",
     "react-i18next": "catalog:",
     "tailwind-merge": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.3",

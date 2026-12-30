@@ -58,5 +58,65 @@
     "titleHint": "Books already in Hexbound appear as you type."
   },
   "isbnWhere": "The number under the barcode, on the back of the book.",
-  "noIsbn": "No ISBN? Search by title"
+  "noIsbn": "No ISBN? Search by title",
+  "scan": {
+    "button": "Scan",
+    "title": "Scan a book",
+    "aim": "Point the camera at the barcode on the back.",
+    "close": "Close",
+    "done": "Done",
+    "notIsbn": "That barcode isn’t a book’s ISBN.",
+    "candidate": "Only Google Books knows this book. Confirm it in your scanned books.",
+    "refused": "Hexbound isn’t allowed to use the camera. Allow it for this site in your browser’s settings, then scan again. You can still type the ISBN.",
+    "unavailable": "The camera isn’t available. Check that no other app is using it, or type the ISBN.",
+    "unloaded": "Scanning couldn’t load. Check your connection and try again, or type the ISBN.",
+    "more": "Scan more",
+    "repeat": "Already in your scanned books.",
+    "list": "Scanned books",
+    "addAll": "Add to my library",
+    "clear": "Clear the list",
+    "clearTitle": "Clear the list?",
+    "clearBody_one": "{{count}} scanned book will be removed from the list. Nothing is added.",
+    "clearBody_other": "{{count}} scanned books will be removed from the list. Nothing is added.",
+    "clearCancel": "Cancel",
+    "clearConfirm": "Clear",
+    "remove": "Remove {{title}}",
+    "retryBook": "Try again: {{title}}",
+    "holders": {
+      "none": "You don’t have it.",
+      "owners": "Owned by",
+      "lent": "Lent",
+      "aMember": "A member",
+      "otherEdition_one": "{{names}} has another edition.",
+      "otherEdition_other": "{{names}} have another edition."
+    },
+    "as": "Add them as",
+    "asBook": "Add {{title}} as",
+    "will": {
+      "add": {
+        "owned": "Will be added as owned.",
+        "wishlist": "Will be added to your Wishlist.",
+        "borrowed": "Will be added as borrowed."
+      },
+      "own": {
+        "wishlist": "On your Wishlist: will become owned.",
+        "borrowed": "You borrowed it: will become owned."
+      },
+      "borrow": "On your Wishlist: will become borrowed.",
+      "same": {
+        "owned": "You already have it: nothing to add.",
+        "wishlist": "Already on your Wishlist: nothing to add.",
+        "borrowed": "You already borrowed it: nothing to add."
+      },
+      "stays": {
+        "owned": "You own it: it stays owned.",
+        "borrowed": "You borrowed it: it stays borrowed."
+      }
+    },
+    "candidateEntry": "Only Google Books knows it: check it’s the right one.",
+    "confirm": "Confirm and add",
+    "confirmBook": "Confirm and add: {{title}}",
+    "offline": "No signal: it will be looked up when it returns.",
+    "addOffline": "No signal: adding will finish when it returns."
+  }
 }
