@@ -10,10 +10,17 @@
  */
 export interface Sitting {
   /**
-     * Null while the timer runs.
+     * Null while the timer runs or is paused.
      * @nullable
      */
   ended_at?: string | null;
   id: string;
+  /**
+     * Since when the timer is paused; null while it runs, and once stopped.
+     * @nullable
+     */
+  paused_at?: string | null;
+  /** How long its ended Pauses lasted together: not reading time. */
+  paused_seconds: number;
   started_at: string;
 }

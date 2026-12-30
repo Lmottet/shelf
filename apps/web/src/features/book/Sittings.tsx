@@ -22,9 +22,9 @@ export function useSittingLine() {
   const language = useLanguage();
   const length = useSittingLength();
   const [now] = useState(() => Date.now());
-  return ({ started_at, ended_at }: Sitting) => {
+  return ({ started_at, ended_at, paused_seconds }: Sitting) => {
     const when = `${formatMeetingDay(started_at, language, now)} · ${formatMeetingTimes(started_at, ended_at, language, now)}`;
-    return ended_at ? `${when} · ${length(started_at, ended_at)}` : when;
+    return ended_at ? `${when} · ${length(started_at, ended_at, paused_seconds)}` : when;
   };
 }
 

@@ -4,14 +4,23 @@
  * shelf API
  * OpenAPI spec version: 0.1.0
  */
+import type { AskedPosition } from './askedPosition';
 
 /**
  * The timer that is running, with the book it is on.
  */
 export interface RunningSitting {
+  asks?: AskedPosition | null;
   edition_id: string;
   id: string;
   item_id: string;
+  /**
+     * Since when it is paused; null while it runs.
+     * @nullable
+     */
+  paused_at?: string | null;
+  /** How long its ended Pauses lasted together. */
+  paused_seconds: number;
   reading_id: string;
   started_at: string;
   /** The Edition's title. */

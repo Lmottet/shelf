@@ -20,10 +20,12 @@ interface SittingTimesFormProps {
   onDirty: (isDirty: boolean) => void;
   /** More to do with it, beside Save. */
   children?: ReactNode;
+  /** More to give with the times, above them. */
+  before?: ReactNode;
 }
 
 /** The start and the end of a Sitting, on the club's clock. */
-export function SittingTimesForm({ startedAt, endedAt, isBusy, onSave, onCancel, onDirty, children }: Readonly<SittingTimesFormProps>) {
+export function SittingTimesForm({ startedAt, endedAt, isBusy, onSave, onCancel, onDirty, children, before }: Readonly<SittingTimesFormProps>) {
   const { t } = useTranslation('libraryItem');
   const id = useId();
   const held = { from: startedAt ? toClubTime(startedAt) : '', to: endedAt ? toClubTime(endedAt) : '' };
@@ -75,6 +77,7 @@ export function SittingTimesForm({ startedAt, endedAt, isBusy, onSave, onCancel,
 
   return (
     <form noValidate onSubmit={submit} className='flex flex-col gap-2'>
+      {before}
       <div className='flex flex-wrap items-end gap-3'>
         {input('from', from)}
         {input('to', to)}

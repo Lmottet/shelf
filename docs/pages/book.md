@@ -68,8 +68,11 @@ Allowed on any book in your Library, the Wishlist included.
   Reading being read, dated today, said neutrally (principle 3).
   **Undo** a Finish right after. **Resume** a stopped Reading from the page, a finished one from
   Actions.
-- **Start timer** and **Stop timer** as on [Home](home.md), on the Reading being read. A running
-  one can be stopped here whatever became of its Reading.
+- **Start timer**, **Pause**, **Resume** and **Stop timer** as on [Home](home.md), on the Reading
+  being read.
+- **Finish** or **Stop** on a Reading with a timer also stops the timer. Finish logs the last page or
+  chapter, or no time left, when the Length is known, and Undo takes that back; the reading time
+  stays. A timer running over 24 hours must be stopped first.
 - A Reading's **reading times** show when you open them: each with its day, start, end and how
   long. They can be added for the past (on any Reading), corrected or removed. None changes your
   progress.

@@ -100,6 +100,7 @@ import type {
   SessionInfo,
   SetReadingGoal,
   Sitting,
+  SittingStop,
   SittingTimes,
   Song,
   SongInput,
@@ -7635,7 +7636,11 @@ export const getUpdateReadingUrl = (id: string,
 }
 
 /**
- * Another User's item, or a Reading that is not on that item, is a 404.
+ * Ending a Reading stops its unfinished Sitting, at the start of the Pause if
+ * it is paused. Finishing one that way also logs the end of the book, when the
+ * Edition's Length says where that is; that entry goes again once the Reading
+ * is no longer finished. Another User's item, or a Reading that is not on that
+ * item, is a 404.
  * @summary Edit one of your Readings.
  */
 export const updateReading = async (id: string,
@@ -8223,7 +8228,8 @@ export const getStartSittingUrl = (id: string,
 }
 
 /**
- * It runs until you stop it. One runs at a time: stop the other one first.
+ * It runs until you stop it, or end its Reading. One is unfinished at a time,
+ * paused or not: stop the other one first.
  * @summary Start the timer on one of your open Readings.
  */
 export const startSitting = async (id: string,
@@ -8393,7 +8399,8 @@ export const getUpdateSittingUrl = (id: string,
 }
 
 /**
- * A time left out keeps its value.
+ * A time left out keeps its value. A running or paused one takes no end here:
+ * it is stopped, so that it says where you are.
  * @summary Correct the times of one of your Sittings.
  */
 export const updateSitting = async (id: string,
@@ -8405,6 +8412,181 @@ export const updateSitting = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PATCH', sittingTimes, options?.headers)
+  }
+);}
+
+
+
+export type pauseSittingResponse200 = {
+  data: Sitting
+  status: 200
+}
+
+export type pauseSittingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type pauseSittingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type pauseSittingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type pauseSittingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type pauseSittingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type pauseSittingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type pauseSittingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type pauseSittingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type pauseSittingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type pauseSittingResponseSuccess = (pauseSittingResponse200) & {
+  headers: Headers;
+};
+export type pauseSittingResponseError = (pauseSittingResponse400 | pauseSittingResponse401 | pauseSittingResponse403 | pauseSittingResponse404 | pauseSittingResponse409 | pauseSittingResponse422 | pauseSittingResponse429 | pauseSittingResponse500 | pauseSittingResponse503) & {
+  headers: Headers;
+};
+
+export type pauseSittingResponse = (pauseSittingResponseSuccess | pauseSittingResponseError)
+
+export const getPauseSittingUrl = (id: string,
+    readingId: string,
+    sittingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/sittings/${sittingId}/pause`
+}
+
+/**
+ * The time until you resume it is not reading time.
+ * @summary Pause your running timer.
+ */
+export const pauseSitting = async (id: string,
+    readingId: string,
+    sittingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<pauseSittingResponse> => {
+
+  return kyFetch<pauseSittingResponse>(getPauseSittingUrl(id,readingId,sittingId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type resumeSittingResponse200 = {
+  data: Sitting
+  status: 200
+}
+
+export type resumeSittingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type resumeSittingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type resumeSittingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type resumeSittingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type resumeSittingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type resumeSittingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type resumeSittingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type resumeSittingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type resumeSittingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type resumeSittingResponseSuccess = (resumeSittingResponse200) & {
+  headers: Headers;
+};
+export type resumeSittingResponseError = (resumeSittingResponse400 | resumeSittingResponse401 | resumeSittingResponse403 | resumeSittingResponse404 | resumeSittingResponse409 | resumeSittingResponse422 | resumeSittingResponse429 | resumeSittingResponse500 | resumeSittingResponse503) & {
+  headers: Headers;
+};
+
+export type resumeSittingResponse = (resumeSittingResponseSuccess | resumeSittingResponseError)
+
+export const getResumeSittingUrl = (id: string,
+    readingId: string,
+    sittingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/sittings/${sittingId}/resume`
+}
+
+/**
+ * @summary Resume your paused timer.
+ */
+export const resumeSitting = async (id: string,
+    readingId: string,
+    sittingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<resumeSittingResponse> => {
+
+  return kyFetch<resumeSittingResponse>(getResumeSittingUrl(id,readingId,sittingId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 
@@ -8490,19 +8672,21 @@ export const getStopSittingUrl = (id: string,
 }
 
 /**
- * It ends now, unless an end is given. Allowed whatever became of the Reading
- * since it started.
- * @summary Stop the running timer.
+ * It ends now, unless an end is given; a paused one ends no later than where
+ * it was paused, and that Pause is not counted. While the Reading is in
+ * progress `position` is required, and logged as a Progress entry dated the
+ * day the Sitting ended.
+ * @summary Stop the running or paused timer.
  */
 export const stopSitting = async (id: string,
     readingId: string,
     sittingId: string,
-    sittingTimes: SittingTimes, options?: Parameters<typeof kyFetch>[1]): Promise<stopSittingResponse> => {
+    sittingStop: SittingStop, options?: Parameters<typeof kyFetch>[1]): Promise<stopSittingResponse> => {
 
   return kyFetch<stopSittingResponse>(getStopSittingUrl(id,readingId,sittingId),
   {
     ...options,
-    ...jsonRequestOptions('POST', sittingTimes, options?.headers)
+    ...jsonRequestOptions('POST', sittingStop, options?.headers)
   }
 );}
 

@@ -42,7 +42,7 @@ pub(crate) enum ProgressUnit {
 }
 
 impl ProgressUnit {
-    fn of(format: Format) -> Self {
+    pub(crate) fn of(format: Format) -> Self {
         match format {
             Format::Physical => Self::Page,
             Format::Ebook => Self::Chapter,
@@ -109,6 +109,13 @@ pub(crate) struct ReadingPosition {
     position: i32,
     /// 0 to 100, rounded down; null when the Edition's Length is unknown.
     percent: Option<i32>,
+}
+
+impl Progress {
+    /// The position, if it was logged in `unit`.
+    pub(crate) fn position_in(&self, unit: ProgressUnit) -> Option<i32> {
+        (self.unit == unit).then_some(self.position)
+    }
 }
 
 impl From<Progress> for ReadingPosition {
@@ -248,6 +255,13 @@ impl OwnReading {
             })
     }
 
+    /// `on`, moved within the Reading and not after `today`.
+    fn held_date(&self, on: Day, today: Date) -> Day {
+        let latest = self.finished_on.map_or(today, |Day(end)| end.min(today));
+        let on = on.0.min(latest);
+        Day(self.started_on.map_or(on, |Day(start)| on.max(start)))
+    }
+
     /// `on`, if it is within the Reading and not after `today`.
     fn date(&self, on: Date, today: Date) -> Result<Day, ApiError> {
         if let Some(Day(start)) = self.started_on
@@ -352,22 +366,101 @@ pub(crate) async fn add(
     let position = target.position(unit, position)?;
     let today = clock.today_in_paris();
     let on = target.date(on.map_or(today, |d| d.0), today)?;
-    let row = entry_query!(
+    let id = ProgressEntryId::new();
+    let row = insert(conn, id, reading, unit, position, on, clock.now()).await?;
+    Ok(row.answer(target.length))
+}
+
+async fn insert(
+    conn: &mut PgConnection,
+    id: ProgressEntryId,
+    reading: ReadingId,
+    unit: ProgressUnit,
+    position: i32,
+    on: Day,
+    now: OffsetDateTime,
+) -> Result<EntryRow, sqlx::Error> {
+    entry_query!(
         "INSERT INTO progress_entries AS p
              (id, reading_id, unit, position, logged_on, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $6)
          RETURNING",
         "",
-        ProgressEntryId::new().get(),
+        id.get(),
         reading.get(),
         unit as ProgressUnit,
         position,
         on as Day,
-        clock.now(),
+        now,
     )
     .fetch_one(conn)
+    .await
+}
+
+/// [`add`] for what happened on `on`: a day before the Reading's start counts as
+/// its start, so that a date corrected since never keeps a timer from stopping.
+pub(crate) async fn add_on_or_after_start(
+    conn: &mut PgConnection,
+    clock: &Clock,
+    owner: UserId,
+    item: LibraryItemId,
+    reading: ReadingId,
+    position: i64,
+    on: Day,
+) -> Result<ProgressEntryId, ApiError> {
+    let target = lock_own_reading(conn, owner, item, reading).await?;
+    let on = target.held_date(on, clock.today_in_paris());
+    let entry = add(conn, clock, owner, item, reading, position, Some(on)).await?;
+    Ok(ProgressEntryId::from(entry.id))
+}
+
+/// Log the end of the book on a Reading of the owner's that was just finished,
+/// dated `on` held within the Reading and not after today. Answers the entry,
+/// or nothing while the Length that says where the end is stays unknown. It
+/// goes again with [`remove_finish_entries`].
+pub(crate) async fn add_at_end(
+    conn: &mut PgConnection,
+    clock: &Clock,
+    owner: UserId,
+    item: LibraryItemId,
+    reading: ReadingId,
+    on: Day,
+) -> Result<Option<ProgressEntryId>, ApiError> {
+    let target = lock_own_reading(conn, owner, item, reading).await?;
+    let unit = ProgressUnit::of(target.format);
+    let end = match unit {
+        ProgressUnit::RemainingMinutes => Some(0),
+        _ => unit.of_length(target.length),
+    };
+    let Some(position) = end else {
+        return Ok(None);
+    };
+    let on = target.held_date(on, clock.today_in_paris());
+    let id = ProgressEntryId::new();
+    insert(conn, id, reading, unit, position, on, clock.now()).await?;
+    sqlx::query!(
+        "INSERT INTO finish_entries (entry_id) VALUES ($1)",
+        id.get()
+    )
+    .execute(conn)
     .await?;
-    Ok(row.answer(target.length))
+    Ok(Some(id))
+}
+
+/// Remove the entries that finishing a Reading added by itself. Whose it is is
+/// the caller's call.
+pub(crate) async fn remove_finish_entries(
+    conn: &mut PgConnection,
+    reading: ReadingId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "DELETE FROM progress_entries p USING finish_entries f
+         WHERE p.id = f.entry_id AND p.reading_id = $1",
+        reading.get()
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// List the Progress entries of one of your Readings.

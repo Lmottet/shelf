@@ -47,9 +47,56 @@ impl Book {
         self.call("POST", &path, None).await
     }
 
-    async fn stop(&self, sitting: &Value, body: Value) -> (u16, Value) {
-        let path = format!("{}/{}/stop", self.path(), sitting["id"].as_str().unwrap());
+    fn one(&self, sitting: &Value) -> String {
+        format!("{}/{}", self.path(), sitting["id"].as_str().unwrap())
+    }
+
+    /// Stops at page 10, unless the body says where.
+    async fn stop(&self, sitting: &Value, mut body: Value) -> (u16, Value) {
+        if body.get("position").is_none() {
+            body["position"] = json!(10);
+        }
+        let path = format!("{}/stop", self.one(sitting));
         self.call("POST", &path, Some(body)).await
+    }
+
+    async fn pause(&self, sitting: &Value) -> (u16, Value) {
+        let path = format!("{}/pause", self.one(sitting));
+        self.call("POST", &path, None).await
+    }
+
+    async fn resume(&self, sitting: &Value) -> (u16, Value) {
+        let path = format!("{}/resume", self.one(sitting));
+        self.call("POST", &path, None).await
+    }
+
+    async fn end_reading(&self, change: Value) -> (u16, Value) {
+        let path = format!("/me/library/items/{}/readings/{}", self.item, self.reading);
+        self.call("PATCH", &path, Some(change)).await
+    }
+
+    async fn finish(&self) -> (u16, Value) {
+        self.end_reading(json!({ "finished_on": "2026-02-10", "outcome": "finished" }))
+            .await
+    }
+
+    /// The Reading's logged positions, newest first.
+    async fn positions(&self) -> Vec<i64> {
+        let path = format!(
+            "/me/library/items/{}/readings/{}/progress",
+            self.item, self.reading
+        );
+        let (status, list) = self.call("GET", &path, None).await;
+        assert_eq!(status, 200, "{list}");
+        list.as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["position"].as_i64().unwrap())
+            .collect()
+    }
+
+    fn wait(&self, minutes: i64) {
+        self.u.app.clock.advance(time::Duration::minutes(minutes));
     }
 
     async fn add(&self, from: &str, to: &str) -> (u16, Value) {
@@ -219,15 +266,10 @@ async fn a_forgotten_timer_is_stopped_at_the_time_given(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn a_finished_reading_starts_no_timer_but_stops_and_takes_past_ones(pool: PgPool) {
+async fn a_finished_reading_starts_no_timer_but_takes_past_ones(pool: PgPool) {
     let book = book(pool).await;
-    let (_, timer) = book.start().await;
-    let reading = format!("/me/library/items/{}/readings/{}", book.item, book.reading);
-    let finish = json!({ "finished_on": "2026-02-10", "outcome": "finished" });
-    assert_eq!(book.call("PATCH", &reading, Some(finish)).await.0, 200);
+    assert_eq!(book.finish().await.0, 200);
 
-    book.u.app.clock.advance(time::Duration::minutes(5));
-    assert_eq!(book.stop(&timer, json!({})).await.0, 200);
     assert_eq!(code(&book.start().await), (409, "reading_closed"));
     assert_eq!(
         book.add("2026-02-01T10:00:00Z", "2026-02-01T11:00:00Z")
@@ -235,6 +277,168 @@ async fn a_finished_reading_starts_no_timer_but_stops_and_takes_past_ones(pool: 
             .0,
         201
     );
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_pause_is_kept_and_is_not_reading_time(pool: PgPool) {
+    let book = book(pool).await;
+    let (_, timer) = book.start().await;
+    assert_eq!(
+        code(&book.resume(&timer).await),
+        (422, "sitting_not_paused")
+    );
+
+    book.wait(10);
+    let (status, paused) = book.pause(&timer).await;
+    assert_eq!(status, 200, "{paused}");
+    assert_eq!(paused["paused_at"], "2026-02-10T19:10:00Z");
+    assert_eq!(code(&book.pause(&timer).await), (422, "sitting_paused"));
+    // Pausing asks for no position, and a paused timer is still the one timer.
+    assert_eq!(book.positions().await, Vec::<i64>::new());
+    assert_eq!(code(&book.start().await), (409, "sitting_running"));
+
+    book.wait(5);
+    let (status, resumed) = book.resume(&timer).await;
+    assert_eq!(status, 200, "{resumed}");
+    assert_eq!(resumed["paused_at"], Value::Null);
+    assert_eq!(resumed["paused_seconds"], 300);
+    let running = book.running().await;
+    assert_eq!(running["paused_seconds"], 300);
+    assert_eq!(running["asks"], json!({ "unit": "page", "current": null }));
+
+    book.wait(10);
+    let (status, stopped) = book.stop(&timer, json!({ "position": 42 })).await;
+    assert_eq!(status, 200, "{stopped}");
+    assert_eq!(stopped["ended_at"], "2026-02-10T19:25:00Z");
+    assert_eq!(stopped["paused_seconds"], 300);
+    assert_eq!(book.positions().await, [42]);
+    assert_eq!(book.list().await, json!([stopped]));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn stopping_a_paused_timer_ends_it_where_it_paused(pool: PgPool) {
+    let book = book(pool).await;
+    let (_, timer) = book.start().await;
+    book.wait(20);
+    assert_eq!(book.pause(&timer).await.0, 200);
+    book.u.app.clock.advance(time::Duration::days(3));
+
+    let (status, stopped) = book.stop(&timer, json!({})).await;
+    assert_eq!(status, 200, "{stopped}");
+    assert_eq!(stopped["ended_at"], "2026-02-10T19:20:00Z");
+    // The Pause it was left in never ended, so it is none.
+    assert_eq!(stopped["paused_at"], Value::Null);
+    assert_eq!(stopped["paused_seconds"], 0);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_day_old_timer_is_neither_paused_nor_resumed(pool: PgPool) {
+    let book = book(pool).await;
+    let (_, timer) = book.start().await;
+    assert_eq!(book.pause(&timer).await.0, 200);
+    book.wait(24 * 60 + 1);
+    assert_eq!(code(&book.resume(&timer).await), (422, "sitting_too_long"));
+    assert_eq!(code(&book.pause(&timer).await), (422, "sitting_too_long"));
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn corrected_times_keep_their_pauses(pool: PgPool) {
+    let book = book(pool).await;
+    let (_, timer) = book.start().await;
+    book.wait(10);
+    book.pause(&timer).await;
+    book.wait(10);
+    book.resume(&timer).await;
+
+    let path = book.one(&timer);
+    let end = json!({ "ended_at": "2026-02-10T19:20:00Z" });
+    assert_eq!(
+        book.call("PATCH", &path, Some(end)).await.0,
+        422,
+        "an unfinished one is stopped, not given an end"
+    );
+
+    book.wait(10);
+    assert_eq!(book.stop(&timer, json!({})).await.0, 200);
+    for change in [
+        json!({ "ended_at": "2026-02-10T19:15:00Z" }),
+        json!({ "started_at": "2026-02-10T19:15:00Z" }),
+    ] {
+        assert_eq!(
+            code(&book.call("PATCH", &path, Some(change)).await),
+            (422, "sitting_pause_outside")
+        );
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_stop_confirmed_later_ends_when_it_was_pressed(pool: PgPool) {
+    let book = book(pool).await;
+    let (_, timer) = book.start().await;
+    book.wait(30);
+    let (status, stopped) = book.stop(&timer, json!({ "ended_seconds_ago": 600 })).await;
+    assert_eq!(status, 200, "{stopped}");
+    assert_eq!(stopped["ended_at"], "2026-02-10T19:20:00Z");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn stopping_needs_a_position_that_fits(pool: PgPool) {
+    let book = book(pool).await;
+    let (_, timer) = book.start().await;
+    book.wait(5);
+    let path = format!("{}/stop", book.one(&timer));
+    let (status, answer) = book.call("POST", &path, Some(json!({}))).await;
+    assert_eq!(status, 422, "{answer}");
+    assert_eq!(
+        code(&book.stop(&timer, json!({ "position": 301 })).await),
+        (422, "progress_out_of_bounds")
+    );
+    assert_eq!(book.running().await["id"], timer["id"], "still running");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn finishing_a_reading_stops_its_timer_at_the_end_of_the_book(pool: PgPool) {
+    let book = book(pool).await;
+    let (_, timer) = book.start().await;
+    book.wait(30);
+    book.pause(&timer).await;
+    book.wait(30);
+
+    assert_eq!(book.finish().await.0, 200);
+    assert_eq!(book.running().await, Value::Null);
+    let list = book.list().await;
+    assert_eq!(list[0]["ended_at"], "2026-02-10T19:30:00Z");
+    assert_eq!(book.positions().await, [300]);
+
+    // Taken back, the end of the book goes; the reading time stays.
+    let resume = json!({ "finished_on": null });
+    assert_eq!(book.end_reading(resume).await.0, 200);
+    assert_eq!(book.positions().await, Vec::<i64>::new());
+    assert_eq!(book.list().await, list);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn stopping_a_reading_stops_its_timer_and_logs_nothing(pool: PgPool) {
+    let book = book(pool).await;
+    book.start().await;
+    book.wait(30);
+    let abandon = json!({ "finished_on": "2026-02-10", "outcome": "abandoned" });
+    assert_eq!(book.end_reading(abandon).await.0, 200);
+    assert_eq!(book.list().await[0]["ended_at"], "2026-02-10T19:30:00Z");
+    assert_eq!(book.positions().await, Vec::<i64>::new());
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_day_old_running_timer_keeps_its_reading_open(pool: PgPool) {
+    let book = book(pool).await;
+    book.start().await;
+    book.u.app.clock.advance(time::Duration::days(2));
+    let finish = json!({ "finished_on": "2026-02-12", "outcome": "finished" });
+    assert_eq!(
+        code(&book.end_reading(finish).await),
+        (422, "sitting_too_long")
+    );
+    assert!(book.running().await.is_object());
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -274,6 +478,8 @@ async fn only_the_owner_writes_and_others_see_ended_sittings(pool: PgPool) {
         ),
         ("POST", format!("{}/start", book.path()), None),
         ("POST", format!("{one}/stop"), Some(json!({}))),
+        ("POST", format!("{one}/pause"), None),
+        ("POST", format!("{one}/resume"), None),
         ("PATCH", one.clone(), Some(json!({}))),
         ("DELETE", one.clone(), None),
     ] {

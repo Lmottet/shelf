@@ -32,6 +32,7 @@ use crate::{
     ids::{EditionId, LibraryId, LibraryItemId, ReadingId},
     items::{Outcome, require_item_in, require_own_item},
     progress::{self, Progress},
+    sittings,
     state::AppState,
 };
 
@@ -314,7 +315,11 @@ pub(crate) struct UpdateReading {
 
 /// Edit one of your Readings.
 ///
-/// Another User's item, or a Reading that is not on that item, is a 404.
+/// Ending a Reading stops its unfinished Sitting, at the start of the Pause if
+/// it is paused. Finishing one that way also logs the end of the book, when the
+/// Edition's Length says where that is; that entry goes again once the Reading
+/// is no longer finished. Another User's item, or a Reading that is not on that
+/// item, is a 404.
 #[utoipa::path(
     patch,
     path = "/me/library/items/{id}/readings/{reading_id}",
@@ -327,7 +332,7 @@ pub(crate) struct UpdateReading {
     responses(
         (status = 200, description = "The updated Reading", body = Reading),
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Bad date, or finish before start", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "Bad date, finish before start, or ending a Reading whose timer has run over 24 hours (`sitting_too_long`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update_reading(
@@ -339,6 +344,8 @@ pub(crate) async fn update_reading(
     // Locked until the write below, so a simultaneous edit merges with this
     // one instead of being overwritten by it.
     let mut tx = state.db.begin().await?;
+    // Ending a Reading writes a Sitting, so the User's turn comes first.
+    sittings::lock_sitter(&mut tx, user.id).await?;
     let current = reading_query!(
         "SELECT",
         "FROM readings r
@@ -377,6 +384,22 @@ pub(crate) async fn update_reading(
     )
     .fetch_one(&mut *tx)
     .await?;
+    let was_finished = current.outcome == Some(Outcome::Finished);
+    if was_finished && outcome != Some(Outcome::Finished) {
+        progress::remove_finish_entries(&mut tx, reading).await?;
+    }
+    if current.outcome.is_none()
+        && let Some(outcome) = outcome
+        && let Some(stopped) =
+            sittings::stop_for_ending(&mut tx, user.id, reading, state.clock.now()).await?
+        && outcome == Outcome::Finished
+    {
+        let on = updated.finished_on.unwrap_or(stopped.day);
+        let entry = progress::add_at_end(&mut tx, &state.clock, user.id, item, reading, on).await?;
+        if let Some(entry) = entry {
+            sittings::hold_entry(&mut tx, stopped.sitting, entry).await?;
+        }
+    }
     let reading = answer_one(&mut tx, updated).await?;
     tx.commit().await?;
     Ok(Json(reading))

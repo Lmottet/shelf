@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, started_at, ended_at FROM sittings\n         WHERE reading_id = $1 AND ended_at IS NOT NULL\n         ORDER BY started_at DESC, id DESC",
+  "query": "SELECT s.id, s.started_at, s.ended_at,\n                      (SELECT p.paused_at FROM sitting_pauses p\n                       WHERE p.sitting_id = s.id AND p.resumed_at IS NULL) AS paused_at,\n                      (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM p.resumed_at - p.paused_at)), 0)\n                       FROM sitting_pauses p WHERE p.sitting_id = s.id)::bigint\n                          AS \"paused_seconds!\"\n               FROM sittings s WHERE s.id = $1",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,18 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 3,
+        "name": "paused_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "paused_seconds!",
+        "type_info": "Int8",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -45,8 +57,10 @@
     "nullable": [
       false,
       false,
-      true
+      true,
+      null,
+      null
     ]
   },
-  "hash": "a7e8e1061559b734ba5504253ee6a1fc3498b32f10ed69c32fa40a5ca1874434"
+  "hash": "1c78b41f28cd661e1ce33557151d48dbad49766ffe28066f4585fde55d630c23"
 }

@@ -73,6 +73,12 @@ pub enum ProblemCode {
     SittingBackwards,
     /// A Sitting lasts 24 hours at most.
     SittingTooLong,
+    /// The timer is already paused.
+    SittingPaused,
+    /// The timer is not paused.
+    SittingNotPaused,
+    /// A Sitting's times cannot cut into its Pauses.
+    SittingPauseOutside,
     /// The slug of a published Blog Post no longer changes.
     SlugFrozen,
     /// A Blog Post with a blank body cannot be published.
