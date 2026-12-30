@@ -22,8 +22,8 @@ describe('the headers every page of the web app is served with', () => {
     expect(headers.startsWith('/*\n')).toBe(true);
   });
 
-  it('runs only the app its own scripts and the inline ones index.html holds', () => {
-    expect(directive('script-src')).toEqual(["'self'", hashOf(script)]);
+  it('runs only the app its own scripts and the inline ones index.html holds, and WebAssembly to read barcodes', () => {
+    expect(directive('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'", hashOf(script)]);
   });
 
   it('hashes an inline script as the browser reads it, whatever the line endings', () => {
@@ -58,6 +58,9 @@ describe('the headers every page of the web app is served with', () => {
     expect(headers).toContain('  X-Content-Type-Options: nosniff\n');
     expect(headers).toContain('  Strict-Transport-Security: max-age=31536000\n');
     expect(headers).toContain('  Referrer-Policy: strict-origin-when-cross-origin\n');
-    expect(headers).toContain('  Permissions-Policy: camera=(), geolocation=(), microphone=()\n');
+  });
+
+  it('lets the app, and no frame of another site, use the camera to scan a book', () => {
+    expect(headers).toContain('  Permissions-Policy: camera=(self), geolocation=(), microphone=()\n');
   });
 });

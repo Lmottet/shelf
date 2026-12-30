@@ -1,6 +1,6 @@
 import { useCallback, useId, useState, type SubmitEvent } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { BookCheck, Handshake, Undo2, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -16,17 +16,10 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useOwnAsOwned } from '@/domain/library-item/queries';
 import { useSetOwnership } from '@/domain/library-item/record';
-import {
-  borrowedQuery,
-  useAddBorrowedItem,
-  useBorrowedLoans,
-  useChangeLoan,
-  useDeleteLoan,
-  useItemLoans,
-  useReturnLoan,
-} from '@/domain/loan/queries';
+import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
 import { useMemberNames } from '@/domain/member/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
+import { useBorrowWished } from '@/features/library-item/use-take-book';
 
 import { useDirty } from './Dirty';
 import { AskFirst, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
@@ -77,31 +70,22 @@ function useLoans(item: OwnLibraryItem) {
   };
 }
 
-/** "I borrowed it" for a Wishlist entry: the Loan a member recorded if there is one, else from whom. */
-function useBorrowWished(item: OwnLibraryItem, askWho: () => void) {
-  const queryClient = useQueryClient();
-  const take = useAddBorrowedItem();
-  const set = useSetOwnership(item.id);
-  const [isBusy, setIsBusy] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const borrow = async () => {
-    setIsBusy(true);
-    setError(null);
-    try {
-      const loans = await queryClient.query({ ...borrowedQuery, staleTime: 0 });
-      const loan = loans.find((other) => other.edition.id === item.edition.id && !other.returned_on && !other.borrowed_item_id);
-      if (loan) await take.mutateAsync(loan.id);
-      else {
-        await set.mutateAsync('borrowed');
-        askWho();
-      }
-    } catch (error_) {
-      setError(error_ as Error);
-    } finally {
-      setIsBusy(false);
-    }
+/** "I borrowed it" for a Wishlist entry, asking from whom when no member recorded it. */
+function useBorrowPress(item: OwnLibraryItem, askWho: () => void) {
+  const borrow = useBorrowWished();
+  const press = useMutation({
+    mutationFn: () => borrow(item),
+    onSuccess: ({ loan }) => {
+      if (loan === undefined) askWho();
+    },
+  });
+  return {
+    borrow: () => {
+      press.mutate();
+    },
+    isBusy: press.isPending,
+    error: press.error,
   };
-  return { borrow: () => void borrow(), isBusy, error };
 }
 
 interface OwnershipProps {
@@ -189,7 +173,7 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
   const giveBack = useReturnLoan();
   const set = useSetOwnership(item.id);
   const own = useOwnAsOwned();
-  const wished = useBorrowWished(item, () => {
+  const wished = useBorrowPress(item, () => {
     onAsk(true);
   });
   const onDirty = useDirty();

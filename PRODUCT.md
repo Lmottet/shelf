@@ -58,7 +58,7 @@ They apply to both apps, to push notifications and to the Discord bot, which spe
 6. **The group as it is now, not as events.** What people are reading, who owns this book, the next Meeting and who is going. No activity feed and no endless scroll. "Reading now" is grouped by person, most recently active first, without dates.
 7. **Nothing is private among members.** Notes and Quote comments included. The app never asks about sharing and offers no switch.
 8. **Frequent actions stay short (web).**
-   - Add a book: once the ISBN is in, one press adds it as owned. Wishlist and borrowed sit at the same step, nothing else is required, and the field is ready for the next book.
+   - Add a book: once the ISBN is in, one press adds it as owned. Wishlist and borrowed sit at the same step, nothing else is required, and the field is ready for the next book. Exception: scanning with the phone camera takes two presses for one book, Done and then the scan list’s add, since scanning alone never adds.
    - Log progress: type the number on the landing page and confirm.
    - Start or finish a Reading: one press. Rating is offered after finishing.
    - Progress, starts and finishes are dated today by default.

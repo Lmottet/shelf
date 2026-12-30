@@ -27,6 +27,7 @@ import { Choices } from './Choices';
 import { editionOf, emptyBook, type ManualValues } from './manual-book';
 import { Matches } from './Matches';
 import { OptionalFields } from './OptionalFields';
+import { useScanList } from './scan-list';
 import { useAddBook } from './use-add-book';
 
 const route = getRouteApi('/_authenticated/_frame/library/add/manual');
@@ -60,8 +61,18 @@ export function ManualPage() {
     wasPickedRef.current = picked !== null;
   }, [picked, setFocus]);
 
+  const scans = useScanList();
+  // A book from the scan list comes with its choice; any other, with what the page was opened for.
+  const scanned = scans.books.find((held) => held.isbn === normalizeIsbn(String(isbn)));
+  const lead = scanned?.as ?? intent;
+
   const book = useAddBook(() => {
     addedRef.current = true;
+    // Added, so no longer waiting in the scan list: under the ISBN it came with, or the one typed.
+    for (const known of [String(isbn), form.getValues('isbn')]) {
+      const isbn13 = normalizeIsbn(known);
+      if (isbn13) scans.remove(isbn13);
+    }
     void navigate({ to: '/library/add', search: { as: intent } });
   });
 
@@ -128,7 +139,7 @@ export function ManualPage() {
       ) : (
         <FieldMessagesContext value={['addBook']}>
           <Form {...form}>
-            <form noValidate onSubmit={(event) => void save(intent ?? 'owned')(event)} className='flex flex-col gap-6'>
+            <form noValidate onSubmit={(event) => void save(lead ?? 'owned')(event)} className='flex flex-col gap-6'>
               <div className='flex flex-col gap-2'>
                 <Field
                   control={control}
@@ -184,7 +195,7 @@ export function ManualPage() {
               </Field>
               <OptionalFields control={control} format={format} />
               <div className='flex flex-col items-center gap-3 sm:items-start'>
-                <AddButtons title={title.trim()} isBusy={isBusy} isFirstSubmit lead={intent} onPick={(how) => void save(how)()} />
+                <AddButtons title={title.trim()} isBusy={isBusy} isFirstSubmit lead={lead} onPick={(how) => void save(how)()} />
                 {!isTaken && create.error ? <ErrorAlert>{t(errorMessageKey(create.error))}</ErrorAlert> : null}
                 {isTaken ? <ErrorAlert>{t('manual.taken')}</ErrorAlert> : null}
                 {find.error ? <ErrorAlert>{t(errorMessageKey(find.error))}</ErrorAlert> : null}

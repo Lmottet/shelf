@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useLanguage } from '@/libs/i18n';
 import { languageName } from '@/utils/format';
 
@@ -13,7 +14,7 @@ export function Matches({ editions, onPick }: Readonly<{ editions: readonly Edit
   return (
     <ul className='flex flex-col divide-y rounded-lg border bg-card'>
       {editions.map((edition) => {
-        const authors = edition.authors.map((author) => author.name).join(', ');
+        const authors = authorNames(edition.authors);
         const facts = [
           edition.publication_year,
           edition.language ? languageName(edition.language, language) : null,

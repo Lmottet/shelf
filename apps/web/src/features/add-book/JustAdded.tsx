@@ -32,9 +32,9 @@ export function JustAdded({ onAsk }: Readonly<{ onAsk: (itemId: string) => void 
                 {books.map((book) => (
                   <li key={book.itemId} className='flex w-24 shrink-0 flex-col items-center gap-2'>
                     <Badge variant='primary' className='text-center whitespace-normal'>
-                      {book.lender ? t('borrowedFrom', { name: book.lender }) : t(`how.${book.how}`)}
+                      {book.loan?.lenderName ? t('borrowedFrom', { name: book.loan.lenderName }) : t(`how.${book.how}`)}
                     </Badge>
-                    {book.how === 'borrowed' && !book.lender && asking !== book.itemId ? (
+                    {book.how === 'borrowed' && book.loan === undefined && asking !== book.itemId ? (
                       <Button
                         variant='link'
                         size='sm'

@@ -2,6 +2,8 @@ import { createContext, use, useMemo, useRef, useState, type ReactNode, type Ref
 
 import type { Ownership } from '@shelf/contract/model';
 
+import type { RecordedLoan } from '@/features/library-item/use-take-book';
+
 /** A book added since the page was opened. */
 export interface AddedBook {
   itemId: string;
@@ -10,8 +12,8 @@ export interface AddedBook {
   author: string;
   cover?: string | null;
   how: Ownership;
-  /** Who lent it, once recorded. */
-  lender?: string;
+  /** A borrowed book's Loan, once recorded. */
+  loan?: RecordedLoan;
 }
 
 interface Added {
@@ -41,11 +43,11 @@ export function AddedProvider({ children }: Readonly<{ children: ReactNode }>) {
       add: (book) => {
         setBooks((held) => [book, ...held.filter((other) => other.itemId !== book.itemId)]);
         // A form being filled in keeps its place.
-        if (book.how === 'borrowed' && !book.lender && !dirtyRef.current) setAsking(book.itemId);
+        if (book.how === 'borrowed' && book.loan === undefined && !dirtyRef.current) setAsking(book.itemId);
       },
       ask: setAsking,
       lent: (itemId, lender) => {
-        setBooks((held) => held.map((book) => (book.itemId === itemId ? { ...book, lender } : book)));
+        setBooks((held) => held.map((book) => (book.itemId === itemId ? { ...book, loan: { lenderName: lender } } : book)));
         setAsking((current) => (current === itemId ? null : current));
       },
     }),

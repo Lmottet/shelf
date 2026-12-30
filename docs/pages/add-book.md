@@ -48,6 +48,73 @@ Adding the book never happens by itself: looking up only shows it.
 - **Added list:** each entry links to its book, where a mistake is corrected. A trip to adding by
   hand keeps the list; leaving for anywhere else clears it.
 
+## Scanning with the camera
+
+For phone browsers only, iPhone included, through a scan button beside the ISBN field. Typing is
+unchanged. There is one scanner for one book or a pile, and for only checking who has a book: close
+the list without adding and nothing changes.
+
+### Each scan
+
+The camera pauses on the book and shows it. For a book Hexbound has, it also says:
+
+- whether it is yours: owned, borrowed, on your Wishlist, or "You don’t have it";
+- which other members own this Edition, and whose copy is lent out. Those who borrowed it or want
+  it are not listed;
+- if no other member owns this Edition, that one owns another of the same tome ("Marc has another
+  edition").
+
+If this can’t be read, the card says so, with "Try again", as it does for a book that couldn’t be
+looked up or checked. Then:
+
+- **Scan more** keeps the book in the list and restarts the camera.
+- **Done** keeps it and closes the camera on the list.
+
+Neither adds anything yet, so one scanned book takes two presses, Done and then the list's add: an
+exception to principle 8's one press.
+
+A slow lookup blocks neither: the book's details appear in the list when they arrive. A barcode that
+was read flashes, and vibrates where the phone can; there is no sound. A book already in the list is
+highlighted, not listed twice. A barcode that is not an ISBN is ignored, with a short hint.
+
+### The list
+
+One choice for all of it, **owned** unless changed (or `?as=`), which each book can override as soon as it is
+in the list (one not found is chosen on the form by hand). One
+press adds every book that is ready; scanning alone never adds. Each book says beforehand what the
+press will do:
+
+- not in your Library: added;
+- on your Wishlist or borrowed, chosen as owned: becomes owned;
+- on your Wishlist, chosen as borrowed: becomes borrowed;
+- already what you chose, or a choice that would take something away (owned to Wishlist or
+  borrowed, borrowed to Wishlist): skipped.
+
+The choices are saved with the list. The list’s choice is, in order: what was picked on the list;
+else the `?as=` of the page; else the `?as=` of the page its first book was scanned on, so that leaving
+and returning keeps it; else owned. The form by hand fills the book’s choice, its own or
+the list’s, and adding it returns to the page as it was opened. A book set back to the list's choice follows the list again.
+
+A borrowed book takes the Loan a member already recorded, if there is one. Otherwise "from whom" is
+asked after adding, as above.
+
+Books the press added leave the list and join the added list. Those it skipped leave the list too.
+Those that failed stay, with a retry. With no
+signal, a press waits, says so under the list, and finishes when the signal returns.
+
+A book that needs you stays in the list and holds back no other:
+
+- **Only Google Books knows it:** you confirm it, one book at a time, with a press on its own entry,
+  which adds it as chosen. "Not this book" leads to adding by hand.
+- **Not found:** add it by hand, its ISBN filled in and its choice the filled one.
+- **Couldn't check:** try again. A scan with no signal waits and is looked up when the signal
+  returns, while the page stays open.
+- **Too many lookups:** the others wait their turn by themselves.
+
+A book added by hand leaves the list too. The list is saved on the phone until you add its books or
+clear it, which asks first, so a reload or a closed tab loses nothing. It is saved per account, and signing out does
+not clear it.
+
 ## Adding by hand
 
 One form, saved by the same three choices as above: one press creates the book, adds it and returns
@@ -85,6 +152,12 @@ and Enter in the form by hand takes it. The header's "Add" is not shown on the t
 
 - **Nothing typed yet:** the field, and the link to adding by hand.
 - **Not a valid ISBN:** says so under the field.
+- **Camera refused or unavailable:** the scanner says so in place and how to allow it. Typing still
+  works.
+- **Scanner starting:** the viewfinder shows loading until the camera's picture does.
+- **Scanning couldn't load** (the connection failed while fetching the scanner or what reads barcodes):
+  says so, not that the camera is missing, with "Try again": in the scanner, or under the ISBN field if
+  the scanner itself didn't arrive. Typing still works.
 - **Looking up:** can take a while (up to about 8 seconds). The ISBN stays in the field.
 - **Not found:** "Add it by hand", then "Try again", which asks the providers afresh.
 - **Couldn't check just now** (a provider is down or slow): only "Try again". It does not offer the
@@ -103,7 +176,8 @@ was opened with, and nothing else typed.
 ## Endpoints
 
 - A book on your Wishlist also answers 409 to an add, so the page reads your own items first.
-  "Got it" and "I own it now" are changes of ownership.
+  "Got it" and "I own it now" are changes of ownership. An add refused that way all the same (the
+  book got there first) reads them again and does what was chosen, taking nothing away.
 - The borrowed press reads the Loans naming you as borrower, and takes an open one with no item
   yet instead of adding.
 - A create refused for its ISBN names no book: a search by that ISBN finds it.

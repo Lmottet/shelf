@@ -22,7 +22,8 @@ export function securityHeaders(apiUrl: string, html: string, sentryDsn?: string
 
   const policy = [
     `default-src 'self'`,
-    `script-src 'self' ${inlineScripts.join(' ')}`,
+    // 'wasm-unsafe-eval' compiles the barcode decoder's WebAssembly, and allows no other eval.
+    `script-src 'self' 'wasm-unsafe-eval' ${inlineScripts.join(' ')}`,
     // React and Radix set style attributes and inject style elements.
     `style-src 'self' 'unsafe-inline'`,
     // Covers are wherever the book source or the User says.
@@ -35,7 +36,12 @@ export function securityHeaders(apiUrl: string, html: string, sentryDsn?: string
     `frame-ancestors 'none'`,
   ];
 
-  const headers = { 'Content-Security-Policy': policy.join('; '), ...commonHeaders };
+  const headers = {
+    'Content-Security-Policy': policy.join('; '),
+    ...commonHeaders,
+    // The add page scans books. The blog keeps the camera off.
+    'Permissions-Policy': 'camera=(self), geolocation=(), microphone=()',
+  };
 
   return ['/*', ...Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`), ''].join('\n');
 }

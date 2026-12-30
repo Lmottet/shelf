@@ -64,7 +64,7 @@ Finishing and stopping a Reading can be taken back on the spot. Nothing else has
 good, and it names what goes.
 
 - Asks: removing a book (its rating, notes, Readings, progress, Quotes, Tags and Loans go with it), a Reading, a
-  Quote.
+  Quote, clearing the scanned books.
 - Doesn't ask: detaching a Tag, changing an Answer, removing a Wishlist entry with nothing
   recorded on it.
 

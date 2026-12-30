@@ -23,9 +23,17 @@ import { unwrap } from '@/libs/api';
 
 import { today } from './item';
 
+const ownItemsQuery = ownItemsQueryOptions((signal) => unwrap(listLibraryItems({ signal })));
+
 /** Every item of your Library, Wishlist included. */
 export function useOwnItems() {
-  return useQuery(ownItemsQueryOptions((signal) => unwrap(listLibraryItems({ signal }))));
+  return useQuery(ownItemsQuery);
+}
+
+/** Your items as they are now, for a press that decides by them. */
+export function useReadOwnItems() {
+  const queryClient = useQueryClient();
+  return () => queryClient.query({ ...ownItemsQuery, staleTime: 0 });
 }
 
 /**
@@ -209,11 +217,11 @@ export function useAddItem() {
   });
 }
 
-/** A Wishlist or borrowed item becomes one you own, answered with the item as saved. */
-export function useOwnAsOwned() {
+/** Changes how you have the item given, answered with it as saved. */
+function useChangeOwnership(ownership: 'owned' | 'borrowed') {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => unwrap(updateLibraryItem(id, { ownership: 'owned' })),
+    mutationFn: (id: string) => unwrap(updateLibraryItem(id, { ownership })),
     onSuccess: async (item) => {
       await queryClient.cancelQueries({ queryKey: libraryKeys.ownItems() });
       queryClient.setQueryData(libraryKeys.ownItems(), (held) => held?.map((other) => (other.id === item.id ? item : other)));
@@ -222,3 +230,9 @@ export function useOwnAsOwned() {
     onError: useLibraryRefresh(),
   });
 }
+
+/** A Wishlist or borrowed item becomes one you own. */
+export const useOwnAsOwned = () => useChangeOwnership('owned');
+
+/** A Wishlist item becomes a borrowed one. The Loan, if any, is not this call's. */
+export const useOwnAsBorrowed = () => useChangeOwnership('borrowed');

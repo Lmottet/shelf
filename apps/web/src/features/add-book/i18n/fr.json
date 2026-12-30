@@ -58,5 +58,65 @@
     "titleHint": "Les livres déjà dans Hexbound apparaissent pendant que tu tapes."
   },
   "isbnWhere": "Le code sous le code-barres, au dos du livre.",
-  "noIsbn": "Pas d’ISBN ? Chercher par titre"
+  "noIsbn": "Pas d’ISBN ? Chercher par titre",
+  "scan": {
+    "button": "Scanner",
+    "title": "Scanner un livre",
+    "aim": "Vise le code-barres au dos du livre.",
+    "close": "Fermer",
+    "done": "Terminé",
+    "notIsbn": "Ce code-barres n’est pas l’ISBN d’un livre.",
+    "candidate": "Seul Google Books connaît ce livre. Confirme-le dans tes livres scannés.",
+    "refused": "Hexbound n’a pas le droit d’utiliser la caméra. Autorise-la pour ce site dans les réglages de ton navigateur, puis scanne à nouveau. Tu peux toujours taper l’ISBN.",
+    "unavailable": "La caméra n’est pas disponible. Vérifie qu’aucune autre appli ne l’utilise, ou tape l’ISBN.",
+    "unloaded": "Le scanner n’a pas pu se charger. Vérifie ta connexion et réessaie, ou tape l’ISBN.",
+    "more": "Scanner un autre",
+    "repeat": "Déjà dans tes livres scannés.",
+    "list": "Livres scannés",
+    "addAll": "Ajouter à ma bibliothèque",
+    "clear": "Vider la liste",
+    "clearTitle": "Vider la liste ?",
+    "clearBody_one": "{{count}} livre scanné sera retiré de la liste. Rien n’est ajouté.",
+    "clearBody_other": "{{count}} livres scannés seront retirés de la liste. Rien n’est ajouté.",
+    "clearCancel": "Annuler",
+    "clearConfirm": "Vider",
+    "remove": "Retirer {{title}}",
+    "retryBook": "Réessayer : {{title}}",
+    "holders": {
+      "none": "Tu ne l’as pas.",
+      "owners": "Possédé par",
+      "lent": "Prêté",
+      "aMember": "Un membre",
+      "otherEdition_one": "{{names}} a une autre édition.",
+      "otherEdition_other": "{{names}} ont une autre édition."
+    },
+    "as": "Les ajouter comme",
+    "asBook": "Ajouter {{title}} comme",
+    "will": {
+      "add": {
+        "owned": "Sera ajouté à tes livres.",
+        "wishlist": "Sera ajouté à tes envies.",
+        "borrowed": "Sera ajouté comme emprunté."
+      },
+      "own": {
+        "wishlist": "Dans tes envies : passera à toi.",
+        "borrowed": "Tu l’as emprunté : passera à toi."
+      },
+      "borrow": "Dans tes envies : passera en emprunté.",
+      "same": {
+        "owned": "Tu l’as déjà : rien à ajouter.",
+        "wishlist": "Déjà dans tes envies : rien à ajouter.",
+        "borrowed": "Tu l’as déjà emprunté : rien à ajouter."
+      },
+      "stays": {
+        "owned": "Il est à toi : il le reste.",
+        "borrowed": "Tu l’as emprunté : il le reste."
+      }
+    },
+    "candidateEntry": "Seul Google Books le connaît : vérifie que c’est le bon.",
+    "confirm": "Confirmer et ajouter",
+    "confirmBook": "Confirmer et ajouter : {{title}}",
+    "offline": "Pas de réseau : il sera recherché à son retour.",
+    "addOffline": "Pas de réseau : l’ajout se terminera à son retour."
+  }
 }
