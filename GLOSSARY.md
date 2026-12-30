@@ -93,6 +93,10 @@ _Avoid_: Size, page total
 Where a User stood in a Reading on a given day: the page reached (physical), the chapter being read (ebook) or the time remaining (audio). A Reading keeps all its Progress entries; the latest is its current position. Logging progress never starts or finishes a Reading. Visible with the Library.
 _Avoid_: Bookmark, checkpoint, update
 
+**Sitting**:
+One stretch of reading or listening within a Reading, from a start time to an end time.
+_Avoid_: Session (that is a login), reading session, timer
+
 **Quote**:
 A passage a User copies from a book into one of their Library Items, with an optional location (a page or a chapter), an optional comment and a spoiler flag. Visible with the Library, comment included.
 _Avoid_: Citation, excerpt, highlight
