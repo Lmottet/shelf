@@ -33,6 +33,7 @@ Project `shelf-web` holds what the web app reports from production: crashes, and
 
 - An API answer is grouped by operation, status and code (its title is only `<status> <code>`). Its tag **`request_id`** is the API's: search Render for it.
 - tag **`route`**: the router's route id, never the address. **release**: the deployed commit. **user**: the User's UUID, when signed in.
+- tags **`browser_name`** (name and major version, `Safari 18`) and **`os_name`** (`iOS`, `Android`, …): tell a phone from a computer. Either is missing when the user agent names none we know.
 
 ### The mobile app
 

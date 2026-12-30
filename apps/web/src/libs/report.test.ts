@@ -1,7 +1,7 @@
 import { captureException, captureMessage } from '@sentry/react';
 import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { getGetMeUrl, getListGuildsUrl, getPreviewDiscordLinkUrl, getUpdateMeUrl, type Guild } from '@shelf/contract';
 import { ApiError } from '@shelf/shared';
@@ -265,6 +265,18 @@ describe('what nothing else caught', () => {
     captureMessage('no user bo@example.com');
 
     expect(await reports.sent()).toMatchObject([{ message: 'no user ?' }]);
+  });
+
+  it('says which browser and system, and never the user agent', async () => {
+    const reports = startTestReporting();
+    const userAgent = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36';
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+
+    captureException(new RangeError('a bug'));
+
+    expect(await reports.sent()).toMatchObject([{ tags: { browser_name: 'Chrome 141', os_name: 'Android' } }]);
+    expect(await reports.payload()).not.toContain('Mozilla');
+    vi.restoreAllMocks();
   });
 
   it('scrubs the cause too', async () => {
