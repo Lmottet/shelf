@@ -14,6 +14,8 @@ import {
 
 import { allowedEvent, meKeys } from '@shelf/shared';
 
+import { describeBrowser } from '@/utils/browser';
+
 // Error reports to Sentry (ADR 0015), in a production build with a DSN only. Everything that would
 // be sent goes through `allowed`, whoever captured it: the query client, the router's error screen
 // or a global handler. One error object is one event: the SDK skips one it has already captured.
@@ -67,10 +69,11 @@ export function startReporting({ dsn, release, transport }: ReportingOptions): v
   });
 }
 
-/** What leaves is the list both apps share; here, who is signed in and where they are. */
+/** What leaves is the list both apps share; here, who is signed in, where they are and on what. */
 function allowed(event: ErrorEvent, { originalException }: EventHint): ErrorEvent | null {
   const userId = reported.app?.queryClient.getQueryData(meKeys.detail())?.id;
-  return allowedEvent(event, originalException, { userId, tags: { route: currentRoute() } });
+  const { browser, os } = describeBrowser(navigator.userAgent, navigator.maxTouchPoints);
+  return allowedEvent(event, originalException, { userId, tags: { route: currentRoute(), browser_name: browser, os_name: os } });
 }
 
 /** The route's id (`/_authenticated/_frame/profile`): a template, never the address. */

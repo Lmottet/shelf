@@ -16,7 +16,8 @@ investigation to Claude, at no cost (ADR 0009). The spec is issue #365.
 - **Logs** stay in Render, the only copy. Claude reads them with a read-only API key, and reads
   Sentry issues through Sentry's CLI or MCP server.
 - **What leaves** is an allow-list: error message and stack, route, request id, release, User UUID
-  and platform details. No bodies, headers, cookies, query strings or IP addresses. Production only.
+  and platform details (from the web: the browser's name and major version and the system's name,
+  never the user agent). No bodies, headers, cookies, query strings or IP addresses. Production only.
 
 **Exception**: the public blog's Worker reports nothing to Sentry; its errors stay in Cloudflare's logs
 (ADR 0013).
