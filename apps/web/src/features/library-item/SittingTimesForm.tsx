@@ -7,7 +7,7 @@ import type { SittingTimes } from '@shelf/contract/model';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { fromClubTime, toClubTime } from '@/domain/library-item/sittings';
+import { fromClubTime, toClubTime } from '@/utils/club-time';
 
 interface SittingTimesFormProps {
   /** What the Sitting holds; empty for one being added. */

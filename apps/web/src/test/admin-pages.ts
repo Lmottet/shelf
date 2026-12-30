@@ -1,10 +1,11 @@
+/** The Meeting’s is the day of `aMeeting()` (`./meetings`), which its page must be served. */
 const id = '01936f7e-0000-7000-8000-0000000000d1';
 
 /** Every Admin address with a page of its own, but Discord's, with its title in each language. */
 export const adminPages = [
   { path: '/admin/meetings', fr: 'Rencontres', en: 'Meetings' },
   { path: '/admin/meetings/new', fr: 'Nouvelle rencontre', en: 'New meeting' },
-  { path: `/admin/meetings/${id}`, fr: 'Rencontre', en: 'Meeting' },
+  { path: `/admin/meetings/${id}`, fr: 'Mardi 14 janvier 2020', en: 'Tuesday, January 14, 2020' },
   { path: '/admin/blog', fr: 'Blog', en: 'Blog' },
   { path: `/admin/blog/${id}`, fr: 'Article', en: 'Blog post' },
   { path: '/admin/catalogue/books', fr: 'Catalogue', en: 'Catalogue' },

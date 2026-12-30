@@ -135,8 +135,10 @@ export function useCreateEdition() {
 }
 
 /** The books Hexbound has whose title and Authors hold every word, or the one with that ISBN. Blank finds none. */
-export function useEditionSearch(text: string) {
+export function useEditionSearch(text: string, { isReadOnReturn = false } = {}) {
   return useQuery({
+    // For a search whose book may have been added in another tab meanwhile.
+    refetchOnWindowFocus: isReadOnReturn ? 'always' : true,
     meta: { shows: [...editionSubjects], editions: (found: FoundEditions) => found.editions },
     queryKey: editionKeys.search(text),
     queryFn: ({ signal }) => unwrap(searchEditions({ q: text }, { signal })),
