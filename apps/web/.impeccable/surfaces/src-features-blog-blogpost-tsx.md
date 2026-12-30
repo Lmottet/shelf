@@ -8,7 +8,7 @@ related_targets: ['src/features/blog/BlogList.tsx']
 # The public blog (issue #427), visual components
 
 Mode: read. Audience: an outsider or a member, often on a phone from a shared link, finding a Post and reading it.
-Source of behaviour: docs/pages/blog.md, blog-post.md, shared.md. Not in the frame. Served later by the Worker (ADR 0013), with no JavaScript.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Not in the frame. Served later by the Worker (ADR 0013), with no JavaScript.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, plain links, no hydration.
 
 ## Decided with the maintainer (2026-12-29)

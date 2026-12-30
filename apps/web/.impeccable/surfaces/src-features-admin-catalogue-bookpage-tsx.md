@@ -8,7 +8,7 @@ related_targets: ['src/features/admin-catalogue/BooksPage.tsx']
 # Admin books pages (issue #403)
 
 Mode: operate. Audience: an Admin at a desk correcting a book for everyone.
-Source of behaviour: docs/pages/admin-books.md, admin-book.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world at Admin density, WCAG 2.2 AA, fr and en, no toasts, no drawers, no terracotta.
 Extends the Admin catalogue of #431 (see the Authors and Series brief).
 

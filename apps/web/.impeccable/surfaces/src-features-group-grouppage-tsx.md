@@ -8,7 +8,7 @@ related_targets: []
 # The group (issue #424)
 
 Mode: operate. Audience: a member asking "does anyone have this?" or looking at what the others read, on desktop and phone equally.
-Source of behaviour: docs/pages/group.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts, no telemetry.
 
 ## Decided with the maintainer (2026-12-29)

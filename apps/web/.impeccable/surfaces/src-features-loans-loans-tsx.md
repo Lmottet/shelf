@@ -8,7 +8,7 @@ related_targets: ['src/features/quotes/Quotes.tsx']
 # Loans and Quotes (issue #422)
 
 Mode: operate. Audience: members, on a phone or a desktop, doing quick upkeep: who has what, mark a return; find a passage and copy it.
-Source of behaviour: docs/pages/loans.md, quotes.md, shared.md. Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, light and dark.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, light and dark.
 Brief agreed with the maintainer in chat.
 
 ## Direction contract

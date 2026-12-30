@@ -9,7 +9,7 @@ related_targets:
 # Admin Authors and Series pages (issue #431)
 
 Mode: operate. Audience: an Admin at a desk fixing a wrong name, a duplicate or an entry that should not exist.
-Source of behaviour: docs/pages/admin-authors.md, admin-author.md, admin-series-list.md, admin-series.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world at Admin density, WCAG 2.2 AA, fr and en, no toasts, no drawers, no terracotta.
 
 ## Decided with the maintainer (2026-12-30)

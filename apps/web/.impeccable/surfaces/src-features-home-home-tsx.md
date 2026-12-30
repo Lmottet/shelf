@@ -8,7 +8,7 @@ related_targets: []
 # Home (issue #419)
 
 Mode: operate. Audience: a member, often on a phone with a book in hand, logging where they are, checking the next Meeting, seeing their own reading.
-Source of behaviour: docs/pages/home.md, shared.md. Frame: #417. Out of scope: Proxy (#487), navigation.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417. Out of scope: Proxy (#487), navigation.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 
 ## Decided with the maintainer (2026-12-29)

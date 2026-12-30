@@ -11,7 +11,7 @@ Paths are from the repo root unless they start in this folder. The root `AGENTS.
 
 ## Rules
 
-- Building or changing a screen: read its page file in `docs/pages/` and `docs/pages/shared.md` first (behaviour), and `DESIGN.md` for the look.
+- Building or changing a screen: read `docs/pages/shared.md` first (the behaviour every screen shares; what one screen does is in its code and tests), and `DESIGN.md` for the look.
 - Data access only through the contract's generated functions wrapped in `unwrap` from `libs/api.ts`, called in `domain/` (and in `libs/` for the Session and reachability), and query keys/options from `@shelf/shared`. Features take types from `@shelf/contract/model`. No raw `fetch`/`ky`, no dev proxy.
 - A rule `@shelf/shared` copies from the API (display name, ISBN, push channel ids, scrubbed error text) is held to `packages/shared/src/rule-examples.json`, which the Rust and the TypeScript tests both run: change its examples with the rule.
 - `@shelf/shared` imports no DOM, Vite, React or React Native code (lint and tsconfig enforce it); platform behaviour is injected by the app (e.g. `onUnauthorized`).

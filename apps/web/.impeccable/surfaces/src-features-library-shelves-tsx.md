@@ -8,7 +8,7 @@ related_targets: []
 # My library, Wishlist and the list beside a book (issue #418)
 
 Mode: operate. Audience: members with 100-250 books who find one, pick what to read, enjoy the shelf, tidy up.
-Source of behaviour: docs/pages/library.md, wishlist.md, shared.md. Frame routes and entries: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame routes and entries: #417.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers.
 
 ## Direction contract

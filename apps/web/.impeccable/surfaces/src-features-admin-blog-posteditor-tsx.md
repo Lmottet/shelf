@@ -8,7 +8,7 @@ related_targets: ['src/features/admin-blog/AdminBlogPage.tsx']
 # Admin blog and Post editor (issue #430)
 
 Mode: operate. Audience: an Admin at a desk, writing for an evening.
-Source of behaviour: docs/pages/admin-blog.md, admin-post.md, shared.md. Frame: #417.
+Source of behaviour: the code, its tests and docs/pages/shared.md. Frame: #417.
 Constraints: DESIGN.md world at Admin density, WCAG 2.2 AA, fr and en, no toasts, no drawers, no terracotta.
 
 ## Decided with the maintainer (2026-12-30)
