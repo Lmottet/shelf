@@ -34,7 +34,7 @@
     "chapters_one": "{{count}} chapitre lu",
     "chapters_other": "{{count}} chapitres lus",
     "listened": "{{time}} d’écoute",
-    "withinPages": "La même lecture que les pages, pas en plus : {{list}}.",
+    "withinPages": "{{list}}. Quand un livre a un nombre de pages, cette lecture est déjà comptée dans les pages.",
     "alone": "{{list}}.",
     "noChapterCount_one": "{{count}} livre numérique terminé n’a pas de nombre de chapitres : ses chapitres ne sont peut-être pas tous comptés.",
     "noChapterCount_other": "{{count}} livres numériques terminés n’ont pas de nombre de chapitres : leurs chapitres ne sont peut-être pas tous comptés.",

@@ -30,8 +30,8 @@ export interface LibraryStats {
   books_finished: number;
   /**
      * Ebook chapters read: the chapters each Reading got past, and the rest of
-     * an ebook on the day it is finished. The same reading as `pages_read`, not
-     * extra.
+     * an ebook on the day it is finished. Where the Edition has a page count, this
+     * reading is in `pages_read` too.
      */
   chapters_read: number;
   /** Finished Readings of an ebook whose Edition has no chapter count. */

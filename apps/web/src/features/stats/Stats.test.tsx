@@ -65,7 +65,9 @@ describe('Stats', () => {
     });
     renderApp('/stats', en);
 
-    expect(await screen.findByText('Same reading as the pages, not extra: 12 chapters read and 34 h 05 listened.')).toBeVisible();
+    expect(
+      await screen.findByText('12 chapters read and 34 h 05 listened. Where a book has a page count, this is already in the pages.'),
+    ).toBeVisible();
     expect(screen.getByText('1 finished ebook has no chapter count: its chapters may not all be counted.')).toBeVisible();
     expect(screen.getByText('2 finished audiobooks have no duration: their listening may not all be counted.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /listened/ })).not.toBeInTheDocument();

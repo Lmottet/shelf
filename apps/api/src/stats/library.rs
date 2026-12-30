@@ -43,8 +43,8 @@ pub(crate) struct LibraryStats {
     /// the Edition's current page count.
     pages_read: i64,
     /// Ebook chapters read: the chapters each Reading got past, and the rest of
-    /// an ebook on the day it is finished. The same reading as `pages_read`, not
-    /// extra.
+    /// an ebook on the day it is finished. Where the Edition has a page count, this
+    /// reading is in `pages_read` too.
     chapters_read: i64,
     /// Minutes of audiobook listened to, at 1x speed, counted the same way.
     minutes_listened: i64,

@@ -29,7 +29,7 @@ whole history, whatever is chosen.
    figures and no chart. When some finished books have no page count, one plain line under the pages
    says how many are left out, because it explains why the figure looks short (principle 5).
    Under them, as text: the ebook chapters read and the hours listened (of the audiobook at 1×,
-   not clock time), each only above zero and said to be the same reading as the pages, not extra.
+   not clock time), each only above zero and, beside pages, said to be already in them where a book has a page count.
    A finish counts the rest of the book. A finished ebook with no chapter count, or audiobook with
    no duration, is said in one plain line each: only what its Progress entries prove counts. They
    are totals only: the chart and the Reading goal stay in books or pages.

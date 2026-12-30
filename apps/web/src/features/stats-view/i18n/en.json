@@ -34,7 +34,7 @@
     "chapters_one": "{{count}} chapter read",
     "chapters_other": "{{count}} chapters read",
     "listened": "{{time}} listened",
-    "withinPages": "Same reading as the pages, not extra: {{list}}.",
+    "withinPages": "{{list}}. Where a book has a page count, this is already in the pages.",
     "alone": "{{list}}.",
     "noChapterCount_one": "{{count}} finished ebook has no chapter count: its chapters may not all be counted.",
     "noChapterCount_other": "{{count}} finished ebooks have no chapter count: their chapters may not all be counted.",

@@ -19719,7 +19719,7 @@
           "chapters_read": {
             "type": "integer",
             "format": "int64",
-            "description": "Ebook chapters read: the chapters each Reading got past, and the rest of\nan ebook on the day it is finished. The same reading as `pages_read`, not\nextra."
+            "description": "Ebook chapters read: the chapters each Reading got past, and the rest of\nan ebook on the day it is finished. Where the Edition has a page count, this\nreading is in `pages_read` too."
           },
           "finished_without_chapter_count": {
             "type": "integer",

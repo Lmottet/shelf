@@ -148,7 +148,7 @@ describe('a member’s Library', () => {
 
     expect(await screen.findByRole('img', { name: 'Their rating: 5 out of 5' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /goal/i })).not.toBeInTheDocument();
-    expect(screen.getByText('Same reading as the pages, not extra: 1 h 30 listened.')).toBeVisible();
+    expect(screen.getByText('1 h 30 listened. Where a book has a page count, this is already in the pages.')).toBeVisible();
     await waitFor(() => {
       expect(document.title).toContain('Stats · Grace');
     });
