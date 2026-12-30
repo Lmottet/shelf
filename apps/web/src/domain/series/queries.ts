@@ -1,11 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { createSeries, getSeries, removeEditionSeries, renameSeries, searchSeries, setEditionSeries } from '@shelf/contract';
 import type { SeriesPage, SeriesPlace } from '@shelf/contract/model';
-import { seriesKeys } from '@shelf/shared';
+import { seriesKeys, seriesQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
+import { preload } from '@/libs/preload';
 
 /** The Series whose name holds a text. Blank asks nothing. */
 export function useSeriesSearch(text: string) {
@@ -41,13 +42,21 @@ export function useRemoveSeries(editionId: string) {
   });
 }
 
+const seriesQuery = (id: string) => ({
+  ...seriesQueryOptions(id, (signal) => unwrap(getSeries(id, undefined, { signal }))),
+  meta: {
+    shows: ['library-item', ...editionSubjects] as const,
+    editions: (series: SeriesPage) => series.rows.flatMap((row) => row.editions.map((one) => one.edition)),
+  },
+});
+
 /** A Series and its books in reading order, in every language. */
 export function useSeries(id: string) {
-  return useQuery({
-    meta: { shows: ['library-item', ...editionSubjects] },
-    queryKey: seriesKeys.detail(id),
-    queryFn: ({ signal }) => unwrap(getSeries(id, undefined, { signal })),
-  });
+  return useQuery(seriesQuery(id));
+}
+
+export function preloadSeries(queryClient: QueryClient, id: string) {
+  preload(queryClient, seriesQuery(id));
 }
 
 /** Renames a Series for everyone. The new name shows at once, then wherever it is listed is read again. */

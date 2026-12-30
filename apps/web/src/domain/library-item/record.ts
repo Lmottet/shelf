@@ -24,6 +24,7 @@ import type {
   NewReading,
   Ownership,
   OwnLibraryItem,
+  QuoteWithEdition,
   UpdateProgressEntry,
   UpdateQuote,
   UpdateReading,
@@ -55,7 +56,10 @@ export function useProgressEntries(itemId: string, readingId: string) {
 
 export function useOwnQuotes() {
   return useQuery({
-    meta: { shows: [...quoteSubjects, ...editionSubjects] },
+    meta: {
+      shows: [...quoteSubjects, ...editionSubjects],
+      editions: (quotes: QuoteWithEdition[]) => quotes.map((quote) => quote.edition),
+    },
     queryKey: libraryKeys.ownQuotes(),
     queryFn: ({ signal }) => unwrap(listOwnQuotes({ signal })),
   });

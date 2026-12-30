@@ -1,16 +1,20 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
 import type {
+  AuthorPage,
   Birthday,
   CommandReplyList,
   DiscordLink,
+  Edition,
   Guild,
   GuildChannel,
+  LibraryView,
   Me,
   Meeting,
   MeetingSummary,
   OwnLibraryItem,
   RandomReply,
+  SeriesPage,
   SessionInfo,
   Song,
   Trigger,
@@ -277,4 +281,46 @@ export function ownItemsQueryOptions(fetchItems: (signal: AbortSignal) => Promis
     queryKey: libraryKeys.ownItems(),
     queryFn: ({ signal }: QueryFunctionContext<OwnItemsKey>) => fetchItems(signal),
   } satisfies QueryObserverOptions<OwnLibraryItem[], ApiError, OwnLibraryItem[], OwnLibraryItem[], OwnItemsKey>;
+}
+
+// The one read a detail page's main spinner waits on, which a route also starts ahead of the page.
+// Each `fetch…` is the app's configured call, as for {@link meQueryOptions}.
+
+export function editionQueryOptions(id: string, fetchEdition: (signal: AbortSignal) => Promise<Edition>) {
+  type EditionKey = DataTag<ReturnType<typeof editionKeys.detail>, Edition, ApiError>;
+  return {
+    queryKey: editionKeys.detail(id) as EditionKey,
+    queryFn: ({ signal }: QueryFunctionContext<EditionKey>) => fetchEdition(signal),
+  } satisfies QueryObserverOptions<Edition, ApiError, Edition, Edition, EditionKey>;
+}
+
+export function authorQueryOptions(id: string, fetchAuthor: (signal: AbortSignal) => Promise<AuthorPage>) {
+  type AuthorKey = DataTag<ReturnType<typeof authorKeys.detail>, AuthorPage, ApiError>;
+  return {
+    queryKey: authorKeys.detail(id) as AuthorKey,
+    queryFn: ({ signal }: QueryFunctionContext<AuthorKey>) => fetchAuthor(signal),
+  } satisfies QueryObserverOptions<AuthorPage, ApiError, AuthorPage, AuthorPage, AuthorKey>;
+}
+
+export function seriesQueryOptions(id: string, fetchSeries: (signal: AbortSignal) => Promise<SeriesPage>) {
+  type SeriesKey = DataTag<ReturnType<typeof seriesKeys.detail>, SeriesPage, ApiError>;
+  return {
+    queryKey: seriesKeys.detail(id) as SeriesKey,
+    queryFn: ({ signal }: QueryFunctionContext<SeriesKey>) => fetchSeries(signal),
+  } satisfies QueryObserverOptions<SeriesPage, ApiError, SeriesPage, SeriesPage, SeriesKey>;
+}
+
+export function meetingQueryOptions(id: string, fetchMeeting: (signal: AbortSignal) => Promise<Meeting>) {
+  return {
+    queryKey: meetingKeys.detail(id),
+    queryFn: ({ signal }: QueryFunctionContext<MeetingDetailKey>) => fetchMeeting(signal),
+  } satisfies QueryObserverOptions<Meeting, ApiError, Meeting, Meeting, MeetingDetailKey>;
+}
+
+export function memberLibraryQueryOptions(libraryId: string, fetchLibrary: (signal: AbortSignal) => Promise<LibraryView>) {
+  type LibraryViewKey = DataTag<ReturnType<typeof memberLibraryKeys.view>, LibraryView, ApiError>;
+  return {
+    queryKey: memberLibraryKeys.view(libraryId) as LibraryViewKey,
+    queryFn: ({ signal }: QueryFunctionContext<LibraryViewKey>) => fetchLibrary(signal),
+  } satisfies QueryObserverOptions<LibraryView, ApiError, LibraryView, LibraryView, LibraryViewKey>;
 }
