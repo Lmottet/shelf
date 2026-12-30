@@ -33,20 +33,10 @@
   "told": {
     "new": "En enregistrant, tout le groupe est prévenu.",
     "changes": "Le groupe est prévenu d’une nouvelle date, d’une nouvelle heure, d’un nouveau lieu ou d’un nouveau lien, pas d’un changement de fin, de livres ou de description. Les réponses sont gardées.",
-    "past": "Ce début est passé\u202f: personne n’est prévenu."
+    "past": "Ce début est passé : personne n’est prévenu."
   },
   "books": {
-    "label": "Livres et séries",
-    "chosen": "Livres et séries choisis",
-    "results": "Trouvés",
-    "series": "Série",
-    "hint": "Cherche par titre, auteur, ISBN ou nom de série. {{max}} au maximum.",
-    "full": "Ça fait {{max}}, le maximum pour une rencontre.",
-    "none": "Rien trouvé.",
-    "up": "Monter {{name}}",
-    "down": "Descendre {{name}}",
-    "remove": "Retirer {{name}}",
-    "add": "Introuvable\u202f? Ajoute-le par ISBN (nouvel onglet)"
+    "label": "Livres et séries"
   },
   "answers": {
     "title": "Réponses",
@@ -57,14 +47,14 @@
   },
   "cancel": {
     "action": "Annuler la rencontre",
-    "title": "Annuler la rencontre du {{day}}\u202f?",
+    "title": "Annuler la rencontre du {{day}} ?",
     "warning": "C’est définitif. La rencontre reste dans l’historique et le groupe est prévenu. Ce qui n’est pas enregistré est perdu.",
     "warningStarted": "C’est définitif. La rencontre reste dans l’historique. Ce qui n’est pas enregistré est perdu.",
     "keep": "La garder"
   },
   "delete": {
     "action": "Supprimer",
-    "title": "Supprimer la rencontre du {{day}}\u202f?",
+    "title": "Supprimer la rencontre du {{day}} ?",
     "warning": "Elle disparaît pour de bon, avec les réponses de tout le monde. Personne n’est prévenu.",
     "warningUpcoming": "Elle disparaît pour de bon, avec les réponses de tout le monde. Personne n’est prévenu. Si la rencontre n’a pas lieu, annule-la plutôt.",
     "keep": "La garder",

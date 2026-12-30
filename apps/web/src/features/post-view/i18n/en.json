@@ -1,0 +1,9 @@
+{
+  "by": "By {{name}}",
+  "updated": "Updated {{date}}",
+  "verdict": "Verdict",
+  "mentioned": "Mentioned in this post",
+  "series": "Series",
+  "author": "Author",
+  "bnf": "Source: BnF, {{date}}"
+}

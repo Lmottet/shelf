@@ -1,11 +1,7 @@
 import type { Meeting, MeetingChanges, MeetingReference, NewMeeting } from '@shelf/contract/model';
 
-import { authorNames } from '@/domain/edition/author-names';
+import { chosenBook, chosenSeries, type BookOrSeries } from '@/features/reference-picker/chosen';
 import { fromClubTime, toClubTime } from '@/utils/club-time';
-
-/** A book or a Series of the Meeting, as the form lists it. */
-export type ChosenReference =
-  { kind: 'edition'; id: string; name: string; authors: string; coverUrl?: string | null } | { kind: 'series'; id: string; name: string };
 
 /** The form of a Meeting: days and times as the club's clock reads them. */
 export interface MeetingValues {
@@ -17,16 +13,13 @@ export interface MeetingValues {
   place: string;
   link: string;
   description: string;
-  references: ChosenReference[];
+  references: BookOrSeries[];
 }
 
 export const MAX_REFERENCES = 10;
 
-export function chosen(reference: MeetingReference): ChosenReference {
-  if (reference.kind === 'series') return { kind: 'series', id: reference.series.id, name: reference.series.name };
-  const { edition } = reference;
-  return { kind: 'edition', id: edition.id, name: edition.title, authors: authorNames(edition.authors), coverUrl: edition.cover_url };
-}
+export const chosen = (reference: MeetingReference): BookOrSeries =>
+  reference.kind === 'series' ? chosenSeries(reference.series) : chosenBook(reference.edition);
 
 export function valuesOf(meeting?: Meeting): MeetingValues {
   const [date = '', time = ''] = meeting ? toClubTime(meeting.starts_at).split('T') : [];

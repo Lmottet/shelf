@@ -6,9 +6,9 @@ import { BlogList } from '@/features/blog/BlogList';
 import { BlogPost } from '@/features/blog/BlogPost';
 import { BlogLoadFailure, BlogNotFound } from '@/features/blog/BlogStates';
 import { createStaticI18n } from '@/libs/i18n';
+import { renderMarkdown } from '@/utils/markdown';
 
 import { renderDocument } from './Document';
-import { renderMarkdown } from './markdown';
 import { cached, logLoadFailure, patience } from './policy';
 import { listHead, postHead } from './post-description';
 

@@ -9,7 +9,7 @@ import { useLanguage } from '@/libs/i18n';
 import { formatDay, formatList } from '@/utils/format';
 
 function Book({ edition }: Readonly<{ edition: EditionCard }>) {
-  const { t } = useTranslation('blog');
+  const { t } = useTranslation('postView');
   const language = useLanguage();
   const authors = edition.authors.map((author) => author.name);
   const series = edition.series.map(({ name, label, position }) => {
@@ -38,7 +38,7 @@ function Book({ edition }: Readonly<{ edition: EditionCard }>) {
 }
 
 function Name({ name, kind }: Readonly<{ name: string; kind: 'series' | 'author' }>) {
-  const { t } = useTranslation('blog');
+  const { t } = useTranslation('postView');
   return (
     <li className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-4'>
       <h3 className='min-w-0 text-lg leading-snug font-semibold wrap-anywhere'>{name}</h3>
@@ -49,7 +49,7 @@ function Name({ name, kind }: Readonly<{ name: string; kind: 'series' | 'author'
 
 /** What a Post points to, in the Admin's order. None is a link: every page it would lead to asks to sign in. */
 export function References({ references }: Readonly<{ references: readonly BlogReference[] }>) {
-  const { t } = useTranslation('blog');
+  const { t } = useTranslation('postView');
   const headingId = useId();
   if (references.length === 0) return null;
   return (

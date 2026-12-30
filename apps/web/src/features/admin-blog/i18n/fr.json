@@ -1,0 +1,117 @@
+{
+  "title": "Blog",
+  "new": "Nouvel article",
+  "drafts": "Brouillons",
+  "published": "Publiés",
+  "empty": "Pas encore d’article.",
+  "by": "Par {{name}}",
+  "publishedOn": "Publié le {{date}}",
+  "updatedOn": "Mis à jour le {{date}}",
+  "draft": "Brouillon",
+  "create": {
+    "name": "Titre",
+    "language": "Langue",
+    "submit": "Créer le brouillon",
+    "cancel": "Annuler",
+    "description": "L’article s’ouvre en brouillon. Son adresse vient du titre."
+  },
+  "back": "Tous les articles",
+  "offer": {
+    "text": "Ce navigateur a gardé un texte du {{when}} qui n’a pas été enregistré.",
+    "restore": "Le reprendre",
+    "discard": "Le jeter",
+    "title": "Jeter le texte non enregistré ?",
+    "warning": "Ce que ce navigateur a gardé est perdu pour de bon. L’article enregistré reste.",
+    "keep": "Le garder"
+  },
+  "actions": {
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "publish": "Publier",
+    "unpublish": "Dépublier",
+    "liveNote": "Enregistrer change ce que les lecteurs voient.",
+    "firstNote": "La première publication fixe l’adresse et la date pour de bon.",
+    "textFailed": "Le texte et les détails n’ont pas été enregistrés. {{reason}}",
+    "referencesFailed": "Les livres, séries et auteurs n’ont pas été enregistrés. {{reason}}"
+  },
+  "leave": "Pas enregistré dans Hexbound. Ce navigateur garde une copie que tu pourras reprendre.",
+  "form": {
+    "title": "Titre",
+    "titleRequired": "Donne un titre à l’article.",
+    "body": "Texte",
+    "bodyHint": "En Markdown.",
+    "excerpt": "Résumé",
+    "excerptHint": "Vide, c’est le début du texte qui s’affiche.",
+    "language": "Langue",
+    "rating": "Ta note",
+    "noRating": "Retirer la note",
+    "slug": "Adresse",
+    "slugHint": "Lettres minuscules, chiffres et traits d’union.",
+    "slugFrozen": "Fixée depuis la première publication.",
+    "slugInvalid": "Des minuscules et des chiffres, reliés par un seul trait d’union, 80 caractères au plus.",
+    "slugTaken": "Un autre article a déjà cette adresse.",
+    "references": "Livres, séries et auteurs"
+  },
+  "details": "Ce qui va avec",
+  "poster": {
+    "title": "Affiche",
+    "choose": "Choisir une image de l’article",
+    "image": "Image {{number}}",
+    "upload": "Envoyer une affiche",
+    "uploading": "Envoi…",
+    "remove": "Retirer l’affiche",
+    "alt": "Description de l’affiche",
+    "altHint": "Ce qu’elle montre, pour qui ne la voit pas.",
+    "altRequired": "Décris l’affiche."
+  },
+  "toolbar": {
+    "label": "Mise en forme",
+    "bold": "Gras (Ctrl+B)",
+    "italic": "Italique (Ctrl+I)",
+    "heading": "Titre de section",
+    "link": "Lien (Ctrl+K)",
+    "bullet": "Liste à puces",
+    "number": "Liste numérotée",
+    "quote": "Citation",
+    "image": "Image",
+    "memo": "Aide-mémoire Markdown"
+  },
+  "memo": {
+    "title": "Aide-mémoire Markdown",
+    "description": "Ce que tu peux taper à la main.",
+    "bold": "gras",
+    "italic": "italique",
+    "heading": "Titre de section",
+    "link": "des mots",
+    "list": "élément",
+    "quote": "ligne citée",
+    "table": "Tableau",
+    "rule": "Un trait à travers la page",
+    "close": "Fermer"
+  },
+  "image": {
+    "title": "Ajouter une image",
+    "description": "Décris-la pour qui ne la voit pas. Tu peux laisser vide.",
+    "alt": "Description de l’image",
+    "add": "Ajouter",
+    "adding": "Envoi…",
+    "cancel": "Annuler",
+    "type": "L’image doit être un PNG, un JPEG ou un WebP.",
+    "size": "L’image doit faire 5 Mo au plus.",
+    "failed": "L’image n’a pas pu être envoyée."
+  },
+  "view": {
+    "label": "Affichage",
+    "write": "Écrire",
+    "preview": "Aperçu",
+    "hide": "Masquer l’aperçu",
+    "show": "Afficher l’aperçu"
+  },
+  "delete": {
+    "action": "Supprimer l’article",
+    "title": "Supprimer « {{name}} » ?",
+    "warning": "Il disparaît pour de bon, avec ses images.",
+    "keep": "Le garder",
+    "confirm": "Le supprimer"
+  }
+}

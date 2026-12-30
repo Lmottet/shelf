@@ -6,9 +6,10 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 
 /**
  * Asks before the page is left, closed or reloaded while `unsaved` answers true. It is asked at the
- * moment of leaving, so that a page that has just saved can answer false before navigating.
+ * moment of leaving, so that a page that has just saved can answer false before navigating. `warning`
+ * says what is lost where that is not everything typed.
  */
-export function UnsavedChangesGuard({ unsaved }: Readonly<{ unsaved: () => boolean }>) {
+export function UnsavedChangesGuard({ unsaved, warning }: Readonly<{ unsaved: () => boolean; warning?: string }>) {
   const { t } = useTranslation('unsavedChanges');
   const blocker = useBlocker({
     // A change of the search or hash alone leaves nothing behind.
@@ -21,7 +22,7 @@ export function UnsavedChangesGuard({ unsaved }: Readonly<{ unsaved: () => boole
     <ConfirmDialog
       isOpen={blocker.status === 'blocked'}
       title={t('title')}
-      description={t('warning')}
+      description={warning ?? t('warning')}
       cancel={t('stay')}
       confirm={t('leave')}
       onCancel={() => blocker.reset?.()}

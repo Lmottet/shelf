@@ -36,17 +36,7 @@
     "past": "This start is in the past: nobody is told."
   },
   "books": {
-    "label": "Books and series",
-    "chosen": "Books and series chosen",
-    "results": "Found",
-    "series": "Series",
-    "hint": "Search by title, author, ISBN or series name. Up to {{max}}.",
-    "full": "That’s {{max}}, the most a meeting takes.",
-    "none": "Nothing found.",
-    "up": "Move {{name}} up",
-    "down": "Move {{name}} down",
-    "remove": "Remove {{name}}",
-    "add": "Not found? Add it by ISBN (new tab)"
+    "label": "Books and series"
   },
   "answers": {
     "title": "Answers",

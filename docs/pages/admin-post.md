@@ -56,7 +56,8 @@ Post. Desktop-first: writing is not designed for phones.
 
 There is no autosave to Hexbound: nothing is sent or published until "Save". This page also
 keeps unsaved text in this browser, so that a crash or a lost Session doesn't lose an evening's
-writing. Coming back offers it again, to restore or discard.
+writing. Coming back offers it again, to restore or discard, and nothing can be typed until one is
+chosen. The question asked on leaving says the copy is kept.
 
 ## States
 
@@ -76,9 +77,7 @@ Nothing but the Post.
 
 ## Endpoints
 
-- `GET /admin/blog/posts/{id}`, `PATCH` and `DELETE` of the same.
-- `PUT /admin/blog/posts/{id}/references`.
-- `POST /admin/blog/posts/{id}/publish` and `/unpublish`.
-- `POST /admin/blog/posts/{id}/images` and `/images/{image_id}/confirm`.
-- `GET /series` and `GET /authors` for suggestions.
-- `GET /editions?q=` to find books.
+- "Save" is two calls, `PATCH /admin/blog/posts/{id}` with what changed, then
+  `PUT .../references`, each able to fail on its own.
+- An image is signed by `POST .../images`, sent to storage, then confirmed by
+  `.../images/{image_id}/confirm`.

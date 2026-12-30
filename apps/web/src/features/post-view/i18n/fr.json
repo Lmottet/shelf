@@ -1,0 +1,9 @@
+{
+  "by": "Par {{name}}",
+  "updated": "Mis à jour le {{date}}",
+  "verdict": "Avis",
+  "mentioned": "Cités dans cet article",
+  "series": "Série",
+  "author": "Autrice ou auteur",
+  "bnf": "Source : BnF, {{date}}"
+}
