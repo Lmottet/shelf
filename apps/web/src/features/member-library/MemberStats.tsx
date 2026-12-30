@@ -64,13 +64,9 @@ function Stats({ libraryId, choice, onChoose }: Readonly<{ libraryId: string; ch
             }}
           </Loaded>
         }
+        milestones={<Loaded query={badges}>{(all) => <Milestones held={all} isTheirs />}</Loaded>}
         books={<Books libraryId={libraryId} year={year} />}
-        rest={
-          <>
-            <Loaded query={badges}>{(all) => <Milestones held={all} isTheirs />}</Loaded>
-            {held ? <HowYouRead stats={held} spoilers={spoilers} /> : null}
-          </>
-        }
+        rest={held ? <HowYouRead stats={held} spoilers={spoilers} /> : null}
       />
     </div>
   );

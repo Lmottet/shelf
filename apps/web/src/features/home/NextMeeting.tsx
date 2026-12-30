@@ -91,7 +91,7 @@ export function MeetingCard({ meeting }: Readonly<{ meeting: MeetingSummary }>) 
         {isCancelled ? <span className='ml-2 text-destructive'>{t('meetingView:cancelled')}</span> : null}
       </p>
       <MeetingPlace meeting={meeting} />
-      <MeetingBooks references={meeting.references} />
+      <MeetingBooks references={meeting.references} large />
       {isCancelled ? null : <Going id={meeting.id} />}
       <YourAnswer meeting={meeting} />
     </section>

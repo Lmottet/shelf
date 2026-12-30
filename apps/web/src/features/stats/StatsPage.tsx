@@ -49,13 +49,9 @@ export function StatsPage({ choice, onChoose }: Readonly<{ choice: YearChoice; o
             }}
           </Loaded>
         }
+        milestones={<Loaded query={badges}>{(held) => <Milestones held={held} />}</Loaded>}
         books={<Finished year={year} />}
-        rest={
-          <>
-            <Loaded query={badges}>{(held) => <Milestones held={held} />}</Loaded>
-            {stats.data ? <HowYouRead stats={stats.data} /> : null}
-          </>
-        }
+        rest={stats.data ? <HowYouRead stats={stats.data} /> : null}
       />
     </div>
   );
