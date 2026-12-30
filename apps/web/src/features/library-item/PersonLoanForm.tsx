@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { errorMessageKey } from '@shelf/shared';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Button } from '@/components/ui/button';
@@ -29,8 +30,8 @@ interface PersonLoanFormProps {
   isFocused?: boolean;
   /** Inside a dialog, which is already the box and has the title: no panel, and Save leads. */
   isPlain?: boolean;
-  /** Says whether something is chosen or typed and not saved. */
-  onDirty: (isDirty: boolean) => void;
+  /** Told whether something is chosen or typed and not saved, by who decides on it beyond leaving the page. */
+  onDirty?: (isDirty: boolean) => void;
   onSaved: (name: string) => void;
   onCancel: () => void;
 }
@@ -76,10 +77,11 @@ export function PersonLoanForm({
   const selectRef = useRef<HTMLSelectElement>(null);
   const isDirty = person !== '' || name !== '' || since !== firstSince;
 
+  const report = useDirty(isDirty);
   useEffect(() => {
-    onDirty(isDirty);
+    onDirty?.(isDirty);
     return () => {
-      onDirty(false);
+      onDirty?.(false);
     };
   }, [isDirty, onDirty]);
 
@@ -106,7 +108,9 @@ export function PersonLoanForm({
       { ...who, ...(since && { started_on: since }) },
       {
         onSuccess: () => {
-          onDirty(false);
+          // What opens next may ask before this form is gone.
+          report(false);
+          onDirty?.(false);
           onSaved(shown);
         },
       },
@@ -180,7 +184,16 @@ export function PersonLoanForm({
           <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
             {t('loan.save')}
           </Button>
-          <Button type='button' variant='ghost' className={field} disabled={start.isPending} onClick={onCancel}>
+          <Button
+            type='button'
+            variant='ghost'
+            className={field}
+            disabled={start.isPending}
+            onClick={() => {
+              report(false);
+              onCancel();
+            }}
+          >
             {cancel}
           </Button>
         </div>

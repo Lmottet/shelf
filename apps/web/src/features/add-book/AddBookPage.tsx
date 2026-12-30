@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { normalizeIsbn } from '@shelf/shared';
 
 import { useBarcodeReader } from '@/capabilities/barcode-reader/context';
-import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
@@ -115,7 +114,6 @@ export function AddBookPage() {
 
   return (
     <div className='mx-auto flex w-full max-w-3xl flex-col gap-10'>
-      <UnsavedChangesGuard unsaved={() => dirtyRef.current} />
       <div className='flex flex-col gap-5'>
         <PageTitle>{t('title')}</PageTitle>
         <div className='flex flex-col items-start gap-1.5'>

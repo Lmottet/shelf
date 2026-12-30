@@ -1,4 +1,4 @@
-import { useCallback, useId, useState, type SubmitEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 
 import { useMutation } from '@tanstack/react-query';
 
@@ -186,13 +186,6 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
   const wished = useBorrowPress(item, () => {
     onAsk(true);
   });
-  const onDirty = useDirty();
-  const onLoanDirty = useCallback(
-    (isDirty: boolean) => {
-      onDirty(isDirty);
-    },
-    [onDirty],
-  );
 
   const open = loans.lines?.find((loan) => !loan.returned_on);
   const line = useWhereabouts(item.ownership, open);
@@ -238,7 +231,6 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
           heading={t('whoFrom')}
           cancel={t('cancel')}
           isFocused
-          onDirty={onLoanDirty}
           onSaved={closeForm}
           onCancel={closeForm}
         />

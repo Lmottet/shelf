@@ -1,11 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { BookOpen, CircleStop, Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
 
-import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -27,10 +26,6 @@ export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, o
   const { t } = useTranslation('libraryItem');
   const [isLogging, setIsLogging] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const dirtyRef = useRef(false);
-  const onDirty = useCallback((isDirty: boolean) => {
-    dirtyRef.current = isDirty;
-  }, []);
   const { title } = item.edition;
 
   return (
@@ -73,13 +68,11 @@ export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, o
           <ProgressForm
             item={item}
             readingId={readingId}
-            onDirty={onDirty}
             onSaved={(entry) => {
               setIsLogging(false);
               onLogged(entry);
             }}
           />
-          <UnsavedChangesGuard unsaved={() => dirtyRef.current} />
         </DialogContent>
       </Dialog>
     </>

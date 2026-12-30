@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import type { Edition } from '@shelf/contract/model';
 
 import { WithBeside } from '@/capabilities/navigation/beside/Beside';
-import { DirtyProvider } from '@/capabilities/unsaved-changes/Dirty';
 import { isNothingThere, Loaded } from '@/components/feedback/Loaded';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
@@ -104,11 +103,7 @@ export function BookPage() {
     <WithBeside>
       <div key={editionId} className='@container w-full min-w-0'>
         <Loaded query={edition} isOneThing>
-          {(book) => (
-            <DirtyProvider>
-              <Book edition={book} libraryId={libraryId} />
-            </DirtyProvider>
-          )}
+          {(book) => <Book edition={book} libraryId={libraryId} />}
         </Loaded>
       </div>
     </WithBeside>

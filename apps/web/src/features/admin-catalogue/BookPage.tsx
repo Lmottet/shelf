@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import type { Edition } from '@shelf/contract/model';
 
 import { WithBeside } from '@/capabilities/navigation/beside/Beside';
-import { DirtyProvider } from '@/capabilities/unsaved-changes/Dirty';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
@@ -78,11 +77,7 @@ export function BookPage() {
       {/* A book chosen beside this one starts afresh. */}
       <div key={editionId} className='w-full max-w-4xl min-w-0'>
         <Loaded query={edition} isOneThing>
-          {(book) => (
-            <DirtyProvider>
-              <Book edition={book} />
-            </DirtyProvider>
-          )}
+          {(book) => <Book edition={book} />}
         </Loaded>
       </div>
     </WithBeside>

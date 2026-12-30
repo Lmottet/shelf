@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Sitting, SittingTimes } from '@shelf/contract/model';
 
-import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { latestPress } from '@/components/feedback/latest-press';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
@@ -37,7 +36,6 @@ export function SittingHistory({ item, readingId }: Readonly<{ item: OwnLibraryI
   const add = useAddSitting();
   const change = useChangeSitting();
   const remove = useRemoveSitting();
-  const onDirty = useDirty();
   const { editing, open, close, opener } = useEditing();
   if (!sittings.data) return sittings.isError ? <LoadFailure error={sittings.error} onRetry={() => void sittings.refetch()} /> : <Loading />;
 
@@ -62,7 +60,6 @@ export function SittingHistory({ item, readingId }: Readonly<{ item: OwnLibraryI
                     startedAt={sitting.started_at}
                     endedAt={sitting.ended_at}
                     isBusy={change.isPending}
-                    onDirty={onDirty}
                     onCancel={close}
                     onSave={(times: SittingTimes) => {
                       change.mutate({ ...where, sittingId: sitting.id, times }, { onSuccess: close });
@@ -110,7 +107,6 @@ export function SittingHistory({ item, readingId }: Readonly<{ item: OwnLibraryI
         <div className='py-2'>
           <SittingTimesForm
             isBusy={add.isPending}
-            onDirty={onDirty}
             onCancel={close}
             onSave={({ started_at, ended_at }) => {
               // Both were typed: a new one holds nothing to keep.

@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
 
-import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { latestPress } from '@/components/feedback/latest-press';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -111,7 +110,6 @@ function Shell({ edition, copy, itemId }: Readonly<ShellProps>) {
   // The lending form, or a Series form: a new one, or that of a Series.
   const [open, setOpen] = useState<'lend' | 'new' | { seriesId: string } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const onDirty = useDirty();
   const entry = typeof open === 'object' && open ? edition.series.find((series) => series.series_id === open.seriesId) : undefined;
   const isOpen = open === 'lend' || open === 'new' || entry !== undefined;
   const close = () => {
@@ -197,7 +195,6 @@ function Shell({ edition, copy, itemId }: Readonly<ShellProps>) {
               itemId={itemId}
               heading={t('lendTo')}
               cancel={t('cancel')}
-              onDirty={onDirty}
               onSaved={close}
               onCancel={close}
             />

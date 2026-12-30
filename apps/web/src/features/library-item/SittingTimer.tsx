@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { AskedPosition, ProgressUnit, RunningSitting, Sitting, SittingStop } from '@shelf/contract/model';
 import { ApiError, errorMessageKey } from '@shelf/shared';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { latestPress } from '@/components/feedback/latest-press';
@@ -125,25 +126,16 @@ interface StopFormProps {
   overdue?: { startedAt: string; discard: ReactNode };
   onStop: (position: number, times: SittingStop) => void;
   onCancel: () => void;
-  onDirty: (isDirty: boolean) => void;
 }
 
 /** Where you are, to stop the timer with. */
-function StopForm({ asks, isBusy, overdue, onStop, onCancel, onDirty }: Readonly<StopFormProps>) {
+function StopForm({ asks, isBusy, overdue, onStop, onCancel }: Readonly<StopFormProps>) {
   const { t } = useTranslation('libraryItem');
   const id = useId();
   const { values, setTyped, isDirty, position } = useAsked(asks);
   const [isInvalid, setIsInvalid] = useState(false);
 
-  const [isTimeDirty, setIsTimeDirty] = useState(false);
-  const isAnyDirty = isDirty || isTimeDirty;
-
-  useEffect(() => {
-    onDirty(isAnyDirty);
-    return () => {
-      onDirty(false);
-    };
-  }, [isAnyDirty, onDirty]);
+  useDirty(isDirty);
 
   const stop = (times: SittingStop) => {
     setIsInvalid(position === null);
@@ -162,7 +154,7 @@ function StopForm({ asks, isBusy, overdue, onStop, onCancel, onDirty }: Readonly
 
   if (overdue) {
     return (
-      <SittingTimesForm startedAt={overdue.startedAt} isBusy={isBusy} before={fields} onDirty={setIsTimeDirty} onSave={stop}>
+      <SittingTimesForm startedAt={overdue.startedAt} isBusy={isBusy} before={fields} onSave={stop}>
         {overdue.discard}
       </SittingTimesForm>
     );
@@ -189,11 +181,10 @@ interface StoppedProps {
   readingId: string;
   sitting: Sitting;
   onSaved: (sitting: Sitting) => void;
-  onDirty: (isDirty: boolean) => void;
 }
 
 /** How long it ran, and the way to correct it. */
-function Stopped({ itemId, readingId, sitting, onSaved, onDirty }: Readonly<StoppedProps>) {
+function Stopped({ itemId, readingId, sitting, onSaved }: Readonly<StoppedProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const length = useSittingLength();
   const change = useChangeSitting();
@@ -223,7 +214,6 @@ function Stopped({ itemId, readingId, sitting, onSaved, onDirty }: Readonly<Stop
           startedAt={sitting.started_at}
           endedAt={sitting.ended_at}
           isBusy={change.isPending}
-          onDirty={onDirty}
           onCancel={() => {
             setIsFixing(false);
           }}
@@ -344,7 +334,6 @@ interface UnfinishedProps {
   onCancel: () => void;
   /** Stop was pressed: where the book stands may have moved since the timer was read. */
   onAsking: () => void;
-  onDirty: (isDirty: boolean) => void;
 }
 
 /** The running or paused timer of this book, and what stopping it asks for. */
@@ -359,7 +348,6 @@ function Unfinished({
   onDiscard,
   onCancel,
   onAsking,
-  onDirty,
 }: Readonly<UnfinishedProps>) {
   const isOld = useNow() - Date.parse(sitting.started_at) > LONGEST;
   /** When Stop was pressed: the position is still to be given. */
@@ -396,7 +384,6 @@ function Unfinished({
           asks={asks}
           isBusy={isBusy}
           overdue={isEndNeeded ? { startedAt: sitting.started_at, discard } : undefined}
-          onDirty={onDirty}
           onCancel={() => {
             setPressedAt(null);
             onCancel();
@@ -410,7 +397,7 @@ function Unfinished({
         />
       ) : null}
       {!asks && isEndNeeded ? (
-        <SittingTimesForm startedAt={sitting.started_at} isBusy={isBusy} onDirty={onDirty} onSave={onEnd}>
+        <SittingTimesForm startedAt={sitting.started_at} isBusy={isBusy} onSave={onEnd}>
           {discard}
         </SittingTimesForm>
       ) : null}
@@ -423,8 +410,6 @@ interface SittingTimerProps {
   /** The Reading in progress; without one, a timer can only be stopped. */
   readingId: string | null;
   title: string;
-  /** Says whether something typed is not saved yet. */
-  onDirty: (isDirty: boolean) => void;
   /** Says where stopping the timer left the book. */
   onStopped?: (at: { unit: ProgressUnit; position: number }) => void;
   /** Drawn around the timer, only when there is something to show. */
@@ -435,7 +420,6 @@ function Controls({
   itemId,
   readingId,
   title,
-  onDirty,
   onStopped,
   frame = (content) => content,
   sitting,
@@ -508,19 +492,11 @@ function Controls({
           }}
           onCancel={presses.reset}
           onAsking={onAsking}
-          onDirty={onDirty}
         />
       ) : null}
       {!here && stopped ? (
         // A new one for each Sitting: nothing of the last one's form is left open.
-        <Stopped
-          key={stopped.sitting.id}
-          itemId={itemId}
-          readingId={stopped.readingId}
-          sitting={stopped.sitting}
-          onSaved={done(stopped.readingId)}
-          onDirty={onDirty}
-        />
+        <Stopped key={stopped.sitting.id} itemId={itemId} readingId={stopped.readingId} sitting={stopped.sitting} onSaved={done(stopped.readingId)} />
       ) : null}
       {!here && readingId ? <Start title={title} running={sitting} isBusy={start.isPending} onStart={begin} onAsking={onAsking} /> : null}
       {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}

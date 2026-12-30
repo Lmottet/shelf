@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, RunningSitting } from '@shelf/contract/model';
 
-import { DirtyProvider, useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
@@ -76,13 +75,11 @@ function useAwayTimer(shown: readonly { item: OwnLibraryItem }[]) {
 }
 
 function AwayTimer({ sitting }: Readonly<{ sitting: RunningSitting }>) {
-  const setDirty = useDirty();
   return (
     <SittingTimer
       itemId={sitting.item_id}
       readingId={null}
       title={sitting.title}
-      onDirty={setDirty}
       frame={(timer) => (
         <section aria-label={sitting.title} className='flex flex-col items-start gap-2 rounded-2xl border bg-card p-3 shadow-sm sm:p-5'>
           <Link
@@ -131,35 +128,33 @@ export function Home() {
   const peeked = next.find((meeting) => !meeting.cancelled_at) ?? next[0];
 
   return (
-    <DirtyProvider>
-      <div className='flex flex-col gap-4 sm:gap-6'>
-        {/* A phone reads the Meeting line first. */}
-        <div className='flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between'>
-          <PageTitle documentTitle={t('title')}>{t('heading')}</PageTitle>
-          {peeked && books.length > 0 ? <MeetingPeek meeting={peeked} /> : null}
-        </div>
-        {away && items.data ? <AwayTimer sitting={away} /> : null}
-        <Loaded query={items}>
-          {(held) =>
-            books.length === 0 ? (
-              <NoBooks isLibraryEmpty={held.every((item) => item.ownership === 'wishlist' && item.reading_status === 'not_started')} />
-            ) : (
-              <ul className='grid gap-3 lg:grid-cols-2'>
-                {books.map(({ item, finishedElsewhere }) => (
-                  <ReadingCard key={item.id} item={item} finishedElsewhere={finishedElsewhere} />
-                ))}
-              </ul>
-            )
-          }
-        </Loaded>
-        {/* Set apart from the books, which they are not one of. */}
-        <div className='mt-2 grid items-start gap-3 empty:hidden sm:mt-4 lg:grid-cols-2'>
-          <div className='flex flex-col gap-3 empty:hidden'>
-            <Loaded query={meetings}>{() => next.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} />)}</Loaded>
-          </div>
-          <Numbers />
-        </div>
+    <div className='flex flex-col gap-4 sm:gap-6'>
+      {/* A phone reads the Meeting line first. */}
+      <div className='flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between'>
+        <PageTitle documentTitle={t('title')}>{t('heading')}</PageTitle>
+        {peeked && books.length > 0 ? <MeetingPeek meeting={peeked} /> : null}
       </div>
-    </DirtyProvider>
+      {away && items.data ? <AwayTimer sitting={away} /> : null}
+      <Loaded query={items}>
+        {(held) =>
+          books.length === 0 ? (
+            <NoBooks isLibraryEmpty={held.every((item) => item.ownership === 'wishlist' && item.reading_status === 'not_started')} />
+          ) : (
+            <ul className='grid gap-3 lg:grid-cols-2'>
+              {books.map(({ item, finishedElsewhere }) => (
+                <ReadingCard key={item.id} item={item} finishedElsewhere={finishedElsewhere} />
+              ))}
+            </ul>
+          )
+        }
+      </Loaded>
+      {/* Set apart from the books, which they are not one of. */}
+      <div className='mt-2 grid items-start gap-3 empty:hidden sm:mt-4 lg:grid-cols-2'>
+        <div className='flex flex-col gap-3 empty:hidden'>
+          <Loaded query={meetings}>{() => next.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} />)}</Loaded>
+        </div>
+        <Numbers />
+      </div>
+    </div>
   );
 }
