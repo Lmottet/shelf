@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 
 import type { GoalUnit, LibraryStats, MonthStats } from '@shelf/contract/model';
 
+import { useMinutesLength } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
 import { cn } from '@/utils/cn';
-import { formatMonth } from '@/utils/format';
+import { formatList, formatMonth } from '@/utils/format';
 
 /** One bar a month, each said in words to a screen reader and on hover. */
 function Chart({ months, unit }: Readonly<{ months: readonly MonthStats[]; unit: GoalUnit }>) {
@@ -44,6 +45,21 @@ function Chart({ months, unit }: Readonly<{ months: readonly MonthStats[]; unit:
   );
 }
 
+/** Chapters read and time listened, each only above zero: a detail of the pages, not more of them. */
+function OwnUnits({ stats }: Readonly<{ stats: LibraryStats }>) {
+  const { t } = useTranslation('stats');
+  const language = useLanguage();
+  const length = useMinutesLength();
+  const said = [
+    stats.chapters_read > 0 ? t('figures.chapters', { count: stats.chapters_read }) : null,
+    stats.minutes_listened > 0 ? t('figures.listened', { time: length(stats.minutes_listened) }) : null,
+  ].filter((part) => part !== null);
+  if (said.length === 0) return null;
+  const list = formatList(said, language);
+
+  return <p className='tabular text-sm'>{t(stats.pages_read > 0 ? 'figures.withinPages' : 'figures.alone', { list })}</p>;
+}
+
 /** Books finished and pages read; in a year, pressing one of the two draws it by month. */
 export function Figures({ stats, isByMonth }: Readonly<{ stats: LibraryStats; isByMonth: boolean }>) {
   const { t } = useTranslation('stats');
@@ -54,6 +70,11 @@ export function Figures({ stats, isByMonth }: Readonly<{ stats: LibraryStats; is
   const figures = [
     { key: 'books', value: stats.books_finished, label: t('figures.books', { count: stats.books_finished }) },
     { key: 'pages', value: stats.pages_read, label: t('figures.pages', { count: stats.pages_read }) },
+  ] as const;
+  const missing = [
+    { key: 'figures.noPageCount', count: stats.finished_without_page_count },
+    { key: 'figures.noChapterCount', count: stats.finished_without_chapter_count },
+    { key: 'figures.noDuration', count: stats.finished_without_duration },
   ] as const;
 
   return (
@@ -85,9 +106,14 @@ export function Figures({ stats, isByMonth }: Readonly<{ stats: LibraryStats; is
           );
         })}
       </div>
-      {stats.finished_without_page_count > 0 ? (
-        <p className='text-xs text-muted-foreground'>{t('figures.noPageCount', { count: stats.finished_without_page_count })}</p>
-      ) : null}
+      <OwnUnits stats={stats} />
+      {missing.map(({ key, count }) =>
+        count > 0 ? (
+          <p key={key} className='text-xs text-muted-foreground'>
+            {t(key, { count })}
+          </p>
+        ) : null,
+      )}
       {isByMonth && stats.months ? <Chart months={stats.months} unit={unit} /> : null}
     </div>
   );

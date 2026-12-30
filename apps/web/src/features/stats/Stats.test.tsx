@@ -59,6 +59,26 @@ beforeEach(() => {
 });
 
 describe('Stats', () => {
+  it('says the chapters read and time listened as part of the pages, and what has no Length', async () => {
+    fakeStats({
+      stats: { ...some, chapters_read: 12, minutes_listened: 2045, finished_without_chapter_count: 1, finished_without_duration: 2 },
+    });
+    renderApp('/stats', en);
+
+    expect(await screen.findByText('Same reading as the pages, not extra: 12 chapters read and 34 h 05 listened.')).toBeVisible();
+    expect(screen.getByText('1 finished ebook has no chapter count: its chapters may not all be counted.')).toBeVisible();
+    expect(screen.getByText('2 finished audiobooks have no duration: their listening may not all be counted.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /listened/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the figures when chapters are all there is, and says nothing of pages', async () => {
+    fakeStats({ stats: { chapters_read: 1, active_years: [year] } });
+    renderApp('/stats', en);
+
+    expect(await screen.findByText('1 chapter read.')).toBeVisible();
+    expect(screen.queryByText(/listened/)).not.toBeInTheDocument();
+  });
+
   it('shows the current year: figures, months and the books finished, newest month first', async () => {
     fakeStats({
       stats: { ...some, finished_without_page_count: 1 },

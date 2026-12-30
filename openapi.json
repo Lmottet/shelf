@@ -19678,8 +19678,12 @@
         "required": [
           "books_finished",
           "pages_read",
+          "chapters_read",
+          "minutes_listened",
           "abandoned",
           "finished_without_page_count",
+          "finished_without_chapter_count",
+          "finished_without_duration",
           "loans_given",
           "formats",
           "top_tags",
@@ -19712,6 +19716,21 @@
             "format": "int64",
             "description": "Finished Readings, re-reads and Wishlist items included."
           },
+          "chapters_read": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ebook chapters read: the chapters each Reading got past, and the rest of\nan ebook on the day it is finished. The same reading as `pages_read`, not\nextra."
+          },
+          "finished_without_chapter_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Finished Readings of an ebook whose Edition has no chapter count."
+          },
+          "finished_without_duration": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Finished Readings of an audiobook whose Edition has no duration."
+          },
           "finished_without_page_count": {
             "type": "integer",
             "format": "int64",
@@ -19739,6 +19758,11 @@
             "type": "integer",
             "format": "int64",
             "description": "Loans to another User still named on them, returned or not, by the day\neach started, or was recorded when it has none."
+          },
+          "minutes_listened": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutes of audiobook listened to, at 1x speed, counted the same way."
           },
           "months": {
             "type": [

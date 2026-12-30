@@ -49,13 +49,20 @@ export function useStatusText() {
   };
 }
 
-/** "35 min", or "1 h 05", from a start to an end; never less than nothing. */
-export function useSittingLength() {
+/** "35 min", or "1 h 05". */
+export function useMinutesLength() {
   const { t } = useTranslation('libraryItem');
-  return (from: string, to: string | number) => {
-    const elapsed = new Date(to).getTime() - Date.parse(from);
-    const whole = Math.max(0, Math.floor(elapsed / 60_000));
+  return (whole: number) => {
     const { hours, minutes } = splitMinutes(whole);
     return hours ? t('entry.hoursMinutes', { hours, minutes: String(minutes).padStart(2, '0') }) : t('entry.minutes', { minutes });
+  };
+}
+
+/** The same from a start to an end; never less than nothing. */
+export function useSittingLength() {
+  const length = useMinutesLength();
+  return (from: string, to: string | number) => {
+    const elapsed = new Date(to).getTime() - Date.parse(from);
+    return length(Math.max(0, Math.floor(elapsed / 60_000)));
   };
 }

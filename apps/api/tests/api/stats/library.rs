@@ -574,7 +574,14 @@ async fn without_a_length_only_what_the_entries_prove_counts(pool: PgPool) {
     assert_eq!(own_units(&year), [3, 150, 1, 0]);
 
     // Finished on an unknown date: the 300 minutes left, over all time only.
-    change_reading(&u, &u.ann, &audio, &minutes, json!({ "outcome": "finished" })).await;
+    change_reading(
+        &u,
+        &u.ann,
+        &audio,
+        &minutes,
+        json!({ "outcome": "finished" }),
+    )
+    .await;
     let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
     assert_eq!(own_units(&year), [3, 150, 1, 0]);
     let all = stats(&u, &u.ann, OWN).await;

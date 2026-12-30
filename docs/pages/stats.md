@@ -28,6 +28,11 @@ whole history, whatever is chosen.
    two. It starts on the goal's unit, or books when there is no goal. "All time" has the two
    figures and no chart. When some finished books have no page count, one plain line under the pages
    says how many are left out, because it explains why the figure looks short (principle 5).
+   Under them, as text: the ebook chapters read and the hours listened (of the audiobook at 1×,
+   not clock time), each only above zero and said to be the same reading as the pages, not extra.
+   A finish counts the rest of the book. A finished ebook with no chapter count, or audiobook with
+   no duration, is said in one plain line each: only what its Progress entries prove counts. They
+   are totals only: the chart and the Reading goal stay in books or pages.
 3. **The books you finished:** cover, title, Authors, finish date and your rating, newest first,
    grouped by month, or by year for "all time". There is one entry per Reading, so a re-read appears
    again. A Reading finished with no date shows only under "all time", in a last group. Choosing a month in the chart does not filter the list.

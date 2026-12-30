@@ -30,7 +30,16 @@
     "pages_one": "page read",
     "pages_other": "pages read",
     "noPageCount_one": "{{count}} book has no page count and is left out.",
-    "noPageCount_other": "{{count}} books have no page count and are left out."
+    "noPageCount_other": "{{count}} books have no page count and are left out.",
+    "chapters_one": "{{count}} chapter read",
+    "chapters_other": "{{count}} chapters read",
+    "listened": "{{time}} listened",
+    "withinPages": "Same reading as the pages, not extra: {{list}}.",
+    "alone": "{{list}}.",
+    "noChapterCount_one": "{{count}} finished ebook has no chapter count: its chapters may not all be counted.",
+    "noChapterCount_other": "{{count}} finished ebooks have no chapter count: their chapters may not all be counted.",
+    "noDuration_one": "{{count}} finished audiobook has no duration: its listening may not all be counted.",
+    "noDuration_other": "{{count}} finished audiobooks have no duration: their listening may not all be counted."
   },
   "chart": {
     "books": "Books finished by month",

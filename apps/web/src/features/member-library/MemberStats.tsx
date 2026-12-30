@@ -6,6 +6,7 @@ import { useMemberBadges, useMemberFinished, useMemberStats } from '@/domain/lib
 import { Figures } from '@/features/stats-view/Figures';
 import { FinishedGroups } from '@/features/stats-view/Finished';
 import { GoalProgress } from '@/features/stats-view/GoalProgress';
+import { hasFigures } from '@/features/stats-view/has-figures';
 import { HowYouRead } from '@/features/stats-view/HowYouRead';
 import { Milestones } from '@/features/stats-view/Milestones';
 import { statsCard, StatsColumns } from '@/features/stats-view/StatsColumns';
@@ -35,7 +36,7 @@ function Stats({ libraryId, choice, onChoose }: Readonly<{ libraryId: string; ch
   const badges = useMemberBadges(libraryId);
   const spoilers = useSpoilers();
   const held = stats.data;
-  const isBare = held !== undefined && held.goal == null && held.books_finished === 0 && held.pages_read === 0;
+  const isBare = held !== undefined && held.goal == null && !hasFigures(held);
 
   return (
     <div className='flex flex-col gap-5'>
@@ -47,8 +48,8 @@ function Stats({ libraryId, choice, onChoose }: Readonly<{ libraryId: string; ch
         figures={
           <Loaded query={stats}>
             {({ goal, ...figures }) => {
-              const hasFigures = figures.books_finished > 0 || figures.pages_read > 0;
-              if (!goal && !hasFigures) return null;
+              const isCounted = hasFigures(figures);
+              if (!goal && !isCounted) return null;
               return (
                 <div className={`flex flex-col gap-4 ${statsCard}`}>
                   {year !== null && goal ? (
@@ -57,7 +58,7 @@ function Stats({ libraryId, choice, onChoose }: Readonly<{ libraryId: string; ch
                       <GoalProgress goal={goal} />
                     </section>
                   ) : null}
-                  {hasFigures ? <Figures key={year ?? 'all'} stats={{ ...figures, goal }} isByMonth={year !== null} /> : null}
+                  {isCounted ? <Figures key={year ?? 'all'} stats={{ ...figures, goal }} isByMonth={year !== null} /> : null}
                 </div>
               );
             }}

@@ -4,6 +4,7 @@ import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useOwnBadges, useOwnStats } from '@/domain/library-item/queries';
 import { Figures } from '@/features/stats-view/Figures';
+import { hasFigures } from '@/features/stats-view/has-figures';
 import { HowYouRead } from '@/features/stats-view/HowYouRead';
 import { Milestones } from '@/features/stats-view/Milestones';
 import { statsCard, StatsColumns } from '@/features/stats-view/StatsColumns';
@@ -22,7 +23,7 @@ export function StatsPage({ choice, onChoose }: Readonly<{ choice: YearChoice; o
   const badges = useOwnBadges();
   // No goal and no figure: one column, so that the way to set a goal is not left alone beside the books' line.
   const held = stats.data;
-  const isBare = held !== undefined && held.goal == null && held.books_finished === 0 && held.pages_read === 0;
+  const isBare = held !== undefined && held.goal == null && !hasFigures(held);
 
   return (
     <div className='flex flex-col gap-5'>
@@ -36,13 +37,13 @@ export function StatsPage({ choice, onChoose }: Readonly<{ choice: YearChoice; o
         figures={
           <Loaded query={stats}>
             {(held) => {
-              const hasFigures = held.books_finished > 0 || held.pages_read > 0;
-              if (year === null && !hasFigures) return null;
+              const isCounted = hasFigures(held);
+              if (year === null && !isCounted) return null;
               return (
                 // With nothing to frame, the way to set a goal stands on its own.
-                <div className={cn('flex flex-col gap-4 empty:hidden', (held.goal != null || hasFigures) && statsCard)}>
+                <div className={cn('flex flex-col gap-4 empty:hidden', (held.goal != null || isCounted) && statsCard)}>
                   {year === null ? null : <Goal key={year} year={year} goal={held.goal ?? null} />}
-                  {hasFigures ? <Figures key={year ?? 'all'} stats={held} isByMonth={year !== null} /> : null}
+                  {isCounted ? <Figures key={year ?? 'all'} stats={held} isByMonth={year !== null} /> : null}
                 </div>
               );
             }}
