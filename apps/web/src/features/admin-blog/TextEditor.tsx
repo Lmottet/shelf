@@ -197,7 +197,7 @@ export function TextEditor({ postId, value, onChange, error }: Readonly<TextEdit
         maxLength={100_000}
         aria-invalid={error !== undefined}
         aria-describedby={error === undefined ? `${id}-hint` : `${id}-hint ${id}-error`}
-        className='min-h-[28rem] font-mono leading-relaxed'
+        className='min-h-[28rem] font-mono leading-relaxed lg:max-h-[calc(100dvh-14rem)]'
         onChange={(event) => {
           onChange(event.target.value);
         }}

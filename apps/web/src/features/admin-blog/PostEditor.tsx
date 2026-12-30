@@ -168,7 +168,11 @@ function Writing({ post, form, values }: Readonly<{ post: AdminBlogPost; form: R
         <Preview
           post={post}
           values={values}
-          className={cn('min-w-0 rounded-xl border bg-card p-5', !isPreviewShown && 'max-lg:hidden', isPreviewHidden && 'lg:hidden')}
+          className={cn(
+            'min-w-0 rounded-xl border bg-card p-5 lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto',
+            !isPreviewShown && 'max-lg:hidden',
+            isPreviewHidden && 'lg:hidden',
+          )}
         />
       </div>
     </div>
@@ -332,7 +336,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
             <SaveFailures text={update.error} references={references.error} />
             {failure && !fieldFor(failure) ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           </div>
-          <div className='-mt-4 flex flex-col gap-1'>
+          <div className='-mt-4 flex flex-col gap-1 empty:hidden'>
             {isPublished ? <p className='text-sm text-muted-foreground'>{t('actions.liveNote')}</p> : null}
             {post.slug_frozen ? null : <p className='text-sm text-muted-foreground'>{t('actions.firstNote')}</p>}
           </div>
