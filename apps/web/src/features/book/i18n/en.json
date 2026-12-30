@@ -90,13 +90,10 @@
   "correctEntry": "Edit: {{entry}}",
   "removeEntry": "Remove: {{entry}}",
   "removeEntryTitle": "Remove this entry?",
-  "correctReading": "Edit: {{reading}}",
-  "removeReading": "Remove: {{reading}}",
   "removeReadingTitle": "Remove this reading?",
   "removeReadingDescription": "“{{reading}}” and its progress will be lost for good.",
   "removeBook": "Remove from my books",
   "stillLent": "It is still lent.",
-  "about": "About the book",
   "seriesEntry": "{{name}}, book {{position}}",
   "seriesName": "Series",
   "seriesPosition": "Position",
@@ -118,7 +115,6 @@
   "backToYours": "Back to yours",
   "showSpoiler": "Show spoiler",
   "short": {
-    "series": "Series",
     "notes": "Notes",
     "quote": "Quote",
     "tag": "Tag",
@@ -133,5 +129,8 @@
   "removeFromSeries": "Remove from the Series",
   "removeSeriesTitle": "Remove from {{name}}?",
   "removeSeriesDescription": "This removes it for everyone in the group.",
-  "changeOwnership": "Change whose it is"
+  "actions": "Actions",
+  "forEveryone": "This book, for the whole group",
+  "actionsOn": "Actions: {{reading}}",
+  "since": "since {{date}}"
 }

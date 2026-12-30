@@ -1,13 +1,15 @@
-import { useId, useState, type Ref, type SubmitEvent } from 'react';
+import { useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 
-import { Plus } from 'lucide-react';
+import { CircleStop, Ellipsis, History, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Format, Outcome, OwnLibraryItem, ProgressEntry, Reading } from '@shelf/contract/model';
 
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -25,13 +27,16 @@ import {
 } from '@/domain/library-item/record';
 
 import { useDirty } from './Dirty';
-import { AskFirst, DayField, Failure, field, FormButtons, Section, textLink, touch, useEditing } from './Parts';
+import { AskFirst, bare, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
 import { useWording } from './wording';
 
-const isOpen = (reading: Reading) => !reading.outcome && !reading.finished_on;
+/** What is known of a Reading wherever it is shown: the current one comes with the item. */
+type Known = Pick<Reading, 'id' | 'started_on' | 'finished_on' | 'outcome'>;
+
+const isOpen = (reading: Known) => !reading.outcome && !reading.finished_on;
 
 /** A past Reading to add, or one to correct. */
-function ReadingForm({ item, reading, onClose }: Readonly<{ item: OwnLibraryItem; reading?: Reading; onClose: () => void }>) {
+function ReadingForm({ item, reading, onClose }: Readonly<{ item: OwnLibraryItem; reading?: Known; onClose: () => void }>) {
   const { t } = useTranslation(['book', 'domain']);
   const id = useId();
   const add = useAddReading(item.id);
@@ -98,7 +103,7 @@ function EntryForm({
   reading,
   entry,
   onClose,
-}: Readonly<{ item: OwnLibraryItem; reading: Reading; entry?: ProgressEntry; onClose: () => void }>) {
+}: Readonly<{ item: OwnLibraryItem; reading: Known; entry?: ProgressEntry; onClose: () => void }>) {
   const { t } = useTranslation(['book', 'libraryItem']);
   const id = useId();
   const add = useAddEntry(item.id, reading.id);
@@ -164,7 +169,7 @@ function EntryForm({
   );
 }
 
-function History({ item, reading }: Readonly<{ item: OwnLibraryItem; reading: Reading }>) {
+function ProgressHistory({ item, reading }: Readonly<{ item: OwnLibraryItem; reading: Known }>) {
   const { t } = useTranslation('book');
   const { day, position } = useWording();
   const entries = useProgressEntries(item.id, reading.id);
@@ -237,120 +242,150 @@ function History({ item, reading }: Readonly<{ item: OwnLibraryItem; reading: Re
   );
 }
 
-function ReadingLine({
+/**
+ * One Reading: what it says of itself and, behind one button, its progress, its dates and its removal.
+ * The one being read is shown by the status card, which adds Stop.
+ */
+export function ReadingEntry({
   item,
   reading,
-  onCorrect,
-  correctRef,
-}: Readonly<{ item: OwnLibraryItem; reading: Reading; onCorrect: () => void; correctRef: Ref<HTMLButtonElement> }>) {
+  summary,
+  onStop,
+  isBusy = false,
+}: Readonly<{ item: OwnLibraryItem; reading: Known; summary: ReactNode; onStop?: () => void; isBusy?: boolean }>) {
   const { t } = useTranslation('book');
   const { span, outcome } = useWording();
   const remove = useRemoveReading(item.id);
+  const { editing, open, close, opener } = useEditing();
   const [isShown, setIsShown] = useState(false);
-  const dates = span(reading.started_on, reading.finished_on, isOpen(reading));
-  const said = `${outcome(reading)}, ${dates}`;
+  const [isAsking, setIsAsking] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const said = `${outcome(reading)}, ${span(reading.started_on, reading.finished_on, isOpen(reading))}`;
+  if (editing) return <ReadingForm item={item} reading={reading} onClose={close} />;
   return (
     <>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='text-sm'>
-          {outcome(reading)}
-          <span className='tabular block text-muted-foreground'>{dates}</span>
-        </p>
-        <div className='flex flex-wrap items-center gap-1 max-sm:-ml-2 sm:-mr-3'>
-          <button
-            type='button'
-            className={`${textLink} cursor-pointer px-2 text-sm max-sm:py-3`}
-            aria-expanded={isShown}
-            aria-label={t('progressOf', { reading: said })}
-            onClick={() => {
-              setIsShown(!isShown);
-            }}
-          >
-            {t('progress')}
-          </button>
-          <Button
-            ref={correctRef}
-            variant='ghost'
-            size='sm'
-            className={touch}
-            aria-label={t('correctReading', { reading: said })}
-            onClick={onCorrect}
-          >
-            {t('correct')}
-          </Button>
-          <AskFirst
-            label={t('remove')}
-            name={t('removeReading', { reading: said })}
-            title={t('removeReadingTitle')}
-            description={t('removeReadingDescription', { reading: said })}
-            confirm={t('remove')}
-            isBusy={remove.isPending}
-            onConfirm={() => {
-              remove.mutate(reading.id);
-            }}
-          />
-        </div>
+      <div className='flex items-start justify-between gap-2'>
+        {summary}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              ref={(node) => {
+                triggerRef.current = node;
+                opener(reading.id)(node);
+              }}
+              variant='ghost'
+              size='icon-sm'
+              className='-mr-2 max-sm:size-11'
+              aria-label={t('actionsOn', { reading: said })}
+            >
+              <Ellipsis aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end'>
+            <DropdownMenuItem
+              onSelect={() => {
+                setIsShown(!isShown);
+              }}
+            >
+              <History aria-hidden />
+              {t('progress')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                open(reading.id);
+              }}
+            >
+              <Pencil aria-hidden />
+              {t('correct')}
+            </DropdownMenuItem>
+            {onStop ? (
+              <DropdownMenuItem disabled={isBusy} onSelect={onStop}>
+                <CircleStop aria-hidden />
+                {t('stop')}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem
+              variant='destructive'
+              onSelect={() => {
+                setIsAsking(true);
+              }}
+            >
+              <Trash2 aria-hidden />
+              {t('remove')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+      <ConfirmDialog
+        isOpen={isAsking}
+        onOpenChange={setIsAsking}
+        title={t('removeReadingTitle')}
+        description={t('removeReadingDescription', { reading: said })}
+        cancel={t('cancel')}
+        confirm={t('remove')}
+        onConfirm={() => {
+          remove.mutate(reading.id);
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          triggerRef.current?.focus();
+        }}
+      />
       <Failure error={remove.error} />
-      {isShown ? <History item={item} reading={reading} /> : null}
+      {isShown ? <ProgressHistory item={item} reading={reading} /> : null}
     </>
   );
 }
 
+/** Your Readings but the one being read, which the status card holds. */
 export function Readings({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const { t } = useTranslation('book');
+  const { span, outcome } = useWording();
   const readings = useReadings(item.id);
   const { editing, open, close, opener } = useEditing();
-
-  let list = null;
-  if (readings.isError) list = <LoadFailure error={readings.error} onRetry={() => void readings.refetch()} />;
-  else if (readings.isPending) list = <Loading />;
-  else if (readings.data.length > 0) {
-    list = (
-      <ul className='flex flex-col divide-y'>
-        {readings.data.map((reading) => (
-          <li key={reading.id} className='flex flex-col gap-2 py-2'>
-            {editing === reading.id ? (
-              <ReadingForm item={item} reading={reading} onClose={close} />
-            ) : (
-              <ReadingLine
-                correctRef={opener(reading.id)}
-                item={item}
-                reading={reading}
-                onCorrect={() => {
-                  open(reading.id);
-                }}
-              />
-            )}
-          </li>
-        ))}
-      </ul>
-    );
-  }
+  const past = (readings.data ?? []).filter((reading) => !isOpen(reading));
+  // Nothing is offered before it is known whether there is something to show.
+  if (readings.isPending) return null;
+  const isAdding = editing === 'new';
+  const add = (
+    <Button
+      aria-label={t('addReading')}
+      ref={opener('new')}
+      variant='ghost'
+      size='sm'
+      className={past.length > 0 ? `-mr-3 ${touch}` : bare}
+      onClick={() => {
+        open('new');
+      }}
+    >
+      <Plus aria-hidden />
+      {t('short.reading')}
+    </Button>
+  );
+  if (!isAdding && !readings.isError && past.length === 0) return add;
 
   return (
-    <Section
-      title={t('readings')}
-      action={
-        editing === 'new' ? null : (
-          <Button
-            aria-label={t('addReading')}
-            ref={opener('new')}
-            variant='ghost'
-            size='sm'
-            className={`-mr-3 ${touch}`}
-            onClick={() => {
-              open('new');
-            }}
-          >
-            <Plus aria-hidden />
-            {t('short.reading')}
-          </Button>
-        )
-      }
-    >
-      {editing === 'new' ? <ReadingForm item={item} onClose={close} /> : null}
-      {list}
+    <Section title={t('readings')} className={filled} action={isAdding ? null : add}>
+      {isAdding ? <ReadingForm item={item} onClose={close} /> : null}
+      {readings.isError ? <LoadFailure error={readings.error} onRetry={() => void readings.refetch()} /> : null}
+      {past.length > 0 ? (
+        <ul className='flex flex-col divide-y'>
+          {past.map((reading) => (
+            <li key={reading.id} className='flex flex-col gap-2 py-2'>
+              <ReadingEntry
+                item={item}
+                reading={reading}
+                summary={
+                  <p className='text-sm'>
+                    {outcome(reading)}
+                    <span className='tabular block text-muted-foreground'>{span(reading.started_on, reading.finished_on, false)}</span>
+                  </p>
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </Section>
   );
 }

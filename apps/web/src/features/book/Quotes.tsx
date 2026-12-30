@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem, Quote, QuoteLocationKind } from '@shelf/contract/model';
 
 import { LoadFailure } from '@/components/feedback/LoadFailure';
-import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAddQuote, useChangeQuote, useQuotes, useRemoveQuote } from '@/domain/library-item/record';
 
 import { useDirty } from './Dirty';
-import { AskFirst, Failure, field, FormButtons, Section, touch, useEditing } from './Parts';
+import { AskFirst, bare, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
 
 /** A passage as copied, with where it is and what you said of it. */
 export function QuoteText({ quote }: Readonly<{ quote: Quote }>) {
@@ -150,75 +149,71 @@ export function Quotes({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const remove = useRemoveQuote(item.id);
   const { editing, open, close, opener } = useEditing();
 
-  let list = null;
-  if (quotes.isError) list = <LoadFailure error={quotes.error} onRetry={() => void quotes.refetch()} />;
-  else if (quotes.isPending) list = <Loading />;
-  else if (quotes.data.length > 0) {
-    list = (
-      <ul className='flex flex-col divide-y'>
-        {quotes.data.map((quote, index) => (
-          <li key={quote.id} className='flex flex-col gap-1 py-3'>
-            {editing === quote.id ? (
-              <QuoteForm item={item} quote={quote} onClose={close} />
-            ) : (
-              <>
-                <QuoteText quote={quote} />
-                <div className='-ml-3 flex gap-1'>
-                  <Button
-                    ref={opener(quote.id)}
-                    variant='ghost'
-                    size='sm'
-                    className={touch}
-                    aria-label={t('correctQuote', { number: index + 1 })}
-                    onClick={() => {
-                      open(quote.id);
-                    }}
-                  >
-                    {t('correct')}
-                  </Button>
-                  <AskFirst
-                    label={t('remove')}
-                    name={t('removeQuote', { number: index + 1 })}
-                    title={t('removeQuoteTitle')}
-                    description={t('removeQuoteDescription')}
-                    confirm={t('remove')}
-                    isBusy={remove.isPending}
-                    onConfirm={() => {
-                      remove.mutate(quote.id);
-                    }}
-                  />
-                </div>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-    );
-  }
+  // Nothing is offered before it is known whether there is something to show.
+  if (quotes.isPending) return null;
+  const isAdding = editing === 'new';
+  const held = quotes.data ?? [];
+  const add = (
+    <Button
+      aria-label={t('addQuote')}
+      ref={opener('new')}
+      variant='ghost'
+      size='sm'
+      className={held.length > 0 ? `-mr-3 ${touch}` : bare}
+      onClick={() => {
+        open('new');
+      }}
+    >
+      <Plus aria-hidden />
+      {t('short.quote')}
+    </Button>
+  );
+  if (!isAdding && !quotes.isError && !remove.error && held.length === 0) return add;
 
   return (
-    <Section
-      title={t('quotes')}
-      action={
-        editing === 'new' ? null : (
-          <Button
-            aria-label={t('addQuote')}
-            ref={opener('new')}
-            variant='ghost'
-            size='sm'
-            className={`-mr-3 ${touch}`}
-            onClick={() => {
-              open('new');
-            }}
-          >
-            <Plus aria-hidden />
-            {t('short.quote')}
-          </Button>
-        )
-      }
-    >
-      {editing === 'new' ? <QuoteForm item={item} onClose={close} /> : null}
-      {list}
+    <Section title={t('quotes')} className={filled} action={isAdding ? null : add}>
+      {isAdding ? <QuoteForm item={item} onClose={close} /> : null}
+      {quotes.isError ? <LoadFailure error={quotes.error} onRetry={() => void quotes.refetch()} /> : null}
+      {held.length > 0 ? (
+        <ul className='flex flex-col divide-y'>
+          {held.map((quote, index) => (
+            <li key={quote.id} className='flex flex-col gap-1 py-3'>
+              {editing === quote.id ? (
+                <QuoteForm item={item} quote={quote} onClose={close} />
+              ) : (
+                <>
+                  <QuoteText quote={quote} />
+                  <div className='-ml-3 flex gap-1'>
+                    <Button
+                      ref={opener(quote.id)}
+                      variant='ghost'
+                      size='sm'
+                      className={touch}
+                      aria-label={t('correctQuote', { number: index + 1 })}
+                      onClick={() => {
+                        open(quote.id);
+                      }}
+                    >
+                      {t('correct')}
+                    </Button>
+                    <AskFirst
+                      label={t('remove')}
+                      name={t('removeQuote', { number: index + 1 })}
+                      title={t('removeQuoteTitle')}
+                      description={t('removeQuoteDescription')}
+                      confirm={t('remove')}
+                      isBusy={remove.isPending}
+                      onConfirm={() => {
+                        remove.mutate(quote.id);
+                      }}
+                    />
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <Failure error={remove.error} />
     </Section>
   );

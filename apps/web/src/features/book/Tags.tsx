@@ -17,7 +17,7 @@ import { useOwnSuggestions, useSuggestTag, useTags } from '@/domain/tag/queries'
 import { fold } from '@/utils/fold';
 
 import { useDirty } from './Dirty';
-import { Failure, field, Section, touch } from './Parts';
+import { bare, Failure, field, filled, Section, touch, useEditing } from './Parts';
 
 /** A Tag with its own colour beside its name. */
 export function TagPill({ tag, children }: Readonly<{ tag: Tag; children?: React.ReactNode }>) {
@@ -175,7 +175,8 @@ function Picker({ attached, onPick }: Readonly<{ attached: ReadonlySet<string>; 
 export function Tags({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const { t } = useTranslation('book');
   const toggle = useToggleTag(item);
-  const [isPicking, setIsPicking] = useState(false);
+  const { editing, open, close, opener } = useEditing();
+  const isPicking = editing !== null;
   const all = useTags(isPicking || toggle.isPending);
   // A choice shows at once and flips back if refused.
   const pending = toggle.isPending ? toggle.variables : undefined;
@@ -203,25 +204,27 @@ export function Tags({ item }: Readonly<{ item: OwnLibraryItem }>) {
       </TagList>
     ) : null;
 
-  return (
-    <Section
-      title={t('tags')}
-      action={
-        <Button
-          variant='ghost'
-          size='sm'
-          className={`-mr-3 ${touch}`}
-          aria-expanded={isPicking}
-          aria-label={isPicking ? undefined : t('addTag')}
-          onClick={() => {
-            setIsPicking(!isPicking);
-          }}
-        >
-          {isPicking ? null : <Plus aria-hidden />}
-          {t(isPicking ? 'done' : 'short.tag')}
-        </Button>
-      }
+  const flip = (
+    <Button
+      ref={shown.length > 0 ? undefined : opener('tags')}
+      variant='ghost'
+      size='sm'
+      className={isPicking || shown.length > 0 ? `-mr-3 ${touch}` : bare}
+      aria-expanded={isPicking}
+      aria-label={isPicking ? undefined : t('addTag')}
+      onClick={() => {
+        if (isPicking) close();
+        else open('tags');
+      }}
     >
+      {isPicking ? null : <Plus aria-hidden />}
+      {t(isPicking ? 'done' : 'short.tag')}
+    </Button>
+  );
+  if (!isPicking && !toggle.error && shown.length === 0) return flip;
+
+  return (
+    <Section title={t('tags')} className={filled} action={flip}>
       {group(
         t('tags'),
         shown.filter((tag) => !tag.is_mood),

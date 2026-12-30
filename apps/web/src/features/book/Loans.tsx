@@ -1,8 +1,8 @@
-import { useCallback, useId, useState, type Ref, type SubmitEvent } from 'react';
+import { useCallback, useId, useState, type SubmitEvent } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { BookCheck, Bookmark, Ellipsis, Handshake, Undo2, type LucideIcon } from 'lucide-react';
+import { BookCheck, Handshake, Undo2, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
@@ -11,7 +11,6 @@ import { meKeys } from '@shelf/shared';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -30,7 +29,7 @@ import { useMemberNames } from '@/domain/member/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 
 import { useDirty } from './Dirty';
-import { AskFirst, DayField, Failure, field, FormButtons, Section, touch, useEditing } from './Parts';
+import { AskFirst, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
 import { useWording } from './wording';
 
 /** A Loan of yours or to you, whoever recorded it. */
@@ -125,15 +124,9 @@ function useWhereabouts(ownership: OwnLibraryItem['ownership'], open: LoanLine |
   return ownership === 'borrowed' ? t('borrowed') : null;
 }
 
-function Press({
-  label,
-  isBusy,
-  onClick,
-  icon: Icon,
-  ref,
-}: Readonly<{ label: string; isBusy: boolean; onClick: () => void; icon?: LucideIcon; ref?: Ref<HTMLButtonElement> }>) {
+function Press({ label, isBusy, onClick, icon: Icon }: Readonly<{ label: string; isBusy: boolean; onClick: () => void; icon?: LucideIcon }>) {
   return (
-    <Button ref={ref} variant='outline' size='sm' className={touch} disabled={isBusy} onClick={onClick}>
+    <Button variant='outline' size='sm' className={touch} disabled={isBusy} onClick={onClick}>
       {Icon ? <Icon aria-hidden /> : null}
       {label}
     </Button>
@@ -144,18 +137,16 @@ interface PressesProps {
   ownership: OwnLibraryItem['ownership'];
   open: LoanLine | undefined;
   isBusy: boolean;
-  formWay: 'borrow' | 'lend' | null;
+  isAsking: boolean;
   onReturn: (loanId: string) => void;
-  onLend: () => void;
-  onSet: (ownership: 'owned' | 'wishlist' | 'borrowed') => void;
+  onSet: (ownership: 'owned') => void;
   onAsk: () => void;
   onOwn: () => void;
   onBorrow: () => void;
-  lendRef: Ref<HTMLButtonElement>;
 }
 
 /** What can be done about whose it is, given where it is. */
-function Presses({ ownership, open, isBusy, formWay, onReturn, onLend, onSet, onAsk, onOwn, onBorrow, lendRef }: Readonly<PressesProps>) {
+function Presses({ ownership, open, isBusy, isAsking, onReturn, onSet, onAsk, onOwn, onBorrow }: Readonly<PressesProps>) {
   const { t } = useTranslation(['book', 'libraryItem']);
   const press = (label: string, onClick: () => void, icon?: LucideIcon) => <Press label={label} isBusy={isBusy} onClick={onClick} icon={icon} />;
   let shown;
@@ -183,43 +174,11 @@ function Presses({ ownership, open, isBusy, formWay, onReturn, onLend, onSet, on
   } else if (ownership === 'borrowed') {
     shown = (
       <>
-        {formWay ? null : press(t('whoFrom'), onAsk)}
+        {isAsking ? null : press(t('whoFrom'), onAsk)}
         {press(t('libraryItem:add.ownNow'), onOwn, BookCheck)}
       </>
     );
-  } else if (formWay) return null;
-  else {
-    shown = (
-      <>
-        <Press ref={lendRef} label={t('lend')} icon={Handshake} isBusy={isBusy} onClick={onLend} />
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button variant='ghost' size='icon-sm' className='max-sm:size-11' disabled={isBusy} aria-label={t('changeOwnership')}>
-              <Ellipsis aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='start'>
-            <DropdownMenuItem
-              onSelect={() => {
-                onSet('wishlist');
-              }}
-            >
-              <Bookmark aria-hidden />
-              {t('toWishlist')}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                onSet('borrowed');
-              }}
-            >
-              <Handshake aria-hidden />
-              {t('toBorrowed')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </>
-    );
-  }
+  } else return null;
   return <div className='flex flex-wrap gap-2'>{shown}</div>;
 }
 
@@ -233,8 +192,6 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
   const wished = useBorrowWished(item, () => {
     onAsk(true);
   });
-  const lending = useEditing();
-  const isLending = lending.editing === 'lend';
   const onDirty = useDirty();
   const onLoanDirty = useCallback(
     (isDirty: boolean) => {
@@ -248,11 +205,8 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
   if (!loans.lines) return loans.error ? <LoadFailure error={loans.error} onRetry={loans.retry} /> : <Loading />;
   const isBusy = set.isPending || own.isPending || wished.isBusy || giveBack.isPending;
   const { ownership } = item;
-  let formWay: 'borrow' | 'lend' | null = null;
-  if (!open && ownership === 'borrowed' && isAsking) formWay = 'borrow';
-  else if (!open && ownership === 'owned' && isLending) formWay = 'lend';
+  const isFromAsked = !open && ownership === 'borrowed' && isAsking;
   const closeForm = () => {
-    lending.close();
     onAsk(false);
   };
 
@@ -263,19 +217,12 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
         ownership={ownership}
         open={open}
         isBusy={isBusy}
-        formWay={formWay}
+        isAsking={isFromAsked}
         onReturn={(loanId) => {
           giveBack.mutate(loanId);
         }}
-        onLend={() => {
-          lending.open('lend');
-        }}
         onSet={(next) => {
-          set.mutate(next, {
-            onSuccess: () => {
-              if (next === 'borrowed') onAsk(true);
-            },
-          });
+          set.mutate(next);
         }}
         onAsk={() => {
           onAsk(true);
@@ -284,15 +231,14 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
           own.mutate(item.id);
         }}
         onBorrow={wished.borrow}
-        lendRef={lending.opener('lend')}
       />
       {open ? <p className='text-sm text-muted-foreground'>{t('loanOpen')}</p> : null}
-      {formWay ? (
+      {isFromAsked ? (
         <PersonLoanForm
-          way={formWay}
+          way='borrow'
           editionId={item.edition.id}
           itemId={item.id}
-          heading={t(formWay === 'borrow' ? 'whoFrom' : 'lendTo')}
+          heading={t('whoFrom')}
           cancel={t('cancel')}
           isFocused
           onDirty={onLoanDirty}
@@ -409,7 +355,7 @@ export function LoanHistory({ item }: Readonly<{ item: OwnLibraryItem }>) {
   if (!lines?.length) return null;
 
   return (
-    <Section title={t('loans')}>
+    <Section title={t('loans')} className={filled}>
       <ul className='flex flex-col divide-y'>
         {lines.map((loan) => {
           const said = t(loan.way === 'lent' ? 'lentTo' : 'borrowedFrom', { name: loan.who });

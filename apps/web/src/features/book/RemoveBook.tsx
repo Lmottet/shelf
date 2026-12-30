@@ -7,15 +7,12 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
-import { Button } from '@/components/ui/button';
 import { findLosses, useRemoveItem } from '@/domain/library-item/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatList } from '@/utils/format';
 
-import { Failure, touch } from './Parts';
-
 /** "Remove from my books". It asks first only when something recorded would go, and names it. */
-export function RemoveBook({ item }: Readonly<{ item: OwnLibraryItem }>) {
+export function useRemoveBook(item: OwnLibraryItem) {
   const { t } = useTranslation(['book', 'libraryItem']);
   const language = useLanguage();
   const [asked, setAsked] = useState<{ losses: string[] } | null>(null);
@@ -34,21 +31,14 @@ export function RemoveBook({ item }: Readonly<{ item: OwnLibraryItem }>) {
   });
   const list = asked ? formatList(asked.losses, language) : '';
 
-  return (
-    <div className='flex flex-col items-start gap-2 border-t pt-4'>
-      <Button
-        variant='ghost'
-        size='sm'
-        className={`-ml-3 text-destructive ${touch}`}
-        disabled={check.isPending || remove.isPending}
-        onClick={() => {
-          remove.reset();
-          check.mutate();
-        }}
-      >
-        {t('removeBook')}
-      </Button>
-      <Failure error={check.error ?? remove.error} />
+  return {
+    error: check.error ?? remove.error,
+    start: () => {
+      if (check.isPending || remove.isPending) return;
+      remove.reset();
+      check.mutate();
+    },
+    dialog: (
       <ConfirmDialog
         isOpen={isAsking}
         onOpenChange={setIsAsking}
@@ -62,6 +52,6 @@ export function RemoveBook({ item }: Readonly<{ item: OwnLibraryItem }>) {
           remove.mutate();
         }}
       />
-    </div>
-  );
+    ),
+  };
 }

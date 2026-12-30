@@ -366,7 +366,7 @@ describe('My library', () => {
     expect(within(places).getByRole('link', { name: 'My library' })).toHaveAttribute('aria-current', 'true');
 
     await user.click(within(list).getByRole('link', { name: /Piranesi/ }));
-    await user.click(screen.getByRole('button', { name: /Full view/ }));
+    await user.click(screen.getByRole('button', { name: /Back to the list/ }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/library');
     });
@@ -400,7 +400,7 @@ describe('My library', () => {
     const { user, router } = renderApp('/library', en);
 
     await user.click(await screen.findByRole('link', { name: 'Kindred' }));
-    await user.click(await screen.findByRole('button', { name: /Full view/ }));
+    await user.click(await screen.findByRole('button', { name: /Back to the list/ }));
 
     await waitFor(() => {
       expect(screen.getByRole('link', { name: 'Kindred' })).toHaveFocus();

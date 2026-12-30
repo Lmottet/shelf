@@ -2,7 +2,7 @@ import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNod
 
 import { useRouter, useRouterState } from '@tanstack/react-router';
 
-import { ArrowLeft, Maximize2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
@@ -93,30 +93,27 @@ export function WithBeside({ children }: Readonly<{ children: ReactNode }>) {
 
   if (!entries) return <>{children}</>;
   return (
-    <div className='grid gap-8 lg:grid-cols-[18rem_minmax(0,1fr)]'>
-      <nav
-        ref={listRef}
-        aria-label={t('beside.list')}
-        className='sticky top-4 max-h-[calc(100svh-7rem)] self-start overflow-y-auto pr-2 max-lg:hidden'
-      >
-        <ul className='flex flex-col gap-1'>{entries}</ul>
-      </nav>
-      <div className='flex flex-col items-start gap-4'>
+    <div className='grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8'>
+      {/* The way back stands over the list, so that it costs the page no row. */}
+      <div className='flex flex-col items-start gap-2 lg:sticky lg:top-4 lg:max-h-[calc(100svh-7rem)] lg:self-start'>
         <Button
-          variant='outline'
+          variant='ghost'
           size='sm'
+          className='-ml-3 max-lg:h-11'
           onClick={() => {
             // Straight to the list, past any other edition or person's copy opened since.
             router.history.go(-Math.max(stepsBack, 1));
           }}
         >
-          <ArrowLeft aria-hidden className='lg:hidden' />
-          <Maximize2 aria-hidden className='max-lg:hidden' />
+          <ArrowLeft aria-hidden />
           <span className='lg:hidden'>{t('beside.back')}</span>
-          <span className='max-lg:hidden'>{t('beside.fullView')}</span>
+          <span className='max-lg:hidden'>{t('beside.toList')}</span>
         </Button>
-        {children}
+        <nav ref={listRef} aria-label={t('beside.list')} className='min-h-0 w-full overflow-y-auto pr-2 max-lg:hidden'>
+          <ul className='flex flex-col gap-1'>{entries}</ul>
+        </nav>
       </div>
+      <div className='min-w-0'>{children}</div>
     </div>
   );
 }
