@@ -312,6 +312,26 @@ describe('adding by hand', () => {
     expect(sent).toEqual([{ edition_id: edition.id, ownership: 'wishlist' }]);
   });
 
+  it('finds an ISBN that was unknown, once its book is typed, without looking it up again', async () => {
+    const held = fakeLibrary();
+    catalogue();
+    const edition = anEdition('A Zine');
+    const asked = lookupAnswers({ status: 'not_found' });
+    server.use(http.post(urlCreateEdition, () => HttpResponse.json(edition, { status: 201 })));
+    addHandler(held, edition);
+    const { user } = renderApp(`/library/add?isbn=${ISBN}`, en);
+
+    await user.click(await screen.findByRole('link', { name: 'Add it by hand' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'A Zine');
+    await user.type(screen.getByRole('textbox', { name: 'Authors' }), 'Ada{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Wishlist: A Zine' }));
+    await screen.findByRole('region', { name: 'Just added' });
+    await user.type(field(), ISBN);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'A Zine' })).toBeInTheDocument();
+    expect(asked).toHaveLength(1);
+  });
+
   it('offers the book Hexbound already has, in place of the form', async () => {
     fakeLibrary();
     const edition = anEdition('A Zine');

@@ -1,10 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { addSitting, getRunningSitting, listSittings, removeSitting, startSitting, stopSitting, updateSitting } from '@shelf/contract';
 import type { NewSitting, SittingTimes } from '@shelf/contract/model';
 import { ApiError, CLUB_TIME_ZONE, libraryKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+
+import { sittingSubjects, timerSubjects } from './subjects';
 
 // Sittings: the timer on a Reading, and its past reading times.
 
@@ -30,23 +32,27 @@ export function fromClubTime(typed: string): string {
 }
 
 export function useRunningSitting() {
-  return useQuery({ queryKey: libraryKeys.runningSitting(), queryFn: ({ signal }) => unwrap(getRunningSitting({ signal })) });
+  return useQuery({
+    meta: { shows: timerSubjects },
+    queryKey: libraryKeys.runningSitting(),
+    queryFn: ({ signal }) => unwrap(getRunningSitting({ signal })),
+  });
 }
 
 export function useSittings(itemId: string, readingId: string) {
   return useQuery({
+    meta: { shows: sittingSubjects },
     queryKey: libraryKeys.sittings(itemId, readingId),
     queryFn: ({ signal }) => unwrap(listSittings(itemId, readingId, { signal })),
   });
 }
 
-/** A Sitting moves the timer, the history, the Streak and the years of the stats. */
+/** A change to Sittings. */
 function useSittingWrite<Variables, Result>(mutationFn: (variables: Variables) => Promise<Result>) {
-  const queryClient = useQueryClient();
   return useMutation({
+    // Waited for, so that the screen says what is true.
+    meta: { modifies: ['sitting'], awaited: true },
     mutationFn,
-    // Waited for, so that the screen says what is true. A refusal may mean another device got there first.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
   });
 }
 

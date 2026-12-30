@@ -99,7 +99,10 @@ describe('/link-discord', () => {
     server.use(
       signedIn(),
       http.get(readUrl, () => HttpResponse.json({ discord_name: 'Old' })),
-      http.delete(unlinkUrl, () => new HttpResponse(null, { status: 204 })),
+      http.delete(unlinkUrl, () => {
+        server.use(http.get(readUrl, () => problemResponse(aProblem(404, 'not_found'))));
+        return new HttpResponse(null, { status: 204 });
+      }),
     );
     previews({ user_linked: true });
     const { router, user } = renderApp('/link-discord#secret-token', en);

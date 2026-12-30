@@ -29,7 +29,13 @@ const howToLink = 'To link your Discord account, type /link on Discord.';
 const readUrl = () => apiUrl(getGetOwnDiscordLinkUrl());
 const linked = () => http.get(readUrl(), () => HttpResponse.json({ discord_name: 'Lea' }));
 const unlinked = () => http.get(readUrl(), () => problemResponse(aProblem(404, 'not_found')));
-const unlinks = (answer: () => Response = () => new HttpResponse(null, { status: 204 })) => http.delete(apiUrl(getDeleteOwnDiscordLinkUrl()), answer);
+/** Unlinks, or says it is gone already: either way the next read finds no link. */
+const unlinks = (answer: () => Response = () => new HttpResponse(null, { status: 204 })) =>
+  http.delete(apiUrl(getDeleteOwnDiscordLinkUrl()), () => {
+    const answered = answer();
+    if (answered.status === 204 || answered.status === 404) server.use(unlinked());
+    return answered;
+  });
 
 const discord = () => screen.findByRole('region', { name: 'Discord' });
 
@@ -249,7 +255,12 @@ const listUrl = () => apiUrl(getListSessionsUrl());
 const lists = (...sessions: SessionInfo[]) => http.get(listUrl(), () => HttpResponse.json(sessions));
 const revokes = (answer: () => Response) => {
   const url = apiUrl(getRevokeSessionUrl(phone.id));
-  return http.delete(url, answer);
+  // Signed out, or gone already: either way the list no longer has it.
+  return http.delete(url, () => {
+    const answered = answer();
+    if (answered.status === 204 || answered.status === 404) server.use(lists(here));
+    return answered;
+  });
 };
 const devices = () => screen.findByRole('region', { name: 'Sessions' });
 async function rows() {
