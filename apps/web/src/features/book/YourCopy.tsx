@@ -6,7 +6,7 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { AddButtons } from '@/features/library-item/AddButtons';
-import { useTakeBook } from '@/features/library-item/use-take-book';
+import { isLenderUnknown, useTakeBook } from '@/features/library-item/use-take-book';
 
 import { LoanHistory, Ownership } from './Loans';
 import { Notes } from './Notes';
@@ -48,7 +48,7 @@ export function YourCopy({ edition, isAsking, onAsk }: Readonly<{ edition: Editi
   const items = useOwnItems();
   const take = useTakeBook((item, loan) => {
     // What follows a borrowed press: from whom, unless a member recorded it.
-    onAsk(item.ownership === 'borrowed' && !loan);
+    onAsk(isLenderUnknown(item.ownership, loan));
   });
   const item = items.data?.find((held) => held.edition.id === edition.id);
 

@@ -1,4 +1,6 @@
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
 import {
   confirmLookup,
@@ -15,7 +17,8 @@ import { editionKeys, libraryKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
-import { isNoAnswer, lookupWhenItCan, scannedLookup } from './scanned-lookup';
+import { lookupState, type Lookup } from './lookup-state';
+import { isNoAnswer, isTooMany, lookupWhenItCan } from './scanned-lookup';
 
 /** What the sources say of an ISBN-13. Kept for the visit: a lookup is rate limited, so only the User asks again. */
 const lookupQuery = (isbn: string) => ({
@@ -27,8 +30,10 @@ const lookupQuery = (isbn: string) => ({
   refetchOnWindowFocus: false,
 });
 
-export function useLookup(isbn: string | undefined) {
-  return useQuery({ ...lookupQuery(isbn ?? ''), enabled: isbn !== undefined });
+/** A typed lookup: a refusal for too many is said, not waited out. With no ISBN, it stays `waiting`. */
+export function useLookup(isbn: string | undefined): Lookup & { isAsking: boolean } {
+  const query = useQuery({ ...lookupQuery(isbn ?? ''), enabled: isbn !== undefined });
+  return { ...lookupState(query), isAsking: query.isFetching };
 }
 
 const scannedQuery = (isbn: string) => ({
@@ -40,13 +45,35 @@ const scannedQuery = (isbn: string) => ({
   refetchOnReconnect: (query: { state: { error: Error | null } }) => isNoAnswer(query.state.error),
 });
 
-export function useScannedLookup(isbn: string) {
-  return scannedLookup(useQuery(scannedQuery(isbn)));
+/**
+ * A scanned book never fails for being too many. It can be refused all the same, having joined a
+ * typed lookup of its ISBN already on its way: it is then asked again, to wait its turn.
+ */
+function useAskAgain(queries: readonly UseQueryResult<LookupResult>[]) {
+  useEffect(() => {
+    for (const query of queries) {
+      if (isTooMany(query.error) && !query.isFetching) void query.refetch({ cancelRefetch: false });
+    }
+  });
+}
+
+/** A scanned book's lookup: until it is asked again, a refusal is still waiting. */
+function scannedState(query: UseQueryResult<LookupResult>): Lookup {
+  const lookup = lookupState(query);
+  return lookup.state === 'failed' && isTooMany(lookup.error) ? { state: 'waiting', lookAgain: lookup.lookAgain } : lookup;
+}
+
+export function useScannedLookup(isbn: string): Lookup {
+  const query = useQuery(scannedQuery(isbn));
+  useAskAgain([query]);
+  return scannedState(query);
 }
 
 /** One lookup for each scanned ISBN, in their order. */
-export function useScannedLookups(isbns: readonly string[]) {
-  return useQueries({ queries: isbns.map((isbn) => scannedQuery(isbn)) }).map((query) => scannedLookup(query));
+export function useScannedLookups(isbns: readonly string[]): Lookup[] {
+  const queries = useQueries({ queries: isbns.map((isbn) => scannedQuery(isbn)) });
+  useAskAgain(queries);
+  return queries.map((query) => scannedState(query));
 }
 
 /** "Try again" after "not found": asks the providers, whatever they last said. */

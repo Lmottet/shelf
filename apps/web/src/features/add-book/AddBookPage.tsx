@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLookup } from '@/domain/edition/queries';
+import { isLenderUnknown } from '@/features/library-item/use-take-book';
 
 import { useAdded } from './Added';
 import { completeIsbn, isWrongIsbn } from './isbn';
@@ -42,7 +43,7 @@ export function AddBookPage() {
   const isbn = address === undefined ? undefined : (normalizeIsbn(address) ?? undefined);
   const isWrong = isWrongIsbn(text) || (isEntered && text !== '' && normalizeIsbn(text) === null);
   // An unknown ISBN has its own link, which carries it.
-  const isUnknown = useLookup(isbn).data?.status === 'not_found';
+  const isUnknown = useLookup(isbn).state === 'not_found';
   const toAsk = books.find((book) => book.itemId === asking);
   const reader = useBarcodeReader();
   // Phones and tablets: a laptop's webcam is no barcode scanner.
@@ -173,7 +174,7 @@ export function AddBookPage() {
             ask(itemId);
           }}
         />
-        {toAsk && toAsk.loan === undefined ? (
+        {toAsk && isLenderUnknown(toAsk.how, toAsk.loan) ? (
           <LoanForm key={toAsk.itemId} book={toAsk} isAskedFor={askedFor === toAsk.itemId} onClose={() => fieldRef.current?.focus()} />
         ) : null}
       </div>

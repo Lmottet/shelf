@@ -19,7 +19,7 @@ import { useSetOwnership } from '@/domain/library-item/record';
 import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
 import { useMemberNames } from '@/domain/member/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
-import { useBorrowWished } from '@/features/library-item/use-take-book';
+import { isLenderUnknown, useBorrowWished } from '@/features/library-item/use-take-book';
 
 import { useDirty } from './Dirty';
 import { AskFirst, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
@@ -75,8 +75,8 @@ function useBorrowPress(item: OwnLibraryItem, askWho: () => void) {
   const borrow = useBorrowWished();
   const press = useMutation({
     mutationFn: () => borrow(item),
-    onSuccess: ({ loan }) => {
-      if (loan === undefined) askWho();
+    onSuccess: ({ item: borrowed, loan }) => {
+      if (isLenderUnknown(borrowed.ownership, loan)) askWho();
     },
   });
   return {

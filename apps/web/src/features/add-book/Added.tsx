@@ -2,7 +2,7 @@ import { createContext, use, useMemo, useRef, useState, type ReactNode, type Ref
 
 import type { Ownership } from '@shelf/contract/model';
 
-import type { RecordedLoan } from '@/features/library-item/use-take-book';
+import { isLenderUnknown, type RecordedLoan } from '@/features/library-item/use-take-book';
 
 /** A book added since the page was opened. */
 export interface AddedBook {
@@ -43,7 +43,7 @@ export function AddedProvider({ children }: Readonly<{ children: ReactNode }>) {
       add: (book) => {
         setBooks((held) => [book, ...held.filter((other) => other.itemId !== book.itemId)]);
         // A form being filled in keeps its place.
-        if (book.how === 'borrowed' && book.loan === undefined && !dirtyRef.current) setAsking(book.itemId);
+        if (isLenderUnknown(book.how, book.loan) && !dirtyRef.current) setAsking(book.itemId);
       },
       ask: setAsking,
       lent: (itemId, lender) => {

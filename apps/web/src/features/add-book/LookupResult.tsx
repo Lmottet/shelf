@@ -22,19 +22,18 @@ export function LookupResult({ isbn, onAdded }: Readonly<{ isbn: string; onAdded
   const confirm = useConfirmLookup();
   const book = useAddBook(onAdded);
 
-  if (lookup.isPending || lookup.isFetching || afresh.isPending) return <Loading />;
-  const result = lookup.data;
-  if (!result) {
+  if (lookup.state === 'waiting' || lookup.isAsking || afresh.isPending) return <Loading />;
+  if (lookup.state === 'failed') {
     return (
       <div className='flex flex-col items-start gap-3'>
         <ErrorAlert>{failed(lookup.error)}</ErrorAlert>
-        <TryAgain onClick={() => void lookup.refetch()} />
+        <TryAgain onClick={lookup.lookAgain} />
       </div>
     );
   }
 
-  if (result.status === 'not_found' || result.status === 'unavailable') {
-    const isUnknown = result.status === 'not_found';
+  if (lookup.state === 'not_found' || lookup.state === 'unavailable') {
+    const isUnknown = lookup.state === 'not_found';
     return (
       <div className='flex flex-col items-start gap-3'>
         <p role='status'>{t(isUnknown ? 'notFound' : 'unavailable')}</p>
@@ -43,7 +42,7 @@ export function LookupResult({ isbn, onAdded }: Readonly<{ isbn: string; onAdded
           <TryAgain
             onClick={() => {
               if (isUnknown) afresh.mutate();
-              else void lookup.refetch();
+              else lookup.lookAgain();
             }}
           />
         </div>
@@ -52,8 +51,8 @@ export function LookupResult({ isbn, onAdded }: Readonly<{ isbn: string; onAdded
     );
   }
 
-  const shown = result.status === 'found' ? result.edition : result.candidate;
-  const edition: Edition | undefined = result.status === 'found' ? result.edition : undefined;
+  const shown = lookup.state === 'found' ? lookup.edition : lookup.candidate;
+  const edition: Edition | undefined = lookup.state === 'found' ? lookup.edition : undefined;
   const pick = (how: Ownership) => {
     if (edition) {
       confirm.reset();
@@ -78,7 +77,7 @@ export function LookupResult({ isbn, onAdded }: Readonly<{ isbn: string; onAdded
         onPick={pick}
         onOwnIt={book.ownIt}
       />
-      {result.status === 'candidate' ? <ByHand isbn={isbn} label='notThis' /> : null}
+      {lookup.state === 'candidate' ? <ByHand isbn={isbn} label='notThis' /> : null}
     </BookFacts>
   );
 }
