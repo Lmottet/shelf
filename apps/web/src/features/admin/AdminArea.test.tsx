@@ -1,9 +1,10 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { adminPages } from '@/test/admin-pages';
 import { aMe, aProblem, meHandler } from '@/test/api';
 import { itemsHandler } from '@/test/library';
+import { adminMeetingReads } from '@/test/meetings';
 import { memberPages, noDiscordLink } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -11,6 +12,10 @@ import { server } from '@/test/server';
 const asAdmin = () => meHandler(aMe({ language: 'en', role: 'admin' }));
 const asMember = () => meHandler(aMe({ language: 'en', role: 'member' }));
 const en = { languages: ['en'] };
+
+beforeEach(() => {
+  server.use(...adminMeetingReads());
+});
 
 const places = [
   { name: 'Meetings', path: '/admin/meetings' },
