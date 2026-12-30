@@ -8,9 +8,9 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { lengthFields, lengthMaximums, MAX_HOURS } from '@/domain/library-item/length';
 import { useLanguage } from '@/libs/i18n';
+import { bookLanguages } from '@/utils/book-languages';
 import { languageName } from '@/utils/format';
 
-import { bookLanguages } from './languages';
 import type { ManualValues } from './manual-book';
 
 const lengthLabels = { physical: 'manual.pages', ebook: 'manual.chapters', audio: 'manual.minutes' } as const;

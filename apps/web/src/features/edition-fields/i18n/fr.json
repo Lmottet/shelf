@@ -1,0 +1,18 @@
+{
+  "authors": "Auteurs",
+  "authorsHint": "Tape un nom, puis choisis-le ou ajoute-le",
+  "addAuthor": "Ajouter « {{name}} »",
+  "removeAuthor": "Retirer {{name}}",
+  "moveUp": "Monter {{name}}",
+  "moveDown": "Descendre {{name}}",
+  "seriesName": "Série",
+  "seriesPosition": "Tome",
+  "seriesRequired": "Écris le nom de la série.",
+  "removeSeries": "Retirer de {{name}}",
+  "removeFromSeries": "Retirer de la série",
+  "removeSeriesTitle": "Retirer de {{name}} ?",
+  "removeSeriesDescription": "Ce sera retiré pour tout le monde dans le groupe.",
+  "save": "Enregistrer",
+  "cancel": "Annuler",
+  "remove": "Retirer"
+}

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { Format, Outcome, OwnLibraryItem, ProgressEntry, Reading } from '@shelf/contract/model';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
@@ -26,7 +27,6 @@ import {
   useRemoveReading,
 } from '@/domain/library-item/record';
 
-import { useDirty } from './Dirty';
 import { AskFirst, bare, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
 import { SittingHistory } from './Sittings';
 import { useWording } from './wording';

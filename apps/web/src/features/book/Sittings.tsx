@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Sitting, SittingTimes } from '@shelf/contract/model';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
@@ -14,7 +15,6 @@ import { useSittingLength } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
 import { formatMeetingDay, formatMeetingTimes } from '@/utils/format';
 
-import { useDirty } from './Dirty';
 import { AskFirst, Failure, touch, useEditing } from './Parts';
 
 /** "Saturday 10 January · 20:00 – 21:00 · 1 h 00"; a running one has only its start. */

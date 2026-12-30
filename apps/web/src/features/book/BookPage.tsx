@@ -8,6 +8,7 @@ import type { Edition } from '@shelf/contract/model';
 import { isNotFound } from '@shelf/shared';
 
 import { WithBeside } from '@/capabilities/navigation/beside/Beside';
+import { DirtyProvider } from '@/capabilities/unsaved-changes/Dirty';
 import { Loaded } from '@/components/feedback/Loaded';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
@@ -19,7 +20,6 @@ import { useOwnItems } from '@/domain/library-item/queries';
 
 import { Identity } from './About';
 import { Actions } from './Actions';
-import { DirtyProvider } from './Dirty';
 import { Holders } from './Holders';
 import { TheirCopy } from './TheirCopy';
 import { YourCopy } from './YourCopy';
