@@ -70,10 +70,11 @@ export function PersonLoanForm({
   const start = useStartLoan(itemId);
   const [person, setPerson] = useState('');
   const [name, setName] = useState('');
-  const [since, setSince] = useState(today);
+  const [firstSince] = useState(today);
+  const [since, setSince] = useState(firstSince);
   const [problem, setProblem] = useState<'chooseFirst' | 'chooseBorrower' | 'nameRequired' | 'nameTooLong' | 'future' | null>(null);
   const selectRef = useRef<HTMLSelectElement>(null);
-  const isDirty = person !== '' || name !== '';
+  const isDirty = person !== '' || name !== '' || since !== firstSince;
 
   useEffect(() => {
     onDirty(isDirty);

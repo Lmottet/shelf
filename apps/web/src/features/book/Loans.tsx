@@ -90,6 +90,7 @@ function useBorrowPress(item: OwnLibraryItem, askWho: () => void) {
     },
     isBusy: press.isPending,
     error: press.error,
+    reset: press.reset,
   };
 }
 
@@ -200,6 +201,13 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
   const closeForm = () => {
     onAsk(false);
   };
+  /** An earlier refusal is not shown beside what the next press does. */
+  const forget = () => {
+    giveBack.reset();
+    set.reset();
+    own.reset();
+    wished.reset();
+  };
 
   return (
     <div className='flex flex-col items-start gap-2'>
@@ -211,18 +219,24 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
         isAsking={isFromAsked}
         hasLoan={loans.lines.length > 0}
         onReturn={(loanId) => {
+          forget();
           giveBack.mutate(loanId);
         }}
         onSet={(next) => {
+          forget();
           set.mutate(next);
         }}
         onAsk={() => {
           onAsk(true);
         }}
         onOwn={() => {
+          forget();
           own.mutate(item.id);
         }}
-        onBorrow={wished.borrow}
+        onBorrow={() => {
+          forget();
+          wished.borrow();
+        }}
       />
       {open ? <p className='text-sm text-muted-foreground'>{t('loanOpen')}</p> : null}
       {isFromAsked ? (

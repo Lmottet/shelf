@@ -24,7 +24,7 @@ import {
   type Sitting,
 } from '@shelf/contract';
 
-import { apiUrl } from '@/test/api';
+import { apiUrl, aProblem, problemResponse } from '@/test/api';
 import { anItem, aReading, fakeLibrary } from '@/test/library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -144,5 +144,23 @@ describe('The reading times of a book', () => {
     await user.click(await screen.findByRole('button', { name: /^Progress: / }));
 
     expect(await screen.findByText(/January 10.*· 1 h 00/)).toBeVisible();
+  });
+});
+
+describe('A reading time that could not be removed', () => {
+  it('says so no longer once another is saved', async () => {
+    const { user } = await openTimes();
+    server.use(del(getRemoveSittingUrl(':id', ':readingId', ':sittingId'), () => problemResponse(aProblem(409, 'conflict'))));
+
+    await user.click(screen.getByRole('button', { name: /^Remove: .*January 10/ }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Add a reading time' }));
+    await user.type(screen.getByLabelText('Start'), '2026-01-09T08:00');
+    await user.type(screen.getByLabelText('End'), '2026-01-09T08:30');
+    await user.click(screen.getByRole('button', { name: 'Save the times' }));
+
+    expect(await screen.findByRole('button', { name: 'Add a reading time' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

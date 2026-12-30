@@ -256,6 +256,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
   const submit = async (andThen?: () => void) => {
     publish.reset();
     unpublish.reset();
+    remove.reset();
     setIsSaved(false);
     setIsSaving(true);
     const isWhole = await didSave();
@@ -317,6 +318,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
                   disabled={isBusy}
                   onClick={() => {
                     publish.reset();
+                    remove.reset();
                     unpublish.mutate();
                   }}
                 >

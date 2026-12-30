@@ -393,3 +393,20 @@ describe('writing a Post', () => {
     expect(localStorage.getItem(`shelf.post-draft.${POST_ID}`)).toBeNull();
   });
 });
+
+describe('A Post that could not be deleted', () => {
+  it('says so no longer once it is published', async () => {
+    fakeApi([aPost({ id: POST_ID })]);
+    const removalUrl = apiUrl(getDeleteBlogPostUrl(':id'));
+    server.use(http.delete(removalUrl, () => problemResponse(aProblem(503, 'unavailable'))));
+    const { user } = await openPost();
+
+    await user.click(button('Delete the post'));
+    await user.click(button('Delete it'));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(button('Publish'));
+
+    expect(await screen.findByRole('button', { name: 'Unpublish' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, act as settle, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse, type HttpHandler, type HttpResponseResolver } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -16,6 +16,7 @@ import {
   getListLibraryItemLoansUrl,
   getListLibraryItemQuotesUrl,
   getListLibraryItemReadingsUrl,
+  getListProgressEntriesUrl,
   getListReadingsUrl,
   getRemoveEditionSeriesUrl,
   getRemoveLibraryItemUrl,
@@ -28,6 +29,7 @@ import {
   type NewReading,
   type OwnLibraryItem,
   type Quote,
+  type UpdateItem,
   type UpdateReading,
 } from '@shelf/contract';
 
@@ -459,5 +461,110 @@ describe('A book', () => {
       expect(router.state.location.pathname).toBe('/library');
     });
     expect(router.state.location.search).toEqual({ q: 'Kin' });
+  });
+});
+
+/** Refuses one ownership with 409 and takes any other. */
+function refusingOwnership(item: OwnLibraryItem, library: ReturnType<typeof fakeLibrary>, refused: 'owned' | 'wishlist') {
+  server.use(
+    patch(getUpdateLibraryItemUrl(item.id), async ({ request }) => {
+      const { ownership } = (await request.json()) as UpdateItem;
+      if (!ownership || ownership === refused) return problemResponse(aProblem(409, 'loan_open'));
+      library.items = [{ ...item, ownership }];
+      return HttpResponse.json(library.items[0]);
+    }),
+  );
+}
+
+/** Leaving the page asks first. */
+async function expectAsked(router: ReturnType<typeof renderApp>['router']) {
+  await settle(async () => {
+    void router.navigate({ to: '/group' });
+    await Promise.resolve();
+  });
+  expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeVisible();
+}
+
+describe('What a book page does with what was typed', () => {
+  it('asks before leaving when only the kind of a Quote’s location changed', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    reads(item, { quotes: [{ ...aQuote(item), location: { kind: 'page', number: 3 } }] });
+    const { user, router } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit quote 1' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Where' }), 'chapter');
+
+    await expectAsked(router);
+  });
+
+  it('asks before leaving when only the date of a Loan changed', async () => {
+    const item = anItem('Kindred', { ownership: 'borrowed' });
+    fakeLibrary(item);
+    reads(item);
+    const { user, router } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Who from?' }));
+    const since = await screen.findByLabelText('Since');
+    await user.clear(since);
+    await user.type(since, '2026-01-05');
+
+    await expectAsked(router);
+  });
+
+  it('refuses 90 minutes in an entry of the progress history', async () => {
+    const item = anItem('Kindred', { finished: '2026-01-20', format: 'audio' });
+    fakeLibrary(item);
+    reads(item);
+    server.use(
+      get(getListReadingsUrl(item.id), () => HttpResponse.json([aReading(item, item.current_reading ?? {})])),
+      get(getListProgressEntriesUrl(item.id, `${item.id}-r`), () =>
+        HttpResponse.json([{ id: 'p1', created_at: item.created_at, on: '2026-01-15', position: 30, unit: 'remaining_minutes', percent: null }]),
+      ),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: /^Actions: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Progress' }));
+    await user.click(await screen.findByRole('button', { name: /^Edit: .*·/ }));
+    await user.clear(screen.getByRole('textbox', { name: 'Minutes' }));
+    await user.type(screen.getByRole('textbox', { name: 'Minutes' }), '90');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    // Nothing is sent: a request here would have no handler and fail the test.
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter hours and minutes, with minutes under 60.');
+  });
+});
+
+describe('A refusal on a book page', () => {
+  it('goes away once another press on whose the book is succeeds', async () => {
+    const item = anItem('Kindred', { ownership: 'wishlist' });
+    const library = fakeLibrary(item);
+    reads(item);
+    refusingOwnership(item, library, 'owned');
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Got it' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'I borrowed it' }));
+
+    expect(await screen.findByRole('form', { name: 'Who from?' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('goes away once another entry of the Actions menu succeeds', async () => {
+    const item = anItem('Kindred');
+    const library = fakeLibrary(item);
+    reads(item);
+    refusingOwnership(item, library, 'wishlist');
+    const { user } = open(item);
+
+    await screen.findByRole('button', { name: 'Start Kindred' });
+    await act(user, 'Move to wishlist');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await act(user, 'It’s borrowed');
+
+    expect(await screen.findByRole('form', { name: 'Who from?' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
