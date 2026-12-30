@@ -8,7 +8,7 @@ The dependencies between the modules of `apps/api/src`, and the rules that cross
 
 ## One module per entity or feature
 
-`authors`, `blog`, `series`, `libraries`, `editions`, `items`, `loans`, `progress`, `readings`, `tags`, `quotes`, `meetings`, `lookup`, `invitations`, `users`, `push`, `stats`, `holders`, `reading_now`: each holds its handlers, SQL and types. Shared pieces sit in the lowest module that needs them, so dependencies point one way. Text enums derive `sqlx::Type`; select them as `col AS "col: Enum"` and bind them as `value as Enum`. Keep `main` thin; no repository traits or service layer without a real need.
+`authors`, `blog`, `series`, `libraries`, `editions`, `items`, `loans`, `progress`, `sittings`, `readings`, `tags`, `quotes`, `meetings`, `lookup`, `invitations`, `users`, `push`, `stats`, `holders`, `reading_now`: each holds its handlers, SQL and types. Shared pieces sit in the lowest module that needs them, so dependencies point one way. Text enums derive `sqlx::Type`; select them as `col AS "col: Enum"` and bind them as `value as Enum`. Keep `main` thin; no repository traits or service layer without a real need.
 
 ## Libraries and Editions
 
@@ -23,6 +23,7 @@ The dependencies between the modules of `apps/api/src`, and the rules that cross
 - `readings` uses `items`, `progress` and `editions` (to fill the Length given when a Reading starts). Neither `libraries` nor `tags` uses `items`.
 - `quotes` uses `items` (the own-item and item-in-Library checks, the notes cap its comment shares), `libraries` (the viewed Library exists) and `editions` (the books in an owner's list of Quotes). No module uses `quotes`.
 - `progress` owns Progress entries, their unit, bounds and percentage, a viewed Reading's entries, the batch read of current positions, and the last day each item's open Readings were started or logged on. It depends only on `editions` (Format and Length) and never calls `items` or `readings`, so that both may call it. It names the owner in its own SQL, except the two batch reads (current positions, last days), where the caller decides whose, and the entries read of a viewed Library, which names the Library.
+- `sittings` owns the `sittings` table, its writes, the running timer and a viewed Reading's ended Sittings. It calls no feature module and no module calls it; it names the owner in its own SQL, except the viewed read, which names the Library. `readings::history` reads the start of ended Sittings in its own SQL.
 - `stats` computes stats, the Streak and Badges on demand. What was read comes from `readings::history` (which takes `Outcome` from `items` and calls nothing there), the rest from the other modules' tables in its own SQL and from `tags::by_ids`, the own and viewed routes sharing one implementation (`Subject`, `libraries::read_one` finding the owner). Daily page gains are worked out by one pure function for both stats and Badges, and `stats::finished` lists the finished Readings, with Edition cards from `editions::by_ids`.
 
 ## Composed reads
@@ -45,6 +46,7 @@ Each only composes other modules' reads.
 The order every transaction follows is in `AGENTS.md`, "Lock order". The detail behind it:
 
 - A step may be skipped, never taken after a later one: nothing locks a target or a Post while holding a Meeting.
+- A Sitting write locks the writer's `users` row (`FOR NO KEY UPDATE`), then the Reading's: one User's Sittings are written in turn, so that the overlap check holds.
 - A Library Item's row is locked before its Loans' rows (the direction a removal cascades): whatever starts or reopens a Loan, or changes an item's ownership, takes `items::lock_own_item` first (`items::borrow` is the exception: its upsert locks the row).
 - Loan writes lock the User a Loan names (both Users, in id order, when a borrower records it), then item rows in id order, then Loans. Where the Loan says which item or Edition, it is read unlocked first and checked again once locked. A reopen also looks at the linked item with the Loan held, for a link made since it read: that lock never waits (`SKIP LOCKED`).
 - Removing a User keeps that order: it locks them, then (the `users_keep_borrower_name` trigger) their items and the Loans on those items or naming them, each set in id order, before anything is changed.

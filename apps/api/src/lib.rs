@@ -38,6 +38,7 @@ pub mod report;
 pub mod router;
 pub(crate) mod series;
 pub mod shutdown;
+pub(crate) mod sittings;
 pub mod state;
 pub(crate) mod stats;
 pub(crate) mod storage;

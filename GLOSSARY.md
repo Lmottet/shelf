@@ -109,7 +109,7 @@ A target a User sets for one calendar year, in books finished or in pages read. 
 _Avoid_: Challenge, target
 
 **Streak**:
-The run of consecutive days on which a User logged progress, started or finished a Reading. Still alive until the end of the day after the last such day.
+The run of consecutive days on which a User logged progress, started or finished a Reading, or started a Sitting since ended. Still alive until the end of the day after the last such day.
 _Avoid_: Chain, combo
 
 **Badge**:
