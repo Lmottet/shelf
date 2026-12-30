@@ -25,7 +25,7 @@ export function SectionWithTabs({
       <div>
         <div className='flex flex-wrap items-baseline gap-x-4 gap-y-1'>
           <PageTitle documentTitle={tab ? `${tab.label} · ${title}` : title}>{title}</PageTitle>
-          <div ref={setSlot} className='tabular text-sm text-muted-foreground' />
+          <div ref={setSlot} className='tabular flex flex-1 items-baseline gap-3 text-sm text-muted-foreground' />
         </div>
         <nav aria-label={navLabel} className='mt-3 flex flex-wrap gap-x-3 border-b sm:gap-x-6'>
           {tabs.map(({ label, link }) => (

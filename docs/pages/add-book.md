@@ -9,7 +9,7 @@ it in when no provider knows it. Several books can follow one another.
 
 ## How people reach it
 
-"Add" in the navigation, and the empty states of [My library](library.md) and
+"Add" on [My library](library.md) and [Wishlist](wishlist.md), and the empty states of [My library](library.md) and
 [Wishlist](wishlist.md). Adding by hand is reached from a link that is always on `/library/add` ("No ISBN? Search by
 title"), and from a lookup that finds nothing ("Add it by hand").
 
@@ -146,7 +146,7 @@ They also appear when a lookup led here with an ISBN, since the book may have be
 without one. Picking one does not give it that ISBN: only an Admin corrects a book.
 
 Coming from an empty Wishlist or an empty Borrowed list, that choice is the filled one (`?as=`),
-and Enter in the form by hand takes it. The header's "Add" is not shown on the two adding pages.
+and Enter in the form by hand takes it.
 
 ## States
 

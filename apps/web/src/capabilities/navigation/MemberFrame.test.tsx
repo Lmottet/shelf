@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { aMe, meHandler } from '@/test/api';
-import { itemsHandler } from '@/test/library';
+import { anItem, fakeLibrary, itemsHandler } from '@/test/library';
 import { memberPages } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -65,16 +65,22 @@ describe('the member navigation', () => {
 });
 
 describe('“Add”', () => {
-  // The pages that add have no "Add" of their own.
-  it.each(memberPages.filter(({ path }) => !path.startsWith('/library/add')))('leads from $path to /library/add', async ({ path, en: title }) => {
+  it.each(memberPages)('is not in the header at $path', async ({ path, en: title }) => {
     server.use(itemsHandler(), signedIn());
-    const { router, user } = renderApp(path, en);
+    renderApp(path, en);
     await screen.findByRole('heading', { level: 1, name: title });
 
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Add' }));
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Add' })).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Add a book' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/library/add');
+  it.each([
+    { path: '/library', ownership: 'owned', href: '/library/add' },
+    { path: '/library/wishlist', ownership: 'wishlist', href: '/library/add?as=wishlist' },
+  ] as const)('stays on $path once it holds a book', async ({ path, ownership, href }) => {
+    fakeLibrary(anItem('Piranesi', { ownership }));
+    renderApp(path, en);
+
+    expect(await screen.findByRole('link', { name: 'Add a book' })).toHaveAttribute('href', href);
   });
 });
 

@@ -32,7 +32,7 @@ The list does not say who in the group owns a book: that is on the book page.
 
 ## Actions
 
-- **Open** a book or a Series. "Add" is in the navigation.
+- **Open** a book or a Series. "Add" is beside the title.
 - **Got it**, in one press: the book is now owned. The entry stays in place, marked as now in your
   books, until you leave the page. A wrong press is corrected on the book page.
 - **Remove**. It asks first only when something recorded would be lost, and names it.
