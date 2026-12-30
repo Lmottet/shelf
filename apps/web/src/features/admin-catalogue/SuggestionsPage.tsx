@@ -15,6 +15,7 @@ import { useAcceptSuggestion, usePendingSuggestions, useRejectSuggestion } from 
 import { formatInstantDay } from '@/utils/format';
 
 import { newTag, TagDialog, TagForm } from './TagDialog';
+import { useDialogSubject } from './use-dialog-subject';
 import { useOpener } from './use-opener';
 
 /** The other Admin decided it first, or it is gone. */
@@ -119,7 +120,7 @@ export function SuggestionsPage() {
   const { t } = useTranslation('adminCatalogue');
   const suggestions = usePendingSuggestions();
   const users = useUsers(Boolean(suggestions.data?.length));
-  const [accepting, setAccepting] = useState<TagSuggestion | null>(null);
+  const accepting = useDialogSubject<TagSuggestion>();
   // The one the other Admin got to first: said here, as its row leaves the list.
   const [decided, setDecided] = useState<string | null>(null);
   const { fallbackRef, remember, returnFocus, leaveRow } = useOpener<HTMLDivElement>();
@@ -138,7 +139,9 @@ export function SuggestionsPage() {
             <EmptyState message={t('suggestion.none')} />
           ) : (
             <>
-              {users.isError ? <LoadFailure error={users.error} message={t('suggestion.noNames')} onRetry={() => void users.refetch()} /> : null}
+              {users.isLoadingError ? (
+                <LoadFailure error={users.error} message={t('suggestion.noNames')} onRetry={() => void users.refetch()} />
+              ) : null}
               <ul className='flex flex-col divide-y'>
                 {pending.map((suggestion) => (
                   <Row
@@ -148,13 +151,14 @@ export function SuggestionsPage() {
                     onAccept={(opener) => {
                       remember(opener);
                       setDecided(null);
-                      setAccepting(suggestion);
+                      accepting.open(suggestion);
                     }}
                     onReject={() => {
                       setDecided(null);
                     }}
                     onRejected={leaveRow}
                     onDecided={() => {
+                      leaveRow();
                       setDecided(suggestion.name);
                     }}
                   />
@@ -165,23 +169,23 @@ export function SuggestionsPage() {
         }
       </Loaded>
       <TagDialog
-        isOpen={accepting !== null}
+        isOpen={accepting.isOpen}
         title={t('suggestion.title')}
         onClose={() => {
-          setAccepting(null);
+          accepting.close();
         }}
         returnFocus={returnFocus}
       >
-        {accepting ? (
+        {accepting.subject ? (
           <Acceptance
-            key={accepting.id}
-            suggestion={accepting}
+            key={accepting.opening}
+            suggestion={accepting.subject}
             onAccepted={() => {
-              setAccepting(null);
+              accepting.close(accepting.opening);
             }}
             onDecided={() => {
-              setDecided(accepting.name);
-              setAccepting(null);
+              setDecided(accepting.subject?.name ?? null);
+              accepting.close(accepting.opening);
             }}
           />
         ) : null}

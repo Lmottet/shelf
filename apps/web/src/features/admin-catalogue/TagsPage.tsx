@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useCreateTag, useDeleteTag, useReadTags, useTags, useUpdateTag } from '@/domain/tag/queries';
 
 import { newTag, TagDialog, TagForm } from './TagDialog';
+import { useDialogSubject } from './use-dialog-subject';
 import { useOpener } from './use-opener';
 
 function Editor({ tag, onSaved }: Readonly<{ tag: ListedTag | null; onSaved: () => void }>) {
@@ -105,9 +106,9 @@ export function TagsPage() {
   const readTags = useReadTags();
   const remove = useDeleteTag();
   // The Tag being written: a new one, or one that exists.
-  const [editing, setEditing] = useState<{ tag: ListedTag | null } | null>(null);
+  const editor = useDialogSubject<ListedTag | null>();
   // What was read at the press: whether books have it is said from that.
-  const [doomed, setDoomed] = useState<ListedTag | null>(null);
+  const doomed = useDialogSubject<ListedTag>();
   const { fallbackRef, remember, returnFocus, leaveRow } = useOpener<HTMLDivElement>();
 
   const askToDelete = async (tag: ListedTag, opener: HTMLElement) => {
@@ -116,7 +117,7 @@ export function TagsPage() {
     const all = await readTags();
     const current = all.find((one) => one.id === tag.id);
     // Gone already: the list just read no longer shows it.
-    if (current) setDoomed(current);
+    if (current) doomed.open(current);
   };
 
   const add = (label: string) => (
@@ -124,7 +125,7 @@ export function TagsPage() {
       className='self-start max-sm:h-11'
       onClick={(event) => {
         remember(event.currentTarget);
-        setEditing({ tag: null });
+        editor.open(null);
       }}
     >
       <Plus aria-hidden />
@@ -145,7 +146,7 @@ export function TagsPage() {
               tag={tag}
               onEdit={(opener) => {
                 remember(opener);
-                setEditing({ tag });
+                editor.open(tag);
               }}
               onDelete={(opener) => askToDelete(tag, opener)}
             />
@@ -178,29 +179,30 @@ export function TagsPage() {
         }}
       </Loaded>
       <TagDialog
-        isOpen={editing !== null}
-        title={t(editing?.tag ? 'tag.editTitle' : 'tag.new')}
+        isOpen={editor.isOpen}
+        title={t(editor.subject ? 'tag.editTitle' : 'tag.new')}
         onClose={() => {
-          setEditing(null);
+          editor.close();
         }}
         returnFocus={returnFocus}
       >
-        {editing ? (
+        {editor.subject === undefined ? null : (
           <Editor
-            tag={editing.tag}
+            key={editor.opening}
+            tag={editor.subject}
             onSaved={() => {
-              setEditing(null);
+              editor.close(editor.opening);
             }}
           />
-        ) : null}
+        )}
       </TagDialog>
       <ConfirmDialog
-        isOpen={doomed !== null}
+        isOpen={doomed.isOpen}
         onOpenChange={(isOpen) => {
-          if (!isOpen) setDoomed(null);
+          if (!isOpen) doomed.close();
         }}
-        title={t('tag.deleteTitle', { name: doomed?.name })}
-        description={t(doomed?.in_use ? 'tag.deleteUsed' : 'tag.deleteUnused')}
+        title={t('tag.deleteTitle', { name: doomed.subject?.name })}
+        description={t(doomed.subject?.in_use ? 'tag.deleteUsed' : 'tag.deleteUnused')}
         cancel={t('tag.keep')}
         confirm={t('tag.confirmDelete')}
         onCloseAutoFocus={(event) => {
@@ -208,7 +210,7 @@ export function TagsPage() {
           returnFocus();
         }}
         onConfirm={() => {
-          if (doomed) remove.mutate(doomed.id, { onSuccess: leaveRow });
+          if (doomed.subject) remove.mutate(doomed.subject.id, { onSuccess: leaveRow });
         }}
       />
     </div>

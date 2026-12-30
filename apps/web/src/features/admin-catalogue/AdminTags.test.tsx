@@ -14,7 +14,7 @@ import {
 } from '@shelf/contract';
 import type { ListedTag, TagSuggestion } from '@shelf/contract/model';
 
-import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
+import { aHold, aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -55,7 +55,7 @@ const usersUrl = apiUrl(getListUsersUrl());
 
 /** An API holding Tags and waiting Suggestions, and what was sent to it. */
 function fakeApi({ tags = [] as ListedTag[], pending = [] as TagSuggestion[] } = {}) {
-  const held = { tags, pending, sent: [] as unknown[], areNamesDown: false, isDecidedElsewhere: false };
+  const held = { tags, pending, sent: [] as unknown[], areNamesDown: false, isDecidedElsewhere: false, acceptHold: null as Promise<unknown> | null };
   const isTaken = (name: unknown) => held.tags.some((tag) => tag.name.toLowerCase() === String(name).toLowerCase());
   const decide = (id: unknown) => {
     held.pending = held.pending.filter((suggestion) => suggestion.id !== id);
@@ -79,6 +79,7 @@ function fakeApi({ tags = [] as ListedTag[], pending = [] as TagSuggestion[] } =
   const accept = async ({ request, params: { id } }: { request: Request; params: { id?: unknown } }) => {
     const body = (await request.json()) as ListedTag;
     held.sent.push({ accept: body });
+    await held.acceptHold;
     const isRefused = !held.isDecidedElsewhere && isTaken(body.name);
     return isRefused ? conflict() : (decide(id) ?? HttpResponse.json(aTag(body.name, body), { status: 201 }));
   };
@@ -247,6 +248,26 @@ describe('Admin Tag Suggestions', () => {
     expect(await screen.findByText('No suggestion is waiting.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(api.sent.at(-1)).toEqual({ accept: { name: 'grimdark', color: '#a04d35', is_spoiler: false, is_mood: false } });
+  });
+
+  it('leaves the next dialog open when an earlier accept answers late', async () => {
+    const api = fakeApi({ pending: [aSuggestion('Grimdark'), aSuggestion('Cosy')] });
+    const hold = aHold();
+    api.acceptHold = hold.released;
+    const { user } = suggestions();
+    await user.click(await button('Accept Grimdark'));
+    const first = await inDialog();
+    await user.click(first.getByRole('button', { name: 'Accept' }));
+    await user.keyboard('{Escape}');
+    await user.click(await button('Accept Cosy'));
+    const second = await inDialog();
+    await user.type(second.getByLabelText('Name'), ' nights');
+    hold.release();
+    await waitFor(() => {
+      expect(screen.queryByText('Grimdark')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(second.getByLabelText('Name')).toHaveValue('Cosy nights');
   });
 
   it.each(['Accept', 'Reject'])('says the other Admin decided it first (%s)', async (choice) => {
