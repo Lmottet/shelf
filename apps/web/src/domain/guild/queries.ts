@@ -4,6 +4,7 @@ import { deleteGuild, endSilence, listGuildChannels, listGuilds, resetNextSong, 
 import { guildChannelsQueryOptions, guildKeys, guildsQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { patchCached } from '@/libs/cache';
 
 export function useGuilds() {
   return useQuery({ ...guildsQueryOptions((signal) => unwrap(listGuilds({ signal }))), meta: { shows: ['guild'] } });
@@ -22,8 +23,7 @@ function useShowSaved() {
   const queryClient = useQueryClient();
   return async (saved: Guild) => {
     // A refetch begun while saving could answer later, with the old settings.
-    await queryClient.cancelQueries({ queryKey: guildKeys.list() });
-    queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.map((other) => (other.id === saved.id ? saved : other)));
+    await patchCached(queryClient, guildKeys.list(), (guilds) => guilds.map((other) => (other.id === saved.id ? saved : other)));
   };
 }
 
@@ -66,8 +66,7 @@ export function useRemoveGuild(guildId: string) {
     mutationFn: () => unwrap(deleteGuild(guildId)),
     onSuccess: async () => {
       // As above: a late list must not bring the card back.
-      await queryClient.cancelQueries({ queryKey: guildKeys.list() });
-      queryClient.setQueryData(guildKeys.list(), (guilds) => guilds?.filter((other) => other.id !== guildId));
+      await patchCached(queryClient, guildKeys.list(), (guilds) => guilds.filter((other) => other.id !== guildId));
     },
   });
 }
@@ -80,9 +79,8 @@ export function useEndSilence(guildId: string) {
     mutationFn: () => unwrap(endSilence(guildId)),
     onSuccess: async () => {
       // As above: a late list must not bring the silence back.
-      await queryClient.cancelQueries({ queryKey: guildKeys.list() });
-      queryClient.setQueryData(guildKeys.list(), (guilds) =>
-        guilds?.map((other) => (other.id === guildId ? { ...other, silenced_until: null } : other)),
+      await patchCached(queryClient, guildKeys.list(), (guilds) =>
+        guilds.map((other) => (other.id === guildId ? { ...other, silenced_until: null } : other)),
       );
     },
   });

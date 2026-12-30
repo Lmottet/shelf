@@ -14,6 +14,7 @@ import type { SeriesPage, SeriesPlace } from '@shelf/contract/model';
 import { seriesKeys, seriesQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { patchCached } from '@/libs/cache';
 import { useForgetEntry } from '@/libs/forget-entry';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
@@ -83,13 +84,12 @@ export function useRenameSeries(id: string) {
     meta: { modifies: ['series'] },
     mutationFn: (name: string) => unwrap(renameSeries(id, { name })),
     onSuccess: async ({ name }) => {
-      await queryClient.cancelQueries({ queryKey: seriesKeys.detail(id) });
-      queryClient.setQueryData<SeriesPage>(seriesKeys.detail(id), (held) => held && { ...held, name });
+      await patchCached(queryClient, seriesKeys.detail(id), (held) => ({ ...held, name }));
     },
   });
 }
 
-const useForgetSeries = (id: string) => useForgetEntry(id, { searches: seriesKeys.searches(), detail: seriesKeys.detail(id) });
+const useForgetSeries = (id: string) => useForgetEntry(id, { lists: seriesKeys.searches(), detail: seriesKeys.detail(id) });
 
 /** Moves this Series' books into `into`, which stays. */
 export function useMergeSeries(id: string, leave: (into: string) => Promise<unknown>) {

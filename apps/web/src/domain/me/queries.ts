@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 
 import { listSessions, revokeSession, updateMe } from '@shelf/contract';
-import type { SessionInfo } from '@shelf/contract/model';
 import { isNotFound, meKeys, sessionKeys, sessionsQueryOptions, type Language } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { patchCached } from '@/libs/cache';
 import type { QueryDeclaration } from '@/libs/invalidation';
 
 /**
@@ -73,8 +73,7 @@ export function useRevokeSession() {
     },
     onSuccess: async (_, id) => {
       // A refetch begun before could answer later, with the Session still in it.
-      await queryClient.cancelQueries({ queryKey: sessionKeys.list() });
-      queryClient.setQueryData(sessionKeys.list(), (held: SessionInfo[] | undefined) => held?.filter((session) => session.id !== id));
+      await patchCached(queryClient, sessionKeys.list(), (held) => held.filter((session) => session.id !== id));
     },
   });
 }

@@ -32,6 +32,7 @@ import {
 import { birthdayList, commandReplyList, randomReplyList, songList, triggerList } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { patchCached } from '@/libs/cache';
 import type { Subject } from '@/libs/invalidation';
 
 // What Admins write for the Discord bot: five kinds, each one list, saved and removed the same way.
@@ -151,8 +152,6 @@ export function useContentChange<Values, Result>(
 export function useShowChange<Saved extends Entry>({ key, change }: Content<Saved>) {
   const queryClient = useQueryClient();
   return async (apply: Change<Saved>, meanwhile: () => Promise<unknown>) => {
-    await queryClient.cancelQueries({ queryKey: key });
-    await meanwhile();
-    queryClient.setQueryData(key, (held: unknown) => (held === undefined ? undefined : change(held, apply)));
+    await patchCached(queryClient, key, (held) => change(held, apply), { before: meanwhile });
   };
 }

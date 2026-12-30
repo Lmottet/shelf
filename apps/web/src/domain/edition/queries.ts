@@ -27,6 +27,7 @@ import { editionKeys, editionQueryOptions } from '@shelf/shared';
 
 import { knownAuthors } from '@/domain/author/queries';
 import { unwrap } from '@/libs/api';
+import { replaceCached } from '@/libs/cache';
 import { heldEdition } from '@/libs/held-editions';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
@@ -112,7 +113,7 @@ export function useLookupAfresh(isbn: string) {
     // A read: its answer goes into the lookup's.
     meta: { modifies: [] },
     mutationFn: () => unwrap(lookupIsbn({ isbn, bypass_miss_cache: true })),
-    onSuccess: (result) => queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), result),
+    onSuccess: (result) => queryClient.setQueryData(editionKeys.lookup(isbn), result),
   });
 }
 
@@ -124,7 +125,7 @@ export function useConfirmLookup() {
     meta: { modifies: [...editionSubjects] },
     mutationFn: (isbn: string) => unwrap(confirmLookup({ isbn })),
     onSuccess: (edition, isbn) => {
-      queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), { status: 'found', edition, source: edition.source });
+      queryClient.setQueryData(editionKeys.lookup(isbn), { status: 'found', edition, source: edition.source });
     },
   });
 }
@@ -138,10 +139,7 @@ export function useCreateEdition() {
       unwrap(createEdition(edition.authors ? { ...edition, authors: await knownAuthors(edition.authors) } : edition)),
     onSuccess: (edition) => {
       if (!edition.isbn13) return;
-      queryClient.setQueryData<LookupResult>(
-        editionKeys.lookup(edition.isbn13),
-        (held) => held && { status: 'found', edition, source: edition.source },
-      );
+      queryClient.setQueryData(editionKeys.lookup(edition.isbn13), (held) => held && { status: 'found', edition, source: edition.source });
     },
   });
 }
@@ -178,14 +176,10 @@ export function useCorrectEdition(editionId: string) {
     mutationFn: async (change: CorrectEdition) =>
       unwrap(correctEdition(editionId, change.authors ? { ...change, authors: await knownAuthors(change.authors) } : change)),
     onSuccess: async (edition) => {
-      await queryClient.cancelQueries({ queryKey: editionKeys.detail(editionId) });
-      queryClient.setQueryData<Edition>(editionKeys.detail(editionId), edition);
+      await replaceCached(queryClient, editionKeys.detail(editionId), edition);
       // A lookup is never asked again: it is told what the book now says.
       if (edition.isbn13) {
-        queryClient.setQueryData<LookupResult>(
-          editionKeys.lookup(edition.isbn13),
-          (held) => held && { status: 'found', edition, source: edition.source },
-        );
+        queryClient.setQueryData(editionKeys.lookup(edition.isbn13), (held) => held && { status: 'found', edition, source: edition.source });
       }
     },
   });

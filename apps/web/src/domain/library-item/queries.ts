@@ -17,10 +17,11 @@ import {
   updateLibraryItem,
   updateReading,
 } from '@shelf/contract';
-import type { AddItem, FinishedReading, LengthChange, LibraryStats, OwnLibraryItem, SetReadingGoal } from '@shelf/contract/model';
+import type { AddItem, FinishedReading, LengthChange, OwnLibraryItem, SetReadingGoal } from '@shelf/contract/model';
 import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { patchCached } from '@/libs/cache';
 
 import { today } from './item';
 import { ofYear } from './of-year';
@@ -49,8 +50,7 @@ export function useReadOwnItems() {
 function useItemSaved(id: string) {
   const queryClient = useQueryClient();
   return async (change: (item: OwnLibraryItem) => OwnLibraryItem | null) => {
-    await queryClient.cancelQueries({ queryKey: libraryKeys.ownItems() });
-    queryClient.setQueryData(libraryKeys.ownItems(), (held) => held?.flatMap((item) => (item.id === id ? (change(item) ?? []) : item)));
+    await patchCached(queryClient, libraryKeys.ownItems(), (held) => held.flatMap((item) => (item.id === id ? (change(item) ?? []) : item)));
   };
 }
 
@@ -117,9 +117,7 @@ export function useOwnFinished(year: number | null, { enabled = true } = {}) {
 function useGoalSaved(year: number) {
   const queryClient = useQueryClient();
   return async (goal: SetReadingGoal | null) => {
-    await queryClient.cancelQueries({ queryKey: libraryKeys.stats(year) });
-    queryClient.setQueryData<LibraryStats>(libraryKeys.stats(year), (held) => {
-      if (!held) return held;
+    await patchCached(queryClient, libraryKeys.stats(year), (held) => {
       const progress = goal?.unit === 'pages' ? held.pages_read : held.books_finished;
       return { ...held, goal: goal && { ...goal, progress, reached_on: null } };
     });
@@ -213,8 +211,7 @@ export function useAddItem() {
     meta: { modifies: ['library-item'] },
     mutationFn: (item: AddItem) => unwrap(addLibraryItem(item)),
     onSuccess: async (item) => {
-      await queryClient.cancelQueries({ queryKey: libraryKeys.ownItems() });
-      queryClient.setQueryData(libraryKeys.ownItems(), (held) => held && [...held.filter((other) => other.id !== item.id), item]);
+      await patchCached(queryClient, libraryKeys.ownItems(), (held) => [...held.filter((other) => other.id !== item.id), item]);
     },
   });
 }
@@ -226,8 +223,7 @@ function useChangeOwnership(ownership: 'owned' | 'borrowed', then?: () => void) 
     meta: { modifies: ['library-item'] },
     mutationFn: (id: string) => unwrap(updateLibraryItem(id, { ownership })),
     onSuccess: async (item) => {
-      await queryClient.cancelQueries({ queryKey: libraryKeys.ownItems() });
-      queryClient.setQueryData(libraryKeys.ownItems(), (held) => held?.map((other) => (other.id === item.id ? item : other)));
+      await patchCached(queryClient, libraryKeys.ownItems(), (held) => held.map((other) => (other.id === item.id ? item : other)));
       // Here rather than on the press: what was pressed may be gone by now.
       then?.();
     },

@@ -1,6 +1,8 @@
 import type { DataTag, QueryFunctionContext, QueryObserverOptions } from '@tanstack/query-core';
 
 import type {
+  AdminBlogPost,
+  AdminBlogPostSummary,
   AuthorPage,
   Birthday,
   CommandReplyList,
@@ -8,7 +10,9 @@ import type {
   Edition,
   Guild,
   GuildChannel,
+  LibraryStats,
   LibraryView,
+  LookupResult,
   Me,
   Meeting,
   MeetingSummary,
@@ -162,7 +166,8 @@ export const libraryKeys = {
   /** Every item of your Library, Wishlist included, oldest first (`GET /me/library/items`). */
   ownItems: () => [...libraryKeys.all, 'own-items'] as const as OwnItemsKey,
   /** Your reading figures and goal for a year, or all time for `null` (`GET /me/library/stats`). */
-  stats: (year: number | null) => [...libraryKeys.all, 'stats', year] as const,
+  stats: (year: number | null) =>
+    [...libraryKeys.all, 'stats', year] as const as DataTag<readonly ['library', 'stats', number | null], LibraryStats, ApiError>,
   /** The books you finished in a year, or ever for `null` (`GET /me/library/finished-readings`). */
   finished: (year: number | null) => [...libraryKeys.all, 'finished', year] as const,
   /** Your Streak and Badges (`GET /me/library/badges`). */
@@ -186,7 +191,7 @@ export const libraryKeys = {
 /** Cache keys for what another member's Library shows (`GET /libraries/{id}/...`). */
 export const memberLibraryKeys = {
   all: ['member-library'] as const,
-  view: (libraryId: string) => [...memberLibraryKeys.all, libraryId] as const,
+  view: (libraryId: string) => [...memberLibraryKeys.all, libraryId] as const as DataTag<readonly ['member-library', string], LibraryView, ApiError>,
   /** Every member's Library (`GET /libraries`). */
   list: () => [...memberLibraryKeys.all, 'list'] as const,
   /** What the others are reading (`GET /libraries/reading`). */
@@ -219,7 +224,7 @@ export const seriesKeys = {
   /** Prefix of every query about Series. */
   all: ['series'] as const,
   /** One Series with its books (`GET /series/{id}`). */
-  detail: (id: string) => [...seriesKeys.all, 'detail', id] as const,
+  detail: (id: string) => [...seriesKeys.all, 'detail', id] as const as DataTag<readonly ['series', 'detail', string], SeriesPage, ApiError>,
   /** The Series whose name holds a text (`GET /series?q=`). */
   searches: () => ['series', 'search'] as const,
   search: (text: string) => [...seriesKeys.searches(), text] as const,
@@ -244,9 +249,9 @@ export const editionKeys = {
   /** Prefix of every query about Editions. */
   all: ['editions'] as const,
   /** One Edition (`GET /editions/{id}`). */
-  detail: (id: string) => [...editionKeys.all, 'detail', id] as const,
+  detail: (id: string) => [...editionKeys.all, 'detail', id] as const as DataTag<readonly ['editions', 'detail', string], Edition, ApiError>,
   /** What a lookup of this ISBN-13 answered (`POST /editions/lookup`). */
-  lookup: (isbn: string) => [...editionKeys.all, 'lookup', isbn] as const,
+  lookup: (isbn: string) => [...editionKeys.all, 'lookup', isbn] as const as DataTag<readonly ['editions', 'lookup', string], LookupResult, ApiError>,
   /** The Editions a text finds (`GET /editions?q=`). */
   search: (text: string) => [...editionKeys.all, 'search', text] as const,
   /** The owned Editions a text finds, with their owners (`GET /editions/owned?q=`). */
@@ -258,7 +263,7 @@ export const editionKeys = {
 /** Cache keys for Authors. */
 export const authorKeys = {
   /** One Author with their books (`GET /authors/{id}`). */
-  detail: (id: string) => ['authors', 'detail', id] as const,
+  detail: (id: string) => ['authors', 'detail', id] as const as DataTag<readonly ['authors', 'detail', string], AuthorPage, ApiError>,
   /** The Authors whose name holds a text (`GET /authors?q=`). */
   searches: () => ['authors', 'search'] as const,
   search: (text: string) => [...authorKeys.searches(), text] as const,
@@ -299,27 +304,24 @@ export function ownItemsQueryOptions(fetchItems: (signal: AbortSignal) => Promis
 // Each `fetch…` is the app's configured call, as for {@link meQueryOptions}.
 
 export function editionQueryOptions(id: string, fetchEdition: (signal: AbortSignal) => Promise<Edition>) {
-  type EditionKey = DataTag<ReturnType<typeof editionKeys.detail>, Edition, ApiError>;
   return {
-    queryKey: editionKeys.detail(id) as EditionKey,
-    queryFn: ({ signal }: QueryFunctionContext<EditionKey>) => fetchEdition(signal),
-  } satisfies QueryObserverOptions<Edition, ApiError, Edition, Edition, EditionKey>;
+    queryKey: editionKeys.detail(id),
+    queryFn: ({ signal }: QueryFunctionContext<ReturnType<typeof editionKeys.detail>>) => fetchEdition(signal),
+  } satisfies QueryObserverOptions<Edition, ApiError, Edition, Edition, ReturnType<typeof editionKeys.detail>>;
 }
 
 export function authorQueryOptions(id: string, fetchAuthor: (signal: AbortSignal) => Promise<AuthorPage>) {
-  type AuthorKey = DataTag<ReturnType<typeof authorKeys.detail>, AuthorPage, ApiError>;
   return {
-    queryKey: authorKeys.detail(id) as AuthorKey,
-    queryFn: ({ signal }: QueryFunctionContext<AuthorKey>) => fetchAuthor(signal),
-  } satisfies QueryObserverOptions<AuthorPage, ApiError, AuthorPage, AuthorPage, AuthorKey>;
+    queryKey: authorKeys.detail(id),
+    queryFn: ({ signal }: QueryFunctionContext<ReturnType<typeof authorKeys.detail>>) => fetchAuthor(signal),
+  } satisfies QueryObserverOptions<AuthorPage, ApiError, AuthorPage, AuthorPage, ReturnType<typeof authorKeys.detail>>;
 }
 
 export function seriesQueryOptions(id: string, fetchSeries: (signal: AbortSignal) => Promise<SeriesPage>) {
-  type SeriesKey = DataTag<ReturnType<typeof seriesKeys.detail>, SeriesPage, ApiError>;
   return {
-    queryKey: seriesKeys.detail(id) as SeriesKey,
-    queryFn: ({ signal }: QueryFunctionContext<SeriesKey>) => fetchSeries(signal),
-  } satisfies QueryObserverOptions<SeriesPage, ApiError, SeriesPage, SeriesPage, SeriesKey>;
+    queryKey: seriesKeys.detail(id),
+    queryFn: ({ signal }: QueryFunctionContext<ReturnType<typeof seriesKeys.detail>>) => fetchSeries(signal),
+  } satisfies QueryObserverOptions<SeriesPage, ApiError, SeriesPage, SeriesPage, ReturnType<typeof seriesKeys.detail>>;
 }
 
 export function meetingQueryOptions(id: string, fetchMeeting: (signal: AbortSignal) => Promise<Meeting>) {
@@ -330,14 +332,13 @@ export function meetingQueryOptions(id: string, fetchMeeting: (signal: AbortSign
 }
 
 export function memberLibraryQueryOptions(libraryId: string, fetchLibrary: (signal: AbortSignal) => Promise<LibraryView>) {
-  type LibraryViewKey = DataTag<ReturnType<typeof memberLibraryKeys.view>, LibraryView, ApiError>;
   return {
-    queryKey: memberLibraryKeys.view(libraryId) as LibraryViewKey,
-    queryFn: ({ signal }: QueryFunctionContext<LibraryViewKey>) => fetchLibrary(signal),
-  } satisfies QueryObserverOptions<LibraryView, ApiError, LibraryView, LibraryView, LibraryViewKey>;
+    queryKey: memberLibraryKeys.view(libraryId),
+    queryFn: ({ signal }: QueryFunctionContext<ReturnType<typeof memberLibraryKeys.view>>) => fetchLibrary(signal),
+  } satisfies QueryObserverOptions<LibraryView, ApiError, LibraryView, LibraryView, ReturnType<typeof memberLibraryKeys.view>>;
 }
 
 export const adminPostKeys = {
-  list: () => ['blog-posts', 'list'] as const,
-  detail: (id: string) => ['blog-posts', 'detail', id] as const,
+  list: () => ['blog-posts', 'list'] as const as DataTag<readonly ['blog-posts', 'list'], AdminBlogPostSummary[], ApiError>,
+  detail: (id: string) => ['blog-posts', 'detail', id] as const as DataTag<readonly ['blog-posts', 'detail', string], AdminBlogPost, ApiError>,
 };
