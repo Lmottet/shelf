@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM progress_entries p USING finish_entries f\n         WHERE p.id = f.entry_id AND p.reading_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1f1c0ae2504819225bf8d92298888930b6580854af06c60f9e8139905443ac0f"
+}

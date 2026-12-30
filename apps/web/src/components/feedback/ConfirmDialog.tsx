@@ -26,6 +26,10 @@ interface ConfirmDialogProps {
   isHarmless?: boolean;
   onCancel?: () => void;
   onConfirm: () => void;
+  /** Something to give before confirming. */
+  children?: ReactNode;
+  /** What is to be given is not there yet. */
+  isBlocked?: boolean;
   onCloseAutoFocus?: ComponentProps<typeof AlertDialogContent>['onCloseAutoFocus'];
 }
 
@@ -42,6 +46,8 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
   onCloseAutoFocus,
+  children,
+  isBlocked = false,
 }: Readonly<ConfirmDialogProps>) {
   return (
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
@@ -51,11 +57,12 @@ export function ConfirmDialog({
           <AlertDialogTitle className='wrap-break-word'>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel className='max-sm:h-11' onClick={onCancel}>
             {cancel}
           </AlertDialogCancel>
-          <AlertDialogAction variant={isHarmless ? 'default' : 'destructive'} className='max-sm:h-11' onClick={onConfirm}>
+          <AlertDialogAction variant={isHarmless ? 'default' : 'destructive'} className='max-sm:h-11' disabled={isBlocked} onClick={onConfirm}>
             {confirm}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -2,7 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse, type HttpHandler, type HttpResponseResolver } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { getGetRunningSittingUrl, getRemoveSittingUrl, getStartSittingUrl, getStopSittingUrl, getUpdateSittingUrl } from '@shelf/contract';
+import {
+  getGetRunningSittingUrl,
+  getPauseSittingUrl,
+  getRemoveSittingUrl,
+  getResumeSittingUrl,
+  getStartSittingUrl,
+  getStopSittingUrl,
+  getUpdateSittingUrl,
+} from '@shelf/contract';
 import type { RunningSitting, Sitting } from '@shelf/contract/model';
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
@@ -19,8 +27,11 @@ type Handle = (path: string, resolver: HttpResponseResolver) => HttpHandler;
 /** Minutes ago, to the second. */
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
+/** A timer on a book being read, at page 40; none is asked of one whose Reading ended. */
 function runningOn(book: ReturnType<typeof anItem>, started_at = ago(35)): RunningSitting {
   return {
+    paused_seconds: 0,
+    asks: book.reading_status === 'reading' ? { unit: 'page', current: 40 } : null,
     id: `${book.id}-s`,
     started_at,
     item_id: book.id,
@@ -39,6 +50,8 @@ function timer({ running = null, isTooLong = false }: { running?: RunningSitting
     post(getStartSittingUrl(':id', ':readingId'), ({ params }) => {
       asked.push(['start', String(params['id'])]);
       held.running = {
+        paused_seconds: 0,
+        asks: { unit: 'page', current: null },
         id: 'new',
         started_at: ago(0),
         item_id: String(params['id']),
@@ -46,7 +59,7 @@ function timer({ running = null, isTooLong = false }: { running?: RunningSitting
         edition_id: 'e',
         title: 'x',
       };
-      return HttpResponse.json({ id: 'new', started_at: ago(0), ended_at: null }, { status: 201 });
+      return HttpResponse.json({ id: 'new', started_at: ago(0), ended_at: null, paused_seconds: 0 }, { status: 201 });
     }),
     post(getStopSittingUrl(':id', ':readingId', ':sittingId'), async ({ request, params }) => {
       const times = (await request.json()) as Partial<Sitting>;
@@ -54,12 +67,22 @@ function timer({ running = null, isTooLong = false }: { running?: RunningSitting
       if (isTooLong && !times.ended_at) return problemResponse(aProblem(422, 'sitting_too_long'));
       const started_at = held.running?.started_at ?? ago(35);
       held.running = null;
-      return HttpResponse.json({ id: 's', started_at, ended_at: times.ended_at ?? ago(0) });
+      return HttpResponse.json({ id: 's', started_at, ended_at: times.ended_at ?? ago(0), paused_seconds: 0 });
+    }),
+    post(getPauseSittingUrl(':id', ':readingId', ':sittingId'), () => {
+      asked.push(['pause']);
+      if (held.running) held.running = { ...held.running, paused_at: ago(0) };
+      return HttpResponse.json({ id: 's', started_at: ago(35), ended_at: null, paused_at: ago(0), paused_seconds: 0 });
+    }),
+    post(getResumeSittingUrl(':id', ':readingId', ':sittingId'), () => {
+      asked.push(['resume']);
+      if (held.running) held.running = { ...held.running, paused_at: null };
+      return HttpResponse.json({ id: 's', started_at: ago(35), ended_at: null, paused_seconds: 0 });
     }),
     patch(getUpdateSittingUrl(':id', ':readingId', ':sittingId'), async ({ request }) => {
       const times = (await request.json()) as Partial<Sitting>;
       asked.push(['fix', times]);
-      return HttpResponse.json({ id: 's', started_at: ago(35), ended_at: ago(0), ...times });
+      return HttpResponse.json({ id: 's', started_at: ago(35), ended_at: ago(0), paused_seconds: 0, ...times });
     }),
   );
   return asked;
@@ -70,7 +93,7 @@ beforeEach(() => {
 });
 
 describe('The timer on Home', () => {
-  it('starts in one press and stops in one press', async () => {
+  it('starts in one press and asks where you are to stop', async () => {
     const book = anItem('Kindred', { reading: true });
     fakeLibrary(book);
     const asked = timer();
@@ -78,13 +101,32 @@ describe('The timer on Home', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Start timer: Kindred' }));
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    const card = screen.getByRole('button', { name: 'Stop and save' }).closest('form') ?? document.body;
+    await user.click(within(card).getByRole('button', { name: 'Stop and save' }));
+    expect(within(card).getByRole('alert')).toBeVisible();
+    await user.type(within(card).getByLabelText('Page'), '52');
+    await user.click(within(card).getByRole('button', { name: 'Stop and save' }));
 
     expect(await screen.findByText(/^Stopped after/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Start timer: Kindred' })).toBeVisible();
     expect(asked).toEqual([
       ['start', book.id],
-      ['stop', book.id, {}],
+      ['stop', book.id, { position: 52 }],
     ]);
+  });
+
+  it('pauses and resumes without asking anything', async () => {
+    const book = anItem('Kindred', { reading: true });
+    fakeLibrary(book);
+    const asked = timer({ running: runningOn(book) });
+    const { user } = renderApp('/', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Pause timer: Kindred' }));
+    expect(await screen.findByText(/^Timer paused since/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Resume timer: Kindred' }));
+
+    expect(await screen.findByRole('button', { name: 'Pause timer: Kindred' })).toBeVisible();
+    expect(asked).toEqual([['pause'], ['resume']]);
   });
 
   it('corrects only the time that was changed', async () => {
@@ -94,6 +136,7 @@ describe('The timer on Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    await user.click(screen.getByRole('button', { name: 'Stop and save' }));
     await user.click(await screen.findByRole('button', { name: 'Fix the times' }));
     const start = screen.getByLabelText('Start');
     await user.clear(start);
@@ -116,7 +159,7 @@ describe('The timer on Home', () => {
 
     expect(await screen.findByRole('button', { name: 'Stop timer: Piranesi' })).toBeVisible();
     expect(asked).toEqual([
-      ['stop', first.id, {}],
+      ['stop', first.id, { position: 40 }],
       ['start', second.id],
     ]);
   });
@@ -128,13 +171,14 @@ describe('The timer on Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    await user.click(screen.getByRole('button', { name: 'Stop and save' }));
     const end = await screen.findByLabelText('End');
     expect(end).toHaveValue('');
     await user.type(end, '2026-01-10T21:00');
     await user.click(screen.getByRole('button', { name: 'Save the times' }));
 
     expect(await screen.findByText(/^Stopped after/)).toBeVisible();
-    expect(asked.at(-1)).toEqual(['stop', book.id, { ended_at: '2026-01-10T20:00:00.000Z' }]);
+    expect(asked.at(-1)).toEqual(['stop', book.id, { ended_at: '2026-01-10T20:00:00.000Z', position: 40 }]);
   });
 
   it('can still be stopped once its book is finished', async () => {
@@ -162,6 +206,7 @@ describe('The timer on Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    await user.click(screen.getByRole('button', { name: 'Stop and save' }));
     await user.type(await screen.findByLabelText('End'), '2026-01-10T21:00');
     await user.click(screen.getByRole('button', { name: 'Save the times' }));
 

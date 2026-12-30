@@ -17,7 +17,8 @@ import { isLengthUnknown, lengthMaximums, MAX_HOURS, typedLength } from '@/domai
 import { useRating } from '@/domain/library-item/queries';
 import { isRecent } from '@/domain/library-item/reading';
 import { useChangeReading } from '@/domain/library-item/record';
-import { isAtEnd, ProgressForm } from '@/features/library-item/ProgressForm';
+import { isAtEnd } from '@/features/library-item/position';
+import { ProgressForm } from '@/features/library-item/ProgressForm';
 import { RatingInput } from '@/features/library-item/Rating';
 import { useReadingActions } from '@/features/library-item/ReadingActions';
 import { SittingTimer } from '@/features/library-item/SittingTimer';
@@ -217,7 +218,15 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
         {status === 'finished' || status === 'abandoned' ? <StartReading item={item} page={page} again /> : null}
         <Resume item={item} change={change} onDone={page.takeFocus} />
       </div>
-      <SittingTimer itemId={item.id} readingId={reading?.id ?? null} title={item.edition.title} onDirty={onTimerDirty} />
+      <SittingTimer
+        itemId={item.id}
+        readingId={reading?.id ?? null}
+        title={item.edition.title}
+        onDirty={onTimerDirty}
+        onStopped={(at) => {
+          setAtEnd(isAtEnd(item.edition, at));
+        }}
+      />
       {reading && isLengthUnknown(item.edition) ? <MissingLength item={item} /> : null}
       <Failure error={change.error} />
       {/* A book just finished takes its rating above. */}

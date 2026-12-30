@@ -94,8 +94,12 @@ Where a User stood in a Reading on a given day: the page reached (physical), the
 _Avoid_: Bookmark, checkpoint, update
 
 **Sitting**:
-One stretch of reading or listening within a Reading, from a start time to an end time.
+One stretch of reading or listening within a Reading, from a start time to an end time, less its Pauses.
 _Avoid_: Session (that is a login), reading session, timer
+
+**Pause**:
+A break within a Sitting, from when the User pauses it to when they resume it. It is not reading time.
+_Avoid_: Break, interruption
 
 **Quote**:
 A passage a User copies from a book into one of their Library Items, with an optional location (a page or a chapter), an optional comment and a spoiler flag. Visible with the Library, comment included.

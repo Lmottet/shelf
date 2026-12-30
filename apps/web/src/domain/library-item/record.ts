@@ -86,7 +86,10 @@ function useRecord<Variables, Result>(modifies: readonly Subject[], mutationFn: 
 export const useAddReading = (itemId: string) => useRecord(['reading', 'edition'], (reading: NewReading) => unwrap(createReading(itemId, reading)));
 
 export const useChangeReading = (itemId: string) =>
-  useRecord(['reading'], ({ readingId, change }: { readingId: string; change: UpdateReading }) => unwrap(updateReading(itemId, readingId, change)));
+  // Ending a Reading stops its timer and may log the end of the book.
+  useRecord(['reading', 'sitting', 'progress-entry'], ({ readingId, change }: { readingId: string; change: UpdateReading }) =>
+    unwrap(updateReading(itemId, readingId, change)),
+  );
 
 export const useRemoveReading = (itemId: string) =>
   useRecord(['reading', 'progress-entry'], (readingId: string) => unwrap(removeReading(itemId, readingId)));

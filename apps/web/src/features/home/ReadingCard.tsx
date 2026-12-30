@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
-import { isAtEnd, ProgressForm } from '@/features/library-item/ProgressForm';
+import { isAtEnd } from '@/features/library-item/position';
+import { ProgressForm } from '@/features/library-item/ProgressForm';
 import { useReadingActions } from '@/features/library-item/ReadingActions';
 import { SittingTimer } from '@/features/library-item/SittingTimer';
 import { readingPosition } from '@/features/library-item/wording';
@@ -89,7 +90,15 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
               }}
             />
           ) : null}
-          <SittingTimer itemId={item.id} readingId={reading?.id ?? null} title={edition.title} onDirty={setTimerDirty} />
+          <SittingTimer
+            itemId={item.id}
+            readingId={reading?.id ?? null}
+            title={edition.title}
+            onDirty={setTimerDirty}
+            onStopped={(at) => {
+              setAtEnd(isAtEnd(edition, at));
+            }}
+          />
           {/* Finish keeps a line of its own, under Save. */}
           <div className={reading && atEnd ? 'flex w-full flex-wrap items-center gap-x-3' : 'flex flex-col items-start gap-1'}>
             {/* There before it says anything, so that what it then says is announced. */}

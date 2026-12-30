@@ -232,7 +232,8 @@ async fn every_reading_answer_carries_the_current_position(pool: PgPool) {
         .await;
 
     let finished = book.finish("2026-01-09").await;
-    assert_eq!(finished["progress"]["position"], 150, "{finished}");
+    // Finishing logs the end of the book.
+    assert_eq!(finished["progress"]["position"], 300, "{finished}");
 
     // A re-read starts with no position, and leaves the first pass its own.
     let path = format!("/me/library/items/{}/readings", book.item);
@@ -241,7 +242,7 @@ async fn every_reading_answer_carries_the_current_position(pool: PgPool) {
     assert_eq!(again["progress"], json!(null));
     let (_, list) = book.call("GET", &path, None).await;
     assert_eq!(list[0]["progress"], json!(null));
-    assert_eq!(list[1]["progress"]["percent"], 50);
+    assert_eq!(list[1]["progress"]["percent"], 100);
 }
 
 // ---- Dates -------------------------------------------------------------------
@@ -343,7 +344,10 @@ async fn changing_a_readings_dates_leaves_its_entries(pool: PgPool) {
             .await,
         "on must be 2026-01-07 or earlier",
     );
-    assert_eq!(book.list().await, json!([edited]));
+    // The entry Finish added follows the corrected date; the typed one stays.
+    let list = book.list().await;
+    assert_eq!(list[0], edited, "{list}");
+    assert_eq!(list[1]["on"], "2026-01-07", "{list}");
 }
 
 // ---- Closed Readings, edits and deletes ---------------------------------------
@@ -379,12 +383,15 @@ async fn a_closed_reading_takes_no_new_entry_but_edits_and_deletes(pool: PgPool)
     assert_eq!(status, 200, "{edited}");
     assert_eq!(edited["percent"], 100);
     assert_eq!(edited["created_at"], entry["created_at"]);
-    assert_eq!(book.list().await, json!([edited]));
+    // Beside the end of the book that Finish logged, created after it.
+    let list = book.list().await;
+    assert_eq!(list[1], edited, "{list}");
+    assert_eq!(list[0]["position"], 300, "{list}");
 
     let (status, _) = book.call("DELETE", &path, None).await;
     assert_eq!(status, 204);
-    assert_eq!(book.list().await, json!([]));
-    assert_eq!(book.read().await["progress"], json!(null));
+    assert_eq!(book.list().await, json!([list[0]]));
+    assert_eq!(book.read().await["progress"]["position"], 300);
     let (status, _) = book.call("DELETE", &path, None).await;
     assert_eq!(status, 404);
 }

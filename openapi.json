@@ -11058,7 +11058,7 @@
           "readings"
         ],
         "summary": "Edit one of your Readings.",
-        "description": "Another User's item, or a Reading that is not on that item, is a 404.",
+        "description": "Ending a Reading stops its unfinished Sitting, at the start of the Pause if\nit is paused. Finishing one in progress also logs the end of the book, when\nthe Edition's Length says where that is and there is a day for it. That\nentry follows a corrected finish date, and goes again once the Reading is no\nlonger finished on a known day, or at all. Another User's item, or a Reading that is not on that\nitem, is a 404.",
         "operationId": "update_reading",
         "parameters": [
           {
@@ -11164,7 +11164,7 @@
             }
           },
           "422": {
-            "description": "Bad date, or finish before start",
+            "description": "Bad date, finish before start, or ending a Reading whose timer has run over 24 hours (`sitting_too_long`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12075,7 +12075,7 @@
           "sittings"
         ],
         "summary": "Start the timer on one of your open Readings.",
-        "description": "It runs until you stop it. One runs at a time: stop the other one first.",
+        "description": "It runs until you stop it, or end its Reading. One is unfinished at a time,\npaused or not: stop the other one first.",
         "operationId": "start_sitting",
         "parameters": [
           {
@@ -12330,7 +12330,7 @@
           "sittings"
         ],
         "summary": "Correct the times of one of your Sittings.",
-        "description": "A time left out keeps its value.",
+        "description": "A time left out keeps its value. A running or paused one takes no end here:\nit is stopped, so that it says where you are.",
         "operationId": "update_sitting",
         "parameters": [
           {
@@ -12446,7 +12446,311 @@
             }
           },
           "422": {
-            "description": "Times in the future (`sitting_in_future`), ending before they start (`sitting_backwards`), over 24 hours (`sitting_too_long`), overlapping another Sitting (`sitting_overlap`), or a bad field",
+            "description": "Times in the future (`sitting_in_future`), ending before they start (`sitting_backwards`), over 24 hours (`sitting_too_long`), overlapping another Sitting (`sitting_overlap`), cutting into a Pause (`sitting_pause_outside`), an end for an unfinished one, or a bad field",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/items/{id}/readings/{reading_id}/sittings/{sitting_id}/pause": {
+      "post": {
+        "tags": [
+          "sittings"
+        ],
+        "summary": "Pause your running timer.",
+        "description": "The time until you resume it is not reading time.",
+        "operationId": "pause_sitting",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sitting_id",
+            "in": "path",
+            "description": "Sitting id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The paused Sitting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sitting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Sitting of a Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It was already stopped (`sitting_stopped`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Already paused (`sitting_paused`), or started over 24 hours ago (`sitting_too_long`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/library/items/{id}/readings/{reading_id}/sittings/{sitting_id}/resume": {
+      "post": {
+        "tags": [
+          "sittings"
+        ],
+        "summary": "Resume your paused timer.",
+        "description": "The Pause ends now, and is kept.",
+        "operationId": "resume_sitting",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Library Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "description": "Reading id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sitting_id",
+            "in": "path",
+            "description": "Sitting id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The running Sitting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sitting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Sitting of a Reading on an item in your Library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It was already stopped (`sitting_stopped`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not paused (`sitting_not_paused`), or started over 24 hours ago (`sitting_too_long`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12501,8 +12805,8 @@
         "tags": [
           "sittings"
         ],
-        "summary": "Stop the running timer.",
-        "description": "It ends now, unless an end is given. Allowed whatever became of the Reading\nsince it started.",
+        "summary": "Stop the running or paused timer.",
+        "description": "It ends now, unless an end is given; a paused one ends no later than where\nit was paused, and that Pause is not counted. While the Reading is in\nprogress `position` is required, and logged as a Progress entry dated the\nday the Sitting ended.",
         "operationId": "stop_sitting",
         "parameters": [
           {
@@ -12540,7 +12844,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SittingTimes"
+                "$ref": "#/components/schemas/SittingStop"
               }
             }
           },
@@ -12598,7 +12902,7 @@
             }
           },
           "409": {
-            "description": "It was already stopped (`sitting_stopped`)",
+            "description": "It was already stopped (`sitting_stopped`), or a `position` was given for an ended Reading (`reading_closed`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12628,7 +12932,7 @@
             }
           },
           "422": {
-            "description": "Times in the future (`sitting_in_future`), ending before they start (`sitting_backwards`), over 24 hours (`sitting_too_long`), overlapping another Sitting (`sitting_overlap`), or a bad field",
+            "description": "Times in the future (`sitting_in_future`), ending before they start (`sitting_backwards`), over 24 hours (`sitting_too_long`), overlapping another Sitting (`sitting_overlap`), cutting into a Pause (`sitting_pause_outside`), a position missing or out of bounds (`progress_out_of_bounds`), or a bad field",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17922,6 +18226,27 @@
         },
         "additionalProperties": false
       },
+      "AskedPosition": {
+        "type": "object",
+        "description": "The position to give when stopping.",
+        "required": [
+          "unit"
+        ],
+        "properties": {
+          "current": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Where the Reading stands in that unit, if it was logged."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ProgressUnit",
+            "description": "The unit of the Edition's Format."
+          }
+        }
+      },
       "Attendee": {
         "type": "object",
         "required": [
@@ -21127,6 +21452,9 @@
           "sitting_in_future",
           "sitting_backwards",
           "sitting_too_long",
+          "sitting_paused",
+          "sitting_not_paused",
+          "sitting_pause_outside",
           "slug_frozen",
           "post_body_blank",
           "author_unnamed",
@@ -21611,9 +21939,21 @@
           "item_id",
           "reading_id",
           "edition_id",
-          "title"
+          "title",
+          "paused_seconds"
         ],
         "properties": {
+          "asks": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AskedPosition",
+                "description": "What stopping it asks for; null once its Reading has ended."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "edition_id": {
             "type": "string",
             "format": "uuid"
@@ -21625,6 +21965,19 @@
           "item_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when it is paused; null while it runs."
+          },
+          "paused_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long its ended Pauses lasted together."
           },
           "reading_id": {
             "type": "string",
@@ -21898,7 +22251,8 @@
         "description": "One Sitting of a Reading.",
         "required": [
           "id",
-          "started_at"
+          "started_at",
+          "paused_seconds"
         ],
         "properties": {
           "ended_at": {
@@ -21907,17 +22261,68 @@
               "null"
             ],
             "format": "date-time",
-            "description": "Null while the timer runs."
+            "description": "Null while the timer runs or is paused."
           },
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when the timer is paused; null while it runs, and once stopped."
+          },
+          "paused_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long its ended Pauses lasted together: not reading time."
           },
           "started_at": {
             "type": "string",
             "format": "date-time"
           }
         }
+      },
+      "SittingStop": {
+        "type": "object",
+        "description": "How to stop a timer. A time left out keeps its value; the end is then now.",
+        "properties": {
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ended_seconds_ago": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How long ago the timer stopped, for one confirmed after the press that\nstopped it. Ignored with `ended_at`.",
+            "minimum": 0
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Where you are, in the unit of the Edition's Format, as\n`add_progress_entry` takes it. Required while the Reading is in progress."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
       },
       "SittingTimes": {
         "type": "object",
