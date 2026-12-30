@@ -1,5 +1,13 @@
 # shelf
 
+[![Deploy](https://github.com/Lmottet/shelf/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/Lmottet/shelf/actions/workflows/deploy.yml)
+[![CI (nightly)](https://github.com/Lmottet/shelf/actions/workflows/ci.yml/badge.svg?branch=main&event=schedule)](https://github.com/Lmottet/shelf/actions/workflows/ci.yml?query=event%3Aschedule)
+[![License](https://img.shields.io/github/license/Lmottet/shelf)](LICENSE)
+[![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FLmottet%2Fshelf%2Fmain%2Frust-toolchain.toml&query=%24.toolchain.channel&label=Rust)](rust-toolchain.toml)
+[![axum](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FLmottet%2Fshelf%2Fmain%2Fapps%2Fapi%2FCargo.toml&query=%24.dependencies.axum&label=axum)](apps/api/Cargo.toml)
+[![React](https://img.shields.io/github/package-json/dependency-version/Lmottet/shelf/react?filename=apps%2Fweb%2Fpackage.json&label=React)](apps/web/package.json)
+[![Expo](https://img.shields.io/github/package-json/dependency-version/Lmottet/shelf/expo?filename=apps%2Fmobile%2Fpackage.json&label=Expo)](apps/mobile/package.json)
+
 Shelf is the technical name of **Hexbound**: track the books you own, want and read, in shared Libraries. A Rust API with a web app and an Android app.
 
 | Folder              | What                                                 | Docs                                                         |
