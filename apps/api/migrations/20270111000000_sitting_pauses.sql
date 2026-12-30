@@ -18,8 +18,10 @@ CREATE INDEX sitting_pauses_sitting_idx ON sitting_pauses (sitting_id);
 -- The Progress entry saved when a Sitting ended.
 CREATE TABLE sitting_entries (
     sitting_id uuid PRIMARY KEY REFERENCES sittings (id) ON DELETE CASCADE,
-    entry_id   uuid NOT NULL UNIQUE REFERENCES progress_entries (id) ON DELETE CASCADE
+    entry_id   uuid NOT NULL REFERENCES progress_entries (id) ON DELETE CASCADE
 );
+
+CREATE INDEX sitting_entries_entry_idx ON sitting_entries (entry_id);
 
 -- Progress entries that finishing a Reading added by itself: they go again
 -- when the Reading is no longer finished.

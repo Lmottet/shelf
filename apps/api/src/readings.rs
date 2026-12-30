@@ -316,9 +316,10 @@ pub(crate) struct UpdateReading {
 /// Edit one of your Readings.
 ///
 /// Ending a Reading stops its unfinished Sitting, at the start of the Pause if
-/// it is paused. Finishing one that way also logs the end of the book, when the
-/// Edition's Length says where that is; that entry goes again once the Reading
-/// is no longer finished. Another User's item, or a Reading that is not on that
+/// it is paused. Finishing one in progress also logs the end of the book, when
+/// the Edition's Length says where that is and there is a day for it. That
+/// entry follows a corrected finish date, and goes again once the Reading is no
+/// longer finished on a known day, or at all. Another User's item, or a Reading that is not on that
 /// item, is a 404.
 #[utoipa::path(
     patch,
@@ -390,14 +391,31 @@ pub(crate) async fn update_reading(
     }
     if current.outcome.is_none()
         && let Some(outcome) = outcome
-        && let Some(stopped) =
-            sittings::stop_for_ending(&mut tx, user.id, reading, state.clock.now()).await?
-        && outcome == Outcome::Finished
     {
-        let on = updated.finished_on.unwrap_or(stopped.day);
-        let entry = progress::add_at_end(&mut tx, &state.clock, user.id, item, reading, on).await?;
-        if let Some(entry) = entry {
-            sittings::hold_entry(&mut tx, stopped.sitting, entry).await?;
+        let stopped =
+            sittings::stop_for_ending(&mut tx, user.id, reading, state.clock.now()).await?;
+        // With no finish date and no timer, the end was reached on no known day.
+        let on = updated
+            .finished_on
+            .or_else(|| stopped.as_ref().map(|s| s.day));
+        if outcome == Outcome::Finished
+            && let Some(on) = on
+        {
+            let entry =
+                progress::add_at_end(&mut tx, &state.clock, user.id, item, reading, on).await?;
+            if let (Some(stopped), Some(entry)) = (stopped, entry) {
+                sittings::hold_entry(&mut tx, stopped.sitting, entry).await?;
+            }
+        }
+    } else if was_finished
+        && outcome == Some(Outcome::Finished)
+        && updated.finished_on != current.finished_on
+    {
+        match updated.finished_on {
+            Some(on) => {
+                progress::move_finish_entries(&mut tx, &state.clock, reading, on).await?;
+            }
+            None => progress::remove_finish_entries(&mut tx, reading).await?,
         }
     }
     let reading = answer_one(&mut tx, updated).await?;

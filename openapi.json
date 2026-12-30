@@ -11058,7 +11058,7 @@
           "readings"
         ],
         "summary": "Edit one of your Readings.",
-        "description": "Ending a Reading stops its unfinished Sitting, at the start of the Pause if\nit is paused. Finishing one that way also logs the end of the book, when the\nEdition's Length says where that is; that entry goes again once the Reading\nis no longer finished. Another User's item, or a Reading that is not on that\nitem, is a 404.",
+        "description": "Ending a Reading stops its unfinished Sitting, at the start of the Pause if\nit is paused. Finishing one in progress also logs the end of the book, when\nthe Edition's Length says where that is and there is a day for it. That\nentry follows a corrected finish date, and goes again once the Reading is no\nlonger finished on a known day, or at all. Another User's item, or a Reading that is not on that\nitem, is a 404.",
         "operationId": "update_reading",
         "parameters": [
           {
@@ -12654,6 +12654,7 @@
           "sittings"
         ],
         "summary": "Resume your paused timer.",
+        "description": "The Pause ends now, and is kept.",
         "operationId": "resume_sitting",
         "parameters": [
           {

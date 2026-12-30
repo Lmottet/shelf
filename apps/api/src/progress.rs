@@ -415,9 +415,10 @@ pub(crate) async fn add_on_or_after_start(
 }
 
 /// Log the end of the book on a Reading of the owner's that was just finished,
-/// dated `on` held within the Reading and not after today. Answers the entry,
-/// or nothing while the Length that says where the end is stays unknown. It
-/// goes again with [`remove_finish_entries`].
+/// dated `on` held within the Reading and not after today. Answers the entry
+/// that says so, the one already there if the Reading stood at its end, or
+/// nothing while the Length that says where that is stays unknown. An entry
+/// added here goes again with [`remove_finish_entries`].
 pub(crate) async fn add_at_end(
     conn: &mut PgConnection,
     clock: &Clock,
@@ -435,6 +436,20 @@ pub(crate) async fn add_at_end(
     let Some(position) = end else {
         return Ok(None);
     };
+    let held = of_readings(&mut *conn, &[reading.get()])
+        .await?
+        .remove(&reading.get())
+        .and_then(|held| held.position_in(unit));
+    if held == Some(position) {
+        let latest = sqlx::query_scalar!(
+            "SELECT id FROM progress_entries WHERE reading_id = $1
+             ORDER BY logged_on DESC, created_at DESC, id DESC LIMIT 1",
+            reading.get()
+        )
+        .fetch_one(conn)
+        .await?;
+        return Ok(Some(ProgressEntryId::from(latest)));
+    }
     let on = target.held_date(on, clock.today_in_paris());
     let id = ProgressEntryId::new();
     insert(conn, id, reading, unit, position, on, clock.now()).await?;
@@ -445,6 +460,28 @@ pub(crate) async fn add_at_end(
     .execute(conn)
     .await?;
     Ok(Some(id))
+}
+
+/// Date the entries that finishing a Reading added by itself `on`, or today if
+/// that is earlier. Whose it is is the caller's call.
+pub(crate) async fn move_finish_entries(
+    conn: &mut PgConnection,
+    clock: &Clock,
+    reading: ReadingId,
+    on: Day,
+) -> Result<(), sqlx::Error> {
+    let on = Day(on.0.min(clock.today_in_paris()));
+    sqlx::query!(
+        "UPDATE progress_entries p SET logged_on = $2, updated_at = $3
+         FROM finish_entries f
+         WHERE p.id = f.entry_id AND p.reading_id = $1",
+        reading.get(),
+        on as Day,
+        clock.now()
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// Remove the entries that finishing a Reading added by itself. Whose it is is

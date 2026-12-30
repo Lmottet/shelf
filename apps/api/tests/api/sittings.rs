@@ -418,6 +418,48 @@ async fn finishing_a_reading_stops_its_timer_at_the_end_of_the_book(pool: PgPool
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn finishing_without_a_timer_logs_the_end_of_the_book(pool: PgPool) {
+    let book = book(pool).await;
+    let progress = format!(
+        "/me/library/items/{}/readings/{}/progress",
+        book.item, book.reading
+    );
+    let logged = json!({ "position": 40, "on": "2026-02-01" });
+    assert_eq!(book.call("POST", &progress, Some(logged)).await.0, 201);
+
+    assert_eq!(book.finish().await.0, 200);
+    assert_eq!(book.positions().await, [300, 40]);
+
+    // A corrected finish date takes the entry along.
+    let earlier = json!({ "finished_on": "2026-02-05" });
+    assert_eq!(book.end_reading(earlier).await.0, 200);
+    let (_, list) = book.call("GET", &progress, None).await;
+    assert_eq!(list[0]["on"], "2026-02-05", "{list}");
+
+    let resume = json!({ "finished_on": null });
+    assert_eq!(book.end_reading(resume).await.0, 200);
+    assert_eq!(book.positions().await, [40]);
+
+    // Finished on an unknown day: the end is reached on none.
+    let unknown = json!({ "outcome": "finished" });
+    assert_eq!(book.end_reading(unknown).await.0, 200);
+    assert_eq!(book.positions().await, [40]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn finishing_from_the_last_page_logs_it_once(pool: PgPool) {
+    let book = book(pool).await;
+    let (_, timer) = book.start().await;
+    book.wait(5);
+    assert_eq!(book.stop(&timer, json!({ "position": 300 })).await.0, 200);
+    let (_, again) = book.start().await;
+    assert_eq!(again["ended_at"], Value::Null);
+    book.wait(5);
+    assert_eq!(book.finish().await.0, 200);
+    assert_eq!(book.positions().await, [300]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn stopping_a_reading_stops_its_timer_and_logs_nothing(pool: PgPool) {
     let book = book(pool).await;
     book.start().await;

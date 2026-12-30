@@ -7637,9 +7637,10 @@ export const getUpdateReadingUrl = (id: string,
 
 /**
  * Ending a Reading stops its unfinished Sitting, at the start of the Pause if
- * it is paused. Finishing one that way also logs the end of the book, when the
- * Edition's Length says where that is; that entry goes again once the Reading
- * is no longer finished. Another User's item, or a Reading that is not on that
+ * it is paused. Finishing one in progress also logs the end of the book, when
+ * the Edition's Length says where that is and there is a day for it. That
+ * entry follows a corrected finish date, and goes again once the Reading is no
+ * longer finished on a known day, or at all. Another User's item, or a Reading that is not on that
  * item, is a 404.
  * @summary Edit one of your Readings.
  */
@@ -8575,6 +8576,7 @@ export const getResumeSittingUrl = (id: string,
 }
 
 /**
+ * The Pause ends now, and is kept.
  * @summary Resume your paused timer.
  */
 export const resumeSitting = async (id: string,

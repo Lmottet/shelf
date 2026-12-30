@@ -120,12 +120,15 @@ function StopForm({ asks, isBusy, overdue, onStop, onCancel, onDirty }: Readonly
   const { values, setTyped, isDirty, position } = useAsked(asks);
   const [isInvalid, setIsInvalid] = useState(false);
 
+  const [isTimeDirty, setIsTimeDirty] = useState(false);
+  const isAnyDirty = isDirty || isTimeDirty;
+
   useEffect(() => {
-    onDirty(isDirty);
+    onDirty(isAnyDirty);
     return () => {
       onDirty(false);
     };
-  }, [isDirty, onDirty]);
+  }, [isAnyDirty, onDirty]);
 
   const stop = (times: SittingStop) => {
     setIsInvalid(position === null);
@@ -144,7 +147,7 @@ function StopForm({ asks, isBusy, overdue, onStop, onCancel, onDirty }: Readonly
 
   if (overdue) {
     return (
-      <SittingTimesForm startedAt={overdue.startedAt} isBusy={isBusy} before={fields} onDirty={onDirty} onSave={stop}>
+      <SittingTimesForm startedAt={overdue.startedAt} isBusy={isBusy} before={fields} onDirty={setIsTimeDirty} onSave={stop}>
         {overdue.discard}
       </SittingTimesForm>
     );

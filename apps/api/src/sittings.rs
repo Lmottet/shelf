@@ -581,7 +581,7 @@ pub(crate) async fn stop(
     let at = to_minute(input.ended_at.unwrap_or(pressed));
     let stopped = end(&mut tx, user.id, &held, from, at, now).await?;
     if let Some(position) = input.position {
-        let day = stopped.ended_at.map_or(now, |to| to);
+        let day = stopped.ended_at.unwrap_or(now);
         let entry = progress::add_on_or_after_start(
             &mut tx,
             &state.clock,
@@ -653,6 +653,8 @@ pub(crate) async fn pause(
 }
 
 /// Resume your paused timer.
+///
+/// The Pause ends now, and is kept.
 #[utoipa::path(
     post,
     operation_id = "resume_sitting",
