@@ -14,7 +14,7 @@ import { PageTitle } from '@/components/layout/PageTitle';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Cover } from '@/components/ui/cover';
 import { useEdition } from '@/domain/edition/queries';
-import { useDebounced } from '@/utils/use-debounced';
+import { useDebounced } from '@/hooks/use-debounced';
 
 import { BookForm, useBookForm } from './BookForm';
 import { BookSeries } from './BookSeries';
@@ -83,7 +83,7 @@ export function BookPage() {
     <WithBeside>
       {/* A book chosen beside this one starts afresh. */}
       <div key={editionId} className='w-full max-w-4xl min-w-0'>
-        <Loaded query={edition}>
+        <Loaded query={edition} isOneThing>
           {(book) => (
             <DirtyProvider>
               <Book edition={book} />

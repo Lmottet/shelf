@@ -11,7 +11,7 @@ import { errorMessageKey } from '@shelf/shared';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
-import { findLosses, useGotIt, useRemoveItem } from '@/domain/library-item/queries';
+import { useFindLosses, useGotIt, useRemoveItem } from '@/domain/library-item/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatList } from '@/utils/format';
 
@@ -30,11 +30,12 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
     page.takeFocus();
   });
   const remove = useRemoveItem(item, onRemoved);
+  const findLosses = useFindLosses(item);
   const check = useMutation({
     // Only reads what would be lost.
     meta: { modifies: [] },
     mutationFn: async () => {
-      const losses = await findLosses(item);
+      const { losses } = await findLosses();
       return losses.map((loss) => t(`removal.${loss}`));
     },
     onSuccess: (found) => {

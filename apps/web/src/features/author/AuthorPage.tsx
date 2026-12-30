@@ -63,7 +63,9 @@ export function AuthorPage() {
 
   return (
     <div key={authorId} className='flex w-full max-w-3xl min-w-0 flex-col gap-6'>
-      <Loaded query={author}>{(found) => <Books author={found} />}</Loaded>
+      <Loaded query={author} isOneThing>
+        {(found) => <Books author={found} />}
+      </Loaded>
     </div>
   );
 }

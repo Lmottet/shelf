@@ -120,7 +120,9 @@ export function SeriesPage() {
 
   return (
     <div key={seriesId} className='flex w-full max-w-3xl min-w-0 flex-col gap-6'>
-      <Loaded query={series}>{(found) => <Books series={found} />}</Loaded>
+      <Loaded query={series} isOneThing>
+        {(found) => <Books series={found} />}
+      </Loaded>
     </div>
   );
 }

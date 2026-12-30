@@ -68,6 +68,21 @@ describe('Loans', () => {
     expect(await within(screen.getByRole('dialog')).findByText('No book to lend right now.')).toBeVisible();
   });
 
+  it('asks before leaving with a Loan half typed', async () => {
+    fakeLoans({ items: [anItem('Kindred')] });
+    const namesUrl = apiUrl(getListUserNamesUrl());
+    server.use(http.get(namesUrl, () => HttpResponse.json([{ id: 'marc', display_name: 'Marc' }])));
+    const { user, router } = renderApp('/library/loans', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Lend a book' }));
+    await user.click(await screen.findByRole('button', { name: /Kindred/ }));
+    await screen.findByRole('option', { name: 'Marc' });
+    await user.selectOptions(screen.getByLabelText('Lent to'), 'marc');
+    void router.navigate({ to: '/library' });
+
+    expect(await screen.findByRole('alertdialog', { name: /leave/i })).toBeVisible();
+  });
+
   it('keeps a returned Loan where it was until the search changes', async () => {
     const loan = aLoan('Kindred', { started_on: '2026-01-05' });
     const held = fakeLoans({ own: [loan] });

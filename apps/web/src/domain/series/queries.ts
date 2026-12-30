@@ -16,6 +16,7 @@ import { seriesKeys, seriesQueryOptions } from '@shelf/shared';
 import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
+import { fold } from '@/utils/fold';
 
 /** The Series whose name holds a text. Blank asks nothing. */
 export function useSeriesSearch(text: string, { keepsPrevious = false } = {}) {
@@ -28,15 +29,20 @@ export function useSeriesSearch(text: string, { keepsPrevious = false } = {}) {
   });
 }
 
-/** Puts a book in a Series, or changes its position there. `name` creates the Series first. */
+/** A name as compared: accents, case and spacing aside. */
+const comparable = (name: string) => fold(name).trim().replaceAll(/\s+/g, ' ');
+
+/** Puts a book in a Series, or changes its position there. `name` is the Series so named, created if there is none. */
 export function useSetSeries(editionId: string) {
   return useMutation({
     meta: { modifies: ['series'], awaited: true },
     mutationFn: async ({ seriesId, name = '', place }: { seriesId?: string; name?: string; place: SeriesPlace }) => {
       let id = seriesId;
       if (id === undefined) {
-        const created = await unwrap(createSeries({ name }));
-        id = created.id;
+        const found = await unwrap(searchSeries({ q: name }));
+        const same = found.find((series) => comparable(series.name) === comparable(name));
+        const series = same ?? (await unwrap(createSeries({ name })));
+        id = series.id;
       }
       return unwrap(setEditionSeries(editionId, id, place));
     },
@@ -88,7 +94,7 @@ export function useRenameSeries(id: string) {
  */
 function useForgetSeries(id: string) {
   const queryClient = useQueryClient();
-  const searches = { queryKey: ['series', 'search'] };
+  const searches = { queryKey: seriesKeys.searches() };
   return async (leave: () => Promise<unknown>) => {
     await queryClient.cancelQueries(searches);
     await leave();

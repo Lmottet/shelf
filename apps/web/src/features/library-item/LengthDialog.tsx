@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition, Format, LengthChange } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
+import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
@@ -46,6 +47,7 @@ interface LengthFormProps {
 function LengthForm({ format, error, isBusy, onSave }: Readonly<LengthFormProps>) {
   const { t } = useTranslation('libraryItem');
   const form = useForm<Values>({ defaultValues: { hours: '', count: '' } });
+  const { isDirty } = form.formState;
 
   const field = (name: keyof Values, label: string, max: number) => (
     <Field
@@ -70,6 +72,7 @@ function LengthForm({ format, error, isBusy, onSave }: Readonly<LengthFormProps>
     <FieldMessagesContext value='libraryItem'>
       <Form {...form}>
         <form noValidate className='flex flex-col gap-4' onSubmit={(event) => void submit(event)}>
+          <UnsavedChangesGuard unsaved={() => isDirty} />
           <div className='flex gap-3'>
             {format === 'audio' ? field('hours', t('length.hours'), MAX_HOURS) : null}
             {field('count', t(labels[format]), lengthMaximums[format])}

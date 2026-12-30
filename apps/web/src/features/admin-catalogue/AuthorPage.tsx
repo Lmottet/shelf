@@ -14,7 +14,9 @@ import { EntryPage, type ReadTarget } from './EntryPage';
 const route = getRouteApi('/_authenticated/_frame/admin/catalogue/authors/$authorId');
 
 const Target: ReadTarget = ({ id, children }) => (
-  <Loaded query={useAuthor(id)}>{(author) => children(author, <AuthorList editions={author.editions} open={undefined} />)}</Loaded>
+  <Loaded query={useAuthor(id)} isOneThing>
+    {(author) => children(author, <AuthorList editions={author.editions} open={undefined} />)}
+  </Loaded>
 );
 
 function Saved({ author }: Readonly<{ author: Author }>) {
@@ -42,7 +44,11 @@ function Saved({ author }: Readonly<{ author: Author }>) {
 }
 
 function Read({ id }: Readonly<{ id: string }>) {
-  return <Loaded query={useAuthor(id)}>{(author) => <Saved author={author} />}</Loaded>;
+  return (
+    <Loaded query={useAuthor(id)} isOneThing>
+      {(author) => <Saved author={author} />}
+    </Loaded>
+  );
 }
 
 /** An Author to rename, merge or delete. */

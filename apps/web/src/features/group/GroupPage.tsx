@@ -4,7 +4,7 @@ import { AddressInput } from '@/components/base/AddressInput';
 import { Loading } from '@/components/feedback/Loading';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useOwnedSearch } from '@/domain/edition/queries';
-import { useDebounced } from '@/utils/use-debounced';
+import { useDebounced } from '@/hooks/use-debounced';
 
 import { Found } from './Found';
 import { Members } from './Members';

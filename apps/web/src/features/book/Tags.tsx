@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { useToggleTag } from '@/domain/library-item/record';
+import { useToggleTag, useUnsavedTags } from '@/domain/library-item/record';
 import { useOwnSuggestions, useSuggestTag, useTags } from '@/domain/tag/queries';
 import { fold } from '@/utils/fold';
 
@@ -177,11 +177,12 @@ export function Tags({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const toggle = useToggleTag(item);
   const { editing, open, close, opener } = useEditing();
   const isPicking = editing !== null;
-  const all = useTags(isPicking || toggle.isPending);
-  // A choice shows at once and flips back if refused.
-  const pending = toggle.isPending ? toggle.variables : undefined;
-  const added = pending?.attached ? (all.data ?? []).filter((tag) => tag.id === pending.tagId) : [];
-  const shown: Tag[] = [...item.tags.filter((tag) => tag.id !== pending?.tagId), ...added];
+  const unsaved = useUnsavedTags(item.id);
+  const all = useTags(isPicking || unsaved.length > 0);
+  // Each choice shows at once and flips back if refused: the latest press on a Tag says how.
+  const pending = new Map(unsaved.map((press) => [press.tagId, press.attached]));
+  const added = (all.data ?? []).filter((tag) => pending.get(tag.id) === true);
+  const shown: Tag[] = [...item.tags.filter((tag) => !pending.has(tag.id)), ...added];
   const group = (label: string, list: Tag[], isNamed = false) =>
     list.length > 0 ? (
       <TagList label={label} isNamed={isNamed}>

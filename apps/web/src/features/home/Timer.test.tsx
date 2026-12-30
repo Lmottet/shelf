@@ -171,7 +171,7 @@ describe('The timer on Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
-    await user.click(screen.getByRole('button', { name: 'Stop and save' }));
+    expect(screen.queryByRole('button', { name: /^Pause/ })).not.toBeInTheDocument();
     const end = await screen.findByLabelText('End');
     expect(end).toHaveValue('');
     await user.type(end, '2026-01-10T21:00');
@@ -206,7 +206,6 @@ describe('The timer on Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
-    await user.click(screen.getByRole('button', { name: 'Stop and save' }));
     await user.type(await screen.findByLabelText('End'), '2026-01-10T21:00');
     await user.click(screen.getByRole('button', { name: 'Save the times' }));
 

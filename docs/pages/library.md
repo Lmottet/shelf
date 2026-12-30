@@ -63,7 +63,7 @@ While a book is being read, one press shows only those (the "reading" status fil
   Edition's Length is unknown, the book just started offers to add the page count, chapter count or
   duration (principles 4 and 8).
 - **Finish** a book being read in one press, dated today, then offer the rating, as on Home.
-- **Log progress** and **Stop** are in the menu beside Finish.
+- **Log progress** and **Stop** are in the menu beside Finish. Logging the last page asks "Finished?".
 - **Undo** a Finish or a Stop made here.
 
 A book you start or finish stays where it is until you leave the page or change the search,

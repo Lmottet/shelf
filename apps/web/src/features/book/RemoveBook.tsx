@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
-import { findLosses, useRemoveItem } from '@/domain/library-item/queries';
+import { useFindLosses, useRemoveItem } from '@/domain/library-item/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatList } from '@/utils/format';
 
@@ -15,23 +15,26 @@ import { formatList } from '@/utils/format';
 export function useRemoveBook(item: OwnLibraryItem) {
   const { t } = useTranslation(['book', 'libraryItem']);
   const language = useLanguage();
-  const [asked, setAsked] = useState<{ losses: string[] } | null>(null);
+  const [asked, setAsked] = useState<{ losses: string[]; openLoan: 'lent' | 'borrowed' | null } | null>(null);
+  const findLosses = useFindLosses(item);
   const [isAsking, setIsAsking] = useState(false);
   const remove = useRemoveItem(item, () => undefined);
   const check = useMutation({
     // Only reads what would be lost.
     meta: { modifies: [] },
-    mutationFn: () => findLosses(item),
-    onSuccess: (losses) => {
-      if (losses.length === 0 && !item.lent) {
+    mutationFn: findLosses,
+    onSuccess: ({ losses, openLoan }) => {
+      if (openLoan === null && losses.length === 0) {
         remove.mutate();
         return;
       }
-      setAsked({ losses: losses.map((loss) => t(`libraryItem:removal.${loss}`)) });
+      setAsked({ losses: losses.map((loss) => t(`libraryItem:removal.${loss}`)), openLoan });
       setIsAsking(true);
     },
   });
   const list = asked ? formatList(asked.losses, language) : '';
+  const openKey = asked?.openLoan === 'lent' ? 'stillLent' : 'stillBorrowed';
+  const stillOpen = asked?.openLoan ? t(openKey) : null;
 
   return {
     error: check.error ?? remove.error,
@@ -45,9 +48,7 @@ export function useRemoveBook(item: OwnLibraryItem) {
         isOpen={isAsking}
         onOpenChange={setIsAsking}
         title={t('libraryItem:removal.title', { title: item.edition.title })}
-        description={[list ? t('libraryItem:removal.description', { losses: list }) : null, item.lent ? t('stillLent') : null]
-          .filter(Boolean)
-          .join(' ')}
+        description={[list ? t('libraryItem:removal.description', { losses: list }) : null, stillOpen].filter(Boolean).join(' ')}
         cancel={t('libraryItem:removal.cancel')}
         confirm={t('libraryItem:removal.confirm')}
         onConfirm={() => {

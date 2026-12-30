@@ -221,7 +221,8 @@ export const seriesKeys = {
   /** One Series with its books (`GET /series/{id}`). */
   detail: (id: string) => [...seriesKeys.all, 'detail', id] as const,
   /** The Series whose name holds a text (`GET /series?q=`). */
-  search: (text: string) => ['series', 'search', text] as const,
+  searches: () => ['series', 'search'] as const,
+  search: (text: string) => [...seriesKeys.searches(), text] as const,
 };
 
 /** Cache keys for members. */
@@ -259,7 +260,8 @@ export const authorKeys = {
   /** One Author with their books (`GET /authors/{id}`). */
   detail: (id: string) => ['authors', 'detail', id] as const,
   /** The Authors whose name holds a text (`GET /authors?q=`). */
-  search: (text: string) => ['authors', 'search', text] as const,
+  searches: () => ['authors', 'search'] as const,
+  search: (text: string) => [...authorKeys.searches(), text] as const,
 };
 
 /** Cache keys for Loans. */

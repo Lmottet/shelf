@@ -11,16 +11,19 @@
     "who": "Going: {{names}}",
     "nobody": "Nobody has said they’re going yet.",
     "peekGoing": "You’re going",
-    "peekNotGoing": "Not going"
+    "peekNotGoing": "Not going",
+    "started": "On now"
   },
   "numbers": {
     "label": "Your reading",
     "goalOf": "{{progress}} of {{target}}",
-    "books": "books this year",
-    "pages": "pages this year",
     "goalReached": "Goal reached.",
     "streak_one": "day in a row",
     "streak_other": "days in a row",
-    "newBadge": "New badge: {{name}}."
+    "newBadge": "New badge: {{name}}.",
+    "books_one": "book this year",
+    "books_other": "books this year",
+    "pages_one": "page this year",
+    "pages_other": "pages this year"
   }
 }

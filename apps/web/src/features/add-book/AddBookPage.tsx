@@ -9,11 +9,11 @@ import { normalizeIsbn } from '@shelf/shared';
 
 import { useBarcodeReader } from '@/capabilities/barcode-reader/context';
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useLookup } from '@/domain/edition/queries';
 import { isLenderUnknown } from '@/features/library-item/use-take-book';
 
 import { useAdded } from './Added';
@@ -37,13 +37,17 @@ export function AddBookPage() {
   const [typed, setTyped] = useState<string | null>(null);
   const [isEntered, setIsEntered] = useState(false);
   const [askedFor, setAskedFor] = useState<string | null>(null);
+  /** The book to ask of next, once what is filled in for another may be dropped. */
+  const [next, setNext] = useState<string | null>(null);
+  const askOf = (itemId: string) => {
+    setAskedFor(itemId);
+    ask(itemId);
+  };
   const fieldRef = useRef<HTMLInputElement>(null);
   const address = asked === undefined ? undefined : String(asked);
   const text = typed ?? address ?? '';
   const isbn = address === undefined ? undefined : (normalizeIsbn(address) ?? undefined);
   const isWrong = isWrongIsbn(text) || (isEntered && text !== '' && normalizeIsbn(text) === null);
-  // An unknown ISBN has its own link, which carries it.
-  const isUnknown = useLookup(isbn).state === 'not_found';
   const toAsk = books.find((book) => book.itemId === asking);
   const reader = useBarcodeReader();
   // Phones and tablets: a laptop's webcam is no barcode scanner.
@@ -70,6 +74,20 @@ export function AddBookPage() {
 
   const hint = `${id}-hint`;
 
+  /** What the field now holds: a complete ISBN is looked up at once. */
+  const enter = (text: string) => {
+    setTyped(text);
+    setIsEntered(false);
+    const complete = completeIsbn(text);
+    if (complete) {
+      look(complete);
+      // The next one typed or scanned replaces it.
+      requestAnimationFrame(() => {
+        if (fieldRef.current?.value === text) fieldRef.current.select();
+      });
+    } else if (asked !== undefined) look(undefined);
+  };
+
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setIsEntered(true);
@@ -77,8 +95,18 @@ export function AddBookPage() {
     if (next) look(next);
   };
 
-  // Added: empty and ready for the next one.
-  const ready = () => {
+  /** The ISBN on screen now; none once the page is left. */
+  const shownRef = useRef<string>(undefined);
+  useEffect(() => {
+    shownRef.current = isbn;
+    return () => {
+      shownRef.current = undefined;
+    };
+  }, [isbn]);
+
+  // Added: empty and ready for the next one, unless that one is being typed already.
+  const ready = (added: string) => {
+    if (shownRef.current !== added) return;
     setTyped(null);
     setIsEntered(false);
     look(undefined);
@@ -109,20 +137,22 @@ export function AddBookPage() {
                   event.target.select();
                 }}
                 onChange={(event) => {
-                  const next = event.target.value;
-                  setTyped(next);
-                  setIsEntered(false);
-                  const complete = completeIsbn(next);
-                  if (complete) {
-                    look(complete);
-                    // The next one typed or scanned replaces it.
-                    const input = event.target;
-                    requestAnimationFrame(() => {
-                      if (input.value === next) input.select();
-                    });
-                  } else if (asked !== undefined) look(undefined);
+                  enter(event.target.value);
                 }}
               />
+              {/^\d{9}$/.test(text.replaceAll(/[\s-]/g, '')) ? (
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='tabular h-11'
+                  aria-label={t('endsInX')}
+                  onClick={() => {
+                    enter(`${text}X`);
+                  }}
+                >
+                  X
+                </Button>
+              ) : null}
               {canScan ? (
                 <Button
                   type='button'
@@ -146,15 +176,13 @@ export function AddBookPage() {
               {t('invalidIsbn')}
             </p>
           ) : null}
-          {isUnknown ? null : (
-            <Link
-              to='/library/add/manual'
-              search={{ as: intent }}
-              className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
-            >
-              {t('noIsbn')}
-            </Link>
-          )}
+          <Link
+            to='/library/add/manual'
+            search={{ as: intent }}
+            className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
+          >
+            {t('noIsbn')}
+          </Link>
         </div>
       </div>
       {isScanning ? (
@@ -166,18 +194,40 @@ export function AddBookPage() {
         />
       ) : null}
       <ScanList repeated={repeated} />
-      {isbn === undefined ? null : <LookupResult key={isbn} isbn={isbn} onAdded={ready} />}
+      {isbn === undefined ? null : (
+        <LookupResult
+          key={isbn}
+          isbn={isbn}
+          onAdded={() => {
+            ready(isbn);
+          }}
+        />
+      )}
       <div className={books.length > 0 ? 'flex flex-col gap-4' : 'contents'}>
         <JustAdded
           onAsk={(itemId) => {
-            setAskedFor(itemId);
-            ask(itemId);
+            if (dirtyRef.current) setNext(itemId);
+            else askOf(itemId);
           }}
         />
         {toAsk && isLenderUnknown(toAsk.how, toAsk.loan) ? (
           <LoanForm key={toAsk.itemId} book={toAsk} isAskedFor={askedFor === toAsk.itemId} onClose={() => fieldRef.current?.focus()} />
         ) : null}
       </div>
+      <ConfirmDialog
+        isOpen={next !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setNext(null);
+        }}
+        title={t('dropLender.title')}
+        description={t('dropLender.description')}
+        cancel={t('dropLender.cancel')}
+        confirm={t('dropLender.confirm')}
+        onConfirm={() => {
+          dirtyRef.current = false;
+          if (next) askOf(next);
+        }}
+      />
     </div>
   );
 }

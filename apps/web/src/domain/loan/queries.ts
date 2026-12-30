@@ -47,7 +47,7 @@ export function useStartLoan(itemId: string) {
 }
 
 const itemLoansQuery = (itemId: string) => ({
-  meta: { shows: loanSubjects },
+  meta: { shows: loanSubjects, editions: (loans: OwnLoan[]) => loans.map((loan) => loan.edition) },
   queryKey: libraryKeys.loans(itemId),
   queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listItemLoans(itemId, { signal })),
 });

@@ -276,6 +276,29 @@ describe('a borrowed book', () => {
 });
 
 describe('adding by hand', () => {
+  it('reuses the Author already there, however the name is cased and accented', async () => {
+    const held = fakeLibrary();
+    catalogue();
+    const edition = anEdition('A Zine');
+    const created: unknown[] = [];
+    server.use(
+      http.get(urlSearchAuthors, () => HttpResponse.json([{ id: 'a-1', name: 'Émile Zola' }])),
+      http.post(urlCreateEdition, async ({ request }) => {
+        created.push(await request.json());
+        return HttpResponse.json(edition, { status: 201 });
+      }),
+    );
+    addHandler(held, edition);
+    const { user } = renderApp('/library/add/manual', en);
+
+    await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'A Zine');
+    await user.type(screen.getByRole('textbox', { name: 'Authors' }), 'emile  zola{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Wishlist: A Zine' }));
+
+    expect(await screen.findByRole('region', { name: 'Just added' })).toBeInTheDocument();
+    expect(created).toMatchObject([{ authors: [{ id: 'a-1' }] }]);
+  });
+
   it('creates the book, adds it and returns to the field, keeping the list', async () => {
     const held = fakeLibrary();
     catalogue();
@@ -344,6 +367,19 @@ describe('adding by hand', () => {
 
     expect(await press('Add as owned: A Zine')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+  });
+
+  it('marks a book Hexbound has that is already yours', async () => {
+    const edition = anEdition('A Zine');
+    const item = { ...anItem('A Zine'), edition };
+    fakeLibrary(item);
+    catalogue([edition]);
+    const { user } = renderApp('/library/add/manual', en);
+
+    await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'Zine');
+    const matches = await screen.findByRole('region', { name: 'Already in Hexbound' });
+
+    expect(await within(matches).findByText('You have it')).toBeVisible();
   });
 
   it('offers the book that already has the ISBN', async () => {

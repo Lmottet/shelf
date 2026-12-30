@@ -41,9 +41,7 @@ export function MeetingCard({ meeting, now, onOpen }: Readonly<{ meeting: Meetin
         <p className='tabular text-sm'>{formatMeetingTimes(meeting.starts_at, meeting.ends_at, language, now)}</p>
         <MeetingPlace meeting={meeting} />
         <MeetingBooks references={meeting.references} stacked />
-        {isCancelled ? null : (
-          <p className='tabular text-sm text-muted-foreground'>{going > 0 ? t('goingCount', { count: going }) : t('nobodyGoing')}</p>
-        )}
+        <p className='tabular text-sm text-muted-foreground'>{going > 0 ? t('goingCount', { count: going }) : t('nobodyGoing')}</p>
       </div>
       <YourAnswer meeting={meeting} className='shrink-0 sm:max-w-56 sm:items-end' />
     </li>

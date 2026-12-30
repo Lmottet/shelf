@@ -18,7 +18,9 @@ const entryOf = (series: Series): Entry => ({
 });
 
 const Target: ReadTarget = ({ id, children }) => (
-  <Loaded query={useSeries(id)}>{(series) => children(entryOf(series), <SeriesList rows={series.rows} open={undefined} />)}</Loaded>
+  <Loaded query={useSeries(id)} isOneThing>
+    {(series) => children(entryOf(series), <SeriesList rows={series.rows} open={undefined} />)}
+  </Loaded>
 );
 
 function Saved({ series }: Readonly<{ series: Series }>) {
@@ -43,7 +45,11 @@ function Saved({ series }: Readonly<{ series: Series }>) {
 }
 
 function Read({ id }: Readonly<{ id: string }>) {
-  return <Loaded query={useSeries(id)}>{(series) => <Saved series={series} />}</Loaded>;
+  return (
+    <Loaded query={useSeries(id)} isOneThing>
+      {(series) => <Saved series={series} />}
+    </Loaded>
+  );
 }
 
 /** A Series to rename, merge or delete. */

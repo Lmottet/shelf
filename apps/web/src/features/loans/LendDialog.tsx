@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
+import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,6 @@ import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 import { useLanguage } from '@/libs/i18n';
 import { hasWords } from '@/utils/match-words';
 
-const nothing = () => undefined;
 const authorsOf = (item: OwnLibraryItem) => item.edition.authors.map((author) => author.name).join(', ');
 
 /** Picks one of your owned books that is at home. */
@@ -84,6 +84,10 @@ function LendSteps({ onDone }: Readonly<{ onDone: () => void }>) {
   const language = useLanguage();
   const items = useOwnItems();
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const dirtyRef = useRef(false);
+  const onDirty = useCallback((isDirty: boolean) => {
+    dirtyRef.current = isDirty;
+  }, []);
 
   if (items.isPending) return <Loading />;
   if (items.isLoadingError) return <LoadFailure error={items.error} onRetry={() => void items.refetch()} />;
@@ -138,10 +142,11 @@ function LendSteps({ onDone }: Readonly<{ onDone: () => void }>) {
         cancel={t('cancel')}
         isFocused
         isPlain
-        onDirty={nothing}
+        onDirty={onDirty}
         onSaved={onDone}
         onCancel={onDone}
       />
+      <UnsavedChangesGuard unsaved={() => dirtyRef.current} />
     </div>
   );
 }

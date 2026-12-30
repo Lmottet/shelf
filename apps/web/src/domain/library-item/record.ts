@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery } from '@tanstack/react-query';
 
 import {
   addProgressEntry,
@@ -73,11 +73,12 @@ export function useQuotes(itemId: string) {
   });
 }
 
-/** A change to what one item records. */
+/** A change to what one item records. `scope` runs a choice's saves in order, and names them. */
 function useRecord<Variables, Result>(modifies: readonly Subject[], mutationFn: (variables: Variables) => Promise<Result>, scope?: string) {
   return useMutation({
     // Waited for, so that what was saved is on screen when the form closes.
     meta: { modifies, awaited: true },
+    mutationKey: scope === undefined ? undefined : [scope],
     scope: scope === undefined ? undefined : { id: scope },
     mutationFn,
   });
@@ -121,12 +122,26 @@ export const useClearRating = (itemId: string) =>
 export const useSetOwnership = (itemId: string) =>
   useRecord(['library-item'], (ownership: Ownership) => unwrap(updateLibraryItem(itemId, { ownership })));
 
+const tagsScope = (itemId: string) => `tags-${itemId}`;
+
+interface TagToggle {
+  tagId: string;
+  attached: boolean;
+}
+
 /** Attaches or detaches one Tag, in the order pressed. */
 export const useToggleTag = (item: OwnLibraryItem) =>
   useRecord(
     ['library-item'],
-    async ({ tagId, attached }: { tagId: string; attached: boolean }) => {
+    async ({ tagId, attached }: TagToggle) => {
       await (attached ? unwrap(applyTag(item.id, tagId)) : unwrap(detachTag(item.id, tagId)));
     },
-    `tags-${item.id}`,
+    tagsScope(item.id),
   );
+
+/** The presses on an item's Tags not saved yet, latest last. */
+export const useUnsavedTags = (itemId: string): TagToggle[] =>
+  useMutationState({
+    filters: { mutationKey: [tagsScope(itemId)], status: 'pending' },
+    select: (mutation) => mutation.state.variables as TagToggle,
+  });

@@ -16,8 +16,9 @@ import { PositionFields } from './PositionFields';
 /** The unit a book's Format is logged in. */
 const units = { physical: 'page', ebook: 'chapter', audio: 'remaining_minutes' } as const satisfies Record<Format, ProgressUnit>;
 
-/** Where the book stands, as the fields show it; nothing before the first entry. */
-const standing = ({ progress }: OwnLibraryItem): Typed => (progress ? typedOf(progress.unit, progress.position) : { hours: '', count: '' });
+/** Where the book stands, as the fields show it; nothing before the first entry in its Format's unit. */
+const standing = ({ progress, edition }: OwnLibraryItem): Typed =>
+  progress?.unit === units[edition.format] ? typedOf(progress.unit, progress.position) : { hours: '', count: '' };
 
 interface ProgressFormProps {
   item: OwnLibraryItem;

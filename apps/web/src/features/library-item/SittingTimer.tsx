@@ -33,6 +33,9 @@ const refOf = (held: RunningSitting) => ({ itemId: held.item_id, readingId: held
 
 const isTooLong = (error: unknown) => error instanceof ApiError && error.code === 'sitting_too_long';
 
+/** The longest a Sitting lasts, as the API has it. */
+const LONGEST = 24 * 60 * 60 * 1000;
+
 /** The time, read again every half minute. */
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
@@ -51,14 +54,35 @@ interface RunningProps {
   sitting: RunningSitting;
   title: string;
   isBusy: boolean;
+  /** Over a day old: it is no longer paused or resumed. */
+  isOld: boolean;
   onPause: () => void;
   onResume: () => void;
   /** Absent where Stop has already been pressed. */
   onStop?: () => void;
 }
 
+type ToggleProps = Pick<RunningProps, 'title' | 'isBusy' | 'onPause' | 'onResume'> & { isPaused: boolean };
+
+function Toggle({ isPaused, title, isBusy, onPause, onResume }: Readonly<ToggleProps>) {
+  const { t } = useTranslation('libraryItem');
+  return (
+    <Button
+      variant='outline'
+      size='sm'
+      className='h-9 max-sm:h-11'
+      disabled={isBusy}
+      aria-label={t(isPaused ? 'timer.resumeBook' : 'timer.pauseBook', { title })}
+      onClick={isPaused ? onResume : onPause}
+    >
+      {isPaused ? <Play aria-hidden /> : <Pause aria-hidden />}
+      {t(isPaused ? 'timer.resume' : 'timer.pause')}
+    </Button>
+  );
+}
+
 /** Since when the timer runs or is paused, how long it was read, and what to do with it. */
-function Running({ sitting, title, isBusy, onPause, onResume, onStop }: Readonly<RunningProps>) {
+function Running({ sitting, title, isBusy, isOld, onPause, onResume, onStop }: Readonly<RunningProps>) {
   const { t } = useTranslation('libraryItem');
   const language = useLanguage();
   const length = useSittingLength();
@@ -75,17 +99,7 @@ function Running({ sitting, title, isBusy, onPause, onResume, onStop }: Readonly
       </p>
       {onStop ? (
         <div className='flex flex-wrap gap-2'>
-          <Button
-            variant='outline'
-            size='sm'
-            className='h-9 max-sm:h-11'
-            disabled={isBusy}
-            aria-label={t(paused_at ? 'timer.resumeBook' : 'timer.pauseBook', { title })}
-            onClick={paused_at ? onResume : onPause}
-          >
-            {paused_at ? <Play aria-hidden /> : <Pause aria-hidden />}
-            {t(paused_at ? 'timer.resume' : 'timer.pause')}
-          </Button>
+          {isOld ? null : <Toggle isPaused={Boolean(paused_at)} title={title} isBusy={isBusy} onPause={onPause} onResume={onResume} />}
           <Button size='sm' className='h-9 max-sm:h-11' disabled={isBusy} aria-label={t('timer.stopBook', { title })} onClick={onStop}>
             <Square aria-hidden />
             {t('timer.stop')}
@@ -262,14 +276,18 @@ interface StartProps {
   /** The unfinished timer on another book, if any. */
   running: RunningSitting | null;
   isBusy: boolean;
+  /** Reads the other timer again, before asking where its book stands. */
+  onAsking: () => void;
   /** `first` is the timer to stop before starting, and where its book then stands. */
   onStart: (first?: { sitting: RunningSitting; position?: number }) => void;
 }
 
 /** Start, asking first when that stops the timer of another book. */
-function Start({ title, running, isBusy, onStart }: Readonly<StartProps>) {
+function Start({ title, running, isBusy, onStart, onAsking }: Readonly<StartProps>) {
   const { t } = useTranslation('libraryItem');
-  const [other, setOther] = useState<RunningSitting | null>(null);
+  const [isAsking, setIsAsking] = useState(false);
+  // The timer as last read, not as it was when Start was pressed.
+  const other = isAsking ? running : null;
   const { values, setTyped, position } = useAsked(other?.asks);
   return (
     <>
@@ -281,8 +299,10 @@ function Start({ title, running, isBusy, onStart }: Readonly<StartProps>) {
         aria-label={t('timer.startBook', { title })}
         onClick={() => {
           setTyped(null);
-          if (running) setOther(running);
-          else onStart();
+          if (running) {
+            setIsAsking(true);
+            onAsking();
+          } else onStart();
         }}
       >
         <Play aria-hidden />
@@ -291,7 +311,7 @@ function Start({ title, running, isBusy, onStart }: Readonly<StartProps>) {
       <ConfirmDialog
         isOpen={other !== null}
         onOpenChange={(isOpen) => {
-          if (!isOpen) setOther(null);
+          if (!isOpen) setIsAsking(false);
         }}
         title={t(other?.paused_at ? 'timer.switchPausedTitle' : 'timer.switchTitle')}
         description={t('timer.switchDescription', { title: other?.title ?? '' })}
@@ -321,14 +341,32 @@ interface UnfinishedProps {
   onDiscard: () => void;
   /** Stop was taken back. */
   onCancel: () => void;
+  /** Stop was pressed: where the book stands may have moved since the timer was read. */
+  onAsking: () => void;
   onDirty: (isDirty: boolean) => void;
 }
 
 /** The running or paused timer of this book, and what stopping it asks for. */
-function Unfinished({ sitting, title, isBusy, isEndNeeded, onPause, onResume, onEnd, onDiscard, onCancel, onDirty }: Readonly<UnfinishedProps>) {
+function Unfinished({
+  sitting,
+  title,
+  isBusy,
+  isEndNeeded: isRefused,
+  onPause,
+  onResume,
+  onEnd,
+  onDiscard,
+  onCancel,
+  onAsking,
+  onDirty,
+}: Readonly<UnfinishedProps>) {
+  const isOld = useNow() - Date.parse(sitting.started_at) > LONGEST;
   /** When Stop was pressed: the position is still to be given. */
   const [pressedAt, setPressedAt] = useState<number | null>(null);
   const { asks } = sitting;
+  // Stop on an old running one asks for its end. A paused one ended when it was paused.
+  const isEndDue = isOld && !sitting.paused_at;
+  const isEndNeeded = isRefused || (isEndDue && pressedAt !== null);
   const isAsked = pressedAt !== null || isEndNeeded;
   const discard = <Discard isBusy={isBusy} onDiscard={onDiscard} />;
 
@@ -338,14 +376,17 @@ function Unfinished({ sitting, title, isBusy, isEndNeeded, onPause, onResume, on
         sitting={sitting}
         title={title}
         isBusy={isBusy}
+        isOld={isOld}
         onPause={onPause}
         onResume={onResume}
         onStop={
           isAsked
             ? undefined
             : () => {
-                if (asks) setPressedAt(Date.now());
-                else onEnd({});
+                if (asks || isEndDue) {
+                  setPressedAt(Date.now());
+                  onAsking();
+                } else onEnd({});
               }
         }
       />
@@ -397,7 +438,8 @@ function Controls({
   onStopped,
   frame = (content) => content,
   sitting,
-}: Readonly<SittingTimerProps & { sitting: RunningSitting | null }>): ReactNode {
+  onAsking,
+}: Readonly<SittingTimerProps & { sitting: RunningSitting | null; onAsking: () => void }>): ReactNode {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const start = useStartSitting();
   const stop = useStopSitting();
@@ -479,6 +521,7 @@ function Controls({
           onCancel={() => {
             stop.reset();
           }}
+          onAsking={onAsking}
           onDirty={onDirty}
         />
       ) : null}
@@ -493,7 +536,7 @@ function Controls({
           onDirty={onDirty}
         />
       ) : null}
-      {!here && readingId ? <Start title={title} running={sitting} isBusy={start.isPending} onStart={begin} /> : null}
+      {!here && readingId ? <Start title={title} running={sitting} isBusy={start.isPending} onStart={begin} onAsking={onAsking} /> : null}
       {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
       {!here && sitting && isTooLong(start.error) ? <OpenOther sitting={sitting} /> : null}
     </div>,
@@ -504,6 +547,6 @@ function Controls({
 export function SittingTimer(props: Readonly<SittingTimerProps>) {
   const running = useRunningSitting();
   // Nothing is offered before it is known whether a timer runs.
-  if (running.data) return <Controls {...props} sitting={running.data.sitting ?? null} />;
+  if (running.data) return <Controls {...props} sitting={running.data.sitting ?? null} onAsking={() => void running.refetch()} />;
   return running.isError && props.readingId ? <LoadFailure error={running.error} onRetry={() => void running.refetch()} /> : null;
 }

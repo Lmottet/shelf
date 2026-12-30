@@ -114,5 +114,12 @@
     "confirmBook": "Confirm and add: {{title}}",
     "offline": "No signal: it will be looked up when it returns.",
     "addOffline": "No signal: adding will finish when it returns."
-  }
+  },
+  "dropLender": {
+    "title": "Drop what you filled in?",
+    "description": "Who lent you the other book is not saved.",
+    "cancel": "Keep filling it in",
+    "confirm": "Drop it"
+  },
+  "endsInX": "Add the final X"
 }

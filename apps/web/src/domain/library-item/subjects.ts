@@ -31,5 +31,5 @@ export const quoteSubjects = ['quote'] as const satisfies readonly Subject[];
 /** The Sittings of one Reading, which go with it. */
 export const sittingSubjects = ['sitting', 'reading'] as const satisfies readonly Subject[];
 
-/** The running timer, with the title of the book it is on. */
-export const timerSubjects = [...sittingSubjects, 'library-item', 'edition'] as const satisfies readonly Subject[];
+/** The running timer, with the title of the book it is on and where that book stands. */
+export const timerSubjects = [...sittingSubjects, 'progress-entry', 'library-item', 'edition'] as const satisfies readonly Subject[];

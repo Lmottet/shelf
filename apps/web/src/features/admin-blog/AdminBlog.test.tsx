@@ -261,6 +261,28 @@ describe('writing a Post', () => {
     expect(api.sent).toEqual([['update', { poster: { image_id: 'one', alt: 'A stack' } }]]);
   });
 
+  it('asks for a new description with another Poster, and gives the saved one its own back', async () => {
+    const images = ['one', 'two'].map((id) => ({ image_id: id, url: IMAGE, confirmed: true }));
+    fakeApi([aPost({ images, poster_image_id: 'one', poster: { url: IMAGE, alt: 'A stack' } })]);
+    const { user } = await openPost();
+
+    await user.click(screen.getByRole('radio', { name: 'Image 2' }));
+    expect(screen.getByLabelText('Poster description')).toHaveValue('');
+    await user.click(screen.getByRole('radio', { name: 'Image 1' }));
+    expect(screen.getByLabelText('Poster description')).toHaveValue('A stack');
+  });
+
+  it('pastes the text of what comes with a picture of itself', async () => {
+    const api = fakeApi([aPost()]);
+    await openPost();
+    const file = new File(['png'], 'cat.png', { type: 'image/png' });
+
+    fireEvent.paste(text(), { clipboardData: { files: [file], getData: () => 'From a document' } });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.sent).toEqual([]);
+  });
+
   it('saves before it publishes, then offers to unpublish', async () => {
     const api = fakeApi([aPost()]);
     const { user } = await openPost();

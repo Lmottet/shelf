@@ -14,8 +14,8 @@ import { Cover } from '@/components/ui/cover';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { authorNames } from '@/domain/edition/author-names';
+import { useIsOnline } from '@/hooks/use-is-online';
 import { cn } from '@/utils/cn';
-import { useIsOnline } from '@/utils/use-is-online';
 
 import { AwaitedBook } from './AwaitedBook';
 import { ByHand } from './ByHand';

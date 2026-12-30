@@ -13,8 +13,8 @@ import { cn } from '@/utils/cn';
 import { formatDateAndTime } from '@/utils/format';
 
 /**
- * Going or not: saved at once until it starts, then only shown. A cancelled Meeting has no Answer to
- * give. A refusal stays said after the Meeting has been read again, with or without the choice.
+ * Going or not: saved at once until it starts, then only shown. A cancelled Meeting shows what
+ * was answered. A refusal stays said after the Meeting has been read again, with or without the choice.
  */
 export function YourAnswer({ meeting, className }: Readonly<{ meeting: MeetingSummary; className?: string }>) {
   const { t } = useTranslation(['meetingView', 'errors']);
@@ -49,8 +49,10 @@ export function YourAnswer({ meeting, className }: Readonly<{ meeting: MeetingSu
         {choice(false, t('notGoing'))}
       </div>
     );
-  } else if (!isCancelled && saved !== null) {
-    shown = <p className='text-sm'>{t(saved ? 'youGo' : 'youSkip')}</p>;
+  } else if (saved !== null) {
+    const said = saved ? 'youGo' : 'youSkip';
+    const hadSaid = saved ? 'youWouldGo' : 'youWouldSkip';
+    shown = <p className='text-sm'>{t(isCancelled ? hadSaid : said)}</p>;
   }
 
   if (!shown && !answer.error) return null;

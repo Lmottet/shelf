@@ -14,9 +14,9 @@ import { Label } from '@/components/ui/label';
 import { useAuthorSearch } from '@/domain/author/queries';
 import { useEditionSearch } from '@/domain/edition/queries';
 import { useSeriesSearch } from '@/domain/series/queries';
+import { useDebounced } from '@/hooks/use-debounced';
 import { useLanguage } from '@/libs/i18n';
 import { languageName } from '@/utils/format';
-import { useDebounced } from '@/utils/use-debounced';
 
 import { chosenAuthor, chosenBook, chosenSeries, type ChosenReference } from './chosen';
 
@@ -66,6 +66,11 @@ interface ResultsProps {
   onPick: (reference: ChosenReference) => void;
 }
 
+/** Whether a search found more than is shown of it. */
+function hasMore(searches: readonly (readonly { id: string }[])[], taken: ReadonlySet<string>) {
+  return searches.some((found) => found.filter((one) => !taken.has(one.id)).length > SHOWN);
+}
+
 function Results({ text, withAuthors, taken, onPick }: Readonly<ResultsProps>) {
   const { t } = useTranslation(['referencePicker', 'domain']);
   const language = useLanguage();
@@ -74,7 +79,13 @@ function Results({ text, withAuthors, taken, onPick }: Readonly<ResultsProps>) {
   const series = useSeriesSearch(text);
   const authorSearch = useAuthorSearch(withAuthors ? text : '');
   const failed = [editions, series, authorSearch].find((query) => query.isLoadingError);
-  if (failed) return <LoadFailure error={failed.error} onRetry={() => void Promise.all([editions.refetch(), series.refetch()])} />;
+  if (failed)
+    return (
+      <LoadFailure
+        error={failed.error}
+        onRetry={() => void Promise.all([editions.refetch(), series.refetch(), ...(withAuthors ? [authorSearch.refetch()] : [])])}
+      />
+    );
   if (editions.data === undefined || series.data === undefined || (withAuthors && authorSearch.data === undefined)) return <Loading />;
 
   const books = editions.data.editions.filter((edition) => !taken.has(edition.id)).slice(0, SHOWN);
@@ -96,37 +107,42 @@ function Results({ text, withAuthors, taken, onPick }: Readonly<ResultsProps>) {
     );
   }
   return (
-    <ul aria-label={t('results')} className='flex flex-col divide-y rounded-lg border bg-card'>
-      {books.map((edition) => {
-        const reference = chosenBook(edition);
-        const facts = [
-          edition.publication_year,
-          edition.language ? languageName(edition.language, language) : null,
-          t(`domain:format.${edition.format}`),
-        ].filter((fact) => fact != null);
-        return (
-          <li key={edition.id}>
-            <button
-              type='button'
-              className={result}
-              onClick={() => {
-                onPick(reference);
-              }}
-            >
-              <Mark reference={reference} />
-              <span className='flex min-w-0 flex-col wrap-anywhere'>
-                <span className='font-serif font-semibold'>{edition.title}</span>
-                {reference.authors ? <span className='text-sm'>{reference.authors}</span> : null}
-                <span className='tabular text-xs text-muted-foreground'>{facts.join(' · ')}</span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
-      {named.map((reference) => (
-        <Named key={reference.id} reference={reference} onPick={onPick} />
-      ))}
-    </ul>
+    <>
+      <ul aria-label={t('results')} className='flex flex-col divide-y rounded-lg border bg-card'>
+        {books.map((edition) => {
+          const reference = chosenBook(edition);
+          const facts = [
+            edition.publication_year,
+            edition.language ? languageName(edition.language, language) : null,
+            t(`domain:format.${edition.format}`),
+          ].filter((fact) => fact != null);
+          return (
+            <li key={edition.id}>
+              <button
+                type='button'
+                className={result}
+                onClick={() => {
+                  onPick(reference);
+                }}
+              >
+                <Mark reference={reference} />
+                <span className='flex min-w-0 flex-col wrap-anywhere'>
+                  <span className='font-serif font-semibold'>{edition.title}</span>
+                  {reference.authors ? <span className='text-sm'>{reference.authors}</span> : null}
+                  <span className='tabular text-xs text-muted-foreground'>{facts.join(' · ')}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {named.map((reference) => (
+          <Named key={reference.id} reference={reference} onPick={onPick} />
+        ))}
+      </ul>
+      {hasMore([editions.data.editions, series.data, authorSearch.data ?? []], taken) ? (
+        <p className='text-sm text-muted-foreground'>{t('more')}</p>
+      ) : null}
+    </>
   );
 }
 

@@ -15,6 +15,7 @@ import { useChangeReading } from '@/domain/library-item/record';
 
 import { AddLength } from './LengthDialog';
 import type { ActingPage } from './page';
+import { isAtEnd } from './position';
 import { RatingInput } from './Rating';
 import { ReadingMenu } from './ReadingMenu';
 import { StartReading } from './StartReading';
@@ -65,6 +66,16 @@ function Rate({ item, page }: Readonly<Pick<ReadingActionsProps, 'item' | 'page'
   );
 }
 
+/** Asked once the last page is logged; there before it says anything, so that it is announced. */
+function AskFinished({ isShown }: Readonly<{ isShown: boolean }>) {
+  const { t } = useTranslation('libraryItem');
+  return (
+    <p role='status' className='text-sm font-semibold empty:sr-only'>
+      {isShown ? t('progress.finished') : null}
+    </p>
+  );
+}
+
 /** On a shelf, three books abreast on a phone: the icon alone, so that the menu stays beside it. */
 function FinishButton({ title, isShelf, isBusy, onFinish }: Readonly<{ title: string; isShelf: boolean; isBusy: boolean; onFinish: () => void }>) {
   const { t } = useTranslation('libraryItem');
@@ -103,6 +114,7 @@ function Actions({
   // Read again meanwhile: what it came to before is no longer said.
   const said = reading ? null : ended;
   const note = item.rating ? 'actions.finishedRated' : 'actions.finished';
+  const [atEnd, setAtEnd] = useState(false);
   const error = finish.error ?? change.error;
 
   return (
@@ -132,6 +144,10 @@ function Actions({
             readingId={reading.id}
             withProgress={menu === 'all'}
             isBusy={change.isPending}
+            onLogged={(entry) => {
+              page.keepInPlace();
+              setAtEnd(isAtEnd(item.edition, entry));
+            }}
             onStop={() => {
               page.keepInPlace();
               change.mutate(
@@ -147,6 +163,7 @@ function Actions({
           />
         ) : null}
       </div>
+      <AskFinished isShown={Boolean(reading) && atEnd} />
       {reading && isLengthOffered && isLengthUnknown(item.edition) ? <AddLength edition={item.edition} onSaved={page.takeFocus} /> : null}
       {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
       <div className='flex flex-wrap items-center gap-x-2 empty:hidden'>
@@ -202,6 +219,12 @@ export function useReadingActions(
   // A book finished elsewhere and not yet said so gets the same line and rating as one finished here.
   const [ended, setEnded] = useState<{ as: Ended; here: boolean }>({ as: finishedElsewhere ? 'finished' : null, here: false });
   const [isJustStarted, setIsJustStarted] = useState(false);
+  // Found out after the book was drawn: it is said then, unless this page ended the Reading itself.
+  const [wasElsewhere, setWasElsewhere] = useState(finishedElsewhere);
+  if (finishedElsewhere && !wasElsewhere) {
+    setWasElsewhere(true);
+    if (ended.as === null) setEnded({ as: 'finished', here: false });
+  }
   const actions = (
     <Actions
       item={item}

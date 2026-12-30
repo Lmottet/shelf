@@ -43,14 +43,15 @@
     "excerpt": "Excerpt",
     "excerptHint": "Left empty, the start of the text is shown.",
     "language": "Language",
-    "rating": "Your rating",
+    "rating": "The author’s rating",
     "noRating": "Remove the rating",
     "slug": "Address",
     "slugHint": "Lowercase letters, numbers and hyphens.",
     "slugFrozen": "Fixed since the first publish.",
     "slugInvalid": "Use lowercase letters and numbers, joined by single hyphens, 80 characters at most.",
     "slugTaken": "Another post already has this address.",
-    "references": "Books, series and authors"
+    "references": "Books, series and authors",
+    "ratingBy": "Rating by {{name}}"
   },
   "details": "What goes with it",
   "poster": {

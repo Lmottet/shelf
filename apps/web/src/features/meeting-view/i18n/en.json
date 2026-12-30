@@ -6,5 +6,7 @@
   "youSkip": "You’re not going.",
   "yourAnswer": "Your answer for {{date}}",
   "unnamed": "A member",
-  "books": "Books"
+  "books": "Books",
+  "youWouldGo": "You had answered that you were going.",
+  "youWouldSkip": "You had answered that you weren’t going."
 }

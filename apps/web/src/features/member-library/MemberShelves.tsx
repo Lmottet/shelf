@@ -5,10 +5,12 @@ import type { LibraryItemView, Tag } from '@shelf/contract/model';
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { useSpoilers, type Spoilers } from '@/components/base/spoilers';
 import { EmptyState } from '@/components/feedback/EmptyState';
+import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { BeingRead } from '@/features/library-item/BeingRead';
+import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
 import { useYours } from '@/features/library-item/yours';
 import { YoursBadge } from '@/features/library-item/YoursBadge';
 import { BookEntry } from '@/features/shelves/BookEntry';
@@ -97,6 +99,7 @@ export function MemberShelves({ libraryId, items, list, criteria, onSearch }: Re
   const { sorts, sort, keepSort } = memberSort(list, criteria.sort);
   const spoilers = useSpoilers();
   const isMine = useMineCheck(isBooks);
+  const isAwaitingMine = useIsAwaitingMine(isBooks && Boolean(criteria.others));
   const remember = useReturnToOpened(true);
   const { resultsRef, ask } = useResultsInView(JSON.stringify({ ...criteria, sort }));
 
@@ -135,24 +138,46 @@ export function MemberShelves({ libraryId, items, list, criteria, onSearch }: Re
           />
           <div ref={resultsRef} className={isAsked ? 'flex min-h-svh flex-col gap-4' : 'flex flex-col gap-4'}>
             <p role='status' className='tabular text-sm text-muted-foreground empty:sr-only'>
-              {isAsked ? count : null}
+              {isAsked && !isAwaitingMine ? count : null}
             </p>
             <SortLine sort={sort} hasRatings={listed.some((item) => item.rating != null)} />
-            {shown.length === 0 ? (
-              <NoMatch
-                clear={clear}
-                onClear={() => {
-                  onSearch({ ...noFilters, q: undefined });
-                }}
-              />
-            ) : (
-              <Books libraryId={libraryId} shown={shown} summary={summary} spoilers={spoilers} remember={remember} />
-            )}
+            <OwnItemsFailure />
+            <Results
+              isAwaitingMine={isAwaitingMine}
+              clear={clear}
+              onClear={() => {
+                onSearch({ ...noFilters, q: undefined });
+              }}
+              libraryId={libraryId}
+              shown={shown}
+              summary={summary}
+              spoilers={spoilers}
+              remember={remember}
+            />
           </div>
         </>
       )}
     </div>
   );
+}
+
+/** "Not in my books" cannot be answered before your books are read. */
+function useIsAwaitingMine(isAsked: boolean) {
+  const own = useOwnItems();
+  return isAsked && !own.data;
+}
+
+/** The books the search and filters leave, or what says why there are none. */
+function Results({
+  isAwaitingMine,
+  clear,
+  onClear,
+  ...books
+}: Readonly<BooksProps & { isAwaitingMine: boolean; clear: string; onClear: () => void }>) {
+  const own = useOwnItems();
+  // A failure to read your books is said above.
+  if (isAwaitingMine) return own.isLoadingError ? null : <Loading />;
+  return books.shown.length === 0 ? <NoMatch clear={clear} onClear={onClear} /> : <Books {...books} />;
 }
 
 /** The books they are reading, above their shelves. */

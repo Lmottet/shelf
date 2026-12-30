@@ -23,7 +23,7 @@ Someone already signed in is sent to Home.
 4. A link to the privacy policy (`/privacy`).
 5. The language switcher, since this may be a first visit.
 
-Copy addresses nobody as "tu" or "vous" (principle 1).
+Copy that addresses someone says "tu", never "vous" (principle 1).
 
 Proxy sits large over the name. On a short screen he gives up size, then leaves, before the button
 would have to be scrolled to.

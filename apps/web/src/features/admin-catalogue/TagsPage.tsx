@@ -42,14 +42,16 @@ function Editor({ tag, onSaved }: Readonly<{ tag: ListedTag | null; onSaved: () 
 
 interface RowProps {
   tag: ListedTag;
+  deleteError: Error | null;
   onEdit: (opener: HTMLElement) => void;
   onDelete: (opener: HTMLElement) => Promise<void>;
 }
 
-function Row({ tag, onEdit, onDelete }: Readonly<RowProps>) {
+function Row({ tag, deleteError, onEdit, onDelete }: Readonly<RowProps>) {
   const { t } = useTranslation(['adminCatalogue', 'errors']);
   const [isReading, setIsReading] = useState(false);
-  const [failure, setFailure] = useState<Error | null>(null);
+  const [readFailure, setReadFailure] = useState<Error | null>(null);
+  const failure = readFailure ?? deleteError;
 
   return (
     <li className='flex flex-col gap-2 py-2'>
@@ -66,7 +68,7 @@ function Row({ tag, onEdit, onDelete }: Readonly<RowProps>) {
           className='max-sm:h-11'
           aria-label={t('tag.editNamed', { name: tag.name })}
           onClick={(event) => {
-            setFailure(null);
+            setReadFailure(null);
             onEdit(event.currentTarget);
           }}
         >
@@ -79,11 +81,11 @@ function Row({ tag, onEdit, onDelete }: Readonly<RowProps>) {
           aria-label={t('tag.deleteNamed', { name: tag.name })}
           disabled={isReading}
           onClick={(event) => {
-            setFailure(null);
+            setReadFailure(null);
             setIsReading(true);
             void onDelete(event.currentTarget)
               .catch((error: unknown) => {
-                setFailure(error as Error);
+                setReadFailure(error as Error);
               })
               .finally(() => {
                 setIsReading(false);
@@ -144,6 +146,7 @@ export function TagsPage() {
             <Row
               key={tag.id}
               tag={tag}
+              deleteError={remove.variables === tag.id ? remove.error : null}
               onEdit={(opener) => {
                 remember(opener);
                 editor.open(tag);
@@ -165,7 +168,6 @@ export function TagsPage() {
           ) : (
             <>
               {add(t('tag.new'))}
-              {remove.error ? <ErrorAlert>{t(errorMessageKey(remove.error))}</ErrorAlert> : null}
               {group(
                 'tags',
                 byName.filter((tag) => !tag.is_mood),

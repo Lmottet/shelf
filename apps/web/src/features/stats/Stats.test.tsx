@@ -119,6 +119,13 @@ describe('Stats', () => {
     expect(await screen.findByRole('combobox', { name: 'Year' })).toHaveValue(String(year));
   });
 
+  it.each([year + 1, 1234])('takes %i, which no one read in, as the current year', async (impossible) => {
+    fakeStats({ stats: some });
+    renderApp(`/stats?year=${String(impossible)}`, en);
+
+    expect(await screen.findByRole('combobox', { name: 'Year' })).toHaveValue(String(year));
+  });
+
   it('invites to finish a first book, and hides every empty part', async () => {
     fakeStats();
     renderApp('/stats', en);

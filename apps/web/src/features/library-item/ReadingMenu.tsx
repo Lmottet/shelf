@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { BookOpen, CircleStop, Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { OwnLibraryItem } from '@shelf/contract/model';
+import type { OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -17,13 +17,14 @@ interface ReadingMenuProps {
   /** Not where the progress field already shows. */
   withProgress: boolean;
   isBusy: boolean;
+  onLogged: (entry: ProgressEntry) => void;
   onStop: () => void;
 }
 
 const unsaved = () => undefined;
 
 /** What is done less often with a book being read: say where you are, or stop. */
-export function ReadingMenu({ item, readingId, withProgress, isBusy, onStop }: Readonly<ReadingMenuProps>) {
+export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, onStop }: Readonly<ReadingMenuProps>) {
   const { t } = useTranslation('libraryItem');
   const [isLogging, setIsLogging] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -70,8 +71,9 @@ export function ReadingMenu({ item, readingId, withProgress, isBusy, onStop }: R
             item={item}
             readingId={readingId}
             onDirty={unsaved}
-            onSaved={() => {
+            onSaved={(entry) => {
               setIsLogging(false);
+              onLogged(entry);
             }}
           />
         </DialogContent>

@@ -29,9 +29,10 @@ export function MemberLayout({ libraryId }: Readonly<{ libraryId: string }>) {
   const { t } = useTranslation('memberLibrary');
   const library = useMemberLibrary(libraryId);
   const hasStats = useHasStats(libraryId);
+  const isAtWishlist = useRouterState({ select: ({ location }) => location.pathname.endsWith('/wishlist') });
 
   return (
-    <Loaded query={library}>
+    <Loaded query={library} isOneThing>
       {({ library: header, items }) => {
         if (header.is_own) return <ToOwn />;
         const name = header.owner.display_name ?? t('aMember');
@@ -49,7 +50,7 @@ export function MemberLayout({ libraryId }: Readonly<{ libraryId: string }>) {
         const tabs = [
           hasBooks ? { label: t('books'), link: links.books } : null,
           // With nothing but a Wishlist, the Library's own address shows it.
-          wished.length > 0 ? { label: t('wishlist'), link: hasBooks ? links.wishlist : links.books } : null,
+          wished.length > 0 ? { label: t('wishlist'), link: hasBooks || isAtWishlist ? links.wishlist : links.books } : null,
           hasStats ? { label: t('stats'), link: links.stats } : null,
         ].filter((tab) => tab !== null);
         return (

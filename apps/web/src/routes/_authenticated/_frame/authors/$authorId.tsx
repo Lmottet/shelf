@@ -1,3 +1,4 @@
+import '@/capabilities/unsaved-changes/i18n';
 import '@/features/author/i18n';
 import '@/features/library-item/i18n';
 

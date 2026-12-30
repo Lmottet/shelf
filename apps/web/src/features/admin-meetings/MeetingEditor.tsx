@@ -147,7 +147,11 @@ const route = getRouteApi('/_authenticated/_frame/admin/meetings/$meetingId');
 
 function ReadMeeting({ meetingId }: Readonly<{ meetingId: string }>) {
   const meeting = useMeeting(meetingId);
-  return <Loaded query={meeting}>{(found) => <SavedMeeting meeting={found} />}</Loaded>;
+  return (
+    <Loaded query={meeting} isOneThing>
+      {(found) => <SavedMeeting meeting={found} />}
+    </Loaded>
+  );
 }
 
 /** One Meeting: its form, the Answers, and calling it off or deleting it. */

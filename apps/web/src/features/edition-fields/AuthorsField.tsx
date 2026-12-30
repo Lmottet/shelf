@@ -10,8 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuthorSearch } from '@/domain/author/queries';
+import { useDebounced } from '@/hooks/use-debounced';
 import { fold } from '@/utils/fold';
-import { useDebounced } from '@/utils/use-debounced';
 
 /** An Author picked, or a new one typed: the latter has no id yet. */
 export type ChosenAuthor = AuthorRef | { id?: undefined; name: string };

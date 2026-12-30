@@ -43,7 +43,7 @@
   "correctLoan": "Modifier : {{loan}}",
   "deleteLoan": "Supprimer : {{loan}}",
   "deleteLoanTitle": "Supprimer ce prêt ?",
-  "deleteLoanDescription": "« {{loan}} » sera supprimé pour vous deux. Seulement s’il a été noté par erreur.",
+  "deleteLoanDescription": "« {{loan}} » sera supprimé pour toi comme pour l’autre personne. Seulement s’il a été noté par erreur.",
   "tags": "Tags",
   "moods": "Ambiances",
   "addTag": "Ajouter un tag",
@@ -94,6 +94,7 @@
   "removeReadingDescription": "« {{reading}} », sa progression et ses temps de lecture seront perdus pour de bon.",
   "removeBook": "Retirer de mes livres",
   "stillLent": "Il est encore prêté.",
+  "stillBorrowed": "Le prêt est encore en cours.",
   "seriesEntry": "{{name}}, tome {{position}}",
   "addSeries": "Ajouter à une série",
   "correctSeries": "Modifier le tome dans {{name}}",
@@ -130,5 +131,6 @@
   "sittings": "Temps de lecture",
   "noSittings": "Aucun temps de lecture pour l’instant.",
   "addSitting": "Ajouter un temps de lecture",
-  "removeSittingTitle": "Retirer ce temps de lecture ?"
+  "removeSittingTitle": "Retirer ce temps de lecture ?",
+  "deleteOwnLoanDescription": "« {{loan}} » sera supprimé. Seulement s’il a été noté par erreur."
 }

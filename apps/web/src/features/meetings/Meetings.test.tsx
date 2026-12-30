@@ -2,11 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { getAnswerMeetingUrl, getGetMeetingUrl, getListMeetingsUrl } from '@shelf/contract';
+import { getAnswerMeetingUrl, getGetEditionUrl, getGetMeetingUrl, getListMeetingsUrl } from '@shelf/contract';
 import type { Meeting, MeetingSummary } from '@shelf/contract/model';
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
-import { anItem, fakeLibrary } from '@/test/library';
+import { anItem, fakeLibrary, quotesAndLoans } from '@/test/library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 import { formatMeetingDay } from '@/utils/format';
@@ -142,6 +142,23 @@ describe('Book club', () => {
 });
 
 describe('A Meeting', () => {
+  it('keeps a Meeting’s books beside the one opened from it', async () => {
+    const piranesi = anItem('Piranesi');
+    const kindred = anItem('Kindred');
+    const references = [piranesi, kindred].map(({ edition }) => ({ kind: 'edition' as const, edition }));
+    fakeMeetings([aMeeting({ references })]);
+    fakeLibrary(piranesi, kindred);
+    const editionUrl = apiUrl(getGetEditionUrl(piranesi.edition.id));
+    server.use(http.get(editionUrl, () => HttpResponse.json(piranesi.edition)));
+    server.use(...quotesAndLoans(piranesi));
+    const { user } = renderApp('/meetings/m1', en);
+
+    await user.click(await screen.findByRole('link', { name: 'Piranesi' }));
+
+    const list = await screen.findByRole('navigation', { name: 'Your list' });
+    expect(within(list).getByRole('link', { name: /Kindred/ })).toBeInTheDocument();
+  });
+
   it('shows the books with your mark, and who is going, without naming the rest', async () => {
     const piranesi = anItem('Piranesi', { author: 'Susanna Clarke' });
     const kindred = anItem('Kindred', { author: 'Octavia Butler' });
@@ -173,6 +190,16 @@ describe('A Meeting', () => {
     expect(screen.getByText('2 haven’t answered')).toBeVisible();
     expect(screen.queryByText('Zoé')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Your list' })).not.toBeInTheDocument();
+  });
+
+  it('still says who was going to a cancelled Meeting, and what you answered', async () => {
+    const counts = { going: 2, not_going: 0, no_answer: 0 };
+    fakeMeetings([aMeeting({ cancelled_at: inDays(0), my_answer: 'going', counts })]);
+    renderApp('/meetings', en);
+
+    expect(await screen.findByText('2 going')).toBeVisible();
+    expect(screen.getByText('You had answered that you were going.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Going' })).not.toBeInTheDocument();
   });
 
   it('stays readable when cancelled, with no way to answer', async () => {

@@ -21,7 +21,7 @@ Choosing a book anywhere: [Home](home.md), [My library](library.md), [Wishlist](
 2. **Your copy**, when the book is in your Library, whether owned, borrowed or on the Wishlist:
    1. where you are with it (being read, with progress as on Home; finished; stopped) and the next
       thing to do;
-   2. your rating;
+   2. your rating, once you have started the book;
    3. "lent to" or "borrowed from", with the name;
    4. your Tags, Moods shown apart;
    5. your Quotes;
