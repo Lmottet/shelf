@@ -46,7 +46,7 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       {trigger ? <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger> : null}
-      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
+      <AlertDialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto' onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className='wrap-break-word'>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

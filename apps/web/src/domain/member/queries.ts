@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 
-import { listUserNames, listUsers } from '@shelf/contract';
+import { listUserNames, listUsers, removeUser } from '@shelf/contract';
 import { userKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -22,5 +22,28 @@ export function useUsers(isEnabled = true) {
     queryKey: userKeys.all(),
     queryFn: ({ signal }) => unwrap(listUsers({ signal })),
     enabled: isEnabled,
+  });
+}
+
+/** Removes a member and all that is theirs: their Invitation is revoked and their Loans change. */
+export function useRemoveMember() {
+  return useMutation({
+    meta: {
+      modifies: [
+        'user',
+        'invitation',
+        'library-item',
+        'reading',
+        'progress-entry',
+        'sitting',
+        'quote',
+        'loan',
+        'reading-goal',
+        'answer',
+        'tag-suggestion',
+      ],
+      awaited: true,
+    },
+    mutationFn: (id: string) => unwrap(removeUser(id)),
   });
 }

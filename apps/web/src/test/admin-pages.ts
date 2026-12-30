@@ -1,6 +1,14 @@
 import { http, HttpResponse } from 'msw';
 
-import { getGetAuthorUrl, getGetEditionUrl, getGetSeriesUrl, getListPendingSuggestionsUrl, getListTagsUrl } from '@shelf/contract';
+import {
+  getGetAuthorUrl,
+  getGetEditionUrl,
+  getGetSeriesUrl,
+  getListInvitationsUrl,
+  getListPendingSuggestionsUrl,
+  getListTagsUrl,
+  getListUsersUrl,
+} from '@shelf/contract';
 
 import { apiUrl } from './api';
 
@@ -13,6 +21,11 @@ export function quietTags() {
     http.get(apiUrl(getListTagsUrl()), () => HttpResponse.json([])),
     http.get(apiUrl(getListPendingSuggestionsUrl()), () => HttpResponse.json([])),
   ];
+}
+
+/** No member and no Invitation: what Members reads, where a test is about the frame around it. */
+export function quietMembers() {
+  return [http.get(apiUrl(getListUsersUrl()), () => HttpResponse.json([])), http.get(apiUrl(getListInvitationsUrl()), () => HttpResponse.json([]))];
 }
 
 /** The book, the Author and the Series of `adminPages`, and of any other address of theirs. */

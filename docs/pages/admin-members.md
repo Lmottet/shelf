@@ -46,5 +46,6 @@ Nothing.
 
 ## Endpoints
 
-- `GET /users`, `DELETE /users/{id}`.
-- `GET /invitations`, `POST /invitations`, `DELETE /invitations/{id}`.
+`POST /invitations` answers one `conflict` for both an address already invited and one that is a
+member's: the page tells them apart from `GET /users` and `GET /invitations`, read again. The second
+lists accepted and revoked Invitations too.

@@ -1,0 +1,49 @@
+{
+  "title": "Members",
+  "admin": "Admin",
+  "joined": "Joined {{date}}",
+  "remove": {
+    "action": "Remove",
+    "named": "Remove {{name}}",
+    "title": "Remove {{name}}?",
+    "deletedLabel": "Deleted for good:",
+    "deleted": "their Library (with its Readings, Quotes, Tags and Loans), Reading goals, Meeting Answers and Tag Suggestions. Other members also lose the record of what they borrowed from them.",
+    "keptLabel": "Kept:",
+    "kept": "books they added for everyone, and Loans other members made to them, under their name.",
+    "after": "They can’t sign in unless invited again, and would start with an empty Library.",
+    "keep": "Cancel",
+    "confirm": "Remove"
+  },
+  "waiting": {
+    "title": "Waiting invitations",
+    "none": "No invitation is waiting.",
+    "invited": "Invited {{date}}",
+    "revoke": "Revoke",
+    "revokeNamed": "Revoke the invitation for {{email}}",
+    "accepted": "{{email}} has just accepted: they’re a member now.",
+    "lapsed": "The invitation for {{email}} is no longer waiting."
+  },
+  "invite": {
+    "action": "Invite",
+    "title": "Invite someone",
+    "description": "Hexbound sends no email: you get a message to pass on yourself.",
+    "email": "Email address",
+    "cancel": "Cancel",
+    "submit": "Invite",
+    "required": "Enter an email address.",
+    "notEmail": "That isn’t an email address.",
+    "member": "This person is already a member.",
+    "pending": "This address is already invited.",
+    "taken": "This address is already invited or belongs to a member.",
+    "doneTitle": "Invitation ready",
+    "doneDescription": "Hexbound sends no email. Send this message yourself.",
+    "close": "Close"
+  },
+  "message": {
+    "text": "You can join Hexbound: go to {{url}} and sign in with the Google account for {{email}}.",
+    "copy": "Copy message",
+    "copyNamed": "Copy the message for {{email}}",
+    "copied": "Message copied",
+    "failed": "Couldn’t copy: select the message and copy it yourself."
+  }
+}

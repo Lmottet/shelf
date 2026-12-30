@@ -232,6 +232,12 @@ export const userKeys = {
   all: () => ['users', 'all'] as const,
 };
 
+/** Cache keys for Invitations. */
+export const invitationKeys = {
+  /** Every Invitation, newest first (`GET /invitations`, Admins). */
+  all: () => ['invitations'] as const,
+};
+
 /** Cache keys for the shared Editions. */
 export const editionKeys = {
   /** Prefix of every query about Editions. */

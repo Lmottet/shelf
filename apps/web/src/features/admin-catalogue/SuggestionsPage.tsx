@@ -12,11 +12,11 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Button } from '@/components/ui/button';
 import { useUsers } from '@/domain/member/queries';
 import { useAcceptSuggestion, usePendingSuggestions, useRejectSuggestion } from '@/domain/tag/queries';
+import { useDialogSubject } from '@/hooks/use-dialog-subject';
+import { useOpener } from '@/hooks/use-opener';
 import { formatInstantDay } from '@/utils/format';
 
 import { newTag, TagDialog, TagForm } from './TagDialog';
-import { useDialogSubject } from './use-dialog-subject';
-import { useOpener } from './use-opener';
 
 /** The other Admin decided it first, or it is gone. */
 const isDecided = (error: unknown) => error instanceof ApiError && (error.code === 'already_decided' || error.code === 'not_found');
