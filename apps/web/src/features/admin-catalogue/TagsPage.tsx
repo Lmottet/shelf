@@ -13,10 +13,10 @@ import { Loaded } from '@/components/feedback/Loaded';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useCreateTag, useDeleteTag, useReadTags, useTags, useUpdateTag } from '@/domain/tag/queries';
+import { useDialogSubject } from '@/hooks/use-dialog-subject';
+import { useOpener } from '@/hooks/use-opener';
 
 import { newTag, TagDialog, TagForm } from './TagDialog';
-import { useDialogSubject } from './use-dialog-subject';
-import { useOpener } from './use-opener';
 
 function Editor({ tag, onSaved }: Readonly<{ tag: ListedTag | null; onSaved: () => void }>) {
   const { t } = useTranslation('adminCatalogue');

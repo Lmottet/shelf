@@ -15,6 +15,7 @@ export type Subject =
   | 'discord-link'
   | 'edition'
   | 'guild'
+  | 'invitation'
   | 'library-item'
   | 'loan'
   | 'meeting'

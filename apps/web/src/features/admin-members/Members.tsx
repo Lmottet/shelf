@@ -1,0 +1,96 @@
+import { useTranslation } from 'react-i18next';
+
+import type { UserSummary } from '@shelf/contract/model';
+import { errorMessageKey, isNotFound } from '@shelf/shared';
+
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useRemoveMember } from '@/domain/member/queries';
+import { useLanguage } from '@/libs/i18n';
+import { formatInstantDay } from '@/utils/format';
+
+/** The email for someone who hasn't chosen a name. */
+const nameOf = (user: UserSummary) => user.display_name ?? user.email;
+
+/** `onRemoved` moves the focus off a row about to leave the list. */
+function Row({ user, onRemoved }: Readonly<{ user: UserSummary; onRemoved: () => void }>) {
+  const { t } = useTranslation(['adminMembers', 'errors']);
+  const language = useLanguage();
+  const remove = useRemoveMember();
+  const name = nameOf(user);
+
+  // Not `mutate`’s callbacks: the row is gone by the time they would run.
+  const send = async () => {
+    try {
+      await remove.mutateAsync(user.id);
+      onRemoved();
+    } catch (error) {
+      // Gone already: the row left with the list read again. Any other failure is shown under it.
+      if (isNotFound(error)) onRemoved();
+    }
+  };
+
+  const block = (label: 'remove.deletedLabel' | 'remove.keptLabel', text: 'remove.deleted' | 'remove.kept') => (
+    <span className='block text-left'>
+      <strong className='font-semibold text-foreground'>{t(label)}</strong> {t(text)}
+    </span>
+  );
+
+  return (
+    <li className='flex flex-col gap-2 py-3'>
+      <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
+        <div className='flex min-w-0 flex-1 basis-60 flex-col'>
+          <p className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+            <span className='font-medium wrap-anywhere'>{name}</span>
+            {user.role === 'admin' ? <Badge variant='outline'>{t('admin')}</Badge> : null}
+          </p>
+          {user.display_name ? <p className='text-sm wrap-anywhere text-muted-foreground'>{user.email}</p> : null}
+        </div>
+        <p className='tabular text-sm text-muted-foreground'>{t('joined', { date: formatInstantDay(user.created_at, language) })}</p>
+        {/* Kept on an Admin’s row, empty, so that the dates line up. */}
+        <div className='flex justify-end max-sm:ml-auto sm:w-24'>
+          {user.role === 'admin' ? null : (
+            <ConfirmDialog
+              trigger={
+                <Button variant='ghost' size='sm' className='text-destructive max-sm:h-11' aria-label={t('remove.named', { name })}>
+                  {t('remove.action')}
+                </Button>
+              }
+              title={t('remove.title', { name })}
+              description={
+                <span className='flex flex-col gap-3'>
+                  {block('remove.deletedLabel', 'remove.deleted')}
+                  {block('remove.keptLabel', 'remove.kept')}
+                  <span className='block text-left'>{t('remove.after')}</span>
+                </span>
+              }
+              cancel={t('remove.keep')}
+              confirm={t('remove.confirm')}
+              onConfirm={() => {
+                if (!remove.isPending) void send();
+              }}
+            />
+          )}
+        </div>
+      </div>
+      {remove.error && !isNotFound(remove.error) ? <ErrorAlert>{t(errorMessageKey(remove.error))}</ErrorAlert> : null}
+    </li>
+  );
+}
+
+/** Every member, by name. */
+export function Members({ users, onRemoved }: Readonly<{ users: readonly UserSummary[]; onRemoved: () => void }>) {
+  const { t } = useTranslation('adminMembers');
+  const language = useLanguage();
+  return (
+    <ul aria-label={t('title')} className='flex flex-col divide-y border-y'>
+      {users
+        .toSorted((a, b) => nameOf(a).localeCompare(nameOf(b), language))
+        .map((user) => (
+          <Row key={user.id} user={user} onRemoved={onRemoved} />
+        ))}
+    </ul>
+  );
+}
