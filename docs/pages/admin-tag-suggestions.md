@@ -31,7 +31,8 @@ Nobody is notified either way: the member sees the outcome in the Tag picker of
 
 - **Nothing waiting:** says so.
 - **A Tag with this name exists:** says so in the dialog. Change the name, or close it and reject.
-- **Already decided** (by the other Admin): says so and refreshes the list.
+- **Already decided** (by the other Admin): says so, naming it, and refreshes the list.
+- **Who asked can't be read:** the list stays, and offers to try again.
 
 ## In the address
 
@@ -39,6 +40,4 @@ Nothing.
 
 ## Endpoints
 
-- `GET /tag-suggestions`, `POST /tag-suggestions/{id}/accept`,
-  `POST /tag-suggestions/{id}/reject`.
 - `GET /users`, to name who asked.

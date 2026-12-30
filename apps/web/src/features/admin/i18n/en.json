@@ -10,5 +10,7 @@
     "tags": "Tags",
     "suggestions": "Suggestions"
   },
-  "members": "Members"
+  "members": "Members",
+  "waiting_one": "{{count}} waiting",
+  "waiting_other": "{{count}} waiting"
 }

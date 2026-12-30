@@ -210,6 +210,8 @@ export const tagKeys = {
   list: () => ['tags', 'list'] as const,
   /** Your own suggestions (`GET /me/tag-suggestions`). */
   ownSuggestions: () => ['tags', 'own-suggestions'] as const,
+  /** Every member's pending suggestions (`GET /tag-suggestions`, Admins). */
+  pendingSuggestions: () => ['tags', 'pending-suggestions'] as const,
 };
 
 /** Cache keys for Series. */
@@ -226,6 +228,8 @@ export const seriesKeys = {
 export const userKeys = {
   /** Every member by name (`GET /users/names`). */
   names: () => ['users', 'names'] as const,
+  /** Every User with their email (`GET /users`, Admins). */
+  all: () => ['users', 'all'] as const,
 };
 
 /** Cache keys for the shared Editions. */

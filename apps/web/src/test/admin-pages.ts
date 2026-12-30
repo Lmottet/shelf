@@ -1,11 +1,19 @@
 import { http, HttpResponse } from 'msw';
 
-import { getGetAuthorUrl, getGetEditionUrl, getGetSeriesUrl } from '@shelf/contract';
+import { getGetAuthorUrl, getGetEditionUrl, getGetSeriesUrl, getListPendingSuggestionsUrl, getListTagsUrl } from '@shelf/contract';
 
 import { apiUrl } from './api';
 
 /** The Meeting’s is the day of `aMeeting()` (`./meetings`), which its page must be served. */
 const id = '01936f7e-0000-7000-8000-0000000000d1';
+
+/** No Tag and no Suggestion: every tab of the Catalogue counts the waiting ones. */
+export function quietTags() {
+  return [
+    http.get(apiUrl(getListTagsUrl()), () => HttpResponse.json([])),
+    http.get(apiUrl(getListPendingSuggestionsUrl()), () => HttpResponse.json([])),
+  ];
+}
 
 /** The book, the Author and the Series of `adminPages`, and of any other address of theirs. */
 export function adminCatalogueReads() {
