@@ -7,6 +7,7 @@ pub(crate) mod finished;
 pub(crate) mod goals;
 pub(crate) mod library;
 mod loans_given;
+mod own_units;
 mod pages;
 mod streak;
 

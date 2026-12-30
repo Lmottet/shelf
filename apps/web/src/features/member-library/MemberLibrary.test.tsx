@@ -143,11 +143,12 @@ describe('a member’s Library', () => {
     fakeLibrary();
     grace(book);
     const finished = [{ edition: book.edition, library_item_id: book.id, reading_id: 'r', finished_on: '2026-03-02', rating: 5 }];
-    server.use(statsHandler({ books_finished: 1, pages_read: 300 }), badgesHandler, finishedHandler(finished));
+    server.use(statsHandler({ books_finished: 1, pages_read: 300, minutes_listened: 90 }), badgesHandler, finishedHandler(finished));
     renderApp(`${address}/stats`, en);
 
     expect(await screen.findByRole('img', { name: 'Their rating: 5 out of 5' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /goal/i })).not.toBeInTheDocument();
+    expect(screen.getByText('1 h 30 listened. Where a book has a page count, this is already in the pages.')).toBeVisible();
     await waitFor(() => {
       expect(document.title).toContain('Stats · Grace');
     });

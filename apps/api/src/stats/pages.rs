@@ -69,17 +69,26 @@ fn daily_gains(length: Length, finished: Option<Date>, entries: &[Entry]) -> Vec
         .filter_map(|e| Some((e.on, point(e.unit, e.position, length)?)));
     let finish = finished.map(|on| (on, page_count));
 
+    past_furthest(points.chain(finish))
+        .into_iter()
+        .map(|(on, pages)| Gain { on, pages })
+        .collect()
+}
+
+/// What each point goes past the furthest one before it, from zero, added up by
+/// day. `points` come in the order they were reached.
+pub(super) fn past_furthest<D: Ord>(
+    points: impl IntoIterator<Item = (D, i64)>,
+) -> BTreeMap<D, i64> {
     let mut furthest = 0;
     let mut days = BTreeMap::new();
-    for (on, point) in points.chain(finish) {
+    for (on, point) in points {
         if point > furthest {
             *days.entry(on).or_insert(0) += point - furthest;
             furthest = point;
         }
     }
-    days.into_iter()
-        .map(|(on, pages)| Gain { on, pages })
-        .collect()
+    days
 }
 
 /// The first day on which the running total of `daily` amounts, oldest day

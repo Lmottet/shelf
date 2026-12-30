@@ -28,6 +28,16 @@ export interface LibraryStats {
   average_rating?: number | null;
   /** Finished Readings, re-reads and Wishlist items included. */
   books_finished: number;
+  /**
+     * Ebook chapters read: the chapters each Reading got past, and the rest of
+     * an ebook on the day it is finished. Where the Edition has a page count, this
+     * reading is in `pages_read` too.
+     */
+  chapters_read: number;
+  /** Finished Readings of an ebook whose Edition has no chapter count. */
+  finished_without_chapter_count: number;
+  /** Finished Readings of an audiobook whose Edition has no duration. */
+  finished_without_duration: number;
   /** Finished Readings whose Edition has no page count. */
   finished_without_page_count: number;
   /** The finished books by Format: always the three of them. */
@@ -38,6 +48,8 @@ export interface LibraryStats {
      * each started, or was recorded when it has none.
      */
   loans_given: number;
+  /** Minutes of audiobook listened to, at 1x speed, counted the same way. */
+  minutes_listened: number;
   /**
      * The 12 months of the year; null for all time.
      * @nullable

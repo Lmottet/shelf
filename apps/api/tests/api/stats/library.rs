@@ -507,3 +507,112 @@ async fn a_reading_ended_without_a_date_counts_over_all_time_only(pool: PgPool) 
         json!([{ "key": "books_finished_1", "earned_on": "2025-05-05", "year": null }])
     );
 }
+
+/// Chapters read, minutes listened, and the finished ebooks and audiobooks
+/// whose own Length is unknown.
+fn own_units(stats: &Value) -> [i64; 4] {
+    [
+        "chapters_read",
+        "minutes_listened",
+        "finished_without_chapter_count",
+        "finished_without_duration",
+    ]
+    .map(|key| {
+        stats[key]
+            .as_i64()
+            .unwrap_or_else(|| panic!("{key} in {stats}"))
+    })
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn chapters_and_listening_count_in_their_own_units(pool: PgPool) {
+    let u = users(pool).await;
+    let (ebook, _) = book(&u, &u.ann, "ebook", [None, Some(10), None]).await;
+    let (audio, _) = book(&u, &u.ann, "audio", [None, None, Some(600)]).await;
+    let chapters = create_reading(&u, &u.ann, &ebook, json!({})).await;
+    // Three chapters are behind; going back gains nothing.
+    log_progress(&u, &u.ann, &ebook, &chapters, 4, "2025-12-10").await;
+    log_progress(&u, &u.ann, &ebook, &chapters, 2, "2026-01-05").await;
+    // The finish credits the other seven.
+    let done = json!({ "finished_on": "2026-01-10", "outcome": "finished" });
+    change_reading(&u, &u.ann, &ebook, &chapters, done).await;
+    let minutes = create_reading(&u, &u.ann, &audio, json!({})).await;
+    log_progress(&u, &u.ann, &audio, &minutes, 450, "2026-02-10").await;
+    let stopped = json!({ "finished_on": "2026-03-01", "outcome": "abandoned" });
+    change_reading(&u, &u.ann, &audio, &minutes, stopped).await;
+    // Finished with no entries: the whole duration.
+    finished(&u, &u.ann, &audio, "2026-04-01").await;
+    // A paper book has no chapters read, whatever its Length holds.
+    let (paper, _) = book(&u, &u.ann, "physical", [Some(100), Some(20), Some(90)]).await;
+    finished(&u, &u.ann, &paper, "2026-05-01").await;
+
+    let before = stats(&u, &u.ann, "/me/library/stats?year=2025").await;
+    assert_eq!(own_units(&before), [3, 0, 0, 0]);
+    let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
+    assert_eq!(own_units(&year), [7, 750, 0, 0]);
+    let all = stats(&u, &u.ann, OWN).await;
+    assert_eq!(own_units(&all), [10, 750, 0, 0]);
+    // Only the paper book has a page count: these figures add no pages.
+    assert_eq!(all["pages_read"], 100);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn without_a_length_only_what_the_entries_prove_counts(pool: PgPool) {
+    let u = users(pool).await;
+    let (ebook, _) = book(&u, &u.ann, "ebook", [None, None, None]).await;
+    let (audio, _) = book(&u, &u.ann, "audio", [None, None, None]).await;
+    let chapters = create_reading(&u, &u.ann, &ebook, json!({})).await;
+    log_progress(&u, &u.ann, &ebook, &chapters, 4, "2026-01-10").await;
+    let done = json!({ "finished_on": "2026-01-20", "outcome": "finished" });
+    change_reading(&u, &u.ann, &ebook, &chapters, done).await;
+    // The first entry proves no listening; the next one, two hours and a half.
+    let minutes = create_reading(&u, &u.ann, &audio, json!({})).await;
+    log_progress(&u, &u.ann, &audio, &minutes, 450, "2026-02-10").await;
+    log_progress(&u, &u.ann, &audio, &minutes, 300, "2026-03-10").await;
+
+    let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
+    assert_eq!(own_units(&year), [3, 150, 1, 0]);
+
+    // Finished on an unknown date: the 300 minutes left, over all time only.
+    change_reading(
+        &u,
+        &u.ann,
+        &audio,
+        &minutes,
+        json!({ "outcome": "finished" }),
+    )
+    .await;
+    let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
+    assert_eq!(own_units(&year), [3, 150, 1, 0]);
+    let all = stats(&u, &u.ann, OWN).await;
+    assert_eq!(own_units(&all), [3, 450, 1, 1]);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_entry_keeps_its_unit_after_a_format_correction(pool: PgPool) {
+    let edition = shared_edition(&pool, "9780140328721", "Matilda").await;
+    sqlx::query("UPDATE editions SET format = 'ebook', chapter_count = 30 WHERE id = $1")
+        .bind(edition)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let u = users(pool).await;
+    let body = json!({ "edition_id": edition.to_string(), "ownership": "owned" });
+    let path = "/me/library/items";
+    let (status, item) = api(&u.app, "POST", path, Some(&u.ann), Some(body)).await;
+    assert_eq!(status, 201, "{item}");
+    let item = item["id"].as_str().unwrap();
+    let open = create_reading(&u, &u.ann, item, json!({})).await;
+    log_progress(&u, &u.ann, item, &open, 11, "2026-01-10").await;
+
+    let path = format!("/editions/{edition}");
+    let body = json!({ "format": "physical" });
+    let (status, body) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(body)).await;
+    assert_eq!(status, 200, "{body}");
+    // Now a paper book: its finish adds no chapters.
+    let done = json!({ "finished_on": "2026-02-10", "outcome": "finished" });
+    change_reading(&u, &u.ann, item, &open, done).await;
+
+    let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
+    assert_eq!(own_units(&year), [10, 0, 0, 0]);
+}

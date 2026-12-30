@@ -32,9 +32,9 @@ pub(crate) struct Ended {
     pub(crate) rating: Option<i16>,
     /// The item's Edition.
     pub(crate) edition: Uuid,
-    /// The Edition's, as it is now, and so is `page_count`.
+    /// The Edition's, as it is now, and so is `length`.
     pub(crate) format: Format,
-    pub(crate) page_count: Option<i32>,
+    pub(crate) length: Length,
 }
 
 /// One Progress entry of a Reading.
@@ -50,8 +50,8 @@ pub(crate) struct Reading {
     item: Uuid,
     rating: Option<i16>,
     edition: Uuid,
-    format: Format,
-    /// The Edition's, as it is now.
+    /// The Edition's, as it is now, and so is `length`.
+    pub(crate) format: Format,
     pub(crate) length: Length,
     started_on: Option<Date>,
     finished_on: Option<Date>,
@@ -94,7 +94,7 @@ impl History {
                 rating: r.rating,
                 edition: r.edition,
                 format: r.format,
-                page_count: r.length.page_count,
+                length: r.length,
             })
         })
     }

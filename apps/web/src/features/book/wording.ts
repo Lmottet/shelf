@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { Edition, Progress, ProgressEntry, Reading } from '@shelf/contract/model';
 
-import { splitMinutes } from '@/domain/library-item/length';
+import { useMinutesLength } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
 import { formatDay } from '@/utils/format';
 
@@ -11,13 +11,7 @@ export function useWording() {
   const { t } = useTranslation(['book', 'libraryItem', 'domain']);
   const language = useLanguage();
   const day = (value: string | null | undefined) => (value ? formatDay(value, language) : null);
-
-  const time = (total: number) => {
-    const { hours, minutes } = splitMinutes(total);
-    return hours
-      ? t('libraryItem:entry.hoursMinutes', { hours, minutes: String(minutes).padStart(2, '0') })
-      : t('libraryItem:entry.minutes', { minutes });
-  };
+  const time = useMinutesLength();
 
   return {
     day,
