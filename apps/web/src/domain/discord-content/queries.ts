@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type DataTag } from '@tanstack/react-query';
 
 import {
   createBirthday,
@@ -45,7 +45,7 @@ export type Change<Saved extends Entry = Entry> = (entries: Saved[]) => Saved[];
 
 /** What it takes to show a change to one kind of content before the API is asked again. */
 export interface Content<Saved extends Entry = Entry> {
-  key: QueryKey;
+  key: DataTag<readonly unknown[], unknown, unknown>;
   /** What a change to this kind modifies, and its list shows. */
   subject: Subject;
   /** Applies a change to the entries in what the cache holds. */
@@ -54,7 +54,7 @@ export interface Content<Saved extends Entry = Entry> {
 
 function content<Saved extends Entry, Input>(
   subject: Subject,
-  key: QueryKey,
+  key: Content['key'],
   calls: {
     create: (input: Input) => Promise<Saved>;
     replace: (id: string, input: Input) => Promise<Saved>;

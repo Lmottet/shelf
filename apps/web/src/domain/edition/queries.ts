@@ -113,7 +113,7 @@ export function useLookupAfresh(isbn: string) {
     // A read: its answer goes into the lookup's.
     meta: { modifies: [] },
     mutationFn: () => unwrap(lookupIsbn({ isbn, bypass_miss_cache: true })),
-    onSuccess: (result) => queryClient.setQueryData(editionKeys.lookup(isbn), result),
+    onSuccess: (result) => queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), result),
   });
 }
 
@@ -125,7 +125,7 @@ export function useConfirmLookup() {
     meta: { modifies: [...editionSubjects] },
     mutationFn: (isbn: string) => unwrap(confirmLookup({ isbn })),
     onSuccess: (edition, isbn) => {
-      queryClient.setQueryData(editionKeys.lookup(isbn), { status: 'found', edition, source: edition.source });
+      queryClient.setQueryData<LookupResult>(editionKeys.lookup(isbn), { status: 'found', edition, source: edition.source });
     },
   });
 }
@@ -139,7 +139,10 @@ export function useCreateEdition() {
       unwrap(createEdition(edition.authors ? { ...edition, authors: await knownAuthors(edition.authors) } : edition)),
     onSuccess: (edition) => {
       if (!edition.isbn13) return;
-      queryClient.setQueryData(editionKeys.lookup(edition.isbn13), (held) => held && { status: 'found', edition, source: edition.source });
+      queryClient.setQueryData<LookupResult>(
+        editionKeys.lookup(edition.isbn13),
+        (held) => held && { status: 'found', edition, source: edition.source },
+      );
     },
   });
 }
@@ -179,7 +182,10 @@ export function useCorrectEdition(editionId: string) {
       await replaceCached(queryClient, editionKeys.detail(editionId), edition);
       // A lookup is never asked again: it is told what the book now says.
       if (edition.isbn13) {
-        queryClient.setQueryData(editionKeys.lookup(edition.isbn13), (held) => held && { status: 'found', edition, source: edition.source });
+        queryClient.setQueryData<LookupResult>(
+          editionKeys.lookup(edition.isbn13),
+          (held) => held && { status: 'found', edition, source: edition.source },
+        );
       }
     },
   });
