@@ -50,7 +50,7 @@ Adding the book never happens by itself: looking up only shows it.
 
 ## Scanning with the camera
 
-For phone browsers only, iPhone included, through a scan button beside the ISBN field. Typing is
+For phones and tablets, iPhone and iPad included, through a scan button beside the ISBN field. Typing is
 unchanged. There is one scanner for one book or a pile, and for only checking who has a book: close
 the list without adding and nothing changes.
 
@@ -75,7 +75,7 @@ exception to principle 8's one press.
 
 A slow lookup blocks neither: the book's details appear in the list when they arrive. A barcode that
 was read flashes, and vibrates where the phone can; there is no sound. A book already in the list is
-highlighted, not listed twice. A barcode that is not an ISBN is ignored, with a short hint.
+highlighted, not listed twice. A barcode that is not an ISBN is ignored.
 
 ### The list
 
@@ -111,7 +111,7 @@ A book that needs you stays in the list and holds back no other:
   returns, while the page stays open.
 - **Too many lookups:** the others wait their turn by themselves.
 
-A book added by hand leaves the list too. The list is saved on the phone until you add its books or
+Each book can be taken off the list on its own. A book added by hand leaves the list too. The list is saved on the phone until you add its books or
 clear it, which asks first, so a reload or a closed tab loses nothing. It is saved per account, and signing out does
 not clear it.
 

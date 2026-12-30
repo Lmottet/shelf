@@ -14,7 +14,6 @@ import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useLookup } from '@/domain/edition/queries';
 import { isLenderUnknown } from '@/features/library-item/use-take-book';
 
 import { useAdded } from './Added';
@@ -49,8 +48,6 @@ export function AddBookPage() {
   const text = typed ?? address ?? '';
   const isbn = address === undefined ? undefined : (normalizeIsbn(address) ?? undefined);
   const isWrong = isWrongIsbn(text) || (isEntered && text !== '' && normalizeIsbn(text) === null);
-  // An unknown ISBN has its own link, which carries it.
-  const isUnknown = useLookup(isbn).state === 'not_found';
   const toAsk = books.find((book) => book.itemId === asking);
   const reader = useBarcodeReader();
   // Phones and tablets: a laptop's webcam is no barcode scanner.
@@ -179,15 +176,13 @@ export function AddBookPage() {
               {t('invalidIsbn')}
             </p>
           ) : null}
-          {isUnknown ? null : (
-            <Link
-              to='/library/add/manual'
-              search={{ as: intent }}
-              className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
-            >
-              {t('noIsbn')}
-            </Link>
-          )}
+          <Link
+            to='/library/add/manual'
+            search={{ as: intent }}
+            className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
+          >
+            {t('noIsbn')}
+          </Link>
         </div>
       </div>
       {isScanning ? (

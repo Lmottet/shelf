@@ -43,7 +43,7 @@
   "correctLoan": "Modifier : {{loan}}",
   "deleteLoan": "Supprimer : {{loan}}",
   "deleteLoanTitle": "Supprimer ce prêt ?",
-  "deleteLoanDescription": "« {{loan}} » sera supprimé pour vous deux. Seulement s’il a été noté par erreur.",
+  "deleteLoanDescription": "« {{loan}} » sera supprimé pour toi comme pour l’autre personne. Seulement s’il a été noté par erreur.",
   "tags": "Tags",
   "moods": "Ambiances",
   "addTag": "Ajouter un tag",

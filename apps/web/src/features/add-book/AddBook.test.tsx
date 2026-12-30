@@ -369,6 +369,19 @@ describe('adding by hand', () => {
     expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
   });
 
+  it('marks a book Hexbound has that is already yours', async () => {
+    const edition = anEdition('A Zine');
+    const item = { ...anItem('A Zine'), edition };
+    fakeLibrary(item);
+    catalogue([edition]);
+    const { user } = renderApp('/library/add/manual', en);
+
+    await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'Zine');
+    const matches = await screen.findByRole('region', { name: 'Already in Hexbound' });
+
+    expect(await within(matches).findByText('You have it')).toBeVisible();
+  });
+
   it('offers the book that already has the ISBN', async () => {
     fakeLibrary();
     const edition = anEdition('A Zine');
