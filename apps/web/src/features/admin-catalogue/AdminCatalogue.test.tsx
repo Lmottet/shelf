@@ -159,7 +159,8 @@ describe('an Author in Admin mode', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/admin/catalogue/books/emma');
     });
-    expect(screen.getByRole('navigation', { name: 'Your list' })).toHaveTextContent('Dune');
+    // The address changes before the page is drawn.
+    expect(await screen.findByRole('navigation', { name: 'Your list' })).toHaveTextContent('Dune');
   });
 
   it('renames them', async () => {
