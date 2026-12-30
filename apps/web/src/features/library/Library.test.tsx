@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -800,5 +800,22 @@ describe('Wishlist', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove Kindred' }));
 
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('This will be lost for good: your rating and your quotes.');
+  });
+});
+
+describe('A position typed from the menu of a book in My library', () => {
+  it('is not left without a question', async () => {
+    fakeLibrary(anItem('Kindred', { reading: true }));
+    const { user, router } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'More actions: Kindred' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Log where I am' }));
+    await user.type(await screen.findByRole('textbox', { name: /page/i }), '12');
+    await act(async () => {
+      void router.navigate({ to: '/group' });
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeVisible();
   });
 });

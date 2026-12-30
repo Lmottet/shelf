@@ -129,6 +129,5 @@
   "noSittings": "No reading times yet.",
   "addSitting": "Add a reading time",
   "removeSittingTitle": "Remove this reading time?",
-  "deleteOwnLoanDescription": "“{{loan}}” will be deleted. Do this only if it was recorded by mistake.",
-  "wholeNumber": "Enter a whole number."
+  "deleteOwnLoanDescription": "“{{loan}}” will be deleted. Do this only if it was recorded by mistake."
 }

@@ -1,6 +1,9 @@
-import type { Edition, ProgressUnit } from '@shelf/contract/model';
+import type { Edition, Format, ProgressUnit } from '@shelf/contract/model';
 
 import { MAX_HOURS, splitMinutes } from '@/domain/library-item/length';
+
+/** The unit a book's Format is logged in. */
+export const unitOf = { physical: 'page', ebook: 'chapter', audio: 'remaining_minutes' } as const satisfies Record<Format, ProgressUnit>;
 
 /** What is in the position fields: a number, or hours and minutes for the time left. */
 export interface Typed {

@@ -44,6 +44,7 @@ export function SittingHistory({ item, readingId }: Readonly<{ item: OwnLibraryI
   const start = (key: string) => {
     add.reset();
     change.reset();
+    remove.reset();
     open(key);
   };
 

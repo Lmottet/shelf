@@ -129,6 +129,5 @@
   "noSittings": "Aucun temps de lecture pour l’instant.",
   "addSitting": "Ajouter un temps de lecture",
   "removeSittingTitle": "Retirer ce temps de lecture ?",
-  "deleteOwnLoanDescription": "« {{loan}} » sera supprimé. Seulement s’il a été noté par erreur.",
-  "wholeNumber": "Il faut un nombre entier."
+  "deleteOwnLoanDescription": "« {{loan}} » sera supprimé. Seulement s’il a été noté par erreur."
 }

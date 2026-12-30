@@ -30,26 +30,40 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
   const set = useSetOwnership(item.id);
   const removal = useRemoval(item);
   const finished = item.reading_status === 'finished' ? item.current_reading : null;
+  /** An earlier refusal is not shown beside what the next entry does. */
+  const forget = () => {
+    change.reset();
+    clear.reset();
+    set.reset();
+    removal.reset();
+  };
   return {
     error: change.error ?? clear.error ?? set.error ?? removal.error,
     dialog: removal.dialog,
-    remove: removal.start,
+    remove: () => {
+      forget();
+      removal.start();
+    },
     // Stopped books keep theirs on the page: it takes back the Stop.
     resume: finished
       ? () => {
+          forget();
           change.mutate({ readingId: finished.id, change: { finished_on: null } });
         }
       : null,
     clearRating: item.rating
       ? () => {
+          forget();
           clear.mutate(undefined);
         }
       : null,
     isAtHome: item.ownership === 'owned' && !item.lent,
     toWishlist: () => {
+      forget();
       set.mutate('wishlist');
     },
     toBorrowed: () => {
+      forget();
       set.mutate('borrowed', { onSuccess: onBorrowed });
     },
   };

@@ -3,22 +3,19 @@ import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { Format, OwnLibraryItem, ProgressEntry, ProgressUnit } from '@shelf/contract/model';
+import type { OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { useLogProgress } from '@/domain/library-item/queries';
 
-import { positionTyped, typedOf, type Typed } from './position';
+import { positionTyped, typedOf, unitOf, type Typed } from './position';
 import { PositionFields } from './PositionFields';
-
-/** The unit a book's Format is logged in. */
-const units = { physical: 'page', ebook: 'chapter', audio: 'remaining_minutes' } as const satisfies Record<Format, ProgressUnit>;
 
 /** Where the book stands, as the fields show it; nothing before the first entry in its Format's unit. */
 const standing = ({ progress, edition }: OwnLibraryItem): Typed =>
-  progress?.unit === units[edition.format] ? typedOf(progress.unit, progress.position) : { hours: '', count: '' };
+  progress?.unit === unitOf[edition.format] ? typedOf(progress.unit, progress.position) : { hours: '', count: '' };
 
 interface ProgressFormProps {
   item: OwnLibraryItem;
@@ -37,7 +34,7 @@ export function ProgressForm({ item, readingId, onDirty, onSaved }: Readonly<Pro
   const [isInvalid, setIsInvalid] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const { format, title } = item.edition;
-  const unit = units[format];
+  const unit = unitOf[format];
   const values = typed ?? standing(item);
   const held = standing(item);
   const isDirty = typed !== null && (typed.hours !== held.hours || typed.count !== held.count);

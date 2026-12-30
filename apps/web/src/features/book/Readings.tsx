@@ -26,6 +26,7 @@ import {
   useRemoveEntry,
   useRemoveReading,
 } from '@/domain/library-item/record';
+import { positionTyped, unitOf } from '@/features/library-item/position';
 
 import { AskFirst, bare, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
 import { SittingHistory } from './Sittings';
@@ -111,6 +112,7 @@ function EntryForm({
   const change = useChangeEntry(item.id, reading.id);
   const units: Record<ProgressEntry['unit'], Format> = { page: 'physical', chapter: 'ebook', remaining_minutes: 'audio' };
   const format = entry ? units[entry.unit] : item.edition.format;
+  const unit = entry?.unit ?? unitOf[format];
   const held = entry ? splitMinutes(entry.position) : null;
   const shown = format === 'audio' ? held?.minutes : entry?.position;
   const before = {
@@ -127,11 +129,9 @@ function EntryForm({
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    const whole = /^\d+$/;
-    const isUnreadable = !whole.test(count || (format === 'audio' && hours ? '0' : '')) || (hours !== '' && !whole.test(hours));
-    setIsWrong(isUnreadable);
-    if (isUnreadable) return;
-    const position = (format === 'audio' ? Number(hours) * 60 : 0) + Number(count);
+    const position = positionTyped(unit, { hours, count });
+    setIsWrong(position === null);
+    if (position === null) return;
     const saved = { position, ...(on && { on }) };
     if (entry) change.mutate({ entryId: entry.id, change: saved }, { onSuccess: onClose });
     else add.mutate(saved, { onSuccess: onClose });
@@ -162,7 +162,7 @@ function EntryForm({
       </div>
       {isWrong ? (
         <p role='alert' className='text-sm text-destructive'>
-          {t('wholeNumber')}
+          {t(format === 'audio' ? 'libraryItem:progress.time' : 'libraryItem:progress.number')}
         </p>
       ) : null}
       <Failure error={add.error ?? change.error} />

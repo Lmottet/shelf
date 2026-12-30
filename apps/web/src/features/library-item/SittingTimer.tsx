@@ -459,6 +459,7 @@ function Controls({
     stop.reset();
     pause.reset();
     resume.reset();
+    remove.reset();
   };
   const begin = (first?: { sitting: RunningSitting; position?: number }) => {
     if (!readingId) return;
@@ -512,11 +513,8 @@ function Controls({
             end(here, request);
           }}
           onDiscard={() => {
-            remove.mutate(refOf(here), {
-              onSuccess: () => {
-                stop.reset();
-              },
-            });
+            forget();
+            remove.mutate(refOf(here));
           }}
           onCancel={() => {
             stop.reset();

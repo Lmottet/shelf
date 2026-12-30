@@ -237,6 +237,25 @@ describe('The timer on Home', () => {
     });
   });
 
+  it('says no longer that a discard failed once the timer is stopped', async () => {
+    const book = anItem('Kindred', { finished: '2026-01-02' });
+    fakeLibrary(book);
+    timer({ running: runningOn(book, '2026-01-10T19:00:00Z'), isTooLong: true });
+    server.use(del(getRemoveSittingUrl(':id', ':readingId', ':sittingId'), () => problemResponse(aProblem(409, 'conflict'))));
+    const { user } = renderApp('/', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.type(screen.getByLabelText('End'), '2026-01-10T21:00');
+    await user.click(screen.getByRole('button', { name: 'Save the times' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
   it('starts even when the other timer was stopped from another device', async () => {
     const [first, second] = [anItem('Kindred', { reading: true }), anItem('Piranesi', { reading: true })];
     fakeLibrary(first, second);

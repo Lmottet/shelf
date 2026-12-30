@@ -58,6 +58,8 @@ function QuoteForm({ item, quote, onClose }: Readonly<{ item: OwnLibraryItem; qu
     text !== (quote?.text ?? '') ||
       comment !== (quote?.comment ?? '') ||
       number !== (quote?.location ? String(quote.location.number) : '') ||
+      // The kind is saved only with a number.
+      (number !== '' && kind !== (quote?.location?.kind ?? 'page')) ||
       spoiler !== (quote?.spoiler ?? false),
   );
 
