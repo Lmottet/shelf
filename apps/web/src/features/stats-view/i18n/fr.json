@@ -36,10 +36,10 @@
     "listened": "{{time}} d’écoute",
     "withinPages": "{{list}}. Quand un livre a un nombre de pages, cette lecture est déjà comptée dans les pages.",
     "alone": "{{list}}.",
-    "noChapterCount_one": "{{count}} livre numérique terminé n’a pas de nombre de chapitres : ses chapitres ne sont peut-être pas tous comptés.",
-    "noChapterCount_other": "{{count}} livres numériques terminés n’ont pas de nombre de chapitres : leurs chapitres ne sont peut-être pas tous comptés.",
-    "noDuration_one": "{{count}} livre audio terminé n’a pas de durée : son écoute n’est peut-être pas comptée en entier.",
-    "noDuration_other": "{{count}} livres audio terminés n’ont pas de durée : leur écoute n’est peut-être pas comptée en entier."
+    "noChapterCount_one": "{{count}} livre numérique terminé n’a pas de nombre de chapitres : ses chapitres ne sont peut-être pas tous comptés.",
+    "noChapterCount_other": "{{count}} livres numériques terminés n’ont pas de nombre de chapitres : leurs chapitres ne sont peut-être pas tous comptés.",
+    "noDuration_one": "{{count}} livre audio terminé n’a pas de durée : son écoute n’est peut-être pas comptée en entier.",
+    "noDuration_other": "{{count}} livres audio terminés n’ont pas de durée : leur écoute n’est peut-être pas comptée en entier."
   },
   "chart": {
     "books": "Livres terminés par mois",

@@ -36,12 +36,12 @@ fn total(history: &History, period: Period, points: fn(&Reading) -> Vec<Point>) 
         .sum()
 }
 
-/// The day of the finish, if `reading` is finished.
-fn finish_day(reading: &Reading) -> Option<Option<Date>> {
+/// The point a finish reaches, `all` of the book, if `reading` is finished.
+fn finish(reading: &Reading, all: i64) -> Option<Point> {
     reading
         .finished()
-        .map(Some)
-        .or_else(|| reading.finished_on_unknown_date().then_some(None))
+        .map(|on| (Some(on), all))
+        .or_else(|| reading.finished_on_unknown_date().then_some((None, all)))
 }
 
 /// How many chapters are behind after each entry, then all of them on a finish.
@@ -60,7 +60,7 @@ fn chapters(reading: &Reading) -> Vec<Point> {
         })
         .collect();
     if reading.format == Format::Ebook {
-        points.extend(finish_day(reading).zip(count));
+        points.extend(count.and_then(|count| finish(reading, count)));
     }
     points
 }
@@ -83,7 +83,7 @@ fn minutes(reading: &Reading) -> Vec<Point> {
         .map(|(on, left)| (Some(on), start - left.min(start)))
         .collect();
     if reading.format == Format::Audio {
-        points.extend(finish_day(reading).map(|on| (on, start)));
+        points.extend(finish(reading, start));
     }
     points
 }
