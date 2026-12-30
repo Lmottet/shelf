@@ -56,7 +56,7 @@
   },
   "spoiler": {
     "show": "Show",
-    "tag": "Show spoiler Tag",
-    "removeFilter": "Remove the spoiler Tag filter"
+    "tag": "Show spoiler tag",
+    "removeFilter": "Remove the spoiler tag filter"
   }
 }

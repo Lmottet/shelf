@@ -1,9 +1,10 @@
 import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useOwnedSearch } from '@/domain/edition/queries';
 import { useReadingNow } from '@/domain/library-item/member';
 
-const namesOf = (authors: readonly { name: string }[]) => authors.map((author) => author.name).join(', ');
+const namesOf = (authors: readonly { name: string }[]) => authorNames(authors);
 
 /** What a search found, kept beside one of the books. */
 export function FoundBeside({ text }: Readonly<{ text: string }>) {

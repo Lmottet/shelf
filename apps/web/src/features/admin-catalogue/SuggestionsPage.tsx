@@ -14,6 +14,7 @@ import { useUsers } from '@/domain/member/queries';
 import { useAcceptSuggestion, usePendingSuggestions, useRejectSuggestion } from '@/domain/tag/queries';
 import { useDialogSubject } from '@/hooks/use-dialog-subject';
 import { useOpener } from '@/hooks/use-opener';
+import { useLanguage } from '@/libs/i18n';
 import { formatInstantDay } from '@/utils/format';
 
 import { newTag, TagDialog, TagForm } from './TagDialog';
@@ -59,10 +60,11 @@ interface RowProps {
 }
 
 function Row({ suggestion, asker, onAccept, onReject, onRejected, onDecided }: Readonly<RowProps>) {
-  const { t, i18n } = useTranslation(['adminCatalogue', 'errors']);
+  const { t } = useTranslation(['adminCatalogue', 'errors']);
+  const language = useLanguage();
   const reject = useRejectSuggestion();
   const { name, note } = suggestion;
-  const date = formatInstantDay(suggestion.created_at, i18n.language as 'fr' | 'en');
+  const date = formatInstantDay(suggestion.created_at, language);
 
   // Not `mutate`’s callbacks: the row is gone by the time a refusal is told.
   const turnDown = async () => {

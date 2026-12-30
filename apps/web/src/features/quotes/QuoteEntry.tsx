@@ -8,6 +8,7 @@ import type { QuoteWithEdition } from '@shelf/contract/model';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 
 export const quoteTitleId = (quoteId: string) => `quote-${quoteId}`;
 
@@ -24,7 +25,7 @@ interface QuoteEntryProps {
 export function QuoteEntry({ quote, number, copy, onCopy, onOpen }: Readonly<QuoteEntryProps>) {
   const { t } = useTranslation('quotes');
   const { edition, location } = quote;
-  const authors = edition.authors.map((author) => author.name).join(', ');
+  const authors = authorNames(edition.authors);
   const at = location ? t(location.kind, { number: location.number }) : null;
 
   return (

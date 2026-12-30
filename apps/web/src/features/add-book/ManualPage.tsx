@@ -16,9 +16,10 @@ import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { NativeSelect } from '@/components/ui/native-select';
 import { useCreateEdition, useEditionSearch, useFindByIsbn } from '@/domain/edition/queries';
 import { AuthorsField } from '@/features/edition-fields/AuthorsField';
+import { FormatOptions } from '@/features/edition-fields/FormatOptions';
 import { AddButtons } from '@/features/library-item/AddButtons';
 import { useDebounced } from '@/hooks/use-debounced';
 
@@ -31,7 +32,6 @@ import { useScanList } from './scan-list';
 import { useAddBook } from './use-add-book';
 
 const route = getRouteApi('/_authenticated/_frame/library/add/manual');
-const formats = ['physical', 'ebook', 'audio'] as const;
 
 const isConflict = (error: unknown) => error instanceof ApiError && error.code === 'conflict';
 
@@ -187,11 +187,7 @@ export function ManualPage() {
               <Field control={control} name='format' label={t('manual.format')}>
                 {(field) => (
                   <NativeSelect {...field} value={field.value}>
-                    {formats.map((value) => (
-                      <NativeSelectOption key={value} value={value}>
-                        {t(`domain:format.${value}`)}
-                      </NativeSelectOption>
-                    ))}
+                    <FormatOptions />
                   </NativeSelect>
                 )}
               </Field>

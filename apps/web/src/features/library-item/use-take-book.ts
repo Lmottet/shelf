@@ -1,10 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 
 import type { Edition, Ownership, OwnLibraryItem } from '@shelf/contract/model';
 import { ApiError } from '@shelf/shared';
 
 import { useAddItem, useOwnAsBorrowed, useOwnAsOwned, useReadOwnItems } from '@/domain/library-item/queries';
-import { borrowedQuery, useAddBorrowedItem, useReadOpenLoan } from '@/domain/loan/queries';
+import { useAddBorrowedItem, useReadBorrowed, useReadOpenLoan } from '@/domain/loan/queries';
 
 /** A Loan of the book to you, already recorded. */
 export interface RecordedLoan {
@@ -24,11 +24,11 @@ export interface Taken {
 
 /** Takes the Loan a member recorded having lent you this book, if there is one still to take. */
 function useTakeLoan() {
-  const queryClient = useQueryClient();
+  const readBorrowed = useReadBorrowed();
   const borrowedAdder = useAddBorrowedItem();
 
   return async (editionId: string): Promise<Taken | undefined> => {
-    const loans = await queryClient.query({ ...borrowedQuery, staleTime: 0 });
+    const loans = await readBorrowed();
     const found = loans.find((other) => other.edition.id === editionId && !other.returned_on && !other.borrowed_item_id);
     return found && { item: await borrowedAdder.mutateAsync(found.id), loan: { lenderName: found.lender.display_name ?? null } };
   };

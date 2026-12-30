@@ -1,6 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { useMutation } from '@tanstack/react-query';
 import { useNavigate, type LinkProps } from '@tanstack/react-router';
 
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
@@ -9,12 +8,13 @@ import { useTranslation } from 'react-i18next';
 import { errorMessageKey } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
+import { useLeaving } from '@/capabilities/unsaved-changes/use-leaving';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
-import { useShowChange, type Change, type Content } from '@/domain/discord-content/queries';
+import { useContentChange, useShowChange, type Change, type Content } from '@/domain/discord-content/queries';
 
 import type { MessageKey } from './message-key';
 
@@ -59,37 +59,22 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   const { t } = useTranslation(['discord', 'errors']);
   const show = useShowChange(content);
   const navigate = useNavigate();
-  const leavingRef = useRef(false);
-  const isOpenRef = useRef(true);
-  useEffect(() => {
-    isOpenRef.current = true;
-    return () => {
-      isOpenRef.current = false;
-    };
-  }, []);
+  const { isLeaving, leave } = useLeaving();
   const { isDirty } = form.formState;
 
   // To the list first: this page would not find a deleted entry in a list already without it.
-  const done = (change: Change<Entry>) => {
-    leavingRef.current = true;
-    return show(change, async () => {
-      // A save can end after the page was left: where they went is where they stay.
-      if (isOpenRef.current) await navigate({ to: listTo });
-    });
-  };
+  const done = (change: Change<Entry>) =>
+    // A save can end after the page was left: where they went is where they stay.
+    show(change, () => leave(() => navigate({ to: listTo })));
 
-  const saving = useMutation({
-    meta: { modifies: [content.subject] },
-    mutationFn: save,
+  const saving = useContentChange(content, save, {
     onSuccess: (saved) => done((entries) => [...entries.filter((entry) => entry.id !== saved.id), saved]),
     onError: (error) => {
       const refusal = refused?.(error);
       if (refusal) form.setError(refusal.field, { message: refusal.message }, { shouldFocus: true });
     },
   });
-  const deleting = useMutation({
-    meta: { modifies: [content.subject] },
-    mutationFn: async () => removal?.remove(),
+  const deleting = useContentChange(content, async (_: null) => removal?.remove(), {
     onSuccess: () => done((entries) => entries.filter((entry) => entry.id !== removal?.id)),
   });
 
@@ -127,7 +112,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
                   confirm={t('deleteConfirm')}
                   onConfirm={() => {
                     saving.reset();
-                    deleting.mutate();
+                    deleting.mutate(null);
                   }}
                 />
               ) : null}
@@ -135,7 +120,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
           </form>
         </Form>
       </FieldMessagesContext>
-      <UnsavedChangesGuard unsaved={() => isDirty && !leavingRef.current} />
+      <UnsavedChangesGuard unsaved={() => isDirty && !isLeaving()} />
     </section>
   );
 }

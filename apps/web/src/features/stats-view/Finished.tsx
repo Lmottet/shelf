@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { FinishedReading } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { Rating } from '@/features/library-item/Rating';
 import { useLanguage } from '@/libs/i18n';
 import { formatDayAndMonth, formatMonth } from '@/utils/format';
@@ -12,7 +13,7 @@ import { formatDayAndMonth, formatMonth } from '@/utils/format';
 function Entry({ reading, libraryId }: Readonly<{ reading: FinishedReading; libraryId?: string }>) {
   const language = useLanguage();
   const { edition, finished_on: day, rating } = reading;
-  const authors = edition.authors.map((author) => author.name).join(', ');
+  const authors = authorNames(edition.authors);
   const search = libraryId ? { with: libraryId } : {};
 
   return (

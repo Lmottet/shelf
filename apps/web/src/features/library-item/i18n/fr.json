@@ -62,7 +62,9 @@
     "quotes": "tes citations",
     "loans": "les prêts",
     "confirm": "Retirer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "stillLent": "Il est encore prêté.",
+    "stillBorrowed": "Le prêt est encore en cours."
   },
   "add": {
     "owned": "Je l’ai",

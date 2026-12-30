@@ -9,7 +9,7 @@ export interface LocalCopy {
   values: PostValues;
 }
 
-const keyOf = (id: string) => `hexbound.post-draft.${id}`;
+const keyOf = (id: string) => `shelf.post-draft.${id}`;
 
 export function keepCopy(id: string, values: PostValues) {
   try {

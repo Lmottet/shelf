@@ -7,9 +7,7 @@ import { Field } from '@/components/form/Field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { lengthFields, lengthMaximums, MAX_HOURS } from '@/domain/library-item/length';
-import { useLanguage } from '@/libs/i18n';
-import { bookLanguages } from '@/utils/book-languages';
-import { languageName } from '@/utils/format';
+import { LanguageOptions } from '@/features/edition-fields/LanguageOptions';
 
 import type { ManualValues } from './manual-book';
 
@@ -21,13 +19,8 @@ const within = (min: number, max: number, message: string) => (typed: unknown) =
 
 /** What may be left out: Length, year, language and cover. */
 export function OptionalFields({ control, format }: Readonly<{ control: Control<ManualValues>; format: Format }>) {
-  const language = useLanguage();
   const { t } = useTranslation('addBook');
   const isAudio = format === 'audio';
-  const languages = bookLanguages
-    .map((code) => ({ code, name: languageName(code, language) }))
-    .toSorted((a, b) => a.name.localeCompare(b.name, language));
-
   return (
     <fieldset className='flex flex-col gap-4'>
       <legend className='mb-4 font-serif text-2xl font-semibold'>{t('manual.optional')}</legend>
@@ -65,11 +58,7 @@ export function OptionalFields({ control, format }: Readonly<{ control: Control<
           {(field) => (
             <NativeSelect {...field} value={field.value}>
               <NativeSelectOption value=''>{t('manual.noLanguage')}</NativeSelectOption>
-              {languages.map(({ code, name }) => (
-                <NativeSelectOption key={code} value={code}>
-                  {name}
-                </NativeSelectOption>
-              ))}
+              <LanguageOptions />
             </NativeSelect>
           )}
         </Field>

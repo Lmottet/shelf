@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
+import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { isAtEnd } from '@/features/library-item/position';
 import { ProgressForm } from '@/features/library-item/ProgressForm';
 import { useReadingActions } from '@/features/library-item/ReadingActions';
@@ -19,11 +21,10 @@ interface ReadingCardProps {
   item: OwnLibraryItem;
   /** It was finished somewhere else, and not yet said so here. */
   finishedElsewhere: boolean;
-  onDirty: (itemId: string, isDirty: boolean) => void;
 }
 
 /** A book being read: where you are, the field to say you got further, and Finish. */
-export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<ReadingCardProps>) {
+export function ReadingCard({ item, finishedElsewhere }: Readonly<ReadingCardProps>) {
   const { t: itemT } = useTranslation('libraryItem');
   const { edition } = item;
   const [atEnd, setAtEnd] = useState(false);
@@ -36,16 +37,12 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
     },
     { finishedElsewhere, menu: 'stop' },
   );
-  const [setDirty] = useState(() => (isDirty: boolean) => {
-    onDirty(item.id, isDirty);
-  });
-  const [setTimerDirty] = useState(() => (isDirty: boolean) => {
-    onDirty(`${item.id}:timer`, isDirty);
-  });
+  const setDirty = useDirty();
+  const setTimerDirty = useDirty();
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
   const at = readingPosition(item, itemT);
   const percent = reading ? item.progress?.percent : null;
-  const authors = edition.authors.map((author) => author.name).join(', ');
+  const authors = authorNames(edition.authors);
 
   return (
     <li className='flex min-w-0 gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:gap-5 sm:p-5'>

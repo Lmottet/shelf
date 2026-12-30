@@ -270,7 +270,7 @@ describe('adding the scanned books', () => {
     await scanAll(phone, DARKNESS, PIRANESI, EMMA, DUNE);
     const [first, second, third] = [await entry(darkness), await entry(piranesi), await entry(emma)];
     expect(await first.findByText('Will be added as owned.')).toBeInTheDocument();
-    expect(await second.findByText('On your Wishlist: will become owned.')).toBeInTheDocument();
+    expect(await second.findByText('On your wishlist: will become owned.')).toBeInTheDocument();
     expect(await third.findByText('You already have it: nothing to add.')).toBeInTheDocument();
     const fourth = await entry(dune);
     expect(await fourth.findByText('You borrowed it: will become owned.')).toBeInTheDocument();
@@ -326,7 +326,7 @@ describe('adding the scanned books', () => {
     expect(screen.queryByRole('region', { name: 'Scanned books' })).not.toBeInTheDocument();
   });
 
-  it('makes a book owned when the add is refused because it is on your Wishlist', async () => {
+  it('makes a book owned when the add is refused because it is on your wishlist', async () => {
     lookups();
     const phone = onAPhone();
     const wished = anItemOf(DARKNESS, 'wishlist');
@@ -419,11 +419,11 @@ const changed = (how: Ownership) => (id: string) => `change ${how} ${id}`;
 describe('owned, Wishlist or borrowed', () => {
   it.each([
     [undefined, 'owned', 'Will be added as owned.', added('owned')],
-    [undefined, 'wishlist', 'Will be added to your Wishlist.', added('wishlist')],
+    [undefined, 'wishlist', 'Will be added to your wishlist.', added('wishlist')],
     [undefined, 'borrowed', 'Will be added as borrowed.', added('borrowed')],
-    ['wishlist', 'owned', 'On your Wishlist: will become owned.', changed('owned')],
-    ['wishlist', 'wishlist', 'Already on your Wishlist: nothing to add.', undefined],
-    ['wishlist', 'borrowed', 'On your Wishlist: will become borrowed.', changed('borrowed')],
+    ['wishlist', 'owned', 'On your wishlist: will become owned.', changed('owned')],
+    ['wishlist', 'wishlist', 'Already on your wishlist: nothing to add.', undefined],
+    ['wishlist', 'borrowed', 'On your wishlist: will become borrowed.', changed('borrowed')],
     ['borrowed', 'owned', 'You borrowed it: will become owned.', changed('owned')],
     ['borrowed', 'wishlist', 'You borrowed it: it stays borrowed.', undefined],
     ['borrowed', 'borrowed', 'You already borrowed it: nothing to add.', undefined],
@@ -633,11 +633,11 @@ describe('a book added by hand with a choice of its own, from a list shown on th
 describe('borrowed books', () => {
   it.each([
     ['not in your Library', 'Marc', 'Borrowed from Marc'],
-    ['on your Wishlist', 'Marc', 'Borrowed from Marc'],
-    ['on your Wishlist', null, 'Borrowed'],
+    ['on your wishlist', 'Marc', 'Borrowed from Marc'],
+    ['on your wishlist', null, 'Borrowed'],
   ] as const)('takes the recorded Loan of a book %s (lender %s), asking nothing', async (held, name, badge) => {
     lookups();
-    const phone = arriveOnAPhone('/library/add?as=borrowed', ...(held === 'on your Wishlist' ? [anItemOf(DARKNESS, 'wishlist')] : []));
+    const phone = arriveOnAPhone('/library/add?as=borrowed', ...(held === 'on your wishlist' ? [anItemOf(DARKNESS, 'wishlist')] : []));
     const sent = writes(phone.held, undefined, [aLoanOf(DARKNESS, name)]);
 
     await scanAll(phone, DARKNESS);
@@ -667,7 +667,7 @@ describe('borrowed books', () => {
     expect(screen.getByRole('button', { name: `Who lent it? ${darkness}` })).toBeInTheDocument();
   });
 
-  it('borrows a book found to be on your Wishlist when the add is refused', async () => {
+  it('borrows a book found to be on your wishlist when the add is refused', async () => {
     lookups();
     const phone = arriveOnAPhone('/library/add?as=borrowed');
     const wished = anItemOf(DARKNESS, 'wishlist');

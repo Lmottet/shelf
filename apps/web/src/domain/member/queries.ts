@@ -1,7 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { listUserNames, listUsers, removeUser } from '@shelf/contract';
-import { userKeys } from '@shelf/shared';
+import { meKeys, userKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
@@ -13,6 +13,14 @@ export function useMemberNames(isEnabled = true) {
     queryFn: ({ signal }) => unwrap(listUserNames({ signal })),
     enabled: isEnabled,
   });
+}
+
+/** The members to choose from: everyone but you. */
+export function useOtherMembers(isEnabled = true) {
+  const queryClient = useQueryClient();
+  const query = useMemberNames(isEnabled);
+  const me = queryClient.getQueryData(meKeys.detail())?.id;
+  return { query, members: (query.data ?? []).filter((user) => user.id !== me) };
 }
 
 /** Every User, with their email: Admins only. */

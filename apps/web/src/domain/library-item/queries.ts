@@ -23,6 +23,7 @@ import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 import { unwrap } from '@/libs/api';
 
 import { today } from './item';
+import { ofYear } from './of-year';
 import { badgeSubjects, finishedSubjects, itemSubjects, statsSubjects } from './subjects';
 
 const ownItemsQuery = {
@@ -93,8 +94,6 @@ export function useLogProgress(item: OwnLibraryItem) {
 }
 
 /** A year, or all time for `null`, as the API takes it. */
-const ofYear = (year: number | null) => (year === null ? undefined : { year });
-
 /** Your figures for a year, with its Reading goal if one is set; all time for `null`. */
 export function useOwnStats(year: number | null) {
   return useQuery({
@@ -167,18 +166,6 @@ export function useRating(item: OwnLibraryItem) {
 }
 
 /** A Wishlist entry becomes a book you own. `then` runs once it shows as yours. */
-export function useGotIt(item: OwnLibraryItem, then: () => void) {
-  const saved = useItemSaved(item.id);
-  return useMutation({
-    meta: { modifies: ['library-item'] },
-    mutationFn: () => unwrap(updateLibraryItem(item.id, { ownership: 'owned' })),
-    onSuccess: async () => {
-      await saved((held) => ({ ...held, ownership: 'owned' }));
-      then();
-    },
-  });
-}
-
 /** Takes an item out of your Library. `then` runs once it is gone from the list. */
 export function useRemoveItem(item: OwnLibraryItem, then: () => void) {
   const saved = useItemSaved(item.id);
@@ -233,7 +220,7 @@ export function useAddItem() {
 }
 
 /** Changes how you have the item given, answered with it as saved. */
-function useChangeOwnership(ownership: 'owned' | 'borrowed') {
+function useChangeOwnership(ownership: 'owned' | 'borrowed', then?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     meta: { modifies: ['library-item'] },
@@ -241,12 +228,17 @@ function useChangeOwnership(ownership: 'owned' | 'borrowed') {
     onSuccess: async (item) => {
       await queryClient.cancelQueries({ queryKey: libraryKeys.ownItems() });
       queryClient.setQueryData(libraryKeys.ownItems(), (held) => held?.map((other) => (other.id === item.id ? item : other)));
+      // Here rather than on the press: what was pressed may be gone by now.
+      then?.();
     },
   });
 }
 
 /** A Wishlist or borrowed item becomes one you own. */
 export const useOwnAsOwned = () => useChangeOwnership('owned');
+
+/** "Got it" on the Wishlist. `then` runs even once the button is gone. */
+export const useGotIt = (then: () => void) => useChangeOwnership('owned', then);
 
 /** A Wishlist item becomes a borrowed one. The Loan, if any, is not this call's. */
 export const useOwnAsBorrowed = () => useChangeOwnership('borrowed');

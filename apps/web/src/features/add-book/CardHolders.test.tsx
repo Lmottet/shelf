@@ -54,7 +54,7 @@ describe('the scan card saying who has the book', () => {
   it.each([
     ['owned', 'You already have it.'],
     ['borrowed', 'You borrowed it.'],
-    ['wishlist', 'It’s on your Wishlist.'],
+    ['wishlist', 'It’s on your wishlist.'],
   ] as const)('says the book is %s', async (ownership, said) => {
     const { card } = await scanned(() => HttpResponse.json(nobody), ownership);
     expect(await within(card).findByText(said)).toBeInTheDocument();

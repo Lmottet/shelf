@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { AddressInput } from '@/components/base/AddressInput';
-import { LoadFailure } from '@/components/feedback/LoadFailure';
-import { Loading } from '@/components/feedback/Loading';
+import { Loaded } from '@/components/feedback/Loaded';
 import { useEditionSearch } from '@/domain/edition/queries';
 import { useDebounced } from '@/hooks/use-debounced';
 
@@ -12,10 +11,7 @@ import type { SearchPageProps } from './SearchPage';
 function Results({ text }: Readonly<{ text: string }>) {
   const { t } = useTranslation('adminCatalogue');
   const found = useEditionSearch(text, { keepsPrevious: true });
-  if (found.isLoadingError) return <LoadFailure error={found.error} onRetry={() => void found.refetch()} />;
-  if (!found.data) return <Loading />;
-  const { editions, more } = found.data;
-  return (
+  const content = ({ editions, more }: NonNullable<typeof found.data>) => (
     <section aria-labelledby='found' className='flex flex-col gap-2'>
       <h2 id='found' className='sr-only'>
         {t('found.results')}
@@ -28,6 +24,7 @@ function Results({ text }: Readonly<{ text: string }>) {
       {more ? <p className='text-sm text-muted-foreground'>{t('found.more', { count: editions.length })}</p> : null}
     </section>
   );
+  return <Loaded query={found}>{content}</Loaded>;
 }
 
 /** Finds a book to correct, among every book. */

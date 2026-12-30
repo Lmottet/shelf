@@ -67,7 +67,7 @@ describe('An Author', () => {
     expect(screen.getByText('You · Reading')).toBeVisible();
   });
 
-  it('puts a book on your Wishlist in one press, and keeps your place', async () => {
+  it('puts a book on your wishlist in one press, and keeps your place', async () => {
     const { other, editions } = books();
     const held = fakeLibrary();
     const sent: AddItem[] = [];
@@ -84,12 +84,12 @@ describe('An Author', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Wishlist: Dawn' }));
 
-    expect(await screen.findByText('On your Wishlist')).toBeVisible();
+    expect(await screen.findByText('On your wishlist')).toBeVisible();
     expect(sent).toEqual([{ edition_id: other.edition.id, ownership: 'wishlist' }]);
     await waitFor(() => {
       expect(screen.getByRole('link', { name: 'Dawn' })).toHaveFocus();
     });
-    expect(screen.getByRole('link', { name: 'Dawn' })).toHaveAccessibleDescription('On your Wishlist');
+    expect(screen.getByRole('link', { name: 'Dawn' })).toHaveAccessibleDescription('On your wishlist');
   });
 
   it('says why the Wishlist refused, by the button', async () => {

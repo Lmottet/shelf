@@ -12,6 +12,7 @@ import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
 import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
 import { Cover } from '@/components/ui/cover';
 import { useAuthor } from '@/domain/author/queries';
+import { authorNames } from '@/domain/edition/author-names';
 import { useEditionSearch } from '@/domain/edition/queries';
 import { positionOf } from '@/domain/series/position';
 import { useSeries } from '@/domain/series/queries';
@@ -19,7 +20,7 @@ import { useLanguage } from '@/libs/i18n';
 import { cn } from '@/utils/cn';
 import { languageName } from '@/utils/format';
 
-const authorsOf = (edition: Edition) => edition.authors.map((author) => author.name).join(', ');
+const authorsOf = (edition: Edition) => authorNames(edition.authors);
 
 function AdminEntry({ edition, note }: Readonly<{ edition: Edition; note?: string }>) {
   return (

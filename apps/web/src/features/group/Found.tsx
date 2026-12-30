@@ -6,10 +6,10 @@ import type { OwnedEdition } from '@shelf/contract/model';
 
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { EmptyState } from '@/components/feedback/EmptyState';
-import { LoadFailure } from '@/components/feedback/LoadFailure';
-import { Loading } from '@/components/feedback/Loading';
+import { Loaded } from '@/components/feedback/Loaded';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useOwnedSearch } from '@/domain/edition/queries';
 import { useLibraries } from '@/domain/library-item/member';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
@@ -31,7 +31,7 @@ interface FoundBookProps {
 function FoundBook({ book, yours, ownLibraryId, onOpen }: Readonly<FoundBookProps>) {
   const { t } = useTranslation('group');
   const { edition, owners } = book;
-  const authors = edition.authors.map((author) => author.name).join(', ');
+  const authors = authorNames(edition.authors);
   const id = foundId(edition.id);
   const open = () => {
     onOpen(id);
@@ -87,12 +87,8 @@ export function Found({ text, onClear }: Readonly<{ text: string; onClear: () =>
   const { keep } = useBeside();
   const remember = useReturnToOpened(found.data !== undefined);
 
-  if (found.isPending) return <Loading />;
-  if (found.isLoadingError) return <LoadFailure error={found.error} onRetry={() => void found.refetch()} />;
-
-  const { editions, more } = found.data;
   const own = libraries.data?.find((library) => library.is_own)?.id;
-  return (
+  const content = ({ editions, more }: NonNullable<typeof found.data>) => (
     <section aria-label={t('results')} aria-busy={found.isPlaceholderData}>
       <OwnItemsFailure />
       {editions.length === 0 ? (
@@ -120,4 +116,6 @@ export function Found({ text, onClear }: Readonly<{ text: string; onClear: () =>
       {more ? <p className='pt-4 text-sm text-muted-foreground'>{t('more', { count: editions.length })}</p> : null}
     </section>
   );
+
+  return <Loaded query={found}>{content}</Loaded>;
 }

@@ -10,10 +10,11 @@ import {
   searchSeries,
   setEditionSeries,
 } from '@shelf/contract';
-import type { Series, SeriesPage, SeriesPlace } from '@shelf/contract/model';
+import type { SeriesPage, SeriesPlace } from '@shelf/contract/model';
 import { seriesKeys, seriesQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { useForgetEntry } from '@/libs/forget-entry';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
 import { fold } from '@/utils/fold';
@@ -88,20 +89,7 @@ export function useRenameSeries(id: string) {
   });
 }
 
-/**
- * Forgets a Series that is gone. `leave` runs first, so that its page is off the screen before it
- * could read it again and find nothing.
- */
-function useForgetSeries(id: string) {
-  const queryClient = useQueryClient();
-  const searches = { queryKey: seriesKeys.searches() };
-  return async (leave: () => Promise<unknown>) => {
-    await queryClient.cancelQueries(searches);
-    await leave();
-    queryClient.setQueriesData<Series[]>(searches, (held) => held?.filter((series) => series.id !== id));
-    queryClient.removeQueries({ queryKey: seriesKeys.detail(id) });
-  };
-}
+const useForgetSeries = (id: string) => useForgetEntry(id, { searches: seriesKeys.searches(), detail: seriesKeys.detail(id) });
 
 /** Moves this Series' books into `into`, which stays. */
 export function useMergeSeries(id: string, leave: (into: string) => Promise<unknown>) {

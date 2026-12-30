@@ -13,6 +13,7 @@ import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useEdition } from '@/domain/edition/queries';
 import { useDebounced } from '@/hooks/use-debounced';
 
@@ -53,14 +54,7 @@ function Book({ edition }: Readonly<{ edition: Edition }>) {
       {/* The cover above the form, or beside it where there is room. */}
       <div className='grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8'>
         <div className='lg:sticky lg:top-4'>
-          <Cover
-            size='md'
-            title={edition.title}
-            author={edition.authors.map((author) => author.name).join(', ')}
-            src={preview}
-            seed={edition.id}
-            className='w-24 lg:w-full'
-          />
+          <Cover size='md' title={edition.title} author={authorNames(edition.authors)} src={preview} seed={edition.id} className='w-24 lg:w-full' />
         </div>
         <div className='flex max-w-xl min-w-0 flex-col gap-8'>
           <BookForm edition={edition} form={form} />

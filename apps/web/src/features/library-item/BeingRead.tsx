@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition, ReadingPosition } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 
 import { positionOf } from './wording';
 import { YoursBadge } from './YoursBadge';
@@ -25,7 +26,7 @@ interface BeingReadProps {
 export function BeingRead({ edition, progress, libraryId, yours, linkId, onOpen }: Readonly<BeingReadProps>) {
   const { t } = useTranslation('libraryItem');
   const percent = progress?.percent;
-  const authors = edition.authors.map((author) => author.name).join(', ');
+  const authors = authorNames(edition.authors);
   const search = { with: libraryId };
 
   return (

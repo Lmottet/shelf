@@ -91,17 +91,17 @@
     "will": {
       "add": {
         "owned": "Will be added as owned.",
-        "wishlist": "Will be added to your Wishlist.",
+        "wishlist": "Will be added to your wishlist.",
         "borrowed": "Will be added as borrowed."
       },
       "own": {
-        "wishlist": "On your Wishlist: will become owned.",
+        "wishlist": "On your wishlist: will become owned.",
         "borrowed": "You borrowed it: will become owned."
       },
-      "borrow": "On your Wishlist: will become borrowed.",
+      "borrow": "On your wishlist: will become borrowed.",
       "same": {
         "owned": "You already have it: nothing to add.",
-        "wishlist": "Already on your Wishlist: nothing to add.",
+        "wishlist": "Already on your wishlist: nothing to add.",
         "borrowed": "You already borrowed it: nothing to add."
       },
       "stays": {

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
 import { Cover } from '@/components/ui/cover';
+import { authorNames } from '@/domain/edition/author-names';
 import { useBorrowedLoans, useOwnLoans } from '@/domain/loan/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatDay } from '@/utils/format';
@@ -47,7 +48,7 @@ export function LoansBeside({ ids }: Readonly<{ ids: LoanIds }>) {
               replace
               cover={<Cover size='sm' title={row.edition.title} src={row.edition.cover_url} seed={row.edition.id} />}
               heading={row.edition.title}
-              subtitle={row.edition.authors.map((author) => author.name).join(', ')}
+              subtitle={authorNames(row.edition.authors)}
               note={note(row)}
             />
           ))}

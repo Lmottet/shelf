@@ -102,7 +102,7 @@ describe('preloading a page', () => {
     await user.click(link);
     await heading('Kindred');
 
-    // Held from the Series page, so the hover asked nothing and opening it asked once.
+    // Held from the series page, so the hover asked nothing and opening it asked once.
     expect(timesAsked(getGetEditionUrl(bookId))).toBe(1);
   });
 

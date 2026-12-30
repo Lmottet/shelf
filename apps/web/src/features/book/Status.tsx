@@ -1,4 +1,4 @@
-import { useId, useState, type SubmitEvent } from 'react';
+import { useState } from 'react';
 
 import { Play, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,16 +7,17 @@ import type { OwnLibraryItem } from '@shelf/contract/model';
 import { readingStatusLabelKey } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
+import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Form } from '@/components/ui/form';
 import { useFillLength } from '@/domain/edition/queries';
 import { today } from '@/domain/library-item/item';
-import { isLengthUnknown, lengthMaximums, MAX_HOURS, typedLength } from '@/domain/library-item/length';
+import { isLengthUnknown } from '@/domain/library-item/length';
 import { useRating } from '@/domain/library-item/queries';
 import { isRecent } from '@/domain/library-item/reading';
 import { useChangeReading } from '@/domain/library-item/record';
+import { LengthFields, useLengthForm } from '@/features/library-item/LengthFields';
 import { isAtEnd } from '@/features/library-item/position';
 import { ProgressForm } from '@/features/library-item/ProgressForm';
 import { RatingInput } from '@/features/library-item/Rating';
@@ -27,21 +28,15 @@ import { readingPosition } from '@/features/library-item/wording';
 import { useQuietLines } from '@/libs/quiet-lines';
 import { cn } from '@/utils/cn';
 
-import { Failure, field, FormButtons, touch, useEditing } from './Parts';
+import { Failure, FormButtons, touch, useEditing } from './Parts';
 import { ReadingEntry } from './Readings';
 import { useWording } from './wording';
 
 /** A Length skipped when the Reading started, offered again beside the progress, and nowhere else. */
 function MissingLength({ item }: Readonly<{ item: OwnLibraryItem }>) {
-  const { t } = useTranslation(['book', 'libraryItem']);
-  const id = useId();
+  const { t } = useTranslation('book');
   const { format } = item.edition;
   const { editing, open, close, opener } = useEditing();
-  const fill = useFillLength(item.edition.id);
-  const [hours, setHours] = useState('');
-  const [count, setCount] = useState('');
-  const [isInvalid, setIsInvalid] = useState(false);
-  useDirty(editing !== null && (hours !== '' || count !== ''));
   if (!editing) {
     const names = { physical: 'pages', ebook: 'chapters', audio: 'duration' } as const;
     return (
@@ -59,48 +54,30 @@ function MissingLength({ item }: Readonly<{ item: OwnLibraryItem }>) {
       </Button>
     );
   }
+  return <NewLength item={item} onClose={close} />;
+}
 
-  const labels = { physical: 'libraryItem:length.pages', ebook: 'libraryItem:length.chapters', audio: 'libraryItem:length.minutes' } as const;
-
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    const isWhole = (typed: string, max: number) => /^\d*$/.test(typed) && Number(typed) <= max;
-    const length = typedLength(format, Number(hours), Number(count));
-    const isWrong = !length || !isWhole(count, lengthMaximums[format]) || (format === 'audio' && !isWhole(hours, MAX_HOURS));
-    setIsInvalid(isWrong);
-    if (!isWrong) fill.mutate(length, { onSuccess: close });
-  };
-
-  const input = (name: string, label: string, value: string, set: (value: string) => void) => (
-    <div className='flex flex-col gap-1.5'>
-      <Label htmlFor={`${id}-${name}`}>{label}</Label>
-      <Input
-        id={`${id}-${name}`}
-        inputMode='numeric'
-        autoComplete='off'
-        className={`tabular w-28 ${field}`}
-        value={value}
-        onChange={(event) => {
-          set(event.target.value.trim());
-        }}
-      />
-    </div>
-  );
+function NewLength({ item, onClose }: Readonly<{ item: OwnLibraryItem; onClose: () => void }>) {
+  const { format } = item.edition;
+  const fill = useFillLength(item.edition.id);
+  const { form, submit } = useLengthForm(format, (length) => {
+    if (length) fill.mutate(length, { onSuccess: onClose });
+    else onClose();
+  });
+  useDirty(form.formState.isDirty);
 
   return (
-    <form noValidate onSubmit={submit} className='flex flex-col gap-2'>
-      <div className='flex flex-wrap items-end gap-2'>
-        {format === 'audio' ? input('hours', t('libraryItem:length.hours'), hours, setHours) : null}
-        {input('count', t(labels[format]), count, setCount)}
-        <FormButtons isBusy={fill.isPending} onCancel={close} />
-      </div>
-      {isInvalid ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t('wholeNumber')}
-        </p>
-      ) : null}
-      <Failure error={fill.error} />
-    </form>
+    <FieldMessagesContext value='libraryItem'>
+      <Form {...form}>
+        <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-2'>
+          <div className='flex flex-wrap items-end gap-2'>
+            <LengthFields format={format} form={form} />
+            <FormButtons isBusy={fill.isPending} onCancel={onClose} />
+          </div>
+          <Failure error={fill.error} />
+        </form>
+      </Form>
+    </FieldMessagesContext>
   );
 }
 

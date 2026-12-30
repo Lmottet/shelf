@@ -125,7 +125,7 @@ describe('adding a book by ISBN', () => {
 
   it.each([
     ['owned', 'You already have it.', null],
-    ['wishlist', 'It’s on your Wishlist.', 'Got it'],
+    ['wishlist', 'It’s on your wishlist.', 'Got it'],
     ['borrowed', 'You borrowed it.', 'I own it now'],
   ] as const)('says a book is already %s before anything is pressed', async (ownership, said, action) => {
     const item = { ...anItem(TITLE, { ownership }), edition: anEdition() };

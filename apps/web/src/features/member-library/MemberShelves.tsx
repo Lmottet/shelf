@@ -1,13 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
-import type { LibraryItemView, Tag } from '@shelf/contract/model';
+import type { LibraryItemView } from '@shelf/contract/model';
 
 import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { useSpoilers, type Spoilers } from '@/components/base/spoilers';
-import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
-import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { BeingRead } from '@/features/library-item/BeingRead';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
@@ -16,9 +14,11 @@ import { YoursBadge } from '@/features/library-item/YoursBadge';
 import { BookEntry } from '@/features/shelves/BookEntry';
 import { isNarrowed, memberSorts, noFilters, select, tagsOn, wishlistSorts, type MemberCriteria } from '@/features/shelves/criteria';
 import { bookTitleId } from '@/features/shelves/focus';
+import { NoMatch } from '@/features/shelves/NoMatch';
 import { ShelfGrid } from '@/features/shelves/ShelfGrid';
-import { refocusSearch, Toolbar } from '@/features/shelves/Toolbar';
-import { useActiveFilters } from '@/features/shelves/use-active-filters';
+import { SortLine } from '@/features/shelves/SortLine';
+import { Toolbar } from '@/features/shelves/Toolbar';
+import { useListWords } from '@/features/shelves/use-list-words';
 import { useResultsInView } from '@/features/shelves/use-results-in-view';
 import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 import { useLanguage } from '@/libs/i18n';
@@ -62,30 +62,13 @@ function memberSort(list: 'library' | 'wishlist', asked: MemberCriteria['sort'])
   };
 }
 
-/** How many the list shows, and that with what was asked for, to head the list kept beside a book. */
-function useListWords(criteria: MemberCriteria, tags: readonly Tag[], spoilers: Spoilers, shown: number, listed: number) {
-  const { t } = useTranslation('library');
-  // A spoiler Tag's name is not written where it cannot be blurred.
-  const filters = useActiveFilters(
-    criteria,
-    tags.filter((tag) => !spoilers.isHidden(tag)),
-  );
-  const count = isNarrowed(criteria) ? t('countMatching', { shown, count: listed }) : t('count', { count: shown });
-  const summary = [count, criteria.q?.trim() ? t('quoted', { q: criteria.q.trim() }) : null, ...filters.map((filter) => filter.name)]
-    .filter(Boolean)
-    .join(' · ');
-  return { count, summary };
-}
-
 /** The sort in words on a phone, where its control shows none, and what sorting by rating lacks. */
-function SortLine({ sort, hasRatings }: Readonly<{ sort: MemberSort; hasRatings: boolean }>) {
+function SortNote({ sort, hasRatings }: Readonly<{ sort: MemberSort; hasRatings: boolean }>) {
   const { t } = useTranslation('library');
   if (sort === 'added') return null;
   return (
     <>
-      <p aria-hidden className='text-sm text-muted-foreground sm:hidden'>
-        {t('toolbar.sort')} {sort === 'rating' ? t('toolbar.theirRating') : t(`toolbar.sorts.${sort}`)}
-      </p>
+      <SortLine sort={sort === 'rating' ? t('toolbar.theirRating') : t(`toolbar.sorts.${sort}`)} />
       {!hasRatings && sort === 'rating' ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
     </>
   );
@@ -107,7 +90,13 @@ export function MemberShelves({ libraryId, items, list, criteria, onSearch }: Re
   const listed = isBooks ? parts.owned : parts.wished;
   const shown = select(listed, criteria, sort, language, isMine);
   const isAsked = isNarrowed(criteria);
-  const { count, summary } = useListWords(criteria, tagsOn(listed, language), spoilers, shown.length, listed.length);
+  const { count, summary } = useListWords(
+    criteria,
+    // A spoiler Tag's name is not written where it cannot be blurred.
+    tagsOn(listed, language).filter((tag) => !spoilers.isHidden(tag)),
+    shown.length,
+    listed.length,
+  );
   const clear = isBooks ? t('noMatchClear.library') : t('noMatchClear.wishlist');
 
   return (
@@ -140,7 +129,7 @@ export function MemberShelves({ libraryId, items, list, criteria, onSearch }: Re
             <p role='status' className='tabular text-sm text-muted-foreground empty:sr-only'>
               {isAsked && !isAwaitingMine ? count : null}
             </p>
-            <SortLine sort={sort} hasRatings={listed.some((item) => item.rating != null)} />
+            <SortNote sort={sort} hasRatings={listed.some((item) => item.rating != null)} />
             <OwnItemsFailure />
             <Results
               isAwaitingMine={isAwaitingMine}
@@ -209,24 +198,6 @@ function Reading({ libraryId, reading, remember }: Readonly<{ libraryId: string;
         ))}
       </ul>
     </section>
-  );
-}
-
-function NoMatch({ clear, onClear }: Readonly<{ clear: string; onClear: () => void }>) {
-  const { t } = useTranslation('library');
-  return (
-    <EmptyState message={t('noMatch')}>
-      <Button
-        variant='outline'
-        className='max-sm:h-11'
-        onClick={(event) => {
-          refocusSearch(event);
-          onClear();
-        }}
-      >
-        {clear}
-      </Button>
-    </EmptyState>
   );
 }
 
