@@ -13,7 +13,7 @@ import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { isLenderUnknown } from '@/features/library-item/use-take-book';
+import { isLenderUnknown } from '@/domain/library-item/take';
 
 import { useAdded } from './Added';
 import { completeIsbn, isWrongIsbn } from './isbn';

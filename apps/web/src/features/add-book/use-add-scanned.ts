@@ -4,7 +4,7 @@ import type { Edition, Ownership, OwnLibraryItem } from '@shelf/contract/model';
 
 import { useConfirmLookup } from '@/domain/edition/queries';
 import { useReadOwnItems } from '@/domain/library-item/queries';
-import { pressFor, useChange, useTake, type Taken } from '@/features/library-item/use-take-book';
+import { pressFor, useChange, useTake, type Taken } from '@/domain/library-item/take';
 
 import { useAdded } from './Added';
 import { useScanList } from './scan-list';

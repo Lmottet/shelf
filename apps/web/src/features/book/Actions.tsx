@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { resumed } from '@/domain/library-item/reading';
 import { useChangeReading, useClearRating, useSetOwnership } from '@/domain/library-item/record';
 import { SeriesForm } from '@/features/edition-fields/SeriesForm';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
@@ -37,7 +38,7 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
     // Stopped books keep theirs on the page: it takes back the Stop.
     resume: finished
       ? () => {
-          change.mutate({ readingId: finished.id, change: { finished_on: null } });
+          change.mutate({ readingId: finished.id, change: resumed });
         }
       : null,
     clearRating: item.rating

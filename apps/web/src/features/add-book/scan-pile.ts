@@ -3,7 +3,7 @@ import type { Ownership } from '@shelf/contract/model';
 import type { Lookup } from '@/domain/edition/lookup-state';
 import { useScannedLookups } from '@/domain/edition/queries';
 import { useOwnItems } from '@/domain/library-item/queries';
-import { pressFor } from '@/features/library-item/use-take-book';
+import { pressFor } from '@/domain/library-item/take';
 
 import { useScanList } from './scan-list';
 import { useAddScanned, type ReadyBook } from './use-add-scanned';

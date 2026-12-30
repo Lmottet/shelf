@@ -2,8 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   addLibraryItem,
-  addProgressEntry,
-  createReading,
   getOwnLibraryBadges,
   getOwnLibraryStats,
   listBorrowedLoans,
@@ -14,8 +12,6 @@ import {
   removeLibraryItem,
   removeReadingGoal,
   setReadingGoal,
-  updateLibraryItem,
-  updateReading,
 } from '@shelf/contract';
 import type { AddItem, FinishedReading, LengthChange, OwnLibraryItem, SetReadingGoal } from '@shelf/contract/model';
 import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
@@ -23,8 +19,10 @@ import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 import { unwrap } from '@/libs/api';
 import { patchCached } from '@/libs/cache';
 
+import { entryAddition, itemChange, readingAddition, readingChange } from './calls';
 import { today } from './item';
 import { ofYear } from './of-year';
+import { endedToday } from './reading';
 import { badgeSubjects, finishedSubjects, itemSubjects, statsSubjects } from './subjects';
 
 const ownItemsQuery = {
@@ -58,8 +56,8 @@ function useItemSaved(id: string) {
 export function useStartReading(item: OwnLibraryItem) {
   const saved = useItemSaved(item.id);
   return useMutation({
-    meta: { modifies: ['library-item', 'reading', 'edition'] },
-    mutationFn: (length?: LengthChange) => unwrap(createReading(item.id, { started_on: today(), length })),
+    meta: readingAddition.meta,
+    mutationFn: (length?: LengthChange) => readingAddition.send(item.id, { started_on: today(), length }),
     onSuccess: (reading, length) =>
       saved((held) => ({
         ...held,
@@ -75,9 +73,8 @@ export function useStartReading(item: OwnLibraryItem) {
 export function useFinishReading(item: OwnLibraryItem) {
   const saved = useItemSaved(item.id);
   return useMutation({
-    // It stops the Reading's timer, which logs the end of the book.
-    meta: { modifies: ['library-item', 'reading', 'sitting', 'progress-entry'] },
-    mutationFn: (readingId: string) => unwrap(updateReading(item.id, readingId, { finished_on: today(), outcome: 'finished' })),
+    meta: readingChange.meta,
+    mutationFn: (readingId: string) => readingChange.send(item.id, readingId, endedToday('finished')),
     onSuccess: (reading) => saved((held) => ({ ...held, reading_status: 'finished', current_reading: reading, progress: null })),
   });
 }
@@ -86,14 +83,13 @@ export function useFinishReading(item: OwnLibraryItem) {
 export function useLogProgress(item: OwnLibraryItem) {
   const saved = useItemSaved(item.id);
   return useMutation({
-    meta: { modifies: ['progress-entry'] },
+    meta: entryAddition.meta,
     mutationFn: ({ readingId, position }: { readingId: string; position: number }) =>
-      unwrap(addProgressEntry(item.id, readingId, { on: today(), position })),
+      entryAddition.send(item.id, readingId, { on: today(), position }),
     onSuccess: ({ unit, position, percent, on }) => saved((held) => ({ ...held, progress: { unit, position, percent, on } })),
   });
 }
 
-/** A year, or all time for `null`, as the API takes it. */
 /** Your figures for a year, with its Reading goal if one is set; all time for `null`. */
 export function useOwnStats(year: number | null) {
   return useQuery({
@@ -155,15 +151,14 @@ export function useOwnBadges() {
 export function useRating(item: OwnLibraryItem) {
   const saved = useItemSaved(item.id);
   return useMutation({
-    meta: { modifies: ['library-item'] },
+    meta: itemChange.meta,
     // In the order they were picked: the last one picked is the one kept.
     scope: { id: `rating-${item.id}` },
-    mutationFn: (rating: number) => unwrap(updateLibraryItem(item.id, { rating })),
+    mutationFn: (rating: number) => itemChange.send(item.id, { rating }),
     onSuccess: (_, rating) => saved((held) => ({ ...held, rating })),
   });
 }
 
-/** A Wishlist entry becomes a book you own. `then` runs once it shows as yours. */
 /** Takes an item out of your Library. `then` runs once it is gone from the list. */
 export function useRemoveItem(item: OwnLibraryItem, then: () => void) {
   const saved = useItemSaved(item.id);
@@ -220,8 +215,8 @@ export function useAddItem() {
 function useChangeOwnership(ownership: 'owned' | 'borrowed', then?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    meta: { modifies: ['library-item'] },
-    mutationFn: (id: string) => unwrap(updateLibraryItem(id, { ownership })),
+    meta: itemChange.meta,
+    mutationFn: (id: string) => itemChange.send(id, { ownership }),
     onSuccess: async (item) => {
       await patchCached(queryClient, libraryKeys.ownItems(), (held) => held.map((other) => (other.id === item.id ? item : other)));
       // Here rather than on the press: what was pressed may be gone by now.

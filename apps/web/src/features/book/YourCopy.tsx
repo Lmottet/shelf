@@ -5,8 +5,9 @@ import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { useOwnItems } from '@/domain/library-item/queries';
+import { isLenderUnknown } from '@/domain/library-item/take';
 import { AddButtons } from '@/features/library-item/AddButtons';
-import { isLenderUnknown, useTakeBook } from '@/features/library-item/use-take-book';
+import { useTakeBook } from '@/features/library-item/use-take-book';
 
 import { LoanHistory, Ownership } from './Loans';
 import { Notes } from './Notes';

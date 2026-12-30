@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
-import { isLenderUnknown } from '@/features/library-item/use-take-book';
+import { isLenderUnknown } from '@/domain/library-item/take';
 
 import { useAdded } from './Added';
 

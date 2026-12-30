@@ -1,5 +1,3 @@
-import { useMutation } from '@tanstack/react-query';
-
 import { BookCheck, Handshake, Undo2, type LucideIcon } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -19,10 +17,10 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { today } from '@/domain/library-item/item';
 import { useOwnAsOwned } from '@/domain/library-item/queries';
 import { useSetOwnership } from '@/domain/library-item/record';
+import { isLenderUnknown, useBorrowPress } from '@/domain/library-item/take';
 import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
 import { useOtherMembers } from '@/domain/member/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
-import { isLenderUnknown, useBorrowWished } from '@/features/library-item/use-take-book';
 
 import { AskFirst, Failure, field, filled, FormButtons, Section, touch, unlabelled, useEditing } from './Parts';
 import { useWording } from './wording';
@@ -73,28 +71,6 @@ function useLoans(item: OwnLibraryItem) {
       void own.refetch();
       void borrowed.refetch();
     },
-  };
-}
-
-/** "I borrowed it" for a Wishlist entry, asking from whom when no member recorded it. */
-function useBorrowPress(item: OwnLibraryItem, askWho: () => void) {
-  const borrow = useBorrowWished();
-  const press = useMutation({
-    // What it calls declares what it changes.
-    meta: { modifies: [] },
-    mutationFn: () => borrow(item),
-    onSuccess: ({ item: borrowed, loan }) => {
-      if (isLenderUnknown(borrowed.ownership, loan)) askWho();
-    },
-  });
-  return {
-    borrow: () => {
-      press.mutate();
-    },
-    isBusy: press.isPending,
-    error: press.error,
-    submittedAt: press.submittedAt,
-    reset: press.reset,
   };
 }
 
@@ -185,14 +161,15 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
   const giveBack = useReturnLoan();
   const set = useSetOwnership(item.id);
   const own = useOwnAsOwned();
-  const wished = useBorrowPress(item, () => {
-    onAsk(true);
+  // Without a Loan a member recorded, from whom is asked.
+  const wished = useBorrowPress(item, ({ item: borrowed, loan }) => {
+    if (isLenderUnknown(borrowed.ownership, loan)) onAsk(true);
   });
 
   const open = loans.lines?.find((loan) => !loan.returned_on);
   const line = useWhereabouts(item.ownership, open);
   if (!loans.lines) return loans.error ? <LoadFailure error={loans.error} onRetry={loans.retry} /> : <Loading />;
-  const isBusy = set.isPending || own.isPending || wished.isBusy || giveBack.isPending;
+  const isBusy = set.isPending || own.isPending || wished.isPending || giveBack.isPending;
   const { ownership } = item;
   const isFromAsked = !open && ownership === 'borrowed' && isAsking;
   const closeForm = () => {
@@ -221,7 +198,7 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
           own.mutate(item.id);
         }}
         onBorrow={() => {
-          wished.borrow();
+          wished.mutate();
         }}
       />
       {open ? <p className='text-sm text-muted-foreground'>{t('loanOpen')}</p> : null}

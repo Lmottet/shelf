@@ -1,7 +1,8 @@
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { authorNames } from '@/domain/edition/author-names';
-import { useTakeBook, type RecordedLoan } from '@/features/library-item/use-take-book';
+import type { RecordedLoan } from '@/domain/library-item/take';
+import { useTakeBook } from '@/features/library-item/use-take-book';
 
 import { useAdded, type AddedBook } from './Added';
 

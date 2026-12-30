@@ -9,9 +9,9 @@ import { errorMessageKey } from '@shelf/shared';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { latestPress } from '@/components/feedback/latest-press';
 import { Button } from '@/components/ui/button';
-import { today } from '@/domain/library-item/item';
 import { isLengthUnknown } from '@/domain/library-item/length';
 import { useFinishReading, useRating } from '@/domain/library-item/queries';
+import { endedToday, resumed } from '@/domain/library-item/reading';
 import { useChangeReading } from '@/domain/library-item/record';
 
 import { AddLength } from './LengthDialog';
@@ -151,7 +151,7 @@ function Actions({
             onStop={() => {
               page.keepInPlace();
               change.mutate(
-                { readingId: reading.id, change: { finished_on: today(), outcome: 'abandoned' } },
+                { readingId: reading.id, change: endedToday('abandoned') },
                 {
                   onSuccess: () => {
                     onEnded('stopped');
@@ -185,7 +185,7 @@ function Actions({
               page.keepInPlace();
               // Clearing the finish date puts the Reading back in progress.
               change.mutate(
-                { readingId, change: { finished_on: null } },
+                { readingId, change: resumed },
                 {
                   onSuccess: () => {
                     onEnded(null);
