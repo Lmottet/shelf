@@ -88,6 +88,9 @@ struct EditionDoc {
     /// Of this edition. Read loosely: an odd value must not cost the book.
     #[serde(default)]
     number_of_pages: Value,
+    /// Free text, such as `Hardcover` or `eAudiobook`.
+    #[serde(default)]
+    physical_format: Value,
 }
 
 /// A Work names its authors with a role: `[{ "author": { "key": … } }]`.
@@ -195,7 +198,7 @@ impl OpenLibrary {
                 .iter()
                 .find_map(|l| l.key.strip_prefix("/languages/"))
                 .and_then(Language::parse),
-            format: Format::Physical,
+            format: format(&doc.physical_format),
             page_count: PageCount::provided(&doc.number_of_pages),
             bnf_retrieved_on: None,
         })
@@ -298,6 +301,17 @@ impl OpenLibrary {
         let now = self.clock.now();
         self.people.put(&path, who.clone(), MAX_HOLD, now);
         Some(who)
+    }
+}
+
+/// Audio when the edition says so, unless it is a paper book sold with a disc.
+fn format(physical_format: &Value) -> Format {
+    let given = physical_format.as_str().unwrap_or_default().to_lowercase();
+    let says = |words: [&str; 2]| words.iter().any(|word| given.contains(word));
+    if says(["audio", "mp3"]) && !says(["paperback", "hardcover"]) {
+        Format::Audio
+    } else {
+        Format::Physical
     }
 }
 

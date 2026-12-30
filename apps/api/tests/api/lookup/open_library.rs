@@ -80,6 +80,32 @@ async fn an_unusable_open_library_page_count_is_dropped(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_format_of_an_audiobook_is_audio(pool: PgPool) {
+    let w = users(pool).await;
+    let cases = [
+        (json!("eAudiobook"), "audio"),
+        (json!("Audio CD"), "audio"),
+        (json!("MP3 CD"), "audio"),
+        (json!("Paperback + Audio CD"), "physical"),
+        (json!("Hardcover"), "physical"),
+        (json!(["Audio CD"]), "physical"),
+    ];
+    for (isbn, (given, format)) in OTHER_ISBNS.into_iter().zip(cases) {
+        let mut doc: Value = serde_json::from_str(EDITION_FIXTURE).unwrap();
+        doc["physical_format"] = given.clone();
+        Mock::given(method("GET"))
+            .and(path(format!("/openlibrary/isbn/{isbn}.json")))
+            .respond_with(json_response(&doc.to_string()))
+            .mount(&w.app.mock)
+            .await;
+
+        let (_, body) = lookup(&w.app, Some(&w.ann), isbn).await;
+        assert_eq!(body["status"], "found", "{given}: {body}");
+        assert_eq!(body["edition"]["format"], format, "{given}");
+    }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_failed_author_fetch_still_saves_the_edition(pool: PgPool) {
     let w = users(pool).await;
     Mock::given(method("GET"))
