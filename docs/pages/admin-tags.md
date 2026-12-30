@@ -36,5 +36,4 @@ Nothing.
 
 ## Endpoints
 
-`GET /tags` (its `in_use` says whether books have a Tag), `POST /tags`, `PATCH /tags/{id}`,
-`DELETE /tags/{id}`.
+`GET /tags`: its `in_use` says whether books have a Tag.
