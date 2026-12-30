@@ -231,7 +231,7 @@ describe('removing a member', () => {
     const removed: unknown[] = [];
     server.use(
       http.delete(userUrl, ({ params }) => {
-        removed.push(params.id);
+        removed.push(params['id']);
         lists.users = [ada];
         return new HttpResponse(null, { status: 204 });
       }),
