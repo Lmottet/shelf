@@ -79,6 +79,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   };
 
   const saving = useMutation({
+    meta: { modifies: [content.subject] },
     mutationFn: save,
     onSuccess: (saved) => done((entries) => [...entries.filter((entry) => entry.id !== saved.id), saved]),
     onError: (error) => {
@@ -87,6 +88,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
     },
   });
   const deleting = useMutation({
+    meta: { modifies: [content.subject] },
     mutationFn: async () => removal?.remove(),
     onSuccess: () => done((entries) => entries.filter((entry) => entry.id !== removal?.id)),
   });

@@ -6,6 +6,7 @@ import type { SessionInfo } from '@shelf/contract/model';
 import { isNotFound, meKeys, sessionKeys, sessionsQueryOptions, type Language } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import type { QueryDeclaration } from '@/libs/invalidation';
 
 /**
  * Saves the name other Users see, with the language on screen: Me's is only a default until then.
@@ -22,6 +23,7 @@ async function saveDisplayName(displayName: string, shown: () => Language) {
 export function useSaveDisplayName(shown: () => Language) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { modifies: ['user'] },
     mutationFn: (displayName: string) => saveDisplayName(displayName, shown),
     // Before the caller's own, so that the guard finds the name on the way out.
     onSuccess: (saved) => {
@@ -38,17 +40,19 @@ export function useRenameMe() {
   const queryClient = useQueryClient();
   const router = useRouter();
   return useMutation({
+    meta: { modifies: ['user'] },
     mutationFn: (displayName: string) => unwrap(updateMe({ display_name: displayName })),
     onSuccess: async (saved) => {
       queryClient.setQueryData(meKeys.detail(), (shown) => shown && { ...shown, display_name: saved.display_name });
-      // Their name is also in lists read before: asked again when next shown.
-      void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== meKeys.all[0] });
       await router.invalidate();
     },
   });
 }
 
-const sessions = sessionsQueryOptions((signal) => unwrap(listSessions({ signal })));
+const sessions = {
+  ...sessionsQueryOptions((signal) => unwrap(listSessions({ signal }))),
+  meta: { shows: ['session'] } satisfies QueryDeclaration,
+};
 
 export function useSessions() {
   return useQuery(sessions);
@@ -58,6 +62,7 @@ export function useSessions() {
 export function useRevokeSession() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { modifies: ['session'] },
     mutationFn: async (id: string) => {
       try {
         await unwrap(revokeSession(id));

@@ -9,6 +9,8 @@ export function useSignOut() {
   const router = useRouter();
 
   return useMutation({
+    // The whole cache goes with the Session.
+    meta: { modifies: [] },
     mutationFn: revokeSession,
     onSuccess: () => endSession(router, queryClient),
   });
@@ -20,6 +22,7 @@ export function useSignOutEverywhere() {
   const router = useRouter();
 
   return useMutation({
+    meta: { modifies: [] },
     mutationFn: revokeAllSessions,
     onSuccess: () => endSession(router, queryClient),
   });

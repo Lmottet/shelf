@@ -2,44 +2,48 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { addBorrowedItem, deleteLoan, listBorrowedLoans, listItemLoans, listOwnLoans, returnLoan, startLoan, updateLoan } from '@shelf/contract';
 import type { NewLoan, UpdateLoan } from '@shelf/contract/model';
-import { editionKeys, libraryKeys, loanKeys } from '@shelf/shared';
+import { libraryKeys, loanKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { editionSubjects, type MutationDeclaration, type QueryDeclaration } from '@/libs/invalidation';
+
+/** What a Loan of either side shows. */
+const loanSubjects = ['loan', 'user', ...editionSubjects] as const;
 
 /** The Loans naming you as borrower, open ones first. */
 export const borrowedQuery = {
+  meta: { shows: loanSubjects },
   queryKey: loanKeys.borrowed(),
   queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listBorrowedLoans({ signal })),
 };
 
 /** Every Loan on your books, past and current. */
 export function useOwnLoans() {
-  return useQuery({ queryKey: loanKeys.own(), queryFn: ({ signal }) => unwrap(listOwnLoans({ signal })) });
+  return useQuery({ meta: { shows: loanSubjects }, queryKey: loanKeys.own(), queryFn: ({ signal }) => unwrap(listOwnLoans({ signal })) });
 }
 
-/** A change to a Loan changes your Library and the list of what you borrowed. */
-function useLoanRefresh() {
-  const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: loanKeys.all }),
-      queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
-      // Who has a book, and whether their copy is out.
-      queryClient.invalidateQueries({ queryKey: editionKeys.all }),
-    ]);
-}
+/**
+ * What every change to a Loan declares: it shows on the items and who holds them. Waited for, so
+ * that it is on screen when the form closes.
+ */
+const loanChange = { modifies: ['loan'], awaited: true } as const satisfies MutationDeclaration;
 
 /** Takes into your Library the book a member recorded having lent you. */
 export function useAddBorrowedItem() {
-  return useMutation({ mutationFn: (loanId: string) => unwrap(addBorrowedItem(loanId)), onSettled: useLoanRefresh() });
+  return useMutation({
+    // It also puts the book in your Library.
+    meta: { modifies: ['loan', 'library-item'], awaited: true },
+    mutationFn: (loanId: string) => unwrap(addBorrowedItem(loanId)),
+  });
 }
 
 /** Records who you borrowed an item from. */
 export function useStartLoan(itemId: string) {
-  return useMutation({ mutationFn: (loan: NewLoan) => unwrap(startLoan(itemId, loan)), onSettled: useLoanRefresh() });
+  return useMutation({ meta: loanChange, mutationFn: (loan: NewLoan) => unwrap(startLoan(itemId, loan)) });
 }
 
 const itemLoansQuery = (itemId: string) => ({
+  meta: { shows: ['loan', 'user'] } satisfies QueryDeclaration,
   queryKey: libraryKeys.loans(itemId),
   queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listItemLoans(itemId, { signal })),
 });
@@ -68,22 +72,22 @@ export function useBorrowedLoans() {
 
 /** Marks a Loan returned today. */
 export function useReturnLoan() {
-  return useMutation({ mutationFn: (loanId: string) => unwrap(returnLoan(loanId, {})), onSettled: useLoanRefresh() });
+  return useMutation({ meta: loanChange, mutationFn: (loanId: string) => unwrap(returnLoan(loanId, {})) });
 }
 
 /** Corrects a Loan's dates or who it is with, or reopens it. */
 export function useChangeLoan() {
   return useMutation({
+    meta: loanChange,
     mutationFn: ({ loanId, change }: { loanId: string; change: UpdateLoan }) => unwrap(updateLoan(loanId, change)),
-    onSettled: useLoanRefresh(),
   });
 }
 
 export function useDeleteLoan() {
   return useMutation({
+    meta: loanChange,
     mutationFn: async (loanId: string) => {
       await unwrap(deleteLoan(loanId));
     },
-    onSettled: useLoanRefresh(),
   });
 }

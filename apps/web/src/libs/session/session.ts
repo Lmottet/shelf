@@ -19,9 +19,13 @@ import { rememberReturnPath, takeReturnPath } from '@/utils/return-path';
  * browser says it is offline: paused, the query would never fail and the page would load for ever.
  * Kept for the whole Session, though hardly any screen observes it: without it a failed request
  * would turn the app into "can't reach Shelf", and a 401 would pass for "nobody was signed in".
+ *
+ * No change asks it again, since a late answer could undo a language switched meanwhile: every
+ * change to the User writes its answer into the cache.
  */
 export const meQuery = {
   ...meQueryOptions((signal) => unwrap(getMe({ signal }))),
+  meta: { shows: [] },
   networkMode: 'always' as const,
   gcTime: Infinity,
 };

@@ -100,6 +100,7 @@ export function useTakeBook(onTaken: (item: OwnLibraryItem, loan?: RecordedLoan)
   const own = useOwnAsOwned();
 
   const put = useMutation({
+    meta: { modifies: [] },
     mutationFn: ({ edition, how }: { edition: Edition; how: Ownership }) => take(edition, how),
     onSuccess: ({ item, loan }) => {
       onTaken(item, loan);

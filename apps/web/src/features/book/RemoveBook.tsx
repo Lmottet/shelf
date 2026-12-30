@@ -19,6 +19,7 @@ export function useRemoveBook(item: OwnLibraryItem) {
   const [isAsking, setIsAsking] = useState(false);
   const remove = useRemoveItem(item, () => undefined);
   const check = useMutation({
+    meta: { modifies: [] },
     mutationFn: () => findLosses(item),
     onSuccess: (losses) => {
       if (losses.length === 0 && !item.lent) {

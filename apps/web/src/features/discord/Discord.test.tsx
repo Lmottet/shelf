@@ -52,14 +52,13 @@ function channelsHandler(guild: Guild) {
   return http.get(apiUrl(getListGuildChannelsUrl(guild.id)), () => HttpResponse.json(channels));
 }
 
-/** Saves like the API, and records each body it was sent. */
+/** Saves like the API, so that the list answers the Guild as saved, and records each body it was sent. */
 function updateHandler(guild: Guild, sent: UpdateGuild[]) {
-  let saved = guild;
   return http.patch(apiUrl(getUpdateGuildUrl(guild.id)), async ({ request }) => {
     const change = (await request.json()) as UpdateGuild;
     sent.push(change);
-    saved = { ...saved, ...(change as Partial<Guild>) };
-    return HttpResponse.json(saved);
+    Object.assign(guild, change);
+    return HttpResponse.json(guild);
   });
 }
 
@@ -184,7 +183,8 @@ describe('the settings on a Guild card', () => {
 
   it('picks the channel for timed posts by name, or none', async () => {
     const sent: UpdateGuild[] = [];
-    server.use(admin(), guildsHandler([aGuild()]), channelsHandler(aGuild()), updateHandler(aGuild(), sent));
+    const shown = aGuild();
+    server.use(admin(), guildsHandler([shown]), channelsHandler(shown), updateHandler(shown, sent));
     const { user } = renderApp('/admin/discord', { languages: ['en'] });
     const guild = await card('Book Club');
     const picker = guild.getByRole('combobox', { name: 'Channel for timed posts' });
@@ -250,6 +250,29 @@ describe('the settings on a Guild card', () => {
     expect(guild.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('does not ask Discord for the channels again after a saved setting', async () => {
+    let asked = 0;
+    const channelsUrl = apiUrl(getListGuildChannelsUrl(aGuild().id));
+    const listed = http.get(channelsUrl, () => {
+      asked += 1;
+      return HttpResponse.json(channels);
+    });
+    const sent: UpdateGuild[] = [];
+    const shown = aGuild();
+    server.use(admin(), guildsHandler([shown]), updateHandler(shown, sent), listed);
+    const { queryClient, user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+    await guild.findByRole('option', { name: '#music' });
+
+    await user.click(guild.getByRole('switch', { name: 'Reactions' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+      expect(queryClient.isMutating() + queryClient.isFetching()).toBe(0);
+    });
+
+    expect(asked).toBe(1);
+  });
+
   it('keeps the list and the picker when reading them again fails', async () => {
     let isDown = false;
     const guildsUrl = apiUrl(getListGuildsUrl());
@@ -295,11 +318,13 @@ describe('a silence on a Guild card', () => {
 
   it('shows until when, and ends it', async () => {
     let ended = 0;
+    const listed = [silent];
     const end = http.delete(apiUrl(getEndSilenceUrl(silent.id)), () => {
       ended += 1;
+      listed[0] = { ...silent, silenced_until: null };
       return new HttpResponse(null, { status: 204 });
     });
-    server.use(admin(), guildsHandler([silent]), channelsHandler(silent), end);
+    server.use(admin(), guildsHandler(listed), channelsHandler(silent), end);
     const { user } = renderApp('/admin/discord', { languages: ['en'] });
     const guild = await card('Book Club');
     expect(guild.getByText('Silent until Sunday 10:00 PM')).toBeInTheDocument();
@@ -392,11 +417,13 @@ describe('deleting a Guild the bot has left', () => {
 
   it('asks first, then removes the card', async () => {
     let deletions = 0;
+    const listed = [left];
     const deletion = http.delete(apiUrl(getDeleteGuildUrl(left.id)), () => {
       deletions += 1;
+      listed.length = 0;
       return new HttpResponse(null, { status: 204 });
     });
-    server.use(admin(), guildsHandler([left]), deletion);
+    server.use(admin(), guildsHandler(listed), deletion);
     const { user } = renderApp('/admin/discord', { languages: ['en'] });
     const guild = await card('Atlas');
     // Nothing to set on a Guild the bot is not in.
