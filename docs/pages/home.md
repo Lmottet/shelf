@@ -36,6 +36,7 @@ reached Reading goal. Home has no "reading now" from the group (that is The grou
 - **Start timer** and **Stop timer** on a book being read, one press each. One runs at a time:
   starting while another runs asks first, then stops it. Nothing but a press stops it. Once
   stopped, how long it ran is said, with "Fix the times" (start and end, on the club's clock). A
+  timer stopped by starting another is corrected in that book's reading times. A
   timer left running over 24 hours asks for its end before it stops, or can be discarded.
 - **A timer on a book no longer being read** (finished or stopped elsewhere) is shown above the
   books, with the book's title, so that it can be stopped.

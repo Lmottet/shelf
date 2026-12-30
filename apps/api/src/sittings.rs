@@ -58,6 +58,12 @@ pub(crate) struct Timer {
     sitting: Option<RunningSitting>,
 }
 
+/// Times are kept to the minute, which is all a User sees or types: one Sitting
+/// can then start at the minute another is shown to end.
+fn to_minute(at: OffsetDateTime) -> OffsetDateTime {
+    at - Duration::seconds(at.second().into()) - Duration::nanoseconds(at.nanosecond().into())
+}
+
 /// Takes the User's turn at writing Sittings, until the transaction ends.
 async fn lock_sitter(conn: &mut PgConnection, user: UserId) -> Result<(), sqlx::Error> {
     sqlx::query!(
@@ -181,6 +187,7 @@ async fn insert(
     to: Option<OffsetDateTime>,
     now: OffsetDateTime,
 ) -> Result<Sitting, ApiError> {
+    let (from, to) = (to_minute(from), to.map(to_minute));
     let id = SittingId::new();
     check(conn, owner, id, from, to, now).await?;
     sqlx::query_as!(
@@ -212,6 +219,7 @@ async fn set_times(
     to: Option<OffsetDateTime>,
     now: OffsetDateTime,
 ) -> Result<Sitting, ApiError> {
+    let (from, to) = (to_minute(from), to.map(to_minute));
     check(conn, owner, sitting, from, to, now).await?;
     Ok(sqlx::query_as!(
         Sitting,
@@ -229,6 +237,8 @@ async fn set_times(
 }
 
 /// Get your running timer.
+///
+/// With the book it is on, or nothing when none runs.
 #[utoipa::path(
     get,
     operation_id = "get_running_sitting",
@@ -272,7 +282,6 @@ pub(crate) async fn running(
         (status = 201, description = "The running Sitting", body = Sitting),
         (status = 404, description = "No such Reading on an item in your Library", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "A timer is already running (`sitting_running`), or the Reading is finished or abandoned (`reading_closed`)", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A Sitting added by hand reaches past now (`sitting_overlap`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn start(
@@ -406,6 +415,8 @@ pub(crate) async fn stop(
 }
 
 /// Correct the times of one of your Sittings.
+///
+/// A time left out keeps its value.
 #[utoipa::path(
     patch,
     operation_id = "update_sitting",
@@ -440,7 +451,9 @@ pub(crate) async fn update(
     Ok(Json(changed))
 }
 
-/// Remove one of your Sittings, running or not.
+/// Remove one of your Sittings.
+///
+/// A running one too, whatever became of its Reading.
 #[utoipa::path(
     delete,
     operation_id = "remove_sitting",

@@ -12160,16 +12160,6 @@
               }
             }
           },
-          "422": {
-            "description": "A Sitting added by hand reaches past now (`sitting_overlap`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "429": {
             "description": "Too many requests from this IP; see Retry-After",
             "content": {
@@ -12216,7 +12206,8 @@
         "tags": [
           "sittings"
         ],
-        "summary": "Remove one of your Sittings, running or not.",
+        "summary": "Remove one of your Sittings.",
+        "description": "A running one too, whatever became of its Reading.",
         "operationId": "remove_sitting",
         "parameters": [
           {
@@ -12339,6 +12330,7 @@
           "sittings"
         ],
         "summary": "Correct the times of one of your Sittings.",
+        "description": "A time left out keeps its value.",
         "operationId": "update_sitting",
         "parameters": [
           {
@@ -14363,6 +14355,7 @@
           "sittings"
         ],
         "summary": "Get your running timer.",
+        "description": "With the book it is on, or nothing when none runs.",
         "operationId": "get_running_sitting",
         "responses": {
           "200": {

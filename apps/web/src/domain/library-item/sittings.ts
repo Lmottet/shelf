@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { addSitting, getRunningSitting, listSittings, removeSitting, startSitting, stopSitting, updateSitting } from '@shelf/contract';
 import type { NewSitting, SittingTimes } from '@shelf/contract/model';
-import { CLUB_TIME_ZONE, libraryKeys } from '@shelf/shared';
+import { ApiError, CLUB_TIME_ZONE, libraryKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 
@@ -53,7 +53,15 @@ function useSittingWrite<Variables, Result>(mutationFn: (variables: Variables) =
 /** Starts the timer on a Reading, stopping the one running elsewhere first. */
 export const useStartSitting = () =>
   useSittingWrite(async ({ itemId, readingId, running }: { itemId: string; readingId: string; running?: SittingRef }) => {
-    if (running) await unwrap(stopSitting(running.itemId, running.readingId, running.sittingId, {}));
+    if (running) {
+      try {
+        await unwrap(stopSitting(running.itemId, running.readingId, running.sittingId, {}));
+      } catch (error) {
+        // Stopped or removed from another device: there is nothing left to stop.
+        const isGone = error instanceof ApiError && (error.code === 'sitting_stopped' || error.status === 404);
+        if (!isGone) throw error;
+      }
+    }
     return unwrap(startSitting(itemId, readingId));
   });
 

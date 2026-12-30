@@ -58,11 +58,18 @@ export function SittingTimesForm({ startedAt, endedAt, isBusy, onSave, onCancel,
         type='datetime-local'
         max={toClubTime(Date.now())}
         className='tabular h-9 max-sm:h-11'
+        aria-invalid={isMissing && !value ? true : undefined}
+        aria-describedby={isMissing && !value ? `${id}-${name}-error` : undefined}
         value={value}
         onChange={(event) => {
           setTyped({ ...typed, [name]: event.target.value });
         }}
       />
+      {isMissing && !value ? (
+        <p id={`${id}-${name}-error`} role='alert' className='text-sm text-destructive'>
+          {t('timer.missing')}
+        </p>
+      ) : null}
     </div>
   );
 
@@ -83,11 +90,6 @@ export function SittingTimesForm({ startedAt, endedAt, isBusy, onSave, onCancel,
           {children}
         </div>
       </div>
-      {isMissing ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t('timer.both')}
-        </p>
-      ) : null}
     </form>
   );
 }

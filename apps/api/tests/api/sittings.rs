@@ -134,7 +134,7 @@ async fn a_sitting_keeps_within_its_bounds(pool: PgPool) {
         ),
         (
             "2026-02-08T10:00:00Z",
-            "2026-02-09T10:00:01Z",
+            "2026-02-09T10:01:00Z",
             "sitting_too_long",
         ),
     ] {
@@ -324,4 +324,22 @@ async fn a_day_with_a_sitting_counts_for_the_streak_and_the_years(pool: PgPool) 
     book.u.app.clock.advance(time::Duration::minutes(5));
     assert_eq!(book.stop(&timer, json!({})).await.0, 200);
     assert_eq!(streak().await, 2);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn times_are_kept_to_the_minute(pool: PgPool) {
+    let book = book(pool).await;
+    book.u.app.clock.set(datetime!(2026-02-10 19:00:40 UTC));
+    let (_, timer) = book.start().await;
+    assert_eq!(timer["started_at"], "2026-02-10T19:00:00Z");
+    book.u.app.clock.set(datetime!(2026-02-10 19:30:45 UTC));
+    let (_, stopped) = book.stop(&timer, json!({})).await;
+    assert_eq!(stopped["ended_at"], "2026-02-10T19:30:00Z");
+
+    // So the next one may start at the minute shown as the end.
+    book.u.app.clock.set(datetime!(2026-02-10 20:00:00 UTC));
+    let next = book
+        .add("2026-02-10T19:30:00Z", "2026-02-10T19:45:00Z")
+        .await;
+    assert_eq!(next.0, 201, "{}", next.1);
 }

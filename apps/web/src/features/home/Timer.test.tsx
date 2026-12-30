@@ -1,8 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse, type HttpHandler, type HttpResponseResolver } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { getGetRunningSittingUrl, getStartSittingUrl, getStopSittingUrl, getUpdateSittingUrl } from '@shelf/contract';
+import { getGetRunningSittingUrl, getRemoveSittingUrl, getStartSittingUrl, getStopSittingUrl, getUpdateSittingUrl } from '@shelf/contract';
 import type { RunningSitting, Sitting } from '@shelf/contract/model';
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
@@ -11,9 +11,9 @@ import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
 const en = { languages: ['en'] };
-const [get, post, patch] = (['get', 'post', 'patch'] as const).map(
+const [get, post, patch, del] = (['get', 'post', 'patch', 'delete'] as const).map(
   (method) => (path: string, resolver: HttpResponseResolver) => http[method](apiUrl(path), resolver),
-) as [Handle, Handle, Handle];
+) as [Handle, Handle, Handle, Handle];
 type Handle = (path: string, resolver: HttpResponseResolver) => HttpHandler;
 
 /** Minutes ago, to the second. */
@@ -147,5 +147,63 @@ describe('The timer on Home', () => {
 
     expect(await screen.findByText(/^Stopped after/)).toBeVisible();
     expect(asked).toEqual([['stop', book.id, {}]]);
+  });
+
+  it('keeps what was typed when the end of an old timer is refused', async () => {
+    const book = anItem('Kindred', { reading: true });
+    fakeLibrary(book);
+    timer({ running: runningOn(book, '2026-01-10T19:00:00Z'), isTooLong: true });
+    server.use(
+      post(getStopSittingUrl(':id', ':readingId', ':sittingId'), async ({ request }) => {
+        const { ended_at } = (await request.json()) as Partial<Sitting>;
+        return problemResponse(aProblem(422, ended_at ? 'sitting_overlap' : 'sitting_too_long'));
+      }),
+    );
+    const { user } = renderApp('/', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    await user.type(await screen.findByLabelText('End'), '2026-01-10T21:00');
+    await user.click(screen.getByRole('button', { name: 'Save the times' }));
+
+    expect(await screen.findByText('These times overlap another of your reading times.')).toBeVisible();
+    expect(screen.getByLabelText('End')).toHaveValue('2026-01-10T21:00');
+  });
+
+  it('asks before discarding an old timer, and leaves nothing behind on Home', async () => {
+    const book = anItem('Kindred', { finished: '2026-01-02' });
+    fakeLibrary(book);
+    timer({ running: runningOn(book, '2026-01-10T19:00:00Z'), isTooLong: true });
+    let isRemoved = false;
+    server.use(
+      del(getRemoveSittingUrl(':id', ':readingId', ':sittingId'), () => {
+        isRemoved = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp('/', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(isRemoved).toBe(false);
+    server.use(get(getGetRunningSittingUrl(), () => HttpResponse.json({ sitting: null })));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Kindred' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('starts even when the other timer was stopped from another device', async () => {
+    const [first, second] = [anItem('Kindred', { reading: true }), anItem('Piranesi', { reading: true })];
+    fakeLibrary(first, second);
+    const asked = timer({ running: runningOn(first) });
+    server.use(post(getStopSittingUrl(':id', ':readingId', ':sittingId'), () => problemResponse(aProblem(409, 'sitting_stopped'))));
+    const { user } = renderApp('/', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Start timer: Piranesi' }));
+    await user.click(await screen.findByRole('button', { name: 'Stop it and start' }));
+
+    expect(await screen.findByRole('button', { name: 'Stop timer: Piranesi' })).toBeVisible();
+    expect(asked).toEqual([['start', second.id]]);
   });
 });

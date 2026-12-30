@@ -122,18 +122,20 @@
     "startBook": "Lancer le chrono : {{title}}",
     "stop": "Arrêter le chrono",
     "stopBook": "Arrêter le chrono : {{title}}",
-    "since": "Chrono lancé {{time}}",
+    "since": "Chrono en marche depuis le {{time}}",
     "stopped": "Arrêté après {{duration}}.",
     "fix": "Corriger les heures",
     "from": "Début",
     "to": "Fin",
     "save": "Enregistrer les heures",
     "cancel": "Annuler",
-    "both": "Il faut les deux heures.",
     "discard": "Jeter",
     "open": "Ouvrir {{title}}",
     "switchTitle": "Un chrono tourne déjà",
     "switchDescription": "Il tourne sur « {{title}} ».",
-    "switch": "L’arrêter et lancer"
+    "switch": "L’arrêter et lancer",
+    "missing": "Il faut une heure.",
+    "discardTitle": "Jeter ce chrono ?",
+    "discardDescription": "Ce temps de lecture ne sera pas gardé."
   }
 }

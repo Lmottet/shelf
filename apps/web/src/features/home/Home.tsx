@@ -74,16 +74,24 @@ function AwayTimer({ sitting, onDirty }: Readonly<{ sitting: RunningSitting; onD
     onDirty(`${sitting.item_id}:timer`, isDirty);
   });
   return (
-    <section aria-label={sitting.title} className='flex flex-col items-start gap-2 rounded-2xl border bg-card p-3 shadow-sm sm:p-5'>
-      <Link
-        to='/books/$editionId'
-        params={{ editionId: sitting.edition_id }}
-        className='rounded-sm font-serif font-semibold wrap-anywhere focus-ring hover:underline'
-      >
-        {sitting.title}
-      </Link>
-      <SittingTimer itemId={sitting.item_id} readingId={null} title={sitting.title} onDirty={setDirty} />
-    </section>
+    <SittingTimer
+      itemId={sitting.item_id}
+      readingId={null}
+      title={sitting.title}
+      onDirty={setDirty}
+      frame={(timer) => (
+        <section aria-label={sitting.title} className='flex flex-col items-start gap-2 rounded-2xl border bg-card p-3 shadow-sm sm:p-5'>
+          <Link
+            to='/books/$editionId'
+            params={{ editionId: sitting.edition_id }}
+            className='rounded-sm font-serif font-semibold wrap-anywhere focus-ring hover:underline'
+          >
+            {sitting.title}
+          </Link>
+          {timer}
+        </section>
+      )}
+    />
   );
 }
 

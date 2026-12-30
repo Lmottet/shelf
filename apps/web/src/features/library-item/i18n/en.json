@@ -129,11 +129,13 @@
     "to": "End",
     "save": "Save the times",
     "cancel": "Cancel",
-    "both": "Enter both times.",
     "discard": "Discard",
     "open": "Open {{title}}",
     "switchTitle": "A timer is already running",
     "switchDescription": "It is running on “{{title}}”.",
-    "switch": "Stop it and start"
+    "switch": "Stop it and start",
+    "missing": "Enter a time.",
+    "discardTitle": "Discard this timer?",
+    "discardDescription": "Its reading time will not be kept."
   }
 }

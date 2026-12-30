@@ -8189,11 +8189,6 @@ export type startSittingResponse409 = {
   status: 409
 }
 
-export type startSittingResponse422 = {
-  data: Problem
-  status: 422
-}
-
 export type startSittingResponse429 = {
   data: Problem
   status: 429
@@ -8212,7 +8207,7 @@ export type startSittingResponse503 = {
 export type startSittingResponseSuccess = (startSittingResponse201) & {
   headers: Headers;
 };
-export type startSittingResponseError = (startSittingResponse400 | startSittingResponse401 | startSittingResponse403 | startSittingResponse404 | startSittingResponse409 | startSittingResponse422 | startSittingResponse429 | startSittingResponse500 | startSittingResponse503) & {
+export type startSittingResponseError = (startSittingResponse400 | startSittingResponse401 | startSittingResponse403 | startSittingResponse404 | startSittingResponse409 | startSittingResponse429 | startSittingResponse500 | startSittingResponse503) & {
   headers: Headers;
 };
 
@@ -8305,7 +8300,8 @@ export const getRemoveSittingUrl = (id: string,
 }
 
 /**
- * @summary Remove one of your Sittings, running or not.
+ * A running one too, whatever became of its Reading.
+ * @summary Remove one of your Sittings.
  */
 export const removeSitting = async (id: string,
     readingId: string,
@@ -8397,6 +8393,7 @@ export const getUpdateSittingUrl = (id: string,
 }
 
 /**
+ * A time left out keeps its value.
  * @summary Correct the times of one of your Sittings.
  */
 export const updateSitting = async (id: string,
@@ -9694,6 +9691,7 @@ export const getGetRunningSittingUrl = () => {
 }
 
 /**
+ * With the book it is on, or nothing when none runs.
  * @summary Get your running timer.
  */
 export const getRunningSitting = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getRunningSittingResponse> => {
