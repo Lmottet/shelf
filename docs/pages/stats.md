@@ -13,7 +13,7 @@ The navigation, and the numbers on [Home](home.md). A member's stats are a tab o
 
 ## The year
 
-The page opens on the current year. You can choose any year with a Reading or a Progress entry, or
+The page opens on the current year. You can choose any year with a Reading, a Progress entry or a reading time, or
 "all time". The current year is always offered, even before anything happens in it.
 
 The choice applies to the goal, the figures and the books. The Streak and the Badges cover your

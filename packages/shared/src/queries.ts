@@ -167,6 +167,10 @@ export const libraryKeys = {
   readings: (itemId: string) => [...libraryKeys.all, 'readings', itemId] as const,
   /** The progress of one Reading (`GET .../readings/{reading_id}/progress`). */
   progress: (itemId: string, readingId: string) => [...libraryKeys.all, 'progress', itemId, readingId] as const,
+  /** Your running timer (`GET /me/sittings/running`). */
+  runningSitting: () => [...libraryKeys.all, 'running-sitting'] as const,
+  /** The Sittings of one Reading (`GET .../readings/{reading_id}/sittings`). */
+  sittings: (itemId: string, readingId: string) => [...libraryKeys.all, 'sittings', itemId, readingId] as const,
   /** Every Quote of yours (`GET /me/library/quotes`). */
   ownQuotes: () => [...libraryKeys.all, 'own-quotes'] as const,
   /** The Quotes of one of your items (`GET /me/library/items/{id}/quotes`). */
@@ -191,6 +195,7 @@ export const memberLibraryKeys = {
   badges: (libraryId: string) => [...memberLibraryKeys.view(libraryId), 'badges'] as const,
   readings: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'readings'] as const,
   progress: (libraryId: string, itemId: string, readingId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'progress', readingId] as const,
+  sittings: (libraryId: string, itemId: string, readingId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'sittings', readingId] as const,
   quotes: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'quotes'] as const,
   loans: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'loans'] as const,
 };

@@ -91,7 +91,7 @@
   "removeEntry": "Remove: {{entry}}",
   "removeEntryTitle": "Remove this entry?",
   "removeReadingTitle": "Remove this reading?",
-  "removeReadingDescription": "“{{reading}}” and its progress will be lost for good.",
+  "removeReadingDescription": "“{{reading}}”, its progress and its reading times will be lost for good.",
   "removeBook": "Remove from my books",
   "stillLent": "It is still lent.",
   "seriesEntry": "{{name}}, book {{position}}",
@@ -124,7 +124,8 @@
       "pages": "Page count",
       "chapters": "Chapter count",
       "duration": "Duration"
-    }
+    },
+    "sitting": "Reading time"
   },
   "removeFromSeries": "Remove from the Series",
   "removeSeriesTitle": "Remove from {{name}}?",
@@ -132,5 +133,9 @@
   "actions": "Actions",
   "forEveryone": "This book, for the whole group",
   "actionsOn": "Actions: {{reading}}",
-  "since": "since {{date}}"
+  "since": "since {{date}}",
+  "sittings": "Reading times",
+  "noSittings": "No reading times yet.",
+  "addSitting": "Add a reading time",
+  "removeSittingTitle": "Remove this reading time?"
 }

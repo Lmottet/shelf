@@ -9,6 +9,7 @@ import type { OwnLibraryItem } from '@shelf/contract/model';
 import { Cover } from '@/components/ui/cover';
 import { isAtEnd, ProgressForm } from '@/features/library-item/ProgressForm';
 import { useReadingActions } from '@/features/library-item/ReadingActions';
+import { SittingTimer } from '@/features/library-item/SittingTimer';
 import { readingPosition } from '@/features/library-item/wording';
 
 const titleId = (itemId: string) => `home-book-${itemId}`;
@@ -36,6 +37,9 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
   );
   const [setDirty] = useState(() => (isDirty: boolean) => {
     onDirty(item.id, isDirty);
+  });
+  const [setTimerDirty] = useState(() => (isDirty: boolean) => {
+    onDirty(`${item.id}:timer`, isDirty);
   });
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
   const at = readingPosition(item, itemT);
@@ -85,6 +89,7 @@ export function ReadingCard({ item, finishedElsewhere, onDirty }: Readonly<Readi
               }}
             />
           ) : null}
+          <SittingTimer itemId={item.id} readingId={reading?.id ?? null} title={edition.title} onDirty={setTimerDirty} />
           {/* Finish keeps a line of its own, under Save. */}
           <div className={reading && atEnd ? 'flex w-full flex-wrap items-center gap-x-3' : 'flex flex-col items-start gap-1'}>
             {/* There before it says anything, so that what it then says is announced. */}

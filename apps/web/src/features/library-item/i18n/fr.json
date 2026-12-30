@@ -58,7 +58,7 @@
     "rating": "ta note",
     "notes": "tes notes",
     "tags": "les tags",
-    "readings": "tes dates de début et de fin",
+    "readings": "tes dates de début et de fin, et tes temps de lecture",
     "quotes": "tes citations",
     "loans": "les prêts",
     "confirm": "Retirer",
@@ -116,5 +116,24 @@
     "wishlist": "Dans tes envies",
     "mark": "Toi · {{status}}",
     "failed": "Tes livres ne se sont pas chargés."
+  },
+  "timer": {
+    "start": "Lancer le chrono",
+    "startBook": "Lancer le chrono : {{title}}",
+    "stop": "Arrêter le chrono",
+    "stopBook": "Arrêter le chrono : {{title}}",
+    "since": "Chrono lancé {{time}}",
+    "stopped": "Arrêté après {{duration}}.",
+    "fix": "Corriger les heures",
+    "from": "Début",
+    "to": "Fin",
+    "save": "Enregistrer les heures",
+    "cancel": "Annuler",
+    "both": "Il faut les deux heures.",
+    "discard": "Jeter",
+    "open": "Ouvrir {{title}}",
+    "switchTitle": "Un chrono tourne déjà",
+    "switchDescription": "Il tourne sur « {{title}} ».",
+    "switch": "L’arrêter et lancer"
   }
 }

@@ -9,6 +9,7 @@ import {
   listLibraryItemProgressEntries,
   listLibraryItemQuotes,
   listLibraryItemReadings,
+  listLibraryItemSittings,
   listReadingNow,
   viewLibrary,
 } from '@shelf/contract';
@@ -82,5 +83,12 @@ export function useMemberLoans(libraryId: string, itemId: string) {
   return useQuery({
     queryKey: memberLibraryKeys.loans(libraryId, itemId),
     queryFn: ({ signal }) => unwrap(listLibraryItemLoans(libraryId, itemId, { signal })),
+  });
+}
+
+export function useMemberSittings(libraryId: string, itemId: string, readingId: string) {
+  return useQuery({
+    queryKey: memberLibraryKeys.sittings(libraryId, itemId, readingId),
+    queryFn: ({ signal }) => unwrap(listLibraryItemSittings(libraryId, itemId, readingId, { signal })),
   });
 }

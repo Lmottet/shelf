@@ -68,6 +68,11 @@ Allowed on any book in your Library, the Wishlist included.
   Reading being read, dated today, said neutrally (principle 3).
   **Undo** a Finish right after. **Resume** a stopped Reading from the page, a finished one from
   Actions.
+- **Start timer** and **Stop timer** as on [Home](home.md), on the Reading being read. A running
+  one can be stopped here whatever became of its Reading.
+- A Reading's **reading times** show when you open them: each with its day, start, end and how
+  long. They can be added for the past (on any Reading), corrected or removed. None changes your
+  progress.
 - **Log progress** in place, as on [Home](home.md). After the last page or chapter, or no time left,
   the book asks "Finished?".
 - **Add a past reading:** an optional start date, an optional end date, finished or stopped. The end
@@ -121,7 +126,8 @@ Afterwards you stay on the page, which offers the three ways to add it.
 ## Someone else's copy
 
 Choosing a person under "Who has it", or arriving with `?with=`, shows their copy, read-only, one
-person at a time: status and progress, rating, Tags, Quotes, notes, Readings and Loans. Empty
+person at a time: status and progress, rating, Tags, Quotes, notes, Readings (with their progress
+and ended reading times; a running timer is not shown) and Loans. Empty
 sections are hidden (principle 4).
 
 Their spoiler Quotes (passage and comment) and spoiler Tags stay blurred until you press them, for

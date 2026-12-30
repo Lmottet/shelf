@@ -22,12 +22,14 @@ interface ConfirmDialogProps {
   description: ReactNode;
   cancel: ReactNode;
   confirm: ReactNode;
+  /** Where confirming loses nothing: the button is not the destructive one. */
+  isHarmless?: boolean;
   onCancel?: () => void;
   onConfirm: () => void;
   onCloseAutoFocus?: ComponentProps<typeof AlertDialogContent>['onCloseAutoFocus'];
 }
 
-/** Asks before something typed or recorded is lost for good. */
+/** Asks before something typed or recorded is lost for good, or before two things are done at once. */
 export function ConfirmDialog({
   trigger,
   isOpen,
@@ -36,6 +38,7 @@ export function ConfirmDialog({
   description,
   cancel,
   confirm,
+  isHarmless = false,
   onCancel,
   onConfirm,
   onCloseAutoFocus,
@@ -52,7 +55,7 @@ export function ConfirmDialog({
           <AlertDialogCancel className='max-sm:h-11' onClick={onCancel}>
             {cancel}
           </AlertDialogCancel>
-          <AlertDialogAction variant='destructive' className='max-sm:h-11' onClick={onConfirm}>
+          <AlertDialogAction variant={isHarmless ? 'default' : 'destructive'} className='max-sm:h-11' onClick={onConfirm}>
             {confirm}
           </AlertDialogAction>
         </AlertDialogFooter>

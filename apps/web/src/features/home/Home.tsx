@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { OwnLibraryItem } from '@shelf/contract/model';
+import type { OwnLibraryItem, RunningSitting } from '@shelf/contract/model';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -14,8 +14,10 @@ import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { byLastRecorded, isRecent } from '@/domain/library-item/reading';
+import { useRunningSitting } from '@/domain/library-item/sittings';
 import { nextMeetings } from '@/domain/meeting/meeting';
 import { useMeetings } from '@/domain/meeting/queries';
+import { SittingTimer } from '@/features/library-item/SittingTimer';
 import { useQuietLines } from '@/libs/quiet-lines';
 
 import { MeetingCard, MeetingPeek } from './NextMeeting';
@@ -56,6 +58,35 @@ function useHomeBooks(items: OwnLibraryItem[] | undefined) {
   );
 }
 
+/**
+ * A timer running on a book that is not among those shown, once finished or stopped: it can still be
+ * stopped here. It keeps its place until you leave.
+ */
+function useAwayTimer(shown: readonly { item: OwnLibraryItem }[]) {
+  const sitting = useRunningSitting().data?.sitting;
+  const [held, setHeld] = useState<RunningSitting | null>(null);
+  if (sitting && sitting.id !== held?.id && shown.every(({ item }) => item.id !== sitting.item_id)) setHeld(sitting);
+  return held && shown.every(({ item }) => item.id !== held.item_id) ? held : null;
+}
+
+function AwayTimer({ sitting, onDirty }: Readonly<{ sitting: RunningSitting; onDirty: (itemId: string, isDirty: boolean) => void }>) {
+  const [setDirty] = useState(() => (isDirty: boolean) => {
+    onDirty(`${sitting.item_id}:timer`, isDirty);
+  });
+  return (
+    <section aria-label={sitting.title} className='flex flex-col items-start gap-2 rounded-2xl border bg-card p-3 shadow-sm sm:p-5'>
+      <Link
+        to='/books/$editionId'
+        params={{ editionId: sitting.edition_id }}
+        className='rounded-sm font-serif font-semibold wrap-anywhere focus-ring hover:underline'
+      >
+        {sitting.title}
+      </Link>
+      <SittingTimer itemId={sitting.item_id} readingId={null} title={sitting.title} onDirty={setDirty} />
+    </section>
+  );
+}
+
 /** Said when there is no book to show: the way to get one. */
 function NoBooks({ isLibraryEmpty }: Readonly<{ isLibraryEmpty: boolean }>) {
   const { t } = useTranslation('home');
@@ -81,6 +112,7 @@ export function Home() {
   const items = useOwnItems();
   const meetings = useMeetings();
   const books = useHomeBooks(items.data);
+  const away = useAwayTimer(books);
   const [openedAt] = useState(() => Date.now());
   const next = nextMeetings(meetings.data ?? [], openedAt);
   const dirtyRef = useRef(new Set<string>());
@@ -100,6 +132,7 @@ export function Home() {
         <PageTitle documentTitle={t('title')}>{t('heading')}</PageTitle>
         {peeked && books.length > 0 ? <MeetingPeek meeting={peeked} /> : null}
       </div>
+      {away && items.data ? <AwayTimer sitting={away} onDirty={onDirty} /> : null}
       <Loaded query={items}>
         {(held) =>
           books.length === 0 ? (

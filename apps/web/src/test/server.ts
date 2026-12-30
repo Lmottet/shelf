@@ -4,6 +4,7 @@ import { quietHome } from './home';
 import { quietLoansAndQuotes } from './loans';
 import { quietBook, quietGroup, quietMeeting } from './member-pages';
 import { quietSessions } from './sessions';
+import { quietSittings } from './sittings';
 
 /**
  * The fake API for every test. Declare what a test needs with `server.use(...)` and the builders in
@@ -11,4 +12,12 @@ import { quietSessions } from './sessions';
  * and so are the one book, the one Meeting, the group, the Loans and the Quotes that tests going through every member page open, and the
  * Profile's Sessions.
  */
-export const server = setupServer(...quietMeeting(), ...quietHome(), ...quietBook(), ...quietLoansAndQuotes(), ...quietGroup(), ...quietSessions());
+export const server = setupServer(
+  ...quietMeeting(),
+  ...quietHome(),
+  ...quietBook(),
+  ...quietLoansAndQuotes(),
+  ...quietGroup(),
+  ...quietSessions(),
+  ...quietSittings(),
+);

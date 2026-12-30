@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 
-import { CircleStop, Ellipsis, History, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CircleStop, Ellipsis, History, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Format, Outcome, OwnLibraryItem, ProgressEntry, Reading } from '@shelf/contract/model';
@@ -28,6 +28,7 @@ import {
 
 import { useDirty } from './Dirty';
 import { AskFirst, bare, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
+import { SittingHistory } from './Sittings';
 import { useWording } from './wording';
 
 /** What is known of a Reading wherever it is shown: the current one comes with the item. */
@@ -258,6 +259,7 @@ export function ReadingEntry({
   const remove = useRemoveReading(item.id);
   const { editing, open, close, opener } = useEditing();
   const [isShown, setIsShown] = useState(false);
+  const [isTimed, setIsTimed] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const said = `${outcome(reading)}, ${span(reading.started_on, reading.finished_on, isOpen(reading))}`;
@@ -289,6 +291,14 @@ export function ReadingEntry({
             >
               <History aria-hidden />
               {t('progress')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                setIsTimed(!isTimed);
+              }}
+            >
+              <Timer aria-hidden />
+              {t('sittings')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
@@ -333,6 +343,7 @@ export function ReadingEntry({
       />
       <Failure error={remove.error} />
       {isShown ? <ProgressHistory item={item} reading={reading} /> : null}
+      {isTimed ? <SittingHistory item={item} readingId={reading.id} /> : null}
     </>
   );
 }
