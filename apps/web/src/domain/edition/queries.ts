@@ -27,6 +27,7 @@ import { editionKeys, editionQueryOptions } from '@shelf/shared';
 
 import { knownAuthors } from '@/domain/author/queries';
 import { unwrap } from '@/libs/api';
+import { replaceCached } from '@/libs/cache';
 import { heldEdition } from '@/libs/held-editions';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
@@ -178,8 +179,7 @@ export function useCorrectEdition(editionId: string) {
     mutationFn: async (change: CorrectEdition) =>
       unwrap(correctEdition(editionId, change.authors ? { ...change, authors: await knownAuthors(change.authors) } : change)),
     onSuccess: async (edition) => {
-      await queryClient.cancelQueries({ queryKey: editionKeys.detail(editionId) });
-      queryClient.setQueryData<Edition>(editionKeys.detail(editionId), edition);
+      await replaceCached(queryClient, editionKeys.detail(editionId), edition);
       // A lookup is never asked again: it is told what the book now says.
       if (edition.isbn13) {
         queryClient.setQueryData<LookupResult>(

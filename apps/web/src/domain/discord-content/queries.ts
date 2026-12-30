@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type DataTag } from '@tanstack/react-query';
 
 import {
   createBirthday,
@@ -32,6 +32,7 @@ import {
 import { birthdayList, commandReplyList, randomReplyList, songList, triggerList } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { patchCached } from '@/libs/cache';
 import type { Subject } from '@/libs/invalidation';
 
 // What Admins write for the Discord bot: five kinds, each one list, saved and removed the same way.
@@ -44,7 +45,7 @@ export type Change<Saved extends Entry = Entry> = (entries: Saved[]) => Saved[];
 
 /** What it takes to show a change to one kind of content before the API is asked again. */
 export interface Content<Saved extends Entry = Entry> {
-  key: QueryKey;
+  key: DataTag<readonly unknown[], unknown, unknown>;
   /** What a change to this kind modifies, and its list shows. */
   subject: Subject;
   /** Applies a change to the entries in what the cache holds. */
@@ -53,7 +54,7 @@ export interface Content<Saved extends Entry = Entry> {
 
 function content<Saved extends Entry, Input>(
   subject: Subject,
-  key: QueryKey,
+  key: Content['key'],
   calls: {
     create: (input: Input) => Promise<Saved>;
     replace: (id: string, input: Input) => Promise<Saved>;
@@ -151,8 +152,6 @@ export function useContentChange<Values, Result>(
 export function useShowChange<Saved extends Entry>({ key, change }: Content<Saved>) {
   const queryClient = useQueryClient();
   return async (apply: Change<Saved>, meanwhile: () => Promise<unknown>) => {
-    await queryClient.cancelQueries({ queryKey: key });
-    await meanwhile();
-    queryClient.setQueryData(key, (held: unknown) => (held === undefined ? undefined : change(held, apply)));
+    await patchCached(queryClient, key, (held) => change(held, apply), { before: meanwhile });
   };
 }

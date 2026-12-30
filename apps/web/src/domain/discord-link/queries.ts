@@ -4,6 +4,7 @@ import { cancelDiscordLink, confirmDiscordLink, deleteOwnDiscordLink, getOwnDisc
 import { discordLinkKeys, isNotFound, ownDiscordLinkQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { replaceCached } from '@/libs/cache';
 import type { QueryDeclaration } from '@/libs/invalidation';
 import { forgetLinkRequest } from '@/libs/link-request';
 
@@ -38,8 +39,7 @@ export function useUnlinkDiscord() {
     },
     onSuccess: async () => {
       // A refetch begun before could answer later, with the old link.
-      await queryClient.cancelQueries({ queryKey: discordLinkKeys.own() });
-      queryClient.setQueryData(discordLinkKeys.own(), null);
+      await replaceCached(queryClient, discordLinkKeys.own(), null);
     },
   });
 }

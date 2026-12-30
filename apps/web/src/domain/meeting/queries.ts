@@ -15,6 +15,8 @@ import type { Answer, Meeting, MeetingChanges, MeetingSummary, NewMeeting } from
 import { meetingKeys, meetingQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { replaceCached } from '@/libs/cache';
+import { useForgetEntry } from '@/libs/forget-entry';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
 
@@ -70,11 +72,7 @@ export function useCreateMeeting() {
 /** Writes what a change of a Meeting answered into its read. */
 function useShowMeeting() {
   const queryClient = useQueryClient();
-  return async (meeting: Meeting) => {
-    const { queryKey } = meetingQuery(meeting.id);
-    await queryClient.cancelQueries({ queryKey });
-    queryClient.setQueryData(queryKey, meeting);
-  };
+  return (meeting: Meeting) => replaceCached(queryClient, meetingQuery(meeting.id).queryKey, meeting);
 }
 
 /** Changes what `changes` names, and leaves the rest. */
@@ -101,18 +99,13 @@ export function useCancelMeeting(id: string) {
  * goes from what is held.
  */
 export function useDeleteMeeting(id: string, leave: () => Promise<unknown>) {
-  const queryClient = useQueryClient();
+  const forget = useForgetEntry(id, { lists: meetingKeys.list(), detail: meetingQuery(id).queryKey });
   return useMutation({
     meta: { modifies: ['meeting'] },
     mutationFn: async () => {
       await unwrap(deleteMeeting(id));
     },
-    onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: meetingKeys.list() });
-      await leave();
-      queryClient.setQueryData<MeetingSummary[]>(meetingKeys.list(), (held) => held?.filter((meeting) => meeting.id !== id));
-      queryClient.removeQueries({ queryKey: meetingQuery(id).queryKey });
-    },
+    onSuccess: () => forget(leave),
   });
 }
 

@@ -5,6 +5,7 @@ import type { AuthorPage } from '@shelf/contract/model';
 import { authorKeys, authorQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { patchCached } from '@/libs/cache';
 import { useForgetEntry } from '@/libs/forget-entry';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
@@ -60,13 +61,12 @@ export function useRenameAuthor(id: string) {
     meta: { modifies: ['author'] },
     mutationFn: (name: string) => unwrap(renameAuthor(id, { name })),
     onSuccess: async ({ name }) => {
-      await queryClient.cancelQueries({ queryKey: authorKeys.detail(id) });
-      queryClient.setQueryData<AuthorPage>(authorKeys.detail(id), (held) => held && { ...held, name });
+      await patchCached(queryClient, authorKeys.detail(id), (held) => ({ ...held, name }));
     },
   });
 }
 
-const useForgetAuthor = (id: string) => useForgetEntry(id, { searches: authorKeys.searches(), detail: authorKeys.detail(id) });
+const useForgetAuthor = (id: string) => useForgetEntry(id, { lists: authorKeys.searches(), detail: authorKeys.detail(id) });
 
 /** Moves this Author's books to `into`, who stays. */
 export function useMergeAuthor(id: string, leave: (into: string) => Promise<unknown>) {
