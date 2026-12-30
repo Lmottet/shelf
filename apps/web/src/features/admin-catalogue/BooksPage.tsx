@@ -4,7 +4,7 @@ import { AddressInput } from '@/components/base/AddressInput';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { useEditionSearch } from '@/domain/edition/queries';
-import { useDebounced } from '@/utils/use-debounced';
+import { useDebounced } from '@/hooks/use-debounced';
 
 import { FoundBooks } from './Books';
 import type { SearchPageProps } from './SearchPage';

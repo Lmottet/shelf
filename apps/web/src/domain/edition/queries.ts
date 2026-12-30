@@ -25,6 +25,7 @@ import type {
 } from '@shelf/contract/model';
 import { editionKeys, editionQueryOptions } from '@shelf/shared';
 
+import { knownAuthors } from '@/domain/author/queries';
 import { unwrap } from '@/libs/api';
 import { heldEdition } from '@/libs/held-editions';
 import { editionSubjects } from '@/libs/invalidation';
@@ -133,7 +134,8 @@ export function useCreateEdition() {
   const queryClient = useQueryClient();
   return useMutation({
     meta: { modifies: ['edition', 'author'] },
-    mutationFn: (edition: CreateManualEdition) => unwrap(createEdition(edition)),
+    mutationFn: async (edition: CreateManualEdition) =>
+      unwrap(createEdition(edition.authors ? { ...edition, authors: await knownAuthors(edition.authors) } : edition)),
     onSuccess: (edition) => {
       if (!edition.isbn13) return;
       queryClient.setQueryData<LookupResult>(
@@ -173,10 +175,18 @@ export function useCorrectEdition(editionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     meta: { modifies: ['edition', 'author'] },
-    mutationFn: (change: CorrectEdition) => unwrap(correctEdition(editionId, change)),
+    mutationFn: async (change: CorrectEdition) =>
+      unwrap(correctEdition(editionId, change.authors ? { ...change, authors: await knownAuthors(change.authors) } : change)),
     onSuccess: async (edition) => {
       await queryClient.cancelQueries({ queryKey: editionKeys.detail(editionId) });
       queryClient.setQueryData<Edition>(editionKeys.detail(editionId), edition);
+      // A lookup is never asked again: it is told what the book now says.
+      if (edition.isbn13) {
+        queryClient.setQueryData<LookupResult>(
+          editionKeys.lookup(edition.isbn13),
+          (held) => held && { status: 'found', edition, source: edition.source },
+        );
+      }
     },
   });
 }

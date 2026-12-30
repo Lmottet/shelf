@@ -7,6 +7,7 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { useReadingNow } from '@/domain/library-item/member';
 import { BeingRead } from '@/features/library-item/BeingRead';
+import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
 import { useYours } from '@/features/library-item/yours';
 import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 
@@ -64,6 +65,7 @@ export function ReadingNow() {
   return (
     <section className='flex min-w-0 flex-col gap-4 lg:col-start-1'>
       <h2 className={heading}>{t('readingNow')}</h2>
+      <OwnItemsFailure />
       {shown}
     </section>
   );

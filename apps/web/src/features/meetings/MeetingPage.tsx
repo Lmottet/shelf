@@ -130,7 +130,9 @@ export function MeetingPage() {
   return (
     <WithBeside>
       <div key={meetingId} className='flex w-full max-w-3xl min-w-0 flex-col gap-8'>
-        <Loaded query={meeting}>{(found) => <Details meeting={found} now={openedAt} />}</Loaded>
+        <Loaded query={meeting} isOneThing>
+          {(found) => <Details meeting={found} now={openedAt} />}
+        </Loaded>
       </div>
     </WithBeside>
   );

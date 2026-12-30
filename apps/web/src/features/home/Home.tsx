@@ -46,8 +46,14 @@ function useHomeBooks(items: OwnLibraryItem[] | undefined) {
     setHeld({ ids: first.map((item) => item.id), elsewhere });
     return [];
   }
-  const added = items.filter((item) => item.reading_status === 'reading' && !held.ids.includes(item.id)).toSorted(byLastRecorded);
-  if (added.length > 0) setHeld({ ...held, ids: [...held.ids, ...added.map((item) => item.id)] });
+  // A later read may bring a book finished on another device.
+  const late = recent.filter((item) => unsaid.includes(finishedLine(item)) && !held.elsewhere.has(item.id));
+  const added = [...items.filter((item) => item.reading_status === 'reading'), ...late]
+    .filter((item) => !held.ids.includes(item.id))
+    .toSorted(byLastRecorded);
+  if (added.length > 0 || late.length > 0) {
+    setHeld({ ids: [...held.ids, ...added.map((item) => item.id)], elsewhere: new Set([...held.elsewhere, ...late.map((item) => item.id)]) });
+  }
 
   return (
     held.ids

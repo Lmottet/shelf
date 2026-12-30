@@ -9,6 +9,7 @@ import { Loading } from '@/components/feedback/Loading';
 import { today } from '@/domain/library-item/item';
 import { useOwnBadges, useOwnStats } from '@/domain/library-item/queries';
 import { isRecent } from '@/domain/library-item/reading';
+import { useLanguage } from '@/libs/i18n';
 import { useQuietLines } from '@/libs/quiet-lines';
 
 const link = 'flex flex-col gap-1 rounded-sm focus-ring hover:underline';
@@ -16,11 +17,12 @@ const figure = 'tabular text-2xl font-semibold';
 
 function Goal({ goal, isJustReached }: Readonly<{ goal: YearGoal; isJustReached: boolean }>) {
   const { t } = useTranslation('home');
+  const number = new Intl.NumberFormat(useLanguage());
   return (
     <div className='flex flex-col gap-1'>
       <Link to='/stats' className={link}>
-        <span className={figure}>{t('numbers.goalOf', { progress: goal.progress, target: goal.target })}</span>{' '}
-        <span className='text-sm text-muted-foreground'>{t(goal.unit === 'books' ? 'numbers.books' : 'numbers.pages')}</span>
+        <span className={figure}>{t('numbers.goalOf', { progress: number.format(goal.progress), target: number.format(goal.target) })}</span>{' '}
+        <span className='text-sm text-muted-foreground'>{t(goal.unit === 'books' ? 'numbers.books' : 'numbers.pages', { count: goal.target })}</span>
       </Link>
       <div aria-hidden className='h-1.5 w-36 overflow-hidden rounded-full bg-primary-soft'>
         <div className='h-full rounded-full bg-primary' style={{ width: `${Math.min(100, (goal.progress / goal.target) * 100)}%` }} />

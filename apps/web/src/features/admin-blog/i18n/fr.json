@@ -43,14 +43,15 @@
     "excerpt": "Résumé",
     "excerptHint": "Vide, c’est le début du texte qui s’affiche.",
     "language": "Langue",
-    "rating": "Ta note",
+    "rating": "La note de l’auteur",
     "noRating": "Retirer la note",
     "slug": "Adresse",
     "slugHint": "Lettres minuscules, chiffres et traits d’union.",
     "slugFrozen": "Fixée depuis la première publication.",
     "slugInvalid": "Des minuscules et des chiffres, reliés par un seul trait d’union, 80 caractères au plus.",
     "slugTaken": "Un autre article a déjà cette adresse.",
-    "references": "Livres, séries et auteurs"
+    "references": "Livres, séries et auteurs",
+    "ratingBy": "Note ({{name}})"
   },
   "details": "Ce qui va avec",
   "poster": {

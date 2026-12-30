@@ -11,16 +11,19 @@
     "who": "Y vont : {{names}}",
     "nobody": "Personne n’a encore dit venir.",
     "peekGoing": "Tu y vas",
-    "peekNotGoing": "Tu n’y vas pas"
+    "peekNotGoing": "Tu n’y vas pas",
+    "started": "En cours"
   },
   "numbers": {
     "label": "Ta lecture",
     "goalOf": "{{progress}} sur {{target}}",
-    "books": "livres cette année",
-    "pages": "pages cette année",
     "goalReached": "Objectif atteint.",
     "streak_one": "jour d’affilée",
     "streak_other": "jours d’affilée",
-    "newBadge": "Nouveau badge : {{name}}."
+    "newBadge": "Nouveau badge : {{name}}.",
+    "books_one": "livre cette année",
+    "books_other": "livres cette année",
+    "pages_one": "page cette année",
+    "pages_other": "pages cette année"
   }
 }

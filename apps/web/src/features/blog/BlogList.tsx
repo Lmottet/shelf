@@ -70,7 +70,7 @@ export function BlogList({
     <div className='flex flex-col gap-5'>
       <h1 className='text-4xl leading-[1.15] font-semibold tracking-tight'>{t('title')}</h1>
       {isEmptyBlog ? <p className='text-muted-foreground'>{t('nothing')}</p> : <Languages picked={picked} />}
-      {picked && posts.length === 0 ? (
+      {picked && !isOlder && posts.length === 0 ? (
         <p className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           <span className='text-muted-foreground'>{t(`nothingInLanguage.${picked}`)}</span>
           <a href={blogListHref()} className='rounded-sm py-2 font-medium text-primary underline focus-ring'>
@@ -79,8 +79,8 @@ export function BlogList({
         </p>
       ) : null}
       {/* A page past the last Post: the ones it listed have since been unpublished. */}
-      {isOlder && !picked && posts.length === 0 ? (
-        <a href={blogListHref()} className='self-start rounded-sm py-2 font-medium text-primary underline focus-ring'>
+      {isOlder && posts.length === 0 ? (
+        <a href={blogListHref(picked)} className='self-start rounded-sm py-2 font-medium text-primary underline focus-ring'>
           {t('allPosts')}
         </a>
       ) : null}

@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { fromClubTime, toClubTime } from './club-time';
 
+describe('a year still being typed', () => {
+  it('converts without throwing', () => {
+    expect(() => fromClubTime('0002-01-14T19:00')).not.toThrow();
+  });
+});
+
 describe('the club’s time', () => {
   it.each([
     ['2026-01-14T19:00', '2026-01-14T18:00:00.000Z'],

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 
 import { getRouteApi } from '@tanstack/react-router';
 
@@ -20,7 +20,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useCreateEdition, useEditionSearch, useFindByIsbn } from '@/domain/edition/queries';
 import { AuthorsField } from '@/features/edition-fields/AuthorsField';
 import { AddButtons } from '@/features/library-item/AddButtons';
-import { useDebounced } from '@/utils/use-debounced';
+import { useDebounced } from '@/hooks/use-debounced';
 
 import { BookFacts } from './BookFacts';
 import { Choices } from './Choices';
@@ -34,6 +34,16 @@ const route = getRouteApi('/_authenticated/_frame/library/add/manual');
 const formats = ['physical', 'ebook', 'audio'] as const;
 
 const isConflict = (error: unknown) => error instanceof ApiError && error.code === 'conflict';
+
+function Back({ ref, isShown, onBack }: Readonly<{ ref: Ref<HTMLButtonElement>; isShown: boolean; onBack: () => void }>) {
+  const { t } = useTranslation('addBook');
+  if (!isShown) return null;
+  return (
+    <Button ref={ref} variant='ghost' className='max-sm:h-11' onClick={onBack}>
+      {t('manual.back')}
+    </Button>
+  );
+}
 
 /** Type in a book no provider knows, unless Hexbound has it already. */
 export function ManualPage() {
@@ -49,6 +59,8 @@ export function ManualPage() {
   const find = useFindByIsbn();
   const [picked, setPicked] = useState<Edition | null>(null);
   const [taken, setTaken] = useState<Edition | null>(null);
+  /** The book shown was just created from the form: saving the form again would create it twice. */
+  const [isCreated, setIsCreated] = useState(false);
   const addedRef = useRef(false);
   const { isDirty } = form.formState;
   // The form and the book picked replace each other: focus goes to what took its place.
@@ -94,6 +106,7 @@ export function ManualPage() {
       create.mutate(editionOf(values), {
         // Created: from here on a failed add is tried again without creating it twice.
         onSuccess: (edition) => {
+          setIsCreated(true);
           setPicked(edition);
           book.add(edition, how);
         },
@@ -125,16 +138,13 @@ export function ManualPage() {
               onOwnIt={book.ownIt}
             />
           </BookFacts>
-          <Button
+          <Back
             ref={backRef}
-            variant='ghost'
-            className='max-sm:h-11'
-            onClick={() => {
+            isShown={!isCreated}
+            onBack={() => {
               setPicked(null);
             }}
-          >
-            {t('manual.back')}
-          </Button>
+          />
         </div>
       ) : (
         <FieldMessagesContext value={['addBook']}>

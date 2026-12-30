@@ -1,4 +1,4 @@
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useId, useRef, useState, type SyntheticEvent } from 'react';
 
 import { Link, useNavigate } from '@tanstack/react-router';
 
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { AdminBlogPostSummary, Language } from '@shelf/contract/model';
 import { errorMessageKey, isLanguage, languages } from '@shelf/shared';
 
+import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
@@ -29,6 +30,8 @@ function NewPostForm() {
   const [title, setTitle] = useState('');
   const [language, setLanguage] = useState<Language>(shown);
   const [isBlank, setIsBlank] = useState(false);
+  // Read when the page is left, which a created draft does by itself.
+  const dirtyRef = useRef(false);
   const refusal = create.error ? t(errorMessageKey(create.error)) : null;
   const message = isBlank ? t('form.titleRequired') : refusal;
 
@@ -38,12 +41,18 @@ function NewPostForm() {
     if (!title.trim() || create.isPending || create.isSuccess) return;
     create.mutate(
       { title: title.trim(), language },
-      { onSuccess: (post) => void navigate({ to: '/admin/blog/$postId', params: { postId: post.id } }) },
+      {
+        onSuccess: (post) => {
+          dirtyRef.current = false;
+          void navigate({ to: '/admin/blog/$postId', params: { postId: post.id } });
+        },
+      },
     );
   };
 
   return (
     <form noValidate onSubmit={submit} className='flex flex-col gap-4'>
+      <UnsavedChangesGuard unsaved={() => dirtyRef.current} />
       <div className='flex flex-col gap-2'>
         <Label htmlFor={`${id}-title`}>{t('create.name')}</Label>
         <Input
@@ -56,6 +65,7 @@ function NewPostForm() {
           value={title}
           onChange={(event) => {
             setTitle(event.target.value);
+            dirtyRef.current = event.target.value.trim() !== '';
             setIsBlank(false);
           }}
         />

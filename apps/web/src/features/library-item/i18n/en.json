@@ -115,7 +115,8 @@
     "have": "You have it",
     "wishlist": "On your Wishlist",
     "mark": "You · {{status}}",
-    "failed": "Your books didn’t load."
+    "failed": "Your books didn’t load.",
+    "wishedMark": "You · Wishlist · {{status}}"
   },
   "timer": {
     "start": "Start timer",

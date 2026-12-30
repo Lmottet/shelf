@@ -3,7 +3,11 @@ import { CLUB_TIME_ZONE } from '@shelf/shared';
 /** An instant as the club's clock reads it, in the shape of a `datetime-local` field. */
 export function toClubTime(at: string | number): string {
   const read = new Intl.DateTimeFormat('sv-SE', { timeZone: CLUB_TIME_ZONE, dateStyle: 'short', timeStyle: 'short' });
-  return read.format(new Date(at)).replace(' ', 'T');
+  // The year is padded to four digits, which `Date.parse` needs before 1000.
+  return read
+    .format(new Date(at))
+    .replace(' ', 'T')
+    .replace(/^\d+/, (year) => year.padStart(4, '0'));
 }
 
 /** The instant the club's clock reads `typed`, as the API takes it. */

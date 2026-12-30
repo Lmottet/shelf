@@ -40,8 +40,12 @@ interface MeetingFormProps {
 /** Everything an Admin sets of a Meeting, saved by one button. */
 export function MeetingForm({ meeting, isBusy, error, isLeaving, onSave }: Readonly<MeetingFormProps>) {
   const { t } = useTranslation(['adminMeetings', 'errors']);
-  // Read once: a read again, after an Answer, must not undo what is being typed.
-  const form = useForm<MeetingValues>({ defaultValues: valuesOf(meeting) });
+  // A read again brings what another Admin saved, without undoing what is being typed.
+  const form = useForm<MeetingValues>({
+    defaultValues: valuesOf(meeting),
+    values: meeting && valuesOf(meeting),
+    resetOptions: { keepDirtyValues: true },
+  });
   const [isSaved, setIsSaved] = useState(false);
   const [date, time] = useWatch({ control: form.control, name: ['date', 'time'] });
   const { isDirty } = form.formState;

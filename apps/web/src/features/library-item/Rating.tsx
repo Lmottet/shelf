@@ -22,12 +22,17 @@ export function Rating({ rating, isTheirs = false }: Readonly<{ rating: number; 
 }
 
 /** Your rating, to give or change in one press. */
-export function RatingInput({ title, rating, onRate }: Readonly<{ title: string; rating: number; onRate: (rating: number) => void }>) {
+export function RatingInput({
+  title,
+  label,
+  rating,
+  onRate,
+}: Readonly<{ title: string; label?: string; rating: number; onRate: (rating: number) => void }>) {
   const { t } = useTranslation('libraryItem');
   return (
     <div
       role='group'
-      aria-label={t('actions.rate', { title })}
+      aria-label={label ?? t('actions.rate', { title })}
       className='-ml-1 grid grid-cols-[repeat(5,minmax(0,1.75rem))] max-sm:grid-cols-[repeat(5,minmax(0,2.75rem))]'
     >
       {stars.map((star) => (

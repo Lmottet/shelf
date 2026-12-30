@@ -316,6 +316,35 @@ describe('A book', () => {
     expect(screen.queryByRole('region', { name: 'Readings' })).not.toBeInTheDocument();
   });
 
+  it('does not ask from whom once a Loan is recorded, even returned', async () => {
+    const item = { ...anItem('Kindred'), ownership: 'borrowed' as const };
+    fakeLibrary(item);
+    reads(item);
+    const loan = {
+      id: 'loan-1',
+      edition: item.edition,
+      lender: { id: 'u2', display_name: 'Lou' },
+      borrowed_item_id: item.id,
+      returned_on: '2026-01-20',
+    };
+    server.use(get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])));
+    open(item);
+
+    expect(await screen.findByText(/Lou/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /who from/i })).not.toBeInTheDocument();
+  });
+
+  it('says not found for an address that is not one', async () => {
+    fakeLibrary();
+    server.use(
+      get(getGetEditionUrl('abc'), () => problemResponse(aProblem(400, 'bad_request'))),
+      get(getGetEditionHoldersUrl('abc'), () => problemResponse(aProblem(400, 'bad_request'))),
+    );
+    renderApp('/books/abc', en);
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+  });
+
   it('asks from whom once you say a book is borrowed', async () => {
     const item = anItem('Kindred');
     const library = fakeLibrary(item);

@@ -14,7 +14,7 @@ import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useDebounced } from '@/utils/use-debounced';
+import { useDebounced } from '@/hooks/use-debounced';
 
 import { matchesOf, type Kind, type Named } from './Matches';
 

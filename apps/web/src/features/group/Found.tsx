@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
 import { useOwnedSearch } from '@/domain/edition/queries';
 import { useLibraries } from '@/domain/library-item/member';
+import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
 import { useYours } from '@/features/library-item/yours';
 import { YoursBadge } from '@/features/library-item/YoursBadge';
 import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
@@ -93,6 +94,7 @@ export function Found({ text, onClear }: Readonly<{ text: string; onClear: () =>
   const own = libraries.data?.find((library) => library.is_own)?.id;
   return (
     <section aria-label={t('results')} aria-busy={found.isPlaceholderData}>
+      <OwnItemsFailure />
       {editions.length === 0 ? (
         <EmptyState message={t('nothing')}>
           <Button variant='outline' className='max-sm:h-11' onClick={onClear}>

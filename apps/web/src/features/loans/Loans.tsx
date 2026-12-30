@@ -130,7 +130,7 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
             }}
             className='min-w-0 flex-1 max-sm:h-11 sm:w-80 sm:flex-none'
           />
-          {hasLent ? (
+          {hasLent || isSearching ? (
             <LendButton
               onClick={() => {
                 setIsLending(true);

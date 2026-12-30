@@ -14,9 +14,9 @@ import { Label } from '@/components/ui/label';
 import { useAuthorSearch } from '@/domain/author/queries';
 import { useEditionSearch } from '@/domain/edition/queries';
 import { useSeriesSearch } from '@/domain/series/queries';
+import { useDebounced } from '@/hooks/use-debounced';
 import { useLanguage } from '@/libs/i18n';
 import { languageName } from '@/utils/format';
-import { useDebounced } from '@/utils/use-debounced';
 
 import { chosenAuthor, chosenBook, chosenSeries, type ChosenReference } from './chosen';
 
@@ -74,7 +74,13 @@ function Results({ text, withAuthors, taken, onPick }: Readonly<ResultsProps>) {
   const series = useSeriesSearch(text);
   const authorSearch = useAuthorSearch(withAuthors ? text : '');
   const failed = [editions, series, authorSearch].find((query) => query.isLoadingError);
-  if (failed) return <LoadFailure error={failed.error} onRetry={() => void Promise.all([editions.refetch(), series.refetch()])} />;
+  if (failed)
+    return (
+      <LoadFailure
+        error={failed.error}
+        onRetry={() => void Promise.all([editions.refetch(), series.refetch(), ...(withAuthors ? [authorSearch.refetch()] : [])])}
+      />
+    );
   if (editions.data === undefined || series.data === undefined || (withAuthors && authorSearch.data === undefined)) return <Loading />;
 
   const books = editions.data.editions.filter((edition) => !taken.has(edition.id)).slice(0, SHOWN);

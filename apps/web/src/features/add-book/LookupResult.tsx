@@ -59,12 +59,16 @@ export function LookupResult({ isbn, onAdded }: Readonly<{ isbn: string; onAdded
       book.add(edition, how);
       return;
     }
-    // Confirmed first: from then on it is a book Hexbound has, and trying again only adds it.
-    confirm.mutate(isbn, {
-      onSuccess: (saved) => {
+    // Confirmed first: from then on it is a book Hexbound has, and trying again only adds it. Not a
+    // callback of `mutate`, which is dropped if this goes off the screen: the press still adds.
+    void confirm
+      .mutateAsync(isbn)
+      .then((saved) => {
         book.add(saved, how);
-      },
-    });
+      })
+      .catch(() => {
+        // Said under the buttons, from the mutation.
+      });
   };
 
   return (

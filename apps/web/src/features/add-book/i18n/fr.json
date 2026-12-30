@@ -114,5 +114,12 @@
     "confirmBook": "Confirmer et ajouter : {{title}}",
     "offline": "Pas de réseau : il sera recherché à son retour.",
     "addOffline": "Pas de réseau : l’ajout se terminera à son retour."
-  }
+  },
+  "dropLender": {
+    "title": "Abandonner ce que tu as rempli ?",
+    "description": "La personne qui t’a prêté l’autre livre n’est pas enregistrée.",
+    "cancel": "Continuer à remplir",
+    "confirm": "Abandonner"
+  },
+  "endsInX": "Ajouter le X final"
 }

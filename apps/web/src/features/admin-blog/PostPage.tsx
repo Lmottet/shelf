@@ -15,7 +15,13 @@ function ReadPost({ postId }: Readonly<{ postId: string }>) {
   const post = useAdminPost(postId);
   // The editor keeps what it started from: it starts from what was just read, not from what was held.
   const isRead = post.isFetchedAfterMount || post.isError;
-  return isRead ? <Loaded query={post}>{(found) => <PostEditor post={found} />}</Loaded> : <Loading />;
+  return isRead ? (
+    <Loaded query={post} isOneThing>
+      {(found) => <PostEditor post={found} />}
+    </Loaded>
+  ) : (
+    <Loading />
+  );
 }
 
 /** One Post, on the whole width the screen has. */

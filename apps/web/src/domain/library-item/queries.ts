@@ -6,6 +6,7 @@ import {
   createReading,
   getOwnLibraryBadges,
   getOwnLibraryStats,
+  listBorrowedLoans,
   listItemLoans,
   listItemQuotes,
   listLibraryItems,
@@ -192,19 +193,30 @@ export function useRemoveItem(item: OwnLibraryItem, then: () => void) {
 }
 
 /**
- * What removing an item would lose for good. The item itself shows its rating, notes, Tags and
- * Reading status, but not its Quotes or past Loans, which are read here.
+ * What removing an item would lose for good, and whether a Loan of it is still open, whoever
+ * recorded it. All of it read now, at the press: another device may have added to the item.
  */
-export async function findLosses(item: OwnLibraryItem) {
-  const [quotes, loans] = await Promise.all([unwrap(listItemQuotes(item.id)), unwrap(listItemLoans(item.id))]);
-  return [
-    item.rating ? ('rating' as const) : null,
-    item.notes ? ('notes' as const) : null,
-    item.tags.length > 0 ? ('tags' as const) : null,
-    item.reading_status === 'not_started' ? null : ('readings' as const),
-    quotes.length > 0 ? ('quotes' as const) : null,
-    loans.length > 0 ? ('loans' as const) : null,
-  ].filter((loss) => loss !== null);
+export function useFindLosses(item: OwnLibraryItem) {
+  const readItems = useReadOwnItems();
+  return async () => {
+    const [items, quotes, loans] = await Promise.all([readItems(), unwrap(listItemQuotes(item.id)), unwrap(listItemLoans(item.id))]);
+    const now = items.find((held) => held.id === item.id) ?? item;
+    // A Loan its lender recorded is theirs and stays: it is only said to be open.
+    const theirs = now.ownership === 'borrowed' ? await unwrap(listBorrowedLoans()) : [];
+    const losses = [
+      now.rating ? ('rating' as const) : null,
+      now.notes ? ('notes' as const) : null,
+      now.tags.length > 0 ? ('tags' as const) : null,
+      now.reading_status === 'not_started' ? null : ('readings' as const),
+      quotes.length > 0 ? ('quotes' as const) : null,
+      loans.length > 0 ? ('loans' as const) : null,
+    ].filter((loss) => loss !== null);
+    const isOpen = [...loans, ...theirs.filter((loan) => loan.borrowed_item_id === item.id)].some((loan) => !loan.returned_on);
+    let openLoan: 'lent' | 'borrowed' | null = null;
+    if (now.lent) openLoan = 'lent';
+    else if (isOpen) openLoan = 'borrowed';
+    return { losses, openLoan };
+  };
 }
 
 /** Puts an Edition in your Library. It is in the list by the time this has answered. */

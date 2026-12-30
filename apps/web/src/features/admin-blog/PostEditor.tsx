@@ -119,9 +119,11 @@ function TitleField({ form }: Readonly<{ form: ReturnType<typeof usePostForm>['f
 function Writing({ post, form, values }: Readonly<{ post: AdminBlogPost; form: ReturnType<typeof usePostForm>['form']; values: PostValues }>) {
   const { t } = useTranslation('adminBlog');
   const message = useFieldMessage();
-  const [isPreviewShown, setIsPreviewShown] = useState(false);
+  const [isPreviewAsked, setIsPreviewAsked] = useState(false);
   const [isPreviewHidden, setIsPreviewHidden] = useState(false);
   const bodyError = form.formState.errors.body?.message;
+  // What was refused is in the text, not in its preview.
+  const isPreviewShown = isPreviewAsked && !bodyError;
 
   return (
     <div className='flex flex-col gap-3'>
@@ -135,7 +137,7 @@ function Writing({ post, form, values }: Readonly<{ post: AdminBlogPost; form: R
             className='max-sm:h-11'
             aria-pressed={isPreviewShown === isPreview}
             onClick={() => {
-              setIsPreviewShown(isPreview);
+              setIsPreviewAsked(isPreview);
             }}
           >
             {t(isPreview ? 'view.preview' : 'view.write')}
@@ -267,6 +269,12 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
   };
 
   const failure = publish.error ?? unpublish.error ?? remove.error;
+  // The field a refusal is about may be far from the button pressed.
+  const refusedField = (['body', 'posterAlt', 'slug'] as const).find((name) => form.formState.errors[name]);
+  useEffect(() => {
+    if (!refusedField) return;
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+  }, [refusedField]);
 
   return (
     <FieldMessagesContext value='adminBlog'>

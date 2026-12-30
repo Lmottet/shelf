@@ -22,6 +22,7 @@ export function PostDetails({ post, form }: Readonly<{ post: AdminBlogPost; form
   const message = useFieldMessage();
   const [posterId, posterAlt, rating, title] = useWatch({ control: form.control, name: ['posterId', 'posterAlt', 'rating', 'title'] });
   const posterError = form.formState.errors.posterAlt?.message;
+  const ratingLabel = post.author_name ? t('form.ratingBy', { name: post.author_name }) : t('form.rating');
 
   return (
     <section aria-labelledby='post-details' className='flex w-full max-w-2xl flex-col gap-6 border-t pt-6'>
@@ -35,6 +36,7 @@ export function PostDetails({ post, form }: Readonly<{ post: AdminBlogPost; form
         alt={posterAlt}
         onPick={(id) => {
           form.clearErrors('posterAlt');
+          if (id !== posterId) form.setValue('posterAlt', id === post.poster_image_id ? (post.poster?.alt ?? '') : '');
           form.setValue('posterId', id);
         }}
         onAlt={(alt) => {
@@ -48,10 +50,11 @@ export function PostDetails({ post, form }: Readonly<{ post: AdminBlogPost; form
       </Field>
       <div className='flex flex-col items-start gap-2'>
         <p aria-hidden className='text-sm font-medium'>
-          {t('form.rating')}
+          {ratingLabel}
         </p>
         <RatingInput
           title={title}
+          label={ratingLabel}
           rating={rating ?? 0}
           onRate={(stars) => {
             form.setValue('rating', stars);

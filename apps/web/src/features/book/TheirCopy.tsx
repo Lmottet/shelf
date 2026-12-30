@@ -215,7 +215,7 @@ export function TheirCopy({
           {status ? <Badge variant={item.reading_status === 'reading' ? 'primary' : 'neutral'}>{status}</Badge> : null}
           {owned ? <Badge>{owned}</Badge> : null}
           {item.lent ? <Badge>{t('isLent')}</Badge> : null}
-          {item.rating ? <Rating rating={item.rating} /> : null}
+          {item.rating ? <Rating rating={item.rating} isTheirs /> : null}
           {item.reading_status === 'reading' && item.progress ? <span className='tabular text-sm'>{position(item.progress)}</span> : null}
         </div>
         {item.tags.length > 0 ? (

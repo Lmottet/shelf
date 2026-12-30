@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
 import { AddressInput } from '@/components/base/AddressInput';
-import { useDebounced } from '@/utils/use-debounced';
+import { useDebounced } from '@/hooks/use-debounced';
 
 import { matchesOf, type Kind } from './Matches';
 

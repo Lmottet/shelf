@@ -15,7 +15,8 @@ export function useYours() {
   return (editionId: string): string | null => {
     const item = byEdition.get(editionId);
     if (!item) return null;
-    const have = t(item.ownership === 'wishlist' ? 'yours.wishlist' : 'yours.have');
-    return item.reading_status === 'not_started' ? have : t('yours.mark', { have, status: t(readingStatusLabelKey(item.reading_status)) });
+    const isWished = item.ownership === 'wishlist';
+    if (item.reading_status === 'not_started') return t(isWished ? 'yours.wishlist' : 'yours.have');
+    return t(isWished ? 'yours.wishedMark' : 'yours.mark', { status: t(readingStatusLabelKey(item.reading_status)) });
   };
 }

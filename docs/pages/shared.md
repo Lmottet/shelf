@@ -14,7 +14,13 @@ someone outside the group lets you type a name instead.
 
 A list of books that is not your own Library marks each book you have: "you have it" (owned or
 borrowed) or "on your Wishlist", and finished, being read or stopped, in the words of
-[My library](library.md). Other books show nothing.
+[My library](library.md). A wished book reads "You · Wishlist · " followed by where you are with it.
+Other books show nothing. The group shows the marks only, with no Start or Finish.
+
+## Authors and Series typed by hand
+
+A typed Author or Series name that matches one already there, ignoring case, accents and repeated
+spaces, is that one.
 
 ## Quiet lines
 

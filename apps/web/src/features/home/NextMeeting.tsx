@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { Link } from '@tanstack/react-router';
 
 import { ArrowDown, CalendarDays } from 'lucide-react';
@@ -19,7 +21,8 @@ const headingId = (id: string) => `home-meeting-${id}`;
 export function MeetingPeek({ meeting }: Readonly<{ meeting: MeetingSummary }>) {
   const { t } = useTranslation(['home', 'meetingView']);
   const language = useLanguage();
-  let answer = t('meeting.answer');
+  const [openedAt] = useState(() => Date.now());
+  let answer = t(Date.parse(meeting.starts_at) <= openedAt ? 'meeting.started' : 'meeting.answer');
   if (meeting.cancelled_at) answer = t('meetingView:cancelled');
   else if (meeting.my_answer) answer = t(meeting.my_answer === 'going' ? 'meeting.peekGoing' : 'meeting.peekNotGoing');
 

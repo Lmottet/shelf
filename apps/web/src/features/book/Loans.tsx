@@ -34,6 +34,8 @@ export interface LoanLine {
   returned_on?: string | null;
   /** Who it is with is yours to say: between two members, only the lender does. */
   whoCanChange: 'member-or-name' | 'name' | null;
+  /** The other side is a member, who sees it too. */
+  isShared: boolean;
 }
 
 const ownLine = (loan: OwnLoan): LoanLine => ({
@@ -43,6 +45,7 @@ const ownLine = (loan: OwnLoan): LoanLine => ({
   started_on: loan.started_on,
   returned_on: loan.returned_on,
   whoCanChange: loan.direction === 'lent' ? 'member-or-name' : 'name',
+  isShared: Boolean(loan.borrower),
 });
 
 const theirLine = (loan: BorrowedLoan): LoanLine => ({
@@ -52,6 +55,7 @@ const theirLine = (loan: BorrowedLoan): LoanLine => ({
   started_on: loan.started_on,
   returned_on: loan.returned_on,
   whoCanChange: null,
+  isShared: true,
 });
 
 /** The Loans recorded on your item, and the one a member recorded to you. */
@@ -124,6 +128,8 @@ interface PressesProps {
   open: LoanLine | undefined;
   isBusy: boolean;
   isAsking: boolean;
+  /** A Loan is recorded already, returned or not: from whom is not asked. */
+  hasLoan: boolean;
   onReturn: (loanId: string) => void;
   onSet: (ownership: 'owned') => void;
   onAsk: () => void;
@@ -132,7 +138,7 @@ interface PressesProps {
 }
 
 /** What can be done about whose it is, given where it is. */
-function Presses({ ownership, open, isBusy, isAsking, onReturn, onSet, onAsk, onOwn, onBorrow }: Readonly<PressesProps>) {
+function Presses({ ownership, open, isBusy, isAsking, hasLoan, onReturn, onSet, onAsk, onOwn, onBorrow }: Readonly<PressesProps>) {
   const { t } = useTranslation(['book', 'libraryItem']);
   const press = (label: string, onClick: () => void, icon?: LucideIcon) => <Press label={label} isBusy={isBusy} onClick={onClick} icon={icon} />;
   let shown;
@@ -160,7 +166,7 @@ function Presses({ ownership, open, isBusy, isAsking, onReturn, onSet, onAsk, on
   } else if (ownership === 'borrowed') {
     shown = (
       <>
-        {isAsking ? null : press(t('whoFrom'), onAsk)}
+        {isAsking || hasLoan ? null : press(t('whoFrom'), onAsk)}
         {press(t('libraryItem:add.ownNow'), onOwn, BookCheck)}
       </>
     );
@@ -204,6 +210,7 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
         open={open}
         isBusy={isBusy}
         isAsking={isFromAsked}
+        hasLoan={loans.lines.length > 0}
         onReturn={(loanId) => {
           giveBack.mutate(loanId);
         }}
@@ -334,10 +341,12 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
 export function LoanHistory({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const { t } = useTranslation(['book', 'libraryItem']);
   const { span } = useWording();
-  const { lines } = useLoans(item);
+  const { lines, error, retry } = useLoans(item);
   const remove = useDeleteLoan();
   const { editing, open, close, opener } = useEditing();
-  // The block above says when they cannot be read.
+  // The block above says when they cannot be read: there is none for a book of yours at home.
+  const isAtHome = item.ownership === 'owned' && !item.lent;
+  if (!lines && error && isAtHome) return <LoadFailure error={error} onRetry={retry} />;
   if (!lines?.length) return null;
 
   return (
@@ -372,7 +381,7 @@ export function LoanHistory({ item }: Readonly<{ item: OwnLibraryItem }>) {
                       label={t('delete')}
                       name={t('deleteLoan', { loan: said })}
                       title={t('deleteLoanTitle')}
-                      description={t('deleteLoanDescription', { loan: said })}
+                      description={t(loan.isShared ? 'deleteLoanDescription' : 'deleteOwnLoanDescription', { loan: said })}
                       confirm={t('delete')}
                       isBusy={remove.isPending}
                       onConfirm={() => {

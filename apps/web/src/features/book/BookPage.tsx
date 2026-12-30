@@ -5,11 +5,10 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition } from '@shelf/contract/model';
-import { isNotFound } from '@shelf/shared';
 
 import { WithBeside } from '@/capabilities/navigation/beside/Beside';
 import { DirtyProvider } from '@/capabilities/unsaved-changes/Dirty';
-import { Loaded } from '@/components/feedback/Loaded';
+import { isNothingThere, Loaded } from '@/components/feedback/Loaded';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
@@ -29,13 +28,12 @@ const route = getRouteApi('/_authenticated/_frame/books/$editionId');
 
 /** Someone else's copy when the address names a person who has the book, else yours. */
 function Book({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: string | undefined }>) {
-  useDocumentTitle(edition.title);
   const [isAsking, setIsAsking] = useState(false);
   const items = useOwnItems();
   const library = useMemberLibrary(libraryId);
   const theirs = library.data?.library.is_own ? undefined : library.data?.items.find((item) => item.edition.id === edition.id);
   // A person whose Library doesn't have the book, or no such Library, is ignored.
-  const isIgnored = libraryId === undefined || (library.data ? !theirs : isNotFound(library.error));
+  const isIgnored = libraryId === undefined || (library.data ? !theirs : isNothingThere(library.error));
   const mine = items.data?.find((held) => held.edition.id === edition.id);
 
   let shown = null;
@@ -49,6 +47,8 @@ function Book({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: st
   } else if (!isIgnored) {
     shown = library.error ? <LoadFailure error={library.error} onRetry={() => void library.refetch()} /> : <Loading />;
   }
+  // Your copy does not wait on theirs, nor go with it.
+  const isYours = isIgnored || Boolean(library.error);
 
   return (
     // Each thing once: narrow, the cover beside the title; wide, a rail that stays, with who has the book.
@@ -59,7 +59,7 @@ function Book({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: st
         {items.isPending ? null : (
           <Actions
             edition={edition}
-            item={isIgnored ? mine : undefined}
+            item={isYours ? mine : undefined}
             onBorrowed={() => {
               setIsAsking(true);
             }}
@@ -69,7 +69,7 @@ function Book({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: st
       <div className='col-span-2 row-start-2 min-w-0 @xl:col-span-1 @xl:col-start-2'>
         {shown}
         {/* Kept, so that something typed in it is still there on coming back. */}
-        <div hidden={!isIgnored}>
+        <div hidden={!isYours} className={shown && isYours ? 'mt-5' : undefined}>
           <YourCopy edition={edition} isAsking={isAsking} onAsk={setIsAsking} />
         </div>
       </div>
@@ -96,12 +96,12 @@ export function BookPage() {
   const { editionId } = route.useParams();
   const { with: libraryId } = route.useSearch();
   const edition = useEdition(editionId);
-  useDocumentTitle(t('title'));
+  useDocumentTitle(edition.data?.title ?? t('title'));
 
   return (
     <WithBeside>
       <div key={editionId} className='@container w-full min-w-0'>
-        <Loaded query={edition}>
+        <Loaded query={edition} isOneThing>
           {(book) => (
             <DirtyProvider>
               <Book edition={book} libraryId={libraryId} />

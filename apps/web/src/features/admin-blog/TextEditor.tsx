@@ -126,7 +126,8 @@ export function TextEditor({ postId, value, onChange, error }: Readonly<TextEdit
   };
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = imageFileOf(event.clipboardData.files);
-    if (pasted) {
+    // A word processor copies a picture along with the text: the text is what was meant.
+    if (pasted && !event.clipboardData.getData('text/plain').trim()) {
       event.preventDefault();
       take(pasted);
       return;

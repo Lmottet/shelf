@@ -43,9 +43,8 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
       setIsMissing(true);
       return;
     }
-    const same = found.data?.find((series) => series.name.localeCompare(typed, undefined, { sensitivity: 'accent' }) === 0);
     const place = entry && position === held ? { position: entry.position, label: entry.label } : placeOf(position.trim());
-    set.mutate({ seriesId: entry?.series_id ?? same?.id, name: typed, place }, { onSuccess: onClose });
+    set.mutate({ seriesId: entry?.series_id, name: typed, place }, { onSuccess: onClose });
   };
 
   return (

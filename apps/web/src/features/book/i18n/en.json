@@ -94,6 +94,7 @@
   "removeReadingDescription": "“{{reading}}”, its progress and its reading times will be lost for good.",
   "removeBook": "Remove from my books",
   "stillLent": "It is still lent.",
+  "stillBorrowed": "You still have it on loan.",
   "seriesEntry": "{{name}}, book {{position}}",
   "addSeries": "Add to a Series",
   "correctSeries": "Edit the position in {{name}}",
@@ -130,5 +131,6 @@
   "sittings": "Reading times",
   "noSittings": "No reading times yet.",
   "addSitting": "Add a reading time",
-  "removeSittingTitle": "Remove this reading time?"
+  "removeSittingTitle": "Remove this reading time?",
+  "deleteOwnLoanDescription": "“{{loan}}” will be deleted. Do this only if it was recorded by mistake."
 }

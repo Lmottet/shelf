@@ -36,8 +36,11 @@ export function valuesOf(meeting?: Meeting): MeetingValues {
   };
 }
 
-/** Four digits of year: a date field takes more, which is no instant. */
-export const isDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day);
+/**
+ * Four digits of year: a date field takes more, which is no instant, and shows a smaller one while
+ * the year is being typed.
+ */
+export const isDay = (day: string) => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(day);
 
 /** The instant typed, once both its parts are. */
 export function instantOf(day: string, time: string): string | null {
