@@ -1,8 +1,7 @@
-import { useId, useState, type SubmitEvent } from 'react';
-
 import { useMutation } from '@tanstack/react-query';
 
 import { BookCheck, Handshake, Undo2, type LucideIcon } from 'lucide-react';
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
@@ -11,10 +10,13 @@ import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { latestPress } from '@/components/feedback/latest-press';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
+import { Field } from '@/components/form/Field';
+import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { today } from '@/domain/library-item/item';
 import { useOwnAsOwned } from '@/domain/library-item/queries';
 import { useSetOwnership } from '@/domain/library-item/record';
 import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
@@ -22,7 +24,7 @@ import { useOtherMembers } from '@/domain/member/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 import { isLenderUnknown, useBorrowWished } from '@/features/library-item/use-take-book';
 
-import { AskFirst, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
+import { AskFirst, Failure, field, filled, FormButtons, Section, touch, unlabelled, useEditing } from './Parts';
 import { useWording } from './wording';
 
 /** A Loan of yours or to you, whoever recorded it. */
@@ -242,91 +244,86 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
 
 const OTHER = 'other';
 
+interface LoanValues {
+  since: string;
+  back: string;
+  /** The member picked here; empty while it is left as it was. */
+  person: string;
+  name: string;
+}
+
 /** Correcting a Loan: its dates, and who it is with when that is yours to say. */
 function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => void }>) {
   const { t } = useTranslation(['book', 'libraryItem']);
-  const id = useId();
   const change = useChangeLoan();
   const { members } = useOtherMembers(loan.whoCanChange === 'member-or-name');
-  const [since, setSince] = useState(loan.started_on ?? '');
-  const [back, setBack] = useState(loan.returned_on ?? '');
-  const [person, setPerson] = useState<string | null>(null);
-  const [name, setName] = useState(loan.who);
-  const [problem, setProblem] = useState<'libraryItem:loan.nameRequired' | 'returnedBefore' | null>(null);
+  const form = useForm<LoanValues>({
+    defaultValues: { since: loan.started_on ?? '', back: loan.returned_on ?? '', person: '', name: loan.who },
+  });
+  const person = useWatch({ control: form.control, name: 'person' });
   const member = members.find((user) => user.display_name === loan.who)?.id;
-  const picked = person ?? member ?? OTHER;
+  const picked = person || (member ?? OTHER);
   const isTyped = loan.whoCanChange === 'name' || (picked === OTHER && loan.whoCanChange === 'member-or-name');
-  useDirty(since !== (loan.started_on ?? '') || back !== (loan.returned_on ?? '') || name !== loan.who || person !== null);
+  useDirty(form.formState.isDirty);
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    const typed = name.trim();
-    if (isTyped && typed === '') {
-      setProblem('libraryItem:loan.nameRequired');
-      return;
-    }
-    if (back && since && back < since) {
-      setProblem('returnedBefore');
-      return;
-    }
-    setProblem(null);
-    const update: UpdateLoan = { started_on: since || null, returned_on: back || null };
+  const submit = form.handleSubmit((values) => {
+    const typed = values.name.trim();
+    const update: UpdateLoan = { started_on: values.since || null, returned_on: values.back || null };
     // One of the two, and only when it changed.
-    const isNewName = typed !== loan.who || person === OTHER;
+    const isNewName = typed !== loan.who || values.person === OTHER;
     if (isTyped && isNewName) update.name = typed;
-    else if (!isTyped && person !== null) update.borrower_id = person;
+    else if (!isTyped && values.person !== '') update.borrower_id = values.person;
     change.mutate({ loanId: loan.id, change: update }, { onSuccess: onClose });
-  };
+  });
 
   return (
-    <form noValidate onSubmit={submit} className='flex flex-col gap-3 rounded-lg bg-secondary p-4'>
-      <div className='flex flex-wrap items-end gap-3'>
-        {loan.whoCanChange === 'member-or-name' ? (
-          <div className='flex flex-col gap-1.5'>
-            <Label htmlFor={`${id}-person`}>{t('libraryItem:loan.borrower')}</Label>
-            <NativeSelect
-              id={`${id}-person`}
-              className={field}
-              value={picked}
-              onChange={(event) => {
-                setPerson(event.target.value);
-              }}
+    <FieldMessagesContext value='book'>
+      <Form {...form}>
+        <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-3 rounded-lg bg-secondary p-4'>
+          <div className='flex flex-wrap items-start gap-3'>
+            {loan.whoCanChange === 'member-or-name' ? (
+              <Field control={form.control} name='person' label={t('libraryItem:loan.borrower')} className='gap-1.5'>
+                {(input) => (
+                  <NativeSelect className={field} {...input} value={picked}>
+                    {members.map((user) => (
+                      <NativeSelectOption key={user.id} value={user.id}>
+                        {user.display_name}
+                      </NativeSelectOption>
+                    ))}
+                    <NativeSelectOption value={OTHER}>{t('libraryItem:loan.other')}</NativeSelectOption>
+                  </NativeSelect>
+                )}
+              </Field>
+            ) : null}
+            {isTyped ? (
+              <Field
+                control={form.control}
+                name='name'
+                label={t('libraryItem:loan.name')}
+                rules={{ validate: (name) => name.trim() !== '' || 'libraryItem:loan.nameRequired' }}
+                className='gap-1.5'
+              >
+                {(input) => <Input autoComplete='off' maxLength={100} className={field} {...input} />}
+              </Field>
+            ) : null}
+            <Field control={form.control} name='since' label={t('libraryItem:loan.since')} rules={{ deps: 'back' }} className='gap-1.5'>
+              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+            </Field>
+            <Field
+              control={form.control}
+              name='back'
+              label={t('returnedOn')}
+              rules={{ validate: (back, { since }) => !back || !since || back >= since || 'returnedBefore' }}
+              className='gap-1.5'
             >
-              {members.map((user) => (
-                <NativeSelectOption key={user.id} value={user.id}>
-                  {user.display_name}
-                </NativeSelectOption>
-              ))}
-              <NativeSelectOption value={OTHER}>{t('libraryItem:loan.other')}</NativeSelectOption>
-            </NativeSelect>
+              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+            </Field>
+            <FormButtons isBusy={change.isPending} onCancel={onClose} className={unlabelled} />
           </div>
-        ) : null}
-        {isTyped ? (
-          <div className='flex flex-col gap-1.5'>
-            <Label htmlFor={`${id}-name`}>{t('libraryItem:loan.name')}</Label>
-            <Input
-              id={`${id}-name`}
-              autoComplete='off'
-              maxLength={100}
-              className={field}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-              }}
-            />
-          </div>
-        ) : null}
-        <DayField label={t('libraryItem:loan.since')} value={since} onChange={setSince} />
-        <DayField label={t('returnedOn')} value={back} onChange={setBack} />
-        <FormButtons isBusy={change.isPending} onCancel={onClose} />
-      </div>
-      {problem ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t(problem)}
-        </p>
-      ) : null}
-      <Failure error={change.error} />
-    </form>
+          <Failure error={change.error} />
+        </form>
+      </Form>
+    </FieldMessagesContext>
   );
 }
 

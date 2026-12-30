@@ -187,7 +187,7 @@ describe('A book', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add a quote' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Type the passage.');
+    expectRefused('Passage', 'Type the passage.');
     await user.type(screen.getByRole('textbox', { name: 'Passage' }), 'I lost an arm.');
     await user.type(screen.getByRole('textbox', { name: 'Number' }), '9');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -532,7 +532,7 @@ describe('What a book page does with what was typed', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     // Nothing is sent: a request here would have no handler and fail the test.
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter hours and minutes, with minutes under 60.');
+    expectRefused('Minutes', 'Enter hours and minutes, with minutes under 60.');
   });
 });
 
@@ -590,6 +590,62 @@ describe('A Series that could not be saved', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).not.toBe(first);
+    });
+  });
+});
+
+/** The field is marked, and what is wrong with it is said under it. */
+function expectRefused(label: string, message: string) {
+  const field = screen.getByLabelText(label);
+  expect(field).toBeInvalid();
+  expect(field).toHaveAccessibleDescription(message);
+}
+
+describe('A field of a book page that cannot be saved', () => {
+  it('says that a Reading ends before it starts, until the start is corrected', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    reads(item);
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Add a past reading' }));
+    await user.type(screen.getByLabelText('Started on'), '2026-01-10');
+    await user.type(screen.getByLabelText('Ended on'), '2026-01-09');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expectRefused('Ended on', 'It can’t end before it started.');
+    await user.clear(screen.getByLabelText('Started on'));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Ended on')).toBeValid();
+    });
+  });
+
+  it('asks who lent the book', async () => {
+    const item = anItem('Kindred', { ownership: 'borrowed' });
+    fakeLibrary(item);
+    reads(item);
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Who from?' }));
+    const form = await screen.findByRole('form', { name: 'Who from?' });
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expectRefused('Lent by', 'Choose who lent it.');
+    });
+  });
+
+  it('asks for the name of a Series', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    reads(item);
+    const { user } = open(item);
+
+    await act(user, 'Add to a series');
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expectRefused('Series', 'Type the series’ name.');
     });
   });
 });

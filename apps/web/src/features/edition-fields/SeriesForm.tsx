@@ -1,5 +1,6 @@
-import { useId, useState, type SubmitEvent } from 'react';
+import { useId } from 'react';
 
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, SeriesMembership } from '@shelf/contract/model';
@@ -9,10 +10,13 @@ import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { latestPress } from '@/components/feedback/latest-press';
+import { Field } from '@/components/form/Field';
+import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useRemoveSeries, useSeriesSearch, useSetSeries } from '@/domain/series/queries';
+import { cn } from '@/utils/cn';
 
 const field = 'h-9 max-sm:h-11';
 
@@ -30,104 +34,83 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
   const set = useSetSeries(edition.id);
   const remove = useRemoveSeries(edition.id);
   const failure = latestPress(set, remove).error;
-  const [name, setName] = useState('');
   const held = entry?.label ?? (entry?.position == null ? '' : String(entry.position));
-  const [position, setPosition] = useState(held);
-  const [isMissing, setIsMissing] = useState(false);
+  const form = useForm<{ name: string; position: string }>({ defaultValues: { name: '', position: held } });
+  const name = useWatch({ control: form.control, name: 'name' });
   const found = useSeriesSearch(entry ? '' : name.trim());
-  useDirty(name !== '' || position !== held);
+  useDirty(form.formState.isDirty);
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    const typed = name.trim();
-    if (!entry && typed === '') {
-      setIsMissing(true);
-      return;
-    }
-    const place = entry && position === held ? { position: entry.position, label: entry.label } : placeOf(position.trim());
-    set.mutate({ seriesId: entry?.series_id, name: typed, place }, { onSuccess: onClose });
-  };
+  const submit = form.handleSubmit((values) => {
+    const place = entry && values.position === held ? { position: entry.position, label: entry.label } : placeOf(values.position.trim());
+    set.mutate({ seriesId: entry?.series_id, name: values.name.trim(), place }, { onSuccess: onClose });
+  });
 
   return (
-    <form noValidate onSubmit={submit} className='flex flex-col gap-3'>
-      <div className='flex flex-wrap items-end gap-3'>
-        {entry ? (
-          <p className='font-medium wrap-anywhere'>{entry.name}</p>
-        ) : (
-          <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-            <Label htmlFor={`${id}-name`}>{t('seriesName')}</Label>
-            <Input
-              id={`${id}-name`}
-              list={`${id}-found`}
-              autoFocus
-              autoComplete='off'
-              maxLength={500}
-              className={field}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setIsMissing(false);
-              }}
-            />
-            <datalist id={`${id}-found`}>
-              {found.data?.map((series) => (
-                <option key={series.id} value={series.name} />
-              ))}
-            </datalist>
-          </div>
-        )}
-        <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${id}-position`}>{t('seriesPosition')}</Label>
-          <Input
-            id={`${id}-position`}
-            maxLength={50}
-            className={`tabular w-24 ${field}`}
-            value={position}
-            onChange={(event) => {
-              setPosition(event.target.value);
-            }}
-          />
-        </div>
-        <div className='flex gap-1'>
-          <Button type='submit' variant='outline' className={field} disabled={set.isPending}>
-            {t('save')}
-          </Button>
-          <Button type='button' variant='ghost' className={field} disabled={set.isPending} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-        </div>
-      </div>
-      {isMissing ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t('seriesRequired')}
-        </p>
-      ) : null}
-      {entry ? (
-        <div className='self-start'>
-          <ConfirmDialog
-            trigger={
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                className='max-sm:h-11'
-                disabled={remove.isPending}
-                aria-label={t('removeSeries', { name: entry.name })}
-              >
-                {t('removeFromSeries')}
+    <FieldMessagesContext value='editionFields'>
+      <Form {...form}>
+        <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-3'>
+          <div className={cn('flex flex-wrap gap-3', entry ? 'items-end' : 'items-start')}>
+            {entry ? (
+              <p className='font-medium wrap-anywhere'>{entry.name}</p>
+            ) : (
+              <>
+                <Field
+                  control={form.control}
+                  name='name'
+                  label={t('seriesName')}
+                  rules={{ validate: (typed) => typed.trim() !== '' || 'seriesRequired' }}
+                  className='min-w-40 flex-1 gap-1.5'
+                >
+                  {(input) => <Input list={`${id}-found`} autoFocus autoComplete='off' maxLength={500} className={field} {...input} />}
+                </Field>
+                <datalist id={`${id}-found`}>
+                  {found.data?.map((series) => (
+                    <option key={series.id} value={series.name} />
+                  ))}
+                </datalist>
+              </>
+            )}
+            <Field control={form.control} name='position' label={t('seriesPosition')} className='gap-1.5'>
+              {(input) => <Input maxLength={50} className={`tabular w-24 ${field}`} {...input} />}
+            </Field>
+            {/* A new one's fields start at the top: level with their controls, under the labels. */}
+            <div className={cn('flex gap-1', !entry && 'sm:pt-5')}>
+              <Button type='submit' variant='outline' className={field} disabled={set.isPending}>
+                {t('save')}
               </Button>
-            }
-            title={t('removeSeriesTitle', { name: entry.name })}
-            description={t('removeSeriesDescription')}
-            cancel={t('cancel')}
-            confirm={t('remove')}
-            onConfirm={() => {
-              remove.mutate(entry.series_id, { onSuccess: onClose });
-            }}
-          />
-        </div>
-      ) : null}
-      {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
-    </form>
+              <Button type='button' variant='ghost' className={field} disabled={set.isPending} onClick={onClose}>
+                {t('cancel')}
+              </Button>
+            </div>
+          </div>
+          {entry ? (
+            <div className='self-start'>
+              <ConfirmDialog
+                trigger={
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='sm'
+                    className='max-sm:h-11'
+                    disabled={remove.isPending}
+                    aria-label={t('removeSeries', { name: entry.name })}
+                  >
+                    {t('removeFromSeries')}
+                  </Button>
+                }
+                title={t('removeSeriesTitle', { name: entry.name })}
+                description={t('removeSeriesDescription')}
+                cancel={t('cancel')}
+                confirm={t('remove')}
+                onConfirm={() => {
+                  remove.mutate(entry.series_id, { onSuccess: onClose });
+                }}
+              />
+            </div>
+          ) : null}
+          {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
+        </form>
+      </Form>
+    </FieldMessagesContext>
   );
 }

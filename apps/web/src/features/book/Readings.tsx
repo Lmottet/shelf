@@ -1,6 +1,7 @@
-import { useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { CircleStop, Ellipsis, History, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
+import { useForm, type ControllerRenderProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Format, Outcome, OwnLibraryItem, ProgressEntry, Reading } from '@shelf/contract/model';
@@ -9,10 +10,12 @@ import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
+import { Field } from '@/components/form/Field';
+import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { today } from '@/domain/library-item/item';
 import { splitMinutes } from '@/domain/library-item/length';
@@ -28,7 +31,7 @@ import {
 } from '@/domain/library-item/record';
 import { positionTyped, unitOf } from '@/features/library-item/position';
 
-import { AskFirst, bare, DayField, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
+import { AskFirst, bare, Failure, field, filled, FormButtons, Section, touch, unlabelled, useEditing } from './Parts';
 import { SittingHistory } from './Sittings';
 import { useWording } from './wording';
 
@@ -37,24 +40,24 @@ type Known = Pick<Reading, 'id' | 'started_on' | 'finished_on' | 'outcome'>;
 
 const isOpen = (reading: Known) => !reading.outcome && !reading.finished_on;
 
+interface ReadingValues {
+  from: string;
+  to: string;
+  outcome: Outcome;
+}
+
 /** A past Reading to add, or one to correct. */
 function ReadingForm({ item, reading, onClose }: Readonly<{ item: OwnLibraryItem; reading?: Known; onClose: () => void }>) {
   const { t } = useTranslation(['book', 'domain']);
-  const id = useId();
   const add = useAddReading(item.id);
   const change = useChangeReading(item.id);
-  const [from, setFrom] = useState(reading?.started_on ?? '');
-  const [to, setTo] = useState(reading?.finished_on ?? '');
-  const [outcome, setOutcome] = useState<Outcome>(reading?.outcome ?? 'finished');
-  const [isWrong, setIsWrong] = useState(false);
+  const form = useForm<ReadingValues>({
+    defaultValues: { from: reading?.started_on ?? '', to: reading?.finished_on ?? '', outcome: reading?.outcome ?? 'finished' },
+  });
   const isRunning = reading !== undefined && isOpen(reading);
-  useDirty(from !== (reading?.started_on ?? '') || to !== (reading?.finished_on ?? '') || outcome !== (reading?.outcome ?? 'finished'));
+  useDirty(form.formState.isDirty);
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    const isBackwards = from !== '' && to !== '' && to < from;
-    setIsWrong(isBackwards);
-    if (isBackwards) return;
+  const submit = form.handleSubmit(({ from, to, outcome }) => {
     if (!reading) {
       add.mutate({ outcome, ...(from && { started_on: from }), ...(to && { finished_on: to }) }, { onSuccess: onClose });
       return;
@@ -62,41 +65,50 @@ function ReadingForm({ item, reading, onClose }: Readonly<{ item: OwnLibraryItem
     // With an outcome, a cleared finish date is an unknown one: it does not resume.
     const update = isRunning ? { started_on: from || null } : { started_on: from || null, finished_on: to || null, outcome };
     change.mutate({ readingId: reading.id, change: update }, { onSuccess: onClose });
-  };
+  });
 
   return (
-    <form noValidate onSubmit={submit} className='flex flex-col gap-3 rounded-lg bg-secondary p-4'>
-      <div className='flex flex-wrap items-end gap-3'>
-        <DayField label={t('startedOn')} value={from} onChange={setFrom} />
-        {isRunning ? null : (
-          <>
-            <DayField label={t('endedOn')} value={to} onChange={setTo} />
-            <div className='flex flex-col gap-1.5'>
-              <Label htmlFor={`${id}-outcome`}>{t('outcome')}</Label>
-              <NativeSelect
-                id={`${id}-outcome`}
-                className={field}
-                value={outcome}
-                onChange={(event) => {
-                  setOutcome(event.target.value as Outcome);
-                }}
-              >
-                <NativeSelectOption value='finished'>{t('domain:readingStatus.finished')}</NativeSelectOption>
-                <NativeSelectOption value='abandoned'>{t('domain:readingStatus.abandoned')}</NativeSelectOption>
-              </NativeSelect>
-            </div>
-          </>
-        )}
-        <FormButtons isBusy={add.isPending || change.isPending} onCancel={onClose} />
-      </div>
-      {isWrong ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t('endsBefore')}
-        </p>
-      ) : null}
-      <Failure error={add.error ?? change.error} />
-    </form>
+    <FieldMessagesContext value='book'>
+      <Form {...form}>
+        <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-3 rounded-lg bg-secondary p-4'>
+          <div className='flex flex-wrap items-start gap-3'>
+            <Field control={form.control} name='from' label={t('startedOn')} rules={{ deps: 'to' }} className='gap-1.5'>
+              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+            </Field>
+            {isRunning ? null : (
+              <>
+                <Field
+                  control={form.control}
+                  name='to'
+                  label={t('endedOn')}
+                  rules={{ validate: (to, { from }) => !from || !to || to >= from || 'endsBefore' }}
+                  className='gap-1.5'
+                >
+                  {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+                </Field>
+                <Field control={form.control} name='outcome' label={t('outcome')} className='gap-1.5'>
+                  {(input) => (
+                    <NativeSelect className={field} {...input}>
+                      <NativeSelectOption value='finished'>{t('domain:readingStatus.finished')}</NativeSelectOption>
+                      <NativeSelectOption value='abandoned'>{t('domain:readingStatus.abandoned')}</NativeSelectOption>
+                    </NativeSelect>
+                  )}
+                </Field>
+              </>
+            )}
+            <FormButtons isBusy={add.isPending || change.isPending} onCancel={onClose} className={unlabelled} />
+          </div>
+          <Failure error={add.error ?? change.error} />
+        </form>
+      </Form>
+    </FieldMessagesContext>
   );
+}
+
+interface EntryValues {
+  on: string;
+  hours: string;
+  count: string;
 }
 
 /** A day and a position, in the unit of the book's Format. */
@@ -107,7 +119,6 @@ function EntryForm({
   onClose,
 }: Readonly<{ item: OwnLibraryItem; reading: Known; entry?: ProgressEntry; onClose: () => void }>) {
   const { t } = useTranslation(['book', 'libraryItem']);
-  const id = useId();
   const add = useAddEntry(item.id, reading.id);
   const change = useChangeEntry(item.id, reading.id);
   const units: Record<ProgressEntry['unit'], Format> = { page: 'physical', chapter: 'ebook', remaining_minutes: 'audio' };
@@ -115,58 +126,67 @@ function EntryForm({
   const unit = entry?.unit ?? unitOf[format];
   const held = entry ? splitMinutes(entry.position) : null;
   const shown = format === 'audio' ? held?.minutes : entry?.position;
-  const before = {
-    on: entry?.on ?? today(),
-    hours: held && format === 'audio' ? String(held.hours) : '',
-    count: entry ? String(shown) : '',
-  };
-  const [on, setOn] = useState(before.on);
-  const [hours, setHours] = useState(before.hours);
-  const [count, setCount] = useState(before.count);
-  const [isWrong, setIsWrong] = useState(false);
-  useDirty(on !== before.on || hours !== before.hours || count !== before.count);
+  const form = useForm<EntryValues>({
+    defaultValues: {
+      on: entry?.on ?? today(),
+      hours: held && format === 'audio' ? String(held.hours) : '',
+      count: entry ? String(shown) : '',
+    },
+  });
+  useDirty(form.formState.isDirty);
   const label = { physical: 'libraryItem:progress.page', ebook: 'libraryItem:progress.chapter', audio: 'libraryItem:progress.minutes' } as const;
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
+  const submit = form.handleSubmit(({ on, hours, count }) => {
     const position = positionTyped(unit, { hours, count });
-    setIsWrong(position === null);
     if (position === null) return;
     const saved = { position, ...(on && { on }) };
     if (entry) change.mutate({ entryId: entry.id, change: saved }, { onSuccess: onClose });
     else add.mutate(saved, { onSuccess: onClose });
-  };
+  });
 
-  const input = (name: string, text: string, value: string, set: (value: string) => void) => (
-    <div className='flex flex-col gap-1.5'>
-      <Label htmlFor={`${id}-${name}`}>{text}</Label>
-      <Input
-        id={`${id}-${name}`}
-        inputMode='numeric'
-        className={`tabular w-20 ${field}`}
-        value={value}
-        onChange={(event) => {
-          set(event.target.value.trim());
-        }}
-      />
-    </div>
+  const numbers = (input: ControllerRenderProps<EntryValues, 'hours' | 'count'>) => (
+    <Input
+      inputMode='numeric'
+      className={`tabular w-20 ${field}`}
+      {...input}
+      onChange={(event) => {
+        input.onChange(event.target.value.trim());
+      }}
+    />
   );
 
   return (
-    <form noValidate onSubmit={submit} className='flex flex-col gap-2 py-2'>
-      <div className='flex flex-wrap items-end gap-3'>
-        <DayField label={t('day')} value={on} onChange={setOn} />
-        {format === 'audio' ? input('hours', t('libraryItem:progress.hours'), hours, setHours) : null}
-        {input('count', t(label[format]), count, setCount)}
-        <FormButtons isBusy={add.isPending || change.isPending} onCancel={onClose} />
-      </div>
-      {isWrong ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t(format === 'audio' ? 'libraryItem:progress.time' : 'libraryItem:progress.number')}
-        </p>
-      ) : null}
-      <Failure error={add.error ?? change.error} />
-    </form>
+    <FieldMessagesContext value='book'>
+      <Form {...form}>
+        <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-2 py-2'>
+          <div className='flex flex-wrap items-start gap-3'>
+            <Field control={form.control} name='on' label={t('day')} className='gap-1.5'>
+              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+            </Field>
+            {format === 'audio' ? (
+              <Field control={form.control} name='hours' label={t('libraryItem:progress.hours')} rules={{ deps: 'count' }} className='gap-1.5'>
+                {numbers}
+              </Field>
+            ) : null}
+            <Field
+              control={form.control}
+              name='count'
+              label={t(label[format])}
+              rules={{
+                validate: (count, { hours }) =>
+                  positionTyped(unit, { hours, count }) !== null ||
+                  (format === 'audio' ? 'libraryItem:progress.time' : 'libraryItem:progress.number'),
+              }}
+              className='gap-1.5'
+            >
+              {numbers}
+            </Field>
+            <FormButtons isBusy={add.isPending || change.isPending} onCancel={onClose} className={unlabelled} />
+          </div>
+          <Failure error={add.error ?? change.error} />
+        </form>
+      </Form>
+    </FieldMessagesContext>
   );
 }
 
