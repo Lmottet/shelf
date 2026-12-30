@@ -27,6 +27,11 @@ pub(crate) fn version_of(name: &str) -> i64 {
 
 /// Apply every migration older than the one named `name`.
 pub(crate) async fn before(pool: &PgPool, name: &str) {
+    // CI's new databases are copies of an already migrated `template1`.
+    sqlx::raw_sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+        .execute(pool)
+        .await
+        .unwrap();
     let target = version_of(name);
     let previous = MIGRATOR
         .iter()

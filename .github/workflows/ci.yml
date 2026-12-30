@@ -1,10 +1,15 @@
 name: CI
 
-# Pull requests directly; pushes to main through Deploy, which calls this first.
+# Pull requests directly; pushes to main through Deploy, which calls this first; main again every
+# night. A push runs no test suite: `main` requires an up-to-date branch, so its pull request already
+# ran them on the same tree. The nightly run is what catches a path missing from `changes`.
 # Never `pull_request_target`; nothing here uses secrets.
 on:
   pull_request:
   workflow_call:
+  schedule:
+    - cron: "37 3 * * *" # Daily 03:37 UTC
+  workflow_dispatch:
 
 # Nothing is ever cancelled: `ci-ok` runs even then and reports a failure. Pushing a stack starts
 # two runs for one commit, and cancelling one left its pull request blocked. Grouped by commit, the
@@ -24,8 +29,8 @@ env:
 
 jobs:
   # Decides which jobs run: 'true' or 'false' under each filtered job's name, which is all a job and
-  # ci-ok read. Every other event (Deploy on main) runs everything, so a path missing below is caught
-  # there. `docker` and `previous-release` are the exceptions, pull requests only: Deploy's image job
+  # ci-ok read. Every other event runs every job, so a path missing below is caught by the nightly
+  # run. `docker` and `previous-release` are the exceptions, pull requests only: Deploy's image job
   # builds the image itself, and the pull request already ran the other against the same base.
   changes:
     name: Changes
@@ -202,12 +207,27 @@ jobs:
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: sqlx-cli@0.9.1,cargo-nextest@${{ env.NEXTEST_VERSION }}
+      # Every API test creates, migrates and drops a database of its own, and this server is thrown
+      # away with the job: nothing here has to survive a crash. All three settings reload.
+      - name: Postgres without crash safety
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c 'ALTER SYSTEM SET fsync = off' \
+            -c 'ALTER SYSTEM SET full_page_writes = off' \
+            -c 'ALTER SYSTEM SET synchronous_commit = off' \
+            -c 'SELECT pg_reload_conf()'
+          psql "$DATABASE_URL" -Atc "SELECT name, setting FROM pg_settings WHERE name IN ('fsync', 'full_page_writes', 'synchronous_commit')"
       # Before anything compiles: sqlx checks every query against this database.
       - name: Migrate a fresh database
         id: database
         run: sqlx migrate run --source apps/api/migrations
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # CREATE DATABASE copies template1, so each test's database starts migrated and sqlx finds
+      # nothing to apply. A test that needs an empty one resets it (support::migrations::before).
+      - name: Migrate template1, which the test databases copy
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        run: sqlx migrate run --source apps/api/migrations --database-url "${DATABASE_URL%/*}/template1"
       - name: Docs build without warnings
         if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: cargo doc --no-deps --locked
@@ -220,19 +240,28 @@ jobs:
             echo "::error::.sqlx/ is stale. Run 'cargo sqlx prepare --workspace' against a migrated local database and commit .sqlx/." >&2
             exit 1
           }
+      # A push builds the tests without running them: main is what saves the cache that pull
+      # requests restore, and clippy alone would leave their compiled dependencies out of it.
+      - name: Build the tests
+        if: ${{ !cancelled() && steps.database.outcome == 'success' && github.event_name == 'push' }}
+        run: cargo nextest run --workspace --locked --no-run
       # Timing tests run alone: .config/nextest.toml.
       - name: Tests
-        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.database.outcome == 'success' && github.event_name != 'push' }}
         run: cargo nextest run --workspace --locked --no-fail-fast
       # nextest does not run doc tests.
       - name: Doc tests
-        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.database.outcome == 'success' && github.event_name != 'push' }}
         run: cargo test --doc --workspace --locked
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      # It creates its own databases and expects them empty.
+      - name: Empty template1 again
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        run: psql "${DATABASE_URL%/*}/template1" -v ON_ERROR_STOP=1 -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public'
       - name: The release's migration check
         if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: node --test infra/try-migrations.test.mjs
@@ -293,7 +322,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/shared typecheck:ts6
       - name: Test
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name != 'push' }}
         run: pnpm --filter @shelf/shared test
 
   web:
@@ -317,7 +346,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/web typecheck
       - name: Test
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name != 'push' }}
         run: pnpm --filter @shelf/web test
       - name: Build
         id: build
@@ -354,7 +383,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm --filter @shelf/mobile typecheck
       - name: Test
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name != 'push' }}
         run: pnpm --filter @shelf/mobile test
       # Only on pull requests that change dependencies: what it checks (versions against the Expo
       # SDK) can't change otherwise, and it needs Expo's API, which an outage would turn into a
