@@ -73,7 +73,8 @@ export function useStartReading(item: OwnLibraryItem) {
 export function useFinishReading(item: OwnLibraryItem) {
   const saved = useItemSaved(item.id);
   return useMutation({
-    meta: { modifies: ['library-item', 'reading'] },
+    // It stops the Reading's timer, which logs the end of the book.
+    meta: { modifies: ['library-item', 'reading', 'sitting', 'progress-entry'] },
     mutationFn: (readingId: string) => unwrap(updateReading(item.id, readingId, { finished_on: today(), outcome: 'finished' })),
     onSuccess: (reading) => saved((held) => ({ ...held, reading_status: 'finished', current_reading: reading, progress: null })),
   });

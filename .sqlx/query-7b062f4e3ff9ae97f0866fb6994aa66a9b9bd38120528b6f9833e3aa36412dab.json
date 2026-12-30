@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM sitting_pauses\n               WHERE sitting_id = $1\n                 AND (paused_at < $2 OR COALESCE(resumed_at, paused_at) > $3)\n           ) AS \"cut!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cut!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7b062f4e3ff9ae97f0866fb6994aa66a9b9bd38120528b6f9833e3aa36412dab"
+}

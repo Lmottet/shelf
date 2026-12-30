@@ -1,21 +1,31 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode, type SubmitEvent } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
-import { Play, Square } from 'lucide-react';
+import { Pause, Play, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { RunningSitting, Sitting } from '@shelf/contract/model';
+import type { AskedPosition, ProgressUnit, RunningSitting, Sitting, SittingStop } from '@shelf/contract/model';
 import { ApiError, errorMessageKey } from '@shelf/shared';
 
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Button } from '@/components/ui/button';
-import { useChangeSitting, useRemoveSitting, useRunningSitting, useStartSitting, useStopSitting } from '@/domain/library-item/sittings';
+import {
+  useChangeSitting,
+  usePauseSitting,
+  useRemoveSitting,
+  useResumeSitting,
+  useRunningSitting,
+  useStartSitting,
+  useStopSitting,
+} from '@/domain/library-item/sittings';
 import { useLanguage } from '@/libs/i18n';
 import { formatShortDateAndTime } from '@/utils/format';
 
+import { positionTyped, typedOf, type Typed } from './position';
+import { PositionFields } from './PositionFields';
 import { SittingTimesForm } from './SittingTimesForm';
 import { useSittingLength } from './wording';
 
@@ -37,31 +47,125 @@ function useNow() {
   return now;
 }
 
-function Since({ startedAt }: Readonly<{ startedAt: string }>) {
+interface RunningProps {
+  sitting: RunningSitting;
+  title: string;
+  isBusy: boolean;
+  onPause: () => void;
+  onResume: () => void;
+  /** Absent where Stop has already been pressed. */
+  onStop?: () => void;
+}
+
+/** Since when the timer runs or is paused, how long it was read, and what to do with it. */
+function Running({ sitting, title, isBusy, onPause, onResume, onStop }: Readonly<RunningProps>) {
   const { t } = useTranslation('libraryItem');
   const language = useLanguage();
   const length = useSittingLength();
   const now = useNow();
+  const { started_at, paused_at, paused_seconds } = sitting;
+  const read = length(started_at, paused_at ?? now, paused_seconds);
   return (
-    <p className='tabular text-sm'>
-      {t('timer.since', { time: formatShortDateAndTime(startedAt, language) })} · {length(startedAt, now)}
-    </p>
+    <>
+      <p className='tabular text-sm'>
+        {paused_at
+          ? t('timer.pausedSince', { time: formatShortDateAndTime(paused_at, language) })
+          : t('timer.since', { time: formatShortDateAndTime(started_at, language) })}{' '}
+        · {read}
+      </p>
+      {onStop ? (
+        <div className='flex flex-wrap gap-2'>
+          <Button
+            variant='outline'
+            size='sm'
+            className='h-9 max-sm:h-11'
+            disabled={isBusy}
+            aria-label={t(paused_at ? 'timer.resumeBook' : 'timer.pauseBook', { title })}
+            onClick={paused_at ? onResume : onPause}
+          >
+            {paused_at ? <Play aria-hidden /> : <Pause aria-hidden />}
+            {t(paused_at ? 'timer.resume' : 'timer.pause')}
+          </Button>
+          <Button size='sm' className='h-9 max-sm:h-11' disabled={isBusy} aria-label={t('timer.stopBook', { title })} onClick={onStop}>
+            <Square aria-hidden />
+            {t('timer.stop')}
+          </Button>
+        </div>
+      ) : null}
+    </>
   );
 }
 
-/** Since when the timer runs, and Stop where it can just end now. */
-function Running({ startedAt, title, isBusy, onStop }: Readonly<{ startedAt: string; title: string; isBusy: boolean; onStop?: () => void }>) {
+/** The position a stop asks for, prefilled with where the book stands. */
+function useAsked(asks: AskedPosition | null | undefined) {
+  const [typed, setTyped] = useState<Typed | null>(null);
+  const values = typed ?? (asks ? typedOf(asks.unit, asks.current) : { hours: '', count: '' });
+  return { values, setTyped, isDirty: typed !== null, position: asks ? positionTyped(asks.unit, values) : null };
+}
+
+interface StopFormProps {
+  asks: AskedPosition;
+  isBusy: boolean;
+  /** The end has to be typed too: the timer ran over a day. */
+  overdue?: { startedAt: string; discard: ReactNode };
+  onStop: (position: number, times: SittingStop) => void;
+  onCancel: () => void;
+  onDirty: (isDirty: boolean) => void;
+}
+
+/** Where you are, to stop the timer with. */
+function StopForm({ asks, isBusy, overdue, onStop, onCancel, onDirty }: Readonly<StopFormProps>) {
   const { t } = useTranslation('libraryItem');
-  return (
-    <>
-      <Since startedAt={startedAt} />
-      {onStop ? (
-        <Button size='sm' className='h-9 max-sm:h-11' disabled={isBusy} aria-label={t('timer.stopBook', { title })} onClick={onStop}>
-          <Square aria-hidden />
-          {t('timer.stop')}
-        </Button>
+  const id = useId();
+  const { values, setTyped, isDirty, position } = useAsked(asks);
+  const [isInvalid, setIsInvalid] = useState(false);
+
+  const [isTimeDirty, setIsTimeDirty] = useState(false);
+  const isAnyDirty = isDirty || isTimeDirty;
+
+  useEffect(() => {
+    onDirty(isAnyDirty);
+    return () => {
+      onDirty(false);
+    };
+  }, [isAnyDirty, onDirty]);
+
+  const stop = (times: SittingStop) => {
+    setIsInvalid(position === null);
+    if (position !== null) onStop(position, times);
+  };
+  const fields = (
+    <div className='flex flex-col gap-1'>
+      <PositionFields unit={asks.unit} values={values} errorId={isInvalid ? `${id}-error` : undefined} onChange={setTyped} />
+      {isInvalid ? (
+        <p id={`${id}-error`} role='alert' className='text-sm text-destructive'>
+          {t(asks.unit === 'remaining_minutes' ? 'progress.time' : 'progress.number')}
+        </p>
       ) : null}
-    </>
+    </div>
+  );
+
+  if (overdue) {
+    return (
+      <SittingTimesForm startedAt={overdue.startedAt} isBusy={isBusy} before={fields} onDirty={setIsTimeDirty} onSave={stop}>
+        {overdue.discard}
+      </SittingTimesForm>
+    );
+  }
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    stop({});
+  };
+  return (
+    <form noValidate onSubmit={submit} className='flex flex-wrap items-center gap-2'>
+      {fields}
+      <Button type='submit' size='sm' className='h-9 max-sm:h-11' disabled={isBusy}>
+        {t('timer.confirmStop')}
+      </Button>
+      <Button type='button' variant='ghost' className='h-9 max-sm:h-11' disabled={isBusy} onClick={onCancel}>
+        {t('timer.cancel')}
+      </Button>
+    </form>
   );
 }
 
@@ -84,7 +188,7 @@ function Stopped({ itemId, readingId, sitting, onSaved, onDirty }: Readonly<Stop
     <>
       <div className='flex flex-wrap items-center gap-x-3'>
         <p role='status' className='text-sm font-semibold'>
-          {t('timer.stopped', { duration: length(sitting.started_at, endedAt) })}
+          {t('timer.stopped', { duration: length(sitting.started_at, endedAt, sitting.paused_seconds) })}
         </p>
         {isFixing ? null : (
           <Button
@@ -155,17 +259,18 @@ function OpenOther({ sitting }: Readonly<{ sitting: RunningSitting }>) {
 
 interface StartProps {
   title: string;
-  /** The timer running on another book, if any. */
+  /** The unfinished timer on another book, if any. */
   running: RunningSitting | null;
   isBusy: boolean;
-  /** `first` is the timer to stop before starting. */
-  onStart: (first?: RunningSitting) => void;
+  /** `first` is the timer to stop before starting, and where its book then stands. */
+  onStart: (first?: { sitting: RunningSitting; position?: number }) => void;
 }
 
 /** Start, asking first when that stops the timer of another book. */
 function Start({ title, running, isBusy, onStart }: Readonly<StartProps>) {
   const { t } = useTranslation('libraryItem');
   const [other, setOther] = useState<RunningSitting | null>(null);
+  const { values, setTyped, position } = useAsked(other?.asks);
   return (
     <>
       <Button
@@ -175,6 +280,7 @@ function Start({ title, running, isBusy, onStart }: Readonly<StartProps>) {
         disabled={isBusy}
         aria-label={t('timer.startBook', { title })}
         onClick={() => {
+          setTyped(null);
           if (running) setOther(running);
           else onStart();
         }}
@@ -187,15 +293,85 @@ function Start({ title, running, isBusy, onStart }: Readonly<StartProps>) {
         onOpenChange={(isOpen) => {
           if (!isOpen) setOther(null);
         }}
-        title={t('timer.switchTitle')}
+        title={t(other?.paused_at ? 'timer.switchPausedTitle' : 'timer.switchTitle')}
         description={t('timer.switchDescription', { title: other?.title ?? '' })}
         cancel={t('timer.cancel')}
         confirm={t('timer.switch')}
         isHarmless
+        isBlocked={Boolean(other?.asks) && position === null}
         onConfirm={() => {
-          if (other) onStart(other);
+          if (other) onStart({ sitting: other, position: position ?? undefined });
         }}
+      >
+        {other?.asks ? <PositionFields unit={other.asks.unit} values={values} onChange={setTyped} /> : null}
+      </ConfirmDialog>
+    </>
+  );
+}
+
+interface UnfinishedProps {
+  sitting: RunningSitting;
+  title: string;
+  isBusy: boolean;
+  /** Over a day old: its end has to be typed. */
+  isEndNeeded: boolean;
+  onPause: () => void;
+  onResume: () => void;
+  onEnd: (request: SittingStop) => void;
+  onDiscard: () => void;
+  /** Stop was taken back. */
+  onCancel: () => void;
+  onDirty: (isDirty: boolean) => void;
+}
+
+/** The running or paused timer of this book, and what stopping it asks for. */
+function Unfinished({ sitting, title, isBusy, isEndNeeded, onPause, onResume, onEnd, onDiscard, onCancel, onDirty }: Readonly<UnfinishedProps>) {
+  /** When Stop was pressed: the position is still to be given. */
+  const [pressedAt, setPressedAt] = useState<number | null>(null);
+  const { asks } = sitting;
+  const isAsked = pressedAt !== null || isEndNeeded;
+  const discard = <Discard isBusy={isBusy} onDiscard={onDiscard} />;
+
+  return (
+    <>
+      <Running
+        sitting={sitting}
+        title={title}
+        isBusy={isBusy}
+        onPause={onPause}
+        onResume={onResume}
+        onStop={
+          isAsked
+            ? undefined
+            : () => {
+                if (asks) setPressedAt(Date.now());
+                else onEnd({});
+              }
+        }
       />
+      {asks && isAsked ? (
+        <StopForm
+          asks={asks}
+          isBusy={isBusy}
+          overdue={isEndNeeded ? { startedAt: sitting.started_at, discard } : undefined}
+          onDirty={onDirty}
+          onCancel={() => {
+            setPressedAt(null);
+            onCancel();
+          }}
+          onStop={(position, times) => {
+            // Sent as how long ago, which a wrong clock on this device cannot spoil. A paused one ended already.
+            const isLate = pressedAt !== null && !isEndNeeded && !sitting.paused_at;
+            const ago = isLate ? Math.round((Date.now() - pressedAt) / 1000) : 0;
+            onEnd({ ...times, position, ...(ago > 0 && { ended_seconds_ago: ago }) });
+          }}
+        />
+      ) : null}
+      {!asks && isEndNeeded ? (
+        <SittingTimesForm startedAt={sitting.started_at} isBusy={isBusy} onDirty={onDirty} onSave={onEnd}>
+          {discard}
+        </SittingTimesForm>
+      ) : null}
     </>
   );
 }
@@ -207,6 +383,8 @@ interface SittingTimerProps {
   title: string;
   /** Says whether something typed is not saved yet. */
   onDirty: (isDirty: boolean) => void;
+  /** Says where stopping the timer left the book. */
+  onStopped?: (at: { unit: ProgressUnit; position: number }) => void;
   /** Drawn around the timer, only when there is something to show. */
   frame?: (content: ReactNode) => ReactNode;
 }
@@ -216,12 +394,15 @@ function Controls({
   readingId,
   title,
   onDirty,
+  onStopped,
   frame = (content) => content,
   sitting,
 }: Readonly<SittingTimerProps & { sitting: RunningSitting | null }>): ReactNode {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const start = useStartSitting();
   const stop = useStopSitting();
+  const pause = usePauseSitting();
+  const resume = useResumeSitting();
   const remove = useRemoveSitting();
   const [stopped, setStopped] = useState<{ readingId: string; sitting: Sitting } | null>(null);
   /** The timer found to be over a day old: it stays so while its end is tried. */
@@ -231,39 +412,74 @@ function Controls({
   const isNothingToShow = [here, readingId, stopped].every((held) => !held);
   if (isNothingToShow) return null;
 
-  const begin = (first?: RunningSitting) => {
+  const forget = () => {
+    start.reset();
+    stop.reset();
+    pause.reset();
+    resume.reset();
+  };
+  const begin = (first?: { sitting: RunningSitting; position?: number }) => {
     if (!readingId) return;
     setStopped(null);
-    stop.reset();
-    start.mutate({ itemId, readingId, running: first ? refOf(first) : undefined });
+    forget();
+    start.mutate({ itemId, readingId, running: first ? { ...refOf(first.sitting), position: first.position } : undefined });
   };
   const done = (of: string) => (saved: Sitting) => {
     setStopped({ readingId: of, sitting: saved });
   };
   // Over a day, it cannot just end now: the end has to be typed.
   const isEndNeeded = overdue !== null && overdue === here?.id;
-  const failure = start.error ?? stop.error ?? remove.error;
+  const failure = start.error ?? stop.error ?? pause.error ?? resume.error ?? remove.error;
+
+  const end = (held: RunningSitting, request: SittingStop) => {
+    forget();
+    stop.mutate(
+      { ...refOf(held), stop: request },
+      {
+        onSuccess: (saved) => {
+          done(held.reading_id)(saved);
+          if (held.asks && request.position != null) onStopped?.({ unit: held.asks.unit, position: request.position });
+        },
+        onError: (error) => {
+          if (isTooLong(error)) setOverdue(held.id);
+        },
+      },
+    );
+  };
+  const isBusy = [stop, pause, resume, remove].some((write) => write.isPending);
 
   return frame(
     <div className='flex w-full flex-col items-start gap-2'>
       {here ? (
-        <Running
-          startedAt={here.started_at}
+        <Unfinished
+          // A new one for each Sitting: a pressed Stop is not carried over.
+          key={here.id}
+          sitting={here}
           title={title}
-          isBusy={stop.isPending}
-          onStop={
-            isEndNeeded
-              ? undefined
-              : () => {
-                  start.reset();
-                  stop.mutate(refOf(here), {
-                    onSuccess: done(here.reading_id),
-                    onError: (error) => {
-                      if (isTooLong(error)) setOverdue(here.id);
-                    },
-                  });
-                }
-          }
+          isBusy={isBusy}
+          isEndNeeded={isEndNeeded}
+          onPause={() => {
+            forget();
+            pause.mutate(refOf(here));
+          }}
+          onResume={() => {
+            forget();
+            resume.mutate(refOf(here));
+          }}
+          onEnd={(request) => {
+            end(here, request);
+          }}
+          onDiscard={() => {
+            remove.mutate(refOf(here), {
+              onSuccess: () => {
+                stop.reset();
+              },
+            });
+          }}
+          onCancel={() => {
+            stop.reset();
+          }}
+          onDirty={onDirty}
         />
       ) : null}
       {!here && stopped ? (
@@ -280,32 +496,11 @@ function Controls({
       {!here && readingId ? <Start title={title} running={sitting} isBusy={start.isPending} onStart={begin} /> : null}
       {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
       {!here && sitting && isTooLong(start.error) ? <OpenOther sitting={sitting} /> : null}
-      {isEndNeeded ? (
-        <SittingTimesForm
-          startedAt={here.started_at}
-          isBusy={stop.isPending || remove.isPending}
-          onDirty={onDirty}
-          onSave={(times) => {
-            stop.mutate({ ...refOf(here), times }, { onSuccess: done(here.reading_id) });
-          }}
-        >
-          <Discard
-            isBusy={remove.isPending}
-            onDiscard={() => {
-              remove.mutate(refOf(here), {
-                onSuccess: () => {
-                  stop.reset();
-                },
-              });
-            }}
-          />
-        </SittingTimesForm>
-      ) : null}
     </div>,
   );
 }
 
-/** Start and stop the timer on a book, one press each. Nothing but a press stops it. */
+/** Start, pause and stop the timer on a book. Nothing but a press, or ending the Reading, stops it. */
 export function SittingTimer(props: Readonly<SittingTimerProps>) {
   const running = useRunningSitting();
   // Nothing is offered before it is known whether a timer runs.

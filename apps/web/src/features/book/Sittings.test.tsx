@@ -36,7 +36,7 @@ const [get, post, patch, del] = (['get', 'post', 'patch', 'delete'] as const).ma
 type Handle = (path: string, resolver: HttpResponseResolver) => HttpHandler;
 const nobody: EditionHolders = { owners: [], others: [], same_tome: [] };
 /** 20:00 to 21:00 in Paris. */
-const held: Sitting = { id: 's1', started_at: '2026-01-10T19:00:00Z', ended_at: '2026-01-10T20:00:00Z' };
+const held: Sitting = { id: 's1', started_at: '2026-01-10T19:00:00Z', ended_at: '2026-01-10T20:00:00Z', paused_seconds: 0 };
 
 function reads(item: OwnLibraryItem, holders = nobody) {
   server.use(

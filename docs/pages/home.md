@@ -33,13 +33,19 @@ reached Reading goal. Home has no "reading now" from the group (that is The grou
 - **Log progress** in place: type the page, the chapter, or the time left in hours and minutes, and
   confirm. It is dated today. To fix a typo, type the right value again. Past dates, history and
   removing an entry are on the book page.
-- **Start timer** and **Stop timer** on a book being read, one press each. One runs at a time:
-  starting while another runs asks first, then stops it. Nothing but a press stops it. Once
-  stopped, how long it ran is said, with "Fix the times" (start and end, on the club's clock). A
-  timer stopped by starting another is corrected in that book's reading times. A
-  timer left running over 24 hours asks for its end before it stops, or can be discarded.
-- **A timer on a book no longer being read** (finished or stopped elsewhere) is shown above the
-  books, with the book's title, so that it can be stopped.
+- **Start timer** on a book being read, in one press, then **Pause** and **Resume**, which ask for
+  nothing. Paused time is not reading time.
+- **Stop timer** asks where you are (page, chapter or time left), prefilled with where the book
+  stands, and is confirmed. The timer ends when Stop was pressed, or where it was paused; left
+  unconfirmed, it goes on. The position is logged as progress. Once stopped, how long was read is
+  said, with "Fix the times" (start and end, on the club's clock).
+- **One timer at a time,** running or paused: starting while another is asks first, with that book's
+  position, then stops it. Nothing but a press stops it, or ending its Reading. A timer stopped by
+  starting another is corrected in that book's reading times. A timer over 24 hours old, pauses
+  included, is no longer paused or resumed; if running, it asks for its end before it stops, or can
+  be discarded.
+- **A timer on a book that is not among those being read** is shown above the books, with the
+  book's title, so that it can be stopped.
 - **Finish** a book in one press, dated today, with no confirmation. **Stop** is in the card's
   menu beside it.
 - **After the last page or chapter, or no time left,** the entry is saved and the book asks
