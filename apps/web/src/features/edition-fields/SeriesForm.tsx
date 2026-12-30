@@ -8,6 +8,7 @@ import { errorMessageKey } from '@shelf/shared';
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,7 +29,7 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
   const id = useId();
   const set = useSetSeries(edition.id);
   const remove = useRemoveSeries(edition.id);
-  const failure = set.error ?? remove.error;
+  const failure = latestPress(set, remove).error;
   const [name, setName] = useState('');
   const held = entry?.label ?? (entry?.position == null ? '' : String(entry.position));
   const [position, setPosition] = useState(held);

@@ -11,6 +11,7 @@ import { ApiError, errorMessageKey } from '@shelf/shared';
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext, useFieldMessage } from '@/components/form/field-messages';
 import { PageTitle } from '@/components/layout/PageTitle';
@@ -253,10 +254,9 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
   const isPublished = post.status === 'published';
   const isBusy = isSaving || publish.isPending || unpublish.isPending || remove.isPending;
 
+  const presses = latestPress(publish, unpublish, remove);
   const submit = async (andThen?: () => void) => {
-    publish.reset();
-    unpublish.reset();
-    remove.reset();
+    presses.reset();
     setIsSaved(false);
     setIsSaving(true);
     const isWhole = await didSave();
@@ -269,7 +269,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
     if (!isBusy) void submit();
   };
 
-  const failure = publish.error ?? unpublish.error ?? remove.error;
+  const failure = presses.error;
   // The field a refusal is about may be far from the button pressed.
   const refusedField = (['title', 'body', 'posterAlt', 'slug'] as const).find((name) => form.formState.errors[name]);
   useEffect(() => {
@@ -317,8 +317,6 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
                   className='max-sm:h-11'
                   disabled={isBusy}
                   onClick={() => {
-                    publish.reset();
-                    remove.reset();
                     unpublish.mutate();
                   }}
                 >

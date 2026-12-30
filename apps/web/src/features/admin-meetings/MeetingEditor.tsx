@@ -11,6 +11,7 @@ import { WithBeside } from '@/capabilities/navigation/beside/Beside';
 import { useLeaving } from '@/capabilities/unsaved-changes/use-leaving';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
@@ -79,7 +80,7 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
   const isCancelled = Boolean(meeting.cancelled_at);
   const isUpcoming = byWhen([meeting], openedAt).upcoming.length > 0;
   const hasStarted = Date.parse(meeting.starts_at) <= openedAt;
-  const failure = cancel.error ?? remove.error;
+  const failure = latestPress(cancel, remove).error;
   const isBusy = update.isPending || cancel.isPending || remove.isPending;
 
   return (
@@ -116,7 +117,6 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
               cancel={t('cancel.keep')}
               confirm={t('cancel.action')}
               onConfirm={() => {
-                remove.reset();
                 cancel.mutate();
               }}
             />
@@ -132,8 +132,6 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
             cancel={t('delete.keep')}
             confirm={t('delete.confirm')}
             onConfirm={() => {
-              // Only a refusal is dropped: a success is what says this page did the cancelling.
-              if (cancel.isError) cancel.reset();
               remove.mutate();
             }}
           />

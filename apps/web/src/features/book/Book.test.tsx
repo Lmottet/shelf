@@ -568,3 +568,28 @@ describe('A refusal on a book page', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('A Series that could not be saved', () => {
+  it('says why the removal that followed was refused instead', async () => {
+    const item = anItem('Kindred');
+    item.edition.series = [{ series_id: 's-1', name: 'Patternist', position: 1 }];
+    fakeLibrary(item);
+    reads(item);
+    server.use(
+      put(getSetEditionSeriesUrl(item.edition.id, 's-1'), () => problemResponse(aProblem(503, 'unavailable'))),
+      del(getRemoveEditionSeriesUrl(item.edition.id, 's-1'), () => problemResponse(aProblem(409, 'conflict'))),
+    );
+    const { user } = open(item);
+
+    await act(user, 'Edit the position in Patternist');
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    const alert = await screen.findByRole('alert');
+    const first = alert.textContent;
+    await user.click(screen.getByRole('button', { name: 'Remove from Patternist' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).not.toBe(first);
+    });
+  });
+});

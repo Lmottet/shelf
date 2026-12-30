@@ -819,3 +819,28 @@ describe('A position typed from the menu of a book in My library', () => {
     expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeVisible();
   });
 });
+
+describe('A Finish that was refused', () => {
+  it('is said no longer once the book is stopped instead', async () => {
+    const book = anItem('Kindred', { reading: true });
+    const held = fakeLibrary(book);
+    const readingUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    server.use(
+      http.patch(readingUrl, async ({ request }) => {
+        const sent = (await request.json()) as { outcome?: string };
+        if (sent.outcome !== 'abandoned') return problemResponse(aProblem(503, 'unavailable'));
+        held.items = [{ ...book, reading_status: 'abandoned', current_reading: { id: `${book.id}-r` } }];
+        return HttpResponse.json(aReading(book, { outcome: 'abandoned' }));
+      }),
+    );
+    const { user } = renderApp('/library', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'More actions: Kindred' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+
+    expect(await screen.findByText('Stopped.')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem, Sitting, SittingTimes } from '@shelf/contract/model';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
+import { latestPress } from '@/components/feedback/latest-press';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
@@ -40,11 +41,10 @@ export function SittingHistory({ item, readingId }: Readonly<{ item: OwnLibraryI
   const { editing, open, close, opener } = useEditing();
   if (!sittings.data) return sittings.isError ? <LoadFailure error={sittings.error} onRetry={() => void sittings.refetch()} /> : <Loading />;
 
+  const presses = latestPress(add, change, remove);
   const where = { itemId: item.id, readingId };
   const start = (key: string) => {
-    add.reset();
-    change.reset();
-    remove.reset();
+    presses.reset();
     open(key);
   };
 
@@ -133,7 +133,7 @@ export function SittingHistory({ item, readingId }: Readonly<{ item: OwnLibraryI
           {t('short.sitting')}
         </Button>
       )}
-      <Failure error={add.error ?? change.error ?? remove.error} />
+      <Failure error={presses.error} />
     </div>
   );
 }

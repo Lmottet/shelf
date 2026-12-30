@@ -6,6 +6,7 @@ import { ApiError, errorMessageKey } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
@@ -32,11 +33,11 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
   const unit = useWatch({ control: form.control, name: 'unit' });
   // A refused target is said under the field; anything else by the buttons.
   const isRefused = set.error instanceof ApiError && set.error.code === 'validation';
-  const error = remove.error ?? (isRefused ? null : set.error);
+  const last = latestPress(set, remove).error;
+  const error = isRefused && last === set.error ? null : last;
   const { isDirty } = form.formState;
 
   const save = form.handleSubmit(({ unit: chosen, target }) => {
-    remove.reset();
     set.mutate(
       { unit: chosen, target: Number(target) },
       {
@@ -85,7 +86,6 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
                 className='text-destructive max-sm:h-11 sm:mr-auto'
                 disabled={isBusy}
                 onClick={() => {
-                  set.reset();
                   remove.mutate(undefined, {
                     onSuccess: () => {
                       form.reset();

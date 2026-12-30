@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
+import { latestPress } from '@/components/feedback/latest-press';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -30,40 +31,26 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
   const set = useSetOwnership(item.id);
   const removal = useRemoval(item);
   const finished = item.reading_status === 'finished' ? item.current_reading : null;
-  /** An earlier refusal is not shown beside what the next entry does. */
-  const forget = () => {
-    change.reset();
-    clear.reset();
-    set.reset();
-    removal.reset();
-  };
   return {
-    error: change.error ?? clear.error ?? set.error ?? removal.error,
+    error: latestPress(change, clear, set, removal).error,
     dialog: removal.dialog,
-    remove: () => {
-      forget();
-      removal.start();
-    },
+    remove: removal.start,
     // Stopped books keep theirs on the page: it takes back the Stop.
     resume: finished
       ? () => {
-          forget();
           change.mutate({ readingId: finished.id, change: { finished_on: null } });
         }
       : null,
     clearRating: item.rating
       ? () => {
-          forget();
           clear.mutate(undefined);
         }
       : null,
     isAtHome: item.ownership === 'owned' && !item.lent,
     toWishlist: () => {
-      forget();
       set.mutate('wishlist');
     },
     toBorrowed: () => {
-      forget();
       set.mutate('borrowed', { onSuccess: onBorrowed });
     },
   };

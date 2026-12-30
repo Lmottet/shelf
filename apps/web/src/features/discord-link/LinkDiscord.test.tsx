@@ -180,3 +180,28 @@ describe('/link-discord', () => {
     expect(sessionStorage).toHaveLength(0);
   });
 });
+
+describe('A refused Confirm', () => {
+  it('is said no longer once Cancel is refused too', async () => {
+    const confirmUrl = apiUrl(getConfirmDiscordLinkUrl());
+    const cancelUrl = apiUrl(getCancelDiscordLinkUrl());
+    const busy = aProblem(503, 'unavailable');
+    const conflict = aProblem(409, 'conflict');
+    server.use(
+      signedIn(),
+      http.post(confirmUrl, () => problemResponse(busy)),
+      http.post(cancelUrl, () => problemResponse(conflict)),
+    );
+    previews();
+    const { user } = renderApp('/link-discord#secret-token', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    const alert = await screen.findByRole('alert');
+    const first = alert.textContent;
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).not.toBe(first);
+    });
+  });
+});

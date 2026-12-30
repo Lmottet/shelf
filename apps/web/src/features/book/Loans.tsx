@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
+import { latestPress } from '@/components/feedback/latest-press';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
@@ -90,6 +91,7 @@ function useBorrowPress(item: OwnLibraryItem, askWho: () => void) {
     },
     isBusy: press.isPending,
     error: press.error,
+    submittedAt: press.submittedAt,
     reset: press.reset,
   };
 }
@@ -201,13 +203,6 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
   const closeForm = () => {
     onAsk(false);
   };
-  /** An earlier refusal is not shown beside what the next press does. */
-  const forget = () => {
-    giveBack.reset();
-    set.reset();
-    own.reset();
-    wished.reset();
-  };
 
   return (
     <div className='flex flex-col items-start gap-2'>
@@ -219,22 +214,18 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
         isAsking={isFromAsked}
         hasLoan={loans.lines.length > 0}
         onReturn={(loanId) => {
-          forget();
           giveBack.mutate(loanId);
         }}
         onSet={(next) => {
-          forget();
           set.mutate(next);
         }}
         onAsk={() => {
           onAsk(true);
         }}
         onOwn={() => {
-          forget();
           own.mutate(item.id);
         }}
         onBorrow={() => {
-          forget();
           wished.borrow();
         }}
       />
@@ -252,7 +243,7 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
           onCancel={closeForm}
         />
       ) : null}
-      <Failure error={giveBack.error ?? set.error ?? own.error ?? wished.error} />
+      <Failure error={latestPress(giveBack, set, own, wished).error} />
     </div>
   );
 }

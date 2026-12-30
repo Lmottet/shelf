@@ -7,6 +7,7 @@ import type { OwnLibraryItem } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { Button } from '@/components/ui/button';
 import { today } from '@/domain/library-item/item';
 import { isLengthUnknown } from '@/domain/library-item/length';
@@ -115,7 +116,7 @@ function Actions({
   const said = reading ? null : ended;
   const note = item.rating ? 'actions.finishedRated' : 'actions.finished';
   const [atEnd, setAtEnd] = useState(false);
-  const error = finish.error ?? change.error;
+  const { error } = latestPress(finish, change);
 
   return (
     <div className='flex flex-col items-start gap-1'>
@@ -128,7 +129,6 @@ function Actions({
             isBusy={finish.isPending}
             onFinish={() => {
               page.keepInPlace();
-              change.reset();
               finish.mutate(reading.id, {
                 onSuccess: () => {
                   onEnded('finished');
@@ -183,7 +183,6 @@ function Actions({
               const readingId = item.current_reading?.id;
               if (!readingId) return;
               page.keepInPlace();
-              finish.reset();
               // Clearing the finish date puts the Reading back in progress.
               change.mutate(
                 { readingId, change: { finished_on: null } },

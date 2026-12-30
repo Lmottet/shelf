@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition, Ownership } from '@shelf/contract/model';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { Loading } from '@/components/feedback/Loading';
 import { useConfirmLookup, useLookup, useLookupAfresh } from '@/domain/edition/queries';
 
@@ -55,7 +56,6 @@ export function LookupResult({ isbn, onAdded }: Readonly<{ isbn: string; onAdded
   const edition: Edition | undefined = lookup.state === 'found' ? lookup.edition : undefined;
   const pick = (how: Ownership) => {
     if (edition) {
-      confirm.reset();
       book.add(edition, how);
       return;
     }
@@ -77,7 +77,7 @@ export function LookupResult({ isbn, onAdded }: Readonly<{ isbn: string; onAdded
         editionId={edition?.id}
         title={shown.title}
         isBusy={book.isBusy || confirm.isPending}
-        error={book.error ?? confirm.error}
+        error={latestPress(confirm, book).error}
         onPick={pick}
         onOwnIt={book.ownIt}
       />
