@@ -1,0 +1,71 @@
+{
+  "search": {
+    "more": "Tape plus de lettres pour réduire la liste.",
+    "found_one": "{{count}} résultat",
+    "found_other": "{{count}} résultats"
+  },
+  "name": "Nom",
+  "save": "Enregistrer",
+  "nameRequired": "Écris un nom.",
+  "books": "Livres",
+  "noBooks": "Aucun livre ici pour l’instant.",
+  "position": "Tome {{position}}",
+  "noPosition": "Sans numéro",
+  "careTitle": "Fusionner ou supprimer",
+  "moving_zero": "Aucun livre ne bouge.",
+  "moving_one": "{{count}} livre bouge.",
+  "moving_other": "{{count}} livres bougent.",
+  "author": {
+    "title": "Auteur",
+    "search": "Chercher un auteur",
+    "none": "Aucun auteur à ce nom.",
+    "merge": {
+      "action": "Fusionner avec…",
+      "title": "Fusionner avec un autre auteur",
+      "hint": "Celui-ci est le doublon et disparaît. Cherche l’auteur qui reste.",
+      "search": "Chercher l’auteur qui reste",
+      "other": "En choisir un autre",
+      "cancel": "Annuler",
+      "submit": "Fusionner",
+      "confirmTitle": "Fusionner {{name}} avec {{into}} ?",
+      "confirmWarning": "{{name}} disparaît et {{into}} reste.",
+      "already_one": "{{count}} livre mentionne déjà {{into}} : il ne le mentionnera qu’une fois.",
+      "already_other": "{{count}} livres mentionnent déjà {{into}} : ils ne le mentionneront qu’une fois.",
+      "keep": "Garder les deux"
+    },
+    "delete": {
+      "action": "Supprimer",
+      "title": "Supprimer {{name}} ?",
+      "warning": "Les articles du blog qui renvoient vers cet auteur perdent ce lien.",
+      "keep": "Le garder",
+      "confirm": "Le supprimer",
+      "listed": "Un livre mentionne encore cet auteur, tu ne peux donc pas le supprimer. Tu peux le fusionner."
+    }
+  },
+  "series": {
+    "title": "Série",
+    "search": "Chercher une série",
+    "none": "Aucune série à ce nom.",
+    "merge": {
+      "action": "Fusionner avec…",
+      "title": "Fusionner avec une autre série",
+      "hint": "Celle-ci est le doublon et disparaît. Cherche la série qui reste.",
+      "search": "Chercher la série qui reste",
+      "other": "En choisir une autre",
+      "cancel": "Annuler",
+      "submit": "Fusionner",
+      "confirmTitle": "Fusionner {{name}} avec {{into}} ?",
+      "confirmWarning": "{{name}} disparaît et {{into}} reste. Les livres gardent leur numéro.",
+      "already_one": "{{count}} livre est déjà dans {{into}} et y garde son numéro.",
+      "already_other": "{{count}} livres sont déjà dans {{into}} et y gardent leur numéro.",
+      "keep": "Garder les deux"
+    },
+    "delete": {
+      "action": "Supprimer",
+      "title": "Supprimer {{name}} ?",
+      "warning": "Ses livres restent mais n’en font plus partie. Les articles du blog et les rencontres qui renvoient vers elle perdent ce lien.",
+      "keep": "La garder",
+      "confirm": "La supprimer"
+    }
+  }
+}

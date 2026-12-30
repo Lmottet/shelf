@@ -35,8 +35,3 @@ From [Admin Series](admin-series-list.md) or [a book](admin-book.md) in Admin mo
 ## In the address
 
 Nothing but the Series.
-
-## Endpoints
-
-- `GET /series/{id}`, `PATCH /series/{id}`, `DELETE /series/{id}`.
-- `GET /series?q=` and `POST /series/{id}/merge`.

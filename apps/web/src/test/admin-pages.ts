@@ -1,5 +1,19 @@
+import { http, HttpResponse } from 'msw';
+
+import { getGetAuthorUrl, getGetSeriesUrl } from '@shelf/contract';
+
+import { apiUrl } from './api';
+
 /** The Meeting’s is the day of `aMeeting()` (`./meetings`), which its page must be served. */
 const id = '01936f7e-0000-7000-8000-0000000000d1';
+
+/** The Author and the Series of `adminPages`, and of any other address of theirs. */
+export function adminCatalogueReads() {
+  return [
+    http.get(apiUrl(getGetAuthorUrl(':id')), () => HttpResponse.json({ id, name: 'Ursula K. Le Guin', editions: [] })),
+    http.get(apiUrl(getGetSeriesUrl(':id')), () => HttpResponse.json({ id, name: 'Terremer', rows: [] })),
+  ];
+}
 
 /** Every Admin address with a page of its own, but Discord's, with its title in each language. */
 export const adminPages = [
@@ -12,9 +26,9 @@ export const adminPages = [
   { path: '/admin/catalogue/books', fr: 'Catalogue', en: 'Catalogue' },
   { path: `/admin/catalogue/books/${id}`, fr: 'Livre', en: 'Book' },
   { path: '/admin/catalogue/authors', fr: 'Catalogue', en: 'Catalogue' },
-  { path: `/admin/catalogue/authors/${id}`, fr: 'Auteur', en: 'Author' },
+  { path: `/admin/catalogue/authors/${id}`, fr: 'Ursula K. Le Guin', en: 'Ursula K. Le Guin' },
   { path: '/admin/catalogue/series', fr: 'Catalogue', en: 'Catalogue' },
-  { path: `/admin/catalogue/series/${id}`, fr: 'Série', en: 'Series' },
+  { path: `/admin/catalogue/series/${id}`, fr: 'Terremer', en: 'Terremer' },
   { path: '/admin/catalogue/tags', fr: 'Catalogue', en: 'Catalogue' },
   { path: '/admin/catalogue/suggestions', fr: 'Catalogue', en: 'Catalogue' },
   { path: '/admin/members', fr: 'Membres', en: 'Members' },

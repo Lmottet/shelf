@@ -30,7 +30,3 @@ There is no list of every Author and no detection of duplicates.
 ## In the address
 
 The search text.
-
-## Endpoints
-
-`GET /authors?q=`.
