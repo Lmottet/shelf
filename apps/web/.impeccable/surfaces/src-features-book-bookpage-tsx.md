@@ -13,17 +13,17 @@ Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 
 ## Decided with the maintainer (2026-12-29)
 
-- One column in the page file's order on phone and desktop, so that it fits beside the list.
-- "Your copy" puts the next action first; then Tags, Quotes, notes, Readings and past Loans; an empty one is a one-line offer.
+- Chosen among three prototypes (2026-12-30): a rail with the cover and "Who has it", beside the identity and your copy; one column on a phone, "Who has it" last.
+- One thing to do leads; the rest is in an "Actions" menu. A part with nothing in it is only its add button.
 - Someone else's copy takes the place of yours, read-only, headed with their name, with a way back.
-- "Full view" goes straight back to the list; a list may hold entries from any Edition, each marked alone.
+- "Back to the list" goes straight back to the list; a list may hold entries from any Edition, each marked alone.
 - Borrowing "from whom" is shared with adding a book.
 
 ## Direction contract
 
-THESIS: One book and everything yours about it, read down like a catalogue card; refuses a dashboard of panels.
+THESIS: One book, one next thing to do; refuses a toolbar of every action.
 OWN-WORLD: Paper ground, cloth covers, Playfair titles and quotes, sage for the one action, hairlines between entries.
 STORY: See which book, see where you are, do the next thing, then what you kept and who else has it.
-FIRST VIEWPORT: Large cover beside title and authors; "Your copy" with status, progress and the next action.
-FORM: A single column, seed: none (pinned). Pinned by "DESIGN.md is the visual world: no new directions" and "go with suggested on design".
+FIRST VIEWPORT: Cover in the rail; title, authors, series and facts together; Actions; status and the next action.
+FORM: Rail and content, seed: none (pinned). Pinned by "i think B is not bad".
 FINISH: "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

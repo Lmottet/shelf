@@ -16,18 +16,25 @@ export const field = 'h-9 max-sm:h-11';
 export const touch = 'max-sm:h-11';
 export const textLink = 'rounded-sm font-medium text-primary underline underline-offset-4 focus-ring';
 
+/** A section with something in it takes a row of its own, under a rule. */
+export const filled = 'basis-full border-t pt-4';
+/** An empty one is only the button that fills it: they share a last row. */
+export const bare = `order-2 ${touch}`;
+
 /** One part of the page under its own heading, with what can be added to it beside the heading. */
 export function Section({
   title,
   action,
   children,
   level = 3,
-}: Readonly<{ title: string; action?: ReactNode; children?: ReactNode; level?: 2 | 3 }>) {
+  className,
+  isTitleHidden = false,
+}: Readonly<{ title: string; action?: ReactNode; children?: ReactNode; level?: 2 | 3; className?: string; isTitleHidden?: boolean }>) {
   const id = useId();
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
-    <section aria-labelledby={id} className='flex flex-col gap-3'>
-      <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>
+    <section aria-labelledby={id} className={cn('flex flex-col gap-3', className)}>
+      <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-1', isTitleHidden && 'sr-only')}>
         <Heading id={id} className={cn('wrap-anywhere', level === 2 ? 'font-serif text-2xl font-semibold tracking-tight' : 'font-semibold')}>
           {title}
         </Heading>

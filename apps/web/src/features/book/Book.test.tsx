@@ -56,6 +56,12 @@ function reads(item: OwnLibraryItem, { quotes = [], holders = nobody }: { quotes
 
 const open = (item: OwnLibraryItem, search = '') => renderApp(`/books/${item.edition.id}${search}`, en);
 
+/** Chooses an entry of the "Actions" menu. */
+async function act(user: ReturnType<typeof renderApp>['user'], name: string) {
+  await user.click(await screen.findByRole('button', { name: 'Actions' }));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
+
 describe('A book', () => {
   it('shows the book, your copy and what can be added to it', async () => {
     const item = anItem('Piranesi', { author: 'Susanna Clarke' });
@@ -84,7 +90,9 @@ describe('A book', () => {
     const { user } = open(item);
 
     await user.click(await screen.findByRole('button', { name: /Owned/i }));
-    expect(await screen.findByRole('button', { name: 'Lend' })).toBeVisible();
+    await screen.findByRole('button', { name: 'Start Kindred' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Lend' })).toBeVisible();
   });
 
   it('stops a Reading today, and offers to resume or read again', async () => {
@@ -101,7 +109,8 @@ describe('A book', () => {
     );
     const { user } = open(item);
 
-    await user.click(await screen.findByRole('button', { name: 'Stop' }));
+    await user.click(await screen.findByRole('button', { name: /^Actions: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
     expect(await screen.findByRole('button', { name: 'Resume' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Read Kindred again' })).toBeVisible();
     expect(sent).toEqual([{ outcome: 'abandoned', finished_on: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string }]);
@@ -143,8 +152,8 @@ describe('A book', () => {
     server.use(patch(getUpdateLibraryItemUrl(item.id), () => problemResponse(aProblem(409, 'loan_open'))));
     const { user } = open(item);
 
-    await user.click(await screen.findByRole('button', { name: 'Change whose it is' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Move to Wishlist' }));
+    await screen.findByRole('button', { name: 'Start Kindred' });
+    await act(user, 'Move to Wishlist');
     expect(await screen.findByRole('alert')).toBeVisible();
   });
 
@@ -162,8 +171,8 @@ describe('A book', () => {
     );
     const { user } = open(item);
 
-    await user.click(await screen.findByRole('button', { name: 'Edit the position in Patternist' }));
-    await user.click(screen.getByRole('button', { name: 'Remove from Patternist' }));
+    await act(user, 'Edit the position in Patternist');
+    await user.click(await screen.findByRole('button', { name: 'Remove from Patternist' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(removed).toBe(0);
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -185,7 +194,8 @@ describe('A book', () => {
     );
     const { user } = open(item);
 
-    await user.click(await screen.findByRole('button', { name: 'Remove from my books' }));
+    await screen.findByRole('button', { name: 'Start Kindred' });
+    await act(user, 'Remove from my books');
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(/rating/i);
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -245,6 +255,47 @@ describe('A book', () => {
     expect(await screen.findByRole('heading', { name: /not found|no such|nothing/i })).toBeVisible();
   });
 
+  it('keeps the Reading being read in its card, out of the list of past ones', async () => {
+    const item = anItem('Kindred', { reading: true });
+    fakeLibrary(item);
+    reads(item);
+    open(item);
+
+    expect(await screen.findByRole('button', { name: /^Actions: Reading/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Add a past reading' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Readings' })).not.toBeInTheDocument();
+  });
+
+  it('asks from whom once you say a book is borrowed', async () => {
+    const item = anItem('Kindred');
+    const library = fakeLibrary(item);
+    reads(item);
+    server.use(
+      patch(getUpdateLibraryItemUrl(item.id), () => {
+        library.items = [{ ...item, ownership: 'borrowed' }];
+        return HttpResponse.json(library.items[0]);
+      }),
+    );
+    const { user } = open(item);
+
+    await screen.findByRole('button', { name: 'Start Kindred' });
+    await act(user, 'It’s borrowed');
+    expect(await screen.findByRole('form', { name: 'Who from?' })).toBeVisible();
+  });
+
+  it('offers only what concerns the book itself when you do not hold it', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary();
+    reads(item);
+    const { user } = open(item);
+
+    await screen.findByRole('button', { name: /Owned/i });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Add to a Series' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Lend' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Remove from my books' })).not.toBeInTheDocument();
+  });
+
   it('adds a past Reading with its end left unknown, not today', async () => {
     const item = anItem('Kindred');
     fakeLibrary(item);
@@ -283,8 +334,8 @@ describe('A book', () => {
     );
     const { user } = open(item);
 
-    await user.click(await screen.findByRole('button', { name: 'Add to a Series' }));
-    await user.type(screen.getByRole('combobox', { name: 'Series' }), 'Patternist');
+    await act(user, 'Add to a Series');
+    await user.type(await screen.findByRole('combobox', { name: 'Series' }), 'Patternist');
     await user.type(screen.getByRole('textbox', { name: 'Position' }), '2,5');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
@@ -310,7 +361,7 @@ describe('A book', () => {
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ with: 'lib-2' });
     });
-    await user.click(screen.getByRole('button', { name: /Full view/ }));
+    await user.click(screen.getByRole('button', { name: /Back to the list/ }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/library');
     });

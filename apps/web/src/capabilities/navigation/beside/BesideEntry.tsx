@@ -53,6 +53,6 @@ function Entry({ cover, heading, subtitle, note, className, entryKey, plain, hre
 
 /**
  * One entry of the list kept beside a page, taking a `Link`'s address; the one open is marked. Give
- * it `replace`, so that "Full view" is one step back to the list.
+ * it `replace`, so that "Back to the list" is one step back to the list.
  */
 export const BesideEntry = createLink(Entry);

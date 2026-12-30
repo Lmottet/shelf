@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
@@ -15,41 +13,48 @@ import { Notes } from './Notes';
 import { Failure, Section } from './Parts';
 import { Quotes } from './Quotes';
 import { Readings } from './Readings';
-import { RemoveBook } from './RemoveBook';
 import { Status } from './Status';
 import { Tags } from './Tags';
 
-function Copy({ item, isAsking, onAsk }: Readonly<{ item: OwnLibraryItem; isAsking: boolean; onAsk: (isAsking: boolean) => void }>) {
+interface Asking {
+  isAsking: boolean;
+  onAsk: (isAsking: boolean) => void;
+}
+
+function Copy({ item, isAsking, onAsk }: Readonly<{ item: OwnLibraryItem } & Asking>) {
+  // Nothing to say of a book you own and have at home: lending it is in "Actions".
+  const isAtHome = item.ownership === 'owned' && !item.lent;
   return (
-    <div className='flex flex-col gap-8'>
-      <div className='flex flex-col gap-4'>
+    <div className='flex flex-col gap-5'>
+      <div className='flex flex-col gap-3'>
         <Status item={item} />
-        <Ownership item={item} isAsking={isAsking} onAsk={onAsk} />
+        {isAtHome ? null : <Ownership item={item} isAsking={isAsking} onAsk={onAsk} />}
       </div>
-      <Tags item={item} />
-      <Quotes item={item} />
-      <Notes item={item} />
-      <Readings item={item} />
-      <LoanHistory item={item} />
-      <RemoveBook item={item} />
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-4 [&:not(:has(>button))>hr]:hidden'>
+        <Tags item={item} />
+        <Quotes item={item} />
+        <Notes item={item} />
+        <Readings item={item} />
+        <LoanHistory item={item} />
+        <hr className='order-1 basis-full' />
+      </div>
     </div>
   );
 }
 
 /** Your copy, or the three ways to have one. */
-export function YourCopy({ edition }: Readonly<{ edition: Edition }>) {
+export function YourCopy({ edition, isAsking, onAsk }: Readonly<{ edition: Edition } & Asking>) {
   const { t } = useTranslation('book');
   const items = useOwnItems();
-  const [isAsking, setIsAsking] = useState(false);
   const take = useTakeBook((item, lender) => {
     // What follows a borrowed press: from whom, unless a member recorded it.
-    setIsAsking(item.ownership === 'borrowed' && !lender);
+    onAsk(item.ownership === 'borrowed' && !lender);
   });
   const item = items.data?.find((held) => held.edition.id === edition.id);
 
   let content;
   if (!items.data) content = items.isError ? <LoadFailure error={items.error} onRetry={() => void items.refetch()} /> : <Loading />;
-  else if (item) content = <Copy key={item.id} item={item} isAsking={isAsking} onAsk={setIsAsking} />;
+  else if (item) content = <Copy key={item.id} item={item} isAsking={isAsking} onAsk={onAsk} />;
   else {
     content = (
       <div className='flex flex-col items-start gap-3'>
@@ -66,7 +71,7 @@ export function YourCopy({ edition }: Readonly<{ edition: Edition }>) {
   }
 
   return (
-    <Section level={2} title={t('yourCopy')}>
+    <Section level={2} title={t('yourCopy')} isTitleHidden>
       {content}
     </Section>
   );

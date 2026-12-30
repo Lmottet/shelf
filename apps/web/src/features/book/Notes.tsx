@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useSaveNotes } from '@/domain/library-item/record';
 
 import { useDirty } from './Dirty';
-import { Failure, FormButtons, Section, touch, useEditing } from './Parts';
+import { bare, Failure, filled, FormButtons, Section, touch, useEditing } from './Parts';
 
 function NotesForm({ item, onClose }: Readonly<{ item: OwnLibraryItem; onClose: () => void }>) {
   const { t } = useTranslation('book');
@@ -41,27 +41,24 @@ function NotesForm({ item, onClose }: Readonly<{ item: OwnLibraryItem; onClose: 
 export function Notes({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const { t } = useTranslation('book');
   const { editing, open, close, opener } = useEditing();
-  return (
-    <Section
-      title={t('notes')}
-      action={
-        editing ? null : (
-          <Button
-            ref={opener('notes')}
-            aria-label={item.notes ? undefined : t('addNotes')}
-            variant='ghost'
-            size='sm'
-            className={`-mr-3 ${touch}`}
-            onClick={() => {
-              open('notes');
-            }}
-          >
-            {item.notes ? null : <Plus aria-hidden />}
-            {t(item.notes ? 'correctNotes' : 'short.notes')}
-          </Button>
-        )
-      }
+  const add = (
+    <Button
+      ref={opener('notes')}
+      aria-label={item.notes ? undefined : t('addNotes')}
+      variant='ghost'
+      size='sm'
+      className={item.notes ? `-mr-3 ${touch}` : bare}
+      onClick={() => {
+        open('notes');
+      }}
     >
+      {item.notes ? null : <Plus aria-hidden />}
+      {t(item.notes ? 'correctNotes' : 'short.notes')}
+    </Button>
+  );
+  if (!editing && !item.notes) return add;
+  return (
+    <Section title={t('notes')} className={filled} action={editing ? null : add}>
       {editing ? <NotesForm item={item} onClose={close} /> : null}
       {!editing && item.notes ? <p className='wrap-anywhere whitespace-pre-line'>{item.notes}</p> : null}
     </Section>

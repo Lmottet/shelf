@@ -39,6 +39,19 @@ Choosing a book anywhere: [Home](home.md), [My library](library.md), [Wishlist](
 Nothing flags missing data (principle 4). Missing notes, Tags or Quotes on your own copy are offers
 to add them.
 
+## Layout
+
+Behaviour only; the look is in DESIGN.md.
+
+- The title, Authors, Series and facts stand together. Where there is room, the cover and "Who has
+  it" are a column beside them and your copy; on a phone "Who has it" comes last.
+- The page leads with one thing to do: log progress and finish, start, or read again.
+- **Actions** holds what is not the point of the page, in two groups: **your copy** (lend, resume a
+  finished Reading, clear the rating, move to Wishlist, mark as borrowed) and **this book, for the
+  whole group** (its Series). "Remove from my books" is last.
+- A part with nothing in it (Tags, Quotes, notes, past Readings) is only its button to add one;
+  those buttons share a row.
+
 ## Actions
 
 ### A book you don't have
@@ -51,15 +64,17 @@ to add them.
 Allowed on any book in your Library, the Wishlist included.
 
 - **Start**, or **read again**, in one press, dated today. Hidden while a Reading is open.
-- **Finish** in one press, dated today, then offer the rating. **Stop** in one press, dated today,
-  said neutrally (principle 3).
-  **Undo** either one right after, or **resume** a finished Reading later.
+- **Finish** in one press, dated today, then offer the rating. **Stop**, behind the button on the
+  Reading being read, dated today, said neutrally (principle 3).
+  **Undo** a Finish right after. **Resume** a stopped Reading from the page, a finished one from
+  Actions.
 - **Log progress** in place, as on [Home](home.md). After the last page or chapter, or no time left,
   the book asks "Finished?".
 - **Add a past reading:** an optional start date, an optional end date, finished or stopped. The end
   date is empty, not today, until it is typed; left empty, the date is unknown.
-- **Correct** any Reading's dates, or remove it. **Resume** an ended one, which clears its end date
-  and its "stopped".
+- **Correct** any Reading's dates, or remove it, from the button on that Reading.
+- The Reading being read is shown once, with where you are and since when; the list below holds the
+  others.
 - A Reading's **progress history** shows when you open it: entries can be corrected or removed, and
   while the Reading is open one can be added for a past day.
 - **A missing Length** is offered quietly beside progress logging on an open
@@ -82,6 +97,7 @@ Allowed on any book in your Library, the Wishlist included.
 - **Borrowed:** "I gave it back" when there is an open Loan, and "I own it now". With no Loan
   recorded, "Who from?" is offered, never insisted on: a member who owns it and has not lent it out,
   or, for someone outside the group, a typed name.
+- A book you own and have at home says nothing about ownership: "Lend" is in Actions.
 - **Wishlist:** "Got it", and "I borrowed it", which asks from whom as on
   [adding a book](add-book.md).
 - **A wrong "Got it":** owned changes back to Wishlist or borrowed, in place.
@@ -91,14 +107,14 @@ Allowed on any book in your Library, the Wishlist included.
 
 ### The book itself
 
-- **Series:** any member adds, changes or removes this book's Series and position, for everyone,
+- **Series:** any member, from Actions, adds, changes or removes this book's Series and position, for everyone,
   and can create a Series. Removing is in the form that edits the position, and asks first, saying it is for everyone. Renaming is on the Series page.
 - **Nothing else is editable**, including by whoever added a book by hand: an Admin corrects it, from
   Admin mode. There is no "report a mistake".
 
 ### Removing
 
-"Remove from my books" sits at the end of your copy. The confirmation names only what you actually
+"Remove from my books" ends the Actions menu. The confirmation names only what you actually
 have: Readings and progress, rating, notes, Tags, Quotes, Loans, and says if a Loan is still open.
 Afterwards you stay on the page, which offers the three ways to add it.
 

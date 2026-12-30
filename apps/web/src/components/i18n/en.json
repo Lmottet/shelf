@@ -4,7 +4,7 @@
   "retry": "Try again",
   "beside": {
     "list": "Your list",
-    "fullView": "Full view",
+    "toList": "Back to the list",
     "back": "Back"
   },
   "frame": {

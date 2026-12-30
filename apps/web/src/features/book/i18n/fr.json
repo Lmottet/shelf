@@ -90,13 +90,10 @@
   "correctEntry": "Modifier : {{entry}}",
   "removeEntry": "Retirer : {{entry}}",
   "removeEntryTitle": "Retirer cette entrée ?",
-  "correctReading": "Modifier : {{reading}}",
-  "removeReading": "Retirer : {{reading}}",
   "removeReadingTitle": "Retirer cette lecture ?",
   "removeReadingDescription": "« {{reading}} » et sa progression seront perdues pour de bon.",
   "removeBook": "Retirer de mes livres",
   "stillLent": "Il est encore prêté.",
-  "about": "À propos du livre",
   "seriesEntry": "{{name}}, tome {{position}}",
   "seriesName": "Série",
   "seriesPosition": "Tome",
@@ -118,7 +115,6 @@
   "backToYours": "Revenir au tien",
   "showSpoiler": "Voir le spoiler",
   "short": {
-    "series": "Série",
     "notes": "Notes",
     "quote": "Citation",
     "tag": "Tag",
@@ -133,5 +129,8 @@
   "removeFromSeries": "Retirer de la série",
   "removeSeriesTitle": "Retirer de {{name}} ?",
   "removeSeriesDescription": "Ce sera retiré pour tout le monde dans le groupe.",
-  "changeOwnership": "Changer à qui il est"
+  "actions": "Actions",
+  "forEveryone": "Ce livre, pour tout le groupe",
+  "actionsOn": "Actions : {{reading}}",
+  "since": "depuis le {{date}}"
 }

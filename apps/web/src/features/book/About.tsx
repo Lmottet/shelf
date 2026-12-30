@@ -1,14 +1,12 @@
-import { useId, useState, type SubmitEvent } from 'react';
+import { Fragment, useId, useState, type SubmitEvent } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
-import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, SeriesMembership } from '@shelf/contract/model';
 import { formatLabelKey } from '@shelf/shared';
 
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useRemoveSeries, useSeriesSearch, useSetSeries } from '@/domain/series/queries';
@@ -16,7 +14,7 @@ import { useLanguage } from '@/libs/i18n';
 import { languageName } from '@/utils/format';
 
 import { useDirty } from './Dirty';
-import { AskFirst, Failure, field, FormButtons, Section, textLink, touch, useEditing } from './Parts';
+import { AskFirst, Failure, field, FormButtons, textLink } from './Parts';
 import { useWording } from './wording';
 
 /** A number orders the Series; anything else is only how it is printed. */
@@ -26,7 +24,8 @@ function placeOf(typed: string) {
   return /^\d{1,4}(\.\d{1,2})?$/.test(number) ? { position: Number(number) } : { label: typed };
 }
 
-function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edition; entry?: SeriesMembership; onClose: () => void }>) {
+/** Puts the book in a Series, or says where it stands in one. */
+export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edition; entry?: SeriesMembership; onClose: () => void }>) {
   const { t } = useTranslation('book');
   const id = useId();
   const set = useSetSeries(edition.id);
@@ -51,7 +50,7 @@ function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edition; en
   };
 
   return (
-    <form noValidate onSubmit={submit} className='flex flex-col gap-3 rounded-lg bg-secondary p-4'>
+    <form noValidate onSubmit={submit} className='flex flex-col gap-3'>
       <div className='flex flex-wrap items-end gap-3'>
         {entry ? (
           <p className='font-medium wrap-anywhere'>{entry.name}</p>
@@ -117,11 +116,11 @@ function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edition; en
   );
 }
 
-export function About({ edition }: Readonly<{ edition: Edition }>) {
+/** What the book is: its title, who wrote it, its Series and its facts. Changing any of it is in "Actions". */
+export function Identity({ edition }: Readonly<{ edition: Edition }>) {
   const { t } = useTranslation(['book', 'domain']);
   const language = useLanguage();
   const { length, day } = useWording();
-  const { editing, open, close, opener } = useEditing();
   const facts = [
     t(formatLabelKey(edition.format)),
     length(edition),
@@ -131,58 +130,39 @@ export function About({ edition }: Readonly<{ edition: Edition }>) {
   ].filter((fact) => fact != null);
 
   return (
-    <Section level={2} title={t('about')}>
-      {edition.series.length > 0 ? (
-        <ul className='flex flex-col gap-1'>
-          {edition.series.map((entry) => {
-            const position = entry.label ?? entry.position;
-            return (
-              <li key={entry.series_id}>
-                {editing === entry.series_id ? (
-                  <SeriesForm edition={edition} entry={entry} onClose={close} />
-                ) : (
-                  <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-                    <Link to='/series/$seriesId' params={{ seriesId: entry.series_id }} className={`${textLink} wrap-anywhere max-sm:py-2`}>
-                      {position == null || position === '' ? entry.name : t('seriesEntry', { name: entry.name, position })}
-                    </Link>
-                    <Button
-                      ref={opener(entry.series_id)}
-                      variant='ghost'
-                      size='sm'
-                      className={touch}
-                      aria-label={t('correctSeries', { name: entry.name })}
-                      onClick={() => {
-                        open(entry.series_id);
-                      }}
-                    >
-                      {t('correct')}
-                    </Button>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      {editing === 'new' ? (
-        <SeriesForm edition={edition} onClose={close} />
-      ) : (
-        <Button
-          aria-label={t('addSeries')}
-          ref={opener('new')}
-          variant='link'
-          className={`self-start px-0 ${touch}`}
-          onClick={() => {
-            open('new');
-          }}
-        >
-          <Plus aria-hidden />
-          {t('short.series')}
-        </Button>
-      )}
+    <div className='flex min-w-0 flex-col gap-1.5'>
+      <h1 className='text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere @xl:text-3xl'>{edition.title}</h1>
+      {/* One line where it fits, and it wraps where it does not. */}
+      <div className='flex flex-wrap items-baseline gap-x-4 gap-y-1'>
+        {edition.authors.length > 0 ? (
+          <p className='wrap-anywhere'>
+            {edition.authors.map((author, index) => (
+              <Fragment key={author.id}>
+                {index > 0 ? ', ' : null}
+                <Link to='/authors/$authorId' params={{ authorId: author.id }} className={textLink}>
+                  {author.name}
+                </Link>
+              </Fragment>
+            ))}
+          </p>
+        ) : null}
+        {edition.series.map((entry) => {
+          const position = entry.label ?? entry.position;
+          return (
+            <Link
+              key={entry.series_id}
+              to='/series/$seriesId'
+              params={{ seriesId: entry.series_id }}
+              className={`${textLink} text-sm wrap-anywhere max-sm:py-2`}
+            >
+              {position == null || position === '' ? entry.name : t('seriesEntry', { name: entry.name, position })}
+            </Link>
+          );
+        })}
+      </div>
       <p className='tabular text-sm wrap-anywhere text-muted-foreground'>{facts.join(' · ')}</p>
       {edition.is_manual ? <p className='text-sm text-muted-foreground'>{t('byHand')}</p> : null}
       {edition.bnf_retrieved_on ? <p className='text-sm text-muted-foreground'>{t('bnf', { date: day(edition.bnf_retrieved_on) })}</p> : null}
-    </Section>
+    </div>
   );
 }
