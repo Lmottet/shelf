@@ -50,7 +50,7 @@ function Row({ user, onRemoved }: Readonly<{ user: UserSummary; onRemoved: () =>
         </div>
         <p className='tabular text-sm text-muted-foreground'>{t('joined', { date: formatInstantDay(user.created_at, language) })}</p>
         {/* Kept on an Admin’s row, empty, so that the dates line up. */}
-        <div className='flex justify-end sm:w-24'>
+        <div className='flex justify-end max-sm:ml-auto sm:w-24'>
           {user.role === 'admin' ? null : (
             <ConfirmDialog
               trigger={

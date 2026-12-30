@@ -1,7 +1,7 @@
 ---
 version: 1
-slug: "src-features-admin-members-adminmemberspage-tsx"
-primary_target: "src/features/admin-members/AdminMembersPage.tsx"
+slug: 'src-features-admin-members-adminmemberspage-tsx'
+primary_target: 'src/features/admin-members/AdminMembersPage.tsx'
 related_targets: []
 ---
 

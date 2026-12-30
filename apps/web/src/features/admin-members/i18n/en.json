@@ -7,10 +7,10 @@
     "named": "Remove {{name}}",
     "title": "Remove {{name}}?",
     "deletedLabel": "Deleted for good:",
-    "deleted": "their Library (with its Readings, Quotes, Tags and Loans), Reading goals, Meeting Answers and Tag Suggestions. Other members also lose the record of what they borrowed from them.",
+    "deleted": "their library (with its readings, quotes, tags and loans), reading goals, meeting answers and tag suggestions. Other members also lose the record of what they borrowed from them.",
     "keptLabel": "Kept:",
-    "kept": "books they added for everyone, and Loans other members made to them, under their name.",
-    "after": "They can’t sign in unless invited again, and would start with an empty Library.",
+    "kept": "books they added for everyone, and loans other members made to them, under their name.",
+    "after": "They can’t sign in unless invited again, and would start with an empty library.",
     "keep": "Cancel",
     "confirm": "Remove"
   },
@@ -42,7 +42,7 @@
   "message": {
     "text": "You can join Hexbound: go to {{url}} and sign in with the Google account for {{email}}.",
     "copy": "Copy message",
-    "copyNamed": "Copy the message for {{email}}",
+    "copyNamed": "Copy message for {{email}}",
     "copied": "Message copied",
     "failed": "Couldn’t copy: select the message and copy it yourself."
   }

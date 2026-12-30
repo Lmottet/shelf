@@ -88,6 +88,8 @@ Loans and Discord content have their own orders: `docs/agents/api-modules.md`, "
 
 ## Migrations
 
+Hexbound is in use: production holds members' real data, which a change must not lose or leave inconsistent. A change to what is stored, or to what a stored value means (a new column, a tighter rule, a derived value), says what happens to the rows already there: a migration or backfill, or why none is needed. Where what an old row should get is a product choice, ask the maintainer.
+
 The running release must keep working: expand, then contract.
 
 - A new value for a text enum ships one release before any SQL can produce it.
@@ -96,7 +98,7 @@ The running release must keep working: expand, then contract.
 - Never edit a merged migration.
 - After changing SQL or a migration, run `cargo sqlx prepare --workspace` and commit `.sqlx/`.
 
-Writing or changing a migration: read `docs/agents/migrations.md`.
+Writing or changing a migration, or changing what stored data means: read `docs/agents/migrations.md`.
 
 ## Database
 

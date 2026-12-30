@@ -18,7 +18,7 @@
     "title": "Invitations en attente",
     "none": "Aucune invitation en attente.",
     "invited": "Invitation du {{date}}",
-    "revoke": "Annuler",
+    "revoke": "Annuler l’invitation",
     "revokeNamed": "Annuler l’invitation de {{email}}",
     "accepted": "{{email}} vient d’accepter et fait maintenant partie du groupe.",
     "lapsed": "L’invitation de {{email}} n’est plus en attente."

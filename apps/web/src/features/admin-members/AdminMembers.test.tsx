@@ -181,7 +181,7 @@ describe('a waiting Invitation', () => {
     const { user } = renderApp('/admin/members', en);
     const write = clipboard().mockRejectedValue(new Error('denied'));
 
-    await user.click(await screen.findByRole('button', { name: 'Copy the message for new@example.com' }));
+    await user.click(await screen.findByRole('button', { name: 'Copy message for new@example.com' }));
 
     expect(write).toHaveBeenCalledWith(message);
     expect(await screen.findByText(message)).toBeInTheDocument();
@@ -240,7 +240,7 @@ describe('removing a member', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Remove Zoé' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Remove Zoé?' });
-    expect(dialog).toHaveTextContent('Deleted for good: their Library');
+    expect(dialog).toHaveTextContent('Deleted for good: their library');
     expect(dialog).toHaveTextContent('Kept: books they added for everyone');
     expect(removed).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));

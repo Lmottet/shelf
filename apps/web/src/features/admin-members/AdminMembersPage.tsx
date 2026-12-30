@@ -34,6 +34,7 @@ export function AdminMembersPage() {
       className='self-start max-sm:h-11'
       onClick={(event) => {
         remember(event.currentTarget);
+        setLapsed(null);
         inviting.open(null);
       }}
     >
