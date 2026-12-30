@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 
 import {
   getLibraryBadges,
@@ -13,10 +13,12 @@ import {
   listReadingNow,
   viewLibrary,
 } from '@shelf/contract';
-import { memberLibraryKeys } from '@shelf/shared';
+import type { FinishedReading, LibraryView, PersonReading } from '@shelf/contract/model';
+import { memberLibraryKeys, memberLibraryQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
+import { preload } from '@/libs/preload';
 
 import { badgeSubjects, finishedSubjects, itemSubjects, quoteSubjects, readingSubjects, sittingSubjects, statsSubjects } from './subjects';
 
@@ -34,7 +36,10 @@ export function useLibraries() {
 /** What the others are reading, the most recently active first. */
 export function useReadingNow() {
   return useQuery({
-    meta: { shows: ['user', 'library-item', 'reading', 'progress-entry', ...editionSubjects] },
+    meta: {
+      shows: ['user', 'library-item', 'reading', 'progress-entry', ...editionSubjects],
+      editions: (people: PersonReading[]) => people.flatMap((person) => person.books.map((book) => book.edition)),
+    },
     queryKey: memberLibraryKeys.readingNow(),
     queryFn: ({ signal }) => unwrap(listReadingNow({ signal })),
   });
@@ -52,7 +57,7 @@ export function useMemberStats(libraryId: string, year: number | null) {
 
 export function useMemberFinished(libraryId: string, year: number | null) {
   return useQuery({
-    meta: { shows: [...finishedSubjects] },
+    meta: { shows: [...finishedSubjects], editions: (readings: FinishedReading[]) => readings.map((one) => one.edition) },
     queryKey: memberLibraryKeys.finished(libraryId, year),
     queryFn: ({ signal }) => unwrap(listLibraryFinishedReadings(libraryId, ofYear(year), { signal })),
   });
@@ -66,14 +71,18 @@ export function useMemberBadges(libraryId: string) {
   });
 }
 
+const memberLibraryQuery = (libraryId: string) => ({
+  ...memberLibraryQueryOptions(libraryId, (signal) => unwrap(viewLibrary(libraryId, { signal }))),
+  meta: { shows: ['user', ...itemSubjects] as const, editions: (view: LibraryView) => view.items.map((item) => item.edition) },
+});
+
 /** Without a Library named, nothing is asked. */
 export function useMemberLibrary(libraryId: string | undefined) {
-  return useQuery({
-    meta: { shows: ['user', ...itemSubjects] },
-    queryKey: memberLibraryKeys.view(libraryId ?? ''),
-    queryFn: ({ signal }) => unwrap(viewLibrary(libraryId ?? '', { signal })),
-    enabled: libraryId !== undefined,
-  });
+  return useQuery({ ...memberLibraryQuery(libraryId ?? ''), enabled: libraryId !== undefined });
+}
+
+export function preloadMemberLibrary(queryClient: QueryClient, libraryId: string) {
+  preload(queryClient, memberLibraryQuery(libraryId));
 }
 
 export function useMemberReadings(libraryId: string, itemId: string) {

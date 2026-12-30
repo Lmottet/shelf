@@ -16,7 +16,7 @@ import {
   updateLibraryItem,
   updateReading,
 } from '@shelf/contract';
-import type { AddItem, LengthChange, LibraryStats, OwnLibraryItem, SetReadingGoal } from '@shelf/contract/model';
+import type { AddItem, FinishedReading, LengthChange, LibraryStats, OwnLibraryItem, SetReadingGoal } from '@shelf/contract/model';
 import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -26,7 +26,7 @@ import { badgeSubjects, finishedSubjects, itemSubjects, statsSubjects } from './
 
 const ownItemsQuery = {
   ...ownItemsQueryOptions((signal) => unwrap(listLibraryItems({ signal }))),
-  meta: { shows: itemSubjects },
+  meta: { shows: itemSubjects, editions: (items: OwnLibraryItem[]) => items.map((item) => item.edition) },
 };
 
 /** Every item of your Library, Wishlist included. */
@@ -105,7 +105,7 @@ export function useOwnStats(year: number | null) {
 /** The books you finished in a year, or ever for `null`, newest first. */
 export function useOwnFinished(year: number | null, { enabled = true } = {}) {
   return useQuery({
-    meta: { shows: [...finishedSubjects] },
+    meta: { shows: [...finishedSubjects], editions: (readings: FinishedReading[]) => readings.map((one) => one.edition) },
     queryKey: libraryKeys.finished(year),
     queryFn: ({ signal }) => unwrap(listOwnFinishedReadings(ofYear(year), { signal })),
     enabled,

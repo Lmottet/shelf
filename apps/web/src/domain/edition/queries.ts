@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 
 import {
   confirmLookup,
@@ -12,11 +12,13 @@ import {
   searchEditions,
   searchOwnedEditions,
 } from '@shelf/contract';
-import type { CreateManualEdition, LengthChange, LookupResult } from '@shelf/contract/model';
-import { editionKeys } from '@shelf/shared';
+import type { CreateManualEdition, Edition, EditionHolders, FoundEditions, LengthChange, LookupResult, OwnedEditions } from '@shelf/contract/model';
+import { editionKeys, editionQueryOptions } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
+import { heldEdition } from '@/libs/held-editions';
 import { editionSubjects } from '@/libs/invalidation';
+import { preload } from '@/libs/preload';
 
 import { lookupState, type Lookup } from './lookup-state';
 import { isNoAnswer, isTooMany, lookupWhenItCan } from './scanned-lookup';
@@ -25,7 +27,10 @@ import { isNoAnswer, isTooMany, lookupWhenItCan } from './scanned-lookup';
  * No change asks a lookup again: it is rate limited, so only the User does. A change that knows the
  * new answer writes it into the cache.
  */
-const lookupDeclaration = { shows: [] };
+const lookupDeclaration = {
+  shows: [],
+  editions: (result: LookupResult) => (result.status === 'found' ? [result.edition] : []),
+};
 
 /** Who owns what, and who holds it, beside the books themselves. */
 const holdingSubjects = ['library-item', 'loan', 'user', ...editionSubjects] as const;
@@ -132,7 +137,7 @@ export function useCreateEdition() {
 /** The books Hexbound has whose title and Authors hold every word, or the one with that ISBN. Blank finds none. */
 export function useEditionSearch(text: string) {
   return useQuery({
-    meta: { shows: [...editionSubjects] },
+    meta: { shows: [...editionSubjects], editions: (found: FoundEditions) => found.editions },
     queryKey: editionKeys.search(text),
     queryFn: ({ signal }) => unwrap(searchEditions({ q: text }, { signal })),
     enabled: text !== '',
@@ -142,7 +147,7 @@ export function useEditionSearch(text: string) {
 /** The books someone owns that the text finds, with their owners. What it found stays up while the next text is asked. */
 export function useOwnedSearch(text: string) {
   return useQuery({
-    meta: { shows: [...holdingSubjects] },
+    meta: { shows: [...holdingSubjects], editions: (owned: OwnedEditions) => owned.editions.map((one) => one.edition) },
     queryKey: editionKeys.owned(text),
     queryFn: ({ signal }) => unwrap(searchOwnedEditions({ q: text }, { signal })),
     enabled: text !== '',
@@ -162,18 +167,26 @@ export function useFindByIsbn() {
 /** Who holds an Edition. */
 export function useHolders(editionId: string) {
   return useQuery({
-    meta: { shows: [...holdingSubjects] },
+    meta: { shows: [...holdingSubjects], editions: (holders: EditionHolders) => holders.same_tome.map((one) => one.edition) },
     queryKey: editionKeys.holders(editionId),
     queryFn: ({ signal }) => unwrap(getEditionHolders(editionId, { signal })),
   });
 }
 
+const editionQuery = (editionId: string) => ({
+  ...editionQueryOptions(editionId, (signal) => unwrap(getEdition(editionId, { signal }))),
+  meta: { shows: [...editionSubjects], editions: (edition: Edition) => [edition] },
+});
+
+/** One Edition. Drawn at once from a copy another answer holds, while the read confirms it. */
 export function useEdition(editionId: string) {
-  return useQuery({
-    meta: { shows: [...editionSubjects] },
-    queryKey: editionKeys.detail(editionId),
-    queryFn: ({ signal }) => unwrap(getEdition(editionId, { signal })),
-  });
+  const queryClient = useQueryClient();
+  return useQuery({ ...editionQuery(editionId), placeholderData: () => heldEdition(queryClient, editionId) });
+}
+
+/** A held copy is enough to show the book: its page reads it again on opening. */
+export function preloadEdition(queryClient: QueryClient, editionId: string) {
+  if (!heldEdition(queryClient, editionId)) preload(queryClient, editionQuery(editionId));
 }
 
 /** Fills a Length nobody had given. */

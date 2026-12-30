@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { addBorrowedItem, deleteLoan, listBorrowedLoans, listItemLoans, listOwnLoans, returnLoan, startLoan, updateLoan } from '@shelf/contract';
-import type { NewLoan, UpdateLoan } from '@shelf/contract/model';
+import type { BorrowedLoan, NewLoan, OwnLoan, UpdateLoan } from '@shelf/contract/model';
 import { libraryKeys, loanKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -12,14 +12,18 @@ const loanSubjects = ['loan', 'user', ...editionSubjects] as const;
 
 /** The Loans naming you as borrower, open ones first. */
 export const borrowedQuery = {
-  meta: { shows: loanSubjects },
+  meta: { shows: loanSubjects, editions: (loans: BorrowedLoan[]) => loans.map((loan) => loan.edition) },
   queryKey: loanKeys.borrowed(),
   queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listBorrowedLoans({ signal })),
 };
 
 /** Every Loan on your books, past and current. */
 export function useOwnLoans() {
-  return useQuery({ meta: { shows: loanSubjects }, queryKey: loanKeys.own(), queryFn: ({ signal }) => unwrap(listOwnLoans({ signal })) });
+  return useQuery({
+    meta: { shows: loanSubjects, editions: (loans: OwnLoan[]) => loans.map((loan) => loan.edition) },
+    queryKey: loanKeys.own(),
+    queryFn: ({ signal }) => unwrap(listOwnLoans({ signal })),
+  });
 }
 
 /**

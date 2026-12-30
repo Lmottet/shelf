@@ -1,5 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import type { EditionsHeld } from './held-editions';
+
 /**
  * What the API holds, by the names of GLOSSARY.md. A query declares the subjects its answer shows,
  * a mutation the subjects it modifies, both in their `meta`: a change never names a query.
@@ -37,6 +39,8 @@ export const editionSubjects = ['edition', 'author', 'series'] as const satisfie
 export type QueryDeclaration = {
   /** Empty for an answer that no change may ask again: say why where it is written. */
   shows: readonly Subject[];
+  /** Where the answer holds whole Editions, if it does (`./held-editions`). */
+  editions?: EditionsHeld;
 };
 
 export type MutationDeclaration = {
