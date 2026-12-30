@@ -324,3 +324,8 @@ export function memberLibraryQueryOptions(libraryId: string, fetchLibrary: (sign
     queryFn: ({ signal }: QueryFunctionContext<LibraryViewKey>) => fetchLibrary(signal),
   } satisfies QueryObserverOptions<LibraryView, ApiError, LibraryView, LibraryView, LibraryViewKey>;
 }
+
+export const adminPostKeys = {
+  list: () => ['blog-posts', 'list'] as const,
+  detail: (id: string) => ['blog-posts', 'detail', id] as const,
+};

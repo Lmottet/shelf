@@ -13,20 +13,17 @@ import {
   updateBlogPost,
 } from '@shelf/contract';
 import type { AdminBlogPost, AdminBlogPostSummary, BlogPostChanges, BlogReferenceInput, NewBlogPost } from '@shelf/contract/model';
+import { adminPostKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
 import { putFile } from '@/libs/upload';
 
-/** The Posts as Admins read and write them. */
-const listKey = ['blog-posts', 'list'] as const;
-const detailKey = (id: string) => ['blog-posts', 'detail', id] as const;
-
 export function useAdminPosts() {
   return useQuery({
     // Each names its author.
     meta: { shows: ['blog-post', 'user'] },
-    queryKey: listKey,
+    queryKey: adminPostKeys.list(),
     queryFn: ({ signal }) => unwrap(listAdminBlogPosts({ signal })),
   });
 }
@@ -35,7 +32,7 @@ export function useAdminPosts() {
 export function useAdminPost(id: string) {
   return useQuery({
     meta: { shows: ['blog-post', 'user', ...editionSubjects] },
-    queryKey: detailKey(id),
+    queryKey: adminPostKeys.detail(id),
     queryFn: ({ signal }) => unwrap(getAdminBlogPost(id, { signal })),
     staleTime: 0,
   });
@@ -45,8 +42,8 @@ export function useAdminPost(id: string) {
 function useShowPost() {
   const queryClient = useQueryClient();
   return async (post: AdminBlogPost) => {
-    await queryClient.cancelQueries({ queryKey: detailKey(post.id) });
-    queryClient.setQueryData(detailKey(post.id), post);
+    await queryClient.cancelQueries({ queryKey: adminPostKeys.detail(post.id) });
+    queryClient.setQueryData(adminPostKeys.detail(post.id), post);
   };
 }
 
@@ -103,10 +100,10 @@ export function useDeletePost(id: string, leave: () => Promise<unknown>) {
       await unwrap(deleteBlogPost(id));
     },
     onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: listKey });
+      await queryClient.cancelQueries({ queryKey: adminPostKeys.list() });
       await leave();
-      queryClient.setQueryData<AdminBlogPostSummary[]>(listKey, (held) => held?.filter((post) => post.id !== id));
-      queryClient.removeQueries({ queryKey: detailKey(id) });
+      queryClient.setQueryData<AdminBlogPostSummary[]>(adminPostKeys.list(), (held) => held?.filter((post) => post.id !== id));
+      queryClient.removeQueries({ queryKey: adminPostKeys.detail(id) });
     },
   });
 }

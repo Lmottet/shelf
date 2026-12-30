@@ -71,7 +71,7 @@ mod tests {
         assert_eq!(from_body("**foo**bar"), "foobar");
     }
 
-    /// The page's renderer runs the same ones (apps/web/src/worker/markdown.test.ts).
+    /// The page's renderer runs the same ones (apps/web/src/utils/markdown.test.ts).
     #[test]
     fn a_body_reads_as_the_shared_examples_say() {
         let examples: serde_json::Value = serde_json::from_str(include_str!(
