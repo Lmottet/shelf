@@ -19,6 +19,7 @@ import { useChangeReading } from '@/domain/library-item/record';
 import { isAtEnd, ProgressForm } from '@/features/library-item/ProgressForm';
 import { RatingInput } from '@/features/library-item/Rating';
 import { useReadingActions } from '@/features/library-item/ReadingActions';
+import { SittingTimer } from '@/features/library-item/SittingTimer';
 import { StartReading } from '@/features/library-item/StartReading';
 import { readingPosition } from '@/features/library-item/wording';
 import { useQuietLines } from '@/libs/quiet-lines';
@@ -165,6 +166,7 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
   const { t: itemT } = useTranslation('libraryItem');
   const [atEnd, setAtEnd] = useState(false);
   const onDirty = useDirty();
+  const onTimerDirty = useDirty();
   const change = useChangeReading(item.id);
   const page = {
     keepInPlace: () => undefined,
@@ -215,6 +217,7 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
         {status === 'finished' || status === 'abandoned' ? <StartReading item={item} page={page} again /> : null}
         <Resume item={item} change={change} onDone={page.takeFocus} />
       </div>
+      <SittingTimer itemId={item.id} readingId={reading?.id ?? null} title={item.edition.title} onDirty={onTimerDirty} />
       {reading && isLengthUnknown(item.edition) ? <MissingLength item={item} /> : null}
       <Failure error={change.error} />
       {/* A book just finished takes its rating above. */}

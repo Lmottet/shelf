@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.started_at, i.id AS item_id, s.reading_id,\n                e.id AS edition_id, e.title\n         FROM sittings s\n         JOIN readings r ON r.id = s.reading_id\n         JOIN library_items i ON i.id = r.library_item_id\n         JOIN editions e ON e.id = i.edition_id\n         WHERE s.user_id = $1 AND s.ended_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sittings",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "started_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sittings",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "library_items",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "reading_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sittings",
+            "name": "reading_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "edition_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "title"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d61007265b5d200b45e0f7df9af6a9b22529de97b6f17095843473b632dcd60c"
+}

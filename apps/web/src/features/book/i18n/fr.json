@@ -91,7 +91,7 @@
   "removeEntry": "Retirer : {{entry}}",
   "removeEntryTitle": "Retirer cette entrée ?",
   "removeReadingTitle": "Retirer cette lecture ?",
-  "removeReadingDescription": "« {{reading}} » et sa progression seront perdues pour de bon.",
+  "removeReadingDescription": "« {{reading}} », sa progression et ses temps de lecture seront perdus pour de bon.",
   "removeBook": "Retirer de mes livres",
   "stillLent": "Il est encore prêté.",
   "seriesEntry": "{{name}}, tome {{position}}",
@@ -124,7 +124,8 @@
       "pages": "Nombre de pages",
       "chapters": "Nombre de chapitres",
       "duration": "Durée"
-    }
+    },
+    "sitting": "Temps de lecture"
   },
   "removeFromSeries": "Retirer de la série",
   "removeSeriesTitle": "Retirer de {{name}} ?",
@@ -132,5 +133,9 @@
   "actions": "Actions",
   "forEveryone": "Ce livre, pour tout le groupe",
   "actionsOn": "Actions : {{reading}}",
-  "since": "depuis le {{date}}"
+  "since": "depuis le {{date}}",
+  "sittings": "Temps de lecture",
+  "noSittings": "Aucun temps de lecture pour l’instant.",
+  "addSitting": "Ajouter un temps de lecture",
+  "removeSittingTitle": "Retirer ce temps de lecture ?"
 }

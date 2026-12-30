@@ -76,6 +76,7 @@ Every other term keeps its glossary word, in lowercase mid-sentence.
 | Edition, Library Item | book ("edition" only when two versions differ) | livre (« édition » only then)                    |
 | User                  | the person's name, "member", "the group"       | le nom de la personne, « membre », « le groupe » |
 | Reading               | started, finished, read twice                  | commencé, terminé, lu deux fois                  |
+| Sitting               | reading time; the timer                        | temps de lecture ; le chrono                     |
 | Abandoned             | stopped                                        | arrêté                                           |
 | Loan                  | lent to Marc, borrowed from Marc               | prêté à Marc, emprunté à Marc                    |
 | Streak                | 7 days in a row                                | 7 jours d’affilée (« série » is a Series)        |

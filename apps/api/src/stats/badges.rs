@@ -260,7 +260,8 @@ async fn badges_of(state: &AppState, subject: Subject) -> Result<Json<LibraryBad
 /// Get your Streak and Badges.
 ///
 /// The Streak counts consecutive days, in the Europe/Paris calendar, on which
-/// you logged progress, started a Reading or finished one. Badges are worked
+/// you logged progress, started a Reading or finished one, or on which a
+/// Sitting that has ended started. Badges are worked
 /// out from your history up to today, so deleting data can remove one.
 #[utoipa::path(
     get,

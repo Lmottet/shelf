@@ -61,6 +61,18 @@ pub enum ProblemCode {
     ProgressOutOfBounds,
     /// A Progress entry dated in the future or outside its Reading.
     EntryDateOutOfRange,
+    /// A timer is already running; it is one at a time.
+    SittingRunning,
+    /// The timer was already stopped.
+    SittingStopped,
+    /// Two of a User's Sittings cannot cover the same time.
+    SittingOverlap,
+    /// A Sitting cannot be in the future.
+    SittingInFuture,
+    /// A Sitting cannot end before it starts.
+    SittingBackwards,
+    /// A Sitting lasts 24 hours at most.
+    SittingTooLong,
     /// The slug of a published Blog Post no longer changes.
     SlugFrozen,
     /// A Blog Post with a blank body cannot be published.
@@ -139,6 +151,10 @@ pub enum ApiError {
     AlreadyDecided(String),
     #[error("the Reading is closed")]
     ReadingClosed,
+    #[error("a timer is already running")]
+    SittingRunning,
+    #[error("the timer was already stopped")]
+    SittingStopped,
     #[error("the Meeting is cancelled")]
     MeetingCancelled,
     #[error("the Meeting has started")]
@@ -456,6 +472,13 @@ impl IntoResponse for ApiError {
             ApiError::MeetingCancelled => {
                 conflict(ProblemCode::MeetingCancelled, "This Meeting is cancelled.")
             }
+            ApiError::SittingRunning => {
+                conflict(ProblemCode::SittingRunning, "A timer is already running.")
+            }
+            ApiError::SittingStopped => conflict(
+                ProblemCode::SittingStopped,
+                "The timer was already stopped.",
+            ),
             ApiError::MeetingStarted => {
                 conflict(ProblemCode::MeetingStarted, "This Meeting has started.")
             }

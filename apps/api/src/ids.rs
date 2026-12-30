@@ -70,6 +70,8 @@ id! {
     pub(crate) ReadingId,
     /// A Progress entry of a Reading.
     pub(crate) ProgressEntryId,
+    /// A Sitting of a Reading.
+    pub(crate) SittingId,
     /// A Tag.
     pub(crate) TagId,
     /// A Guild.

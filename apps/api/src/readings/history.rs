@@ -1,5 +1,5 @@
 //! What a User has read, over all their Library Items, read once: every
-//! Reading with its Progress entries, and from it the Readings that ended and
+//! Reading with its Progress entries, and the days of the ended Sittings; from that the Readings that ended and
 //! the days with reading activity.
 //! What counts as a finish or an activity day is decided here; what is made of
 //! it (totals, goals, Badges, the Streak) is `stats`'.
@@ -12,6 +12,7 @@ use time::Date;
 use uuid::Uuid;
 
 use crate::{
+    clock,
     editions::{Format, Length},
     ids::UserId,
     items::Outcome,
@@ -77,6 +78,8 @@ impl Reading {
 /// no date, then by the day they ended, each in the order they were recorded.
 pub(crate) struct History {
     pub(crate) readings: Vec<Reading>,
+    /// The day each ended Sitting started, in Europe/Paris.
+    sat_on: Vec<Date>,
 }
 
 impl History {
@@ -97,7 +100,8 @@ impl History {
     }
 
     /// The activity days, ascending and each once: a Progress entry's date,
-    /// and a Reading's start and finish dates, whatever its outcome.
+    /// the day a Sitting started, and a Reading's start and finish dates,
+    /// whatever its outcome.
     pub(crate) fn activity_days(&self) -> Vec<Date> {
         let mut days: Vec<Date> = self
             .readings
@@ -106,6 +110,7 @@ impl History {
                 let logged = r.entries.iter().map(|entry| entry.on);
                 r.started_on.into_iter().chain(r.finished_on).chain(logged)
             })
+            .chain(self.sat_on.iter().copied())
             .collect();
         days.sort_unstable();
         days.dedup();
@@ -166,5 +171,16 @@ pub(crate) async fn of(db: &PgPool, owner: UserId) -> Result<History, sqlx::Erro
             reading.entries.push(Entry { unit, position, on });
         }
     }
-    Ok(History { readings })
+    // Apart from the query above: joined there, they would repeat each entry.
+    // A running one is not counted: others would see the owner reading now.
+    let sat_on = sqlx::query_scalar!(
+        "SELECT started_at FROM sittings WHERE user_id = $1 AND ended_at IS NOT NULL",
+        owner.get(),
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .map(|at| clock::in_paris(at).date())
+    .collect();
+    Ok(History { readings, sat_on })
 }

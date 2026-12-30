@@ -61,8 +61,8 @@ pub(crate) struct LibraryStats {
     /// The average rating of the books finished, each once, to one decimal;
     /// null when none is rated.
     average_rating: Option<f64>,
-    /// The years with any Reading or Progress entry, oldest first, whatever
-    /// year is asked for.
+    /// The years with any Reading, Progress entry or ended Sitting, oldest
+    /// first, whatever year is asked for.
     active_years: Vec<i32>,
 }
 

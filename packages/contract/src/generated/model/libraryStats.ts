@@ -16,8 +16,8 @@ export interface LibraryStats {
   /** Abandoned Readings, never counted as finished. */
   abandoned: number;
   /**
-     * The years with any Reading or Progress entry, oldest first, whatever
-     * year is asked for.
+     * The years with any Reading, Progress entry or ended Sitting, oldest
+     * first, whatever year is asked for.
      */
   active_years: number[];
   /**

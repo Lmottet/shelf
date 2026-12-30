@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM sittings\n               WHERE user_id = $1 AND id <> $2\n                 AND (ended_at IS NULL OR ended_at > $3)\n                 AND ($4::timestamptz IS NULL OR started_at < $4)\n           ) AS \"taken!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "taken!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "cfff8ff7b26b8d676c97f34ba95f503072d38c5501e9b0cee8e1ead5759e5432"
+}

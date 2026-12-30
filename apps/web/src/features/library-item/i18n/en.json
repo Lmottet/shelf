@@ -58,7 +58,7 @@
     "rating": "your rating",
     "notes": "your notes",
     "tags": "its tags",
-    "readings": "your start and finish dates",
+    "readings": "your start and finish dates and reading times",
     "quotes": "your quotes",
     "loans": "its loans",
     "confirm": "Remove",
@@ -116,5 +116,26 @@
     "wishlist": "On your Wishlist",
     "mark": "You · {{status}}",
     "failed": "Your books didn’t load."
+  },
+  "timer": {
+    "start": "Start timer",
+    "startBook": "Start timer: {{title}}",
+    "stop": "Stop timer",
+    "stopBook": "Stop timer: {{title}}",
+    "since": "Timer running since {{time}}",
+    "stopped": "Stopped after {{duration}}.",
+    "fix": "Fix the times",
+    "from": "Start",
+    "to": "End",
+    "save": "Save the times",
+    "cancel": "Cancel",
+    "discard": "Discard",
+    "open": "Open {{title}}",
+    "switchTitle": "A timer is already running",
+    "switchDescription": "It is running on “{{title}}”.",
+    "switch": "Stop it and start",
+    "missing": "Enter a time.",
+    "discardTitle": "Discard this timer?",
+    "discardDescription": "Its reading time will not be kept."
   }
 }

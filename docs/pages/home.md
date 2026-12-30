@@ -16,7 +16,8 @@ The navigation, signing in, and the link on the "not found" page. Signed out, `/
 1. **The books you're reading:** every book with an open Reading, whether owned, borrowed or on the
    Wishlist, with no limit. For each, its cover, title, Authors and where you are (page, chapter or
    time left, and the percentage when the Length is known). The one most recently logged or started
-   comes first. An unknown Length is not flagged and not asked for (principle 4).
+   comes first. An unknown Length is not flagged and not asked for (principle 4). A book with its
+   timer running also says since when, and for how long.
 2. **The next Meeting:** date and time, place or link, the books it discusses, who is going (by
    name) and your Answer. It stays until it ends or, with no end time, until the end of that day. A
    cancelled one shows as cancelled for just as long, with the next one that isn't cancelled after
@@ -32,6 +33,13 @@ reached Reading goal. Home has no "reading now" from the group (that is The grou
 - **Log progress** in place: type the page, the chapter, or the time left in hours and minutes, and
   confirm. It is dated today. To fix a typo, type the right value again. Past dates, history and
   removing an entry are on the book page.
+- **Start timer** and **Stop timer** on a book being read, one press each. One runs at a time:
+  starting while another runs asks first, then stops it. Nothing but a press stops it. Once
+  stopped, how long it ran is said, with "Fix the times" (start and end, on the club's clock). A
+  timer stopped by starting another is corrected in that book's reading times. A
+  timer left running over 24 hours asks for its end before it stops, or can be discarded.
+- **A timer on a book no longer being read** (finished or stopped elsewhere) is shown above the
+  books, with the book's title, so that it can be stopped.
 - **Finish** a book in one press, dated today, with no confirmation. **Stop** is in the card's
   menu beside it.
 - **After the last page or chapter, or no time left,** the entry is saved and the book asks
@@ -63,6 +71,8 @@ Nothing.
 ## Endpoints
 
 - `GET /me/library/items`.
+- `GET /me/sittings/running`, and under a Reading `POST .../sittings/start`, `POST
+.../sittings/{sitting_id}/stop` and `PATCH .../sittings/{sitting_id}`.
 - `POST /me/library/items/{id}/readings/{reading_id}/progress`,
   `PATCH /me/library/items/{id}/readings/{reading_id}`, `PATCH /me/library/items/{id}` (rating).
 - `GET /meetings`, `GET /meetings/{id}` (names), `PUT /meetings/{id}/answer`.

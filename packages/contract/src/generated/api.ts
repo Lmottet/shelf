@@ -69,6 +69,7 @@ import type {
   NewProgressEntry,
   NewQuote,
   NewReading,
+  NewSitting,
   NewSuggestion,
   NewTag,
   OwnLibraryItem,
@@ -98,10 +99,13 @@ import type {
   SeriesPlace,
   SessionInfo,
   SetReadingGoal,
+  Sitting,
+  SittingTimes,
   Song,
   SongInput,
   Tag,
   TagSuggestion,
+  Timer,
   Trigger,
   TriggerInput,
   UpdateGuild,
@@ -5864,6 +5868,79 @@ export const listLibraryItemProgressEntries = async (id: string,
 
 
 
+export type listLibraryItemSittingsResponse200 = {
+  data: Sitting[]
+  status: 200
+}
+
+export type listLibraryItemSittingsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listLibraryItemSittingsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLibraryItemSittingsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listLibraryItemSittingsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLibraryItemSittingsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLibraryItemSittingsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLibraryItemSittingsResponseSuccess = (listLibraryItemSittingsResponse200) & {
+  headers: Headers;
+};
+export type listLibraryItemSittingsResponseError = (listLibraryItemSittingsResponse400 | listLibraryItemSittingsResponse401 | listLibraryItemSittingsResponse404 | listLibraryItemSittingsResponse429 | listLibraryItemSittingsResponse500 | listLibraryItemSittingsResponse503) & {
+  headers: Headers;
+};
+
+export type listLibraryItemSittingsResponse = (listLibraryItemSittingsResponseSuccess | listLibraryItemSittingsResponseError)
+
+export const getListLibraryItemSittingsUrl = (id: string,
+    itemId: string,
+    readingId: string,) => {
+
+
+
+
+  return `/libraries/${id}/items/${itemId}/readings/${readingId}/sittings`
+}
+
+/**
+ * Newest first. A running one is left out until it is stopped.
+ * @summary List the Sittings of a Reading in any Library.
+ */
+export const listLibraryItemSittings = async (id: string,
+    itemId: string,
+    readingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listLibraryItemSittingsResponse> => {
+
+  return kyFetch<listLibraryItemSittingsResponse>(getListLibraryItemSittingsUrl(id,itemId,readingId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type getLibraryStatsResponse200 = {
   data: LibraryStats
   status: 200
@@ -6332,7 +6409,8 @@ export const getGetOwnLibraryBadgesUrl = () => {
 
 /**
  * The Streak counts consecutive days, in the Europe/Paris calendar, on which
- * you logged progress, started a Reading or finished one. Badges are worked
+ * you logged progress, started a Reading or finished one, or on which a
+ * Sitting that has ended started. Badges are worked
  * out from your history up to today, so deleting data can remove one.
  * @summary Get your Streak and Badges.
  */
@@ -7920,6 +7998,516 @@ export const updateProgressEntry = async (id: string,
 
 
 
+export type listSittingsResponse200 = {
+  data: Sitting[]
+  status: 200
+}
+
+export type listSittingsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listSittingsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listSittingsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listSittingsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listSittingsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listSittingsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listSittingsResponseSuccess = (listSittingsResponse200) & {
+  headers: Headers;
+};
+export type listSittingsResponseError = (listSittingsResponse400 | listSittingsResponse401 | listSittingsResponse404 | listSittingsResponse429 | listSittingsResponse500 | listSittingsResponse503) & {
+  headers: Headers;
+};
+
+export type listSittingsResponse = (listSittingsResponseSuccess | listSittingsResponseError)
+
+export const getListSittingsUrl = (id: string,
+    readingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/sittings`
+}
+
+/**
+ * Newest first, a running one included.
+ * @summary List the Sittings of one of your Readings.
+ */
+export const listSittings = async (id: string,
+    readingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<listSittingsResponse> => {
+
+  return kyFetch<listSittingsResponse>(getListSittingsUrl(id,readingId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addSittingResponse201 = {
+  data: Sitting
+  status: 201
+}
+
+export type addSittingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type addSittingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addSittingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type addSittingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addSittingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type addSittingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type addSittingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addSittingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type addSittingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type addSittingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type addSittingResponseSuccess = (addSittingResponse201) & {
+  headers: Headers;
+};
+export type addSittingResponseError = (addSittingResponse400 | addSittingResponse401 | addSittingResponse403 | addSittingResponse404 | addSittingResponse413 | addSittingResponse415 | addSittingResponse422 | addSittingResponse429 | addSittingResponse500 | addSittingResponse503) & {
+  headers: Headers;
+};
+
+export type addSittingResponse = (addSittingResponseSuccess | addSittingResponseError)
+
+export const getAddSittingUrl = (id: string,
+    readingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/sittings`
+}
+
+/**
+ * Allowed on any Reading, finished ones included.
+ * @summary Add a past Sitting by hand.
+ */
+export const addSitting = async (id: string,
+    readingId: string,
+    newSitting: NewSitting, options?: Parameters<typeof kyFetch>[1]): Promise<addSittingResponse> => {
+
+  return kyFetch<addSittingResponse>(getAddSittingUrl(id,readingId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newSitting, options?.headers)
+  }
+);}
+
+
+
+export type startSittingResponse201 = {
+  data: Sitting
+  status: 201
+}
+
+export type startSittingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type startSittingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type startSittingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type startSittingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type startSittingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type startSittingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type startSittingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type startSittingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type startSittingResponseSuccess = (startSittingResponse201) & {
+  headers: Headers;
+};
+export type startSittingResponseError = (startSittingResponse400 | startSittingResponse401 | startSittingResponse403 | startSittingResponse404 | startSittingResponse409 | startSittingResponse429 | startSittingResponse500 | startSittingResponse503) & {
+  headers: Headers;
+};
+
+export type startSittingResponse = (startSittingResponseSuccess | startSittingResponseError)
+
+export const getStartSittingUrl = (id: string,
+    readingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/sittings/start`
+}
+
+/**
+ * It runs until you stop it. One runs at a time: stop the other one first.
+ * @summary Start the timer on one of your open Readings.
+ */
+export const startSitting = async (id: string,
+    readingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<startSittingResponse> => {
+
+  return kyFetch<startSittingResponse>(getStartSittingUrl(id,readingId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type removeSittingResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeSittingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeSittingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeSittingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeSittingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeSittingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeSittingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeSittingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeSittingResponseSuccess = (removeSittingResponse204) & {
+  headers: Headers;
+};
+export type removeSittingResponseError = (removeSittingResponse400 | removeSittingResponse401 | removeSittingResponse403 | removeSittingResponse404 | removeSittingResponse429 | removeSittingResponse500 | removeSittingResponse503) & {
+  headers: Headers;
+};
+
+export type removeSittingResponse = (removeSittingResponseSuccess | removeSittingResponseError)
+
+export const getRemoveSittingUrl = (id: string,
+    readingId: string,
+    sittingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/sittings/${sittingId}`
+}
+
+/**
+ * A running one too, whatever became of its Reading.
+ * @summary Remove one of your Sittings.
+ */
+export const removeSitting = async (id: string,
+    readingId: string,
+    sittingId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeSittingResponse> => {
+
+  return kyFetch<removeSittingResponse>(getRemoveSittingUrl(id,readingId,sittingId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type updateSittingResponse200 = {
+  data: Sitting
+  status: 200
+}
+
+export type updateSittingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type updateSittingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type updateSittingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateSittingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateSittingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type updateSittingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type updateSittingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateSittingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type updateSittingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type updateSittingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type updateSittingResponseSuccess = (updateSittingResponse200) & {
+  headers: Headers;
+};
+export type updateSittingResponseError = (updateSittingResponse400 | updateSittingResponse401 | updateSittingResponse403 | updateSittingResponse404 | updateSittingResponse413 | updateSittingResponse415 | updateSittingResponse422 | updateSittingResponse429 | updateSittingResponse500 | updateSittingResponse503) & {
+  headers: Headers;
+};
+
+export type updateSittingResponse = (updateSittingResponseSuccess | updateSittingResponseError)
+
+export const getUpdateSittingUrl = (id: string,
+    readingId: string,
+    sittingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/sittings/${sittingId}`
+}
+
+/**
+ * A time left out keeps its value.
+ * @summary Correct the times of one of your Sittings.
+ */
+export const updateSitting = async (id: string,
+    readingId: string,
+    sittingId: string,
+    sittingTimes: SittingTimes, options?: Parameters<typeof kyFetch>[1]): Promise<updateSittingResponse> => {
+
+  return kyFetch<updateSittingResponse>(getUpdateSittingUrl(id,readingId,sittingId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', sittingTimes, options?.headers)
+  }
+);}
+
+
+
+export type stopSittingResponse200 = {
+  data: Sitting
+  status: 200
+}
+
+export type stopSittingResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type stopSittingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type stopSittingResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type stopSittingResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type stopSittingResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type stopSittingResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type stopSittingResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type stopSittingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type stopSittingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type stopSittingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type stopSittingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type stopSittingResponseSuccess = (stopSittingResponse200) & {
+  headers: Headers;
+};
+export type stopSittingResponseError = (stopSittingResponse400 | stopSittingResponse401 | stopSittingResponse403 | stopSittingResponse404 | stopSittingResponse409 | stopSittingResponse413 | stopSittingResponse415 | stopSittingResponse422 | stopSittingResponse429 | stopSittingResponse500 | stopSittingResponse503) & {
+  headers: Headers;
+};
+
+export type stopSittingResponse = (stopSittingResponseSuccess | stopSittingResponseError)
+
+export const getStopSittingUrl = (id: string,
+    readingId: string,
+    sittingId: string,) => {
+
+
+
+
+  return `/me/library/items/${id}/readings/${readingId}/sittings/${sittingId}/stop`
+}
+
+/**
+ * It ends now, unless an end is given. Allowed whatever became of the Reading
+ * since it started.
+ * @summary Stop the running timer.
+ */
+export const stopSitting = async (id: string,
+    readingId: string,
+    sittingId: string,
+    sittingTimes: SittingTimes, options?: Parameters<typeof kyFetch>[1]): Promise<stopSittingResponse> => {
+
+  return kyFetch<stopSittingResponse>(getStopSittingUrl(id,readingId,sittingId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', sittingTimes, options?.headers)
+  }
+);}
+
+
+
 export type applyTagResponse200 = {
   data: OwnLibraryItem
   status: 200
@@ -9053,6 +9641,65 @@ export const revokeSession = async (id: string, options?: Parameters<typeof kyFe
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type getRunningSittingResponse200 = {
+  data: Timer
+  status: 200
+}
+
+export type getRunningSittingResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getRunningSittingResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getRunningSittingResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getRunningSittingResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getRunningSittingResponseSuccess = (getRunningSittingResponse200) & {
+  headers: Headers;
+};
+export type getRunningSittingResponseError = (getRunningSittingResponse401 | getRunningSittingResponse429 | getRunningSittingResponse500 | getRunningSittingResponse503) & {
+  headers: Headers;
+};
+
+export type getRunningSittingResponse = (getRunningSittingResponseSuccess | getRunningSittingResponseError)
+
+export const getGetRunningSittingUrl = () => {
+
+
+
+
+  return `/me/sittings/running`
+}
+
+/**
+ * With the book it is on, or nothing when none runs.
+ * @summary Get your running timer.
+ */
+export const getRunningSitting = async ( options?: Parameters<typeof kyFetch>[1]): Promise<getRunningSittingResponse> => {
+
+  return kyFetch<getRunningSittingResponse>(getGetRunningSittingUrl(),
+  {
+    ...options,
+    method: 'GET'
 
 
   }
