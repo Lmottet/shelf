@@ -202,6 +202,16 @@ jobs:
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: sqlx-cli@0.9.1,cargo-nextest@${{ env.NEXTEST_VERSION }}
+      # Every API test creates, migrates and drops a database of its own, and this server is thrown
+      # away with the job: nothing here has to survive a crash. All three settings reload.
+      - name: Postgres without crash safety
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c 'ALTER SYSTEM SET fsync = off' \
+            -c 'ALTER SYSTEM SET full_page_writes = off' \
+            -c 'ALTER SYSTEM SET synchronous_commit = off' \
+            -c 'SELECT pg_reload_conf()'
+          psql "$DATABASE_URL" -Atc "SELECT name, setting FROM pg_settings WHERE name IN ('fsync', 'full_page_writes', 'synchronous_commit')"
       # Before anything compiles: sqlx checks every query against this database.
       - name: Migrate a fresh database
         id: database
