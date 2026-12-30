@@ -270,3 +270,27 @@ describe('The timer on Home', () => {
     expect(asked).toEqual([['start', second.id]]);
   });
 });
+
+describe('A Stop that was refused, then cancelled', () => {
+  it('does not bring back an older refusal', async () => {
+    const book = anItem('Kindred', { reading: true });
+    fakeLibrary(book);
+    timer({ running: runningOn(book) });
+    server.use(
+      post(getPauseSittingUrl(':id', ':readingId', ':sittingId'), () => problemResponse(aProblem(503, 'unavailable'))),
+      post(getStopSittingUrl(':id', ':readingId', ':sittingId'), () => problemResponse(aProblem(409, 'conflict'))),
+    );
+    const { user } = renderApp('/', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Pause timer: Kindred' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Stop timer: Kindred' }));
+    const card = screen.getByRole('button', { name: 'Stop and save' }).closest('form') ?? document.body;
+    await user.type(within(card).getByLabelText('Page'), '52');
+    await user.click(within(card).getByRole('button', { name: 'Stop and save' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(within(card).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { latestPress } from '@/components/feedback/latest-press';
 import { useFindLosses, useRemoveItem } from '@/domain/library-item/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatList } from '@/utils/format';
@@ -60,15 +61,11 @@ export function useRemoval(item: OwnLibraryItem, { onRemoved = () => undefined, 
   );
 
   return {
-    error: check.error ?? remove.error,
+    // `check` first: with nothing to ask about, it calls `remove`.
+    ...latestPress(check, remove),
     isBusy: check.isPending || remove.isPending,
-    reset: () => {
-      check.reset();
-      remove.reset();
-    },
     start: () => {
       if (check.isPending || remove.isPending) return;
-      remove.reset();
       check.mutate();
     },
     dialog,

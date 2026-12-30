@@ -10,6 +10,7 @@ import { ApiError, errorMessageKey } from '@shelf/shared';
 
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Button } from '@/components/ui/button';
 import {
@@ -454,17 +455,9 @@ function Controls({
   const isNothingToShow = [here, readingId, stopped].every((held) => !held);
   if (isNothingToShow) return null;
 
-  const forget = () => {
-    start.reset();
-    stop.reset();
-    pause.reset();
-    resume.reset();
-    remove.reset();
-  };
   const begin = (first?: { sitting: RunningSitting; position?: number }) => {
     if (!readingId) return;
     setStopped(null);
-    forget();
     start.mutate({ itemId, readingId, running: first ? { ...refOf(first.sitting), position: first.position } : undefined });
   };
   const done = (of: string) => (saved: Sitting) => {
@@ -472,10 +465,10 @@ function Controls({
   };
   // Over a day, it cannot just end now: the end has to be typed.
   const isEndNeeded = overdue !== null && overdue === here?.id;
-  const failure = start.error ?? stop.error ?? pause.error ?? resume.error ?? remove.error;
+  const presses = latestPress(start, stop, pause, resume, remove);
+  const failure = presses.error;
 
   const end = (held: RunningSitting, request: SittingStop) => {
-    forget();
     stop.mutate(
       { ...refOf(held), stop: request },
       {
@@ -502,23 +495,18 @@ function Controls({
           isBusy={isBusy}
           isEndNeeded={isEndNeeded}
           onPause={() => {
-            forget();
             pause.mutate(refOf(here));
           }}
           onResume={() => {
-            forget();
             resume.mutate(refOf(here));
           }}
           onEnd={(request) => {
             end(here, request);
           }}
           onDiscard={() => {
-            forget();
             remove.mutate(refOf(here));
           }}
-          onCancel={() => {
-            stop.reset();
-          }}
+          onCancel={presses.reset}
           onAsking={onAsking}
           onDirty={onDirty}
         />
@@ -536,7 +524,7 @@ function Controls({
       ) : null}
       {!here && readingId ? <Start title={title} running={sitting} isBusy={start.isPending} onStart={begin} onAsking={onAsking} /> : null}
       {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
-      {!here && sitting && isTooLong(start.error) ? <OpenOther sitting={sitting} /> : null}
+      {!here && sitting && failure === start.error && isTooLong(failure) ? <OpenOther sitting={sitting} /> : null}
     </div>,
   );
 }

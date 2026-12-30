@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { Edition, Ownership, OwnLibraryItem } from '@shelf/contract/model';
 import { ApiError } from '@shelf/shared';
 
+import { latestPress } from '@/components/feedback/latest-press';
 import { useAddItem, useOwnAsBorrowed, useOwnAsOwned, useReadOwnItems } from '@/domain/library-item/queries';
 import { useAddBorrowedItem, useReadBorrowed, useReadOpenLoan } from '@/domain/loan/queries';
 
@@ -110,12 +111,10 @@ export function useTakeBook(onTaken: (item: OwnLibraryItem, loan?: RecordedLoan)
 
   return {
     add: (edition: Edition, how: Ownership) => {
-      own.reset();
       put.mutate({ edition, how });
     },
     /** "Got it" on the Wishlist, "I own it now" on a borrowed book. */
     ownIt: (itemId: string) => {
-      put.reset();
       own.mutate(itemId, {
         onSuccess: (item) => {
           onTaken(item);
@@ -123,6 +122,6 @@ export function useTakeBook(onTaken: (item: OwnLibraryItem, loan?: RecordedLoan)
       });
     },
     isBusy: put.isPending || own.isPending,
-    error: put.error ?? own.error,
+    ...latestPress(put, own),
   };
 }

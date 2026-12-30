@@ -7,6 +7,7 @@ import type { OwnLibraryItem } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { Button } from '@/components/ui/button';
 import { useGotIt } from '@/domain/library-item/queries';
 
@@ -30,7 +31,7 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
     },
   });
 
-  const error = got.error ?? removal.error;
+  const { error } = latestPress(got, removal);
   const isBusy = got.isPending || removal.isBusy;
 
   return (
@@ -43,7 +44,6 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
           disabled={isBusy}
           aria-label={t('actions.gotBook', { title })}
           onClick={() => {
-            removal.reset();
             page.keepInPlace();
             got.mutate(item.id);
           }}
@@ -59,7 +59,6 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
           disabled={isBusy}
           aria-label={t('actions.removeBook', { title })}
           onClick={() => {
-            got.reset();
             removal.start();
           }}
         >

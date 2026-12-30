@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse, type HttpHandler, type HttpResponseResolver } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -162,5 +162,28 @@ describe('A reading time that could not be removed', () => {
 
     expect(await screen.findByRole('button', { name: 'Add a reading time' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('A reading time that could not be added', () => {
+  it('says why the removal that followed was refused instead', async () => {
+    const { user } = await openTimes();
+    server.use(
+      post(getAddSittingUrl(':id', ':readingId'), () => problemResponse(aProblem(503, 'unavailable'))),
+      del(getRemoveSittingUrl(':id', ':readingId', ':sittingId'), () => problemResponse(aProblem(409, 'conflict'))),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add a reading time' }));
+    await user.type(screen.getByLabelText('Start'), '2026-01-09T08:00');
+    await user.type(screen.getByLabelText('End'), '2026-01-09T08:30');
+    await user.click(screen.getByRole('button', { name: 'Save the times' }));
+    const alert = await screen.findByRole('alert');
+    const first = alert.textContent;
+    await user.click(screen.getByRole('button', { name: /^Remove: .*January 10/ }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).not.toBe(first);
+    });
   });
 });

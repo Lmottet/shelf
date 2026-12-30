@@ -11,6 +11,7 @@ import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChang
 import { useLeaving } from '@/capabilities/unsaved-changes/use-leaving';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
@@ -78,13 +79,12 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
     onSuccess: () => done((entries) => entries.filter((entry) => entry.id !== removal?.id)),
   });
 
-  // Only the last action tried has something to say.
   const submit = form.handleSubmit((values) => {
-    deleting.reset();
     saving.mutate(values);
   });
-  const saveFailure = saving.error && !refused?.(saving.error) ? saving.error : null;
-  const failure = saveFailure ?? deleting.error;
+  const { error } = latestPress(saving, deleting);
+  // A refusal of a field is said under it.
+  const failure = error && error === saving.error && refused?.(error) ? null : error;
   const isBusy = saving.isPending || deleting.isPending;
 
   return (
@@ -111,7 +111,6 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
                   cancel={t('cancel')}
                   confirm={t('deleteConfirm')}
                   onConfirm={() => {
-                    saving.reset();
                     deleting.mutate(null);
                   }}
                 />

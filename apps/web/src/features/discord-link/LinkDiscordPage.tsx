@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { errorMessageKey, isNotFound } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { latestPress } from '@/components/feedback/latest-press';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { CenteredPage } from '@/components/layout/CenteredPage';
@@ -59,7 +60,7 @@ function LinkRequest({ token }: Readonly<{ token: string }>) {
 
   const { discord_name: name, user_linked: userLinked, discord_linked: discordLinked } = preview.data;
   const isAlreadyLinked = userLinked || discordLinked;
-  const failure = confirm.error ?? cancel.error;
+  const failure = latestPress(confirm, cancel).error;
   const isPending = confirm.isPending || cancel.isPending;
 
   return (
