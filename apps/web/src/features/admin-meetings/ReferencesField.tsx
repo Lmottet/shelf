@@ -41,7 +41,8 @@ function Mark({ reference }: Readonly<{ reference: ChosenReference }>) {
 function Results({ text, taken, onPick }: Readonly<{ text: string; taken: ReadonlySet<string>; onPick: (reference: ChosenReference) => void }>) {
   const { t } = useTranslation(['adminMeetings', 'domain']);
   const language = useLanguage();
-  const editions = useEditionSearch(text);
+  // Read again on return from the tab that adds a book, however fresh.
+  const editions = useEditionSearch(text, { isReadOnReturn: true });
   const series = useSeriesSearch(text);
   const failed = [editions, series].find((query) => query.isError);
   if (failed) return <LoadFailure error={failed.error} onRetry={() => void Promise.all([editions.refetch(), series.refetch()])} />;

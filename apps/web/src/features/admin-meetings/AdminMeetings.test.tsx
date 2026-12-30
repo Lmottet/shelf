@@ -318,6 +318,41 @@ describe('a saved Meeting', () => {
     expect(router.state.location.pathname).toBe('/admin/meetings');
   });
 
+  it('that was cancelled here does not say it was cancelled meanwhile when its deletion fails', async () => {
+    const soon = aMeeting({ starts_at: inDays(5) });
+    fakeApi([soon]);
+    const failingUrl = apiUrl(getDeleteMeetingUrl(':id'));
+    server.use(http.delete(failingUrl, () => problemResponse(aProblem(500, 'internal'))));
+    const { user } = await openMeeting(soon);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel the meeting' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel the meeting' }));
+    await screen.findByText('Cancelled');
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete it' }));
+
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('This meeting is cancelled.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('finds, on return to the tab, a book added in another one', async () => {
+    const soon = aMeeting({ starts_at: inDays(5) });
+    fakeApi([soon]);
+    const found = { editions: [] as ReturnType<typeof anEdition>[] };
+    const searchUrl = apiUrl(getSearchEditionsUrl());
+    server.use(http.get(searchUrl, () => HttpResponse.json(found)));
+    const seriesUrl = apiUrl(getSearchSeriesUrl());
+    server.use(http.get(seriesUrl, () => HttpResponse.json([])));
+    const { user } = await openMeeting(soon);
+    await user.type(field('Books and series'), 'dune');
+    await screen.findByText('Nothing found.');
+
+    found.editions = [anEdition('dune', 'Dune')];
+    globalThis.dispatchEvent(new Event('visibilitychange'));
+
+    expect(await screen.findByRole('button', { name: /Dune/ })).toBeVisible();
+  });
+
   it('that is gone says so', async () => {
     fakeApi([]);
     renderApp('/admin/meetings/gone', en);

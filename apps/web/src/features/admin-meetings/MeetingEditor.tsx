@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
@@ -17,16 +17,31 @@ import { byWhen } from '@/domain/meeting/meeting';
 import { useCancelMeeting, useCreateMeeting, useDeleteMeeting, useMeeting, useUpdateMeeting } from '@/domain/meeting/queries';
 import { MeetingPlace } from '@/features/meeting-view/MeetingPlace';
 import { useLanguage } from '@/libs/i18n';
-import { formatMeetingDay, formatMeetingTimes } from '@/utils/format';
+import { formatInstantDay, formatMeetingDay, formatMeetingTimes } from '@/utils/format';
 
 import { Answers } from './Answers';
 import { MeetingForm } from './MeetingForm';
 import { ReferenceNames } from './ReferenceNames';
 
-/** True once the page is left for what was done on it: the unsaved form then asks nothing. */
+/**
+ * Leaves the page for what was done on it, without the unsaved form asking. A change can end after
+ * the page was left: where the Admin went is where they stay.
+ */
 function useLeaving() {
   const leavingRef = useRef(false);
-  return { isLeaving: () => leavingRef.current, leave: () => (leavingRef.current = true) };
+  const isOpenRef = useRef(true);
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
+  const leave = async (go: () => Promise<unknown>) => {
+    if (!isOpenRef.current) return;
+    leavingRef.current = true;
+    await go();
+  };
+  return { isLeaving: () => leavingRef.current, leave };
 }
 
 /** The page of a new Meeting: saving it announces it, and shows its page. */
@@ -35,15 +50,9 @@ export function NewMeetingPage() {
   const navigate = useNavigate();
   const create = useCreateMeeting();
   const { isLeaving, leave } = useLeaving();
-  const isOpenRef = useRef(true);
   return (
     <WithBeside>
-      <div
-        ref={(element) => {
-          isOpenRef.current = element !== null;
-        }}
-        className='flex w-full max-w-2xl min-w-0 flex-col gap-6'
-      >
+      <div className='flex w-full max-w-2xl min-w-0 flex-col gap-6'>
         <PageTitle>{t('new')}</PageTitle>
         <MeetingForm
           isBusy={create.isPending || create.isSuccess}
@@ -51,11 +60,7 @@ export function NewMeetingPage() {
           isLeaving={isLeaving}
           onSave={async ({ whole }) => {
             const meeting = await create.mutateAsync(whole);
-            // A save can end after the page was left: where they went is where they stay.
-            if (isOpenRef.current) {
-              leave();
-              await navigate({ to: '/admin/meetings/$meetingId', params: { meetingId: meeting.id }, replace: true });
-            }
+            await leave(() => navigate({ to: '/admin/meetings/$meetingId', params: { meetingId: meeting.id }, replace: true }));
             return meeting;
           }}
         />
@@ -86,12 +91,11 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
   const { isLeaving, leave } = useLeaving();
   const update = useUpdateMeeting(meeting.id);
   const cancel = useCancelMeeting(meeting.id);
-  const remove = useDeleteMeeting(meeting.id, async () => {
-    leave();
-    await navigate({ to: '/admin/meetings', replace: true });
-  });
+  const remove = useDeleteMeeting(meeting.id, () => leave(() => navigate({ to: '/admin/meetings', replace: true })));
 
   const day = formatMeetingDay(meeting.starts_at, language, openedAt);
+  // Mid-sentence, where the heading’s capital would be wrong in French.
+  const namedDay = formatInstantDay(meeting.starts_at, language);
   const isCancelled = Boolean(meeting.cancelled_at);
   const isUpcoming = byWhen([meeting], openedAt).upcoming.length > 0;
   const hasStarted = Date.parse(meeting.starts_at) <= openedAt;
@@ -127,7 +131,7 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
                   {t('cancel.action')}
                 </Button>
               }
-              title={t('cancel.title', { day })}
+              title={t('cancel.title', { day: namedDay })}
               description={t(hasStarted ? 'cancel.warningStarted' : 'cancel.warning')}
               cancel={t('cancel.keep')}
               confirm={t('cancel.action')}
@@ -143,12 +147,13 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
                 {t('delete.action')}
               </Button>
             }
-            title={t('delete.title', { day })}
+            title={t('delete.title', { day: namedDay })}
             description={t(isCancelled || hasStarted ? 'delete.warning' : 'delete.warningUpcoming')}
             cancel={t('delete.keep')}
             confirm={t('delete.confirm')}
             onConfirm={() => {
-              cancel.reset();
+              // Only a refusal is dropped: a success is what says this page did the cancelling.
+              if (cancel.isError) cancel.reset();
               remove.mutate();
             }}
           />

@@ -73,10 +73,15 @@ export function MeetingForm({ meeting, isBusy, error, isLeaving, onSave }: Reado
             <fieldset className='flex flex-col gap-3'>
               <legend className='sr-only'>{t('form.when')}</legend>
               <div className='grid grid-cols-2 gap-3 sm:max-w-md'>
-                <Field control={form.control} name='date' label={t('form.date')} rules={{ validate: (day) => isDay(day) || 'form.dateRequired' }}>
+                <Field
+                  control={form.control}
+                  name='date'
+                  label={t('form.date')}
+                  rules={{ validate: (day) => isDay(day) || 'form.dateRequired', deps: ['endTime'] }}
+                >
                   {(field) => <Input type='date' max='9999-12-31' aria-required {...field} />}
                 </Field>
-                <Field control={form.control} name='time' label={t('form.time')} rules={{ required: 'form.timeRequired' }}>
+                <Field control={form.control} name='time' label={t('form.time')} rules={{ required: 'form.timeRequired', deps: ['endTime'] }}>
                   {(field) => <Input type='time' aria-required {...field} />}
                 </Field>
                 <Field
@@ -98,7 +103,7 @@ export function MeetingForm({ meeting, isBusy, error, isLeaving, onSave }: Reado
                   control={form.control}
                   name='endDate'
                   label={t('form.endDate')}
-                  rules={{ validate: (day) => !day || isDay(day) || 'form.dateRequired' }}
+                  rules={{ validate: (day) => !day || isDay(day) || 'form.dateRequired', deps: ['endTime'] }}
                 >
                   {(field) => <Input type='date' max='9999-12-31' {...field} />}
                 </Field>

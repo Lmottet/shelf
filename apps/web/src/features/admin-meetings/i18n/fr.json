@@ -32,7 +32,7 @@
   },
   "told": {
     "new": "En enregistrant, tout le groupe est prévenu.",
-    "changes": "Le groupe est prévenu d’une nouvelle date, heure, adresse ou d’un nouveau lien, pas d’un changement de fin, de livres ou de description. Les réponses sont gardées.",
+    "changes": "Le groupe est prévenu d’une nouvelle date, d’une nouvelle heure, d’un nouveau lieu ou d’un nouveau lien, pas d’un changement de fin, de livres ou de description. Les réponses sont gardées.",
     "past": "Ce début est passé\u202f: personne n’est prévenu."
   },
   "books": {
