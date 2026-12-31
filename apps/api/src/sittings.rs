@@ -28,6 +28,7 @@ use crate::{
     extract::{Json, Path},
     ids::{LibraryId, LibraryItemId, ProgressEntryId, ReadingId, SittingId, UserId},
     progress::{self, ProgressUnit},
+    reading_access,
     state::AppState,
 };
 
@@ -128,29 +129,6 @@ pub(crate) async fn lock_sitter(conn: &mut PgConnection, user: UserId) -> Result
     .fetch_one(conn)
     .await?;
     Ok(())
-}
-
-/// Whether the owner's Reading has ended; 404 for anyone else's, or a Reading
-/// not on that item. `FOR UPDATE`, so that it does not end under the caller.
-async fn lock_own_reading(
-    conn: &mut PgConnection,
-    owner: UserId,
-    item: LibraryItemId,
-    reading: ReadingId,
-) -> Result<bool, ApiError> {
-    sqlx::query_scalar!(
-        r#"SELECT r.outcome IS NOT NULL AS "ended!"
-           FROM readings r
-           JOIN library_items i ON i.id = r.library_item_id
-           WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3
-           FOR UPDATE OF r"#,
-        reading.get(),
-        item.get(),
-        owner.get()
-    )
-    .fetch_optional(conn)
-    .await?
-    .ok_or(ApiError::NotFound)
 }
 
 /// The Sitting of the owner's Reading; 404 otherwise.
@@ -475,7 +453,10 @@ pub(crate) async fn start(
 ) -> Result<(StatusCode, Json<Sitting>), ApiError> {
     let mut tx = state.db.begin().await?;
     lock_sitter(&mut tx, user.id).await?;
-    if lock_own_reading(&mut tx, user.id, item, reading).await? {
+    if reading_access::lock_own(&mut tx, user.id, item, reading)
+        .await?
+        .ended
+    {
         return Err(ApiError::ReadingClosed);
     }
     let is_running = sqlx::query_scalar!(
@@ -531,7 +512,7 @@ pub(crate) async fn add(
 ) -> Result<(StatusCode, Json<Sitting>), ApiError> {
     let mut tx = state.db.begin().await?;
     lock_sitter(&mut tx, user.id).await?;
-    lock_own_reading(&mut tx, user.id, item, reading).await?;
+    reading_access::lock_own(&mut tx, user.id, item, reading).await?;
     let sitting = insert(
         &mut tx,
         user.id,
@@ -587,7 +568,9 @@ pub(crate) async fn stop(
 ) -> Result<Json<Sitting>, ApiError> {
     let mut tx = state.db.begin().await?;
     lock_sitter(&mut tx, user.id).await?;
-    let is_reading_ended = lock_own_reading(&mut tx, user.id, item, reading).await?;
+    let is_reading_ended = reading_access::lock_own(&mut tx, user.id, item, reading)
+        .await?
+        .ended;
     let held = own_sitting(&mut tx, user.id, reading, sitting).await?;
     if held.ended_at.is_some() {
         return Err(ApiError::SittingStopped);
@@ -645,7 +628,7 @@ pub(crate) async fn pause(
 ) -> Result<Json<Sitting>, ApiError> {
     let mut tx = state.db.begin().await?;
     lock_sitter(&mut tx, user.id).await?;
-    lock_own_reading(&mut tx, user.id, item, reading).await?;
+    reading_access::lock_own(&mut tx, user.id, item, reading).await?;
     let held = own_sitting(&mut tx, user.id, reading, sitting).await?;
     let now = to_minute(state.clock.now());
     unfinished_in_time(&held, now)?;
@@ -695,7 +678,7 @@ pub(crate) async fn resume(
 ) -> Result<Json<Sitting>, ApiError> {
     let mut tx = state.db.begin().await?;
     lock_sitter(&mut tx, user.id).await?;
-    lock_own_reading(&mut tx, user.id, item, reading).await?;
+    reading_access::lock_own(&mut tx, user.id, item, reading).await?;
     let held = own_sitting(&mut tx, user.id, reading, sitting).await?;
     let now = to_minute(state.clock.now());
     unfinished_in_time(&held, now)?;
@@ -779,7 +762,7 @@ pub(crate) async fn update(
 ) -> Result<Json<Sitting>, ApiError> {
     let mut tx = state.db.begin().await?;
     lock_sitter(&mut tx, user.id).await?;
-    lock_own_reading(&mut tx, user.id, item, reading).await?;
+    reading_access::lock_own(&mut tx, user.id, item, reading).await?;
     let held = own_sitting(&mut tx, user.id, reading, sitting).await?;
     if held.ended_at.is_none() && input.ended_at.is_some() {
         return Err(ApiError::Validation(
@@ -818,7 +801,7 @@ pub(crate) async fn remove(
 ) -> Result<StatusCode, ApiError> {
     let mut tx = state.db.begin().await?;
     lock_sitter(&mut tx, user.id).await?;
-    lock_own_reading(&mut tx, user.id, item, reading).await?;
+    reading_access::lock_own(&mut tx, user.id, item, reading).await?;
     let done = sqlx::query!(
         "DELETE FROM sittings WHERE id = $1 AND reading_id = $2 AND user_id = $3",
         sitting.get(),
@@ -856,17 +839,7 @@ pub(crate) async fn list(
     State(state): State<AppState>,
     Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
 ) -> Result<Json<Vec<Sitting>>, ApiError> {
-    sqlx::query!(
-        "SELECT r.id FROM readings r
-         JOIN library_items i ON i.id = r.library_item_id
-         WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3",
-        reading.get(),
-        item.get(),
-        user.id.get()
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::NotFound)?;
+    reading_access::own(&state.db, user.id, item, reading).await?;
     let sittings = sitting_query!(
         "WHERE s.reading_id = $1 AND s.user_id = $2
          ORDER BY s.started_at DESC, s.id DESC",
@@ -901,17 +874,7 @@ pub(crate) async fn list_library_item_sittings(
     State(state): State<AppState>,
     Path((library, item, reading)): Path<(LibraryId, LibraryItemId, ReadingId)>,
 ) -> Result<Json<Vec<Sitting>>, ApiError> {
-    sqlx::query!(
-        "SELECT r.id FROM readings r
-         JOIN library_items i ON i.id = r.library_item_id
-         WHERE r.id = $1 AND i.id = $2 AND i.library_id = $3",
-        reading.get(),
-        item.get(),
-        library.get()
-    )
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::NotFound)?;
+    reading_access::in_library(&state.db, library, item, reading).await?;
     let sittings = sitting_query!(
         "WHERE s.reading_id = $1 AND s.ended_at IS NOT NULL
          ORDER BY s.started_at DESC, s.id DESC",
