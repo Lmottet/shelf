@@ -2,7 +2,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { AddressInput } from '@/components/base/AddressInput';
 import { useDebounced } from '@/hooks/use-debounced';
 
@@ -25,7 +25,7 @@ function SearchPage({ kind, q, onSearch }: Readonly<SearchPageProps & { kind: Ki
   const asked = useDebounced(text);
   const Matches = matchesOf[kind];
   // Ready at once: on return, what was found is still held.
-  const remember = useReturnFocus(true);
+  const open = useOpenFromList(true);
 
   return (
     <div className='flex w-full max-w-2xl flex-col gap-4'>
@@ -47,7 +47,7 @@ function SearchPage({ kind, q, onSearch }: Readonly<SearchPageProps & { kind: Ki
               id={`${kind}-${match.id}`}
               {...linkOf[kind](match.id)}
               onClick={() => {
-                remember(`${kind}-${match.id}`);
+                open(`${kind}-${match.id}`);
               }}
               className='block rounded-sm py-2.5 font-medium wrap-anywhere text-primary focus-ring hover:underline max-sm:py-3'
             >

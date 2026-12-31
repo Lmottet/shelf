@@ -7,14 +7,13 @@ import { useTranslation } from 'react-i18next';
 import type { Edition, SeriesPage as Series } from '@shelf/contract/model';
 import { formatLabelKey } from '@shelf/shared';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { Loaded } from '@/components/feedback/Loaded';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { positionOf } from '@/domain/series/position';
 import { useSeries } from '@/domain/series/queries';
 import { BookRow } from '@/features/library-item/BookRow';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
-import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 import { useLanguage } from '@/libs/i18n';
 import { cn } from '@/utils/cn';
 import { languageName } from '@/utils/format';
@@ -47,8 +46,7 @@ function Books({ series }: Readonly<{ series: Series }>) {
   const language = useLanguage();
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const { keep } = useBeside();
-  const remember = useReturnToOpened(true);
+  const open = useOpenFromList(true);
 
   const codes = languagesOf(series.rows);
   // A language the Series doesn't have, or its only one, filters nothing.
@@ -92,8 +90,7 @@ function Books({ series }: Readonly<{ series: Series }>) {
                         edition={edition}
                         facts={facts(edition)}
                         onOpen={(linkId) => {
-                          remember(linkId);
-                          keep(<SeriesBeside seriesId={series.id} language={picked} />, '/books/');
+                          open(linkId, { entries: <SeriesBeside seriesId={series.id} language={picked} />, under: '/books/' });
                         }}
                       >
                         <Authors authors={edition.authors} />

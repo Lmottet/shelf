@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { Meeting, MeetingAnswer } from '@shelf/contract/model';
 
-import { useBeside, WithBeside } from '@/capabilities/navigation/beside/Beside';
+import { WithBeside } from '@/capabilities/navigation/beside/Beside';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
@@ -16,7 +17,6 @@ import { BookRow } from '@/features/library-item/BookRow';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
 import { MeetingPlace } from '@/features/meeting-view/MeetingPlace';
 import { YourAnswer } from '@/features/meeting-view/YourAnswer';
-import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 import { useLanguage } from '@/libs/i18n';
 import { cn } from '@/utils/cn';
 import { formatMeetingDay, formatMeetingTimes } from '@/utils/format';
@@ -29,8 +29,7 @@ const sectionHeading = 'font-serif text-2xl font-semibold tracking-tight';
 
 function Books({ meetingId, references }: Readonly<{ meetingId: string; references: Meeting['references'] }>) {
   const { t } = useTranslation('meetings');
-  const { keep } = useBeside();
-  const remember = useReturnToOpened(true);
+  const open = useOpenFromList(true);
   if (references.length === 0) return null;
   return (
     <section className='flex flex-col gap-3'>
@@ -45,8 +44,7 @@ function Books({ meetingId, references }: Readonly<{ meetingId: string; referenc
               edition={reference.edition}
               facts={[]}
               onOpen={(linkId) => {
-                remember(linkId);
-                keep(<MeetingBooksBeside meetingId={meetingId} />, '/books/');
+                open(linkId, { entries: <MeetingBooksBeside meetingId={meetingId} />, under: '/books/' });
               }}
             >
               {reference.edition.authors.length > 0 ? (

@@ -20,15 +20,20 @@ interface Held {
   at: number;
 }
 
+export interface Picked {
+  key: string;
+  pathname: string;
+}
+
 interface Beside {
   entries: Entries;
   from: string | null;
   /** How far back in the history the list is. */
   stepsBack: number;
   /** The entry chosen last, to mark it alone when a list holds its address twice. */
-  picked: { key: string; pathname: string } | null;
-  pick: (picked: { key: string; pathname: string }) => void;
-  keep: (entries: Entries, under: string) => void;
+  picked: Picked | null;
+  pick: (picked: Picked) => void;
+  keep: (entries: Entries, under: string, picked?: Picked) => void;
 }
 
 const BesideContext = createContext<Beside>({
@@ -53,15 +58,15 @@ export function BesideProvider({ children }: Readonly<{ children: ReactNode }>) 
   }
 
   const index = useRouterState({ select: ({ location }) => location.state.__TSR_index });
-  const [picked, setPicked] = useState<{ key: string; pathname: string } | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
   const value = {
     entries: held?.entries ?? null,
     from: held?.from ?? null,
     stepsBack: held ? index - held.at : 0,
     picked,
     pick: setPicked,
-    keep: (entries: Entries, under: string) => {
-      setPicked(null);
+    keep: (entries: Entries, under: string, picked?: Picked) => {
+      setPicked(picked ?? null);
       setHeld({ entries, under, from: pathname, at: index });
     },
   };
