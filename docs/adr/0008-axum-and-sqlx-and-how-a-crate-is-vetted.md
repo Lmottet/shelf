@@ -14,7 +14,7 @@ the tools needed large ecosystems, stable public material and errors that show u
   time against the committed `.sqlx/` cache, and migrations are plain SQL.
 - Supply chain: `Cargo.lock` is committed and builds use `--locked`. `cargo deny` (advisories,
   licenses, bans, sources) runs on pull requests, and a weekly workflow (`advisories.yml`) checks
-  advisories again. Renovate waits 7 days before offering a new release. A 0.x crate's minor bump
+  advisories again. Renovate waits 3 days before offering a new release. A 0.x crate's minor bump
   (axum, sqlx) is made by hand.
 
 **Why**: axum's extractors and tower's layers make "closed by default" routes easy to build, and it
