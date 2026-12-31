@@ -62,15 +62,10 @@ pub(crate) struct Reading {
 }
 
 impl Reading {
-    /// The day it was finished; `None` when open, abandoned, or finished on
-    /// an unknown date.
-    pub(crate) fn finished(&self) -> Option<Date> {
-        self.finished_on
-            .filter(|_| self.outcome == Some(Outcome::Finished))
-    }
-
-    pub(crate) fn finished_on_unknown_date(&self) -> bool {
-        self.outcome == Some(Outcome::Finished) && self.finished_on.is_none()
+    /// `Some` once finished, holding the day when it is known; `None` while
+    /// open, or abandoned.
+    pub(crate) fn finish(&self) -> Option<Option<Date>> {
+        (self.outcome == Some(Outcome::Finished)).then_some(self.finished_on)
     }
 }
 
