@@ -94,7 +94,7 @@ Where a User stood in a Reading on a given day: the page reached (physical), the
 _Avoid_: Bookmark, checkpoint, update
 
 **Sitting**:
-One stretch of reading or listening within a Reading, from a start time to an end time, less its Pauses.
+One stretch of reading or listening within a Reading, from a start time to an end time, less its Pauses. It counts on the day it started, even past midnight.
 _Avoid_: Session (that is a login), reading session, timer
 
 **Pause**:

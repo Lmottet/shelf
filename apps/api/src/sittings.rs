@@ -336,8 +336,14 @@ async fn end(
 /// A Sitting that ending its Reading stopped.
 pub(crate) struct Stopped {
     pub(crate) sitting: SittingId,
-    /// The day it ended, in Europe/Paris.
+    /// The day it counts on.
     pub(crate) day: Day,
+}
+
+/// The day a Sitting counts on, in Europe/Paris: the one it started, even when
+/// it runs past midnight. The Streak and the Progress entry saved on stop agree.
+fn day_of(started_at: OffsetDateTime) -> Day {
+    Day(in_paris(started_at).date())
 }
 
 /// Stops the unfinished Sitting of the owner's Reading, if it has one, because
@@ -360,9 +366,9 @@ pub(crate) async fn stop_for_ending(
         return Ok(None);
     };
     let stopped = end(conn, owner, &held, held.started_at, to_minute(now), now).await?;
-    Ok(stopped.ended_at.map(|at| Stopped {
+    Ok(Some(Stopped {
         sitting: SittingId::from(stopped.id),
-        day: Day(in_paris(at).date()),
+        day: day_of(stopped.started_at),
     }))
 }
 
@@ -554,7 +560,7 @@ pub(crate) struct SittingTimes {
 /// It ends now, unless an end is given; a paused one ends no later than where
 /// it was paused, and that Pause is not counted. While the Reading is in
 /// progress `position` is required, and logged as a Progress entry dated the
-/// day the Sitting ended.
+/// day the Sitting started.
 #[utoipa::path(
     post,
     operation_id = "stop_sitting",
@@ -592,7 +598,6 @@ pub(crate) async fn stop(
     let at = to_minute(input.ended_at.unwrap_or(pressed));
     let stopped = end(&mut tx, user.id, &held, from, at, now).await?;
     if let Some(position) = input.position {
-        let day = stopped.ended_at.unwrap_or(now);
         let entry = progress::add_on_or_after_start(
             &mut tx,
             &state.clock,
@@ -600,7 +605,7 @@ pub(crate) async fn stop(
             item,
             reading,
             position,
-            Day(in_paris(day).date()),
+            day_of(stopped.started_at),
         )
         .await?;
         hold_entry(&mut tx, sitting, entry).await?;
