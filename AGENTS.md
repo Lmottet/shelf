@@ -13,7 +13,7 @@ Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`. Workflow: trunk-based, short 
 
 ## TypeScript workspace
 
-- Every string goes in both `fr` and `en`, with identical keys (checked by type and by test), in the owning folder's `i18n/`; a route imports the `i18n` folders its screens use. Each app's `AGENTS.md` says which language is the fallback.
+- Every string goes in both `fr` and `en`, with identical keys (checked by type and by test), in the owning folder's `i18n/`. Each app's `AGENTS.md` says which language is the fallback.
 - Do not align the TypeScript versions: mobile stays on the one Expo supports.
 - From the root: `pnpm check` (formatting, lint, type-check, tests in every package), or `pnpm format`, `lint`, `typecheck`, `test` alone. CI runs `pnpm format:check`, so JSON, Markdown, YAML and CSS are formatted too.
 - A library used by more than one package takes its version from the `catalog:` in `pnpm-workspace.yaml` (`"zod": "catalog:"`), so the apps never drift. Expo-pinned packages (react, react-native, expo-*) and ESLint stay per package: Expo decides mobile's.

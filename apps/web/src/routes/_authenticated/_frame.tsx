@@ -1,5 +1,3 @@
-import '@/components/i18n';
-
 import { createFileRoute } from '@tanstack/react-router';
 
 import { SignedInFrame } from '@/capabilities/navigation/SignedInFrame';

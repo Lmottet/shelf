@@ -1,6 +1,3 @@
-import '@/features/add-book/i18n';
-import '@/features/library-item/i18n';
-
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 import { AddedProvider } from '@/features/add-book/Added';

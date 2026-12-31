@@ -1,7 +1,3 @@
-import '@/components/i18n';
-import '@/features/discord/i18n';
-import '@/capabilities/unsaved-changes/i18n';
-
 import { createFileRoute } from '@tanstack/react-router';
 
 import { EditRandomReply } from '@/features/discord/random-replies/RandomReplyEditor';

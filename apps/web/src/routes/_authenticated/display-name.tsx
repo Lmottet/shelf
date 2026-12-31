@@ -1,6 +1,3 @@
-import '@/components/i18n';
-import '@/features/display-name/i18n';
-
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { isDisplayNameMissing } from '@shelf/shared';
