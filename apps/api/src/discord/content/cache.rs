@@ -6,11 +6,11 @@
 
 use std::sync::Arc;
 
-use tracing::Instrument;
-
 use super::{birthdays, command_replies, random_replies, songs, triggers};
 use crate::{
-    discord::reload::Reloading, error::log_failure, middleware::logging_panic, state::AppState,
+    discord::reload::{Reloading, see_through},
+    error::log_failure,
+    state::AppState,
 };
 
 #[derive(Debug, Default)]
@@ -52,10 +52,7 @@ pub(crate) async fn changed(state: &AppState) {
         // A change of content can change what is due.
         state.timer_wake.notify_one();
     };
-    // What the task logs is still a line of the request that made the change.
-    let reloading = logging_panic("reload Discord content", reloading).in_current_span();
-    let reloading = tokio::spawn(reloading);
-    let _ = tokio::time::timeout(wait, reloading).await;
+    see_through(wait, "reload Discord content", reloading).await;
 }
 
 /// One query at a time, so that no connection is held while another is taken.
