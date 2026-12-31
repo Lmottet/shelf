@@ -26,6 +26,12 @@ catalog:
   vitest: 5.1.2
   zod: 4.6.7
 
+# Security fixes their parents pin away. Drop each once the parent asks for that version or later.
+overrides:
+  "@cloudflare/vite-plugin>ws": 8.23.4
+  "miniflare>ws": 8.23.4
+  "orval>js-yaml": 4.3.3
+
 # Refuse to install on a Node outside `engines` (package.json) instead of only warning.
 # Here and not in .npmrc: pnpm 12 ignores `engine-strict` there.
 engineStrict: true
