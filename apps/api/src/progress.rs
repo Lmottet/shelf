@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
-use time::{Date, OffsetDateTime};
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -27,6 +27,7 @@ use crate::{
     extract::{Json, Patch, Path},
     ids::{LibraryId, LibraryItemId, ProgressEntryId, ReadingId, UserId},
     reading_access::{self, OwnReading},
+    reading_days::Span,
     state::AppState,
 };
 
@@ -254,34 +255,6 @@ impl OwnReading {
         let unit = ProgressUnit::of(self.format);
         Ok((unit, self.position(unit, position)?))
     }
-
-    /// `on`, moved within the Reading and not after `today`, which wins over
-    /// a start still to come.
-    fn held_date(&self, on: Day, today: Date) -> Day {
-        let latest = self.finished_on.map_or(today, |Day(end)| end.min(today));
-        let on = self.started_on.map_or(on.0, |Day(start)| on.0.max(start));
-        Day(on.min(latest))
-    }
-
-    /// `on`, if it is within the Reading and not after `today`.
-    fn date(&self, on: Date, today: Date) -> Result<Day, ApiError> {
-        if let Some(Day(start)) = self.started_on
-            && on < start
-        {
-            return Err(ApiError::Refused {
-                code: ProblemCode::EntryDateOutOfRange,
-                detail: format!("on must be {start} or later").into(),
-            });
-        }
-        let latest = self.finished_on.map_or(today, |Day(end)| end.min(today));
-        if on > latest {
-            return Err(ApiError::Refused {
-                code: ProblemCode::EntryDateOutOfRange,
-                detail: format!("on must be {latest} or earlier").into(),
-            });
-        }
-        Ok(Day(on))
-    }
 }
 
 /// `query_as!(EntryRow, ..)` with the columns filled in between `$before` and
@@ -314,7 +287,7 @@ pub(crate) async fn add(
     let target = reading_access::lock_own(conn, owner, item, reading).await?;
     let (unit, position) = target.open_at(position)?;
     let today = clock.today_in_paris();
-    let on = target.date(on.map_or(today, |d| d.0), today)?;
+    let on = target.days.require(on.map_or(today, |d| d.0), today)?;
     let id = ProgressEntryId::new();
     let row = insert(conn, id, reading, unit, position, on, clock.now()).await?;
     Ok(row.answer(target.length))
@@ -358,7 +331,7 @@ pub(crate) async fn add_on_or_after_start(
     on: Day,
 ) -> Result<ProgressEntryId, ApiError> {
     let target = reading_access::lock_own(conn, owner, item, reading).await?;
-    let on = target.held_date(on, clock.today_in_paris());
+    let on = target.days.hold(on, clock.today_in_paris());
     let (unit, position) = target.open_at(position)?;
     let id = ProgressEntryId::new();
     insert(conn, id, reading, unit, position, on, clock.now()).await?;
@@ -401,7 +374,7 @@ pub(crate) async fn add_at_end(
         .await?;
         return Ok(Some(ProgressEntryId::from(latest)));
     }
-    let on = target.held_date(on, clock.today_in_paris());
+    let on = target.days.hold(on, clock.today_in_paris());
     let id = ProgressEntryId::new();
     insert(conn, id, reading, unit, position, on, clock.now()).await?;
     sqlx::query!(
@@ -413,15 +386,17 @@ pub(crate) async fn add_at_end(
     Ok(Some(id))
 }
 
-/// Date the entries that finishing a Reading added by itself `on`, or today if
-/// that is earlier. Whose it is is the caller's call.
+/// Date the entries that finishing a Reading added by itself on its new finish
+/// date, held within its `days` and not after today. Whose it is is the
+/// caller's call.
 pub(crate) async fn move_finish_entries(
     conn: &mut PgConnection,
     clock: &Clock,
     reading: ReadingId,
-    on: Day,
+    days: Span,
+    finished_on: Day,
 ) -> Result<(), sqlx::Error> {
-    let on = Day(on.0.min(clock.today_in_paris()));
+    let on = days.hold(finished_on, clock.today_in_paris());
     sqlx::query!(
         "UPDATE progress_entries p SET logged_on = $2, updated_at = $3
          FROM finish_entries f
@@ -653,7 +628,7 @@ pub(crate) async fn update(
         .map(|p| target.position(kept.unit, p))
         .transpose()?;
     let today = state.clock.today_in_paris();
-    let on = target.date(on.unwrap_or(kept.logged_on).0, today)?;
+    let on = target.days.require(on.unwrap_or(kept.logged_on).0, today)?;
     let row = entry_query!(
         "UPDATE progress_entries p SET
              position = COALESCE($4, p.position),
