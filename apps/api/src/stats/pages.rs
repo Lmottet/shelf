@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// The pages one Reading gained on one day, never zero.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Gain {
     pub(super) on: Date,
     pub(super) pages: i64,
