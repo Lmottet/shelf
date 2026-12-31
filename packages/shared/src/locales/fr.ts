@@ -15,7 +15,7 @@ export const fr = {
       not_started: 'Pas commencé',
       reading: 'En cours',
       finished: 'Terminé',
-      abandoned: 'Arrêté',
+      abandoned: 'Abandonné',
     },
     format: {
       physical: 'Papier',
@@ -60,7 +60,7 @@ export const fr = {
     unavailable: 'Le service est débordé. Mieux vaut réessayer dans un instant.',
     conflict: 'Ça existe déjà.',
     already_decided: 'C’est déjà décidé.',
-    reading_closed: `Tu as terminé ou arrêté ce livre${NNBSP}: tu ne peux plus y ajouter de progression.`,
+    reading_closed: `Tu as terminé ou abandonné ce livre${NNBSP}: tu ne peux plus y ajouter de progression.`,
     progress_out_of_bounds: 'Cette position est hors des limites du livre.',
     entry_date_out_of_range: 'Cette date tombe avant le début de ta lecture, après sa fin, ou dans le futur.',
     sitting_running: 'Un chrono tourne déjà.',

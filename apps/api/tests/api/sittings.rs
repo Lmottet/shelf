@@ -510,10 +510,9 @@ async fn times_are_corrected_and_sittings_removed(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn only_the_owner_writes_and_others_see_ended_sittings(pool: PgPool) {
+async fn only_the_owner_reads_and_writes_sittings(pool: PgPool) {
     let book = book(pool).await;
-    let (_, past) = book
-        .add("2026-02-09T10:00:00Z", "2026-02-09T11:00:00Z")
+    book.add("2026-02-09T10:00:00Z", "2026-02-09T11:00:00Z")
         .await;
     let (_, timer) = book.start().await;
     let bob = &book.u.bob;
@@ -539,16 +538,6 @@ async fn only_the_owner_writes_and_others_see_ended_sittings(pool: PgPool) {
     }
     let (_, running) = api(&book.u.app, "GET", "/me/sittings/running", Some(bob), None).await;
     assert_eq!(running["sitting"], Value::Null);
-
-    let library = library_id(&book.u, &book.u.ann).await;
-    let seen = format!(
-        "/libraries/{library}/items/{}/readings/{}/sittings",
-        book.item, book.reading
-    );
-    let (status, list) = api(&book.u.app, "GET", &seen, Some(bob), None).await;
-    assert_eq!(status, 200, "{list}");
-    assert_eq!(list, json!([past]));
-    assert_eq!(list[0]["read_minutes"], 60);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

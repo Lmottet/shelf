@@ -9,8 +9,7 @@
 //! future. Its Pauses stay within its times. Every write takes its turn on the
 //! User's row, so two cannot pass the check together.
 //!
-//! Every User reads the ended Sittings of every Library (ADR 0014) through
-//! [`list_library_item_sittings`]; a running one is its owner's alone.
+//! A Sitting is read by its owner alone, ended or not (ADR 0017).
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -26,7 +25,7 @@ use crate::{
     editions::Format,
     error::{ApiError, Problem, ProblemCode, on_constraint},
     extract::{Json, Path},
-    ids::{LibraryId, LibraryItemId, ProgressEntryId, ReadingId, SittingId, UserId},
+    ids::{LibraryItemId, ProgressEntryId, ReadingId, SittingId, UserId},
     progress::{self, ProgressUnit},
     reading_access,
     state::AppState,
@@ -845,40 +844,6 @@ pub(crate) async fn list(
          ORDER BY s.started_at DESC, s.id DESC",
         reading.get(),
         user.id.get()
-    )
-    .fetch_all(&state.db)
-    .await?;
-    Ok(Json(sittings))
-}
-
-/// List the Sittings of a Reading in any Library.
-///
-/// Newest first. A running one is left out until it is stopped.
-#[utoipa::path(
-    get,
-    operation_id = "list_library_item_sittings",
-    path = "/libraries/{id}/items/{item_id}/readings/{reading_id}/sittings",
-    tag = "sittings",
-    params(
-        ("id" = Uuid, Path, description = "Library id"),
-        ("item_id" = Uuid, Path, description = "Library Item id"),
-        ("reading_id" = Uuid, Path, description = "Reading id"),
-    ),
-    responses(
-        (status = 200, description = "The Reading's ended Sittings", body = Vec<Sitting>),
-        (status = 404, description = "No such Reading on that item in that Library", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn list_library_item_sittings(
-    _: AuthUser,
-    State(state): State<AppState>,
-    Path((library, item, reading)): Path<(LibraryId, LibraryItemId, ReadingId)>,
-) -> Result<Json<Vec<Sitting>>, ApiError> {
-    reading_access::in_library(&state.db, library, item, reading).await?;
-    let sittings = sitting_query!(
-        "WHERE s.reading_id = $1 AND s.ended_at IS NOT NULL
-         ORDER BY s.started_at DESC, s.id DESC",
-        reading.get()
     )
     .fetch_all(&state.db)
     .await?;

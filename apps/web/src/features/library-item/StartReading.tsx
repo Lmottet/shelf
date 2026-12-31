@@ -25,7 +25,7 @@ const wording = {
   again: { text: 'actions.readAgain', named: 'actions.readAgainBook', Icon: RotateCcw },
 } as const;
 
-/** Start, or `again` once finished or stopped, in one press. */
+/** Start, or `again` once finished or abandoned, in one press. */
 export function StartReading({ item, page, again = false, isLead = false, isCompact = false, onStarted }: Readonly<StartReadingProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const start = useStartReading(item);

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { BookOpen, Check, CircleStop, Ellipsis, Pause, Play } from 'lucide-react';
+import { BookOpen, Check, Ellipsis, Pause, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
+import { AbandonItem } from './AbandonItem';
 import { ProgressForm } from './ProgressForm';
 
 interface ReadingMenuProps {
@@ -18,7 +19,7 @@ interface ReadingMenuProps {
   withProgress: boolean;
   isBusy: boolean;
   onLogged: (entry: ProgressEntry) => void;
-  onStop: () => void;
+  onAbandon: () => void;
   /** Where the page shows no Finish of its own. */
   onFinish?: () => void;
   /** Where the page shows Stop alone for this book's timer. */
@@ -26,7 +27,7 @@ interface ReadingMenuProps {
 }
 
 /** What is done less often with a book being read. */
-export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, onStop, onFinish, pause }: Readonly<ReadingMenuProps>) {
+export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, onAbandon, onFinish, pause }: Readonly<ReadingMenuProps>) {
   const { t } = useTranslation('libraryItem');
   const [isLogging, setIsLogging] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -63,10 +64,7 @@ export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, o
               {t('actions.finish')}
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem disabled={isBusy} onSelect={onStop}>
-            <CircleStop aria-hidden />
-            {t('actions.stop')}
-          </DropdownMenuItem>
+          <AbandonItem isBusy={isBusy} onAbandon={onAbandon} />
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={isLogging} onOpenChange={setIsLogging}>

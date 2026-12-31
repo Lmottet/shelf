@@ -32,9 +32,9 @@
     "readAgainBook": "Read {{title}} again",
     "undo": "Undo",
     "undoBook": "Undo: {{title}}",
-    "stopped": "Stopped.",
+    "abandoned": "Abandoned.",
     "more": "More actions: {{title}}",
-    "stop": "Stop reading",
+    "abandon": "Abandon reading",
     "logProgress": "Log where I am",
     "timerSaved": "The timer stopped, your time is kept."
   },

@@ -144,7 +144,7 @@ describe('A book', () => {
     await expect(screen.findByRole('combobox', { name: 'Lent by' }, { timeout: 500 })).rejects.toThrow();
   });
 
-  it('stops a Reading today, and offers to resume or read again', async () => {
+  it('abandons a Reading today, and offers to resume or read again', async () => {
     const item = anItem('Kindred', { reading: true });
     const library = fakeLibrary(item);
     reads(item);
@@ -159,7 +159,7 @@ describe('A book', () => {
     const { user } = open(item);
 
     await user.click(await screen.findByRole('button', { name: /^Actions: / }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Abandon reading' }));
     expect(await screen.findByRole('button', { name: 'Resume' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Read Kindred again' })).toBeVisible();
     expect(sent).toEqual([{ outcome: 'abandoned', finished_on: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string }]);
@@ -607,7 +607,7 @@ describe('A refusal on a book page', () => {
   });
 });
 
-describe('A Stop that was refused', () => {
+describe('An abandon that was refused', () => {
   it('is no longer said once the book is finished', async () => {
     const item = anItem('Kindred', { reading: true });
     const library = fakeLibrary(item);
@@ -623,7 +623,7 @@ describe('A Stop that was refused', () => {
     const { user } = open(item);
 
     await user.click(await screen.findByRole('button', { name: /^Actions: / }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Abandon reading' }));
     expect(await screen.findByRole('alert')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Finish Kindred' }));
 

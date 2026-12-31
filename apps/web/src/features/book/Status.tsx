@@ -93,7 +93,7 @@ function Score({ item }: Readonly<{ item: OwnLibraryItem }>) {
   );
 }
 
-/** Takes back a Stop: the same Reading goes on. A finished one is resumed from "Actions". */
+/** Takes back an abandon: the same Reading goes on. A finished one is resumed from "Actions". */
 function Resume({ item, change, onDone }: Readonly<{ item: OwnLibraryItem; change: ReturnType<typeof useChangeReading>; onDone: () => void }>) {
   const { t } = useTranslation('book');
   const { reading_status: status, current_reading: ended } = item;
@@ -165,7 +165,7 @@ function Body({ item, page, parts, change, isJustFinished }: Readonly<BodyProps>
   const status = item.reading_status;
   const reading = status === 'reading' ? item.current_reading : null;
   const line = <Line item={item} />;
-  const stop = (readingId: string) => {
+  const abandon = (readingId: string) => {
     change.mutate({ readingId, change: endedToday('abandoned') }, { onSuccess: page.takeFocus });
   };
 
@@ -178,8 +178,8 @@ function Body({ item, page, parts, change, isJustFinished }: Readonly<BodyProps>
           reading={reading}
           summary={line}
           isBusy={change.isPending}
-          onStop={() => {
-            stop(reading.id);
+          onAbandon={() => {
+            abandon(reading.id);
           }}
           onFinish={parts.onFinish}
         />

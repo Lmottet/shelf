@@ -46,7 +46,7 @@ CodeQL's findings are not lost: before opening a pull request, and before report
 Modules are flat shared ones and one per entity or feature in `apps/api/src`; dependencies point one way. Adding a module, or a call from one feature module to another: read `docs/agents/api-modules.md` and the `//!` comment of each module you touch.
 
 - Endpoints follow business resources (a Library Item, an Edition, a Loan), and a page composes what it needs from them: no endpoint exists for one page.
-- Every User may read every Library (ADR 0014); a write, or a query on someone's own data, names the owner in its WHERE clause (no row: 404).
+- Every User may read every Library (ADR 0014) but its Sittings (ADR 0017); a write, or a query on someone's own data, names the owner in its WHERE clause (no row: 404).
 - Keep `main` thin; no repository traits or service layer without a real need.
 
 ## Lock order

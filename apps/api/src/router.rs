@@ -182,7 +182,6 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(sittings::stop))
         .routes(routes!(sittings::pause))
         .routes(routes!(sittings::resume))
-        .routes(routes!(sittings::list_library_item_sittings))
         .routes(routes!(stats::goals::set, stats::goals::remove))
         .routes(routes!(quotes::list_item_quotes, quotes::add_quote))
         .routes(routes!(quotes::update_quote, quotes::remove_quote))

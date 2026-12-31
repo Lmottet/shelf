@@ -48,7 +48,7 @@ _Avoid_: Invite code, signup
 ## Library
 
 **Library**:
-The one collection of Library Items that belongs to a User. Every User can see it, with everything in it.
+The one collection of Library Items that belongs to a User. Every User can see it, with everything in it but its Sittings.
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
@@ -86,8 +86,8 @@ _Avoid_: Lending, borrowing (as nouns)
 How an Edition is consumed: physical, ebook or audio.
 
 **Reading**:
-One pass through a Library Item, with a start date and a finish date, either of which may be unknown. It is open until it ends as finished or abandoned (DNF), on the finish date or on an unknown one. For an abandoned Reading the finish date records when the User stopped reading. A Library Item can have many Readings, since a book can be read more than once. Visible with the Library.
-_Avoid_: Read, session
+One pass through a Library Item, with a start date and a finish date, either of which may be unknown. It is open until it ends as finished or abandoned (DNF), on the finish date or on an unknown one. For an abandoned Reading the finish date records when the User abandoned it. A Library Item can have many Readings, since a book can be read more than once. Visible with the Library.
+_Avoid_: Read, session; stopped (a Reading is abandoned, a timer is stopped)
 
 **Length**:
 How long an Edition is, in the unit its Format uses: a page count for physical, a chapter count for ebook, a duration for audio. Shared by all Users; may be unknown.
@@ -98,7 +98,7 @@ Where a User stood in a Reading on a given day: the page reached (physical), the
 _Avoid_: Bookmark, checkpoint, update
 
 **Sitting**:
-One stretch of reading or listening within a Reading, from a start time to an end time, less its Pauses. It counts on the day it started, even past midnight.
+One stretch of reading or listening within a Reading, from a start time to an end time, less its Pauses. It counts on the day it started, even past midnight. Visible to its owner only.
 _Avoid_: Session (that is a login), reading session, timer
 
 **Pause**:
