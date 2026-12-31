@@ -22,5 +22,11 @@ export interface Sitting {
   paused_at?: string | null;
   /** How long its ended Pauses lasted together: not reading time. */
   paused_seconds: number;
+  /**
+     * The whole minutes read, from start to end less the Pauses; null until
+     * it is stopped.
+     * @nullable
+     */
+  read_minutes?: number | null;
   started_at: string;
 }

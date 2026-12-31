@@ -29,3 +29,9 @@ export function typedLength(format: Format, hours: number, count: number): Lengt
 export function splitMinutes(total: number): { hours: number; minutes: number } {
   return { hours: Math.floor(total / 60), minutes: total % 60 };
 }
+
+/** The whole minutes of a timer still going, less its Pauses; never less than nothing. An ended Sitting says its own. */
+export function minutesBetween(from: string, to: string | number, pausedSeconds = 0): number {
+  const elapsed = new Date(to).getTime() - Date.parse(from) - pausedSeconds * 1000;
+  return Math.max(0, Math.floor(elapsed / 60_000));
+}
