@@ -156,7 +156,7 @@ export function Scanner({ onRead, onClose }: Readonly<{ onRead: (isbn: string) =
         <div className='flex items-center justify-between gap-4'>
           <DialogTitle>{t('scan.title')}</DialogTitle>
           <DialogClose asChild>
-            <Button variant='ghost' size='icon' className='size-11' aria-label={t('scan.close')}>
+            <Button variant='ghost' size='icon' className='size-11' aria-label={t('close')}>
               <X aria-hidden />
             </Button>
           </DialogClose>

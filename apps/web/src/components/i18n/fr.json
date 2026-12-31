@@ -41,13 +41,11 @@
   },
   "crash": {
     "title": "Quelque chose n’a pas marché",
-    "description": "Cette page n’a pas pu s’afficher.",
-    "retry": "Réessayer"
+    "description": "Cette page n’a pas pu s’afficher."
   },
   "cantReach": {
     "title": "Impossible de joindre Hexbound",
-    "description": "Vérifie ta connexion, ou patiente un instant.",
-    "retry": "Réessayer"
+    "description": "Vérifie ta connexion, ou patiente un instant."
   },
   "notFound": {
     "title": "Page introuvable",
@@ -58,5 +56,11 @@
     "show": "Afficher",
     "tag": "Afficher le tag spoiler",
     "removeFilter": "Retirer le filtre du tag spoiler"
-  }
+  },
+  "cancel": "Annuler",
+  "save": "Enregistrer",
+  "delete": "Supprimer",
+  "remove": "Retirer",
+  "close": "Fermer",
+  "edit": "Modifier"
 }

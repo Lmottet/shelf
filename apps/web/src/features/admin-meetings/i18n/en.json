@@ -22,7 +22,6 @@
     "place": "Place (optional)",
     "link": "Link (optional)",
     "description": "Description (optional)",
-    "save": "Save",
     "saved": "Saved.",
     "dateRequired": "Pick a date.",
     "timeRequired": "Give a start time.",

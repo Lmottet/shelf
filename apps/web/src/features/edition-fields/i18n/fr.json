@@ -11,8 +11,5 @@
   "removeSeries": "Retirer de {{name}}",
   "removeFromSeries": "Retirer de la série",
   "removeSeriesTitle": "Retirer de {{name}} ?",
-  "removeSeriesDescription": "Ce sera retiré pour tout le monde dans le groupe.",
-  "save": "Enregistrer",
-  "cancel": "Annuler",
-  "remove": "Retirer"
+  "removeSeriesDescription": "Ce sera retiré pour tout le monde dans le groupe."
 }

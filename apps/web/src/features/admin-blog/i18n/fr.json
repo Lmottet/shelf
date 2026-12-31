@@ -12,7 +12,6 @@
     "name": "Titre",
     "language": "Langue",
     "submit": "Créer le brouillon",
-    "cancel": "Annuler",
     "description": "L’article s’ouvre en brouillon. Son adresse vient du titre."
   },
   "back": "Tous les articles",
@@ -25,7 +24,6 @@
     "keep": "Le garder"
   },
   "actions": {
-    "save": "Enregistrer",
     "saved": "Enregistré.",
     "publish": "Publier",
     "unpublish": "Dépublier",
@@ -87,8 +85,7 @@
     "list": "élément",
     "quote": "ligne citée",
     "table": "Tableau",
-    "rule": "Un trait à travers la page",
-    "close": "Fermer"
+    "rule": "Un trait à travers la page"
   },
   "image": {
     "title": "Ajouter une image",
@@ -96,7 +93,6 @@
     "alt": "Description de l’image",
     "add": "Ajouter",
     "adding": "Envoi…",
-    "cancel": "Annuler",
     "type": "L’image doit être un PNG, un JPEG ou un WebP.",
     "size": "L’image doit faire 5 Mo au plus.",
     "failed": "L’image n’a pas pu être envoyée."

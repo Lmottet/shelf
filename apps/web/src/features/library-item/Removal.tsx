@@ -51,7 +51,7 @@ export function useRemoval(item: OwnLibraryItem, { onRemoved = () => undefined, 
       onOpenChange={setIsAsking}
       title={t('removal.title', { title: item.edition.title })}
       description={[list ? t('removal.description', { losses: list }) : null, stillOpen].filter(Boolean).join(' ')}
-      cancel={t('removal.cancel')}
+      cancel={t('cancel')}
       confirm={t('removal.confirm')}
       onConfirm={() => {
         remove.mutate();

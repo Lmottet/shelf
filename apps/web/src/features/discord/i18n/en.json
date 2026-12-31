@@ -20,15 +20,12 @@
   "unavailableChannel": "Unavailable channel",
   "unavailableChannelHint": "The saved channel no longer exists, or the bot cannot post in it.",
   "channelsError": "The channels could not be read from Discord.",
-  "delete": "Delete",
   "deleteTitle": "Delete {{name}}?",
   "deleteWarning": "Its settings will be lost for good.",
   "deleteConfirm": "Delete for good",
-  "cancel": "Cancel",
   "content": {
     "filter": "Filter",
     "noMatch": "Nothing matches.",
-    "retry": "Try again",
     "scope": "Where to show it",
     "allGuilds": "All $t(domain:guild, lowercase)s",
     "onlyThese": "Only these",
@@ -36,7 +33,6 @@
     "nowhere": "Shows nowhere",
     "leftGuild": "{{name}} (left)",
     "guildsError": "The $t(domain:guild, lowercase)s could not be read.",
-    "save": "Save",
     "deleteWarning": "This is for good."
   },
   "songs": {

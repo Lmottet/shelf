@@ -308,7 +308,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
           <div className='sticky top-0 z-20 flex flex-col items-start gap-2 border-b bg-background py-3'>
             <div className='flex flex-wrap items-center gap-3'>
               <Button type='submit' className='max-sm:h-11' disabled={!isUnsaved || isBusy}>
-                {t('actions.save')}
+                {t('save')}
               </Button>
               {isPublished ? (
                 <Button

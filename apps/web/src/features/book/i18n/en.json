@@ -1,10 +1,6 @@
 {
   "title": "Book",
-  "save": "Save",
-  "cancel": "Cancel",
   "correct": "Edit",
-  "remove": "Remove",
-  "delete": "Delete",
   "done": "Done",
   "now": "now",
   "unknownDate": "date unknown",

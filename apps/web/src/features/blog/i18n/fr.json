@@ -16,6 +16,5 @@
     "title": "Page introuvable",
     "description": "Cette adresse ne mène à aucun article."
   },
-  "loadFailed": "Impossible de charger le blog.",
-  "retry": "Réessayer"
+  "loadFailed": "Impossible de charger le blog."
 }

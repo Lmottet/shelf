@@ -29,7 +29,5 @@
   "noBook": "Aucun livre à prêter pour l’instant.",
   "otherBook": "Choisir un autre livre",
   "whoTo": "À qui ?",
-  "cancel": "Annuler",
-  "close": "Fermer",
   "lendDescription": "Choisis un livre, puis à qui tu le prêtes."
 }

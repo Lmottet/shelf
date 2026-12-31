@@ -99,11 +99,11 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
             ) : null}
             <DialogClose asChild>
               <Button type='button' variant='outline' className='max-sm:h-11' disabled={isBusy}>
-                {t('goal.cancel')}
+                {t('cancel')}
               </Button>
             </DialogClose>
             <Button type='submit' className='max-sm:h-11' disabled={isBusy}>
-              {t('goal.save')}
+              {t('save')}
             </Button>
           </DialogFooter>
         </form>

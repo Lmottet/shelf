@@ -82,7 +82,7 @@ export function SittingTimesForm({ startedAt, endedAt, isBusy, onSave, onCancel,
           </Button>
           {onCancel ? (
             <Button type='button' variant='ghost' className='h-9 max-sm:h-11' disabled={isBusy} onClick={onCancel}>
-              {t('timer.cancel')}
+              {t('cancel')}
             </Button>
           ) : null}
           {children}

@@ -173,7 +173,7 @@ export function PersonLoanForm({
             {/* Level with the controls, under their labels. */}
             <div className='flex gap-1 sm:pt-5'>
               <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
-                {t('loan.save')}
+                {t('save')}
               </Button>
               <Button
                 type='button'

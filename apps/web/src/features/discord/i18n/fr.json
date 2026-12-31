@@ -20,15 +20,12 @@
   "unavailableChannel": "Salon indisponible",
   "unavailableChannelHint": "Le salon enregistré n’existe plus, ou le bot ne peut pas y publier.",
   "channelsError": "On n’arrive pas à lire les salons sur Discord.",
-  "delete": "Supprimer",
   "deleteTitle": "Supprimer {{name}} ?",
   "deleteWarning": "Tu perdras ses réglages pour de bon.",
   "deleteConfirm": "Supprimer pour de bon",
-  "cancel": "Annuler",
   "content": {
     "filter": "Filtrer",
     "noMatch": "Rien ne correspond.",
-    "retry": "Réessayer",
     "scope": "Où l’afficher",
     "allGuilds": "Toutes les $t(domain:guild, lowercase)s",
     "onlyThese": "Seulement celles-ci",
@@ -36,7 +33,6 @@
     "nowhere": "Ne s’affiche nulle part",
     "leftGuild": "{{name}} (quittée)",
     "guildsError": "On n’arrive pas à lire les $t(domain:guild, lowercase)s.",
-    "save": "Enregistrer",
     "deleteWarning": "C’est définitif."
   },
   "songs": {

@@ -41,6 +41,7 @@ function resources() {
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'app';
+    fallbackNS: 'app';
     resources: (typeof sharedResources)['fr'] & Namespaces;
   }
 }
@@ -52,6 +53,8 @@ function options() {
     fallbackLng: 'fr',
     ns: Object.keys(resources().fr),
     defaultNS: 'app' as const,
+    // A plain word (cancel, save…) is written once, in `app`: a folder says it only to say it otherwise.
+    fallbackNS: 'app' as const,
     interpolation: { escapeValue: false }, // React escapes
     // Resources are bundled, so init finishes before the caller returns.
     initAsync: false,

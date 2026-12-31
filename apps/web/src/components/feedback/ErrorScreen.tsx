@@ -27,7 +27,7 @@ export function ErrorScreen({ reset }: Readonly<ErrorComponentProps>) {
     <div role='alert' className='flex flex-col items-center gap-4 text-center'>
       <h1 className='text-2xl font-semibold'>{t('crash.title')}</h1>
       <p className='text-muted-foreground'>{t('crash.description')}</p>
-      <Button onClick={() => void retry()}>{t('crash.retry')}</Button>
+      <Button onClick={() => void retry()}>{t('retry')}</Button>
     </div>
   );
 }

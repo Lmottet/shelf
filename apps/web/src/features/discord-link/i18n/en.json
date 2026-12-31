@@ -5,7 +5,6 @@
   "userLinked": "You have already linked a Discord account.",
   "discordLinked": "This Discord account is already linked to someone.",
   "confirm": "Confirm",
-  "cancel": "Cancel",
   "linked": "Linked. You can go back to Discord.",
   "cancelled": "Request cancelled. Nothing was linked.",
   "gone": "This address no longer works. To get a new one, type /link on Discord.",

@@ -28,7 +28,6 @@
     "title": "Invite someone",
     "description": "Hexbound sends no email: you get a message to pass on yourself.",
     "email": "Email address",
-    "cancel": "Cancel",
     "submit": "Invite",
     "required": "Enter an email address.",
     "notEmail": "That isn’t an email address.",
@@ -36,8 +35,7 @@
     "pending": "This address is already invited.",
     "taken": "This address is already invited or belongs to a member.",
     "doneTitle": "Invitation ready",
-    "doneDescription": "Hexbound sends no email. Send this message yourself.",
-    "close": "Close"
+    "doneDescription": "Hexbound sends no email. Send this message yourself."
   },
   "message": {
     "text": "You can join Hexbound: go to {{url}} and sign in with the Google account for {{email}}.",
