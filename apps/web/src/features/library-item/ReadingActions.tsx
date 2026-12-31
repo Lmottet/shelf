@@ -190,7 +190,8 @@ function useItemTimer(itemId: string) {
   const timer = running?.item_id === itemId ? running : null;
   const pause = usePauseSitting();
   const resume = useResumeSitting();
-  const now = useNow();
+  // A shelf draws this per book: only the one with the timer ticks.
+  const now = useNow(timer !== null);
   // Over a day old, it is no longer paused or resumed.
   const toggle =
     timer && !isOverADayOld(timer, now)
