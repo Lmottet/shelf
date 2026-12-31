@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 
-import { CircleStop, Ellipsis, History, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
+import { Check, CircleStop, Ellipsis, History, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
 import { useForm, useFormState, type ControllerRenderProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -267,15 +267,16 @@ function ProgressHistory({ item, reading }: Readonly<{ item: OwnLibraryItem; rea
 
 /**
  * One Reading: what it says of itself and, behind one button, its progress, its dates and its removal.
- * The one being read is shown by the status card, which adds Stop.
+ * The one being read is shown by the status card, which adds Stop, and Finish while it has no button.
  */
 export function ReadingEntry({
   item,
   reading,
   summary,
   onStop,
+  onFinish,
   isBusy = false,
-}: Readonly<{ item: OwnLibraryItem; reading: Known; summary: ReactNode; onStop?: () => void; isBusy?: boolean }>) {
+}: Readonly<{ item: OwnLibraryItem; reading: Known; summary: ReactNode; onStop?: () => void; onFinish?: () => void; isBusy?: boolean }>) {
   const { t } = useTranslation('book');
   const { span, outcome } = useWording();
   const remove = useRemoveReading(item.id);
@@ -331,6 +332,12 @@ export function ReadingEntry({
               <Pencil aria-hidden />
               {t('correct')}
             </DropdownMenuItem>
+            {onFinish ? (
+              <DropdownMenuItem disabled={isBusy} onSelect={onFinish}>
+                <Check aria-hidden />
+                {t('finish')}
+              </DropdownMenuItem>
+            ) : null}
             {onStop ? (
               <DropdownMenuItem disabled={isBusy} onSelect={onStop}>
                 <CircleStop aria-hidden />

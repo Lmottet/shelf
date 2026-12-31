@@ -181,24 +181,25 @@ function Body({ item, page, parts, change, isJustFinished }: Readonly<BodyProps>
           onStop={() => {
             stop(reading.id);
           }}
+          onFinish={parts.onFinish}
         />
       ) : null}
       <Bar percent={reading ? item.progress?.percent : null} />
-      <div className={cn('flex flex-wrap gap-x-3 gap-y-2 *:[[role=status]]:self-center', reading ? 'items-end' : 'items-center')}>
+      <div className={cn('flex flex-wrap gap-x-3 gap-y-2 *:[[role=status]]:self-center', reading ? 'items-start' : 'items-center')}>
         {reading ? null : line}
         {parts.field}
         {parts.ask}
         <div className='flex flex-col items-start gap-1'>
           <div className='flex flex-wrap items-center gap-2 empty:hidden'>
             <StartReading item={item} page={page} isLead />
-            {parts.finish}
           </div>
           {parts.after}
         </div>
         {status === 'finished' || status === 'abandoned' ? <StartReading item={item} page={page} again /> : null}
         <Resume item={item} change={change} onDone={page.takeFocus} />
+        {/* At the end of the field's row where there is room; a timer that says something takes a row of its own. */}
+        <div className='empty:hidden has-[p]:w-full @xl:ml-auto'>{parts.timer(parts.finish)}</div>
       </div>
-      {parts.timer()}
       {reading && isLengthUnknown(item.edition) ? <MissingLength item={item} /> : null}
       {/* A book just finished takes its rating above. */}
       {isJustFinished || (status === 'not_started' && !item.rating) ? null : <Score item={item} />}

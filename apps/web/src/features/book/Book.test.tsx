@@ -10,6 +10,7 @@ import {
   getCreateSeriesUrl,
   getGetEditionHoldersUrl,
   getGetEditionUrl,
+  getGetRunningSittingUrl,
   getListBorrowedLoansUrl,
   getListItemLoansUrl,
   getListItemQuotesUrl,
@@ -628,6 +629,39 @@ describe('A Stop that was refused', () => {
 
     expect(await screen.findByRole('button', { name: 'Read Kindred again' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('While the timer runs on the book', () => {
+  it('keeps Finish in the Reading’s menu', async () => {
+    const item = anItem('Kindred', { reading: true });
+    const library = fakeLibrary(item);
+    reads(item);
+    const sitting = {
+      id: 's-1',
+      item_id: item.id,
+      reading_id: `${item.id}-r`,
+      edition_id: item.edition.id,
+      title: 'Kindred',
+      started_at: new Date().toISOString(),
+      paused_seconds: 0,
+      asks: null,
+    };
+    server.use(
+      get(getGetRunningSittingUrl(), () => HttpResponse.json({ sitting })),
+      patch(getUpdateReadingUrl(item.id, `${item.id}-r`), () => {
+        library.items = [{ ...item, reading_status: 'finished' }];
+        return HttpResponse.json(aReading(item, { outcome: 'finished' }));
+      }),
+    );
+    const { user } = open(item);
+
+    expect(await screen.findByRole('button', { name: 'Stop timer: Kindred' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Finish Kindred' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Actions: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Finish' }));
+
+    expect(await screen.findByRole('button', { name: 'Read Kindred again' })).toBeVisible();
   });
 });
 

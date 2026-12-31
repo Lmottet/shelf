@@ -9,6 +9,7 @@
   "chapters_one": "{{count}} chapter",
   "chapters_other": "{{count}} chapters",
   "yourCopy": "Your copy",
+  "finish": "Finish",
   "stop": "Stop",
   "resume": "Resume",
   "clearRating": "Clear rating",

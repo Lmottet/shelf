@@ -36,6 +36,8 @@ type OnPosition = (at: { unit: ProgressUnit; position: number }) => void;
 export interface ReadingParts {
   /** Absent while the timer runs on this book: Finish is then in the menu. */
   finish: ReactNode;
+  /** For the page's own menu of a book being read, while it has no Finish button. */
+  onFinish?: () => void;
   menu: ReactNode;
   /** "Finished?", asked above the buttons that answer it. */
   ask: ReactNode;
@@ -340,9 +342,10 @@ function Actions({
   const [wasTimed, setWasTimed] = useState(false);
   const { error } = latestPress(finish, change, pause, resume);
   const isShelf = menu === 'all';
-  const isCard = menu === 'stop';
-  // Once the end is reached, "Finished?" has its button beside it. Else a shelf keeps it in the menu, and a card does while its timer runs.
-  const isFinishShown = Boolean(reading) && (atEnd || (!isShelf && !(isCard && timer)));
+  // A page that places the parts shows one book: Finish stands quiet beside its timer.
+  const isPlaced = arrange !== undefined;
+  // Once the end is reached, "Finished?" has its button beside it. Else a shelf keeps it in the menu, as a book shown alone does while its timer runs.
+  const isFinishShown = Boolean(reading) && (atEnd || (!isShelf && !(isPlaced && timer)));
 
   const isAsked = Boolean(reading) && atEnd;
 
@@ -361,8 +364,10 @@ function Actions({
       },
     });
   };
+  // For a menu, where the book has no button.
+  const onFinish = isFinishShown ? undefined : end;
   const finishButton = isFinishShown ? (
-    <FinishButton title={item.edition.title} isQuiet={isCard && !atEnd} isShelf={isShelf} isBusy={finish.isPending} onFinish={end} />
+    <FinishButton title={item.edition.title} isQuiet={isPlaced && !atEnd} isShelf={isShelf} isBusy={finish.isPending} onFinish={end} />
   ) : null;
   const menuButton =
     reading && menu !== 'none' ? (
@@ -375,7 +380,7 @@ function Actions({
         change={change}
         onEnded={onEnded}
         onPosition={onPosition}
-        onFinish={isFinishShown ? undefined : end}
+        onFinish={onFinish}
         pause={isShelf ? toggle : undefined}
       />
     ) : null;
@@ -394,7 +399,7 @@ function Actions({
     />
   );
 
-  if (arrange) return <>{arrange({ finish: finishButton, menu: menuButton, ask: <AskFinished isShown={isAsked} />, after, ...logging })}</>;
+  if (arrange) return <>{arrange({ finish: finishButton, onFinish, menu: menuButton, ask: <AskFinished isShown={isAsked} />, after, ...logging })}</>;
 
   return (
     <Standing
