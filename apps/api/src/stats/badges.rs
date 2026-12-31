@@ -235,7 +235,7 @@ async fn badges_of(state: &AppState, subject: Subject) -> Result<Json<LibraryBad
     let today = state.clock.today_in_paris();
     let (db, owner) = (&state.db, subject.owner);
     let read = history::of(db, owner).await?;
-    let mut gains = pages::gains(&read);
+    let mut gains = pages::Pages::of(&read).dated().to_vec();
     gains.retain(|gain| gain.on <= today);
     let mut finishes = finishes(&read);
     finishes.retain(|finish| finish.on <= today);
