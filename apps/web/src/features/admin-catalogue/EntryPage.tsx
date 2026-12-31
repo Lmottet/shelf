@@ -71,7 +71,8 @@ function NameForm({ name, rename, isLeaving }: Readonly<{ name: string; rename: 
           maxLength={LIMITS.name}
           aria-invalid={message !== null}
           aria-describedby={message === null ? undefined : `${id}-error`}
-          className='min-w-0 flex-1 basis-60 max-sm:h-11'
+          className='min-w-0 flex-1 basis-60'
+          isTouchSized
           value={typed ?? name}
           onChange={(event) => {
             setTyped(event.target.value);
@@ -79,7 +80,7 @@ function NameForm({ name, rename, isLeaving }: Readonly<{ name: string; rename: 
             rename.reset();
           }}
         />
-        <Button type='submit' className='max-sm:h-11' disabled={rename.isPending}>
+        <Button type='submit' isTouchSized disabled={rename.isPending}>
           {t('save')}
         </Button>
       </div>
@@ -117,7 +118,7 @@ function Confirm({
   return (
     <ConfirmDialog
       trigger={
-        <Button variant='outline' className='max-sm:h-11' disabled={isBusy}>
+        <Button variant='outline' isTouchSized disabled={isBusy}>
           {t(`${kind}.merge.submit`)}
         </Button>
       }
@@ -167,7 +168,7 @@ function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Reado
             autoComplete='off'
             aria-label={t(`${kind}.merge.search`)}
             placeholder={t(`${kind}.merge.search`)}
-            className='max-sm:h-11'
+            isTouchSized
             value={typed}
             onChange={(event) => {
               setTyped(event.target.value);
@@ -189,7 +190,7 @@ function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Reado
               )}
             </Matches>
           ) : null}
-          <Button variant='ghost' className='self-start max-sm:h-11' onClick={onClose}>
+          <Button variant='ghost' className='self-start' isTouchSized onClick={onClose}>
             {t('cancel')}
           </Button>
         </>
@@ -213,7 +214,7 @@ function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Reado
           <div className='flex flex-wrap gap-3'>
             <Button
               variant='ghost'
-              className='max-sm:h-11'
+              isTouchSized
               disabled={isBusy}
               onClick={() => {
                 merge.reset();
@@ -222,7 +223,7 @@ function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Reado
             >
               {t(`${kind}.merge.other`)}
             </Button>
-            <Button variant='ghost' className='max-sm:h-11' disabled={isBusy} onClick={onClose}>
+            <Button variant='ghost' isTouchSized disabled={isBusy} onClick={onClose}>
               {t('cancel')}
             </Button>
           </div>
@@ -296,7 +297,7 @@ export function EntryPage({ kind, entry, books, changes, isLeaving, Target, kept
                   node.focus();
                 }}
                 variant='outline'
-                className='max-sm:h-11'
+                isTouchSized
                 disabled={isBusy}
                 onClick={() => {
                   wasMergingRef.current = true;
@@ -309,7 +310,7 @@ export function EntryPage({ kind, entry, books, changes, isLeaving, Target, kept
               {kept ? null : (
                 <ConfirmDialog
                   trigger={
-                    <Button variant='outline' className='max-sm:h-11' disabled={isBusy}>
+                    <Button variant='outline' isTouchSized disabled={isBusy}>
                       {t(`${kind}.delete.action`)}
                     </Button>
                   }

@@ -31,7 +31,8 @@ export function AdminMembersPage() {
 
   const invite = (
     <Button
-      className='self-start max-sm:h-11'
+      className='self-start'
+      isTouchSized
       onClick={(event) => {
         remember(event.currentTarget);
         setLapsed(null);

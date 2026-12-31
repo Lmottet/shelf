@@ -93,7 +93,7 @@ export function Found({ text, onClear }: Readonly<{ text: string; onClear: () =>
       <OwnItemsFailure />
       {editions.length === 0 ? (
         <EmptyState message={t('nothing')}>
-          <Button variant='outline' className='max-sm:h-11' onClick={onClear}>
+          <Button variant='outline' isTouchSized onClick={onClear}>
             {t('clear')}
           </Button>
         </EmptyState>

@@ -63,7 +63,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
     if (listed.length === 0) {
       return (
         <EmptyState message={t(`empty.${name}`)}>
-          <Button asChild className='max-sm:h-11'>
+          <Button asChild isTouchSized>
             <Link to='/library/add' search={searchToAdd[name]} ref={takeLostFocus}>
               <Plus aria-hidden />
               {t('add')}
@@ -84,7 +84,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
       <div className='flex flex-col gap-6'>
         <TitleNote>
           <span>{t('count', { count: listed.length })}</span>
-          <Button asChild size='sm' className='ml-auto max-sm:h-11'>
+          <Button asChild size='sm' className='ml-auto' isTouchSized>
             <Link to='/library/add' search={searchToAdd[name]}>
               <Plus aria-hidden />
               {t('add')}

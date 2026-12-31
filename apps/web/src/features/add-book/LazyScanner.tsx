@@ -55,7 +55,7 @@ export function LazyScanner({ load = loadScanner, ...props }: Readonly<LazyScann
       <ErrorAlert>{t('scan.unloaded')}</ErrorAlert>
       <Button
         variant='outline'
-        className='max-sm:h-11'
+        isTouchSized
         onClick={() => {
           setHasFailed(false);
           setAttempt(attempt + 1);

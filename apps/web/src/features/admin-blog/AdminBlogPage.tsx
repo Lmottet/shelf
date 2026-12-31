@@ -92,7 +92,7 @@ function NewPostForm() {
         </NativeSelect>
       </div>
       <DialogFooter>
-        <Button type='submit' className='max-sm:h-11' disabled={create.isPending || create.isSuccess}>
+        <Button type='submit' isTouchSized disabled={create.isPending || create.isSuccess}>
           {t('create.submit')}
         </Button>
       </DialogFooter>
@@ -105,7 +105,7 @@ function NewPost() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button className='max-sm:h-11'>{t('new')}</Button>
+        <Button isTouchSized>{t('new')}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

@@ -43,7 +43,7 @@ function YourPlace({ edition, describedBy, markId }: Readonly<{ edition: Edition
       <Button
         variant='outline'
         size='sm'
-        className='max-sm:h-11'
+        isTouchSized
         disabled={add.isPending}
         aria-label={t('add.wishlistBook', { title: edition.title })}
         aria-describedby={describedBy}

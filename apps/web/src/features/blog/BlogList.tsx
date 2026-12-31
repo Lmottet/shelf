@@ -94,7 +94,7 @@ export function BlogList({
       {isEmptyBlog ? null : (
         <div className='flex flex-wrap items-center justify-between gap-4 border-t pt-5'>
           {nextCursor ? (
-            <Button asChild variant='outline' className='max-sm:h-11'>
+            <Button asChild variant='outline' isTouchSized>
               <a href={blogListHref(picked, nextCursor)}>{t('older')}</a>
             </Button>
           ) : (

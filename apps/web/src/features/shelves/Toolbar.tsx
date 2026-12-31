@@ -171,7 +171,8 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
                 variant='outline'
                 aria-pressed={isOnlyReading}
                 // It stands alone for what is filtered, with no chip: a tick and the accent, not a shade.
-                className='aria-pressed:border-primary aria-pressed:bg-accent max-sm:h-11 max-sm:gap-1'
+                className='aria-pressed:border-primary aria-pressed:bg-accent max-sm:gap-1'
+                isTouchSized
                 onClick={() => {
                   onChange({ status: isOnlyReading ? undefined : ['reading'] });
                 }}
@@ -272,7 +273,8 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
                   key={key}
                   variant='secondary'
                   size='sm'
-                  className='rounded-full max-sm:h-11'
+                  className='rounded-full'
+                  isTouchSized
                   aria-label={isHidden ? t('app:spoiler.removeFilter') : t('toolbar.remove', { name })}
                   onClick={(event) => {
                     refocusSearch(event);
@@ -291,7 +293,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
             <Button
               variant='link'
               size='sm'
-              className='max-sm:h-11'
+              isTouchSized
               onClick={(event) => {
                 refocusSearch(event);
                 onChange({ ...noFilters, q: undefined });

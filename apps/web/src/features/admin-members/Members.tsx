@@ -54,7 +54,7 @@ function Row({ user, onRemoved }: Readonly<{ user: UserSummary; onRemoved: () =>
           {user.role === 'admin' ? null : (
             <ConfirmDialog
               trigger={
-                <Button variant='ghost' size='sm' className='text-destructive max-sm:h-11' aria-label={t('remove.named', { name })}>
+                <Button variant='ghost' size='sm' className='text-destructive' isTouchSized aria-label={t('remove.named', { name })}>
                   {t('remove.action')}
                 </Button>
               }

@@ -41,7 +41,7 @@ function OwnLink() {
         <Button
           variant='outline'
           size='sm'
-          className='max-sm:h-11'
+          isTouchSized
           disabled={unlink.isPending}
           onClick={() => {
             unlink.mutate();

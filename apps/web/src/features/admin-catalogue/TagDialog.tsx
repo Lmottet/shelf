@@ -93,7 +93,7 @@ export function TagForm({ initial, submit, taken, isPending, error, onSubmit }: 
       <Form {...form}>
         <form noValidate className='flex flex-col gap-5' onSubmit={(event) => void save(event)}>
           <Field control={form.control} name='name' label={t('name')} rules={{ validate: (typed) => typed.trim() !== '' || 'nameRequired' }}>
-            {(input) => <Input autoComplete='off' maxLength={LIMITS.tagName} className='max-sm:h-11' {...input} />}
+            {(input) => <Input autoComplete='off' maxLength={LIMITS.tagName} isTouchSized {...input} />}
           </Field>
           <ColorChoice
             value={color}
@@ -106,11 +106,11 @@ export function TagForm({ initial, submit, taken, isPending, error, onSubmit }: 
           {error && !isTaken ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
           <DialogFooter>
             <DialogClose asChild>
-              <Button type='button' variant='outline' className='max-sm:h-11' disabled={isPending}>
+              <Button type='button' variant='outline' isTouchSized disabled={isPending}>
                 {t('cancel')}
               </Button>
             </DialogClose>
-            <Button type='submit' className='max-sm:h-11' disabled={isPending}>
+            <Button type='submit' isTouchSized disabled={isPending}>
               {submit}
             </Button>
           </DialogFooter>

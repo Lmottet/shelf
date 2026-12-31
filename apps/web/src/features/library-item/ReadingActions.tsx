@@ -176,7 +176,7 @@ function Actions({
           <Button
             variant='ghost'
             size='sm'
-            className='max-sm:h-11'
+            isTouchSized
             disabled={change.isPending}
             aria-label={t('actions.undoBook', { title: item.edition.title })}
             onClick={() => {

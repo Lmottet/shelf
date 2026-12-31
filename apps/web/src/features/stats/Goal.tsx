@@ -37,7 +37,7 @@ export function Goal({ year, goal }: Readonly<{ year: number; goal: YearGoal | n
         <>
           <div className='flex items-center justify-between gap-2'>
             <h2 className='text-sm font-medium text-muted-foreground'>{t('goal.title', { year })}</h2>
-            <Button ref={triggerRef} type='button' variant='ghost' size='sm' className='-my-1 max-sm:h-11' onClick={open}>
+            <Button ref={triggerRef} type='button' variant='ghost' size='sm' className='-my-1' isTouchSized onClick={open}>
               <Pencil aria-hidden />
               {t('edit')}
             </Button>

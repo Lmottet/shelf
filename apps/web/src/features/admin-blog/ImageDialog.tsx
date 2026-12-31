@@ -62,10 +62,10 @@ function ImageForm({ postId, file, onAdded, onCancel }: Readonly<ImageFormProps>
         {upload.isPending ? t('image.adding') : null}
       </p>
       <DialogFooter>
-        <Button type='button' variant='outline' className='max-sm:h-11' onClick={onCancel}>
+        <Button type='button' variant='outline' isTouchSized onClick={onCancel}>
           {t('cancel')}
         </Button>
-        <Button type='submit' className='max-sm:h-11' disabled={refusal !== null || upload.isPending}>
+        <Button type='submit' isTouchSized disabled={refusal !== null || upload.isPending}>
           {t('image.add')}
         </Button>
       </DialogFooter>

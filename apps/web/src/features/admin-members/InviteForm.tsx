@@ -33,12 +33,12 @@ function Invited({ email }: Readonly<{ email: string }>) {
       <CopyOutcome outcome={outcome} />
       <DialogFooter>
         <DialogClose asChild>
-          <Button variant='outline' className='max-sm:h-11'>
+          <Button variant='outline' isTouchSized>
             {t('close')}
           </Button>
         </DialogClose>
         {/* The field it replaces had the focus. */}
-        <Button autoFocus className='max-sm:h-11' onClick={() => void copy()}>
+        <Button autoFocus isTouchSized onClick={() => void copy()}>
           {t('message.copy')}
         </Button>
       </DialogFooter>
@@ -94,16 +94,16 @@ export function InviteForm() {
               label={t('invite.email')}
               rules={{ validate: (typed) => typed.trim() !== '' || 'invite.required' }}
             >
-              {(input) => <Input type='email' autoComplete='off' className='max-sm:h-11' {...input} />}
+              {(input) => <Input type='email' autoComplete='off' isTouchSized {...input} />}
             </Field>
             {!refusal && invite.error ? <ErrorAlert>{t(errorMessageKey(invite.error))}</ErrorAlert> : null}
             <DialogFooter>
               <DialogClose asChild>
-                <Button type='button' variant='outline' className='max-sm:h-11'>
+                <Button type='button' variant='outline' isTouchSized>
                   {t('cancel')}
                 </Button>
               </DialogClose>
-              <Button type='submit' className='max-sm:h-11' disabled={invite.isPending}>
+              <Button type='submit' isTouchSized disabled={invite.isPending}>
                 {t('invite.submit')}
               </Button>
             </DialogFooter>

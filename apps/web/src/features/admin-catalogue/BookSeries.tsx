@@ -52,7 +52,7 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
                 <Button
                   variant='ghost'
                   size='sm'
-                  className='max-sm:h-11'
+                  isTouchSized
                   aria-label={t('book.editSeries', { name: series.name })}
                   onClick={(event) => {
                     openerRef.current = event.currentTarget;
@@ -69,7 +69,7 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
       <Button
         ref={newButtonRef}
         variant='outline'
-        className='max-sm:h-11'
+        isTouchSized
         onClick={(event) => {
           openerRef.current = event.currentTarget;
           setOpen('new');

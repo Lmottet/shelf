@@ -86,7 +86,7 @@ function Section({ title, meetings, now, onOpen }: Readonly<ListProps & { title:
 function NewMeetingButton() {
   const { t } = useTranslation('adminMeetings');
   return (
-    <Button asChild className='max-sm:h-11'>
+    <Button asChild isTouchSized>
       <Link to='/admin/meetings/new'>{t('new')}</Link>
     </Button>
   );

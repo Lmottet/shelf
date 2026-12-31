@@ -86,7 +86,8 @@ function AddToBooks({ row, isAddable, onError }: Readonly<{ row: LoanRow; isAdda
       variant='ghost'
       size='sm'
       // On a phone its words start where the text above does.
-      className='max-sm:-ml-3 max-sm:h-11'
+      className='max-sm:-ml-3'
+      isTouchSized
       disabled={add.isPending}
       aria-label={t('addBook', { title: row.edition.title })}
       onClick={() => {
@@ -135,7 +136,7 @@ function GiveBack({ row, onReturn, onError }: Readonly<{ row: LoanRow; onReturn:
     <Button
       variant='outline'
       size='sm'
-      className='max-sm:h-11'
+      isTouchSized
       disabled={giveBack.isPending}
       aria-label={t(isLent ? 'returnedBook' : 'gaveBackBook', { title: row.edition.title })}
       onClick={() => void giveItBack()}

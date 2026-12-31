@@ -124,7 +124,7 @@ function Shell({ edition, copy, itemId }: Readonly<ShellProps>) {
     <div className='flex flex-col items-start gap-2 @xl:items-end'>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button ref={triggerRef} variant='outline' size='sm' className='max-sm:h-11'>
+          <Button ref={triggerRef} variant='outline' size='sm' isTouchSized>
             <Menu aria-hidden />
             {t('actions')}
           </Button>

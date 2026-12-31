@@ -30,7 +30,7 @@ export function YourAnswer({ meeting, className }: Readonly<{ meeting: MeetingSu
     <Button
       variant={going === isYes ? 'default' : 'outline'}
       size='sm'
-      className='max-sm:h-11'
+      isTouchSized
       aria-pressed={going === isYes}
       onClick={() => {
         answer.mutate(isYes);

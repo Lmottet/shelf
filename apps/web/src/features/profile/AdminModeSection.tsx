@@ -21,7 +21,7 @@ export function AdminModeSection() {
       <h2 id={headingId} className='font-serif text-2xl font-semibold tracking-tight'>
         {t('admin')}
       </h2>
-      <Button variant='outline' className='max-sm:h-11' asChild>
+      <Button variant='outline' isTouchSized asChild>
         <Link to='/admin'>
           <ShieldCheck aria-hidden />
           {t('adminMode')}

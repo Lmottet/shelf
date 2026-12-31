@@ -27,7 +27,8 @@ export function YearSelect({
   return (
     <NativeSelect
       aria-label={t('year')}
-      className='tabular max-sm:h-11'
+      className='tabular'
+      isTouchSized
       value={year ?? 'all'}
       onChange={(event) => {
         const chosen = event.target.value === 'all' ? 'all' : Number(event.target.value);

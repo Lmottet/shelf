@@ -42,14 +42,27 @@ function Button({
   variant = 'default',
   size = 'default',
   asChild = false,
+  isTouchSized = false,
   ...props
 }: React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
+    /** 44 px on a phone, the least a finger hits well. */
+    isTouchSized?: boolean;
   }) {
   const Comp = asChild ? Slot.Root : 'button';
+  // An icon alone is as wide as it is high.
+  const touch = size?.startsWith('icon') ? 'max-sm:size-11' : 'max-sm:h-11';
 
-  return <Comp data-slot='button' data-variant={variant} data-size={size} className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+  return (
+    <Comp
+      data-slot='button'
+      data-variant={variant}
+      data-size={size}
+      className={cn(buttonVariants({ variant, size }), isTouchSized && touch, className)}
+      {...props}
+    />
+  );
 }
 
 export { Button, buttonVariants };

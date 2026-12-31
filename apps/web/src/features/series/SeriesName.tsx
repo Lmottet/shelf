@@ -63,7 +63,7 @@ function RenameForm({ id, name, onClose }: Readonly<{ id: string; name: string; 
             maxLength={LIMITS.name}
             aria-invalid={isMissing}
             aria-describedby={isMissing ? errorId : undefined}
-            className='max-sm:h-11'
+            isTouchSized
             value={typed}
             onChange={(event) => {
               setTyped(event.target.value);
@@ -77,10 +77,10 @@ function RenameForm({ id, name, onClose }: Readonly<{ id: string; name: string; 
             </p>
           ) : null}
         </div>
-        <Button type='submit' className='max-sm:h-11' disabled={rename.isPending}>
+        <Button type='submit' isTouchSized disabled={rename.isPending}>
           {t('save')}
         </Button>
-        <Button type='button' variant='ghost' className='max-sm:h-11' disabled={rename.isPending} onClick={onClose}>
+        <Button type='button' variant='ghost' isTouchSized disabled={rename.isPending} onClick={onClose}>
           {t('cancel')}
         </Button>
       </div>
@@ -120,7 +120,7 @@ export function SeriesName({ id, name }: Readonly<{ id: string; name: string }>)
         }}
         variant='ghost'
         size='sm'
-        className='max-sm:h-11'
+        isTouchSized
         onClick={() => {
           wasRenamingRef.current = true;
           setIsRenaming(true);
