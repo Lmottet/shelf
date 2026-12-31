@@ -1,6 +1,6 @@
 import { useEffect, useId, type ReactNode } from 'react';
 
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ApiError, errorMessageKey, LIMITS } from '@shelf/shared';
@@ -53,7 +53,7 @@ export function TagForm({ initial, submit, taken, isPending, error, onSubmit }: 
   const [color, isSpoiler, isMood] = useWatch({ control: form.control, name: ['color', 'is_spoiler', 'is_mood'] });
   const isTaken = error instanceof ApiError && error.code === 'conflict';
   const { setError } = form;
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
 
   useEffect(() => {
     if (isTaken) setError('name', { message: taken }, { shouldFocus: true });

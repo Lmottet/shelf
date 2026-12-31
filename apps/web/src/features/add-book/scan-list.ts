@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import { useRouteContext } from '@tanstack/react-router';
 
@@ -81,7 +81,7 @@ export function useScanList() {
   const intent = useIntent();
   const key = `shelf.scans.${me.id}`;
   const raw = useSyncExternalStore(subscribe, () => read(key));
-  const list = useMemo(() => parse(raw), [raw]);
+  const list = parse(raw);
   // Read afresh: `list` may be from before the last change.
   const current = () => parse(read(key));
   const choiceOf = (held: SavedList): Ownership => held.as ?? intent ?? held.startedAs ?? 'owned';

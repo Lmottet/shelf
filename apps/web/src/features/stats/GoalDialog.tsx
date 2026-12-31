@@ -1,4 +1,4 @@
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { GoalUnit, type YearGoal } from '@shelf/contract/model';
@@ -35,7 +35,7 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
   const isRefused = set.error instanceof ApiError && set.error.code === 'validation';
   const last = latestPress(set, remove).error;
   const error = isRefused && last === set.error ? null : last;
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
 
   const save = form.handleSubmit(({ unit: chosen, target }) => {
     set.mutate(

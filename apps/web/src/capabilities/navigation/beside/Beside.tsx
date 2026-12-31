@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useRouter, useRouterState } from '@tanstack/react-router';
 
@@ -54,20 +54,17 @@ export function BesideProvider({ children }: Readonly<{ children: ReactNode }>) 
 
   const index = useRouterState({ select: ({ location }) => location.state.__TSR_index });
   const [picked, setPicked] = useState<{ key: string; pathname: string } | null>(null);
-  const value = useMemo(
-    () => ({
-      entries: held?.entries ?? null,
-      from: held?.from ?? null,
-      stepsBack: held ? index - held.at : 0,
-      picked,
-      pick: setPicked,
-      keep: (entries: Entries, under: string) => {
-        setPicked(null);
-        setHeld({ entries, under, from: pathname, at: index });
-      },
-    }),
-    [held, pathname, index, picked],
-  );
+  const value = {
+    entries: held?.entries ?? null,
+    from: held?.from ?? null,
+    stepsBack: held ? index - held.at : 0,
+    picked,
+    pick: setPicked,
+    keep: (entries: Entries, under: string) => {
+      setPicked(null);
+      setHeld({ entries, under, from: pathname, at: index });
+    },
+  };
   return <BesideContext value={value}>{children}</BesideContext>;
 }
 

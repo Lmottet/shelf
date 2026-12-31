@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Meeting, MeetingChanges, NewMeeting } from '@shelf/contract/model';
@@ -48,7 +48,7 @@ export function MeetingForm({ meeting, isBusy, error, isLeaving, onSave }: Reado
   });
   const [isSaved, setIsSaved] = useState(false);
   const [date, time] = useWatch({ control: form.control, name: ['date', 'time'] });
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
 
   const submit = form.handleSubmit(async (values) => {
     setIsSaved(false);

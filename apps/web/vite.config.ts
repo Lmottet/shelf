@@ -1,9 +1,10 @@
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
 import { cloudflare } from '@cloudflare/vite-plugin';
+import babel from '@rolldown/plugin-babel';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
@@ -79,6 +80,8 @@ export default defineConfig(({ mode }) => {
       // Must come before react().
       tanstackRouter({ autoCodeSplitting: true, target: 'react', routeFileIgnorePattern: String.raw`\.(test|spec)\.tsx?$` }),
       react(),
+      // Memoizes components and hooks: by hand, only what an effect depends on.
+      babel({ presets: [reactCompilerPreset()] }),
       tailwindcss(),
       // Vitest runs the app in jsdom, not in the Workers runtime.
       mode !== 'test' && cloudflare({ types: { generate: false } }),
@@ -88,6 +91,8 @@ export default defineConfig(({ mode }) => {
     resolve: { tsconfigPaths: true },
     test: {
       environment: 'jsdom',
+      // The first test to open a screen has it transformed, by Babel for React Compiler: over 5 s in CI.
+      testTimeout: 15_000,
       setupFiles: ['./src/test/setup.ts'],
       // Vitest blanks CSS imports, even `?raw` ones; theme.test.ts reads the stylesheets' text.
       css: { include: [/\.css\?raw$/] },

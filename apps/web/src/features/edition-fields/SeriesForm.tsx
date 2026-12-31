@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, SeriesMembership } from '@shelf/contract/model';
@@ -38,7 +38,8 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
   const form = useForm<{ name: string; position: string }>({ defaultValues: { name: '', position: held } });
   const name = useWatch({ control: form.control, name: 'name' });
   const found = useSeriesSearch(entry ? '' : name.trim());
-  useDirty(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  useDirty(isDirty);
 
   const submit = form.handleSubmit((values) => {
     const place = entry && values.position === held ? { position: entry.position, label: entry.label } : placeOf(values.position.trim());

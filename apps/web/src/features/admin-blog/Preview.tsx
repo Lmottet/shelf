@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, type MouseEvent } from 'react';
+import { useDeferredValue, type MouseEvent } from 'react';
 
 import { I18nextProvider, useTranslation } from 'react-i18next';
 
@@ -25,8 +25,8 @@ export function Preview({ post, values, className }: Readonly<{ post: AdminBlogP
   const { language, posterId } = values;
   // Typing comes first: a long text is rendered when the browser has a moment.
   const body = useDeferredValue(values.body);
-  const bodyHtml = useMemo(() => renderMarkdown(body), [body]);
-  const i18n = useMemo(() => createStaticI18n(language), [language]);
+  const bodyHtml = renderMarkdown(body);
+  const i18n = createStaticI18n(language);
   const url = post.images.find((one) => one.image_id === posterId)?.url;
   const shown = {
     title: values.title,

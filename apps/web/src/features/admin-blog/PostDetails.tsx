@@ -1,4 +1,4 @@
-import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
+import { Controller, useFormState, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { AdminBlogPost } from '@shelf/contract/model';
@@ -21,7 +21,8 @@ export function PostDetails({ post, form }: Readonly<{ post: AdminBlogPost; form
   const { t } = useTranslation(['adminBlog', 'app']);
   const message = useFieldMessage();
   const [posterId, posterAlt, rating, title] = useWatch({ control: form.control, name: ['posterId', 'posterAlt', 'rating', 'title'] });
-  const posterError = form.formState.errors.posterAlt?.message;
+  const { errors } = useFormState({ control: form.control });
+  const posterError = errors.posterAlt?.message;
   const ratingLabel = post.author_name ? t('form.ratingBy', { name: post.author_name }) : t('form.rating');
 
   return (

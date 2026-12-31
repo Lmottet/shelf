@@ -182,5 +182,11 @@
       matchUpdateTypes: ['major'],
       enabled: false,
     },
+    {
+      // babel-plugin-react-compiler 1.0 skips much of the web app on Babel 8, without failing the build.
+      matchDepNames: ['@babel/core'],
+      matchFileNames: ['apps/web/package.json'],
+      allowedVersions: '<8',
+    },
   ],
 }

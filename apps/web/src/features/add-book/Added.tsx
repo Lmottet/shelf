@@ -1,4 +1,4 @@
-import { createContext, use, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, use, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import type { Ownership } from '@shelf/contract/model';
 
@@ -35,24 +35,21 @@ export function AddedProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [books, setBooks] = useState<readonly AddedBook[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
   const dirtyRef = useRef(false);
-  const value = useMemo<Added>(
-    () => ({
-      books,
-      asking,
-      dirtyRef,
-      add: (book) => {
-        setBooks((held) => [book, ...held.filter((other) => other.itemId !== book.itemId)]);
-        // A form being filled in keeps its place.
-        if (isLenderUnknown(book.how, book.loan) && !dirtyRef.current) setAsking(book.itemId);
-      },
-      ask: setAsking,
-      lent: (itemId, lender) => {
-        setBooks((held) => held.map((book) => (book.itemId === itemId ? { ...book, loan: { lenderName: lender } } : book)));
-        setAsking((current) => (current === itemId ? null : current));
-      },
-    }),
-    [books, asking],
-  );
+  const value: Added = {
+    books,
+    asking,
+    dirtyRef,
+    add: (book) => {
+      setBooks((held) => [book, ...held.filter((other) => other.itemId !== book.itemId)]);
+      // A form being filled in keeps its place.
+      if (isLenderUnknown(book.how, book.loan) && !dirtyRef.current) setAsking(book.itemId);
+    },
+    ask: setAsking,
+    lent: (itemId, lender) => {
+      setBooks((held) => held.map((book) => (book.itemId === itemId ? { ...book, loan: { lenderName: lender } } : book)));
+      setAsking((current) => (current === itemId ? null : current));
+    },
+  };
   return <AddedContext value={value}>{children}</AddedContext>;
 }
 

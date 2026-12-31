@@ -1,6 +1,6 @@
 import { useEffect, useId } from 'react';
 
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { errorMessageKey, isWithin, LIMITS } from '@shelf/shared';
@@ -80,7 +80,7 @@ export function PersonLoanForm({
   const start = useStartLoan(itemId);
   const form = useForm<Values>({ defaultValues: { person: '', name: '', since: today() } });
   const person = useWatch({ control: form.control, name: 'person' });
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
   const { setFocus } = form;
 
   const report = useDirty(isDirty);
