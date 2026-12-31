@@ -59,7 +59,7 @@ export const wishlistSearch = z.object({
   sort: lenient(z.enum(wishlistSorts)),
 });
 
-/** Every filter left out. The search text is not one. */
+/** Every filter left out: the list of them. The search text and the sort are not filters. */
 export const noFilters = {
   status: undefined,
   own: undefined,
@@ -67,15 +67,13 @@ export const noFilters = {
   others: undefined,
   tags: undefined,
   format: undefined,
-} satisfies Criteria;
+} satisfies Record<Exclude<keyof Criteria, 'q' | 'sort'>, undefined>;
 
-function isPicked(values?: readonly unknown[]): boolean {
-  return values !== undefined && values.length > 0;
-}
+const filters = Object.keys(noFilters) as (keyof typeof noFilters)[];
 
-/** Whether anything narrows the list. */
-export function isNarrowed({ q, status, own, lent, others, tags, format }: Criteria): boolean {
-  return [Boolean(q?.trim()), isPicked(status), isPicked(own), lent === true, others === true, isPicked(tags), isPicked(format)].some(Boolean);
+/** Whether anything narrows the list. A filter not in use is absent, never empty or `false`. */
+export function isNarrowed(criteria: Criteria): boolean {
+  return Boolean(criteria.q?.trim()) || filters.some((filter) => criteria[filter] !== undefined);
 }
 
 /** Every word typed is in the title, an Author's name or a Series' name. */

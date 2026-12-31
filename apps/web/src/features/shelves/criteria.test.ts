@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { anItem } from '@/test/library';
 
-import { select } from './criteria';
+import { isNarrowed, noFilters, select } from './criteria';
 
 const earthsea = (position: number) => [{ series_id: 'e', name: 'Earthsea', position, label: null }];
 const items = [
@@ -54,4 +54,21 @@ describe('select', () => {
     expect(titles(items, {}, 'rating', 'fr').slice(0, 2)).toEqual(['A Wizard of Earthsea', 'Tehanu']);
     expect(titles(items, {}, 'finished', 'fr').slice(0, 2)).toEqual(['Stoner', 'A Wizard of Earthsea']);
   });
+});
+
+describe('whether a list is narrowed', () => {
+  it.each([
+    ['nothing is asked', {}],
+    ['only spaces are typed', { q: '  ' }],
+    ['every filter is left out', noFilters],
+  ])('is not when %s', (_, criteria) => {
+    expect(isNarrowed(criteria)).toBe(false);
+  });
+
+  it.each([{ q: 'dune' }, { status: ['reading' as const] }, { lent: true as const }, { others: true as const }, { tags: ['1'] }])(
+    'is by %o',
+    (criteria) => {
+      expect(isNarrowed(criteria)).toBe(true);
+    },
+  );
 });
