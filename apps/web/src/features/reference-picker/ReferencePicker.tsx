@@ -1,13 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
-import { ArrowDown, ArrowUp, ExternalLink, LibraryBig, UserRound, X } from 'lucide-react';
+import { ExternalLink, LibraryBig, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
-import { Button } from '@/components/ui/button';
+import { OrderedList } from '@/components/form/OrderedList';
 import { Cover } from '@/components/ui/cover';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -168,77 +168,31 @@ export function ReferencePicker<Reference extends ChosenReference>({
   const [typed, setTyped] = useState('');
   const settled = useDebounced(typed.trim());
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLOListElement>(null);
-  const refocusRef = useRef<string>(null);
   const isFull = references.length >= max;
   const hint = withAuthors ? 'hintAll' : 'hint';
-
-  // A row moved takes its buttons with it, which drops the focus.
-  useEffect(() => {
-    if (!refocusRef.current) return;
-    listRef.current?.querySelector<HTMLElement>(`[data-move="${CSS.escape(refocusRef.current)}"]`)?.focus();
-    refocusRef.current = null;
-  }, [references]);
-
-  const move = (from: number, by: -1 | 1) => {
-    const next = [...references];
-    const [moved] = next.splice(from, 1);
-    if (!moved || from + by < 0 || from + by > next.length) return;
-    next.splice(from + by, 0, moved);
-    refocusRef.current = `${moved.id}:${by}`;
-    onChange(next);
-  };
 
   return (
     <div className='flex flex-col gap-2'>
       <Label htmlFor={id}>{label}</Label>
-      {references.length > 0 ? (
-        <ol ref={listRef} aria-label={t(withAuthors ? 'chosenAll' : 'chosen')} className='flex flex-col divide-y border-y'>
-          {references.map((reference, index) => (
-            <li key={reference.id} className='flex items-center gap-3 py-2'>
-              <span className='tabular w-5 shrink-0 text-right text-sm text-muted-foreground'>{index + 1}</span>
-              <Mark reference={reference} />
-              <span className='flex min-w-0 flex-1 flex-col wrap-anywhere'>
-                <span className='font-serif font-semibold'>{reference.name}</span>
-                <span className='text-sm text-muted-foreground'>{reference.kind === 'edition' ? reference.authors : t(reference.kind)}</span>
-              </span>
-              <span className='flex shrink-0'>
-                {([-1, 1] as const).map((by) => (
-                  <Button
-                    key={by}
-                    type='button'
-                    variant='ghost'
-                    size='icon-sm'
-                    className='aria-disabled:opacity-40 max-sm:size-11'
-                    data-move={`${reference.id}:${by}`}
-                    aria-label={t(by === -1 ? 'up' : 'down', { name: reference.name })}
-                    // Not `disabled`, which would drop the focus of one that reached the end.
-                    aria-disabled={index + by < 0 || index + by >= references.length}
-                    onClick={() => {
-                      move(index, by);
-                    }}
-                  >
-                    {by === -1 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
-                  </Button>
-                ))}
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-sm'
-                  className='max-sm:size-11'
-                  aria-label={t('remove', { name: reference.name })}
-                  onClick={() => {
-                    onChange(references.filter((other) => other.id !== reference.id));
-                    inputRef.current?.focus();
-                  }}
-                >
-                  <X aria-hidden />
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
+      <OrderedList
+        aria-label={t(withAuthors ? 'chosenAll' : 'chosen')}
+        items={references}
+        onChange={onChange}
+        keyOf={(reference) => reference.id}
+        labels={({ name }) => ({ up: t('up', { name }), down: t('down', { name }), remove: t('remove', { name }) })}
+        onRemoved={() => inputRef.current?.focus()}
+        rowClassName='py-2'
+      >
+        {(reference) => (
+          <>
+            <Mark reference={reference} />
+            <span className='flex min-w-0 flex-1 flex-col wrap-anywhere'>
+              <span className='font-serif font-semibold'>{reference.name}</span>
+              <span className='text-sm text-muted-foreground'>{reference.kind === 'edition' ? reference.authors : t(reference.kind)}</span>
+            </span>
+          </>
+        )}
+      </OrderedList>
       <Input
         ref={inputRef}
         id={id}
