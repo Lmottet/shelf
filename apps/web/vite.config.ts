@@ -91,6 +91,8 @@ export default defineConfig(({ mode }) => {
     resolve: { tsconfigPaths: true },
     test: {
       environment: 'jsdom',
+      // The first test to open a screen has it transformed, by Babel for React Compiler: over 5 s in CI.
+      testTimeout: 15_000,
       setupFiles: ['./src/test/setup.ts'],
       // Vitest blanks CSS imports, even `?raw` ones; theme.test.ts reads the stylesheets' text.
       css: { include: [/\.css\?raw$/] },
