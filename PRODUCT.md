@@ -61,8 +61,8 @@ They apply to both apps, to push notifications and to the Discord bot, which spe
    - Add a book: once the ISBN is in, one press adds it as owned. Wishlist and borrowed sit at the same step, nothing else is required, and the field is ready for the next book. Exception: scanning with the phone camera takes two presses for one book, Done and then the scan list’s add, since scanning alone never adds.
    - Log progress: type the number on the landing page and confirm.
    - Start or finish a Reading: one press. Rating is offered after finishing. Exception: where the
-     timer takes its place (a book being read in your Library, and on the landing page while its timer
-     runs), Finish is in the book’s menu. Reaching the last page offers it beside the book again.
+     timer takes its place (a book being read in your Library, and on the landing page or the book’s
+     page while its timer runs), Finish is in the book’s menu. Reaching the last page offers it beside the book again.
    - Progress, starts and finishes are dated today by default.
 
 Later, not now: comparing people, unread counts and gamified Streaks, if designed to encourage and never to shame.

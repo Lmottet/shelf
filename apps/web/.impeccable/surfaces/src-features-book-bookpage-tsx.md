@@ -23,6 +23,7 @@ Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 
 - Above someone else's copy: your copy and a link to it, or, with none, "You don't have it" and the three ways to add it. No "Back to yours".
 - Their section is named for what they have: a copy, a borrowed book or a wish.
+- The book being read: the position field, then Start timer and Finish on the same row where there is room, under it on a phone. Finish follows the landing page: quiet, and in the reading's menu while the timer runs. Rating keeps its own row.
 
 ## Direction contract
 
