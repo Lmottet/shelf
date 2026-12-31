@@ -11,7 +11,8 @@ use twilight_model::id::{Id, marker::GuildMarker};
 
 use super::{
     content::{self, birthdays, songs},
-    posts, settings,
+    posts::{self, Resend},
+    settings,
 };
 use crate::{
     clock::{in_paris, paris_at},
@@ -59,7 +60,7 @@ async fn birthdays_due(state: &AppState) -> Option<OffsetDateTime> {
             }
             for &guild in &birthday.guilds {
                 if let Err(error) = post_birthday(state, birthday, guild, today).await {
-                    again |= error.can_be_sent_later();
+                    again |= error.resend() == Resend::Safe;
                     let birthday = birthday.id;
                     log_failure!(&error, %guild, %birthday, "Birthday not posted");
                 }
@@ -152,9 +153,10 @@ async fn post_birthday(
         birthday.id.as_bytes(),
     ]);
     let posted = posts::to_post_channel(state, guild, &claimed.body, nonce).await;
+    // A post missed is better than one posted twice.
     if posted
         .as_ref()
-        .is_err_and(posts::NotPosted::can_be_sent_later)
+        .is_err_and(|error| error.resend() == Resend::Safe)
     {
         let released = sqlx::query!(
             "DELETE FROM timed_posts
@@ -204,7 +206,7 @@ async fn songs_due(state: &AppState) -> Option<OffsetDateTime> {
         }
         swapped = true;
         if let Err(error) = song(state, guild, due).await {
-            again |= error.can_be_sent_later();
+            again |= error.resend() == Resend::Safe;
             log_failure!(&error, %guild, "Song not posted");
         }
     }
@@ -277,9 +279,10 @@ async fn song(
         claimed.id.as_bytes(),
     ]);
     let posted = posts::to_post_channel(state, guild, &song.body, nonce).await;
+    // A post missed is better than one posted twice.
     if posted
         .as_ref()
-        .is_err_and(posts::NotPosted::can_be_sent_later)
+        .is_err_and(|error| error.resend() == Resend::Safe)
     {
         // Unless another time was chosen meanwhile.
         let released = sqlx::query!(

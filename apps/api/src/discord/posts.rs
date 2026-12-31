@@ -74,21 +74,26 @@ pub(crate) fn nonce(parts: &[&[u8]]) -> u64 {
     u64::from_be_bytes(first)
 }
 
-impl NotPosted {
-    /// Whether Discord may have the message all the same: it was not heard
-    /// from, or said it failed after it may have taken it.
-    pub(crate) fn may_have_arrived(&self) -> bool {
-        matches!(self, Self::Unanswered | Self::Refused(500..))
-    }
+/// What sending a failed post again later would do. Each job says which it
+/// accepts before it gives its claim back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Resend {
+    /// Nothing was posted, and it may be later: no risk of a second message.
+    Safe,
+    /// Discord may have the message all the same: it was not heard from, or
+    /// said it failed after it may have taken it.
+    MayDouble,
+    /// The channel refused it: not tried again.
+    Never,
+}
 
-    /// Whether nothing was posted and it may be later: the only case where a
-    /// claim is given back without risking a second message. A refusal of the
-    /// channel is not tried again.
-    pub(crate) fn can_be_sent_later(&self) -> bool {
-        matches!(
-            self,
-            Self::NoBot | Self::Settings(_) | Self::Refused(401 | 429)
-        )
+impl NotPosted {
+    pub(crate) fn resend(&self) -> Resend {
+        match self {
+            Self::NoBot | Self::Settings(_) | Self::Refused(401 | 429) => Resend::Safe,
+            Self::Unanswered | Self::Refused(500..) => Resend::MayDouble,
+            Self::NoChannel | Self::Refused(_) => Resend::Never,
+        }
     }
 }
 
@@ -99,8 +104,8 @@ impl NotPosted {
 /// at once, with the same nonce, and never later: it cannot post twice. Nonces
 /// are the bot's across all Guilds, so one must tell the Guilds apart.
 ///
-/// The error is [`may_have_arrived`](NotPosted::may_have_arrived) if any try
-/// was, whatever the last one got.
+/// The error [may double](Resend::MayDouble) if any try did, whatever the last
+/// one got.
 pub(crate) async fn to_post_channel(
     state: &AppState,
     guild: Id<GuildMarker>,
@@ -118,7 +123,7 @@ pub(crate) async fn to_post_channel(
             Ok(()) => return Ok(()),
             Err(error) => error,
         };
-        if !error.may_have_arrived() {
+        if error.resend() != Resend::MayDouble {
             let Some(doubt) = doubt else {
                 return Err(error);
             };
@@ -185,5 +190,27 @@ async fn taken<T>(
             _ => NotPosted::Unanswered,
         }),
         Err(_) => Err(NotPosted::Unanswered),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_each_failure_allows() {
+        for (error, resend) in [
+            (NotPosted::NoBot, Resend::Safe),
+            (NotPosted::Settings(sqlx::Error::PoolTimedOut), Resend::Safe),
+            (NotPosted::Refused(401), Resend::Safe),
+            (NotPosted::Refused(429), Resend::Safe),
+            (NotPosted::Refused(500), Resend::MayDouble),
+            (NotPosted::Unanswered, Resend::MayDouble),
+            (NotPosted::NoChannel, Resend::Never),
+            (NotPosted::Refused(400), Resend::Never),
+            (NotPosted::Refused(403), Resend::Never),
+        ] {
+            assert_eq!(error.resend(), resend, "{error}");
+        }
     }
 }
