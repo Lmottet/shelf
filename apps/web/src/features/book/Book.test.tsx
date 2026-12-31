@@ -606,6 +606,31 @@ describe('A refusal on a book page', () => {
   });
 });
 
+describe('A Stop that was refused', () => {
+  it('is no longer said once the book is finished', async () => {
+    const item = anItem('Kindred', { reading: true });
+    const library = fakeLibrary(item);
+    reads(item);
+    server.use(
+      patch(getUpdateReadingUrl(item.id, `${item.id}-r`), async ({ request }) => {
+        const { outcome } = (await request.json()) as UpdateReading;
+        if (outcome === 'abandoned') return problemResponse(aProblem(503, 'unavailable'));
+        library.items = [{ ...item, reading_status: 'finished' }];
+        return HttpResponse.json(aReading(item, { outcome: 'finished' }));
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: /^Actions: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Finish Kindred' }));
+
+    expect(await screen.findByRole('button', { name: 'Read Kindred again' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
 describe('A Series that could not be saved', () => {
   it('says why the removal that followed was refused instead', async () => {
     const item = anItem('Kindred');

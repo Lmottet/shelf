@@ -15,6 +15,7 @@ import { endedToday, resumed } from '@/domain/library-item/reading';
 import { useChangeReading } from '@/domain/library-item/record';
 import { usePauseSitting, useResumeSitting, useRunningSitting } from '@/domain/library-item/sittings';
 import { isOverADayOld } from '@/domain/library-item/stop';
+import { useNow } from '@/hooks/use-now';
 
 import { AddLength } from './LengthDialog';
 import type { ActingPage } from './page';
@@ -57,6 +58,7 @@ export interface ReadingOptions {
 
 interface ReadingActionsProps extends Required<Omit<ReadingOptions, 'finishedElsewhere' | 'arrange'>> {
   arrange: ReadingOptions['arrange'];
+  change: ReturnType<typeof useChangeReading>;
   item: OwnLibraryItem;
   page: ActingPage;
   ended: Ended;
@@ -188,10 +190,11 @@ function useItemTimer(itemId: string) {
   const timer = running?.item_id === itemId ? running : null;
   const pause = usePauseSitting();
   const resume = useResumeSitting();
-  const [openedAt] = useState(() => Date.now());
+  // A shelf draws this per book: only the one with the timer ticks.
+  const now = useNow(timer !== null);
   // Over a day old, it is no longer paused or resumed.
   const toggle =
-    timer && !isOverADayOld(timer, openedAt)
+    timer && !isOverADayOld(timer, now)
       ? {
           isPaused: Boolean(timer.paused_at),
           onToggle: () => {
@@ -292,10 +295,9 @@ function Actions({
   menu,
   isLengthOffered,
   arrange,
+  change,
 }: Readonly<ReadingActionsProps>) {
   const finish = useFinishReading(item);
-  // Stopping and taking back a Finish or a Stop.
-  const change = useChangeReading(item.id);
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
   // Read again meanwhile: what it came to before is no longer said.
   const said = reading ? null : ended;
@@ -395,8 +397,11 @@ export function useReadingActions(
     setWasElsewhere(true);
     if (ended.as === null) setEnded({ as: 'finished', here: false });
   }
+  // Stopping, and taking back a Finish or a Stop.
+  const change = useChangeReading(item.id);
   const actions = (
     <Actions
+      change={change}
       item={item}
       page={page}
       ended={ended.as}
@@ -414,5 +419,6 @@ export function useReadingActions(
       isLengthOffered={isLengthOffered && isJustStarted}
     />
   );
-  return { isJustFinished: ended.as === 'finished' && item.reading_status === 'finished', actions };
+  // For a press the page draws itself: its refusal is said with these, and the next press drops it.
+  return { isJustFinished: ended.as === 'finished' && item.reading_status === 'finished', actions, change };
 }

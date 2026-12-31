@@ -144,7 +144,6 @@ function Bar({ percent }: Readonly<{ percent: number | null | undefined }>) {
 function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finishedElsewhere: boolean }>) {
   const { t: itemT } = useTranslation('libraryItem');
   const [atEnd, setAtEnd] = useState(false);
-  const change = useChangeReading(item.id);
   const [typed, setTyped] = useState<Typed | null>(null);
   const [isStopping, setIsStopping] = useState(false);
   const page = {
@@ -153,7 +152,7 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${focusId(item.id)}`)?.focus());
     },
   };
-  const { isJustFinished, actions } = useReadingActions(item, page, { finishedElsewhere, isStartLead: true });
+  const { isJustFinished, actions, change } = useReadingActions(item, page, { finishedElsewhere, isStartLead: true });
   const status = item.reading_status;
   const reading = status === 'reading' ? item.current_reading : null;
   const line = <Line item={item} />;
@@ -212,7 +211,6 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
         }}
       />
       {reading && isLengthUnknown(item.edition) ? <MissingLength item={item} /> : null}
-      <Failure error={change.error} />
       {/* A book just finished takes its rating above. */}
       {isJustFinished || (status === 'not_started' && !item.rating) ? null : <Score item={item} />}
     </div>
