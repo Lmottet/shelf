@@ -15,13 +15,14 @@ use tower::ServiceExt;
 mod app;
 mod auth;
 pub(crate) mod contract;
+pub(crate) mod discord;
 mod google;
 mod library;
 pub(crate) mod migrations;
 mod steps;
 pub(crate) use app::{
     TEST_SHA, TestApp, Users, unreachable_pool, unreachable_state, unreachable_state_with, users,
-    users_with_env,
+    users_at, users_with_env,
 };
 pub(crate) use auth::*;
 pub(crate) use google::{CLIENT_ID, FakeGoogle, IdToken};

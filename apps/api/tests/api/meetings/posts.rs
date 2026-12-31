@@ -9,16 +9,16 @@ use shelf_api::{
 use sqlx::PgPool;
 use time::{Duration, OffsetDateTime, macros::datetime};
 use twilight_model::id::Id;
-use wiremock::{
-    Mock, MockServer, ResponseTemplate,
-    matchers::{method, path as at},
-};
+use wiremock::{MockServer, ResponseTemplate};
 
 use super::{
     create, edit, path,
     pushes::{NOW, cancel},
 };
-use crate::support::*;
+use crate::support::{
+    discord::{answering, join_guild, messages_path, set_guild, taken},
+    *,
+};
 
 /// After anything a test does at [`NOW`].
 const LATER: OffsetDateTime = datetime!(2030-03-01 13:00 UTC);
@@ -34,18 +34,7 @@ async fn club(pool: PgPool) -> Users {
 }
 
 async fn club_with_env(pool: PgPool, env: &[(&str, &str)]) -> Users {
-    let app = TestApp::with_env(pool.clone(), env).await;
-    app.clock.set(NOW);
-    let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
-    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
-    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
-    Users {
-        app,
-        pool,
-        admin,
-        ann,
-        bob,
-    }
+    users_at(pool, env, NOW).await
 }
 
 async fn hear(u: &Users, mut event: Value, id: &str) {
@@ -55,17 +44,8 @@ async fn hear(u: &Users, mut event: Value, id: &str) {
         .expect("handled");
 }
 
-/// A Guild the bot has just joined; returns it as the Admin lists it.
 async fn joined(u: &Users, discord_id: &str) -> Value {
-    let event = include_str!("../discord/events/guild_create.json");
-    let event = serde_json::from_str(event).expect("a captured event");
-    hear(u, event, discord_id).await;
-    let (_, guilds) = api(&u.app, "GET", "/discord/guilds", Some(&u.admin), None).await;
-    let mut guilds = guilds.as_array().unwrap().iter();
-    guilds
-        .find(|g| g["discord_id"] == discord_id)
-        .expect("listed")
-        .clone()
+    join_guild(u, discord_id, "A club").await
 }
 
 async fn removed(u: &Users, discord_id: &str) {
@@ -74,37 +54,14 @@ async fn removed(u: &Users, discord_id: &str) {
     hear(u, event, discord_id).await;
 }
 
-async fn change(u: &Users, guild: &Value, change: Value) {
-    let path = format!("/discord/guilds/{}", guild["id"].as_str().unwrap());
-    let (status, body) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(change)).await;
-    assert_eq!(status, 200, "{body}");
-}
-
 /// A Guild with book club on, posting in `channel`.
 async fn reading_guild(u: &Users, discord_id: &str, channel: &str) -> Value {
     let guild = joined(u, discord_id).await;
     let on = json!({ "book_club_enabled": true, "post_channel_id": channel });
-    change(u, &guild, on).await;
+    set_guild(u, &guild, on).await;
     guild
 }
 
-fn messages_path(channel: &str) -> String {
-    format!("/discord/api/v10/channels/{channel}/messages")
-}
-
-async fn answering(mock: &MockServer, channel: &str, answer: ResponseTemplate) {
-    Mock::given(method("POST"))
-        .and(at(messages_path(channel)))
-        .respond_with(answer)
-        .mount(mock)
-        .await;
-}
-
-fn taken() -> ResponseTemplate {
-    ResponseTemplate::new(200).set_body_json(json!({}))
-}
-
-/// The messages Discord got for `channel`, in order.
 async fn posted(mock: &MockServer, channel: &str) -> Vec<Value> {
     let path = messages_path(channel);
     let requests = mock.received_requests().await.unwrap();
@@ -140,7 +97,7 @@ async fn every_guild_with_book_club_on_is_told_once(pool: PgPool) {
     let u = club(pool).await;
     reading_guild(&u, BOOK_GUILD, BOOK_CHANNEL).await;
     let chess = joined(&u, CHESS_GUILD).await;
-    change(&u, &chess, json!({ "post_channel_id": CHESS_CHANNEL })).await;
+    set_guild(&u, &chess, json!({ "post_channel_id": CHESS_CHANNEL })).await;
     answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
     let dune = shared_edition(&u.pool, "9780441172719", "Dune").await;
     let series = create_series(&u, &u.admin, "Fondation").await;
@@ -274,12 +231,12 @@ async fn a_cancelled_meeting_is_no_longer_announced(pool: PgPool) {
 async fn turning_the_switch_on_replays_nothing(pool: PgPool) {
     let u = club(pool).await;
     let guild = joined(&u, BOOK_GUILD).await;
-    change(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
+    set_guild(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
     answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
     announced(&u).await;
 
     u.app.clock.advance(time::Duration::minutes(1));
-    change(&u, &guild, json!({ "book_club_enabled": true })).await;
+    set_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
     run(&u).await;
 
     assert_eq!(contents(&u, BOOK_CHANNEL).await, [] as [String; 0]);
@@ -291,7 +248,7 @@ async fn a_guild_that_cannot_be_posted_in_is_skipped_for_good(pool: PgPool) {
     let logs = crate::logs::capture();
     let u = club(pool).await;
     let no_channel = joined(&u, BOOK_GUILD).await;
-    change(&u, &no_channel, json!({ "book_club_enabled": true })).await;
+    set_guild(&u, &no_channel, json!({ "book_club_enabled": true })).await;
     let left = reading_guild(&u, CHESS_GUILD, CHESS_CHANNEL).await;
     // Held in memory when the removal comes.
     let held = guild_settings(&u.app.state, Id::new(CHESS_GUILD.parse().unwrap())).await;
@@ -310,7 +267,7 @@ async fn a_guild_that_cannot_be_posted_in_is_skipped_for_good(pool: PgPool) {
     run(&u).await;
     assert_eq!(post_claims(&u).await, 3);
     // Mended afterwards: too late.
-    change(&u, &no_channel, json!({ "post_channel_id": CHESS_CHANNEL })).await;
+    set_guild(&u, &no_channel, json!({ "post_channel_id": CHESS_CHANNEL })).await;
     joined(&u, CHESS_GUILD).await;
     run(&u).await;
 
@@ -331,13 +288,13 @@ async fn a_guild_that_cannot_be_posted_in_is_skipped_for_good(pool: PgPool) {
 async fn a_channel_chosen_through_another_process_is_used_at_once(pool: PgPool) {
     let u = club(pool.clone()).await;
     let guild = joined(&u, BOOK_GUILD).await;
-    change(&u, &guild, json!({ "book_club_enabled": true })).await;
+    set_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
     let other = TestApp::with_env(pool, &[BOT]).await;
     other.clock.set(NOW);
     answering(&other.mock, BOOK_CHANNEL, taken()).await;
     let held = guild_settings(&other.state, Id::new(BOOK_GUILD.parse().unwrap())).await;
     assert_eq!(held.unwrap().expect("joined").post_channel_id, None);
-    change(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
+    set_guild(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
     announced(&u).await;
     // Past the announcement, well before what is held is read again for its age.
     other.clock.set(NOW + Duration::minutes(1));
@@ -606,14 +563,14 @@ async fn a_change_not_yet_quiet_at_the_start_is_never_posted(pool: PgPool) {
 async fn a_change_made_before_the_switch_was_on_is_not_posted(pool: PgPool) {
     let u = club(pool).await;
     let guild = joined(&u, BOOK_GUILD).await;
-    change(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
+    set_guild(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
     answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
     let meeting = announced(&u).await;
     u.app.clock.set(datetime!(2030-03-02 10:00 UTC));
     edit(&u, &meeting, json!({ "place": "Au café" })).await;
 
     u.app.clock.set(datetime!(2030-03-02 10:02 UTC));
-    change(&u, &guild, json!({ "book_club_enabled": true })).await;
+    set_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
 
     assert_eq!(
         posted_at(&u, datetime!(2030-03-02 11:00 UTC)).await,
@@ -770,11 +727,11 @@ async fn a_start_set_after_its_evening_before_has_no_reminder(pool: PgPool) {
 async fn a_reminder_planned_before_the_switch_was_on_is_not_posted(pool: PgPool) {
     let u = club(pool).await;
     let guild = joined(&u, BOOK_GUILD).await;
-    change(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
+    set_guild(&u, &guild, json!({ "post_channel_id": BOOK_CHANNEL })).await;
     answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
     announced(&u).await;
     u.app.clock.set(REMINDER + Duration::minutes(1));
-    change(&u, &guild, json!({ "book_club_enabled": true })).await;
+    set_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
 
     assert_eq!(posted_at(&u, REMINDER + Duration::hours(1)).await, NOTHING);
 }
