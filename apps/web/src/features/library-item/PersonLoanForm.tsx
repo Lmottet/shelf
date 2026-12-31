@@ -11,6 +11,7 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
+import { DialogFooter } from '@/components/ui/dialog';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -124,6 +125,26 @@ export function PersonLoanForm({
     length: (name: string, values: Values) => values.person !== OTHER || isWithin(name.trim(), LIMITS.borrowerName) || 'loan.nameTooLong',
   };
 
+  const saveButton = (
+    <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
+      {t('save')}
+    </Button>
+  );
+  const cancelButton = (
+    <Button
+      type='button'
+      variant={isPlain ? 'outline' : 'ghost'}
+      className={field}
+      disabled={start.isPending}
+      onClick={() => {
+        report(false);
+        onCancel();
+      }}
+    >
+      {cancel}
+    </Button>
+  );
+
   return (
     <FieldMessagesContext value='libraryItem'>
       <Form {...form}>
@@ -171,26 +192,22 @@ export function PersonLoanForm({
               {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
             </Field>
             {/* Level with the controls, under their labels. */}
-            <div className='flex gap-1 sm:pt-5'>
-              <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
-                {t('save')}
-              </Button>
-              <Button
-                type='button'
-                variant='ghost'
-                className={field}
-                disabled={start.isPending}
-                onClick={() => {
-                  report(false);
-                  onCancel();
-                }}
-              >
-                {cancel}
-              </Button>
-            </div>
+            {isPlain ? null : (
+              <div className='flex gap-1 sm:pt-5'>
+                {saveButton}
+                {cancelButton}
+              </div>
+            )}
           </div>
           {start.error ? <ErrorAlert>{t(errorMessageKey(start.error))}</ErrorAlert> : null}
           {query.isError ? <LoadFailure error={query.error} onRetry={() => void query.refetch()} /> : null}
+          {/* A dialog's buttons are at its foot, Cancel first, as in every other. */}
+          {isPlain ? (
+            <DialogFooter>
+              {cancelButton}
+              {saveButton}
+            </DialogFooter>
+          ) : null}
         </form>
       </Form>
     </FieldMessagesContext>

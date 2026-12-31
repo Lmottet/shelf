@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
 
+import { BackLink, type Parent } from '../BackLink';
+
 /** The entries of the list a page was opened from, drawn by that list from live data. */
 type Entries = ReactNode;
 
@@ -75,8 +77,8 @@ export function BesideProvider({ children }: Readonly<{ children: ReactNode }>) 
 
 export const useBeside = () => use(BesideContext);
 
-/** A page alone, or, opened from a list, with that list in a narrow column from 1024 px. */
-export function WithBeside({ children }: Readonly<{ children: ReactNode }>) {
+/** A page alone, under a way up to its `parent`; or, opened from a list, with that list in a narrow column from 1024 px. */
+export function WithBeside({ parent, children }: Readonly<{ parent: Parent; children: ReactNode }>) {
   const { t } = useTranslation();
   const router = useRouter();
   const { entries, stepsBack } = useBeside();
@@ -93,7 +95,14 @@ export function WithBeside({ children }: Readonly<{ children: ReactNode }>) {
     list.scrollTop += at.top - frame.top - (frame.height - at.height) / 2;
   }, [pathname]);
 
-  if (!entries) return <>{children}</>;
+  if (!entries) {
+    return (
+      <div className='flex min-w-0 flex-col gap-4'>
+        <BackLink to={parent} />
+        {children}
+      </div>
+    );
+  }
   return (
     <div className='grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8'>
       {/* The way back stands over the list, so that it costs the page no row. */}

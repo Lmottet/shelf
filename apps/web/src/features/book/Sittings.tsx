@@ -15,7 +15,7 @@ import { useMinutesLength } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
 import { formatMeetingDay, formatMeetingTimes } from '@/utils/format';
 
-import { AskFirst, Failure, touch, useEditing } from './Parts';
+import { Failure, RowMenu, touch, useEditing } from './Parts';
 
 /** "Saturday 10 January · 20:00 – 21:00 · 1 h 00"; a running one has only its start. */
 export function useSittingLine() {
@@ -67,36 +67,26 @@ export function SittingHistory({ item, readingId }: Readonly<{ item: OwnLibraryI
                   />
                 </div>
               ) : (
-                <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='flex items-center justify-between gap-2'>
                   <span className='tabular text-sm'>{said}</span>
-                  <span className='flex gap-1'>
-                    {/* A running one is stopped by the timer, not corrected here. */}
-                    {sitting.ended_at ? (
-                      <Button
-                        ref={opener(sitting.id)}
-                        variant='ghost'
-                        size='sm'
-                        className={touch}
-                        aria-label={t('correctEntry', { entry: said })}
-                        onClick={() => {
-                          start(sitting.id);
-                        }}
-                      >
-                        {t('correct')}
-                      </Button>
-                    ) : null}
-                    <AskFirst
-                      label={t('remove')}
-                      name={t('removeEntry', { entry: said })}
-                      title={t('removeSittingTitle')}
-                      description={said}
-                      confirm={t('remove')}
-                      isBusy={remove.isPending}
-                      onConfirm={() => {
-                        remove.mutate({ ...where, sittingId: sitting.id });
-                      }}
-                    />
-                  </span>
+                  <RowMenu
+                    opener={opener(sitting.id)}
+                    name={said}
+                    title={t('removeSittingTitle')}
+                    description={said}
+                    isBusy={remove.isPending}
+                    // A running one is stopped by the timer, not corrected here.
+                    onCorrect={
+                      sitting.ended_at
+                        ? () => {
+                            start(sitting.id);
+                          }
+                        : undefined
+                    }
+                    onDelete={() => {
+                      remove.mutate({ ...where, sittingId: sitting.id });
+                    }}
+                  />
                 </div>
               )}
             </li>

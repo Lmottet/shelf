@@ -2,6 +2,7 @@ import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
+import { BackLink } from '@/capabilities/navigation/BackLink';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { SectionWithTabs } from '@/components/layout/SectionWithTabs';
@@ -39,6 +40,7 @@ export function MemberLayout({ libraryId }: Readonly<{ libraryId: string }>) {
         if (items.length === 0) {
           return (
             <div className='flex flex-col gap-4'>
+              <BackLink to='group' />
               <PageTitle>{name}</PageTitle>
               <p>{t('noBook')}</p>
             </div>
@@ -54,9 +56,12 @@ export function MemberLayout({ libraryId }: Readonly<{ libraryId: string }>) {
           hasStats ? { label: t('stats'), link: links.stats } : null,
         ].filter((tab) => tab !== null);
         return (
-          <SectionWithTabs title={name} navLabel={t('nav')} tabs={tabs}>
-            <Outlet />
-          </SectionWithTabs>
+          <div className='flex flex-col gap-4'>
+            <BackLink to='group' />
+            <SectionWithTabs title={name} navLabel={t('nav')} tabs={tabs}>
+              <Outlet />
+            </SectionWithTabs>
+          </div>
         );
       }}
     </Loaded>

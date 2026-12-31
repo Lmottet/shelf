@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition, SeriesPage as Series } from '@shelf/contract/model';
 import { formatLabelKey } from '@shelf/shared';
 
+import { BackLink } from '@/capabilities/navigation/BackLink';
 import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { Loaded } from '@/components/feedback/Loaded';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
@@ -117,6 +118,7 @@ export function SeriesPage() {
 
   return (
     <div key={seriesId} className='flex w-full max-w-3xl min-w-0 flex-col gap-6'>
+      <BackLink to='library' />
       <Loaded query={series} isOneThing>
         {(found) => <Books series={found} />}
       </Loaded>

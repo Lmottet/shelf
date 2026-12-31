@@ -227,10 +227,10 @@ describe('The timer on Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
-    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
     expect(isRemoved).toBe(false);
     server.use(get(getGetRunningSittingUrl(), () => HttpResponse.json({ sitting: null })));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Kindred' })).not.toBeInTheDocument();
@@ -245,8 +245,8 @@ describe('The timer on Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
-    await user.click(await screen.findByRole('button', { name: 'Discard' }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByRole('alert')).toBeVisible();
     await user.type(screen.getByLabelText('End'), '2026-01-10T21:00');
     await user.click(screen.getByRole('button', { name: 'Save the times' }));

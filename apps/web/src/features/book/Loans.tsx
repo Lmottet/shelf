@@ -23,7 +23,7 @@ import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturn
 import { useOtherMembers } from '@/domain/member/queries';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 
-import { AskFirst, Failure, field, filled, FormButtons, Section, touch, unlabelled, useEditing } from './Parts';
+import { Failure, field, filled, FormButtons, RowMenu, Section, touch, unlabelled, useEditing } from './Parts';
 import { useWording } from './wording';
 
 /** A Loan of yours or to you, whoever recorded it. */
@@ -328,36 +328,24 @@ export function LoanHistory({ item }: Readonly<{ item: OwnLibraryItem }>) {
               {editing === loan.id ? (
                 <LoanEdit loan={loan} onClose={close} />
               ) : (
-                <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='flex items-start justify-between gap-2'>
                   <p className='text-sm wrap-anywhere'>
                     {said}
                     <span className='tabular block text-muted-foreground'>{span(loan.started_on, loan.returned_on, !loan.returned_on)}</span>
                   </p>
-                  <div className='flex gap-1 max-sm:-ml-3 sm:-mr-3'>
-                    <Button
-                      ref={opener(loan.id)}
-                      variant='ghost'
-                      size='sm'
-                      className={touch}
-                      aria-label={t('correctLoan', { loan: said })}
-                      onClick={() => {
-                        open(loan.id);
-                      }}
-                    >
-                      {t('correct')}
-                    </Button>
-                    <AskFirst
-                      label={t('delete')}
-                      name={t('deleteLoan', { loan: said })}
-                      title={t('deleteLoanTitle')}
-                      description={t(loan.isShared ? 'deleteLoanDescription' : 'deleteOwnLoanDescription', { loan: said })}
-                      confirm={t('delete')}
-                      isBusy={remove.isPending}
-                      onConfirm={() => {
-                        remove.mutate(loan.id);
-                      }}
-                    />
-                  </div>
+                  <RowMenu
+                    opener={opener(loan.id)}
+                    name={said}
+                    title={t('deleteLoanTitle')}
+                    description={t(loan.isShared ? 'deleteLoanDescription' : 'deleteOwnLoanDescription', { loan: said })}
+                    isBusy={remove.isPending}
+                    onCorrect={() => {
+                      open(loan.id);
+                    }}
+                    onDelete={() => {
+                      remove.mutate(loan.id);
+                    }}
+                  />
                 </div>
               )}
             </li>

@@ -52,8 +52,6 @@ export interface ReadingParts {
 export interface ReadingOptions {
   /** It was finished somewhere else, and not yet said so here. */
   finishedElsewhere?: boolean;
-  /** Many books stand together: Start is an icon. */
-  isCompact?: boolean;
   /** The page places the parts itself, and offers Start where it wants it. */
   arrange?: (parts: ReadingParts) => ReactNode;
   /** What the menu beside Finish holds; none where the page offers to abandon itself. `abandon` is a card, `all` a shelf. */
@@ -251,7 +249,7 @@ function CopyMenu({ item, page, readingId, isShelf, isBusy, change, onEnded, onP
   );
 }
 
-interface StandingProps extends Pick<ReadingActionsProps, 'item' | 'page' | 'isCompact' | 'onStarted'> {
+interface StandingProps extends Pick<ReadingActionsProps, 'item' | 'page' | 'onStarted'> {
   isShelf: boolean;
   onPosition: OnPosition;
   finish: ReactNode;
@@ -260,7 +258,7 @@ interface StandingProps extends Pick<ReadingActionsProps, 'item' | 'page' | 'isC
 }
 
 /** Where the page places nothing itself: one row, with the timer in it on a shelf. */
-function Standing({ item, page, isCompact, onStarted, isShelf, onPosition, finish, menu, after }: Readonly<StandingProps>) {
+function Standing({ item, page, onStarted, isShelf, onPosition, finish, menu, after }: Readonly<StandingProps>) {
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
   const buttons = (
     <>
@@ -271,7 +269,7 @@ function Standing({ item, page, isCompact, onStarted, isShelf, onPosition, finis
   return (
     <div className='flex flex-col items-start gap-1'>
       <div className='flex flex-wrap items-center gap-2 empty:hidden'>
-        <StartReading item={item} page={page} isCompact={isCompact} onStarted={onStarted} />
+        <StartReading item={item} page={page} onStarted={onStarted} />
         {isShelf ? null : buttons}
       </div>
       {isShelf ? (
@@ -319,19 +317,7 @@ function useLogging(item: OwnLibraryItem, onPosition: OnPosition): Pick<ReadingP
   };
 }
 
-function Actions({
-  item,
-  page,
-  ended,
-  isUndoable,
-  onEnded,
-  onStarted,
-  isCompact,
-  menu,
-  isLengthOffered,
-  arrange,
-  change,
-}: Readonly<ReadingActionsProps>) {
+function Actions({ item, page, ended, isUndoable, onEnded, onStarted, menu, isLengthOffered, arrange, change }: Readonly<ReadingActionsProps>) {
   const finish = useFinishReading(item);
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
   // Read again meanwhile: what it came to before is no longer said.
@@ -406,7 +392,6 @@ function Actions({
       item={item}
       page={page}
       isShelf={isShelf}
-      isCompact={isCompact}
       onStarted={onStarted}
       onPosition={onPosition}
       finish={finishButton}
@@ -424,7 +409,7 @@ function Actions({
 export function useReadingActions(
   item: OwnLibraryItem,
   page: ActingPage,
-  { finishedElsewhere = false, isCompact = false, menu = 'none', isLengthOffered = false, arrange }: ReadingOptions = {},
+  { finishedElsewhere = false, menu = 'none', isLengthOffered = false, arrange }: ReadingOptions = {},
 ) {
   // A book finished elsewhere and not yet said so gets the same line and rating as one finished here.
   const [ended, setEnded] = useState<{ as: Ended; here: boolean }>({ as: finishedElsewhere ? 'finished' : null, here: false });
@@ -447,7 +432,6 @@ export function useReadingActions(
       onEnded={(as) => {
         setEnded({ as, here: true });
       }}
-      isCompact={isCompact}
       menu={menu}
       arrange={arrange}
       onStarted={() => {

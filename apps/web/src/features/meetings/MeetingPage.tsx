@@ -139,7 +139,7 @@ export function MeetingPage() {
   useDocumentTitle(meeting.data ? formatMeetingDay(meeting.data.starts_at, language, openedAt) : t('meeting'));
 
   return (
-    <WithBeside>
+    <WithBeside parent='meetings'>
       <div key={meetingId} className='flex w-full max-w-3xl min-w-0 flex-col gap-8'>
         <Loaded query={meeting} isOneThing>
           {(found) => <Details meeting={found} now={openedAt} />}

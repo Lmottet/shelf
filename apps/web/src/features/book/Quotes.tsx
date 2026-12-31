@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAddQuote, useChangeQuote, useQuotes, useRemoveQuote } from '@/domain/library-item/record';
 
-import { AskFirst, bare, Failure, field, filled, FormButtons, Section, touch, useEditing } from './Parts';
+import { bare, Failure, field, filled, FormButtons, RowMenu, Section, touch, useEditing } from './Parts';
 
 /** A passage as copied, with where it is and what you said of it. */
 export function QuoteText({ quote }: Readonly<{ quote: Quote }>) {
@@ -168,34 +168,22 @@ export function Quotes({ item }: Readonly<{ item: OwnLibraryItem }>) {
               {editing === quote.id ? (
                 <QuoteForm item={item} quote={quote} onClose={close} />
               ) : (
-                <>
+                <div className='flex items-start justify-between gap-2'>
                   <QuoteText quote={quote} />
-                  <div className='-ml-3 flex gap-1'>
-                    <Button
-                      ref={opener(quote.id)}
-                      variant='ghost'
-                      size='sm'
-                      className={touch}
-                      aria-label={t('correctQuote', { number: index + 1 })}
-                      onClick={() => {
-                        open(quote.id);
-                      }}
-                    >
-                      {t('correct')}
-                    </Button>
-                    <AskFirst
-                      label={t('remove')}
-                      name={t('removeQuote', { number: index + 1 })}
-                      title={t('removeQuoteTitle')}
-                      description={t('removeQuoteDescription')}
-                      confirm={t('remove')}
-                      isBusy={remove.isPending}
-                      onConfirm={() => {
-                        remove.mutate(quote.id);
-                      }}
-                    />
-                  </div>
-                </>
+                  <RowMenu
+                    opener={opener(quote.id)}
+                    name={t('quoteNamed', { number: index + 1 })}
+                    title={t('removeQuoteTitle')}
+                    description={t('removeQuoteDescription')}
+                    isBusy={remove.isPending}
+                    onCorrect={() => {
+                      open(quote.id);
+                    }}
+                    onDelete={() => {
+                      remove.mutate(quote.id);
+                    }}
+                  />
+                </div>
               )}
             </li>
           ))}

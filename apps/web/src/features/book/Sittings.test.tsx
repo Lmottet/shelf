@@ -97,7 +97,8 @@ describe('The reading times of a book', () => {
   it('corrects one', async () => {
     const { user, asked } = await openTimes();
 
-    await user.click(screen.getByRole('button', { name: /^Edit: .*January 10/ }));
+    await user.click(screen.getByRole('button', { name: /^Actions: .*January 10/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
     const end = screen.getByLabelText('End');
     expect(end).toHaveValue('2026-01-10T21:00');
     await user.clear(end);
@@ -111,9 +112,10 @@ describe('The reading times of a book', () => {
   it('removes one after asking', async () => {
     const { user, asked } = await openTimes();
 
-    await user.click(screen.getByRole('button', { name: /^Remove: .*January 10/ }));
+    await user.click(screen.getByRole('button', { name: /^Actions: .*January 10/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
     expect(asked).toEqual([]);
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText('No reading times yet.')).toBeVisible();
     expect(asked).toEqual([['remove']]);
@@ -125,8 +127,9 @@ describe('A reading time that could not be removed', () => {
     const { user } = await openTimes();
     server.use(del(getRemoveSittingUrl(':id', ':readingId', ':sittingId'), () => problemResponse(aProblem(409, 'conflict'))));
 
-    await user.click(screen.getByRole('button', { name: /^Remove: .*January 10/ }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: /^Actions: .*January 10/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByRole('alert')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Add a reading time' }));
     await user.type(screen.getByLabelText('Start'), '2026-01-09T08:00');
@@ -152,8 +155,9 @@ describe('A reading time that could not be added', () => {
     await user.click(screen.getByRole('button', { name: 'Save the times' }));
     const alert = await screen.findByRole('alert');
     const first = alert.textContent;
-    await user.click(screen.getByRole('button', { name: /^Remove: .*January 10/ }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: /^Actions: .*January 10/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).not.toBe(first);

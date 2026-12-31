@@ -144,7 +144,7 @@ describe('A book', () => {
     await expect(screen.findByRole('combobox', { name: 'Lent by' }, { timeout: 500 })).rejects.toThrow();
   });
 
-  it('abandons a Reading today, and offers to resume or read again', async () => {
+  it('abandons a Reading today, and offers to resume or start over', async () => {
     const item = anItem('Kindred', { reading: true });
     const library = fakeLibrary(item);
     reads(item);
@@ -161,7 +161,7 @@ describe('A book', () => {
     await user.click(await screen.findByRole('button', { name: /^Actions: / }));
     await user.click(await screen.findByRole('menuitem', { name: 'Abandon reading' }));
     expect(await screen.findByRole('button', { name: 'Resume' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Read Kindred again' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Start Kindred over' })).toBeVisible();
     expect(sent).toEqual([{ outcome: 'abandoned', finished_on: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string }]);
 
     await user.click(screen.getByRole('button', { name: 'Resume' }));
@@ -530,7 +530,8 @@ describe('What a book page does with what was typed', () => {
     reads(item, { quotes: [{ ...aQuote(item), location: { kind: 'page', number: 3 } }] });
     const { user, router } = open(item);
 
-    await user.click(await screen.findByRole('button', { name: 'Edit quote 1' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions: quote 1' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Where' }), 'chapter');
 
     await expectAsked(router);
@@ -564,7 +565,8 @@ describe('What a book page does with what was typed', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Actions: / }));
     await user.click(await screen.findByRole('menuitem', { name: 'Progress' }));
-    await user.click(await screen.findByRole('button', { name: /^Edit: .*·/ }));
+    await user.click(await screen.findByRole('button', { name: /^Actions: .*·/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
     await user.clear(screen.getByRole('textbox', { name: 'Minutes' }));
     await user.type(screen.getByRole('textbox', { name: 'Minutes' }), '90');
     await user.click(screen.getByRole('button', { name: 'Save' }));

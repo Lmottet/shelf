@@ -13,6 +13,7 @@ import { latestPress } from '@/components/feedback/latest-press';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
 import { Button } from '@/components/ui/button';
+import { DialogFooter } from '@/components/ui/dialog';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useRemoveSeries, useSeriesSearch, useSetSeries } from '@/domain/series/queries';
@@ -74,15 +75,6 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
             <Field control={form.control} name='position' label={t('seriesPosition')} className='gap-1.5'>
               {(input) => <Input maxLength={LIMITS.seriesPosition} className={`tabular w-24 ${field}`} {...input} />}
             </Field>
-            {/* A new one's fields start at the top: level with their controls, under the labels. */}
-            <div className={cn('flex gap-1', !entry && 'sm:pt-5')}>
-              <Button type='submit' variant='outline' className={field} disabled={set.isPending}>
-                {t('save')}
-              </Button>
-              <Button type='button' variant='ghost' className={field} disabled={set.isPending} onClick={onClose}>
-                {t('cancel')}
-              </Button>
-            </div>
           </div>
           {entry ? (
             <div className='self-start'>
@@ -110,6 +102,15 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
             </div>
           ) : null}
           {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
+          {/* Its form is a dialog's: Cancel then Save at its foot, as in every other. */}
+          <DialogFooter>
+            <Button type='button' variant='outline' className={field} disabled={set.isPending} onClick={onClose}>
+              {t('cancel')}
+            </Button>
+            <Button type='submit' className={field} disabled={set.isPending}>
+              {t('save')}
+            </Button>
+          </DialogFooter>
         </form>
       </Form>
     </FieldMessagesContext>
