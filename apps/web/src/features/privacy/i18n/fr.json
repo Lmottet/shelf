@@ -14,7 +14,7 @@
   },
   "access": {
     "title": "Qui y a accès",
-    "members": "Les membres voient tout le contenu des bibliothèques des autres, notes comprises, sauf les temps de lecture, que seule la personne concernée peut voir. Les adresses e-mail ne sont pas visibles non plus. Une partie peut apparaître sur Discord, et le nom affiché sur le blog public.",
+    "members": "Les membres voient tout le contenu des bibliothèques des autres, notes comprises, sauf les temps de lecture, que seule la personne concernée peut voir. L’e-mail de chacun reste aussi caché. Une partie peut apparaître sur Discord, et le nom affiché sur le blog public.",
     "providers": "Des prestataires traitent des données pour le service : Render, Neon, Cloudflare, Google, GitHub, Sentry, Anthropic, Discord et Expo. Certains sont américains, et des données peuvent donc sortir de l’Union européenne."
   },
   "retention": {
