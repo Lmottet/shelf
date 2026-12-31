@@ -61,11 +61,19 @@ pub(crate) struct Reading {
     pub(crate) entries: Vec<Entry>,
 }
 
+/// That a Reading was finished.
+#[derive(Clone, Copy)]
+pub(crate) struct Finish {
+    /// Null when the date is unknown.
+    pub(crate) on: Option<Date>,
+}
+
 impl Reading {
-    /// `Some` once finished, holding the day when it is known; `None` while
-    /// open, or abandoned.
-    pub(crate) fn finish(&self) -> Option<Option<Date>> {
-        (self.outcome == Some(Outcome::Finished)).then_some(self.finished_on)
+    /// `None` while open, or abandoned.
+    pub(crate) fn finish(&self) -> Option<Finish> {
+        (self.outcome == Some(Outcome::Finished)).then_some(Finish {
+            on: self.finished_on,
+        })
     }
 }
 

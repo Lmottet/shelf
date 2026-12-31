@@ -10,7 +10,7 @@ use super::Period;
 use crate::{
     editions::Length,
     progress::ProgressUnit,
-    readings::history::{Entry, History},
+    readings::history::{Entry, Finish, History},
 };
 
 /// The pages one Reading gained on one day, never zero.
@@ -78,7 +78,7 @@ fn point(unit: ProgressUnit, position: i32, length: Length) -> Option<i64> {
 /// count there is nothing to gain.
 fn daily_gains(
     length: Length,
-    finish: Option<Option<Date>>,
+    finish: Option<Finish>,
     entries: &[Entry],
 ) -> BTreeMap<Option<Date>, i64> {
     let Some(page_count) = length.page_count.map(i64::from) else {
@@ -87,7 +87,7 @@ fn daily_gains(
     let points = entries
         .iter()
         .filter_map(|e| Some((Some(e.on), point(e.unit, e.position, length)?)));
-    let finish = finish.map(|on| (on, page_count));
+    let finish = finish.map(|finish| (finish.on, page_count));
 
     past_furthest(points.chain(finish))
 }
@@ -195,7 +195,7 @@ mod tests {
     }
 
     fn gained(length: Length, finished: Option<Date>, entries: &[Entry]) -> Vec<(Date, i64)> {
-        daily_gains(length, finished.map(Some), entries)
+        daily_gains(length, finished.map(|on| Finish { on: Some(on) }), entries)
             .into_iter()
             .filter_map(|(on, pages)| Some((on?, pages)))
             .collect()
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn a_finish_on_an_unknown_date_gains_the_rest_on_no_day() {
         let entries = pages(&[(30, FIRST)]);
-        let read = daily_gains(LENGTH, Some(None), &entries);
+        let read = daily_gains(LENGTH, Some(Finish { on: None }), &entries);
         assert_eq!(read, BTreeMap::from([(Some(FIRST), 30), (None, 70)]));
     }
 

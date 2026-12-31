@@ -38,7 +38,7 @@ fn total(history: &History, period: Period, points: fn(&Reading) -> Vec<Point>) 
 
 /// The point a finish reaches, `all` of the book, if `reading` is finished.
 fn finish(reading: &Reading, all: i64) -> Option<Point> {
-    reading.finish().map(|on| (on, all))
+    reading.finish().map(|finish| (finish.on, all))
 }
 
 /// How many chapters are behind after each entry, then all of them on a finish.
