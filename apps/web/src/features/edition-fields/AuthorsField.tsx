@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { AuthorRef } from '@shelf/contract/model';
 
+import { OrderedList } from '@/components/form/OrderedList';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,25 +46,6 @@ export function AuthorsField({ chosen, onChange, typed, onType, isOrdered = fals
   const suggested = name ? (search.data ?? []).filter((author) => chosen.every((other) => other.id !== author.id)) : [];
   const isNew = name !== '' && [...suggested, ...chosen].every((author) => !isSame(author.name, name));
 
-  const listRef = useRef<HTMLOListElement>(null);
-  const refocusRef = useRef<string>(null);
-
-  // A row moved takes its buttons with it, which drops the focus.
-  useEffect(() => {
-    if (!refocusRef.current) return;
-    listRef.current?.querySelector<HTMLElement>(`[data-move="${CSS.escape(refocusRef.current)}"]`)?.focus();
-    refocusRef.current = null;
-  }, [chosen]);
-
-  const move = (from: number, by: -1 | 1) => {
-    const next = [...chosen];
-    const [moved] = next.splice(from, 1);
-    if (!moved || from + by < 0 || from + by > next.length) return;
-    next.splice(from + by, 0, moved);
-    refocusRef.current = `${moved.id ?? moved.name}:${by}`;
-    onChange(next);
-  };
-
   const remove = (author: ChosenAuthor) => {
     onChange(chosen.filter((other) => other !== author));
     inputRef.current?.focus();
@@ -80,47 +62,18 @@ export function AuthorsField({ chosen, onChange, typed, onType, isOrdered = fals
       <Label id={`${id}-label`} htmlFor={id}>
         {t('authors')}
       </Label>
-      {isOrdered && chosen.length > 0 ? (
-        <ol ref={listRef} aria-labelledby={`${id}-label`} className='flex flex-col divide-y border-y'>
-          {chosen.map((author, index) => (
-            <li key={author.id ?? author.name} className='flex items-center gap-3 py-1'>
-              <span className='tabular w-5 shrink-0 text-right text-sm text-muted-foreground'>{index + 1}</span>
-              <span className='min-w-0 flex-1 wrap-anywhere'>{author.name}</span>
-              <span className='flex shrink-0'>
-                {([-1, 1] as const).map((by) => (
-                  <Button
-                    key={by}
-                    type='button'
-                    variant='ghost'
-                    size='icon-sm'
-                    className='aria-disabled:opacity-40 max-sm:size-11'
-                    data-move={`${author.id ?? author.name}:${by}`}
-                    aria-label={t(by === -1 ? 'moveUp' : 'moveDown', { name: author.name })}
-                    // Not `disabled`, which would drop the focus of one that reached the end.
-                    aria-disabled={index + by < 0 || index + by >= chosen.length}
-                    onClick={() => {
-                      move(index, by);
-                    }}
-                  >
-                    {by === -1 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
-                  </Button>
-                ))}
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-sm'
-                  className='max-sm:size-11'
-                  aria-label={t('removeAuthor', { name: author.name })}
-                  onClick={() => {
-                    remove(author);
-                  }}
-                >
-                  <X aria-hidden />
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ol>
+      {isOrdered ? (
+        <OrderedList
+          aria-labelledby={`${id}-label`}
+          items={chosen}
+          onChange={onChange}
+          keyOf={(author) => author.id ?? author.name}
+          labels={({ name }) => ({ up: t('moveUp', { name }), down: t('moveDown', { name }), remove: t('removeAuthor', { name }) })}
+          onRemoved={() => inputRef.current?.focus()}
+          rowClassName='py-1'
+        >
+          {(author) => <span className='min-w-0 flex-1 wrap-anywhere'>{author.name}</span>}
+        </OrderedList>
       ) : null}
       {!isOrdered && chosen.length > 0 ? (
         <ul className='flex flex-wrap gap-2'>
