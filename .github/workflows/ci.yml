@@ -79,8 +79,9 @@ jobs:
               - clippy.toml
               # The API's contract tests include it.
               - openapi.json
-              # The Rust job tests the release's migration check: it has Postgres and sqlx.
+              # The Rust job tests the release's scripts: its migration check needs Postgres and sqlx.
               - infra/try-migrations*.mjs
+              - infra/release*.mjs
               - .nvmrc
               # prod_copy.rs includes them.
               - infra/pull-prod.sh
@@ -265,6 +266,9 @@ jobs:
       - name: The release's migration check
         if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: node --test infra/try-migrations.test.mjs
+      - name: The release's steps
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        run: node --test infra/release.test.mjs
 
   contract:
     name: Contract
