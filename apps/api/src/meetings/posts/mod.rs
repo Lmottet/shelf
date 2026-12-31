@@ -17,7 +17,7 @@ use crate::error::log_failure;
 use crate::{
     discord::{
         self,
-        posts::{self, NotPosted},
+        posts::{self, Resend},
     },
     error::ApiError,
     state::AppState,
@@ -270,7 +270,10 @@ async fn deliver(
                 meeting_id = %meeting, guild_id = %guild, ?kind,
                 "Meeting post not sent"
             );
-            may_be_taken_later(error)
+            // Unlike a timed post, a Meeting post also takes the risk of a
+            // double: an answer lost once Discord had the message looks the
+            // same as a message it never got.
+            error.resend() != Resend::Never
         }
         // Nothing was sent.
         Err(_) => true,
@@ -280,20 +283,6 @@ async fn deliver(
         log_failure!(&error, meeting_id = %meeting, guild_id = %guild, "post claim not given back");
     }
     posted.map(|_| again)
-}
-
-/// Whether a post that failed this way is tried again: Discord could not be
-/// reached, answered a server error or refused the token. Any other refusal is
-/// of the channel, which is skipped for good.
-///
-/// `Unanswered` also covers an answer lost once Discord had the message, which
-/// then is posted twice: the sender cannot tell the two apart.
-fn may_be_taken_later(error: &NotPosted) -> bool {
-    match error {
-        NotPosted::NoChannel => false,
-        NotPosted::Refused(status) => *status == 401 || *status >= 500,
-        NotPosted::NoBot | NotPosted::Settings(_) | NotPosted::Unanswered => true,
-    }
 }
 
 /// Take the claim; None when this process did not. The Meeting and the switch
