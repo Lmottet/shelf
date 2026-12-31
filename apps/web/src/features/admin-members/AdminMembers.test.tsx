@@ -345,7 +345,7 @@ describe('changing the email of a member', () => {
     [409, 'email_of_user', 'This address belongs to another member.'],
     [409, 'email_invited', 'This address is invited: revoke the invitation first.'],
     [422, 'validation', 'That isn’t an email address.'],
-  ])('says why it was refused (%s %s)', async (status, code, said) => {
+  ] as const)('says why it was refused (%s %s)', async (status, code, said) => {
     api();
     server.use(http.put(emailUrl, () => problemResponse(aProblem(status, code))));
     const { user } = renderApp('/admin/members', en);

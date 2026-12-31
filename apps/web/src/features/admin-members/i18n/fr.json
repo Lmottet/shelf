@@ -43,7 +43,7 @@
     "copyNamed": "Copier le message pour {{email}}",
     "copied": "Message copié",
     "failed": "Ça n’a pas marché : sélectionne le message et copie-le.",
-    "signInText": "Tu peux de nouveau te connecter à Hexbound : va sur {{url}} et connecte-toi avec le compte Google de {{email}}."
+    "signInText": "Tu peux de nouveau te connecter à Hexbound : va sur {{url}} et connecte-toi avec le compte Google de {{email}}."
   },
   "disabled": "Désactivé",
   "awaited": "Nouvelle connexion attendue",
@@ -63,6 +63,6 @@
     "submit": "Changer",
     "ofUser": "Cette adresse appartient à un autre membre.",
     "ofAdmin": "Cette adresse est réservée à un administrateur.",
-    "invited": "Cette adresse est invitée : il faut d’abord annuler l’invitation."
+    "invited": "Cette adresse est invitée : il faut d’abord annuler l’invitation."
   }
 }
