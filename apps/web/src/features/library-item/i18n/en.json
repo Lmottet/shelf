@@ -36,7 +36,9 @@
     "more": "More actions: {{title}}",
     "abandon": "Abandon reading",
     "logProgress": "Log where I am",
-    "timerSaved": "The timer stopped, your time is kept."
+    "timerSaved": "The timer stopped, your time is kept.",
+    "startOver": "Start over",
+    "startOverBook": "Start {{title}} over"
   },
   "length": {
     "title": "How long is this book?",
@@ -127,13 +129,13 @@
     "from": "Start",
     "to": "End",
     "save": "Save the times",
-    "discard": "Discard",
+    "discard": "Delete",
     "open": "Open {{title}}",
     "switchTitle": "A timer is already running",
     "switchDescription": "It is on “{{title}}”.",
     "switch": "Stop it and start",
     "missing": "Enter a time.",
-    "discardTitle": "Discard this timer?",
+    "discardTitle": "Delete this timer?",
     "discardDescription": "Its reading time will not be kept.",
     "pause": "Pause",
     "pauseBook": "Pause timer: {{title}}",

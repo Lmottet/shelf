@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { BookDown, Bookmark, Eraser, Handshake, ListPlus, Menu, Pencil, Play, Trash2 } from 'lucide-react';
+import { BookDown, Bookmark, Eraser, Handshake, ListPlus, Menu, Pencil, Trash2, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
@@ -35,6 +35,7 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
     error: latestPress(change, clear, set, removal).error,
     dialog: removal.dialog,
     remove: removal.start,
+    isWished: item.ownership === 'wishlist',
     // Abandoned books keep theirs on the page: it takes the abandon back.
     resume: finished
       ? () => {
@@ -71,8 +72,8 @@ function CopyItems({ actions, onLend }: Readonly<{ actions: ReturnType<typeof us
       ) : null}
       {resume ? (
         <DropdownMenuItem onSelect={resume}>
-          <Play aria-hidden />
-          {t('resume')}
+          <Undo2 aria-hidden />
+          {t('unfinish')}
         </DropdownMenuItem>
       ) : null}
       {clearRating ? (
@@ -163,7 +164,7 @@ function Shell({ edition, copy, itemId }: Readonly<ShellProps>) {
               <DropdownMenuSeparator />
               <DropdownMenuItem variant='destructive' onSelect={copy.remove}>
                 <Trash2 aria-hidden />
-                {t('removeBook')}
+                {t(copy.isWished ? 'removeWish' : 'removeBook')}
               </DropdownMenuItem>
             </>
           ) : null}

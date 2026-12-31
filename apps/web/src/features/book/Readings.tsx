@@ -32,7 +32,7 @@ import {
 import { AbandonItem } from '@/features/library-item/AbandonItem';
 import { positionTyped, unitOf } from '@/features/library-item/position';
 
-import { AskFirst, bare, Failure, field, filled, FormButtons, Section, touch, unlabelled, useEditing } from './Parts';
+import { bare, Failure, field, filled, FormButtons, RowMenu, Section, touch, unlabelled, useEditing } from './Parts';
 import { SittingHistory } from './Sittings';
 import { useWording } from './wording';
 
@@ -212,33 +212,21 @@ function ProgressHistory({ item, reading }: Readonly<{ item: OwnLibraryItem; rea
               {editing === entry.id ? (
                 <EntryForm item={item} reading={reading} entry={entry} onClose={close} />
               ) : (
-                <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='flex items-center justify-between gap-2'>
                   <span className='tabular text-sm'>{said}</span>
-                  <span className='flex gap-1'>
-                    <Button
-                      ref={opener(entry.id)}
-                      variant='ghost'
-                      size='sm'
-                      className={touch}
-                      aria-label={t('correctEntry', { entry: said })}
-                      onClick={() => {
-                        open(entry.id);
-                      }}
-                    >
-                      {t('correct')}
-                    </Button>
-                    <AskFirst
-                      label={t('remove')}
-                      name={t('removeEntry', { entry: said })}
-                      title={t('removeEntryTitle')}
-                      description={said}
-                      confirm={t('remove')}
-                      isBusy={remove.isPending}
-                      onConfirm={() => {
-                        remove.mutate(entry.id);
-                      }}
-                    />
-                  </span>
+                  <RowMenu
+                    opener={opener(entry.id)}
+                    name={said}
+                    title={t('removeEntryTitle')}
+                    description={said}
+                    isBusy={remove.isPending}
+                    onCorrect={() => {
+                      open(entry.id);
+                    }}
+                    onDelete={() => {
+                      remove.mutate(entry.id);
+                    }}
+                  />
                 </div>
               )}
             </li>
@@ -347,7 +335,7 @@ export function ReadingEntry({
               }}
             >
               <Trash2 aria-hidden />
-              {t('remove')}
+              {t('delete')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -358,7 +346,7 @@ export function ReadingEntry({
         title={t('removeReadingTitle')}
         description={t('removeReadingDescription', { reading: said })}
         cancel={t('cancel')}
-        confirm={t('remove')}
+        confirm={t('delete')}
         onConfirm={() => {
           remove.mutate(reading.id);
         }}

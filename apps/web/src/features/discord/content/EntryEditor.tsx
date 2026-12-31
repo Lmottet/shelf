@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { useNavigate, type LinkProps } from '@tanstack/react-router';
+import { Link, useNavigate, type LinkProps } from '@tanstack/react-router';
 
 import { useFormState } from 'react-hook-form';
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
@@ -95,9 +95,15 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
             {children}
             {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
             <div className='flex flex-wrap justify-between gap-3'>
-              <Button type='submit' disabled={isBusy}>
-                {t('save')}
-              </Button>
+              <div className='flex flex-wrap gap-2'>
+                <Button type='submit' disabled={isBusy}>
+                  {t('save')}
+                </Button>
+                {/* Asks first, like any way out, when something is not saved. */}
+                <Button asChild variant='ghost'>
+                  <Link to={listTo}>{t('cancel')}</Link>
+                </Button>
+              </div>
               {removal ? (
                 <ConfirmDialog
                   trigger={

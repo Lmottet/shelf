@@ -47,6 +47,12 @@ On desktop, from about 1024 px wide, opening a book or a Meeting from a list kee
   as a full page. An owner in a search result opens the book with their copy.
 - Narrower than that, the detail is a full page with "Back".
 
+## The way back
+
+A page about one thing (a book, a Series, an Author, a Meeting, a member’s Library, adding a book)
+has one link up to its parent, however it was opened: a book to My library, or to The group when it
+shows a member’s copy. Opened from a list, "Back to the list" takes its place.
+
 ## Saving
 
 - A **single choice** saves at once: a switch, a rating, a Tag, an Answer, the language.

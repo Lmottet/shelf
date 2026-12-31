@@ -39,14 +39,16 @@ export function PlacesNav({ places }: Readonly<{ places: readonly ((typeof membe
   // A member's copy of a book is part of the group.
   const isTheirs = useRouterState({ select: ({ location }) => 'with' in location.search });
   const own = isTheirs ? '/group' : '/library';
-  const place = from ?? (/^\/(books|series|authors)\/[^/]+$/.test(pathname) ? own : null);
+  const at = from ?? (/^\/(books|series|authors)\/[^/]+$/.test(pathname) ? own : pathname);
+  // A member’s Library is part of the group.
+  const place = at.startsWith('/libraries/') ? '/group' : at;
   return (
     <nav aria-label={t('frame.navigation')} className='fixed inset-x-0 bottom-0 z-10 flex border-t bg-background lg:static lg:gap-1 lg:border-t-0'>
       {places.map(({ label, icon: Icon, link }) => (
         <Link
           key={link.to}
           {...link}
-          {...(link.to !== '/' && place?.startsWith(link.to) ? { 'aria-current': 'true' as const } : {})}
+          {...(link.to !== '/' && place.startsWith(link.to) ? { 'aria-current': 'true' as const } : {})}
           className='flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-center text-xs leading-tight font-medium tracking-tight text-muted-foreground focus-ring focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:text-foreground lg:flex-none lg:rounded-lg lg:px-3 lg:text-sm lg:tracking-normal lg:whitespace-nowrap'
         >
           <Icon aria-hidden className='size-5 lg:hidden' />

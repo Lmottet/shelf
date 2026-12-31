@@ -180,7 +180,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
           {/* A taken ISBN is said under its field. */}
           {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           <div className='flex items-center gap-3'>
-            <Button type='submit' isTouchSized disabled={correct.isPending}>
+            <Button type='submit' isTouchSized disabled={!isDirty || correct.isPending}>
               {t('save')}
             </Button>
             <p role='status' className='text-sm text-muted-foreground'>

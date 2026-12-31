@@ -29,7 +29,11 @@
     "userMenu": "Menu: {{name}}",
     "profile": "Profile",
     "signOut": "Sign out",
-    "signOutFailed": "Signing out failed. Try again."
+    "signOutFailed": "Signing out failed. Try again.",
+    "add": "Add a book",
+    "books": "Books",
+    "authors": "Authors",
+    "series": "Series"
   },
   "language": {
     "switcher": "{{code}} (Language: {{language}})",

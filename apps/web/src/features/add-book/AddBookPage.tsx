@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { normalizeIsbn } from '@shelf/shared';
 
 import { useBarcodeReader } from '@/capabilities/barcode-reader/context';
+import { BackLink } from '@/capabilities/navigation/BackLink';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
@@ -115,6 +116,7 @@ export function AddBookPage() {
   return (
     <div className='mx-auto flex w-full max-w-3xl flex-col gap-10'>
       <div className='flex flex-col gap-5'>
+        <BackLink to='library' />
         <PageTitle>{t('title')}</PageTitle>
         <div className='flex flex-col items-start gap-1.5'>
           <form noValidate onSubmit={submit} className='flex w-full flex-col gap-1.5'>

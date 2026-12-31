@@ -7,6 +7,7 @@ import { errorMessageKey } from '@shelf/shared';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
 import { useStartReading } from '@/domain/library-item/queries';
+import { cn } from '@/utils/cn';
 
 import type { ActingPage } from './page';
 
@@ -15,26 +16,24 @@ interface StartReadingProps {
   page: ActingPage;
   again?: boolean;
   isLead?: boolean;
-  /** Where many books stand together: the icon alone, named for who cannot see it. */
-  isCompact?: boolean;
   onStarted?: () => void;
 }
 
 const wording = {
   start: { text: 'actions.start', named: 'actions.startBook', Icon: Play },
   again: { text: 'actions.readAgain', named: 'actions.readAgainBook', Icon: RotateCcw },
+  // A book given up was never read: it is not read again.
+  startOver: { text: 'actions.startOver', named: 'actions.startOverBook', Icon: RotateCcw },
 } as const;
 
 /** Start, or `again` once finished or abandoned, in one press. */
-export function StartReading({ item, page, again = false, isLead = false, isCompact = false, onStarted }: Readonly<StartReadingProps>) {
+export function StartReading({ item, page, again = false, isLead = false, onStarted }: Readonly<StartReadingProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const start = useStartReading(item);
   const isOffered = item.reading_status === 'not_started' || (again && item.reading_status !== 'reading');
-  const { text, named, Icon } = wording[again ? 'again' : 'start'];
+  const repeated = item.reading_status === 'abandoned' ? 'startOver' : 'again';
+  const { text, named, Icon } = wording[again ? repeated : 'start'];
   const label = t(named, { title: item.edition.title });
-  const shape = isCompact
-    ? ({ size: 'icon-sm', className: 'max-sm:size-11', title: label } as const)
-    : ({ size: 'sm', className: 'max-sm:h-11', children: t(text) } as const);
 
   const begin = () => {
     page.keepInPlace();
@@ -52,15 +51,15 @@ export function StartReading({ item, page, again = false, isLead = false, isComp
         // Sage where it is what a page is for; on a shelf it is one of many.
         <Button
           variant={isLead ? 'default' : 'outline'}
-          size={shape.size}
-          className={shape.className}
-          title={'title' in shape ? shape.title : undefined}
+          size='sm'
+          // Three books stand side by side on a phone: the word alone fits under one, the icon does not.
+          className={cn('max-sm:h-11', !isLead && 'max-sm:px-2 max-sm:text-xs max-sm:has-[>svg]:px-2')}
           disabled={start.isPending}
           aria-label={label}
           onClick={begin}
         >
-          <Icon aria-hidden />
-          {'children' in shape ? shape.children : null}
+          <Icon aria-hidden className={isLead ? undefined : 'max-sm:hidden'} />
+          {t(text)}
         </Button>
       ) : null}
       {start.error ? <ErrorAlert>{t(errorMessageKey(start.error))}</ErrorAlert> : null}

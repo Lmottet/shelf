@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { AuthorPage as Author, Edition } from '@shelf/contract/model';
 
+import { BackLink } from '@/capabilities/navigation/BackLink';
 import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
@@ -60,6 +61,7 @@ export function AuthorPage() {
 
   return (
     <div key={authorId} className='flex w-full max-w-3xl min-w-0 flex-col gap-6'>
+      <BackLink to='library' />
       <Loaded query={author} isOneThing>
         {(found) => <Books author={found} />}
       </Loaded>

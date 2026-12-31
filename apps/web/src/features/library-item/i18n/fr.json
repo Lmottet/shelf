@@ -36,7 +36,9 @@
     "more": "Autres actions : {{title}}",
     "abandon": "Abandonner la lecture",
     "logProgress": "Noter où j’en suis",
-    "timerSaved": "Le chrono est arrêté, ton temps est gardé."
+    "timerSaved": "Le chrono est arrêté, ton temps est gardé.",
+    "startOver": "Recommencer",
+    "startOverBook": "Recommencer {{title}}"
   },
   "length": {
     "title": "Quelle est la longueur de ce livre ?",
@@ -127,13 +129,13 @@
     "from": "Début",
     "to": "Fin",
     "save": "Enregistrer les heures",
-    "discard": "Jeter",
+    "discard": "Supprimer",
     "open": "Ouvrir {{title}}",
     "switchTitle": "Un chrono tourne déjà",
     "switchDescription": "Il est sur « {{title}} ».",
     "switch": "L’arrêter et lancer",
     "missing": "Il faut une heure.",
-    "discardTitle": "Jeter ce chrono ?",
+    "discardTitle": "Supprimer ce chrono ?",
     "discardDescription": "Ce temps de lecture ne sera pas gardé.",
     "pause": "Pause",
     "pauseBook": "Mettre le chrono en pause : {{title}}",

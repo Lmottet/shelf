@@ -73,7 +73,7 @@ export function BookPage() {
   useDocumentTitle(edition.data?.title ?? t('book.pageTitle'));
 
   return (
-    <WithBeside>
+    <WithBeside parent='adminBooks'>
       {/* A book chosen beside this one starts afresh. */}
       <div key={editionId} className='w-full max-w-4xl min-w-0'>
         <Loaded query={edition} isOneThing>

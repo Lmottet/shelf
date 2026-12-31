@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition, Ownership } from '@shelf/contract/model';
 import { ApiError, errorMessageKey, isWithin, LIMITS, normalizeIsbn } from '@shelf/shared';
 
+import { BackLink } from '@/capabilities/navigation/BackLink';
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
@@ -124,6 +125,7 @@ export function ManualPage() {
   return (
     <div className='mx-auto flex w-full max-w-xl flex-col gap-8'>
       <UnsavedChangesGuard unsaved={() => !addedRef.current && isDirty} />
+      <BackLink to='add' />
       <PageTitle>{t('manualTitle')}</PageTitle>
       {picked ? (
         <div className='flex flex-col items-center gap-6 sm:items-start'>

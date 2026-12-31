@@ -100,7 +100,7 @@ export function BookPage() {
   useDocumentTitle(edition.data?.title ?? t('title'));
 
   return (
-    <WithBeside>
+    <WithBeside parent={libraryId ? 'group' : 'library'}>
       <div key={editionId} className='@container w-full min-w-0'>
         <Loaded query={edition} isOneThing>
           {(book) => <Book edition={book} libraryId={libraryId} />}

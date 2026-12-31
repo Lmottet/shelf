@@ -56,11 +56,20 @@ export function NameSection() {
               {(field) => <Input autoComplete='nickname' isTouchSized {...field} />}
             </Field>
             {/* Level with the input, under the height of its label. */}
-            <Button type='submit' variant={isDirty ? 'default' : 'outline'} className='mt-[1.375rem]' isTouchSized disabled={rename.isPending}>
+            <Button
+              type='submit'
+              variant={isDirty ? 'default' : 'outline'}
+              className='mt-[1.375rem]'
+              isTouchSized
+              disabled={!isDirty || rename.isPending}
+            >
               {t('save')}
             </Button>
           </div>
           {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
+          <p role='status' className='text-sm font-medium empty:hidden'>
+            {!isDirty && rename.isSuccess ? t('saved') : null}
+          </p>
           <p className='text-sm wrap-anywhere text-muted-foreground'>{me.email}</p>
         </form>
       </Form>

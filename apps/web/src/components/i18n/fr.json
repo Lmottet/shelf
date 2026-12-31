@@ -29,7 +29,11 @@
     "userMenu": "Menu : {{name}}",
     "profile": "Profil",
     "signOut": "Se déconnecter",
-    "signOutFailed": "La déconnexion n’a pas marché. Réessaie."
+    "signOutFailed": "La déconnexion n’a pas marché. Réessaie.",
+    "add": "Ajouter un livre",
+    "books": "Livres",
+    "authors": "Auteurs",
+    "series": "Séries"
   },
   "language": {
     "switcher": "{{code}} (Langue : {{language}})",

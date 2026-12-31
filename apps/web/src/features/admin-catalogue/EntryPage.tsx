@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition } from '@shelf/contract/model';
 import { errorMessageKey, LIMITS } from '@shelf/shared';
 
+import { BackLink } from '@/capabilities/navigation/BackLink';
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -257,7 +258,10 @@ export function EntryPage({ kind, entry, books, changes, isLeaving, Target, kept
 
   return (
     <div className='flex w-full max-w-2xl min-w-0 flex-col gap-8'>
-      <PageTitle>{entry.name}</PageTitle>
+      <div className='flex flex-col gap-4'>
+        <BackLink to={kind === 'author' ? 'adminAuthors' : 'adminSeries'} />
+        <PageTitle>{entry.name}</PageTitle>
+      </div>
       <NameForm name={entry.name} rename={rename} isLeaving={isLeaving} />
       <section aria-labelledby={booksId} className='flex flex-col gap-2'>
         <h2 id={booksId} className='font-serif text-2xl font-semibold tracking-tight'>

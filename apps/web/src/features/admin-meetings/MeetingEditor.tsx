@@ -32,7 +32,7 @@ export function NewMeetingPage() {
   const create = useCreateMeeting();
   const { isLeaving, leave } = useLeaving();
   return (
-    <WithBeside>
+    <WithBeside parent='adminMeetings'>
       <div className='flex w-full max-w-2xl min-w-0 flex-col gap-6'>
         <PageTitle>{t('new')}</PageTitle>
         <MeetingForm
@@ -156,7 +156,7 @@ function ReadMeeting({ meetingId }: Readonly<{ meetingId: string }>) {
 export function MeetingPage() {
   const { meetingId } = route.useParams();
   return (
-    <WithBeside>
+    <WithBeside parent='adminMeetings'>
       <div key={meetingId} className='flex w-full max-w-2xl min-w-0 flex-col gap-8'>
         <ReadMeeting meetingId={meetingId} />
       </div>
