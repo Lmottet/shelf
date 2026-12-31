@@ -314,7 +314,7 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
     session.setState({ status: isDisplayNameMissing(me) ? 'needsDisplayName' : 'signedIn', me });
   }
 
-  /** Clears everything about the Session at once, then the phone's storage and Google, then tells the server. */
+  /** Clears everything about the Session at once, then the phone's storage, then tells the server; Google is forgotten alongside. */
   async function endSession(notice?: 'sessionEnded') {
     epoch += 1;
     languageSwitch = newLanguageSwitch();
@@ -322,9 +322,11 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
     token = undefined;
     queryClient.clear();
     session.setState({ status: 'signedOut', me: undefined, error: undefined, notice });
-    // Settled, not all: a failed delete or Google sign-out must not stop the logout below.
-    clearing = Promise.allSettled([clearing, store.delete(TOKEN_KEY), store.delete(ME_KEY), forgetGoogleAccount()]);
-    await clearing;
+    // Settled, not all: a failed delete must not stop the logout below.
+    const deleted = Promise.allSettled([store.delete(TOKEN_KEY), store.delete(ME_KEY)]);
+    clearing = Promise.allSettled([clearing, deleted, forgetGoogleAccount()]);
+    // Google is not waited for here: it must not hold the token's revocation back.
+    await deleted;
     // The bearer getter is already empty, so the ended token goes in the header itself.
     if (ending && notice === undefined) {
       try {
@@ -334,6 +336,7 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
         reporting.reportError(error);
       }
     }
+    await clearing;
   }
 
   async function forgetGoogleAccount() {

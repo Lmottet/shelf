@@ -800,6 +800,18 @@ describe('sign-out', () => {
     expect(h.google.signOuts).toBe(1);
   });
 
+  it('revokes the Session on the server without waiting for Google', async () => {
+    const google = fakeGoogle();
+    google.signOut = () => new Promise<void>(() => {});
+    const h = harness({ google });
+    await h.state().signIn();
+    void h.state().signOut();
+
+    await vi.waitFor(() => {
+      expect(h.routes()).toContain('POST /auth/logout');
+    });
+  });
+
   it('still ends signed out when Google sign-out fails', async () => {
     const google = fakeGoogle();
     google.signOut = () => Promise.reject(new Error('Play services gone'));
