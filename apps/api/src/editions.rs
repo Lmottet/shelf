@@ -252,7 +252,7 @@ pub(crate) async fn insert_shared(
 
 /// Every one of these Editions, by id: the one place an [`Edition`] is built,
 /// so what it carries beyond its row is fetched here, for all ids at once. It
-/// reads from the pool: a writer commits before loading.
+/// reads on the caller's connection, so a writer loads before it commits.
 pub(crate) async fn by_ids(
     db: &mut sqlx::PgConnection,
     ids: &[Uuid],

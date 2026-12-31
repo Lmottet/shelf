@@ -155,24 +155,29 @@ pub(crate) async fn me(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Me>, ApiError> {
+    let mut conn = state.db.acquire().await?;
+    Ok(Json(read_me(&mut conn, &user).await?))
+}
+
+async fn read_me(conn: &mut PgConnection, user: &AuthUser) -> Result<Me, ApiError> {
     let row = sqlx::query!(
         r#"SELECT email::text AS "email!", display_name::text AS display_name, google_name,
                   language AS "language: Language"
            FROM users WHERE id = $1"#,
         user.id.get()
     )
-    .fetch_optional(&state.db)
+    .fetch_optional(conn)
     .await?
     // Deleted since authentication: their Session went with them.
     .ok_or(ApiError::Unauthenticated)?;
-    Ok(Json(Me {
+    Ok(Me {
         id: user.id.get(),
         email: row.email,
         display_name: row.display_name,
         google_name: row.google_name,
         role: user.role,
         language: row.language,
-    }))
+    })
 }
 
 /// At least one of the two; an absent field keeps what is there.
@@ -227,6 +232,7 @@ pub(crate) async fn update_me(
         )));
     }
     // One statement: a taken name leaves the language as it was too.
+    let mut tx = state.db.begin().await?;
     sqlx::query!(
         "UPDATE users
          SET display_name = COALESCE($1::text, display_name), language = COALESCE($2, language)
@@ -235,13 +241,15 @@ pub(crate) async fn update_me(
         language as Option<Language>,
         user.id.get()
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await
     .map_err(error::taken(
         "users_display_name_key",
         "this display name is taken",
     ))?;
-    me(user, State(state)).await
+    let me = read_me(&mut tx, &user).await?;
+    tx.commit().await?;
+    Ok(Json(me))
 }
 
 /// A User as an Admin sees one.

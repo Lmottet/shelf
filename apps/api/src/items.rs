@@ -1,5 +1,5 @@
-//! Library Items: one Edition in one Library, owned or on the Wishlist, with
-//! the owner's rating and notes.
+//! Library Items: one Edition in one Library, owned, borrowed or on the
+//! Wishlist, with the owner's rating and notes.
 //!
 //! Two shapes leave this module. [`LibraryItemView`] is an item of a viewed
 //! Library; [`OwnLibraryItem`] adds the current Reading and when the item was

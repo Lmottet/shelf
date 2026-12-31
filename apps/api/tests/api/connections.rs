@@ -47,6 +47,9 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     };
     let id = |v: &Value| v["id"].as_str().unwrap().to_string();
 
+    let language = json!({ "language": "en" });
+    call("PATCH", "/me".into(), &u.ann, language, 200).await;
+
     let edition =
         json!({ "title": "Dune", "format": "physical", "authors": [{ "name": "F. H." }] });
     let edition = id(&call("POST", "/editions".into(), &u.ann, edition, 201).await);
