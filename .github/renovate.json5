@@ -18,8 +18,8 @@
   schedule: ['* * * * 1'],
   prHourlyLimit: 0,
 
-  // A week for a bad release to be noticed and pulled.
-  minimumReleaseAge: '7 days',
+  // Three days for a bad release to be noticed and pulled.
+  minimumReleaseAge: '3 days',
 
   // Transitive dependencies move only when the lockfiles are refreshed. Such a refresh has no
   // release date for Renovate to check, so pnpm and cargo apply the age themselves: that is what
