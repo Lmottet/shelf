@@ -70,16 +70,24 @@ impl Loaded {
 pub(super) struct Cache(Reloading<Loaded>);
 
 impl Cache {
-    /// What is held no longer matches the database.
-    pub(super) async fn changed(&self) {
+    /// What is held no longer matches the database. For the timer's own
+    /// writes: it must not wake itself. Anything else calls [`saved`].
+    pub(super) async fn forget(&self) {
         self.0.forget().await;
     }
+}
+
+/// A write to `guilds` from outside the timer is committed: what is held
+/// serves no more, and the timer works out again what is due.
+pub(super) async fn saved(state: &AppState) {
+    state.discord.settings.forget().await;
+    state.timer_wake.notify_one();
 }
 
 /// Have the next read come from the database. For what must not miss a
 /// change another process served, as during a deploy.
 pub(crate) async fn reload_settings(state: &AppState) {
-    state.discord.settings.changed().await;
+    state.discord.settings.forget().await;
 }
 
 /// What is held, read again first when it is due.

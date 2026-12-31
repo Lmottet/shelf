@@ -212,7 +212,7 @@ async fn songs_due(state: &AppState) -> Option<OffsetDateTime> {
     }
     if swapped {
         // Won or lost, what is held no longer says when the next one is.
-        state.discord.settings.changed().await;
+        state.discord.settings.forget().await;
     }
     let guilds = read_song_times(state).await?;
     (guilds.into_iter())
@@ -296,7 +296,7 @@ async fn song(
         if let Err(error) = released {
             log_failure!(&error, %guild, "Song time not put back");
         }
-        state.discord.settings.changed().await;
+        state.discord.settings.forget().await;
     }
     posted
 }

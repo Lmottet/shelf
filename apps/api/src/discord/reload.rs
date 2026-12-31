@@ -11,14 +11,28 @@ use std::{sync::Arc, time::Duration as Elapsed};
 
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Mutex;
+use tracing::Instrument;
 
-use crate::{clock::Clock, error::log_failure};
+use crate::{clock::Clock, error::log_failure, middleware::logging_panic};
 
 const RELOAD_AFTER: Duration = Duration::minutes(5);
 
 /// How long a read may take while there is something to serve instead. Under
 /// the time a command has to answer, which would otherwise end it first.
 const WAIT_WITH_A_COPY: Elapsed = Elapsed::from_secs(1);
+
+/// Do what follows a committed change in a task of its own, so that a request
+/// that is dropped cannot leave the bot on the old data. It is waited for up to
+/// `wait`; neither a timeout nor a panic in it fails the request.
+pub(super) async fn see_through(
+    wait: Elapsed,
+    what: &'static str,
+    follows: impl Future<Output = ()> + Send + 'static,
+) {
+    // What the task logs is still a line of the request that made the change.
+    let task = tokio::spawn(logging_panic(what, follows).in_current_span());
+    let _ = tokio::time::timeout(wait, task).await;
+}
 
 /// Locked while reading, so that a read started before a change cannot store
 /// what it read after the change was announced.

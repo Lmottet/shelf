@@ -1,16 +1,14 @@
 //! Guilds: the Discord servers the bot is in, or has been in. The bot writes
 //! them from gateway events; Admins list them.
 
-use crate::middleware::logging_panic;
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize, Serializer};
 use time::OffsetDateTime;
-use tracing::Instrument;
 use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{commands, content, timed_posts};
+use super::{commands, content, reload::see_through, settings, timed_posts};
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -292,18 +290,12 @@ pub(super) async fn apply(state: &AppState, register: Option<DiscordId>) {
     let wait = state.config.provider_timeout;
     let state = state.clone();
     let applying = async move {
-        state.discord.settings.changed().await;
-        // A switch or a channel changes which timed posts are due.
-        state.timer_wake.notify_one();
+        settings::saved(&state).await;
         if let Some(guild) = register.and_then(DiscordId::id) {
             commands::register_guild(state, guild).await;
         }
     };
-    // What the task logs is still a line of the request that made the change.
-    let applying = logging_panic("apply Guild settings", applying).in_current_span();
-    let applying = tokio::spawn(applying);
-    // Neither a timeout nor a panic in the task fails the request.
-    let _ = tokio::time::timeout(wait, applying).await;
+    see_through(wait, "apply Guild settings", applying).await;
 }
 
 /// Delete a Guild the bot has left, with its settings, for good.
@@ -367,10 +359,9 @@ pub(super) async fn joined(
     )
     .execute(&state.db)
     .await?;
-    // A new Guild has settings at once. A rename changes none.
-    state.discord.settings.changed().await;
-    // One that comes back may have a timed post due.
-    state.timer_wake.notify_one();
+    // A new Guild has settings at once, and one that comes back may have a
+    // timed post due. A rename changes no setting.
+    settings::saved(state).await;
     Ok(())
 }
 
@@ -400,7 +391,7 @@ pub(super) async fn left(state: &AppState, discord_id: Id<GuildMarker>) -> Resul
     )
     .execute(&state.db)
     .await?;
-    state.discord.settings.changed().await;
+    settings::saved(state).await;
     Ok(())
 }
 
@@ -418,6 +409,6 @@ pub(super) async fn left_all_but(
     )
     .execute(&state.db)
     .await?;
-    state.discord.settings.changed().await;
+    settings::saved(state).await;
     Ok(())
 }

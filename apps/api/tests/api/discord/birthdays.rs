@@ -326,6 +326,7 @@ async fn what_changes_what_is_due_wakes_the_timer(pool: PgPool) {
     set(&u, &book, json!({ "birthdays_enabled": false })).await;
     assert!(woken(&u), "a setting");
     hear(&u, guild_delete(BOOK_GUILD)).await;
+    assert!(woken(&u), "a Guild that is left");
     hear(&u, guild_create(BOOK_GUILD, "Book Club")).await;
     assert!(woken(&u), "a Guild that comes back");
     let (status, body) = api(&u.app, "DELETE", &one(&plum), Some(&u.admin), None).await;
