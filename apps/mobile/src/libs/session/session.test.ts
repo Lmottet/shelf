@@ -802,7 +802,7 @@ describe('sign-out', () => {
 
   it('revokes the Session on the server without waiting for Google', async () => {
     const google = fakeGoogle();
-    google.signOut = () => new Promise<void>(() => {});
+    google.signOut = () => deferred<undefined>().promise;
     const h = harness({ google });
     await h.state().signIn();
     void h.state().signOut();
