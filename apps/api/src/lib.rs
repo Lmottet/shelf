@@ -23,6 +23,7 @@ pub(crate) mod language;
 pub(crate) mod libraries;
 pub(crate) mod limits;
 pub(crate) mod loans;
+pub(crate) mod lockout;
 pub mod lookup;
 pub(crate) mod meetings;
 pub mod memory;

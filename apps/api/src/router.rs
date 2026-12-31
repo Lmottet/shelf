@@ -25,7 +25,7 @@ use crate::{
     authors, blog, discord, editions,
     error::ApiError,
     extract::Json,
-    holders, invitations, items, libraries, loans, lookup, meetings, middleware,
+    holders, invitations, items, libraries, loans, lockout, lookup, meetings, middleware,
     openapi::ApiDoc,
     progress, push, quotes, reading_now, readings, series, sittings,
     state::AppState,
@@ -240,6 +240,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(editions::correct))
         .routes(routes!(invitations::create, invitations::list))
         .routes(routes!(invitations::revoke))
+        .routes(routes!(lockout::disable, lockout::enable))
+        .routes(routes!(lockout::change_email))
         .routes(routes!(discord::guilds::list))
         .routes(routes!(discord::guilds::update, discord::guilds::delete))
         .routes(routes!(discord::channels::list))

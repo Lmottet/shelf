@@ -11,6 +11,33 @@ import { useRemoveMember } from '@/domain/member/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatInstantDay } from '@/utils/format';
 
+import { ChangeEmail } from './ChangeEmail';
+import { DisableMember } from './DisableMember';
+import { CopyOutcome, MessageText, useCopy, useNewSignInMessage } from './Message';
+
+/** Until they sign in with the new address: what to pass on to them. */
+function NewSignIn({ email }: Readonly<{ email: string }>) {
+  const { t } = useTranslation('adminMembers');
+  const message = useNewSignInMessage(email);
+  const { outcome, copy } = useCopy(message);
+  return (
+    <>
+      <Button
+        variant='outline'
+        size='sm'
+        className='self-start'
+        isTouchSized
+        aria-label={t('message.copyNamed', { email })}
+        onClick={() => void copy()}
+      >
+        {t('message.copy')}
+      </Button>
+      <CopyOutcome outcome={outcome} />
+      {outcome === 'failed' ? <MessageText>{message}</MessageText> : null}
+    </>
+  );
+}
+
 /** The email for someone who hasn't chosen a name. */
 const nameOf = (user: UserSummary) => user.display_name ?? user.email;
 
@@ -45,36 +72,41 @@ function Row({ user, onRemoved }: Readonly<{ user: UserSummary; onRemoved: () =>
           <p className='flex flex-wrap items-center gap-x-2 gap-y-1'>
             <span className='font-medium wrap-anywhere'>{name}</span>
             {user.role === 'admin' ? <Badge variant='outline'>{t('admin')}</Badge> : null}
+            {user.disabled ? <Badge variant='destructive'>{t('disabled')}</Badge> : null}
+            {user.awaiting_sign_in ? <Badge variant='outline'>{t('awaited')}</Badge> : null}
           </p>
           {user.display_name ? <p className='text-sm wrap-anywhere text-muted-foreground'>{user.email}</p> : null}
         </div>
         <p className='tabular text-sm text-muted-foreground'>{t('joined', { date: formatInstantDay(user.created_at, language) })}</p>
-        {/* Kept on an Admin’s row, empty, so that the dates line up. */}
-        <div className='flex justify-end max-sm:ml-auto sm:w-24'>
-          {user.role === 'admin' ? null : (
-            <ConfirmDialog
-              trigger={
-                <Button variant='ghost' size='sm' className='text-destructive' isTouchSized aria-label={t('remove.named', { name })}>
-                  {t('remove.action')}
-                </Button>
-              }
-              title={t('remove.title', { name })}
-              description={
-                <span className='flex flex-col gap-3'>
-                  {block('remove.deletedLabel', 'remove.deleted')}
-                  {block('remove.keptLabel', 'remove.kept')}
-                  <span className='block text-left'>{t('remove.after')}</span>
-                </span>
-              }
-              cancel={t('remove.keep')}
-              confirm={t('remove.confirm')}
-              onConfirm={() => {
-                if (!remove.isPending) void send();
-              }}
-            />
-          )}
-        </div>
       </div>
+      {/* Nothing here applies to an Admin. */}
+      {user.role === 'admin' ? null : (
+        <div className='flex flex-wrap gap-2'>
+          <ChangeEmail user={user} name={name} />
+          <DisableMember user={user} name={name} />
+          <ConfirmDialog
+            trigger={
+              <Button variant='ghost' size='sm' className='text-destructive' isTouchSized aria-label={t('remove.named', { name })}>
+                {t('remove.action')}
+              </Button>
+            }
+            title={t('remove.title', { name })}
+            description={
+              <span className='flex flex-col gap-3'>
+                {block('remove.deletedLabel', 'remove.deleted')}
+                {block('remove.keptLabel', 'remove.kept')}
+                <span className='block text-left'>{t('remove.after')}</span>
+              </span>
+            }
+            cancel={t('remove.keep')}
+            confirm={t('remove.confirm')}
+            onConfirm={() => {
+              if (!remove.isPending) void send();
+            }}
+          />
+        </div>
+      )}
+      {user.awaiting_sign_in && !user.disabled ? <NewSignIn email={user.email} /> : null}
       {remove.error && !isNotFound(remove.error) ? <ErrorAlert>{t(errorMessageKey(remove.error))}</ErrorAlert> : null}
     </li>
   );

@@ -42,6 +42,27 @@
     "copy": "Copy message",
     "copyNamed": "Copy message for {{email}}",
     "copied": "Message copied",
-    "failed": "Couldn’t copy: select the message and copy it yourself."
+    "failed": "Couldn’t copy: select the message and copy it yourself.",
+    "signInText": "You can sign in to Hexbound again: go to {{url}} and sign in with the Google account for {{email}}."
+  },
+  "disabled": "Disabled",
+  "awaited": "Waiting for their new sign-in",
+  "disable": {
+    "action": "Disable",
+    "named": "Disable {{name}}"
+  },
+  "enable": {
+    "action": "Enable",
+    "named": "Enable {{name}}"
+  },
+  "email": {
+    "action": "Change email",
+    "named": "Change the email of {{name}}",
+    "description": "They’re signed out everywhere, their Discord link is removed and their current Google account stops working. They keep everything else.",
+    "label": "New email address",
+    "submit": "Change",
+    "ofUser": "This address belongs to another member.",
+    "ofAdmin": "This address is kept for an admin.",
+    "invited": "This address is invited: revoke the invitation first."
   }
 }

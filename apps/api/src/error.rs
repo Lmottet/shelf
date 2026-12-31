@@ -55,6 +55,14 @@ pub enum ProblemCode {
     BotDisconnected,
     /// The User wrote Blog Posts, which keep their byline.
     UserHasBlogPosts,
+    /// An Admin disabled the User signing in.
+    UserDisabled,
+    /// Another User has this email.
+    EmailOfUser,
+    /// The email is kept for an Admin.
+    EmailOfAdmin,
+    /// The email has a pending Invitation.
+    EmailInvited,
     /// A finished or abandoned Reading takes no new Progress entry.
     ReadingClosed,
     /// A position outside what the Edition and its unit allow.
@@ -185,6 +193,14 @@ pub enum ApiError {
     BotDisconnected,
     #[error("the User wrote Blog Posts")]
     UserHasBlogPosts,
+    #[error("the User is disabled")]
+    UserDisabled,
+    #[error("another User has this email")]
+    EmailOfUser,
+    #[error("the email is kept for an Admin")]
+    EmailOfAdmin,
+    #[error("the email has a pending Invitation")]
+    EmailInvited,
     /// A 422 that clients tell apart from a field that does not fit. The
     /// detail may name a field and its bound, never what was sent.
     #[error("refused: {detail}")]
@@ -521,6 +537,20 @@ impl IntoResponse for ApiError {
             ApiError::BotDisconnected => unavailable(
                 ProblemCode::BotDisconnected,
                 "The Discord bot is disconnected.",
+            ),
+            ApiError::UserDisabled => {
+                forbidden(ProblemCode::UserDisabled, "This User is disabled.")
+            }
+            ApiError::EmailOfUser => {
+                conflict(ProblemCode::EmailOfUser, "Another User has this email.")
+            }
+            ApiError::EmailOfAdmin => conflict(
+                ProblemCode::EmailOfAdmin,
+                "This email is kept for an Admin.",
+            ),
+            ApiError::EmailInvited => conflict(
+                ProblemCode::EmailInvited,
+                "This email has a pending Invitation.",
             ),
             ApiError::UserHasBlogPosts => {
                 conflict(ProblemCode::UserHasBlogPosts, "This User wrote Blog Posts.")

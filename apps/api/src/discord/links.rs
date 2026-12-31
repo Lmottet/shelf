@@ -7,6 +7,7 @@ use crate::error::log_failure;
 use axum::{extract::State, http::StatusCode};
 use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 use time::Duration;
 use twilight_interactions::command::CreateCommand;
 use twilight_model::id::{Id, marker::UserMarker};
@@ -28,20 +29,22 @@ use crate::{
 /// How long the address `/link` gives works.
 const LIFETIME: Duration = Duration::minutes(10);
 
-/// The User a Discord identity is linked to, and their role.
+/// The User a Discord identity is linked to, their role (none for a disabled
+/// User, who may run nothing).
 pub(super) async fn linked_user(
     state: &AppState,
     discord: Id<UserMarker>,
-) -> Result<Option<(UserId, Role)>, sqlx::Error> {
+) -> Result<Option<(UserId, Option<Role>)>, sqlx::Error> {
     let found = sqlx::query!(
-        r#"SELECT u.id, u.role AS "role: Role"
+        r#"SELECT u.id, u.role AS "role: Role",
+                  u.disabled_at IS NOT NULL AS "disabled!"
            FROM discord_links l JOIN users u ON u.id = l.user_id
            WHERE l.discord_id = $1"#,
         DiscordId::from(discord) as DiscordId,
     )
     .fetch_optional(&state.db)
     .await?;
-    Ok(found.map(|user| (UserId::from(user.id), user.role)))
+    Ok(found.map(|user| (UserId::from(user.id), (!user.disabled).then_some(user.role))))
 }
 
 #[derive(CreateCommand)]
@@ -140,6 +143,14 @@ fn unlink(invocation: Invocation, user: UserId) -> BoxFuture<'static, String> {
             }
         }
     })
+}
+
+/// Remove a User's Discord link inside the caller's transaction.
+pub(crate) async fn remove_in(tx: &mut PgConnection, user: UserId) -> Result<(), sqlx::Error> {
+    sqlx::query!("DELETE FROM discord_links WHERE user_id = $1", user.get())
+        .execute(tx)
+        .await?;
+    Ok(())
 }
 
 /// Remove a User's Discord link; whether they had one.

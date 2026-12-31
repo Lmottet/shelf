@@ -3,5 +3,6 @@
   "signIn": "Continuer avec Google",
   "privacy": "Confidentialité",
   "refused": "La connexion n’a pas marché. Hexbound est sur invitation : mieux vaut utiliser le compte Google invité, ou demander à la personne qui a envoyé l’invitation.",
+  "disabled": "Ce compte est désactivé. Un administrateur peut le réactiver.",
   "googleUnavailable": "Google ne répond pas pour le moment. Mieux vaut réessayer dans un instant."
 }

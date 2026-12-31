@@ -394,3 +394,23 @@ async fn unlink_removes_the_callers_link_and_answers_privately(pool: PgPool) {
     let english = "Your Discord account is no longer linked to Hexbound.";
     assert_eq!(told, (english.to_owned(), true));
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_disabled_user_is_refused_their_commands(pool: PgPool) {
+    let mut u = users_with_env(pool, &[TOKEN]).await;
+    link(&u, SOMEONE, &u.ann).await;
+    let ann = id_of(&u, &u.ann).await;
+    let path = format!("/users/{ann}/disabled");
+    let (status, _) = api(&u.app, "PUT", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 204);
+
+    u.app = u.app.with_commands(for_a_linked_user(must_not_run));
+    let refused = "You don’t have access to this command.".to_owned();
+    assert_eq!(answer(&u, runs("ping", "en-US")).await, (refused, true));
+
+    // The link was kept.
+    let (status, _) = api(&u.app, "DELETE", &path, Some(&u.admin), None).await;
+    assert_eq!(status, 204);
+    u.app = u.app.with_commands(for_a_linked_user(says_user));
+    assert_eq!(answer(&u, runs("ping", "en-US")).await, (ann, false));
+}

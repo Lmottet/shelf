@@ -80,6 +80,7 @@ pub(super) async fn summaries(
            FROM unnest($1::uuid[]) AS m (id)
            CROSS JOIN users u
            LEFT JOIN meeting_answers a ON a.meeting_id = m.id AND a.user_id = u.id
+           WHERE u.disabled_at IS NULL OR a.user_id IS NOT NULL
            GROUP BY m.id"#,
         &ids,
         viewer.get(),
@@ -116,6 +117,7 @@ pub(super) async fn detail(
                   a.going AS "going?", a.set_by_admin AS "set_by_admin?"
            FROM users u
            LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1
+           WHERE u.disabled_at IS NULL OR a.user_id IS NOT NULL
            ORDER BY u.display_name, u.id"#,
         row.id,
     )
@@ -214,7 +216,8 @@ pub(super) async fn users_answering(
     let users = sqlx::query_scalar!(
         "SELECT u.id FROM users u
          LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1
-         WHERE a.going IS NOT DISTINCT FROM $2",
+         WHERE a.going IS NOT DISTINCT FROM $2
+           AND (u.disabled_at IS NULL OR a.user_id IS NOT NULL)",
         meeting,
         going,
     )

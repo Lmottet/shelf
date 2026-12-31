@@ -63,6 +63,7 @@ import type {
   MobileSignIn,
   NewBlogImage,
   NewBlogPost,
+  NewEmail,
   NewInvitation,
   NewLoan,
   NewMeeting,
@@ -981,6 +982,11 @@ export type googleMobileResponse401 = {
   status: 401
 }
 
+export type googleMobileResponse403 = {
+  data: Problem
+  status: 403
+}
+
 export type googleMobileResponse413 = {
   data: Problem
   status: 413
@@ -1019,7 +1025,7 @@ export type googleMobileResponse503 = {
 export type googleMobileResponseSuccess = (googleMobileResponse200) & {
   headers: Headers;
 };
-export type googleMobileResponseError = (googleMobileResponse400 | googleMobileResponse401 | googleMobileResponse413 | googleMobileResponse415 | googleMobileResponse422 | googleMobileResponse429 | googleMobileResponse500 | googleMobileResponse502 | googleMobileResponse503) & {
+export type googleMobileResponseError = (googleMobileResponse400 | googleMobileResponse401 | googleMobileResponse403 | googleMobileResponse413 | googleMobileResponse415 | googleMobileResponse422 | googleMobileResponse429 | googleMobileResponse500 | googleMobileResponse502 | googleMobileResponse503) & {
   headers: Headers;
 };
 
@@ -1036,7 +1042,8 @@ export const getGoogleMobileUrl = () => {
 /**
  * The token must be issued for the configured audience and carry a verified
  * email of an Admin or an invited User. Every refusal is the same 401 after
- * the same minimum delay.
+ * the same minimum delay, but for the Google account of a disabled User, which
+ * is told so.
  * @summary Sign in a native app with a Google ID token.
  */
 export const googleMobile = async (mobileSignIn: MobileSignIn, options?: Parameters<typeof kyFetch>[1]): Promise<googleMobileResponse> => {
@@ -12011,5 +12018,254 @@ export const removeUser = async (id: string, options?: Parameters<typeof kyFetch
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export type disableUserResponse204 = {
+  data: void
+  status: 204
+}
+
+export type disableUserResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type disableUserResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type disableUserResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type disableUserResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type disableUserResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type disableUserResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type disableUserResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type disableUserResponseSuccess = (disableUserResponse204) & {
+  headers: Headers;
+};
+export type disableUserResponseError = (disableUserResponse400 | disableUserResponse401 | disableUserResponse403 | disableUserResponse404 | disableUserResponse429 | disableUserResponse500 | disableUserResponse503) & {
+  headers: Headers;
+};
+
+export type disableUserResponse = (disableUserResponseSuccess | disableUserResponseError)
+
+export const getDisableUserUrl = (id: string,) => {
+
+
+
+
+  return `/users/${id}/disabled`
+}
+
+/**
+ * Admin only, and Admins cannot be disabled. All their Sessions end at once,
+ * they cannot sign in and the bot refuses their Library commands, until they
+ * are enabled again. Nothing of theirs is removed. Disabling a disabled User
+ * changes nothing.
+ * @summary Disable a User.
+ */
+export const disableUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<disableUserResponse> => {
+
+  return kyFetch<disableUserResponse>(getDisableUserUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+export type enableUserResponse204 = {
+  data: void
+  status: 204
+}
+
+export type enableUserResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type enableUserResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type enableUserResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type enableUserResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type enableUserResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type enableUserResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type enableUserResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type enableUserResponseSuccess = (enableUserResponse204) & {
+  headers: Headers;
+};
+export type enableUserResponseError = (enableUserResponse400 | enableUserResponse401 | enableUserResponse403 | enableUserResponse404 | enableUserResponse429 | enableUserResponse500 | enableUserResponse503) & {
+  headers: Headers;
+};
+
+export type enableUserResponse = (enableUserResponseSuccess | enableUserResponseError)
+
+export const getEnableUserUrl = (id: string,) => {
+
+
+
+
+  return `/users/${id}/disabled`
+}
+
+/**
+ * Admin only. They can sign in again; the Sessions they had stay ended.
+ * Enabling a User who is not disabled changes nothing.
+ * @summary Enable a User again.
+ */
+export const enableUser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<enableUserResponse> => {
+
+  return kyFetch<enableUserResponse>(getEnableUserUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type changeUserEmailResponse204 = {
+  data: void
+  status: 204
+}
+
+export type changeUserEmailResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type changeUserEmailResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type changeUserEmailResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type changeUserEmailResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type changeUserEmailResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type changeUserEmailResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type changeUserEmailResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type changeUserEmailResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type changeUserEmailResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type changeUserEmailResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type changeUserEmailResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type changeUserEmailResponseSuccess = (changeUserEmailResponse204) & {
+  headers: Headers;
+};
+export type changeUserEmailResponseError = (changeUserEmailResponse400 | changeUserEmailResponse401 | changeUserEmailResponse403 | changeUserEmailResponse404 | changeUserEmailResponse409 | changeUserEmailResponse413 | changeUserEmailResponse415 | changeUserEmailResponse422 | changeUserEmailResponse429 | changeUserEmailResponse500 | changeUserEmailResponse503) & {
+  headers: Headers;
+};
+
+export type changeUserEmailResponse = (changeUserEmailResponseSuccess | changeUserEmailResponseError)
+
+export const getChangeUserEmailUrl = (id: string,) => {
+
+
+
+
+  return `/users/${id}/email`
+}
+
+/**
+ * Admin only, and not for an Admin. The account they used stops working, their
+ * Sessions end and their Discord link is removed. The first sign-in with a
+ * Google account of the new address takes over the same User. The address may
+ * be the one they already have, for an account made again. A disabled User
+ * stays disabled.
+ * @summary Change a User's email, and so the Google account they sign in with.
+ */
+export const changeUserEmail = async (id: string,
+    newEmail: NewEmail, options?: Parameters<typeof kyFetch>[1]): Promise<changeUserEmailResponse> => {
+
+  return kyFetch<changeUserEmailResponse>(getChangeUserEmailUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', newEmail, options?.headers)
   }
 );}

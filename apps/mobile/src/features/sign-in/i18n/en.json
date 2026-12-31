@@ -5,6 +5,7 @@
   "signingIn": "Signing in…",
   "error": {
     "refused": "This Google account has no invitation to Hexbound. Ask an admin to invite it, or pick another account.",
+    "disabled": "This account is disabled. An admin can enable it again.",
     "unavailable": "Google or Hexbound can’t be reached right now. Try again later.",
     "failed": "Sign-in didn’t work. Please try again."
   },

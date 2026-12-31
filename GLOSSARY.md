@@ -25,6 +25,10 @@ The everyday word for a User as one of the group, Admins included, in copy and p
 A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people, manages Tags and organises Meetings. Cannot be removed through the app.
 _Avoid_: Owner, superuser
 
+**Disabled**:
+Said of a User an Admin has locked out of Hexbound, on the web, the mobile app and the Discord bot, until an Admin enables them again. Nothing of theirs is removed. An Admin cannot be Disabled.
+_Avoid_: Banned, suspended, deactivated, removed (that deletes the User)
+
 **Admin mode**:
 The part of the web app where an Admin does Admin work, with its own navigation. Outside it, an Admin sees what any User sees.
 _Avoid_: Admin session, Admin view, back office
@@ -207,7 +211,7 @@ A message the bot posts in a Guild's post channel about a Meeting: when it is an
 _Avoid_: Meeting announcement, event post
 
 **Discord link**:
-The pairing of one Discord identity with one User, so the bot knows whose Library a Library command is about. One-to-one in both directions. Made by the User on the web, ended by the User, and gone when the User is removed.
+The pairing of one Discord identity with one User, so the bot knows whose Library a Library command is about. One-to-one in both directions. Made by the User on the web, ended by the User, and gone when the User is removed or an Admin changes their email.
 _Avoid_: Connection, Discord account (the thing linked is an identity, not an account), integration
 
 **Link request**:

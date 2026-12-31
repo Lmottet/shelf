@@ -47,6 +47,8 @@ pub enum Refusal {
     StateMismatch,
     NoAttempt,
     NotInvited,
+    /// The one refusal the client is told about: the Google account is theirs.
+    Disabled,
     AdminEmailTaken,
     BadRequest,
 }
@@ -66,6 +68,7 @@ impl Refusal {
             Refusal::StateMismatch => "state_mismatch",
             Refusal::NoAttempt => "no_login_attempt",
             Refusal::NotInvited => "not_invited",
+            Refusal::Disabled => "user_disabled",
             Refusal::AdminEmailTaken => "admin_email_taken",
             Refusal::BadRequest => "bad_request",
         }

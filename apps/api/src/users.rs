@@ -10,7 +10,7 @@ use std::fmt;
 
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -75,12 +75,55 @@ pub async fn create(
     Ok(Some(id))
 }
 
-/// The User bound to a Google identity. Email plays no part: it can change.
-pub(crate) async fn by_google_sub(db: &PgPool, sub: &str) -> Result<Option<UserId>, sqlx::Error> {
-    let id = sqlx::query_scalar!("SELECT id FROM users WHERE google_sub = $1", sub)
-        .fetch_optional(db)
+/// What a verified Google identity is to Shelf.
+pub(crate) enum Recognised {
+    User(UserId),
+    /// Theirs, but an Admin disabled them.
+    Disabled,
+    Nobody,
+}
+
+/// The User bound to a Google identity, by its `sub`. Email counts only for a
+/// User an Admin moved to another account: the first identity carrying their
+/// `email` becomes theirs, unless they are disabled.
+///
+/// The User stays locked until `tx` ends, so that no Admin disables or moves
+/// them while a Session is being started.
+pub(crate) async fn recognise(
+    tx: &mut PgConnection,
+    sub: &str,
+    email: Option<&str>,
+    google_name: Option<&str>,
+) -> Result<Recognised, sqlx::Error> {
+    let Some(user) = sqlx::query!(
+        r#"SELECT id, disabled_at IS NOT NULL AS "disabled!", google_sub IS NULL AS "awaiting!"
+           FROM users
+           WHERE google_sub = $1 OR (google_sub IS NULL AND email = $2)
+           ORDER BY google_sub IS NULL
+           LIMIT 1
+           FOR NO KEY UPDATE"#,
+        sub,
+        email as Option<&str>,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    else {
+        return Ok(Recognised::Nobody);
+    };
+    if user.disabled {
+        return Ok(Recognised::Disabled);
+    }
+    if user.awaiting {
+        sqlx::query!(
+            "UPDATE users SET google_sub = $2, google_name = $3 WHERE id = $1",
+            user.id,
+            sub,
+            google_name,
+        )
+        .execute(&mut *tx)
         .await?;
-    Ok(id.map(UserId::from))
+    }
+    Ok(Recognised::User(user.id.into()))
 }
 
 #[derive(Serialize, ToSchema)]
@@ -211,6 +254,10 @@ pub(crate) struct UserSummary {
     role: Role,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
+    /// An Admin locked them out.
+    disabled: bool,
+    /// An Admin changed their email, and they have not signed in since.
+    awaiting_sign_in: bool,
 }
 
 /// List every User, oldest first.
@@ -232,7 +279,9 @@ pub(crate) async fn list(
     let users = sqlx::query_as!(
         UserSummary,
         r#"SELECT id, email::text AS "email!", display_name::text AS display_name,
-                  role AS "role: Role", created_at
+                  role AS "role: Role", created_at,
+                  disabled_at IS NOT NULL AS "disabled!",
+                  google_sub IS NULL AS "awaiting_sign_in!"
            FROM users ORDER BY created_at, id"#
     )
     .fetch_all(&state.db)
@@ -386,6 +435,8 @@ mod debug_tests {
 #[cfg(test)]
 mod me_tests {
     use std::sync::Arc;
+
+    use sqlx::PgPool;
 
     use super::*;
     use crate::{clock::Clock, config::Config, db};

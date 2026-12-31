@@ -21,6 +21,7 @@ mod invitations;
 mod items;
 mod libraries;
 mod loans;
+mod lockout;
 mod logs;
 mod lookup;
 mod meetings;
