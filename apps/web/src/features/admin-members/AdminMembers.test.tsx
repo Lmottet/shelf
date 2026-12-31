@@ -2,7 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
-import { getCreateInvitationUrl, getListInvitationsUrl, getListUsersUrl, getRemoveUserUrl, getRevokeInvitationUrl } from '@shelf/contract';
+import {
+  getChangeUserEmailUrl,
+  getCreateInvitationUrl,
+  getDisableUserUrl,
+  getListInvitationsUrl,
+  getListUsersUrl,
+  getRemoveUserUrl,
+  getRevokeInvitationUrl,
+} from '@shelf/contract';
 import type { Invitation, UserSummary } from '@shelf/contract/model';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
@@ -23,6 +31,8 @@ const aUser = (n: number, overrides: Partial<UserSummary> = {}): UserSummary => 
   display_name: null,
   role: 'member',
   created_at: '2026-03-10T12:00:00Z',
+  disabled: false,
+  awaiting_sign_in: false,
   ...overrides,
 });
 
@@ -261,5 +271,93 @@ describe('removing a member', () => {
 
     const row = await memberAt(1);
     expect(await within(row).findByRole('alert')).toHaveTextContent('blog posts');
+  });
+});
+
+const disabledUrl = apiUrl(getDisableUserUrl(':id'));
+const emailUrl = apiUrl(getChangeUserEmailUrl(':id'));
+
+describe('disabling a member', () => {
+  it('asks first, then marks them, and enables them again in one press', async () => {
+    const lists = api();
+    server.use(
+      http.put(disabledUrl, () => {
+        lists.users = [{ ...zoe, disabled: true }, ada];
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.delete(disabledUrl, () => {
+        lists.users = [zoe, ada];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp('/admin/members', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Disable Zoé' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Disable Zoé?' });
+    expect(dialog).toHaveTextContent('Nothing is deleted');
+    await user.click(within(dialog).getByRole('button', { name: 'Disable' }));
+
+    const enable = await screen.findByRole('button', { name: 'Enable Zoé' });
+    expect(await memberAt(1)).toHaveTextContent('Disabled');
+    await user.click(enable);
+
+    expect(await screen.findByRole('button', { name: 'Disable Zoé' })).toBeInTheDocument();
+  });
+
+  it('is not offered on an Admin', async () => {
+    api();
+    renderApp('/admin/members', en);
+
+    const row = await memberAt(0);
+
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('changing the email of a member', () => {
+  it('changes it, then offers the message to pass on while they are awaited', async () => {
+    const lists = api(undefined, []);
+    let sent: unknown;
+    server.use(
+      http.put(emailUrl, async ({ request }) => {
+        sent = await request.json();
+        lists.users = [{ ...zoe, email: 'new@example.com', awaiting_sign_in: true }, ada];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp('/admin/members', en);
+    const write = clipboard();
+
+    await user.click(await screen.findByRole('button', { name: 'Change the email of Zoé' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change the email of Zoé' });
+    await user.type(within(dialog).getByLabelText('New email address'), ' new@example.com ');
+    await user.click(within(dialog).getByRole('button', { name: 'Change' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(sent).toEqual({ email: 'new@example.com' });
+    expect(await memberAt(1)).toHaveTextContent('Waiting for their new sign-in');
+    await user.click(screen.getByRole('button', { name: 'Copy message for new@example.com' }));
+    expect(write).toHaveBeenCalledWith(
+      `You can sign in to Hexbound again: go to ${globalThis.location.origin}/login and sign in with the Google account for new@example.com.`,
+    );
+  });
+
+  it.each([
+    [409, 'email_of_user', 'This address belongs to another member.'],
+    [409, 'email_invited', 'This address is invited: revoke the invitation first.'],
+    [422, 'validation', 'That isn’t an email address.'],
+  ])('says why it was refused (%s %s)', async (status, code, said) => {
+    api();
+    server.use(http.put(emailUrl, () => problemResponse(aProblem(status, code))));
+    const { user } = renderApp('/admin/members', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Change the email of Zoé' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('New email address'), 'x@example.com');
+    await user.click(within(dialog).getByRole('button', { name: 'Change' }));
+
+    expect(await within(dialog).findByText(said)).toBeInTheDocument();
   });
 });

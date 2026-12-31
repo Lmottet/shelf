@@ -31,10 +31,11 @@ export type SessionStatus = 'loading' | 'signedOut' | 'needsDisplayName' | 'sign
 
 /**
  * Why sign-in did not complete; cleared when the User tries again. `cancelled` shows no message.
- * `refused`: the API's 401 (not invited, or Google's token was not accepted); `unavailable`: Google
+ * `refused`: the API's 401 (not invited, or Google's token was not accepted); `disabled`: an Admin
+ * disabled this User; `unavailable`: Google
  * or the API could not be reached; `failed`: anything else.
  */
-export type SignInError = 'cancelled' | 'refused' | 'unavailable' | 'failed';
+export type SignInError = 'cancelled' | 'refused' | 'disabled' | 'unavailable' | 'failed';
 
 export interface SessionState {
   status: SessionStatus;
@@ -370,6 +371,7 @@ function parseJson(raw: string): unknown {
 function exchangeError(error: unknown): SignInError {
   if (!(error instanceof ApiError)) return 'failed';
   if (error.status === 401) return 'refused';
+  if (error.code === 'user_disabled') return 'disabled';
   // 502: the API cannot reach Google. 503: it has no database connection, or is still waking up.
   if (error.kind === 'network' || error.status === 502 || error.status === 503) return 'unavailable';
   return 'failed';

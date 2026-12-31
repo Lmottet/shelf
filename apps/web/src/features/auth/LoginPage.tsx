@@ -14,6 +14,8 @@ import { apiReturnPath } from '@/utils/return-path';
 
 const route = getRouteApi('/login');
 
+const refusals = { '1': 'refused', unavailable: 'googleUnavailable', disabled: 'disabled' } as const;
+
 /** The sign-in page: one button, to Google, and why the last attempt failed, if it did. */
 export function LoginPage() {
   const { t } = useTranslation(['login', 'app']);
@@ -33,7 +35,7 @@ export function LoginPage() {
         <h1 className='text-4xl leading-[1.15] font-semibold tracking-tight'>{t('app:appName')}</h1>
         <p className='text-muted-foreground'>{t('intro')}</p>
       </div>
-      {error === undefined ? null : <ErrorAlert>{error === 'unavailable' ? t('googleUnavailable') : t('refused')}</ErrorAlert>}
+      {error === undefined ? null : <ErrorAlert>{t(refusals[error])}</ErrorAlert>}
       <Button asChild size='lg'>
         <a
           href={googleStart}

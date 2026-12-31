@@ -125,6 +125,17 @@ describe('sign-in', () => {
     expect(h.google.signOuts).toBe(1);
   });
 
+  it('says the account is disabled when the API says so', async () => {
+    const h = harness();
+    h.answers['POST /auth/google/mobile'] = () => problem(403, 'user_disabled');
+    await h.state().signIn();
+
+    expect(h.state()).toMatchObject({ status: 'signedOut', error: 'disabled', signingIn: false });
+    expect(h.store.data.size).toBe(0);
+    // So the picker offers every account on the next try.
+    expect(h.google.signOuts).toBe(1);
+  });
+
   it.each([
     ['the API cannot reach Google (502)', () => problem(502, 'upstream')],
     ['the API is too busy or waking up (503)', () => problem(503, 'unavailable')],

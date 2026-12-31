@@ -473,7 +473,7 @@ async fn linked_caller(
     deadline: Instant,
 ) -> Result<UserId, Refusal> {
     match tokio::time::timeout_at(deadline, links::linked_user(state, caller)).await {
-        Ok(Ok(Some((user, role)))) if !admin || role == Role::Admin => Ok(user),
+        Ok(Ok(Some((user, Some(role))))) if !admin || role == Role::Admin => Ok(user),
         Ok(Ok(Some(_))) => Err(Refusal::NoAccess),
         Ok(Ok(None)) => Err(Refusal::Unlinked),
         Ok(Err(error)) => {

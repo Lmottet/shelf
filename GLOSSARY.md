@@ -25,6 +25,10 @@ The everyday word for a User as one of the group, Admins included, in copy and p
 A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people, manages Tags and organises Meetings. Cannot be removed through the app.
 _Avoid_: Owner, superuser
 
+**Disabled**:
+Said of a User an Admin has locked out of Hexbound, on the web, the mobile app and the Discord bot, until an Admin enables them again. Nothing of theirs is removed. An Admin cannot be Disabled.
+_Avoid_: Banned, suspended, deactivated, removed (that deletes the User)
+
 **Admin mode**:
 The part of the web app where an Admin does Admin work, with its own navigation. Outside it, an Admin sees what any User sees.
 _Avoid_: Admin session, Admin view, back office

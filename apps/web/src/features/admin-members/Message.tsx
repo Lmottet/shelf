@@ -8,6 +8,12 @@ export function useInvitationMessage(email: string) {
   return t('message.text', { url: `${globalThis.location.origin}/login`, email });
 }
 
+/** The message to a member whose email was changed to `email`. */
+export function useNewSignInMessage(email: string) {
+  const { t } = useTranslation('adminMembers');
+  return t('message.signInText', { url: `${globalThis.location.origin}/login`, email });
+}
+
 /** Copies a text, and keeps how it went. */
 export function useCopy(text: string) {
   const [outcome, setOutcome] = useState<'copied' | 'failed' | null>(null);

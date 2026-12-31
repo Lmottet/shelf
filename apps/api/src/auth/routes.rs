@@ -119,7 +119,11 @@ pub(crate) async fn google_callback(
         Err(SignInError::Refused(reason)) => {
             tracing::warn!(reason = reason.as_str(), "web sign-in refused");
             sleep_until_floor(started).await;
-            (web_url(&state, "/login?error=1"), None)
+            let error = match reason {
+                Refusal::Disabled => "disabled",
+                _ => "1",
+            };
+            (web_url(&state, &format!("/login?error={error}")), None)
         }
         Err(SignInError::Internal(e)) => return Err(e),
     };
@@ -189,7 +193,8 @@ pub(crate) struct MobileSession {
 ///
 /// The token must be issued for the configured audience and carry a verified
 /// email of an Admin or an invited User. Every refusal is the same 401 after
-/// the same minimum delay.
+/// the same minimum delay, but for the Google account of a disabled User, which
+/// is told so.
 #[utoipa::path(
     post,
     path = "/auth/google/mobile",
@@ -198,6 +203,7 @@ pub(crate) struct MobileSession {
     responses(
         (status = 200, description = "A bearer token backed by a new Session", body = MobileSession),
         (status = 401, description = "The token was refused", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The User is disabled (`user_disabled`)", body = Problem, content_type = "application/problem+json"),
         (status = 502, description = "Google could not be reached; try again later", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -218,7 +224,10 @@ pub(crate) async fn google_mobile(
         Err(SignInError::Refused(reason)) => {
             tracing::warn!(reason = reason.as_str(), "mobile sign-in refused");
             sleep_until_floor(started).await;
-            Err(ApiError::Unauthenticated)
+            Err(match reason {
+                Refusal::Disabled => ApiError::UserDisabled,
+                _ => ApiError::Unauthenticated,
+            })
         }
         Err(SignInError::Internal(e)) => Err(e),
     }

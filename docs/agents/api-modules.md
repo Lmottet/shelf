@@ -8,7 +8,11 @@ The dependencies between the modules of `apps/api/src`, and the rules that cross
 
 ## One module per entity or feature
 
-`authors`, `blog`, `series`, `libraries`, `editions`, `items`, `loans`, `progress`, `sittings`, `readings`, `tags`, `quotes`, `meetings`, `lookup`, `invitations`, `users`, `push`, `stats`, `holders`, `reading_now`: each holds its handlers, SQL and types. Shared pieces sit in the lowest module that needs them, so dependencies point one way. Text enums derive `sqlx::Type`; select them as `col AS "col: Enum"` and bind them as `value as Enum`. Keep `main` thin; no repository traits or service layer without a real need.
+`authors`, `blog`, `series`, `libraries`, `editions`, `items`, `loans`, `progress`, `sittings`, `readings`, `tags`, `quotes`, `meetings`, `lookup`, `invitations`, `users`, `lockout`, `push`, `stats`, `holders`, `reading_now`: each holds its handlers, SQL and types. Shared pieces sit in the lowest module that needs them, so dependencies point one way. Text enums derive `sqlx::Type`; select them as `col AS "col: Enum"` and bind them as `value as Enum`. Keep `main` thin; no repository traits or service layer without a real need.
+
+## Users
+
+`lockout` holds what an Admin does to a User's way in (disable, enable, change email). It sits above `auth::sessions` and `discord::links`, which end the Sessions and remove the link in its transaction; no module uses it. It locks the User's row, as sign-in does (`users::recognise`).
 
 ## Libraries and Editions
 

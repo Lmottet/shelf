@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM invitations\n           WHERE email = $1 AND status = 'pending') AS \"invited!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "invited!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        }
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7794cc17a41a66de2715c8b9012f8c32255442204bd279cb227882fb404ae89a"
+}

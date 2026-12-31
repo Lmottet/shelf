@@ -97,6 +97,7 @@ export * from './mobileSignIn';
 export * from './monthStats';
 export * from './newBlogImage';
 export * from './newBlogPost';
+export * from './newEmail';
 export * from './newInvitation';
 export * from './newLoan';
 export * from './newMeeting';

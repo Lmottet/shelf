@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.id, u.display_name::text AS display_name,\n                  a.going AS \"going?\", a.set_by_admin AS \"set_by_admin?\"\n           FROM users u\n           LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1\n           ORDER BY u.display_name, u.id",
+  "query": "SELECT u.id, u.display_name::text AS display_name,\n                  a.going AS \"going?\", a.set_by_admin AS \"set_by_admin?\"\n           FROM users u\n           LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1\n           WHERE u.disabled_at IS NULL OR a.user_id IS NOT NULL\n           ORDER BY u.display_name, u.id",
   "describe": {
     "columns": [
       {
@@ -55,5 +55,5 @@
       false
     ]
   },
-  "hash": "6156698fdecafea6cbdc6884470d32d77313a6b06d50df4c6ef82c030d499c82"
+  "hash": "8de115c979bd4c6be519f7b1ba8962d67316f130a4e77b6c199cecd83569fff6"
 }

@@ -20,16 +20,22 @@ web app and a mobile app.
 - **Sessions**: 32 random bytes; only their SHA-256 is stored. Cookie (`SameSite=Lax`, `Secure`,
   host-only) and bearer header are two transports for the same row, and a bearer header wins. 30
   days idle, 180 days at most. Revoking deletes the row. No JWTs of our own.
-- **Who gets in**: the Google `sub` identifies a User. Email matters only at first sign-in: a
-  verified address listed in `ADMIN_EMAILS` (two at most) becomes an Admin, any other needs a
-  pending Invitation, redeemed in the same transaction that creates the User.
+- **Who gets in**: the Google `sub` identifies a User. Email matters only when no User has the `sub`:
+  at first sign-in, a verified address listed in `ADMIN_EMAILS` (two at most) becomes an Admin, any
+  other needs a pending Invitation, redeemed in the same transaction that creates the User.
+- **Lock-out**: an Admin can disable a User who is not an Admin, which ends their Sessions and
+  refuses sign-in and the bot, and can change their email, which releases the `sub`: the first
+  sign-in carrying the new address takes over the same User. Sign-in and both changes lock the
+  User row, so no Session is started behind a change. This is the answer to a hijacked or lost
+  Google account that keeps what the User recorded, where removal would not.
 - **Closed by default**: every route is registered under a `Policy` (`access.rs`) saying who may
   call it; a route without one answers 500.
 - **CSRF**: unsafe methods must carry the web `Origin`, except bearer calls and the mobile exchange,
   which have no ambient credentials to abuse. CORS allows only the web origin. No CSRF tokens.
 - **Uniform failures**: every sign-in refusal (not invited, revoked, unverified email, bad token)
   looks the same and takes at least 300 ms, so nobody can probe who is invited. Google being
-  unreachable is not a refusal and says so.
+  unreachable is not a refusal and says so. Nor is a disabled User told the same: their own Google
+  account, already proven, gets "disabled".
 - **Admins** cannot be removed or demoted, and a database trigger enforces it. Taking an address out
   of `ADMIN_EMAILS` does not demote; that needs manual SQL with the trigger disabled.
 

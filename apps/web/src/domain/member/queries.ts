@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { listUserNames, listUsers, removeUser } from '@shelf/contract';
+import { changeUserEmail, disableUser, enableUser, listUserNames, listUsers, removeUser } from '@shelf/contract';
 import { meKeys, userKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
@@ -53,5 +53,22 @@ export function useRemoveMember() {
       awaited: true,
     },
     mutationFn: (id: string) => unwrap(removeUser(id)),
+  });
+}
+
+/** Disables a member, which ends their Sessions, or enables them again. */
+export function useSetMemberDisabled() {
+  return useMutation({
+    // Meetings stop waiting for a disabled member's Answer.
+    meta: { modifies: ['user', 'answer'], awaited: true },
+    mutationFn: ({ id, disabled }: { id: string; disabled: boolean }) => unwrap(disabled ? disableUser(id) : enableUser(id)),
+  });
+}
+
+/** Moves a member to the Google account of another address: their Discord link goes. */
+export function useChangeMemberEmail() {
+  return useMutation({
+    meta: { modifies: ['user', 'discord-link'], awaited: true },
+    mutationFn: ({ id, email }: { id: string; email: string }) => unwrap(changeUserEmail(id, { email })),
   });
 }

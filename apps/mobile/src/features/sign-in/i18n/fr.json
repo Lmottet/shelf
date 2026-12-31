@@ -5,6 +5,7 @@
   "signingIn": "Connexion…",
   "error": {
     "refused": "Ce compte Google n’est pas invité sur Hexbound. Il faut demander une invitation à un administrateur, ou prendre un autre compte.",
+    "disabled": "Ce compte est désactivé. Un administrateur peut le réactiver.",
     "unavailable": "Google ou Hexbound ne répond pas pour le moment. Mieux vaut réessayer plus tard.",
     "failed": "La connexion n’a pas marché. Il faut réessayer."
   },

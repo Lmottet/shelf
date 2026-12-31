@@ -10,12 +10,12 @@ import { lenient } from '@/utils/search-param';
 const returnPath = z.transform((path: string | undefined) => safeReturnPath(path));
 const redirectPath = z.pipe(z.optional(z.string()), returnPath);
 // The router reads `?error=1` as the number 1.
-const signInError = z.pipe(z.coerce.string(), z.enum(['1', 'unavailable']));
+const signInError = z.pipe(z.coerce.string(), z.enum(['1', 'unavailable', 'disabled']));
 
 const loginSearch = z.object({
   /** Where to go once signed in: a path on this origin. Anything else is dropped. */
   redirect: z.catch(redirectPath, undefined),
-  /** Set by the API when sign-in failed: `1` refused, `unavailable` Google unreachable. */
+  /** Set by the API when sign-in failed: `1` refused, `unavailable` Google unreachable, `disabled` an Admin disabled them. */
   error: lenient(signInError),
 });
 

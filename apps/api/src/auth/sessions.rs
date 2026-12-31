@@ -60,7 +60,17 @@ impl std::fmt::Debug for NewSession {
 }
 
 pub async fn create(state: &AppState, user_id: UserId, kind: Kind) -> Result<NewSession, ApiError> {
-    let now = state.clock.now();
+    let mut connection = state.db.acquire().await?;
+    Ok(insert(&mut connection, user_id, kind, state.clock.now()).await?)
+}
+
+/// [`create`] on the caller's connection.
+pub(crate) async fn insert(
+    db: &mut PgConnection,
+    user_id: UserId,
+    kind: Kind,
+    now: OffsetDateTime,
+) -> Result<NewSession, sqlx::Error> {
     let token = random_token();
     sqlx::query!(
         "INSERT INTO sessions (id, user_id, token_hash, kind, created_at, last_used_at)
@@ -71,12 +81,20 @@ pub async fn create(state: &AppState, user_id: UserId, kind: Kind) -> Result<New
         kind as Kind,
         now,
     )
-    .execute(&state.db)
+    .execute(db)
     .await?;
     Ok(NewSession {
         token,
         expires_at: now + ABSOLUTE,
     })
+}
+
+/// End every Session of a User; their push tokens go with them.
+pub(crate) async fn end_all(tx: &mut PgConnection, user: UserId) -> Result<(), sqlx::Error> {
+    sqlx::query!("DELETE FROM sessions WHERE user_id = $1", user.get())
+        .execute(tx)
+        .await?;
+    Ok(())
 }
 
 /// The kind of this Session, which is held until the transaction ends so that
@@ -100,7 +118,8 @@ pub(crate) async fn authenticate(
     let row = sqlx::query!(
         r#"SELECT s.id, s.last_used_at, u.id AS user_id, u.role AS "role: Role"
            FROM sessions s JOIN users u ON u.id = s.user_id
-           WHERE s.token_hash = $1 AND s.last_used_at > $2 AND s.created_at > $3"#,
+           WHERE s.token_hash = $1 AND s.last_used_at > $2 AND s.created_at > $3
+             AND u.disabled_at IS NULL"#,
         hash_token(token),
         now - IDLE,
         now - ABSOLUTE,

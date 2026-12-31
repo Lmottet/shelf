@@ -202,6 +202,13 @@ describe('/login', () => {
     );
   });
 
+  it('says the account is disabled when it is', async () => {
+    server.use(signedOut());
+    renderApp('/login?error=disabled', { languages: ['en'] });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This account is disabled. An admin can enable it again.');
+  });
+
   it('says Google is unavailable when it could not be reached', async () => {
     server.use(signedOut());
     renderApp('/login?error=unavailable');

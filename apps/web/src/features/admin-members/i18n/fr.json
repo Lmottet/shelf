@@ -42,6 +42,26 @@
     "copy": "Copier le message",
     "copyNamed": "Copier le message pour {{email}}",
     "copied": "Message copié",
-    "failed": "Ça n’a pas marché : sélectionne le message et copie-le."
+    "failed": "Ça n’a pas marché : sélectionne le message et copie-le.",
+    "signInText": "Tu peux de nouveau te connecter à Hexbound : va sur {{url}} et connecte-toi avec le compte Google de {{email}}."
+  },
+  "disabled": "Désactivé",
+  "awaited": "Nouvelle connexion attendue",
+  "disable": {
+    "action": "Désactiver",
+    "named": "Désactiver {{name}}",
+    "title": "Désactiver {{name}} ?",
+    "description": "Toutes ses sessions sont fermées et la connexion reste impossible jusqu’à la réactivation. Rien n’est supprimé."
+  },
+  "enable": {
+    "action": "Réactiver",
+    "named": "Réactiver {{name}}"
+  },
+  "email": {
+    "action": "Changer l’e-mail",
+    "named": "Changer l’e-mail de {{name}}",
+    "description": "Toutes ses sessions sont fermées, son lien Discord est retiré et son compte Google actuel ne marche plus. Tout le reste est conservé.",
+    "label": "Nouvelle adresse e-mail",
+    "submit": "Changer"
   }
 }

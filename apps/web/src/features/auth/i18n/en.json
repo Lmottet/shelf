@@ -3,5 +3,6 @@
   "signIn": "Continue with Google",
   "privacy": "Privacy",
   "refused": "That didn’t work. Hexbound is by invitation: use the Google account that was invited, or ask the person who invited you.",
+  "disabled": "This account is disabled. An admin can enable it again.",
   "googleUnavailable": "Google is unavailable right now. Try again in a moment."
 }

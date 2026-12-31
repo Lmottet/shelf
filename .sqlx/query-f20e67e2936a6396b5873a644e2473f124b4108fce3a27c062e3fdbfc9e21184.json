@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.id, u.role AS \"role: Role\"\n           FROM discord_links l JOIN users u ON u.id = l.user_id\n           WHERE l.discord_id = $1",
+  "query": "SELECT u.id, u.role AS \"role: Role\",\n                  u.disabled_at IS NOT NULL AS \"disabled!\"\n           FROM discord_links l JOIN users u ON u.id = l.user_id\n           WHERE l.discord_id = $1",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,12 @@
             "name": "role"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "disabled!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -33,8 +39,9 @@
     },
     "nullable": [
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "ef44f6b89436e7a84924dd32cdd2d65d9e548ebe223c3c3c63acad8ac481ce9d"
+  "hash": "f20e67e2936a6396b5873a644e2473f124b4108fce3a27c062e3fdbfc9e21184"
 }

@@ -10,7 +10,11 @@ import type { Role } from './role';
  * A User as an Admin sees one.
  */
 export interface UserSummary {
+  /** An Admin changed their email, and they have not signed in since. */
+  awaiting_sign_in: boolean;
   created_at: string;
+  /** An Admin locked them out. */
+  disabled: boolean;
   /**
      * Null until they pick one.
      * @nullable

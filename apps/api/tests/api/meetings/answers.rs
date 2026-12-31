@@ -294,3 +294,24 @@ async fn answering_needs_a_known_meeting_user_and_caller(pool: PgPool) {
         assert_eq!(api(&u.app, method, to, None, body).await.0, 401);
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_disabled_user_is_not_waited_for_and_keeps_their_answer(pool: PgPool) {
+    let u = users(pool).await;
+    let ann = set_display_name(&u, &u.ann, "Ann").await;
+    let bob = set_display_name(&u, &u.bob, "Bob").await;
+    let meeting = starting(&u, AHEAD).await;
+    assert_eq!(answer(&u, &meeting, &u.ann, true).await.0, 200);
+    for id in [&ann, &bob] {
+        let path = format!("/users/{id}/disabled");
+        let (status, _) = api(&u.app, "PUT", &path, Some(&u.admin), None).await;
+        assert_eq!(status, 204);
+    }
+
+    let got = read(&u, &meeting, &u.admin).await;
+
+    // Only the Admin has not answered; Ann said they were going.
+    assert_eq!(got["counts"], counts(1, 0, 1));
+    assert_eq!(got["going"], json!([entry(&ann, Some("Ann"), false)]));
+    assert_eq!(listed(&u, &u.admin).await[0]["counts"], counts(1, 0, 1));
+}

@@ -11,10 +11,9 @@ use super::{
 use crate::{
     email::Email,
     error::ApiError,
-    ids::UserId,
     invitations,
     state::AppState,
-    users::{self, NewUser},
+    users::{self, NewUser, Recognised},
 };
 
 pub(crate) enum SignInError {
@@ -37,9 +36,11 @@ impl From<sqlx::Error> for SignInError {
 
 /// Resolve the User for `identity` and start a new Session.
 ///
-/// Known Google `sub`: that User, whatever their email is now. Otherwise only
-/// an email listed in `ADMIN_EMAILS` may join, as an Admin, with no
-/// Invitation. Otherwise a pending Invitation for the verified email is redeemed.
+/// Known Google `sub`: that User, whatever their email is now. A User whose
+/// email an Admin changed: the first account carrying the new one. Otherwise
+/// only an email listed in `ADMIN_EMAILS` may join, as an Admin, with no
+/// Invitation; otherwise a pending Invitation for the verified email is
+/// redeemed. A disabled User gets no Session.
 pub(crate) async fn sign_in(
     state: &AppState,
     identity: &Identity,
@@ -47,24 +48,51 @@ pub(crate) async fn sign_in(
 ) -> Result<NewSession, SignInError> {
     sessions::purge_expired(state).await?;
 
-    let user_id = match users::by_google_sub(&state.db, &identity.sub).await? {
-        Some(id) => id,
-        None => join(state, identity).await?,
+    if let Some(session) = start(state, identity, kind).await? {
+        return Ok(session);
+    }
+    let refusal = join(state, identity).await?;
+    // Joined just now, or a concurrent first login of this same identity won
+    // the race.
+    start(state, identity, kind)
+        .await?
+        .ok_or(SignInError::Refused(refusal))
+}
+
+/// A new Session for the User `identity` is, if it is one.
+async fn start(
+    state: &AppState,
+    identity: &Identity,
+    kind: Kind,
+) -> Result<Option<NewSession>, SignInError> {
+    let email = Email::parse(&identity.email);
+    let mut tx = state.db.begin().await?;
+    let recognised = users::recognise(
+        &mut tx,
+        &identity.sub,
+        email.as_deref(),
+        identity.name.as_deref(),
+    )
+    .await?;
+    let user = match recognised {
+        Recognised::User(user) => user,
+        Recognised::Disabled => return Err(SignInError::Refused(Refusal::Disabled)),
+        Recognised::Nobody => return Ok(None),
     };
-    Ok(sessions::create(state, user_id, kind).await?)
+    let session = sessions::insert(&mut tx, user, kind, state.clock.now()).await?;
+    tx.commit().await?;
+    Ok(Some(session))
 }
 
 /// First login: an Admin email joins directly, anyone else through their
-/// Invitation.
+/// Invitation. Answers what to refuse with should there still be no User.
 ///
 /// Every way of not being let in (no Invitation, revoked, already used by
-/// someone else) ends in the same refusal after the same work. When nothing
-/// was created, a concurrent first login of this same identity may have won
-/// the race, so the `sub` is looked up once more before refusing.
-async fn join(state: &AppState, identity: &Identity) -> Result<UserId, SignInError> {
+/// someone else) ends in the same refusal after the same work.
+async fn join(state: &AppState, identity: &Identity) -> Result<Refusal, SignInError> {
     // Google verified it; one that does not even parse cannot match anything.
     let Some(email) = Email::parse(&identity.email) else {
-        return Err(SignInError::Refused(Refusal::NotInvited));
+        return Ok(Refusal::NotInvited);
     };
     let is_admin = state.config.admin_emails.contains(&email);
     let new = NewUser {
@@ -80,18 +108,15 @@ async fn join(state: &AppState, identity: &Identity) -> Result<UserId, SignInErr
     } else {
         invitations::redeem(&mut tx, new, now).await?
     };
-    if let Some(user_id) = created {
-        tx.commit().await?;
-        return Ok(user_id);
-    }
     // Roll back so a clash leaves the Invitation pending.
-    tx.rollback().await?;
-    let refusal = if is_admin {
+    if created.is_some() {
+        tx.commit().await?;
+    } else {
+        tx.rollback().await?;
+    }
+    Ok(if is_admin {
         Refusal::AdminEmailTaken
     } else {
         Refusal::NotInvited
-    };
-    users::by_google_sub(&state.db, &identity.sub)
-        .await?
-        .ok_or(SignInError::Refused(refusal))
+    })
 }

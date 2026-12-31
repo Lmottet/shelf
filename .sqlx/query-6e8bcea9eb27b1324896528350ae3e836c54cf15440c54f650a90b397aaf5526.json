@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT s.id, s.last_used_at, u.id AS user_id, u.role AS \"role: Role\"\n           FROM sessions s JOIN users u ON u.id = s.user_id\n           WHERE s.token_hash = $1 AND s.last_used_at > $2 AND s.created_at > $3",
+  "query": "SELECT s.id, s.last_used_at, u.id AS user_id, u.role AS \"role: Role\"\n           FROM sessions s JOIN users u ON u.id = s.user_id\n           WHERE s.token_hash = $1 AND s.last_used_at > $2 AND s.created_at > $3\n             AND u.disabled_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -62,5 +62,5 @@
       false
     ]
   },
-  "hash": "66a70a8c7011945c22719e804b5437b87198d2745009a5bbcb6129eff3a7ba14"
+  "hash": "6e8bcea9eb27b1324896528350ae3e836c54cf15440c54f650a90b397aaf5526"
 }
