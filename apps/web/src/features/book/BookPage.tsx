@@ -40,8 +40,8 @@ function Book({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: st
   if (libraryId !== undefined && theirs && library.data) {
     shown = (
       <div className='flex flex-col gap-8'>
-        <YourStrip editionId={edition.id} />
-        <TheirCopy key={libraryId} editionId={edition.id} libraryId={libraryId} name={library.data.library.owner.display_name} item={theirs} />
+        <YourStrip edition={edition} onAsk={setIsAsking} />
+        <TheirCopy key={libraryId} libraryId={libraryId} name={library.data.library.owner.display_name} item={theirs} />
       </div>
     );
   } else if (!isIgnored) {

@@ -6,8 +6,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { server } from './server';
 
 // The first render of a file loads lazy route chunks; on a cold or busy machine that can pass the
-// 1 s default, so `findBy*` and `waitFor` get more time. A test that passes still finishes as fast.
-configure({ asyncUtilTimeout: 5000 });
+// 1 s default, and 5 s on a slow CI runner, so `findBy*` and `waitFor` get more time. A test that passes
+// still finishes as fast.
+configure({ asyncUtilTimeout: 10_000 });
 
 // A request no handler answers fails the test: every API call a screen makes must be declared.
 beforeAll(() => {

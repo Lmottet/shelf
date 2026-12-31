@@ -18,16 +18,25 @@ export function AddButtons({
   onPick,
   isFirstSubmit = false,
   lead = 'owned',
-}: Readonly<{ title: string; isBusy: boolean; onPick: (how: Ownership) => void; isFirstSubmit?: boolean; lead?: Ownership }>) {
+  isAtStart = false,
+}: Readonly<{
+  title: string;
+  isBusy: boolean;
+  onPick: (how: Ownership) => void;
+  isFirstSubmit?: boolean;
+  lead?: Ownership;
+  /** In a card, whose lines all start at its edge; else centred on a phone. */
+  isAtStart?: boolean;
+}>) {
   const { t } = useTranslation('libraryItem');
   const id = useId();
   const isNamed = title !== '';
   return (
-    <div className='flex flex-col items-center gap-1.5 sm:items-start'>
+    <div className={`flex flex-col gap-1.5 sm:items-start ${isAtStart ? 'items-start' : 'items-center'}`}>
       <p id={id} className='text-sm text-muted-foreground'>
         {t('add.as')}
       </p>
-      <div role='group' aria-labelledby={id} className='flex flex-wrap justify-center gap-2 sm:justify-start'>
+      <div role='group' aria-labelledby={id} className={`flex flex-wrap gap-2 sm:justify-start ${isAtStart ? 'justify-start' : 'justify-center'}`}>
         {(['owned', 'wishlist', 'borrowed'] as const).map((how) => {
           const isSubmit = isFirstSubmit && how === lead;
           const Icon = icons[how];

@@ -20,6 +20,12 @@ Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 - A logged or finished book keeps its place until you leave Home.
 - Days only in the API: books logged the same day order by start date, then title.
 
+## Decided with the maintainer (2026-12-31)
+
+- One position field per card, also used to stop the timer; its button shows once the value changes.
+- One row of buttons: the timer, then Finish, which moves to the menu while the timer runs. Stop is the filled button, running or paused.
+- On a phone the field and the buttons span the card, under the cover.
+
 ## Direction contract
 
 THESIS: The books open on your table, each ready to take a number; refuses the dashboard of widgets.

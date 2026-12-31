@@ -59,6 +59,10 @@ export function PositionFields({ unit, values, onChange, errorId }: Readonly<Pos
   return unit === 'remaining_minutes' ? (
     <fieldset className='flex flex-wrap items-center gap-2'>
       <legend className='sr-only'>{t('progress.timeLeft')}</legend>
+      {/* Said on screen too: the time is what is left, not what was listened to. */}
+      <span aria-hidden className='text-xs text-muted-foreground'>
+        {t('progress.left')}
+      </span>
       {input('hours', t('progress.hours'), 'w-12 sm:w-14', t('progress.hoursUnit'))}
       {input('count', t('progress.minutes'), 'w-12 sm:w-14', t('progress.minutesUnit'))}
     </fieldset>

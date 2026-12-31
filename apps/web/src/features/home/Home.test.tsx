@@ -177,7 +177,7 @@ describe('Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'More actions: Piranesi' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop reading' }));
 
     expect(await screen.findByRole('button', { name: 'Undo: Piranesi' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Piranesi' })).toBeVisible();

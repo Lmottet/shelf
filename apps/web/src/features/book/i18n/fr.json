@@ -102,7 +102,6 @@
   "wants": "Envie",
   "aMember": "Un membre",
   "theirCopy": "L’exemplaire de {{name}}",
-  "backToYours": "Revenir au tien",
   "showSpoiler": "Voir le spoiler",
   "short": {
     "notes": "Notes",
@@ -125,5 +124,11 @@
   "noSittings": "Aucun temps de lecture pour l’instant.",
   "addSitting": "Ajouter un temps de lecture",
   "removeSittingTitle": "Retirer ce temps de lecture ?",
-  "deleteOwnLoanDescription": "« {{loan}} » sera supprimé. Seulement s’il a été noté par erreur."
+  "deleteOwnLoanDescription": "« {{loan}} » sera supprimé. Seulement s’il a été noté par erreur.",
+  "onYourWishlist": "Dans ta liste d’envies",
+  "seeYours": "Voir ton exemplaire",
+  "seeYourWishlist": "Voir ton envie",
+  "notYours": "Tu ne l’as pas",
+  "theyBorrowed": "{{name}} l’a emprunté",
+  "theirWish": "Dans les envies de {{name}}"
 }
