@@ -18,11 +18,9 @@ import { useRating } from '@/domain/library-item/queries';
 import { endedToday, isRecent, resumed } from '@/domain/library-item/reading';
 import { useChangeReading } from '@/domain/library-item/record';
 import { LengthFields, useLengthForm } from '@/features/library-item/LengthFields';
-import { isAtEnd, type Typed } from '@/features/library-item/position';
-import { ProgressForm } from '@/features/library-item/ProgressForm';
+import type { ActingPage } from '@/features/library-item/page';
 import { RatingInput } from '@/features/library-item/Rating';
-import { useReadingActions } from '@/features/library-item/ReadingActions';
-import { SittingTimer } from '@/features/library-item/SittingTimer';
+import { useReadingActions, type ReadingParts } from '@/features/library-item/ReadingActions';
 import { StartReading } from '@/features/library-item/StartReading';
 import { readingPosition } from '@/features/library-item/wording';
 import { useQuietLines } from '@/libs/quiet-lines';
@@ -142,17 +140,28 @@ function Bar({ percent }: Readonly<{ percent: number | null | undefined }>) {
 
 /** Where you are with a book, and the next thing to do. */
 function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finishedElsewhere: boolean }>) {
-  const { t: itemT } = useTranslation('libraryItem');
-  const [atEnd, setAtEnd] = useState(false);
-  const [typed, setTyped] = useState<Typed | null>(null);
-  const [isStopping, setIsStopping] = useState(false);
   const page = {
     keepInPlace: () => undefined,
     takeFocus: () => {
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${focusId(item.id)}`)?.focus());
     },
   };
-  const { isJustFinished, actions, change } = useReadingActions(item, page, { finishedElsewhere, isStartLead: true });
+  const { isJustFinished, actions, change } = useReadingActions(item, page, {
+    finishedElsewhere,
+    arrange: (parts) => <Body item={item} page={page} parts={parts} change={change} isJustFinished={isJustFinished} />,
+  });
+  return actions;
+}
+
+interface BodyProps {
+  item: OwnLibraryItem;
+  page: ActingPage;
+  parts: ReadingParts;
+  change: ReturnType<typeof useChangeReading>;
+  isJustFinished: boolean;
+}
+
+function Body({ item, page, parts, change, isJustFinished }: Readonly<BodyProps>) {
   const status = item.reading_status;
   const reading = status === 'reading' ? item.current_reading : null;
   const line = <Line item={item} />;
@@ -175,41 +184,21 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
         />
       ) : null}
       <Bar percent={reading ? item.progress?.percent : null} />
-      <div className={cn('flex flex-wrap gap-x-3 gap-y-2', reading ? 'items-end' : 'items-center')}>
+      <div className={cn('flex flex-wrap gap-x-3 gap-y-2 *:[[role=status]]:self-center', reading ? 'items-end' : 'items-center')}>
         {reading ? null : line}
-        {reading ? (
-          // Kept while the Stop asks with its own field, so that one field shows at a time.
-          <div hidden={isStopping}>
-            <ProgressForm
-              item={item}
-              readingId={reading.id}
-              draft={{ typed, setTyped }}
-              isQuiet
-              onSaved={(entry) => {
-                setAtEnd(isAtEnd(item.edition, entry));
-              }}
-            />
+        {parts.field}
+        {parts.ask}
+        <div className='flex flex-col items-start gap-1'>
+          <div className='flex flex-wrap items-center gap-2 empty:hidden'>
+            <StartReading item={item} page={page} isLead />
+            {parts.finish}
           </div>
-        ) : null}
-        {/* There before it says anything, so that what it then says is announced. */}
-        <p role='status' className='self-center text-sm font-semibold empty:sr-only'>
-          {reading && atEnd ? itemT('progress.finished') : null}
-        </p>
-        {actions}
+          {parts.after}
+        </div>
         {status === 'finished' || status === 'abandoned' ? <StartReading item={item} page={page} again /> : null}
         <Resume item={item} change={change} onDone={page.takeFocus} />
       </div>
-      <SittingTimer
-        itemId={item.id}
-        readingId={reading?.id ?? null}
-        title={item.edition.title}
-        started={typed}
-        onStopping={setIsStopping}
-        onStopped={(at) => {
-          setTyped(null);
-          setAtEnd(isAtEnd(item.edition, at));
-        }}
-      />
+      {parts.timer()}
       {reading && isLengthUnknown(item.edition) ? <MissingLength item={item} /> : null}
       {/* A book just finished takes its rating above. */}
       {isJustFinished || (status === 'not_started' && !item.rating) ? null : <Score item={item} />}
