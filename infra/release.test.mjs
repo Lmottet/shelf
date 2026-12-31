@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkRollback, deploy, latest, preflight, wait } from './release.mjs';
+import { checkRollback, deploy, latest, preflight, running, wait } from './release.mjs';
 
 const SHA = 'a'.repeat(40);
 const IMAGE = `ghcr.io/owner/shelf-api:sha-${SHA}`;
@@ -70,6 +70,38 @@ test('the preflight names every missing setting', () => {
   preflight({ ...set, MIGRATE: 'true', NEON_DIRECT_URL: 'd', NEON_API_KEY: 'k', NEON_PROJECT_ID: 'p' });
   assert.throws(() => preflight({ MIGRATE: 'false' }), /API_BASE_URL.*RENDER_DEPLOY_HOOK/s);
   assert.throws(() => preflight({ ...set, MIGRATE: 'true' }), /NEON_DIRECT_URL.*NEON_API_KEY.*NEON_PROJECT_ID/s);
+});
+
+/** What `running` logs when `live` answers and `added` migrations came since. */
+async function compared(live, { added = '', checked = 'b'.repeat(40) } = {}) {
+  answer = () => [200, JSON.stringify({ sha: live })];
+  const lines = [];
+  const { exec } = stub((_, args) => (args[0] === 'rev-parse' ? `${checked}\n` : added));
+  await running({ API_BASE_URL: url, SHA }, exec, (line) => lines.push(line));
+  return lines;
+}
+
+test('nothing is said when the release checked against is running, or no migration came since', async () => {
+  const added = 'apps/api/migrations/2_new.sql\n';
+  assert.deepEqual(await compared('b'.repeat(40), { added }), []);
+  assert.deepEqual(await compared(SHA, { added }), []);
+  assert.deepEqual(await compared('c'.repeat(40)), []);
+});
+
+test('another running release with migrations since is warned about, not refused', async () => {
+  const live = 'c'.repeat(40);
+  const [line, ...rest] = await compared(live, { added: 'apps/api/migrations/2_a.sql\napps/api/migrations/3_b.sql\n' });
+  assert.match(line, new RegExp(`^::warning::${live} is running.*2_a\\.sql apps/api/migrations/3_b\\.sql$`));
+  assert.deepEqual(rest, []);
+});
+
+test('a running release that cannot be compared is warned about, not refused', async () => {
+  const [unnamed] = await compared('--output=x');
+  assert.match(unnamed, /^::warning::.*named no commit/);
+  answer = () => [200, JSON.stringify({ sha: 'c'.repeat(40) })];
+  const lines = [];
+  await running({ API_BASE_URL: url, SHA }, stub(fail).exec, (line) => lines.push(line));
+  assert.match(lines[0], /^::warning::.*exit 1/);
 });
 
 test('the hook is called with the image of the commit', async () => {
