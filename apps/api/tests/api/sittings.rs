@@ -626,3 +626,26 @@ async fn a_timer_that_crosses_midnight_logs_on_the_day_it_started(pool: PgPool) 
     assert_eq!(list[0]["position"], 300, "{list}");
     assert_eq!(list[0]["on"], "2026-02-11", "{list}");
 }
+
+/// A start date in the future is accepted, a year typed wrong say: it must not
+/// keep the timer from stopping, and nothing is logged after today.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_start_date_in_the_future_keeps_no_timer_from_stopping(pool: PgPool) {
+    let book = book(pool).await;
+    let later = json!({ "started_on": "2027-01-05" });
+    assert_eq!(book.end_reading(later).await.0, 200);
+    let (_, timer) = book.start().await;
+    book.wait(5);
+    let (status, stopped) = book.stop(&timer, json!({})).await;
+    assert_eq!(status, 200, "{stopped}");
+
+    let finish = json!({ "finished_on": "2027-01-10", "outcome": "finished" });
+    assert_eq!(book.end_reading(finish).await.0, 200);
+    let path = format!(
+        "/me/library/items/{}/readings/{}/progress",
+        book.item, book.reading
+    );
+    let (_, list) = book.call("GET", &path, None).await;
+    let days: Vec<_> = list.as_array().unwrap().iter().map(|e| &e["on"]).collect();
+    assert_eq!(days, ["2026-02-10", "2026-02-10"], "{list}");
+}

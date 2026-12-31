@@ -159,7 +159,7 @@ pub(crate) struct SeriesEdition {
     edition: Edition,
     /// The position as printed.
     label: Option<String>,
-    /// You have it in your Library, owned or wishlisted.
+    /// You have it in your Library: owned, borrowed or wishlisted.
     in_my_library: bool,
 }
 

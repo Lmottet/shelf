@@ -175,18 +175,29 @@ fn month_index(day: Date) -> usize {
 }
 
 /// The year's goal, if it has one, with how far the books finished or the
-/// pages read that year got.
+/// pages read that year got, up to `today` as Badges count them.
 async fn year_goal(
     db: &PgPool,
     subject: Subject,
     year: i32,
+    today: Date,
     finishes: &[(Date, i64)],
     gains: &[Gain],
 ) -> Result<Option<YearGoal>, ApiError> {
     let Some(goal) = goals::of_year(db, subject.owner, year).await? else {
         return Ok(None);
     };
-    let tally = goal.tally(finishes, gains);
+    let finishes: Vec<_> = finishes
+        .iter()
+        .filter(|(on, _)| *on <= today)
+        .copied()
+        .collect();
+    let gains: Vec<_> = gains
+        .iter()
+        .filter(|gain| gain.on <= today)
+        .cloned()
+        .collect();
+    let tally = goal.tally(&finishes, &gains);
     Ok(Some(YearGoal {
         unit: goal.unit,
         target: goal.target,
@@ -258,6 +269,7 @@ async fn stats(
     db: &PgPool,
     subject: Subject,
     period: Period,
+    today: Date,
 ) -> Result<Json<LibraryStats>, ApiError> {
     let history = history::of(db, subject.owner).await?;
     let mut ended: Vec<Ended> = history.ended().collect();
@@ -292,7 +304,7 @@ async fn stats(
     let mut given = loans_given::days(db, subject.owner).await?;
     given.retain(|day| period.holds(*day));
     let goal = match period.year {
-        Some(year) => year_goal(db, subject, year, &counts.finishes, &gains).await?,
+        Some(year) => year_goal(db, subject, year, today, &counts.finishes, &gains).await?,
         None => None,
     };
     Ok(Json(LibraryStats {
@@ -335,7 +347,8 @@ pub(crate) async fn get_own(
     Query(query): Query<StatsQuery>,
 ) -> Result<Json<LibraryStats>, ApiError> {
     let period = Period::of(query.year)?;
-    stats(&state.db, Subject::own(user.id), period).await
+    let today = state.clock.today_in_paris();
+    stats(&state.db, Subject::own(user.id), period, today).await
 }
 
 /// Get a Library's stats.
@@ -365,7 +378,8 @@ pub(crate) async fn get_of_library(
 ) -> Result<Json<LibraryStats>, ApiError> {
     let period = Period::of(query.year)?;
     let subject = Subject::of_library(&state.db, user.id, id).await?;
-    stats(&state.db, subject, period).await
+    let today = state.clock.today_in_paris();
+    stats(&state.db, subject, period, today).await
 }
 
 #[cfg(test)]

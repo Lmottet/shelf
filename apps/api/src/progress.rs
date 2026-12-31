@@ -255,11 +255,21 @@ impl OwnReading {
             })
     }
 
-    /// `on`, moved within the Reading and not after `today`.
+    /// `position` as an open Reading takes it, with its unit.
+    fn open_at(&self, position: i64) -> Result<(ProgressUnit, i32), ApiError> {
+        if self.ended {
+            return Err(ApiError::ReadingClosed);
+        }
+        let unit = ProgressUnit::of(self.format);
+        Ok((unit, self.position(unit, position)?))
+    }
+
+    /// `on`, moved within the Reading and not after `today`, which wins over
+    /// a start still to come.
     fn held_date(&self, on: Day, today: Date) -> Day {
         let latest = self.finished_on.map_or(today, |Day(end)| end.min(today));
-        let on = on.0.min(latest);
-        Day(self.started_on.map_or(on, |Day(start)| on.max(start)))
+        let on = self.started_on.map_or(on.0, |Day(start)| on.0.max(start));
+        Day(on.min(latest))
     }
 
     /// `on`, if it is within the Reading and not after `today`.
@@ -359,11 +369,7 @@ pub(crate) async fn add(
     on: Option<Day>,
 ) -> Result<ProgressEntry, ApiError> {
     let target = lock_own_reading(conn, owner, item, reading).await?;
-    if target.ended {
-        return Err(ApiError::ReadingClosed);
-    }
-    let unit = ProgressUnit::of(target.format);
-    let position = target.position(unit, position)?;
+    let (unit, position) = target.open_at(position)?;
     let today = clock.today_in_paris();
     let on = target.date(on.map_or(today, |d| d.0), today)?;
     let id = ProgressEntryId::new();
@@ -397,8 +403,8 @@ async fn insert(
     .await
 }
 
-/// [`add`] for what happened on `on`: a day before the Reading's start counts as
-/// its start, so that a date corrected since never keeps a timer from stopping.
+/// [`add`] for what happened on `on`, held within the Reading and not after
+/// today, so that a date corrected since never keeps a timer from stopping.
 pub(crate) async fn add_on_or_after_start(
     conn: &mut PgConnection,
     clock: &Clock,
@@ -410,8 +416,10 @@ pub(crate) async fn add_on_or_after_start(
 ) -> Result<ProgressEntryId, ApiError> {
     let target = lock_own_reading(conn, owner, item, reading).await?;
     let on = target.held_date(on, clock.today_in_paris());
-    let entry = add(conn, clock, owner, item, reading, position, Some(on)).await?;
-    Ok(ProgressEntryId::from(entry.id))
+    let (unit, position) = target.open_at(position)?;
+    let id = ProgressEntryId::new();
+    insert(conn, id, reading, unit, position, on, clock.now()).await?;
+    Ok(id)
 }
 
 /// Log the end of the book on a Reading of the owner's that was just finished,

@@ -616,3 +616,15 @@ async fn an_entry_keeps_its_unit_after_a_format_correction(pool: PgPool) {
     let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
     assert_eq!(own_units(&year), [10, 0, 0, 0]);
 }
+
+/// As for Badges, a goal is not met by a day that has not come.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_finish_dated_after_today_does_not_count_toward_the_goal_yet(pool: PgPool) {
+    let u = cast(pool).await;
+    let book = item(&u, &u.ann, "physical", "owned").await;
+    set_goal(&u, &u.ann, 2026, "books", 1).await;
+    finished(&u, &u.ann, &book, "2026-12-01").await;
+
+    let year = stats(&u, &u.ann, "/me/library/stats?year=2026").await;
+    assert_eq!(year["goal"], goal("books", 1, 0, None));
+}

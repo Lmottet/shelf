@@ -11,7 +11,7 @@ import type { Edition } from './edition';
  */
 export interface SeriesEdition {
   edition: Edition;
-  /** You have it in your Library, owned or wishlisted. */
+  /** You have it in your Library: owned, borrowed or wishlisted. */
   in_my_library: boolean;
   /**
      * The position as printed.

@@ -22449,7 +22449,7 @@
           },
           "in_my_library": {
             "type": "boolean",
-            "description": "You have it in your Library, owned or wishlisted."
+            "description": "You have it in your Library: owned, borrowed or wishlisted."
           },
           "label": {
             "type": [
