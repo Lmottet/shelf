@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
@@ -8,10 +8,7 @@ import type { OwnLibraryItem } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
 import { authorNames } from '@/domain/edition/author-names';
-import type { Typed } from '@/features/library-item/position';
-import { ProgressForm } from '@/features/library-item/ProgressForm';
 import { useReadingActions, type ReadingParts } from '@/features/library-item/ReadingActions';
-import { SittingTimer } from '@/features/library-item/SittingTimer';
 import { readingPosition } from '@/features/library-item/wording';
 
 const titleId = (itemId: string) => `home-book-${itemId}`;
@@ -24,9 +21,6 @@ interface ReadingCardProps {
 
 /** A book being read: where you are, the field to say you got further, then the timer and Finish. */
 export function ReadingCard({ item, finishedElsewhere }: Readonly<ReadingCardProps>) {
-  // What was typed, which a Stop of the timer starts from.
-  const [typed, setTyped] = useState<Typed | null>(null);
-  const [isStopping, setIsStopping] = useState(false);
   const page = {
     // The page holds the order of its books by itself, so nothing has to be kept in place here.
     keepInPlace: () => undefined,
@@ -35,7 +29,7 @@ export function ReadingCard({ item, finishedElsewhere }: Readonly<ReadingCardPro
   const { actions } = useReadingActions(item, page, {
     finishedElsewhere,
     menu: 'stop',
-    arrange: (parts) => <Body item={item} parts={parts} typed={typed} setTyped={setTyped} isStopping={isStopping} setIsStopping={setIsStopping} />,
+    arrange: (parts) => <Body item={item} parts={parts} />,
   });
 
   return (
@@ -53,14 +47,10 @@ export function ReadingCard({ item, finishedElsewhere }: Readonly<ReadingCardPro
 interface BodyProps {
   item: OwnLibraryItem;
   parts: ReadingParts;
-  typed: Typed | null;
-  setTyped: (typed: Typed | null) => void;
-  isStopping: boolean;
-  setIsStopping: (isStopping: boolean) => void;
 }
 
 /** The book and its menu beside the cover, then one position field and one row of buttons. */
-function Body({ item, parts, typed, setTyped, isStopping, setIsStopping }: Readonly<BodyProps>) {
+function Body({ item, parts }: Readonly<BodyProps>) {
   const { t: itemT } = useTranslation('libraryItem');
   const { edition } = item;
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
@@ -101,25 +91,9 @@ function Body({ item, parts, typed, setTyped, isStopping, setIsStopping }: Reado
         )}
       </div>
       <div className='col-span-2 flex min-w-0 flex-col gap-2 sm:col-span-1 sm:col-start-2'>
-        {reading ? (
-          // Kept while the Stop asks with its own field, so that one field shows at a time.
-          <div hidden={isStopping}>
-            <ProgressForm item={item} readingId={reading.id} draft={{ typed, setTyped }} isQuiet onSaved={parts.onPosition} />
-          </div>
-        ) : null}
+        {parts.field}
         {parts.ask}
-        <SittingTimer
-          itemId={item.id}
-          readingId={reading?.id ?? null}
-          title={edition.title}
-          started={typed}
-          onStopping={setIsStopping}
-          extra={parts.finish}
-          onStopped={(position) => {
-            setTyped(null);
-            parts.onPosition(position);
-          }}
-        />
+        {parts.timer(parts.finish)}
         {parts.after}
       </div>
     </>

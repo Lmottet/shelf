@@ -19,7 +19,8 @@ import { useNow } from '@/hooks/use-now';
 
 import { AddLength } from './LengthDialog';
 import type { ActingPage } from './page';
-import { isAtEnd } from './position';
+import { isAtEnd, type Typed } from './position';
+import { ProgressForm } from './ProgressForm';
 import { RatingInput } from './Rating';
 import { ReadingMenu } from './ReadingMenu';
 import { SittingTimer } from './SittingTimer';
@@ -27,6 +28,9 @@ import { StartReading } from './StartReading';
 
 /** What a Reading just came to during this visit. */
 type Ended = 'finished' | 'stopped' | null;
+
+/** Where the book now stands, so that "Finished?" is asked at the end. */
+type OnPosition = (at: { unit: ProgressUnit; position: number }) => void;
 
 /** The parts a page places itself. */
 export interface ReadingParts {
@@ -37,20 +41,20 @@ export interface ReadingParts {
   ask: ReactNode;
   /** What is said of what was just done, and what follows from it. */
   after: ReactNode;
-  /** Says where the book now stands, so that "Finished?" is asked at the end. */
-  onPosition: (at: { unit: ProgressUnit; position: number }) => void;
+  /** The field to say you got further; absent unless the book is being read. */
+  field: ReactNode;
+  /** The timer under its own button, which starts a Stop from what was typed; `beside` shares its row. */
+  timer: (beside?: ReactNode) => ReactNode;
 }
 
 export interface ReadingOptions {
   /** It was finished somewhere else, and not yet said so here. */
   finishedElsewhere?: boolean;
-  /** Start is what the page is for. */
-  isStartLead?: boolean;
   /** Many books stand together: Start is an icon. */
   isCompact?: boolean;
-  /** The page places Finish, the menu and what is said of them. */
+  /** The page places the parts itself, and offers Start where it wants it. */
   arrange?: (parts: ReadingParts) => ReactNode;
-  /** What the menu beside Finish holds; none where the page shows Stop itself. `all` is a shelf. */
+  /** What the menu beside Finish holds; none where the page shows Stop itself. `stop` is a card, `all` a shelf. */
   menu?: 'none' | 'stop' | 'all';
   /** Offers a missing Length beside a book just started here, so that starting never waits for it. */
   isLengthOffered?: boolean;
@@ -210,7 +214,7 @@ interface CopyMenuProps extends Pick<ReadingActionsProps, 'item' | 'page' | 'onE
   isShelf: boolean;
   isBusy: boolean;
   change: ReturnType<typeof useChangeReading>;
-  onPosition: ReadingParts['onPosition'];
+  onPosition: OnPosition;
   onFinish?: () => void;
   pause: ReturnType<typeof useItemTimer>['toggle'];
 }
@@ -245,16 +249,16 @@ function CopyMenu({ item, page, readingId, isShelf, isBusy, change, onEnded, onP
   );
 }
 
-interface StandingProps extends Pick<ReadingActionsProps, 'item' | 'page' | 'isStartLead' | 'isCompact' | 'onStarted'> {
+interface StandingProps extends Pick<ReadingActionsProps, 'item' | 'page' | 'isCompact' | 'onStarted'> {
   isShelf: boolean;
-  onPosition: ReadingParts['onPosition'];
+  onPosition: OnPosition;
   finish: ReactNode;
   menu: ReactNode;
   after: ReactNode;
 }
 
 /** Where the page places nothing itself: one row, with the timer in it on a shelf. */
-function Standing({ item, page, isStartLead, isCompact, onStarted, isShelf, onPosition, finish, menu, after }: Readonly<StandingProps>) {
+function Standing({ item, page, isCompact, onStarted, isShelf, onPosition, finish, menu, after }: Readonly<StandingProps>) {
   const reading = item.reading_status === 'reading' ? item.current_reading : null;
   const buttons = (
     <>
@@ -265,7 +269,7 @@ function Standing({ item, page, isStartLead, isCompact, onStarted, isShelf, onPo
   return (
     <div className='flex flex-col items-start gap-1'>
       <div className='flex flex-wrap items-center gap-2 empty:hidden'>
-        <StartReading item={item} page={page} isLead={isStartLead} isCompact={isCompact} onStarted={onStarted} />
+        <StartReading item={item} page={page} isCompact={isCompact} onStarted={onStarted} />
         {isShelf ? null : buttons}
       </div>
       {isShelf ? (
@@ -283,6 +287,36 @@ function Standing({ item, page, isStartLead, isCompact, onStarted, isShelf, onPo
   );
 }
 
+/** The position field and the timer of a book, which share what was typed. */
+function useLogging(item: OwnLibraryItem, onPosition: OnPosition): Pick<ReadingParts, 'field' | 'timer'> {
+  // What was typed, which a Stop of the timer starts from.
+  const [typed, setTyped] = useState<Typed | null>(null);
+  const [isStopping, setIsStopping] = useState(false);
+  const readingId = item.reading_status === 'reading' ? item.current_reading?.id : undefined;
+  return {
+    // Kept while the Stop asks with its own field, so that one field shows at a time.
+    field: readingId ? (
+      <div hidden={isStopping}>
+        <ProgressForm item={item} readingId={readingId} draft={{ typed, setTyped }} isQuiet onSaved={onPosition} />
+      </div>
+    ) : null,
+    timer: (beside) => (
+      <SittingTimer
+        itemId={item.id}
+        readingId={readingId ?? null}
+        title={item.edition.title}
+        started={typed}
+        onStopping={setIsStopping}
+        extra={beside}
+        onStopped={(position) => {
+          setTyped(null);
+          onPosition(position);
+        }}
+      />
+    ),
+  };
+}
+
 function Actions({
   item,
   page,
@@ -290,7 +324,6 @@ function Actions({
   isUndoable,
   onEnded,
   onStarted,
-  isStartLead,
   isCompact,
   menu,
   isLengthOffered,
@@ -307,15 +340,16 @@ function Actions({
   const [wasTimed, setWasTimed] = useState(false);
   const { error } = latestPress(finish, change, pause, resume);
   const isShelf = menu === 'all';
-  const isCard = arrange !== undefined;
+  const isCard = menu === 'stop';
   // Once the end is reached, "Finished?" has its button beside it. Else a shelf keeps it in the menu, and a card does while its timer runs.
   const isFinishShown = Boolean(reading) && (atEnd || (!isShelf && !(isCard && timer)));
 
   const isAsked = Boolean(reading) && atEnd;
 
-  const onPosition = (at: { unit: ProgressUnit; position: number }) => {
+  const onPosition: OnPosition = (at) => {
     setAtEnd(isAtEnd(item.edition, at));
   };
+  const logging = useLogging(item, onPosition);
   const end = () => {
     if (!reading) return;
     page.keepInPlace();
@@ -352,7 +386,7 @@ function Actions({
       said={said}
       isUndoable={isUndoable}
       wasTimed={wasTimed}
-      isAskingFinished={isCard ? undefined : isAsked}
+      isAskingFinished={arrange ? undefined : isAsked}
       isLengthAsked={Boolean(reading) && isLengthOffered}
       error={error}
       change={change}
@@ -360,14 +394,13 @@ function Actions({
     />
   );
 
-  if (arrange) return <>{arrange({ finish: finishButton, menu: menuButton, ask: <AskFinished isShown={isAsked} />, after, onPosition })}</>;
+  if (arrange) return <>{arrange({ finish: finishButton, menu: menuButton, ask: <AskFinished isShown={isAsked} />, after, ...logging })}</>;
 
   return (
     <Standing
       item={item}
       page={page}
       isShelf={isShelf}
-      isStartLead={isStartLead}
       isCompact={isCompact}
       onStarted={onStarted}
       onPosition={onPosition}
@@ -386,7 +419,7 @@ function Actions({
 export function useReadingActions(
   item: OwnLibraryItem,
   page: ActingPage,
-  { finishedElsewhere = false, isStartLead = false, isCompact = false, menu = 'none', isLengthOffered = false, arrange }: ReadingOptions = {},
+  { finishedElsewhere = false, isCompact = false, menu = 'none', isLengthOffered = false, arrange }: ReadingOptions = {},
 ) {
   // A book finished elsewhere and not yet said so gets the same line and rating as one finished here.
   const [ended, setEnded] = useState<{ as: Ended; here: boolean }>({ as: finishedElsewhere ? 'finished' : null, here: false });
@@ -409,7 +442,6 @@ export function useReadingActions(
       onEnded={(as) => {
         setEnded({ as, here: true });
       }}
-      isStartLead={isStartLead}
       isCompact={isCompact}
       menu={menu}
       arrange={arrange}
