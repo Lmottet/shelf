@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChang
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
+import { useRefusal } from '@/components/form/use-refusal';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -37,16 +38,13 @@ function ChangeEmailForm({ user, name, onChanged }: Readonly<{ user: UserSummary
   const { t } = useTranslation(['adminMembers', 'errors']);
   const form = useForm<{ email: string }>({ defaultValues: { email: '' } });
   const change = useChangeMemberEmail();
-  const { setError } = form;
   const { isDirty } = useFormState({ control: form.control });
-  const code = change.error instanceof ApiError ? change.error.code : null;
   // What is wrong with the address itself goes under its field.
-  const refusal = refusals.find(([refused]) => refused === code)?.[1];
-
-  useEffect(() => {
-    if (refusal) setError('email', { message: refusal }, { shouldFocus: true });
-  }, [change.error, refusal, setError]);
-
+  const failure = useRefusal(form, change.error, (error) => {
+    const code = error instanceof ApiError ? error.code : null;
+    const message = refusals.find(([refused]) => refused === code)?.[1];
+    return message ? { field: 'email', message } : undefined;
+  });
   const send = form.handleSubmit(async ({ email }) => {
     if (change.isPending) return;
     try {
@@ -75,7 +73,7 @@ function ChangeEmailForm({ user, name, onChanged }: Readonly<{ user: UserSummary
             >
               {(input) => <Input type='email' autoComplete='off' isTouchSized {...input} />}
             </Field>
-            {!refusal && change.error ? <ErrorAlert>{t(errorMessageKey(change.error))}</ErrorAlert> : null}
+            {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
             <DialogFooter>
               <DialogClose asChild>
                 <Button type='button' variant='outline' isTouchSized>

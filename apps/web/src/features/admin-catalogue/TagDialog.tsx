@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChang
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
+import { useRefusal } from '@/components/form/use-refusal';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Form } from '@/components/ui/form';
@@ -51,13 +52,11 @@ export function TagForm({ initial, submit, taken, isPending, error, onSubmit }: 
   const id = useId();
   const form = useForm<TagValues>({ defaultValues: initial });
   const [color, isSpoiler, isMood] = useWatch({ control: form.control, name: ['color', 'is_spoiler', 'is_mood'] });
-  const isTaken = error instanceof ApiError && error.code === 'conflict';
-  const { setError } = form;
   const { isDirty } = useFormState({ control: form.control });
 
-  useEffect(() => {
-    if (isTaken) setError('name', { message: taken }, { shouldFocus: true });
-  }, [error, isTaken, setError, taken]);
+  const failure = useRefusal(form, error, (refused) =>
+    refused instanceof ApiError && refused.code === 'conflict' ? { field: 'name', message: taken } : undefined,
+  );
 
   const save = form.handleSubmit((values) => {
     const next = { ...values, name: values.name.trim() };
@@ -103,7 +102,7 @@ export function TagForm({ initial, submit, taken, isPending, error, onSubmit }: 
           />
           {toggle('is_spoiler', isSpoiler)}
           {toggle('is_mood', isMood)}
-          {error && !isTaken ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
+          {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           <DialogFooter>
             <DialogClose asChild>
               <Button type='button' variant='outline' isTouchSized disabled={isPending}>

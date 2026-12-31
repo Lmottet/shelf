@@ -3,12 +3,13 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { displayNameRefusal, displayNameRefusalMessageKey, validateDisplayName } from '@shelf/shared';
+import { displayNameRefusal, displayNameRefusalMessageKey, errorMessageKey, validateDisplayName } from '@shelf/shared';
 
 import { SetupHeader } from '@/capabilities/navigation/SetupHeader';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
+import { useRefusal } from '@/components/form/use-refusal';
 import { CenteredPage } from '@/components/layout/CenteredPage';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
@@ -41,10 +42,6 @@ export function DisplayNameStep() {
   const saveAndLeave = (displayName: string) => {
     save.mutate(displayName, {
       onSuccess: () => void navigate({ href: takeReturnPath() ?? '/', replace: true }),
-      onError: (error) => {
-        const refusal = displayNameRefusal(error);
-        if ('reason' in refusal) form.setError('displayName', { message: displayNameRefusalMessageKey(refusal) }, { shouldFocus: true });
-      },
     });
   };
 
@@ -55,8 +52,10 @@ export function DisplayNameStep() {
   });
 
   // A refusal with a reason shows on the field; anything else, above the button.
-  const refusal = save.error === null ? undefined : displayNameRefusal(save.error);
-  const failure = refusal === undefined || 'reason' in refusal ? undefined : refusal;
+  const failure = useRefusal(form, save.error, (error) => {
+    const refusal = displayNameRefusal(error);
+    return 'reason' in refusal ? { field: 'displayName', message: displayNameRefusalMessageKey(refusal) } : undefined;
+  });
 
   return (
     <CenteredPage header={<SetupHeader />}>
@@ -70,7 +69,7 @@ export function DisplayNameStep() {
             <Field control={form.control} name='displayName' label={t('label')} rules={{ validate: checkDisplayName }}>
               {(field) => <Input autoComplete='nickname' autoFocus {...field} />}
             </Field>
-            {failure === undefined ? null : <ErrorAlert>{t(displayNameRefusalMessageKey(failure))}</ErrorAlert>}
+            {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
             <Button type='submit' size='lg' disabled={save.isPending}>
               {t('submit')}
             </Button>

@@ -9,6 +9,7 @@ import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { latestPress } from '@/components/feedback/latest-press';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
+import { useRefusal } from '@/components/form/use-refusal';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Form } from '@/components/ui/form';
@@ -32,9 +33,14 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
   const isBusy = set.isPending || remove.isPending;
   const unit = useWatch({ control: form.control, name: 'unit' });
   // A refused target is said under the field; anything else by the buttons.
-  const isRefused = set.error instanceof ApiError && set.error.code === 'validation';
+  const unplaced = useRefusal(
+    form,
+    set.error,
+    (failure) => (failure instanceof ApiError && failure.code === 'validation' ? { field: 'target', message: 'goal.range' } : undefined),
+    { shouldFocus: false },
+  );
   const last = latestPress(set, remove).error;
-  const error = isRefused && last === set.error ? null : last;
+  const error = last === set.error ? unplaced : last;
   const { isDirty } = useFormState({ control: form.control });
 
   const save = form.handleSubmit(({ unit: chosen, target }) => {
@@ -44,9 +50,6 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
         onSuccess: () => {
           form.reset({ unit: chosen, target });
           onClose();
-        },
-        onError: (failure) => {
-          if (failure instanceof ApiError && failure.code === 'validation') form.setError('target', { message: 'goal.range' });
         },
       },
     );
