@@ -1,4 +1,4 @@
-import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
+import { useForm, useFormState, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition } from '@shelf/contract/model';
@@ -97,7 +97,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
   const rules = rulesOf(saved);
   const { control } = form;
   const [authors, author] = useWatch({ control, name: ['authors', 'author'] });
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
   useDirty(isDirty);
   const { correct, save } = useSave(edition, form);
   const hasTooManyAuthors = authors.length > LIMITS.editionAuthors;

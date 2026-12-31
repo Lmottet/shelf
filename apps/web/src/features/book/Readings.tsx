@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 
 import { CircleStop, Ellipsis, History, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
-import { useForm, type ControllerRenderProps } from 'react-hook-form';
+import { useForm, useFormState, type ControllerRenderProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Format, Outcome, OwnLibraryItem, ProgressEntry, Reading } from '@shelf/contract/model';
@@ -55,7 +55,8 @@ function ReadingForm({ item, reading, onClose }: Readonly<{ item: OwnLibraryItem
     defaultValues: { from: reading?.started_on ?? '', to: reading?.finished_on ?? '', outcome: reading?.outcome ?? 'finished' },
   });
   const isRunning = reading !== undefined && isOpen(reading);
-  useDirty(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  useDirty(isDirty);
 
   const submit = form.handleSubmit(({ from, to, outcome }) => {
     if (!reading) {
@@ -133,7 +134,8 @@ function EntryForm({
       count: entry ? String(shown) : '',
     },
   });
-  useDirty(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  useDirty(isDirty);
   const label = { physical: 'libraryItem:progress.page', ebook: 'libraryItem:progress.chapter', audio: 'libraryItem:progress.minutes' } as const;
 
   const submit = form.handleSubmit(({ on, hours, count }) => {

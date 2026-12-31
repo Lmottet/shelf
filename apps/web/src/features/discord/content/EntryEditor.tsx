@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { useNavigate, type LinkProps } from '@tanstack/react-router';
 
+import { useFormState } from 'react-hook-form';
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -61,7 +62,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
   const show = useShowChange(content);
   const navigate = useNavigate();
   const { isLeaving, leave } = useLeaving();
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
 
   // To the list first: this page would not find a deleted entry in a list already without it.
   const done = (change: Change<Entry>) =>

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { useForm } from 'react-hook-form';
+import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ApiError, errorMessageKey } from '@shelf/shared';
@@ -54,7 +54,7 @@ export function InviteForm() {
   const users = useUsers();
   const invitations = useInvitations();
   const { setError } = form;
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
 
   // The API has one `conflict` for both: the lists, read again since, say which.
   const refused = (error: unknown) => {

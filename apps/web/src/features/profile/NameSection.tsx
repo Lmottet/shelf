@@ -1,6 +1,6 @@
 import { useRouteContext } from '@tanstack/react-router';
 
-import { useForm } from 'react-hook-form';
+import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { displayNameRefusal, displayNameRefusalMessageKey, validateDisplayName } from '@shelf/shared';
@@ -27,7 +27,7 @@ export function NameSection() {
   const { me } = useRouteContext({ from: '/_authenticated' });
   const form = useForm<Values>({ defaultValues: { displayName: me.display_name ?? '' } });
   const rename = useRenameMe();
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
 
   const submit = form.handleSubmit(({ displayName }) => {
     const check = validateDisplayName(displayName);

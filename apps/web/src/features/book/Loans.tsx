@@ -1,5 +1,5 @@
 import { BookCheck, Handshake, Undo2, type LucideIcon } from 'lucide-react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
@@ -242,7 +242,8 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
   const member = members.find((user) => user.display_name === loan.who)?.id;
   const picked = person || (member ?? OTHER);
   const isTyped = loan.whoCanChange === 'name' || (picked === OTHER && loan.whoCanChange === 'member-or-name');
-  useDirty(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  useDirty(isDirty);
 
   const submit = form.handleSubmit((values) => {
     const typed = values.name.trim();

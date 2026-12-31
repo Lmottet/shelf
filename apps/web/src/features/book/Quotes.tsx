@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Quote, QuoteLocationKind } from '@shelf/contract/model';
@@ -68,7 +68,8 @@ function QuoteForm({ item, quote, onClose }: Readonly<{ item: OwnLibraryItem; qu
   });
   const typed = useWatch({ control: form.control, name: 'number' });
   // The kind is saved only with a number.
-  useDirty(Object.keys(form.formState.dirtyFields).some((name) => name !== 'kind' || typed !== ''));
+  const { dirtyFields } = useFormState({ control: form.control });
+  useDirty(Object.keys(dirtyFields).some((name) => name !== 'kind' || typed !== ''));
 
   const submit = form.handleSubmit(({ text, kind, number, comment, spoiler }) => {
     const location = number === '' ? null : { kind, number: Number(number) };

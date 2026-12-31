@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 
 import { useNavigate } from '@tanstack/react-router';
 
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { AdminBlogPost } from '@shelf/contract/model';
@@ -45,8 +45,8 @@ const fieldFor = (error: Error | null) => (error instanceof ApiError && error.co
 function usePostForm(post: AdminBlogPost) {
   const [baseline, setBaseline] = useState(() => valuesOf(post));
   const form = useForm<PostValues>({ defaultValues: baseline });
-  useWatch({ control: form.control });
-  const values = form.getValues();
+  // `form` keeps its identity: what is drawn must be read through `useWatch`, not `form.getValues`.
+  const values = useWatch({ control: form.control, compute: (typed: PostValues) => typed });
   const update = useUpdatePost(post.id);
   const references = useSetPostReferences(post.id);
 
@@ -122,7 +122,8 @@ function Writing({ post, form, values }: Readonly<{ post: AdminBlogPost; form: R
   const message = useFieldMessage();
   const [isPreviewAsked, setIsPreviewAsked] = useState(false);
   const [isPreviewHidden, setIsPreviewHidden] = useState(false);
-  const bodyError = form.formState.errors.body?.message;
+  const { errors } = useFormState({ control: form.control });
+  const bodyError = errors.body?.message;
   // What was refused is in the text, not in its preview.
   const isPreviewShown = isPreviewAsked && !bodyError;
 
@@ -271,7 +272,8 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
 
   const failure = presses.error;
   // The field a refusal is about may be far from the button pressed.
-  const refusedField = (['title', 'body', 'posterAlt', 'slug'] as const).find((name) => form.formState.errors[name]);
+  const { errors } = useFormState({ control: form.control });
+  const refusedField = (['title', 'body', 'posterAlt', 'slug'] as const).find((name) => errors[name]);
   useEffect(() => {
     if (!refusedField) return;
     requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());

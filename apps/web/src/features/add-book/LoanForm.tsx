@@ -1,5 +1,3 @@
-import { useCallback } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
@@ -10,12 +8,9 @@ import { useAdded, type AddedBook } from './Added';
 export function LoanForm({ book, isAskedFor, onClose }: Readonly<{ book: AddedBook; isAskedFor: boolean; onClose: () => void }>) {
   const { t } = useTranslation(['addBook', 'libraryItem']);
   const { ask, lent, dirtyRef } = useAdded();
-  const onDirty = useCallback(
-    (isDirty: boolean) => {
-      dirtyRef.current = isDirty;
-    },
-    [dirtyRef],
-  );
+  const onDirty = (isDirty: boolean) => {
+    dirtyRef.current = isDirty;
+  };
 
   return (
     <PersonLoanForm

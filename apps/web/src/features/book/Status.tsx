@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Play, Plus } from 'lucide-react';
+import { useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
@@ -63,7 +64,8 @@ function NewLength({ item, onClose }: Readonly<{ item: OwnLibraryItem; onClose: 
     if (length) fill.mutate(length, { onSuccess: onClose });
     else onClose();
   });
-  useDirty(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  useDirty(isDirty);
 
   return (
     <FieldMessagesContext value='libraryItem'>

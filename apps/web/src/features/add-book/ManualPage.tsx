@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type Ref } from 'react';
 
 import { getRouteApi } from '@tanstack/react-router';
 
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, Ownership } from '@shelf/contract/model';
@@ -62,7 +62,7 @@ export function ManualPage() {
   /** The book shown was just created from the form: saving the form again would create it twice. */
   const [isCreated, setIsCreated] = useState(false);
   const addedRef = useRef(false);
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
   // The form and the book picked replace each other: focus goes to what took its place.
   const backRef = useRef<HTMLButtonElement>(null);
   const wasPickedRef = useRef(false);

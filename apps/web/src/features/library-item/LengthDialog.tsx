@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, Format, LengthChange } from '@shelf/contract/model';
@@ -37,7 +38,7 @@ interface LengthFormProps {
 function LengthForm({ format, error, isBusy, onSave }: Readonly<LengthFormProps>) {
   const { t } = useTranslation('libraryItem');
   const { form, submit } = useLengthForm(format, onSave);
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
 
   return (
     <FieldMessagesContext value='libraryItem'>
