@@ -591,3 +591,28 @@ async fn times_are_kept_to_the_minute(pool: PgPool) {
         .await;
     assert_eq!(next.0, 201, "{}", next.1);
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_timer_that_crosses_midnight_logs_on_the_day_it_started(pool: PgPool) {
+    let book = book(pool).await;
+    let progress = format!(
+        "/me/library/items/{}/readings/{}/progress",
+        book.item, book.reading
+    );
+    // Started on the 10th at 20:00 in Paris, stopped on the 11th at 01:00.
+    let (_, timer) = book.start().await;
+    book.wait(5 * 60);
+    assert_eq!(book.stop(&timer, json!({})).await.0, 200);
+    let (_, list) = book.call("GET", &progress, None).await;
+    assert_eq!(list[0]["on"], "2026-02-10", "{list}");
+
+    // The same for the end of a book finished on an unknown day.
+    book.wait(20 * 60);
+    assert_eq!(book.start().await.0, 201);
+    book.wait(5 * 60);
+    let unknown = json!({ "outcome": "finished" });
+    assert_eq!(book.end_reading(unknown).await.0, 200);
+    let (_, list) = book.call("GET", &progress, None).await;
+    assert_eq!(list[0]["position"], 300, "{list}");
+    assert_eq!(list[0]["on"], "2026-02-11", "{list}");
+}

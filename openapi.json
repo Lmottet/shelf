@@ -12806,7 +12806,7 @@
           "sittings"
         ],
         "summary": "Stop the running or paused timer.",
-        "description": "It ends now, unless an end is given; a paused one ends no later than where\nit was paused, and that Pause is not counted. While the Reading is in\nprogress `position` is required, and logged as a Progress entry dated the\nday the Sitting ended.",
+        "description": "It ends now, unless an end is given; a paused one ends no later than where\nit was paused, and that Pause is not counted. While the Reading is in\nprogress `position` is required, and logged as a Progress entry dated the\nday the Sitting started.",
         "operationId": "stop_sitting",
         "parameters": [
           {

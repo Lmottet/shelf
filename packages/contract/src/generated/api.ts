@@ -8677,7 +8677,7 @@ export const getStopSittingUrl = (id: string,
  * It ends now, unless an end is given; a paused one ends no later than where
  * it was paused, and that Pause is not counted. While the Reading is in
  * progress `position` is required, and logged as a Progress entry dated the
- * day the Sitting ended.
+ * day the Sitting started.
  * @summary Stop the running or paused timer.
  */
 export const stopSitting = async (id: string,
