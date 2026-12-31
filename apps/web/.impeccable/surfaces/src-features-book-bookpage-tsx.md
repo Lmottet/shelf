@@ -19,6 +19,11 @@ Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 - "Back to the list" goes straight back to the list; a list may hold entries from any Edition, each marked alone.
 - Borrowing "from whom" is shared with adding a book.
 
+## Decided with the maintainer (2026-12-31)
+
+- Above someone else's copy: your copy and a link to it, or, with none, "You don't have it" and the three ways to add it. No "Back to yours".
+- Their section is named for what they have: a copy, a borrowed book or a wish.
+
 ## Direction contract
 
 THESIS: One book, one next thing to do; refuses a toolbar of every action.

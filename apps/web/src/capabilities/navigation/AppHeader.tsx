@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Link, useRouteContext, useRouterState } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
@@ -17,7 +19,7 @@ import { UserMenu } from './UserMenu';
  *
  * The address decides the places: under `/admin` an Admin gets Admin mode's.
  */
-export function AppHeader() {
+export function AppHeader({ status }: Readonly<{ status?: ReactNode }>) {
   const { t } = useTranslation();
   const signOut = useSignOut();
   const { me } = useRouteContext({ from: '/_authenticated' });
@@ -38,6 +40,7 @@ export function AppHeader() {
           <PlacesNav places={isAdminMode ? adminPlaces : memberPlaces} />
         </div>
         <div className='ml-auto flex min-w-0 items-center gap-1'>
+          {status}
           <UserMenu signOut={signOut} />
         </div>
       </div>

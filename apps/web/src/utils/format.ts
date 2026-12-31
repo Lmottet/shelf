@@ -55,6 +55,11 @@ export function formatShortDateAndTime(at: string, language: Language) {
   });
 }
 
+/** "14:00" in the club's time. */
+export function formatShortTime(at: string, language: Language) {
+  return time(at, language);
+}
+
 /** "a, b and c". */
 export function formatList(items: readonly string[], language: Language) {
   return new Intl.ListFormat(language).format(items);

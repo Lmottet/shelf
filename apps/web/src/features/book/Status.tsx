@@ -18,7 +18,7 @@ import { useRating } from '@/domain/library-item/queries';
 import { endedToday, isRecent, resumed } from '@/domain/library-item/reading';
 import { useChangeReading } from '@/domain/library-item/record';
 import { LengthFields, useLengthForm } from '@/features/library-item/LengthFields';
-import { isAtEnd } from '@/features/library-item/position';
+import { isAtEnd, type Typed } from '@/features/library-item/position';
 import { ProgressForm } from '@/features/library-item/ProgressForm';
 import { RatingInput } from '@/features/library-item/Rating';
 import { useReadingActions } from '@/features/library-item/ReadingActions';
@@ -145,6 +145,8 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
   const { t: itemT } = useTranslation('libraryItem');
   const [atEnd, setAtEnd] = useState(false);
   const change = useChangeReading(item.id);
+  const [typed, setTyped] = useState<Typed | null>(null);
+  const [isStopping, setIsStopping] = useState(false);
   const page = {
     keepInPlace: () => undefined,
     takeFocus: () => {
@@ -177,13 +179,18 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
       <div className={cn('flex flex-wrap gap-x-3 gap-y-2', reading ? 'items-end' : 'items-center')}>
         {reading ? null : line}
         {reading ? (
-          <ProgressForm
-            item={item}
-            readingId={reading.id}
-            onSaved={(entry) => {
-              setAtEnd(isAtEnd(item.edition, entry));
-            }}
-          />
+          // Kept while the Stop asks with its own field, so that one field shows at a time.
+          <div hidden={isStopping}>
+            <ProgressForm
+              item={item}
+              readingId={reading.id}
+              draft={{ typed, setTyped }}
+              isQuiet
+              onSaved={(entry) => {
+                setAtEnd(isAtEnd(item.edition, entry));
+              }}
+            />
+          </div>
         ) : null}
         {/* There before it says anything, so that what it then says is announced. */}
         <p role='status' className='self-center text-sm font-semibold empty:sr-only'>
@@ -197,7 +204,10 @@ function Now({ item, finishedElsewhere }: Readonly<{ item: OwnLibraryItem; finis
         itemId={item.id}
         readingId={reading?.id ?? null}
         title={item.edition.title}
+        started={typed}
+        onStopping={setIsStopping}
         onStopped={(at) => {
+          setTyped(null);
           setAtEnd(isAtEnd(item.edition, at));
         }}
       />

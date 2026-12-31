@@ -34,8 +34,9 @@
     "undoBook": "Undo: {{title}}",
     "stopped": "Stopped.",
     "more": "More actions: {{title}}",
-    "stop": "Stop",
-    "logProgress": "Log where I am"
+    "stop": "Stop reading",
+    "logProgress": "Log where I am",
+    "timerSaved": "The timer stopped, your time is kept."
   },
   "length": {
     "title": "How long is this book?",
@@ -106,7 +107,8 @@
     "saved": "Saved.",
     "hoursUnit": "h",
     "minutesUnit": "min",
-    "done": "Saved"
+    "done": "Saved",
+    "left": "Left"
   },
   "yours": {
     "have": "You have it",
@@ -120,7 +122,6 @@
     "startBook": "Start timer: {{title}}",
     "stop": "Stop timer",
     "stopBook": "Stop timer: {{title}}",
-    "since": "Timer running since {{time}}",
     "stopped": "Stopped after {{duration}}.",
     "fix": "Fix the times",
     "from": "Start",
@@ -138,8 +139,18 @@
     "pauseBook": "Pause timer: {{title}}",
     "resume": "Resume",
     "resumeBook": "Resume timer: {{title}}",
-    "pausedSince": "Timer paused since {{time}}",
     "confirmStop": "Stop and save",
-    "switchPausedTitle": "A timer is paused"
+    "switchPausedTitle": "A timer is paused",
+    "short": "Timer",
+    "stopShort": "Stop",
+    "running": "Timer · {{duration}}",
+    "runningSince": "Timer · {{duration}} · since {{time}}",
+    "paused": "Paused · {{duration}}",
+    "overdue": "Timer needs fixing",
+    "where": "Where are you in “{{title}}”?",
+    "pauseLong": "Pause the timer",
+    "resumeLong": "Resume the timer",
+    "headerRunning": "Timer running: {{title}}",
+    "headerPaused": "Timer paused: {{title}}"
   }
 }
