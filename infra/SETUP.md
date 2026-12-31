@@ -6,7 +6,7 @@ Once deployed, and after any sign-in or provider change, run [`POST-DEPLOY.md`](
 
 ## Pipeline
 
-1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. Before releasing, `deploy.yml`'s `settings` job checks that the web app's Sentry secret and variable are set. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
+1. A push to `main` starts `Deploy` (`.github/workflows/deploy.yml`), which first calls `ci.yml`. Before releasing, `deploy.yml`'s `settings` job checks that the web app's Sentry and Cloudflare secrets and variables are set. A pull request that touches the API also lints the `Dockerfile`, builds the image and smoke-runs it, without pushing.
 2. When CI passes it builds the image and pushes `ghcr.io/<owner>/shelf-api:sha-<commit>`, then calls `release.yml`, which tries the pending migrations on a Neon branch (see "Trying migrations first"), migrates Neon over the **direct** URL, calls the Render deploy hook with that image, then polls `/healthz` until it reports the new SHA, then points `:latest` at that image. After that, `deploy.yml` builds the web app and uploads it to Cloudflare (see "Web app").
 3. A failing migration stops the job before the hook, so the previous version keeps serving.
 4. `Rollback` calls the same `release.yml` without migrating, so `:latest` moves to the rolled-back image. Deploy passes it `NEON_DIRECT_URL`, `NEON_API_KEY` and `RENDER_DEPLOY_HOOK` by name, Rollback only the hook. The wait on `/healthz` gives up after 10 minutes.
