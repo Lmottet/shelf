@@ -4,7 +4,10 @@
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{create, list};
+use super::{
+    create, hear, list,
+    reactions::{message, reacting, replies},
+};
 use crate::support::{api, users};
 
 pub(super) const TRIGGERS: &str = "/discord/triggers";
@@ -115,4 +118,23 @@ async fn keywords_and_replies_are_held_to_their_limits(pool: PgPool) {
             .and_then(sqlx::error::DatabaseError::code);
         assert_eq!(code.as_deref(), Some("23514"), "{keywords}: {error}");
     }
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edited_or_deleted_trigger_reaches_the_bot_at_once(pool: PgPool) {
+    let u = reacting(pool).await;
+    let trigger = create(&u, TRIGGERS, everywhere(&["teapot"], "Milk first")).await;
+    let one = format!("{TRIGGERS}/{}", trigger["id"].as_str().unwrap());
+    hear(&u, message("a teapot").to_string()).await;
+
+    let next = everywhere(&["teapot"], "Water first");
+    let (status, body) = api(&u.app, "PUT", &one, Some(&u.admin), Some(next)).await;
+    assert_eq!(status, 200, "{body}");
+    hear(&u, message("a teapot").to_string()).await;
+
+    let (status, body) = api(&u.app, "DELETE", &one, Some(&u.admin), None).await;
+    assert_eq!(status, 204, "{body}");
+    hear(&u, message("a teapot").to_string()).await;
+
+    assert_eq!(replies(&u).await, ["Milk first", "Water first"]);
 }

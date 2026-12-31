@@ -7,7 +7,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{
-    changed,
+    ContentWrite,
     scope::{Scope, Shown, replace_links},
 };
 use crate::discord::posts::MESSAGE_CHARS;
@@ -155,7 +155,7 @@ pub(crate) async fn create(
 ) -> Result<(StatusCode, Json<RandomReply>), ApiError> {
     let new = input.checked()?;
     let id = RandomReplyId::new().get();
-    let mut tx = state.db.begin().await?;
+    let mut tx = ContentWrite::begin(&state).await?;
     sqlx::query!(
         "INSERT INTO random_replies (id, reply, all_guilds, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $4)",
@@ -178,7 +178,6 @@ pub(crate) async fn create(
         .fetch_one(&mut *tx)
         .await?;
     tx.commit().await?;
-    changed(&state).await;
     Ok((StatusCode::CREATED, Json(reply)))
 }
 
@@ -206,7 +205,7 @@ pub(crate) async fn replace(
 ) -> Result<Json<RandomReply>, ApiError> {
     let new = input.checked()?;
     let id = id.get();
-    let mut tx = state.db.begin().await?;
+    let mut tx = ContentWrite::begin(&state).await?;
     // First: it holds the row, so two replacements cannot mix their Guilds.
     let done = sqlx::query!(
         "UPDATE random_replies SET reply = $2, all_guilds = $3, updated_at = $4
@@ -233,7 +232,6 @@ pub(crate) async fn replace(
         .fetch_one(&mut *tx)
         .await?;
     tx.commit().await?;
-    changed(&state).await;
     Ok(Json(reply))
 }
 
@@ -256,12 +254,13 @@ pub(crate) async fn delete(
     State(state): State<AppState>,
     Path(id): Path<RandomReplyId>,
 ) -> Result<StatusCode, ApiError> {
+    let mut tx = ContentWrite::begin(&state).await?;
     let done = sqlx::query!("DELETE FROM random_replies WHERE id = $1", id.get())
-        .execute(&state.db)
+        .execute(&mut *tx)
         .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    changed(&state).await;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
