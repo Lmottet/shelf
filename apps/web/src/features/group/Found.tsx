@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { OwnedEdition } from '@shelf/contract/model';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loaded } from '@/components/feedback/Loaded';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,6 @@ import { useLibraries } from '@/domain/library-item/member';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
 import { useYours } from '@/features/library-item/yours';
 import { YoursBadge } from '@/features/library-item/YoursBadge';
-import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 
 import { foundId } from './book-link';
 import { FoundBeside } from './GroupBeside';
@@ -84,8 +83,7 @@ export function Found({ text, onClear }: Readonly<{ text: string; onClear: () =>
   const found = useOwnedSearch(text);
   const libraries = useLibraries();
   const yoursOf = useYours();
-  const { keep } = useBeside();
-  const remember = useReturnToOpened(found.data !== undefined);
+  const open = useOpenFromList(found.data !== undefined);
 
   const own = libraries.data?.find((library) => library.is_own)?.id;
   const content = ({ editions, more }: NonNullable<typeof found.data>) => (
@@ -106,8 +104,7 @@ export function Found({ text, onClear }: Readonly<{ text: string; onClear: () =>
               yours={yoursOf(book.edition.id)}
               ownLibraryId={own}
               onOpen={(linkId) => {
-                remember(linkId);
-                keep(<FoundBeside text={text} />, '/books/');
+                open(linkId, { entries: <FoundBeside text={text} />, under: '/books/' });
               }}
             />
           ))}

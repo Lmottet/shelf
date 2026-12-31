@@ -6,8 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { MeetingSummary } from '@shelf/contract/model';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
-import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
@@ -95,8 +94,7 @@ function NewMeetingButton() {
 function Sections({ meetings }: Readonly<{ meetings: readonly MeetingSummary[] }>) {
   const { t } = useTranslation('adminMeetings');
   const [openedAt] = useState(() => Date.now());
-  const { keep } = useBeside();
-  const remember = useReturnFocus(true);
+  const open = useOpenFromList(true);
   if (meetings.length === 0) {
     return (
       <EmptyState message={t('empty')}>
@@ -106,8 +104,7 @@ function Sections({ meetings }: Readonly<{ meetings: readonly MeetingSummary[] }
   }
   const { upcoming, past } = byWhen(meetings, openedAt);
   const onOpen = (linkId: string) => {
-    remember(linkId);
-    keep(<AdminMeetingsBeside />, '/admin/meetings/');
+    open(linkId, { entries: <AdminMeetingsBeside />, under: '/admin/meetings/' });
   };
   return (
     <>

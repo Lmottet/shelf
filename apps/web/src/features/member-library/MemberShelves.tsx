@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { LibraryItemView } from '@shelf/contract/model';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { useSpoilers, type Spoilers } from '@/components/base/spoilers';
 import { Loading } from '@/components/feedback/Loading';
 import { TitleNote } from '@/components/layout/TitleNote';
@@ -20,7 +20,6 @@ import { SortLine } from '@/features/shelves/SortLine';
 import { Toolbar } from '@/features/shelves/Toolbar';
 import { useListWords } from '@/features/shelves/use-list-words';
 import { useResultsInView } from '@/features/shelves/use-results-in-view';
-import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 import { useLanguage } from '@/libs/i18n';
 import { rememberedSort, rememberSort } from '@/libs/remembered-sort';
 
@@ -29,7 +28,7 @@ import { MemberBeside } from './MemberBeside';
 import { sorted } from './shelved';
 
 type MemberSort = (typeof memberSorts)[number];
-type Remember = ReturnType<typeof useReturnToOpened>;
+type Open = ReturnType<typeof useOpenFromList>;
 
 interface MemberShelvesProps {
   libraryId: string;
@@ -83,7 +82,7 @@ export function MemberShelves({ libraryId, items, list, criteria, onSearch }: Re
   const spoilers = useSpoilers();
   const isMine = useMineCheck(isBooks);
   const isAwaitingMine = useIsAwaitingMine(isBooks && Boolean(criteria.others));
-  const remember = useReturnToOpened(true);
+  const open = useOpenFromList(true);
   const { resultsRef, ask } = useResultsInView(JSON.stringify({ ...criteria, sort }));
 
   const parts = sorted(items);
@@ -103,7 +102,7 @@ export function MemberShelves({ libraryId, items, list, criteria, onSearch }: Re
     <div className='flex flex-col gap-6'>
       {listed.length > 0 ? <TitleNote>{t('count', { count: listed.length })}</TitleNote> : null}
       {/* Out of the way of what a search or a filter finds. */}
-      {!isAsked && isBooks && parts.reading.length > 0 ? <Reading libraryId={libraryId} reading={parts.reading} remember={remember} /> : null}
+      {!isAsked && isBooks && parts.reading.length > 0 ? <Reading libraryId={libraryId} reading={parts.reading} open={open} /> : null}
       {listed.length === 0 ? null : (
         <>
           <Toolbar
@@ -141,7 +140,7 @@ export function MemberShelves({ libraryId, items, list, criteria, onSearch }: Re
               shown={shown}
               summary={summary}
               spoilers={spoilers}
-              remember={remember}
+              open={open}
             />
           </div>
         </>
@@ -170,10 +169,9 @@ function Results({
 }
 
 /** The books they are reading, above their shelves. */
-function Reading({ libraryId, reading, remember }: Readonly<{ libraryId: string; reading: readonly LibraryItemView[]; remember: Remember }>) {
+function Reading({ libraryId, reading, open }: Readonly<{ libraryId: string; reading: readonly LibraryItemView[]; open: Open }>) {
   const { t } = useTranslation('memberLibrary');
   const yoursOf = useYours();
-  const { keep } = useBeside();
 
   return (
     <section aria-labelledby='reading-now' className='flex flex-col gap-3'>
@@ -190,9 +188,8 @@ function Reading({ libraryId, reading, remember }: Readonly<{ libraryId: string;
             yours={yoursOf(item.edition.id)}
             linkId={readingId(item.id)}
             onOpen={() => {
-              remember(readingId(item.id));
               const ids = reading.map((one) => one.id);
-              keep(<MemberBeside libraryId={libraryId} ids={ids} summary={t('readingNow')} />, '/books/');
+              open(readingId(item.id), { entries: <MemberBeside libraryId={libraryId} ids={ids} summary={t('readingNow')} />, under: '/books/' });
             }}
           />
         ))}
@@ -206,12 +203,11 @@ interface BooksProps {
   shown: readonly LibraryItemView[];
   summary: string;
   spoilers: Spoilers;
-  remember: Remember;
+  open: Open;
 }
 
-function Books({ libraryId, shown, summary, spoilers, remember }: Readonly<BooksProps>) {
+function Books({ libraryId, shown, summary, spoilers, open }: Readonly<BooksProps>) {
   const yoursOf = useYours();
-  const { keep } = useBeside();
 
   return (
     <ShelfGrid>
@@ -223,9 +219,8 @@ function Books({ libraryId, shown, summary, spoilers, remember }: Readonly<Books
             item={item}
             theirs={{ libraryId, spoilers, yours: yours ? <YoursBadge mark={yours} /> : null }}
             onOpen={() => {
-              remember(bookTitleId(item.id));
               const ids = shown.map((one) => one.id);
-              keep(<MemberBeside libraryId={libraryId} ids={ids} summary={summary} />, '/books/');
+              open(bookTitleId(item.id), { entries: <MemberBeside libraryId={libraryId} ids={ids} summary={summary} />, under: '/books/' });
             }}
           />
         );

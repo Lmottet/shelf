@@ -5,8 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
-import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { AddressInput } from '@/components/base/AddressInput';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
@@ -73,14 +72,13 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
   const { t } = useTranslation('loans');
   const { own, borrowed, isSettled, failed, retry } = useBothLists();
   const items = useOwnItems();
-  const { keep, pick } = useBeside();
   const [isLending, setIsLending] = useState(false);
 
   // Returned from here: they stay where they are until the search changes or the page is left.
   const [kept, setKept] = useState<{ q: string | undefined; ids: ReadonlySet<string> }>(() => ({ q, ids: new Set() }));
   if (kept.q !== q) setKept({ q, ids: new Set() });
 
-  const openedFrom = useReturnFocus(isSettled);
+  const open = useOpenFromList(isSettled);
 
   if (!isSettled) return <Loading />;
   if (own.isLoadingError && borrowed.isLoadingError) return <LoadFailure error={own.error} onRetry={retry} />;
@@ -99,9 +97,11 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
       isPast={isPast}
       isAddable={items.data !== undefined && canAdd(row, items.data)}
       onOpen={() => {
-        openedFrom(loanTitleId(row.id));
-        keep(<LoansBeside ids={{ lent: idsOf(shown.lent), borrowed: idsOf(shown.borrowed), history: idsOf(shown.history) }} />, '/books/');
-        pick({ key: row.id, pathname: `/books/${row.edition.id}` });
+        open(loanTitleId(row.id), {
+          entries: <LoansBeside ids={{ lent: idsOf(shown.lent), borrowed: idsOf(shown.borrowed), history: idsOf(shown.history) }} />,
+          under: '/books/',
+          picked: { key: row.id, pathname: `/books/${row.edition.id}` },
+        });
       }}
       onReturn={() => {
         setKept((before) => ({ q, ids: new Set(before.ids).add(row.id) }));
