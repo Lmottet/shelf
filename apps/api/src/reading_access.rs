@@ -9,14 +9,14 @@ use crate::{
     editions::{Format, Length},
     error::ApiError,
     ids::{LibraryId, LibraryItemId, ReadingId, UserId},
+    reading_days::Span,
 };
 
 /// The owner's Reading, as what is written under it is checked against.
 pub(crate) struct OwnReading {
     /// Whether it has an outcome, on a known date or not.
     pub(crate) ended: bool,
-    pub(crate) started_on: Option<Day>,
-    pub(crate) finished_on: Option<Day>,
+    pub(crate) days: Span,
     /// The Edition's, as it is now, and so is `length`.
     pub(crate) format: Format,
     pub(crate) length: Length,
@@ -42,8 +42,10 @@ macro_rules! own_reading_query {
         )
         .map(|row| OwnReading {
             ended: row.ended,
-            started_on: row.started_on,
-            finished_on: row.finished_on,
+            days: Span {
+                started_on: row.started_on,
+                finished_on: row.finished_on,
+            },
             format: row.format,
             length: Length {
                 page_count: row.page_count,
