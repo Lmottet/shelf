@@ -26,6 +26,7 @@ use crate::{
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Patch, Path},
     ids::{LibraryId, LibraryItemId, ProgressEntryId, ReadingId, UserId},
+    reading_access::{self, OwnReading},
     state::AppState,
 };
 
@@ -230,16 +231,6 @@ pub(crate) async fn last_days(
         .collect())
 }
 
-/// What an entry of one of the owner's Readings is checked against.
-struct OwnReading {
-    /// Whether it has an outcome, on a known date or not.
-    ended: bool,
-    started_on: Option<Day>,
-    finished_on: Option<Day>,
-    format: Format,
-    length: Length,
-}
-
 impl OwnReading {
     /// `position`, if it fits this unit; only the cap bounds it while the
     /// Length is unknown.
@@ -293,39 +284,6 @@ impl OwnReading {
     }
 }
 
-/// The [`OwnReading`] query, the owner named in the WHERE clause, with
-/// `$lock` at the end.
-macro_rules! own_reading_query {
-    ($lock:tt, $owner:expr, $item:expr, $reading:expr) => {
-        sqlx::query!(
-            r#"SELECT r.outcome IS NOT NULL AS "ended!",
-                      r.started_on AS "started_on: Day",
-                      r.finished_on AS "finished_on: Day",
-                      e.format AS "format: Format",
-                      e.page_count, e.chapter_count, e.duration_minutes
-               FROM readings r
-               JOIN library_items i ON i.id = r.library_item_id
-               JOIN editions e ON e.id = i.edition_id
-               WHERE r.id = $1 AND i.id = $2 AND i.user_id = $3 "#
-                + $lock,
-            $reading.get(),
-            $item.get(),
-            $owner.get()
-        )
-        .map(|row| OwnReading {
-            ended: row.ended,
-            started_on: row.started_on,
-            finished_on: row.finished_on,
-            format: row.format,
-            length: Length {
-                page_count: row.page_count,
-                chapter_count: row.chapter_count,
-                duration_minutes: row.duration_minutes,
-            },
-        })
-    };
-}
-
 /// `query_as!(EntryRow, ..)` with the columns filled in between `$before` and
 /// `$after`. The table is always called `p`.
 macro_rules! entry_query {
@@ -341,21 +299,6 @@ macro_rules! entry_query {
     };
 }
 
-/// The owner's Reading, locked until the caller's transaction ends: entry
-/// writes take their turn, and a finish cannot slip in between the check and
-/// the write. 404 for anyone else's, or a Reading not on that item.
-async fn lock_own_reading(
-    conn: &mut PgConnection,
-    owner: UserId,
-    item: LibraryItemId,
-    reading: ReadingId,
-) -> Result<OwnReading, ApiError> {
-    own_reading_query!("FOR UPDATE OF r", owner, item, reading)
-        .fetch_optional(conn)
-        .await?
-        .ok_or(ApiError::NotFound)
-}
-
 /// Log `position` on the owner's open Reading, inside the caller's
 /// transaction, so it sees what that transaction has already written (a
 /// Reading just started, a Length just filled). `on` defaults to today.
@@ -368,7 +311,7 @@ pub(crate) async fn add(
     position: i64,
     on: Option<Day>,
 ) -> Result<ProgressEntry, ApiError> {
-    let target = lock_own_reading(conn, owner, item, reading).await?;
+    let target = reading_access::lock_own(conn, owner, item, reading).await?;
     let (unit, position) = target.open_at(position)?;
     let today = clock.today_in_paris();
     let on = target.date(on.map_or(today, |d| d.0), today)?;
@@ -414,7 +357,7 @@ pub(crate) async fn add_on_or_after_start(
     position: i64,
     on: Day,
 ) -> Result<ProgressEntryId, ApiError> {
-    let target = lock_own_reading(conn, owner, item, reading).await?;
+    let target = reading_access::lock_own(conn, owner, item, reading).await?;
     let on = target.held_date(on, clock.today_in_paris());
     let (unit, position) = target.open_at(position)?;
     let id = ProgressEntryId::new();
@@ -435,7 +378,7 @@ pub(crate) async fn add_at_end(
     reading: ReadingId,
     on: Day,
 ) -> Result<Option<ProgressEntryId>, ApiError> {
-    let target = lock_own_reading(conn, owner, item, reading).await?;
+    let target = reading_access::lock_own(conn, owner, item, reading).await?;
     let unit = ProgressUnit::of(target.format);
     let end = match unit {
         ProgressUnit::RemainingMinutes => Some(0),
@@ -532,10 +475,7 @@ pub(crate) async fn list(
     State(state): State<AppState>,
     Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
 ) -> Result<Json<Vec<ProgressEntry>>, ApiError> {
-    let target = own_reading_query!("", user.id, item, reading)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    let target = reading_access::own(&state.db, user.id, item, reading).await?;
     let rows = entry_query!(
         "SELECT",
         "FROM progress_entries p
@@ -577,24 +517,7 @@ pub(crate) async fn list_library_item_entries(
     State(state): State<AppState>,
     Path((library, item, reading)): Path<(LibraryId, LibraryItemId, ReadingId)>,
 ) -> Result<Json<Vec<ProgressEntry>>, ApiError> {
-    let length = sqlx::query!(
-        "SELECT e.page_count, e.chapter_count, e.duration_minutes
-         FROM readings r
-         JOIN library_items i ON i.id = r.library_item_id
-         JOIN editions e ON e.id = i.edition_id
-         WHERE r.id = $1 AND i.id = $2 AND i.library_id = $3",
-        reading.get(),
-        item.get(),
-        library.get(),
-    )
-    .map(|row| Length {
-        page_count: row.page_count,
-        chapter_count: row.chapter_count,
-        duration_minutes: row.duration_minutes,
-    })
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::NotFound)?;
+    let length = reading_access::in_library(&state.db, library, item, reading).await?;
     let rows = entry_query!(
         "SELECT",
         "FROM progress_entries p
@@ -711,7 +634,7 @@ pub(crate) async fn update(
     let position = input.position.required("position")?;
     let on = input.on.required("on")?;
     let mut tx = state.db.begin().await?;
-    let target = lock_own_reading(&mut tx, user.id, item, reading).await?;
+    let target = reading_access::lock_own(&mut tx, user.id, item, reading).await?;
     // Every entry write holds the Reading's lock, so this one stays put.
     let kept = entry_query!(
         "SELECT",
@@ -780,7 +703,7 @@ pub(crate) async fn remove(
     Path((item, reading, entry)): Path<(LibraryItemId, ReadingId, ProgressEntryId)>,
 ) -> Result<StatusCode, ApiError> {
     let mut tx = state.db.begin().await?;
-    lock_own_reading(&mut tx, user.id, item, reading).await?;
+    reading_access::lock_own(&mut tx, user.id, item, reading).await?;
     let done = sqlx::query!(
         "DELETE FROM progress_entries p USING readings r, library_items i
          WHERE p.id = $1 AND p.reading_id = $2 AND r.id = p.reading_id
