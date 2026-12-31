@@ -7,8 +7,11 @@ import {
   getFillEditionLengthUrl,
   getGetEditionHoldersUrl,
   getGetEditionUrl,
+  getGetRunningSittingUrl,
   getListLibraryItemsUrl,
   getRemoveLibraryItemUrl,
+  getStartSittingUrl,
+  getStopSittingUrl,
   getUpdateLibraryItemUrl,
   getUpdateReadingUrl,
 } from '@shelf/contract';
@@ -19,6 +22,12 @@ import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
 const en = { languages: ['en'] };
+
+/** Finishes Kindred from the menu under its cover. */
+async function finish(user: ReturnType<typeof renderApp>['user']) {
+  await user.click(await screen.findByRole('button', { name: 'More actions: Kindred' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Finish' }));
+}
 
 const titles = () => screen.getAllByRole('listitem').map((li) => within(li).getAllByRole('link')[0]?.textContent);
 
@@ -123,7 +132,7 @@ describe('My library', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
 
-    expect(await screen.findByRole('button', { name: 'Finish Kindred' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Start timer: Kindred' })).toBeVisible();
     expect(sent).toEqual({ started_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string });
   });
 
@@ -243,7 +252,7 @@ describe('My library', () => {
     );
     const { user } = renderApp('/library', en);
 
-    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+    await finish(user);
     await user.click(await screen.findByRole('button', { name: '4 stars' }));
 
     expect(await screen.findByRole('button', { name: '4 stars', pressed: true })).toBeVisible();
@@ -270,10 +279,10 @@ describe('My library', () => {
     );
     const { user } = renderApp('/library', en);
 
-    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+    await finish(user);
     await user.click(await screen.findByRole('button', { name: 'Undo: Kindred' }));
 
-    expect(await screen.findByRole('button', { name: 'Finish Kindred' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Start timer: Kindred' })).toBeVisible();
     expect(sent.at(-1)).toEqual({ finished_on: null });
     expect(screen.queryByText('Finished. Rate it?')).not.toBeInTheDocument();
   });
@@ -297,7 +306,7 @@ describe('My library', () => {
     expect(await screen.findByRole('textbox', { name: 'Page' })).toBeVisible();
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'More actions: Kindred' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop reading' }));
 
     expect(await screen.findByText('Stopped.')).toBeVisible();
     expect(sent).toMatchObject({ outcome: 'abandoned' });
@@ -325,7 +334,7 @@ describe('My library', () => {
       }),
     );
     const { user } = renderApp('/library', en);
-    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+    await finish(user);
 
     await user.click(await screen.findByRole('button', { name: '3 stars' }));
     await user.click(screen.getByRole('button', { name: '5 stars' }));
@@ -544,7 +553,7 @@ describe('My library', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Start Kindred' }));
 
-    expect(await screen.findByRole('button', { name: 'Finish Kindred' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Start timer: Kindred' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Start Kindred' })).not.toBeInTheDocument();
   });
 
@@ -568,7 +577,7 @@ describe('My library', () => {
     );
     const { user } = renderApp('/library', en);
 
-    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+    await finish(user);
 
     expect(await screen.findByText('Finished.')).toBeVisible();
   });
@@ -835,12 +844,93 @@ describe('A Finish that was refused', () => {
     );
     const { user } = renderApp('/library', en);
 
-    await user.click(await screen.findByRole('button', { name: 'Finish Kindred' }));
+    await finish(user);
     expect(await screen.findByRole('alert')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'More actions: Kindred' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop reading' }));
 
     expect(await screen.findByText('Stopped.')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+/** The one timer of a shelf's book, and what its stop was sent. */
+function shelfTimer(book: ReturnType<typeof anItem>) {
+  const held: { running: unknown; sent: unknown; start: () => void } = { running: null, sent: undefined, start: () => undefined };
+  const at = new Date().toISOString();
+  const ended = { id: 's', started_at: at, ended_at: at, paused_seconds: 0, read_minutes: 1 };
+  const running = {
+    id: 's',
+    item_id: book.id,
+    reading_id: `${book.id}-r`,
+    edition_id: book.edition.id,
+    title: book.edition.title,
+    started_at: at,
+    paused_seconds: 0,
+    asks: { unit: 'page', current: 40 },
+  };
+  const stop = async ({ request }: { request: Request }) => {
+    held.sent = await request.json();
+    held.running = null;
+    return HttpResponse.json(ended);
+  };
+  held.start = () => {
+    held.running = running;
+  };
+  const start = () => {
+    held.start();
+    return HttpResponse.json({ ...ended, ended_at: null }, { status: 201 });
+  };
+  const read = () => HttpResponse.json({ sitting: held.running });
+  const urls = {
+    running: apiUrl(getGetRunningSittingUrl()),
+    start: apiUrl(getStartSittingUrl(book.id, `${book.id}-r`)),
+    stop: apiUrl(getStopSittingUrl(book.id, `${book.id}-r`, 's')),
+  };
+  server.use(http.get(urls.running, read), http.post(urls.start, start), http.post(urls.stop, stop));
+  return held;
+}
+
+describe('The timer of a book on a shelf', () => {
+  it('starts and stops under the cover, asking where you are in a dialog', async () => {
+    const book = anItem('Kindred', { reading: true });
+    fakeLibrary(book);
+    const asked = shelfTimer(book);
+    const { user } = renderApp('/library', en);
+
+    expect(screen.queryByRole('button', { name: 'Finish Kindred' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Start timer: Kindred' }));
+    await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Stop timer: Kindred' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Stop timer: Kindred' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Stop and save' }));
+
+    expect(await screen.findByText(/^Stopped after/)).toBeVisible();
+    expect(asked.sent).toMatchObject({ position: 40 });
+  });
+});
+
+describe('The timer in the header', () => {
+  it('leads to the book while its timer runs, and goes once the book is finished', async () => {
+    const book = anItem('Kindred', { reading: true });
+    const held = fakeLibrary(book);
+    const timed = shelfTimer(book);
+    timed.start();
+    const finished = () => {
+      held.items = [{ ...book, reading_status: 'finished' }];
+      timed.running = null;
+      return HttpResponse.json(aReading(book, { outcome: 'finished' }));
+    };
+    const readingUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    server.use(http.patch(readingUrl, finished));
+    const { user } = renderApp('/library', en);
+
+    expect(await screen.findByRole('link', { name: 'Timer running: Kindred' })).toHaveAttribute('href', `/books/${book.edition.id}`);
+    await finish(user);
+
+    expect(await screen.findByText('Finished. Rate it? The timer stopped, your time is kept.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Timer running: Kindred' })).not.toBeInTheDocument();
   });
 });

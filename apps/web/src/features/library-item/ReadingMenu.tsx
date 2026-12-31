@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { BookOpen, CircleStop, Ellipsis } from 'lucide-react';
+import { BookOpen, Check, CircleStop, Ellipsis, Pause, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, ProgressEntry } from '@shelf/contract/model';
@@ -19,10 +19,14 @@ interface ReadingMenuProps {
   isBusy: boolean;
   onLogged: (entry: ProgressEntry) => void;
   onStop: () => void;
+  /** Where the page shows no Finish of its own. */
+  onFinish?: () => void;
+  /** Where the page shows Stop alone for this book's timer. */
+  pause?: { isPaused: boolean; onToggle: () => void };
 }
 
-/** What is done less often with a book being read: say where you are, or stop. */
-export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, onStop }: Readonly<ReadingMenuProps>) {
+/** What is done less often with a book being read. */
+export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, onStop, onFinish, pause }: Readonly<ReadingMenuProps>) {
   const { t } = useTranslation('libraryItem');
   const [isLogging, setIsLogging] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -36,7 +40,13 @@ export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, o
             <Ellipsis aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align='start'>
+        <DropdownMenuContent align='end'>
+          {pause ? (
+            <DropdownMenuItem disabled={isBusy} onSelect={pause.onToggle}>
+              {pause.isPaused ? <Play aria-hidden /> : <Pause aria-hidden />}
+              {t(pause.isPaused ? 'timer.resumeLong' : 'timer.pauseLong')}
+            </DropdownMenuItem>
+          ) : null}
           {withProgress ? (
             <DropdownMenuItem
               onSelect={() => {
@@ -45,6 +55,12 @@ export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, o
             >
               <BookOpen aria-hidden />
               {t('actions.logProgress')}
+            </DropdownMenuItem>
+          ) : null}
+          {onFinish ? (
+            <DropdownMenuItem disabled={isBusy} onSelect={onFinish}>
+              <Check aria-hidden />
+              {t('actions.finish')}
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem disabled={isBusy} onSelect={onStop}>

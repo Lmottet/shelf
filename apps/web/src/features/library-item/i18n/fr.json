@@ -34,8 +34,9 @@
     "undoBook": "Annuler : {{title}}",
     "stopped": "Arrêté.",
     "more": "Autres actions : {{title}}",
-    "stop": "Arrêter",
-    "logProgress": "Noter où j’en suis"
+    "stop": "Arrêter la lecture",
+    "logProgress": "Noter où j’en suis",
+    "timerSaved": "Le chrono est arrêté, ton temps est gardé."
   },
   "length": {
     "title": "Quelle est la longueur de ce livre ?",
@@ -106,7 +107,8 @@
     "saved": "C’est noté.",
     "hoursUnit": "h",
     "minutesUnit": "min",
-    "done": "Noté"
+    "done": "Noté",
+    "left": "Reste"
   },
   "yours": {
     "have": "Tu l’as",
@@ -120,7 +122,6 @@
     "startBook": "Lancer le chrono : {{title}}",
     "stop": "Arrêter le chrono",
     "stopBook": "Arrêter le chrono : {{title}}",
-    "since": "Chrono en marche depuis le {{time}}",
     "stopped": "Arrêté après {{duration}}.",
     "fix": "Corriger les heures",
     "from": "Début",
@@ -138,8 +139,18 @@
     "pauseBook": "Mettre le chrono en pause : {{title}}",
     "resume": "Reprendre",
     "resumeBook": "Reprendre le chrono : {{title}}",
-    "pausedSince": "Chrono en pause depuis le {{time}}",
     "confirmStop": "Arrêter et enregistrer",
-    "switchPausedTitle": "Un chrono est en pause"
+    "switchPausedTitle": "Un chrono est en pause",
+    "short": "Chrono",
+    "stopShort": "Arrêter",
+    "running": "Chrono · {{duration}}",
+    "runningSince": "Chrono · {{duration}} · depuis {{time}}",
+    "paused": "En pause · {{duration}}",
+    "overdue": "Chrono à corriger",
+    "where": "Où en es-tu dans « {{title}} » ?",
+    "pauseLong": "Mettre le chrono en pause",
+    "resumeLong": "Reprendre le chrono",
+    "headerRunning": "Chrono en marche : {{title}}",
+    "headerPaused": "Chrono en pause : {{title}}"
   }
 }

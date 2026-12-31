@@ -36,7 +36,10 @@ export function PlacesNav({ places }: Readonly<{ places: readonly ((typeof membe
   const { from } = useBeside();
   // Opened by itself, a book, a Series or an Author is part of the Library.
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
-  const place = from ?? (/^\/(books|series|authors)\/[^/]+$/.test(pathname) ? '/library' : null);
+  // A member's copy of a book is part of the group.
+  const isTheirs = useRouterState({ select: ({ location }) => 'with' in location.search });
+  const own = isTheirs ? '/group' : '/library';
+  const place = from ?? (/^\/(books|series|authors)\/[^/]+$/.test(pathname) ? own : null);
   return (
     <nav aria-label={t('frame.navigation')} className='fixed inset-x-0 bottom-0 z-10 flex border-t bg-background lg:static lg:gap-1 lg:border-t-0'>
       {places.map(({ label, icon: Icon, link }) => (

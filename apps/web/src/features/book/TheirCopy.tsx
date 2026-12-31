@@ -1,7 +1,5 @@
 import { useState, type ReactNode } from 'react';
 
-import { Link } from '@tanstack/react-router';
-
 import { useTranslation } from 'react-i18next';
 
 import type { LibraryItemView, Reading } from '@shelf/contract/model';
@@ -171,15 +169,11 @@ function TheirRecords(whose: Readonly<Whose>) {
 }
 
 /** Someone else's copy, read-only, in the place of yours. */
-export function TheirCopy({
-  editionId,
-  libraryId,
-  name,
-  item,
-}: Readonly<{ editionId: string; libraryId: string; name: string | null | undefined; item: LibraryItemView }>) {
+export function TheirCopy({ libraryId, name, item }: Readonly<{ libraryId: string; name: string | null | undefined; item: LibraryItemView }>) {
   const { t } = useTranslation(['book', 'libraryItem', 'domain']);
   const { position } = useWording();
-  const owned = { owned: null, borrowed: t('hasBorrowed'), wishlist: t('wants') }[item.ownership];
+  // Says what they have of it: a copy, a loan, or only the wish.
+  const title = { owned: 'theirCopy', borrowed: 'theyBorrowed', wishlist: 'theirWish' } as const;
   const status = item.reading_status === 'not_started' ? null : t(readingStatusLabelKey(item.reading_status));
   const group = (label: string, isMoods: boolean) => {
     const tags = item.tags.filter((tag) => tag.is_mood === isMoods);
@@ -201,19 +195,10 @@ export function TheirCopy({
   };
 
   return (
-    <Section
-      level={2}
-      title={t('theirCopy', { name: name ?? t('aMember') })}
-      action={
-        <Link to='/books/$editionId' params={{ editionId }} search={{}} className={`${textLink} text-sm max-sm:py-2.5`}>
-          {t('backToYours')}
-        </Link>
-      }
-    >
+    <Section level={2} title={t(title[item.ownership], { name: name ?? t('aMember') })}>
       <div className='flex flex-col gap-6'>
         <div className='flex flex-wrap items-center gap-2'>
           {status ? <Badge variant={item.reading_status === 'reading' ? 'primary' : 'neutral'}>{status}</Badge> : null}
-          {owned ? <Badge>{owned}</Badge> : null}
           {item.lent ? <Badge>{t('isLent')}</Badge> : null}
           {item.rating ? <Rating rating={item.rating} isTheirs /> : null}
           {item.reading_status === 'reading' && item.progress ? <span className='tabular text-sm'>{position(item.progress)}</span> : null}

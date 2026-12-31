@@ -102,7 +102,6 @@
   "wants": "Wishlist",
   "aMember": "A member",
   "theirCopy": "{{name}}’s copy",
-  "backToYours": "Back to yours",
   "showSpoiler": "Show spoiler",
   "short": {
     "notes": "Notes",
@@ -125,5 +124,11 @@
   "noSittings": "No reading times yet.",
   "addSitting": "Add a reading time",
   "removeSittingTitle": "Remove this reading time?",
-  "deleteOwnLoanDescription": "“{{loan}}” will be deleted. Do this only if it was recorded by mistake."
+  "deleteOwnLoanDescription": "“{{loan}}” will be deleted. Do this only if it was recorded by mistake.",
+  "onYourWishlist": "On your wishlist",
+  "seeYours": "See your copy",
+  "seeYourWishlist": "See your wishlist entry",
+  "notYours": "You don’t have it",
+  "theyBorrowed": "{{name}} borrowed it",
+  "theirWish": "On {{name}}’s wishlist"
 }

@@ -11,6 +11,10 @@ Mode: operate. Audience: members with 100-250 books who find one, pick what to r
 Source of behaviour: the code, its tests and docs/pages/shared.md. Frame routes and entries: #417.
 Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers.
 
+## Decided with the maintainer (2026-12-31)
+
+- A book being read has the timer (start or stop) and a menu under it; Finish, Pause and Resume are in the menu. A stop that asks something does it in a dialog.
+
 ## Direction contract
 
 THESIS: Your books stand on shelves, facts written below; refuses the admin table and the shop grid.

@@ -282,11 +282,48 @@ describe('A book', () => {
     expect(screen.getByText('The ending.')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Readings' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'Back to yours' }));
-    expect(await screen.findByRole('heading', { name: 'Your copy' })).toBeVisible();
-    await waitFor(() => {
-      expect(router.state.location.search).toEqual({});
-    });
+    expect(screen.getByRole('heading', { name: 'You don’t have it' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Add as owned/ })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'See your copy' })).not.toBeInTheDocument();
+    expect(router.state.location.search).not.toEqual({});
+  });
+
+  it('adds a book you do not have from someone’s copy, and stays on it', async () => {
+    const item = anItem('Kindred');
+    const library = fakeLibrary();
+    graceHas(item);
+    server.use(
+      post(getAddLibraryItemUrl(), () => {
+        library.items = [item];
+        return HttpResponse.json(item, { status: 201 });
+      }),
+    );
+    const { user, router } = open(item, '?with=lib-2');
+
+    await user.click(await screen.findByRole('button', { name: 'Add as owned: Kindred' }));
+
+    expect(await screen.findByRole('link', { name: 'See your copy' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Grace’s copy' })).toBeVisible();
+    expect(router.state.location.search).toEqual({ with: 'lib-2' });
+  });
+
+  it('goes to your view to ask who lent a book borrowed from someone’s copy', async () => {
+    const item = { ...anItem('Kindred'), ownership: 'borrowed' as const };
+    const library = fakeLibrary();
+    graceHas(item);
+    server.use(
+      get(getListBorrowedLoansUrl(), () => HttpResponse.json([])),
+      post(getAddLibraryItemUrl(), () => {
+        library.items = [item];
+        return HttpResponse.json(item, { status: 201 });
+      }),
+    );
+    const { user, router } = open(item, '?with=lib-2');
+
+    await user.click(await screen.findByRole('button', { name: 'Borrowed: Kindred' }));
+
+    expect(await screen.findByText('Who from?')).toBeVisible();
+    expect(router.state.location.search).toEqual({});
   });
 
   it('keeps what you were typing while you look at someone else’s copy', async () => {
@@ -299,7 +336,7 @@ describe('A book', () => {
     await user.type(screen.getByRole('textbox', { name: /notes/i }), 'Half a thought');
     await user.click(screen.getByRole('link', { name: 'Grace' }));
     expect(await screen.findByRole('heading', { name: 'Grace’s copy' })).toBeVisible();
-    await user.click(screen.getByRole('link', { name: 'Back to yours' }));
+    await user.click(screen.getByRole('link', { name: 'See your copy' }));
 
     expect(await screen.findByRole('textbox', { name: /notes/i })).toHaveValue('Half a thought');
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();

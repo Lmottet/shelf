@@ -111,7 +111,7 @@ describe('The timer on Home', () => {
     expect(screen.getByRole('button', { name: 'Start timer: Kindred' })).toBeVisible();
     expect(asked).toEqual([
       ['start', book.id],
-      ['stop', book.id, { position: 52 }],
+      ['stop', book.id, expect.objectContaining({ position: 52 })],
     ]);
   });
 
@@ -122,7 +122,7 @@ describe('The timer on Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'Pause timer: Kindred' }));
-    expect(await screen.findByText(/^Timer paused since/)).toBeVisible();
+    expect(await screen.findByText(/^Paused · /)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Resume timer: Kindred' }));
 
     expect(await screen.findByRole('button', { name: 'Pause timer: Kindred' })).toBeVisible();
@@ -268,6 +268,27 @@ describe('The timer on Home', () => {
 
     expect(await screen.findByRole('button', { name: 'Stop timer: Piranesi' })).toBeVisible();
     expect(asked).toEqual([['start', second.id]]);
+  });
+});
+
+describe('The one position field of a card', () => {
+  it('stands aside while the timer stops, and what was typed in it is what the stop starts from', async () => {
+    const book = anItem('Kindred', { reading: true });
+    fakeLibrary(book);
+    const asked = timer({ running: runningOn(book) });
+    const { user } = renderApp('/', en);
+
+    const field = await screen.findByLabelText('Page');
+    expect(screen.queryByRole('button', { name: 'Save where you are in Kindred' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Finish Kindred' })).not.toBeInTheDocument();
+    await user.clear(field);
+    await user.type(field, '61');
+    await user.click(screen.getByRole('button', { name: 'Stop timer: Kindred' }));
+    expect(screen.getAllByRole('textbox', { name: 'Page' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Stop and save' }));
+
+    expect(await screen.findByText(/^Stopped after/)).toBeVisible();
+    expect(asked.at(-1)).toEqual(['stop', book.id, expect.objectContaining({ position: 61 })]);
   });
 });
 
