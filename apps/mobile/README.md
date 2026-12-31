@@ -197,7 +197,8 @@ eas env:exec production "pnpm run update:production"
 ```
 
 `eas env:exec` hands the command `SENTRY_AUTH_TOKEN` without storing it on this machine. The script
-refuses to publish without it.
+refuses to publish without it, and without a clean checkout of a commit on `origin/main`, which it
+fetches.
 
 It publishes to the `production` channel with the profile's values; the message is the last
 commit's. It then uploads the update's source maps. If that upload fails, the update is already
