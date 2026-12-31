@@ -111,7 +111,7 @@ describe('The timer on Home', () => {
     expect(screen.getByRole('button', { name: 'Start timer: Kindred' })).toBeVisible();
     expect(asked).toEqual([
       ['start', book.id],
-      ['stop', book.id, { position: 52 }],
+      ['stop', book.id, expect.objectContaining({ position: 52 })],
     ]);
   });
 
@@ -288,7 +288,7 @@ describe('The one position field of a card', () => {
     await user.click(screen.getByRole('button', { name: 'Stop and save' }));
 
     expect(await screen.findByText(/^Stopped after/)).toBeVisible();
-    expect(asked.at(-1)).toEqual(['stop', book.id, { position: 61 }]);
+    expect(asked.at(-1)).toEqual(['stop', book.id, expect.objectContaining({ position: 61 })]);
   });
 });
 

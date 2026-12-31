@@ -288,6 +288,44 @@ describe('A book', () => {
     expect(router.state.location.search).not.toEqual({});
   });
 
+  it('adds a book you do not have from someone’s copy, and stays on it', async () => {
+    const item = anItem('Kindred');
+    const library = fakeLibrary();
+    graceHas(item);
+    server.use(
+      post(getAddLibraryItemUrl(), () => {
+        library.items = [item];
+        return HttpResponse.json(item, { status: 201 });
+      }),
+    );
+    const { user, router } = open(item, '?with=lib-2');
+
+    await user.click(await screen.findByRole('button', { name: 'Add as owned: Kindred' }));
+
+    expect(await screen.findByRole('link', { name: 'See your copy' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Grace’s copy' })).toBeVisible();
+    expect(router.state.location.search).toEqual({ with: 'lib-2' });
+  });
+
+  it('goes to your view to ask who lent a book borrowed from someone’s copy', async () => {
+    const item = { ...anItem('Kindred'), ownership: 'borrowed' as const };
+    const library = fakeLibrary();
+    graceHas(item);
+    server.use(
+      get(getListBorrowedLoansUrl(), () => HttpResponse.json([])),
+      post(getAddLibraryItemUrl(), () => {
+        library.items = [item];
+        return HttpResponse.json(item, { status: 201 });
+      }),
+    );
+    const { user, router } = open(item, '?with=lib-2');
+
+    await user.click(await screen.findByRole('button', { name: 'Borrowed: Kindred' }));
+
+    expect(await screen.findByText('Who from?')).toBeVisible();
+    expect(router.state.location.search).toEqual({});
+  });
+
   it('keeps what you were typing while you look at someone else’s copy', async () => {
     const item = anItem('Kindred');
     fakeLibrary(item);

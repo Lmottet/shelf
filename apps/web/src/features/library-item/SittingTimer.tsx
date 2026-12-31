@@ -486,7 +486,8 @@ function Unfinished({
         isOld={isOverADayOld(sitting, now)}
         onPause={onPause}
         onResume={onResume}
-        onStop={isStopping ? undefined : stop.press}
+        // A shelf asks in a dialog: the button stays under it, for focus to come back to.
+        onStop={isStopping && !isCompact ? undefined : stop.press}
         isCompact={isCompact}
         extra={extra}
       />

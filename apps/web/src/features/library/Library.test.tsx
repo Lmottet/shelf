@@ -856,7 +856,7 @@ describe('A Finish that was refused', () => {
 
 /** The one timer of a shelf's book, and what its stop was sent. */
 function shelfTimer(book: ReturnType<typeof anItem>) {
-  const held: { running: unknown; sent: unknown } = { running: null, sent: undefined };
+  const held: { running: unknown; sent: unknown; start: () => void } = { running: null, sent: undefined, start: () => undefined };
   const at = new Date().toISOString();
   const ended = { id: 's', started_at: at, ended_at: at, paused_seconds: 0, read_minutes: 1 };
   const running = {
@@ -874,8 +874,11 @@ function shelfTimer(book: ReturnType<typeof anItem>) {
     held.running = null;
     return HttpResponse.json(ended);
   };
-  const start = () => {
+  held.start = () => {
     held.running = running;
+  };
+  const start = () => {
+    held.start();
     return HttpResponse.json({ ...ended, ended_at: null }, { status: 201 });
   };
   const read = () => HttpResponse.json({ sitting: held.running });
@@ -903,5 +906,28 @@ describe('The timer of a book on a shelf', () => {
 
     expect(await screen.findByText(/^Stopped after/)).toBeVisible();
     expect(asked.sent).toMatchObject({ position: 40 });
+  });
+});
+
+describe('The timer in the header', () => {
+  it('leads to the book while its timer runs, and goes once the book is finished', async () => {
+    const book = anItem('Kindred', { reading: true });
+    const held = fakeLibrary(book);
+    const timed = shelfTimer(book);
+    timed.start();
+    const finished = () => {
+      held.items = [{ ...book, reading_status: 'finished' }];
+      timed.running = null;
+      return HttpResponse.json(aReading(book, { outcome: 'finished' }));
+    };
+    const readingUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
+    server.use(http.patch(readingUrl, finished));
+    const { user } = renderApp('/library', en);
+
+    expect(await screen.findByRole('link', { name: 'Timer running: Kindred' })).toHaveAttribute('href', `/books/${book.edition.id}`);
+    await finish(user);
+
+    expect(await screen.findByText('Finished. Rate it? The timer stopped, your time is kept.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Timer running: Kindred' })).not.toBeInTheDocument();
   });
 });

@@ -64,6 +64,7 @@ function Missing({ edition, headingId, onAsk }: Readonly<{ edition: Edition; hea
         {t('notYours')}
       </h2>
       <AddButtons
+        isAtStart
         title={edition.title}
         isBusy={take.isBusy}
         onPick={(how) => {
