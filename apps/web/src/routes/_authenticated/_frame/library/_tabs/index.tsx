@@ -1,8 +1,3 @@
-import '@/capabilities/unsaved-changes/i18n';
-import '@/components/i18n';
-import '@/features/shelves/i18n';
-import '@/features/library-item/i18n';
-
 import { createFileRoute } from '@tanstack/react-router';
 
 import { myLibrary } from '@/features/library/lists';

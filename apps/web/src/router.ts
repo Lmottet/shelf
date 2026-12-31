@@ -7,6 +7,8 @@ import { ErrorScreen } from '@/components/feedback/ErrorScreen';
 import { PageLoading } from '@/components/feedback/PageLoading';
 import { routeTree } from '@/routeTree.gen';
 
+import '@/translations';
+
 import { reportError, reportsAbout } from './libs/report';
 import { endSessionOnUnauthorized, ShelfUnreachableError } from './libs/session/session';
 

@@ -1,9 +1,3 @@
-import '@/components/i18n';
-import '@/features/library-item/i18n';
-import '@/features/member-library/i18n';
-import '@/features/shelves/i18n';
-import '@/features/stats-view/i18n';
-
 import { createFileRoute } from '@tanstack/react-router';
 
 import { preloadMemberLibrary } from '@/domain/library-item/member';

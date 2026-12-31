@@ -1,5 +1,3 @@
-import '@/features/admin-meetings/i18n';
-
 import { createFileRoute } from '@tanstack/react-router';
 
 import { AdminMeetingsPage } from '@/features/admin-meetings/AdminMeetingsPage';

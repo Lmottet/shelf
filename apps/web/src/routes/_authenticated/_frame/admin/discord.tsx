@@ -1,5 +1,3 @@
-import '@/features/discord/i18n';
-
 import { createFileRoute } from '@tanstack/react-router';
 
 import { DiscordLayout } from '@/features/discord/DiscordLayout';

@@ -1,5 +1,3 @@
-import '@/components/i18n';
-
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 import { DirtyProvider } from '@/capabilities/unsaved-changes/Dirty';

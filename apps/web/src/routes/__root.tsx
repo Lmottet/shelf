@@ -1,5 +1,3 @@
-import '@/components/i18n';
-
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 
 import { LargeProxy } from '@/capabilities/proxy-mascot/LargeProxy';

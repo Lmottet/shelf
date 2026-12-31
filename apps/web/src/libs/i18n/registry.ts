@@ -9,8 +9,7 @@ export const registered: Record<Language, Record<string, object>> = { fr: {}, en
 
 /**
  * The strings of one folder, under its namespace. French is the reference and `en` must have its
- * keys. A route imports the `i18n` folders its page uses; the router imports every route's file at
- * startup, so all are registered before i18next is set up.
+ * keys. `@/translations` imports every `i18n` folder, which the router does before i18next is set up.
  */
 export function registerTranslations<French extends object>(namespace: string, strings: { fr: French; en: NoInfer<TranslationsOf<French>> }) {
   for (const language of ['fr', 'en'] as const) {

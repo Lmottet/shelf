@@ -1,6 +1,3 @@
-import '@/components/i18n';
-import '@/features/quotes/i18n';
-
 import { createFileRoute } from '@tanstack/react-router';
 
 import { quotesSearch } from '@/features/quotes/list';
