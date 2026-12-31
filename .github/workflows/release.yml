@@ -55,6 +55,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.migrate && inputs.sha || github.sha }}
+          # The comparison with the running release reads the commits since it.
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -72,6 +74,13 @@ jobs:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
           RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: node infra/release.mjs preflight
+
+      # CI checked the migrations against the commit before this one, which may not be what runs.
+      - name: Compare with the running release
+        if: inputs.migrate
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: node infra/release.mjs running
 
       # Built from source on every migrating release, neither downloaded nor cached: it gets
       # the database URL (docs/adr/0007).

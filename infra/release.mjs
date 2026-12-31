@@ -1,5 +1,5 @@
 // The shell of release.yml and rollback.yml, one command per step, so that it is tested before a
-// release depends on it: node infra/release.mjs <check-rollback|preflight|deploy|wait|latest>.
+// release depends on it: node infra/release.mjs <check-rollback|preflight|running|deploy|wait|latest>.
 // Everything comes from the environment. The deploy hook holds a key: it is never printed.
 import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -39,6 +39,28 @@ export function preflight(env) {
   }
   const missing = needed.filter(([name]) => !env[name]).map(([name, where]) => `${name} is empty. Set it in ${where}.`);
   if (missing.length > 0) throw new Error(missing.join(' '));
+}
+
+/**
+ * CI's previous-release check ran against the commit before this one. Warns when something else is
+ * running and migrations were added since it: a failed or replaced Deploy, or a Rollback. Only
+ * warns, so that the Deploy which repairs one is never blocked.
+ */
+export async function running({ API_BASE_URL, SHA }, exec = run, log = console.log) {
+  try {
+    // The host sleeps when idle and takes about a minute to wake.
+    const answer = await fetch(`${API_BASE_URL}/healthz`, { signal: AbortSignal.timeout(90_000) });
+    const live = answer.ok ? (await answer.json()).sha : undefined;
+    // Checked before git is given it: it comes from outside.
+    if (!/^[0-9a-f]{40}$/.test(live ?? '')) throw new Error(`/healthz named no commit (status ${answer.status})`);
+    const checked = exec('git', ['rev-parse', `${SHA}^`]).trim();
+    if (live === checked || live === SHA) return;
+    const added = exec('git', ['diff', '--name-only', '--diff-filter=A', live, SHA, '--', 'apps/api/migrations']).trim();
+    if (!added) return;
+    log(`::warning::${live} is running, but the migrations were checked against ${checked}. Make sure it copes with: ${added.split('\n').join(' ')}`);
+  } catch (error) {
+    log(`::warning::The migrations could not be compared with the running release: ${error.message}`);
+  }
 }
 
 /** Tells Render to run the commit's image. */
@@ -85,7 +107,7 @@ export function latest({ OWNER, SHA }, exec = run) {
   if (got !== want) throw new Error(`latest has digest ${got}, not ${want}`);
 }
 
-const commands = { 'check-rollback': checkRollback, preflight, deploy, wait, latest };
+const commands = { 'check-rollback': checkRollback, preflight, running: (env) => running(env), deploy, wait, latest };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const command = commands[process.argv[2]];
