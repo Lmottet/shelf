@@ -137,7 +137,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
             />
             {hasTooManyAuthors ? (
               <p role='alert' className='text-sm text-destructive'>
-                {t('book.tooManyAuthors', { max: MOST_AUTHORS })}
+                {t('book.tooManyAuthors', { max: LIMITS.editionAuthors })}
               </p>
             ) : null}
           </div>
