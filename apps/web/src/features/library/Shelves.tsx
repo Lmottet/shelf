@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loaded } from '@/components/feedback/Loaded';
 import { TitleNote } from '@/components/layout/TitleNote';
@@ -19,7 +19,6 @@ import { SortLine } from '@/features/shelves/SortLine';
 import { Toolbar } from '@/features/shelves/Toolbar';
 import { useListWords } from '@/features/shelves/use-list-words';
 import { useResultsInView } from '@/features/shelves/use-results-in-view';
-import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 import { useLanguage } from '@/libs/i18n';
 import { rememberedSort, rememberSort } from '@/libs/remembered-sort';
 
@@ -40,14 +39,13 @@ const searchToAdd = { library: {}, wishlist: { as: 'wishlist' } } as const;
 export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
   const { t } = useTranslation('library');
   const items = useOwnItems();
-  const { keep } = useBeside();
   const { name, sorts, Book } = list;
   const sort = sorts.find((one) => one === criteria.sort) ?? rememberedSort(name, sorts) ?? 'added';
   const language = useLanguage();
 
   const { listed, shown, keep: keepOnShelf } = useShelved(items.data ?? [], list.isListed, criteria, sort, language);
   const emptiedRef = useRef(false);
-  const rememberOpened = useReturnToOpened(items.data !== undefined);
+  const open = useOpenFromList(items.data !== undefined);
   const { resultsRef, ask } = useResultsInView(JSON.stringify({ ...criteria, sort }));
 
   const { count, summary } = useListWords(criteria, tagsOn(listed, language), shown.length, listed.length);
@@ -135,8 +133,7 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
                   item={item}
                   isFinishDateShown={sort === 'finished'}
                   onOpen={() => {
-                    rememberOpened(bookTitleId(item.id));
-                    keep(<LibraryBeside ids={shown.map((one) => one.id)} summary={summary} />, '/books/');
+                    open(bookTitleId(item.id), { entries: <LibraryBeside ids={shown.map((one) => one.id)} summary={summary} />, under: '/books/' });
                   }}
                   keepInPlace={() => {
                     keepOnShelf(item.id, index);

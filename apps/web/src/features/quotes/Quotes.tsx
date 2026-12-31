@@ -4,8 +4,7 @@ import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
-import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { AddressInput } from '@/components/base/AddressInput';
 import { ToolbarMenu } from '@/components/base/ToolbarMenu';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -34,8 +33,7 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
   const { t } = useTranslation('quotes');
   const language = useLanguage();
   const quotes = useOwnQuotes();
-  const { keep, pick } = useBeside();
-  const openedFrom = useReturnFocus(quotes.data !== undefined);
+  const open = useOpenFromList(quotes.data !== undefined);
   const [copied, setCopied] = useState<{ id: string; how: 'copied' | 'failed' } | null>(null);
   const copy = async (id: string, text: string) => {
     try {
@@ -128,9 +126,11 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
                 copy={copied?.id === quote.id ? copied.how : null}
                 onCopy={() => void copy(quote.id, quote.text)}
                 onOpen={() => {
-                  openedFrom(quoteTitleId(quote.id));
-                  keep(<QuotesBeside ids={shown.map((one) => one.id)} />, '/books/');
-                  pick({ key: quote.id, pathname: `/books/${quote.edition.id}` });
+                  open(quoteTitleId(quote.id), {
+                    entries: <QuotesBeside ids={shown.map((one) => one.id)} />,
+                    under: '/books/',
+                    picked: { key: quote.id, pathname: `/books/${quote.edition.id}` },
+                  });
                 }}
               />
             ))}

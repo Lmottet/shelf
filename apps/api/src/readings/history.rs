@@ -61,16 +61,19 @@ pub(crate) struct Reading {
     pub(crate) entries: Vec<Entry>,
 }
 
-impl Reading {
-    /// The day it was finished; `None` when open, abandoned, or finished on
-    /// an unknown date.
-    pub(crate) fn finished(&self) -> Option<Date> {
-        self.finished_on
-            .filter(|_| self.outcome == Some(Outcome::Finished))
-    }
+/// That a Reading was finished.
+#[derive(Clone, Copy)]
+pub(crate) struct Finish {
+    /// Null when the date is unknown.
+    pub(crate) on: Option<Date>,
+}
 
-    pub(crate) fn finished_on_unknown_date(&self) -> bool {
-        self.outcome == Some(Outcome::Finished) && self.finished_on.is_none()
+impl Reading {
+    /// `None` while open, or abandoned.
+    pub(crate) fn finish(&self) -> Option<Finish> {
+        (self.outcome == Some(Outcome::Finished)).then_some(Finish {
+            on: self.finished_on,
+        })
     }
 }
 

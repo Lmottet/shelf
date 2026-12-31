@@ -32,6 +32,7 @@ use crate::{
     ids::{EditionId, LibraryId, LibraryItemId, ReadingId},
     items::{Outcome, require_item_in, require_own_item},
     progress::{self, Progress},
+    reading_days::Span,
     sittings,
     state::AppState,
 };
@@ -114,21 +115,43 @@ macro_rules! reading_query {
     };
 }
 
-/// A finish date ends the Reading, as finished unless said otherwise, and is
-/// not before the start. Without one, the outcome alone says whether it ended.
-fn settle(
-    started: Option<Day>,
-    finished: Option<Day>,
+/// A finish date ends the Reading, as finished unless said otherwise. Without
+/// one, the outcome alone says whether it ended.
+fn settle(days: Span, outcome: Option<Outcome>) -> Option<Outcome> {
+    outcome.or(days.finished_on.map(|_| Outcome::Finished))
+}
+
+/// Where a Reading stands: how it ended, if it did, and on what day.
+#[derive(Debug, Clone, Copy)]
+struct End {
     outcome: Option<Outcome>,
-) -> Result<Option<Outcome>, ApiError> {
-    if let (Some(s), Some(f)) = (started, finished)
-        && f < s
-    {
-        return Err(ApiError::Validation(
-            "finished_on cannot be before started_on".into(),
-        ));
+    on: Option<Day>,
+}
+
+/// What an edit of a Reading sets off beyond its own row.
+#[derive(Debug, PartialEq, Eq)]
+enum Follows {
+    Nothing,
+    /// An open Reading ended: its timer stops and, if finished, the end of the
+    /// book is logged.
+    Ends(Outcome),
+    /// It is no longer finished: what finishing it logged goes.
+    Unfinishes,
+    /// Still finished, on another day: what finishing it logged moves there,
+    /// or goes if the day is now unknown.
+    Redates(Option<Day>),
+}
+
+fn follows(before: End, after: End) -> Follows {
+    let finished = Some(Outcome::Finished);
+    match (before.outcome, after.outcome) {
+        (None, Some(outcome)) => Follows::Ends(outcome),
+        (was, is) if was == finished && is != finished => Follows::Unfinishes,
+        (was, is) if was == finished && is == finished && before.on != after.on => {
+            Follows::Redates(after.on)
+        }
+        _ => Follows::Nothing,
     }
-    Ok(outcome.or(finished.map(|_| Outcome::Finished)))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -180,7 +203,8 @@ pub(crate) async fn create_reading(
     Path(item): Path<LibraryItemId>,
     Json(input): Json<NewReading>,
 ) -> Result<(StatusCode, Json<Reading>), ApiError> {
-    let outcome = settle(input.started_on, input.finished_on, input.outcome)?;
+    let days = Span::of(input.started_on, input.finished_on)?;
+    let outcome = settle(days, input.outcome);
     if input.position.is_some() && outcome.is_some() {
         return Err(ApiError::Validation(
             "position cannot be given on an ended Reading: only one in progress has one".into(),
@@ -370,7 +394,8 @@ pub(crate) async fn update_reading(
         Patch::Clear => current.outcome.map(|_| Outcome::Finished),
         Patch::Keep => current.outcome,
     };
-    let outcome = settle(started, finished, outcome)?;
+    let days = Span::of(started, finished)?;
+    let outcome = settle(days, outcome);
     let updated = reading_query!(
         "UPDATE readings r
          SET started_on = $2, finished_on = $3, outcome = $4, updated_at = $5
@@ -385,37 +410,36 @@ pub(crate) async fn update_reading(
     )
     .fetch_one(&mut *tx)
     .await?;
-    let was_finished = current.outcome == Some(Outcome::Finished);
-    if was_finished && outcome != Some(Outcome::Finished) {
-        progress::remove_finish_entries(&mut tx, reading).await?;
-    }
-    if current.outcome.is_none()
-        && let Some(outcome) = outcome
-    {
-        let stopped =
-            sittings::stop_for_ending(&mut tx, user.id, reading, state.clock.now()).await?;
-        // With no finish date and no timer, the end was reached on no known day.
-        let on = updated
-            .finished_on
-            .or_else(|| stopped.as_ref().map(|s| s.day));
-        if outcome == Outcome::Finished
-            && let Some(on) = on
-        {
-            let entry =
-                progress::add_at_end(&mut tx, &state.clock, user.id, item, reading, on).await?;
-            if let (Some(stopped), Some(entry)) = (stopped, entry) {
-                sittings::hold_entry(&mut tx, stopped.sitting, entry).await?;
+    let before = End {
+        outcome: current.outcome,
+        on: current.finished_on,
+    };
+    let after = End {
+        outcome,
+        on: updated.finished_on,
+    };
+    match follows(before, after) {
+        Follows::Nothing => {}
+        Follows::Ends(outcome) => {
+            let stopped =
+                sittings::stop_for_ending(&mut tx, user.id, reading, state.clock.now()).await?;
+            // With no finish date and no timer, the end was reached on no known day.
+            let on = after.on.or_else(|| stopped.as_ref().map(|s| s.day));
+            if outcome == Outcome::Finished
+                && let Some(on) = on
+            {
+                let entry =
+                    progress::add_at_end(&mut tx, &state.clock, user.id, item, reading, on).await?;
+                if let (Some(stopped), Some(entry)) = (stopped, entry) {
+                    sittings::hold_entry(&mut tx, stopped.sitting, entry).await?;
+                }
             }
         }
-    } else if was_finished
-        && outcome == Some(Outcome::Finished)
-        && updated.finished_on != current.finished_on
-    {
-        match updated.finished_on {
-            Some(on) => {
-                progress::move_finish_entries(&mut tx, &state.clock, reading, on).await?;
-            }
-            None => progress::remove_finish_entries(&mut tx, reading).await?,
+        Follows::Unfinishes | Follows::Redates(None) => {
+            progress::remove_finish_entries(&mut tx, reading).await?;
+        }
+        Follows::Redates(Some(on)) => {
+            progress::move_finish_entries(&mut tx, &state.clock, reading, days, on).await?;
         }
     }
     let reading = answer_one(&mut tx, updated).await?;
@@ -459,4 +483,36 @@ pub(crate) async fn remove_reading(
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use time::macros::date;
+
+    use super::*;
+
+    #[test]
+    fn what_follows_an_edit() {
+        use Outcome::{Abandoned, Finished};
+        let monday = Some(Day(date!(2026 - 03 - 09)));
+        let friday = Some(Day(date!(2026 - 03 - 13)));
+        let end = |outcome, on| End { outcome, on };
+        let open = end(None, None);
+        let done = end(Some(Finished), monday);
+        for (before, after, expected) in [
+            (open, open, Follows::Nothing),
+            (open, done, Follows::Ends(Finished)),
+            (open, end(Some(Finished), None), Follows::Ends(Finished)),
+            (open, end(Some(Abandoned), monday), Follows::Ends(Abandoned)),
+            (done, open, Follows::Unfinishes),
+            (done, end(Some(Abandoned), monday), Follows::Unfinishes),
+            (done, done, Follows::Nothing),
+            (done, end(Some(Finished), friday), Follows::Redates(friday)),
+            (done, end(Some(Finished), None), Follows::Redates(None)),
+            (end(Some(Abandoned), monday), open, Follows::Nothing),
+            (end(Some(Abandoned), monday), done, Follows::Nothing),
+        ] {
+            assert_eq!(follows(before, after), expected, "{before:?} -> {after:?}");
+        }
+    }
 }

@@ -7,9 +7,8 @@ import { useTranslation } from 'react-i18next';
 import type { Edition, SeriesRow } from '@shelf/contract/model';
 import { formatLabelKey } from '@shelf/shared';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
 import { BesideEntry } from '@/capabilities/navigation/beside/BesideEntry';
-import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { Cover } from '@/components/ui/cover';
 import { useAuthor } from '@/domain/author/queries';
 import { authorNames } from '@/domain/edition/author-names';
@@ -90,11 +89,9 @@ function Book({ edition, facts, authors, open }: Readonly<{ edition: Edition; fa
 }
 
 function useOpen(list: ReactNode): (editionId: string) => void {
-  const { keep } = useBeside();
-  const remember = useReturnFocus(true);
+  const open = useOpenFromList(true);
   return (editionId) => {
-    remember(`book-${editionId}`);
-    keep(list, '/admin/catalogue/books/');
+    open(`book-${editionId}`, { entries: list, under: '/admin/catalogue/books/' });
   };
 }
 

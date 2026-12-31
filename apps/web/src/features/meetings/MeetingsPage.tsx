@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { MeetingSummary } from '@shelf/contract/model';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
-import { useReturnFocus } from '@/capabilities/navigation/beside/use-return-focus';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { byWhen } from '@/domain/meeting/meeting';
@@ -39,12 +38,10 @@ function Section({ title, meetings, now, onOpen }: Readonly<ListProps & { title:
 function Sections({ meetings }: Readonly<{ meetings: readonly MeetingSummary[] }>) {
   const { t } = useTranslation('meetings');
   const [openedAt] = useState(() => Date.now());
-  const { keep } = useBeside();
-  const remember = useReturnFocus(true);
+  const open = useOpenFromList(true);
   const { upcoming, past } = byWhen(meetings, openedAt);
   const onOpen = (linkId: string) => {
-    remember(linkId);
-    keep(<MeetingsBeside />, '/meetings/');
+    open(linkId, { entries: <MeetingsBeside />, under: '/meetings/' });
   };
   return (
     <>

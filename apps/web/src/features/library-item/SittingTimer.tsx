@@ -26,6 +26,7 @@ import {
   useStopSitting,
 } from '@/domain/library-item/sittings';
 import { canStopAtOnce, isOverADayOld, stopRequest, stopState } from '@/domain/library-item/stop';
+import { useNow } from '@/hooks/use-now';
 import { useLanguage } from '@/libs/i18n';
 import { toClubTime } from '@/utils/club-time';
 import { formatShortDateAndTime, formatShortTime } from '@/utils/format';
@@ -41,20 +42,6 @@ const refOf = (held: RunningSitting) => ({ itemId: held.item_id, readingId: held
 const onShelf = 'max-sm:size-11 max-sm:px-0';
 
 const isTooLong = (error: unknown) => error instanceof ApiError && error.code === 'sitting_too_long';
-
-/** The time, read again every half minute. */
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, 30_000);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now;
-}
 
 interface RunningProps {
   sitting: RunningSitting;

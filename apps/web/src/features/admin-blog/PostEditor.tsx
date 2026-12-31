@@ -14,6 +14,7 @@ import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { latestPress } from '@/components/feedback/latest-press';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext, useFieldMessage } from '@/components/form/field-messages';
+import { useRefusal, type Refusal } from '@/components/form/use-refusal';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
@@ -36,7 +37,14 @@ const fieldOf: Partial<Record<string, 'body' | 'posterAlt' | 'slug'>> = {
   conflict: 'slug',
   slug_frozen: 'slug',
 };
-const fieldFor = (error: Error | null) => (error instanceof ApiError && error.code ? fieldOf[error.code] : undefined);
+
+function refusalOf(error: Error): Refusal<PostValues> | undefined {
+  if (!(error instanceof ApiError) || !error.code) return undefined;
+  const field = fieldOf[error.code];
+  if (!field) return undefined;
+  // A taken address is the one `conflict` of a Post.
+  return { field, message: error.code === 'conflict' ? 'form.slugTaken' : errorMessageKey(error) };
+}
 
 /**
  * The form of one Post and what saves it. `baseline` is what the API holds of what is typed: it
@@ -49,13 +57,6 @@ function usePostForm(post: AdminBlogPost) {
   const values = useWatch({ control: form.control, compute: (typed: PostValues) => typed });
   const update = useUpdatePost(post.id);
   const references = useSetPostReferences(post.id);
-
-  const refused = (error: unknown) => {
-    const failure = error as Error;
-    const field = fieldFor(failure);
-    if (!field) return;
-    form.setError(field, { message: field === 'slug' ? 'form.slugTaken' : errorMessageKey(failure) });
-  };
 
   /** Sends what changed: the text and details, then the references, which the API takes apart. */
   const didSave = async (): Promise<boolean> => {
@@ -75,8 +76,8 @@ function usePostForm(post: AdminBlogPost) {
       try {
         await update.mutateAsync(changes);
         saved = { ...sent, references: saved.references };
-      } catch (error) {
-        refused(error);
+      } catch {
+        // Said by its field or by the button, from the mutation.
         isWhole = false;
       }
     }
@@ -93,7 +94,10 @@ function usePostForm(post: AdminBlogPost) {
     return isWhole;
   };
 
-  return { form, baseline, values, didSave, refused, update, references };
+  // The field a refusal is about may be far from the button pressed: focus is the page's to move.
+  const textFailure = useRefusal(form, update.error, refusalOf, { shouldFocus: false });
+
+  return { form, baseline, values, didSave, textFailure, update, references };
 }
 
 /** Why the last save went wrong, where no field says it. */
@@ -101,7 +105,7 @@ function SaveFailures({ text, references }: Readonly<{ text: Error | null; refer
   const { t } = useTranslation(['adminBlog', 'errors']);
   return (
     <>
-      {text && !fieldFor(text) ? <ErrorAlert>{t('actions.textFailed', { reason: t(errorMessageKey(text)) })}</ErrorAlert> : null}
+      {text ? <ErrorAlert>{t('actions.textFailed', { reason: t(errorMessageKey(text)) })}</ErrorAlert> : null}
       {references ? <ErrorAlert>{t('actions.referencesFailed', { reason: t(errorMessageKey(references)) })}</ErrorAlert> : null}
     </>
   );
@@ -227,7 +231,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
   const { t } = useTranslation(['adminBlog', 'errors']);
   const language = useLanguage();
   const navigate = useNavigate();
-  const { form, baseline, values, didSave, refused, update, references } = usePostForm(post);
+  const { form, baseline, values, didSave, textFailure, references } = usePostForm(post);
   const publish = usePublishPost(post.id);
   const unpublish = useUnpublishPost(post.id);
   const goneRef = useRef(false);
@@ -270,7 +274,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
     if (!isBusy) void submit();
   };
 
-  const failure = presses.error;
+  const failure = useRefusal(form, presses.error, refusalOf, { shouldFocus: false });
   // The field a refusal is about may be far from the button pressed.
   const { errors } = useFormState({ control: form.control });
   const refusedField = (['title', 'body', 'posterAlt', 'slug'] as const).find((name) => errors[name]);
@@ -332,7 +336,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
                   disabled={isBusy}
                   onClick={() => {
                     void submit(() => {
-                      publish.mutate(undefined, { onError: refused });
+                      publish.mutate();
                     });
                   }}
                 >
@@ -343,8 +347,8 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
                 {isSaved && !isUnsaved ? t('actions.saved') : null}
               </p>
             </div>
-            <SaveFailures text={update.error} references={references.error} />
-            {failure && !fieldFor(failure) ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
+            <SaveFailures text={textFailure} references={references.error} />
+            {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           </div>
           <div className='-mt-4 flex flex-col gap-1 empty:hidden'>
             {isPublished ? <p className='text-sm text-muted-foreground'>{t('actions.liveNote')}</p> : null}

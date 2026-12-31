@@ -2,14 +2,13 @@ import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { useReadingNow } from '@/domain/library-item/member';
 import { BeingRead } from '@/features/library-item/BeingRead';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
 import { useYours } from '@/features/library-item/yours';
-import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 
 import { readingId } from './book-link';
 import { ReadingBeside } from './GroupBeside';
@@ -21,8 +20,7 @@ export function ReadingNow() {
   const { t } = useTranslation('group');
   const reading = useReadingNow();
   const yoursOf = useYours();
-  const { keep } = useBeside();
-  const remember = useReturnToOpened(reading.data !== undefined);
+  const open = useOpenFromList(reading.data !== undefined);
 
   if (reading.data?.length === 0) return null;
   let shown = <Loading />;
@@ -51,8 +49,7 @@ export function ReadingNow() {
                   yours={yoursOf(book.edition.id)}
                   linkId={readingId(book.item_id)}
                   onOpen={() => {
-                    remember(readingId(book.item_id));
-                    keep(<ReadingBeside />, '/books/');
+                    open(readingId(book.item_id), { entries: <ReadingBeside />, under: '/books/' });
                   }}
                 />
               ))}

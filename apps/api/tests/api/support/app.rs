@@ -2,6 +2,7 @@
 //! clock and a mock server standing in for every external service.
 
 use std::{sync::Arc, time::Duration};
+use time::OffsetDateTime;
 
 use axum::Router;
 use shelf_api::{
@@ -208,6 +209,17 @@ pub(crate) async fn users(pool: PgPool) -> Users {
 /// [`users`] on an app with some environment variables set differently.
 pub(crate) async fn users_with_env(pool: PgPool, env: &[(&str, &str)]) -> Users {
     let app = TestApp::with_env(pool.clone(), env).await;
+    cast_of(app, pool).await
+}
+
+/// [`users_with_env`], signed in at `now`: Sessions expire by the same clock.
+pub(crate) async fn users_at(pool: PgPool, env: &[(&str, &str)], now: OffsetDateTime) -> Users {
+    let app = TestApp::with_env(pool.clone(), env).await;
+    app.clock.set(now);
+    cast_of(app, pool).await
+}
+
+async fn cast_of(app: TestApp, pool: PgPool) -> Users {
     let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
     let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
     let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;

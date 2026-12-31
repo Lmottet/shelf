@@ -6,49 +6,64 @@ use std::collections::BTreeMap;
 
 use time::Date;
 
+use super::Period;
 use crate::{
     editions::Length,
     progress::ProgressUnit,
-    readings::history::{Entry, History},
+    readings::history::{Entry, Finish, History},
 };
 
 /// The pages one Reading gained on one day, never zero.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Gain {
     pub(super) on: Date,
     pub(super) pages: i64,
 }
 
-/// Everything ever gained in `history`, oldest day first: one Gain per Reading
-/// per day, future dates included. A period is cut out of the result, never out
-/// of the entries, since each gain depends on the ones before it.
-pub(super) fn gains(history: &History) -> Vec<Gain> {
-    let mut gains: Vec<Gain> = history
-        .readings
-        .iter()
-        .flat_map(|r| daily_gains(r.length, r.finished(), &r.entries))
-        .collect();
-    gains.sort_by_key(|gain| gain.on);
-    gains
+/// Pages gained over some stretch of a history.
+pub(super) struct Pages {
+    /// One Gain per Reading per day, oldest day first.
+    dated: Vec<Gain>,
+    /// What finishes on an unknown date gained: the part of each book its
+    /// entries did not reach. It is gained on no known day.
+    undated: i64,
 }
 
-/// What finishes on an unknown date gained: the part of each book its entries
-/// did not reach. It is gained on no known day, so it counts over all time
-/// only, outside [`gains`].
-pub(super) fn undated(history: &History) -> i64 {
-    history
-        .readings
-        .iter()
-        .filter(|r| r.finished_on_unknown_date())
-        .filter_map(|r| {
-            let page_count = i64::from(r.length.page_count?);
-            let points = r.entries.iter();
-            let furthest = points
-                .filter_map(|e| point(e.unit, e.position, r.length))
-                .max();
-            Some((page_count - furthest.unwrap_or(0)).max(0))
-        })
-        .sum()
+impl Pages {
+    /// Everything ever gained in `history`, days after today included.
+    pub(super) fn of(history: &History) -> Self {
+        let (mut dated, mut undated) = (Vec::new(), 0);
+        for reading in &history.readings {
+            for (on, pages) in daily_gains(reading.length, reading.finish(), &reading.entries) {
+                match on {
+                    Some(on) => dated.push(Gain { on, pages }),
+                    None => undated += pages,
+                }
+            }
+        }
+        dated.sort_by_key(|gain| gain.on);
+        Self { dated, undated }
+    }
+
+    /// Those of `period`; an unknown date is in all time only. A period is cut
+    /// out of the gains, never out of the entries, since each gain depends on
+    /// the ones before it.
+    pub(super) fn within(mut self, period: Period) -> Self {
+        self.dated.retain(|gain| period.holds(gain.on));
+        if !period.holds_ended(None) {
+            self.undated = 0;
+        }
+        self
+    }
+
+    /// The gains of a known day, oldest first.
+    pub(super) fn dated(&self) -> &[Gain] {
+        &self.dated
+    }
+
+    pub(super) fn total(&self) -> i64 {
+        self.dated.iter().map(|gain| gain.pages).sum::<i64>() + self.undated
+    }
 }
 
 /// How many pages into the book a position is. `None` while the page count or
@@ -59,20 +74,22 @@ fn point(unit: ProgressUnit, position: i32, length: Length) -> Option<i64> {
 }
 
 /// Each entry gains what it goes past the furthest point so far, and a finish
-/// gains the rest of the book. Without a page count there is nothing to gain.
-fn daily_gains(length: Length, finished: Option<Date>, entries: &[Entry]) -> Vec<Gain> {
+/// gains the rest of the book, on no day if its date is unknown. Without a page
+/// count there is nothing to gain.
+fn daily_gains(
+    length: Length,
+    finish: Option<Finish>,
+    entries: &[Entry],
+) -> BTreeMap<Option<Date>, i64> {
     let Some(page_count) = length.page_count.map(i64::from) else {
-        return Vec::new();
+        return BTreeMap::new();
     };
     let points = entries
         .iter()
-        .filter_map(|e| Some((e.on, point(e.unit, e.position, length)?)));
-    let finish = finished.map(|on| (on, page_count));
+        .filter_map(|e| Some((Some(e.on), point(e.unit, e.position, length)?)));
+    let finish = finish.map(|finish| (finish.on, page_count));
 
     past_furthest(points.chain(finish))
-        .into_iter()
-        .map(|(on, pages)| Gain { on, pages })
-        .collect()
 }
 
 /// What each point goes past the furthest one before it, from zero, added up by
@@ -178,10 +195,17 @@ mod tests {
     }
 
     fn gained(length: Length, finished: Option<Date>, entries: &[Entry]) -> Vec<(Date, i64)> {
-        daily_gains(length, finished, entries)
-            .iter()
-            .map(|g| (g.on, g.pages))
+        daily_gains(length, finished.map(|on| Finish { on: Some(on) }), entries)
+            .into_iter()
+            .filter_map(|(on, pages)| Some((on?, pages)))
             .collect()
+    }
+
+    #[test]
+    fn a_finish_on_an_unknown_date_gains_the_rest_on_no_day() {
+        let entries = pages(&[(30, FIRST)]);
+        let read = daily_gains(LENGTH, Some(Finish { on: None }), &entries);
+        assert_eq!(read, BTreeMap::from([(Some(FIRST), 30), (None, 70)]));
     }
 
     fn pages(logged: &[(i32, Date)]) -> Vec<Entry> {

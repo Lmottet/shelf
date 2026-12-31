@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { latestPress } from '@/components/feedback/latest-press';
 import { FieldMessagesContext } from '@/components/form/field-messages';
+import { useRefusal } from '@/components/form/use-refusal';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { useContentChange, useShowChange, type Change, type Content } from '@/domain/discord-content/queries';
@@ -71,11 +72,9 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
 
   const saving = useContentChange(content, save, {
     onSuccess: (saved) => done((entries) => [...entries.filter((entry) => entry.id !== saved.id), saved]),
-    onError: (error) => {
-      const refusal = refused?.(error);
-      if (refusal) form.setError(refusal.field, { message: refusal.message }, { shouldFocus: true });
-    },
   });
+  // A refusal of a field is said under it.
+  const unplaced = useRefusal(form, saving.error, (error) => refused?.(error));
   const deleting = useContentChange(content, async (_: null) => removal?.remove(), {
     onSuccess: () => done((entries) => entries.filter((entry) => entry.id !== removal?.id)),
   });
@@ -84,8 +83,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
     saving.mutate(values);
   });
   const { error } = latestPress(saving, deleting);
-  // A refusal of a field is said under it.
-  const failure = error && error === saving.error && refused?.(error) ? null : error;
+  const failure = error === saving.error ? unplaced : error;
   const isBusy = saving.isPending || deleting.isPending;
 
   return (

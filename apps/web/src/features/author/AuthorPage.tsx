@@ -4,14 +4,13 @@ import { useTranslation } from 'react-i18next';
 
 import type { AuthorPage as Author, Edition } from '@shelf/contract/model';
 
-import { useBeside } from '@/capabilities/navigation/beside/Beside';
+import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
 import { useAuthor } from '@/domain/author/queries';
 import { BookRow } from '@/features/library-item/BookRow';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
-import { useReturnToOpened } from '@/features/shelves/use-return-to-opened';
 import { useLanguage } from '@/libs/i18n';
 import { languageName } from '@/utils/format';
 
@@ -22,8 +21,7 @@ const route = getRouteApi('/_authenticated/_frame/authors/$authorId');
 function Books({ author }: Readonly<{ author: Author }>) {
   const { t } = useTranslation('author');
   const language = useLanguage();
-  const { keep } = useBeside();
-  const remember = useReturnToOpened(true);
+  const open = useOpenFromList(true);
   const facts = (edition: Edition) => [edition.publication_year, edition.language ? languageName(edition.language, language) : null];
 
   return (
@@ -41,8 +39,7 @@ function Books({ author }: Readonly<{ author: Author }>) {
                 edition={edition}
                 facts={facts(edition)}
                 onOpen={(linkId) => {
-                  remember(linkId);
-                  keep(<AuthorBeside authorId={author.id} />, '/books/');
+                  open(linkId, { entries: <AuthorBeside authorId={author.id} />, under: '/books/' });
                 }}
               />
             ))}

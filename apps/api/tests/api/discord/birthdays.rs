@@ -15,7 +15,11 @@ use wiremock::{
 
 use super::{BOOK_GUILD, TOKEN, guild_create, guild_delete, guilds, hear};
 use super::{create, list, run_at};
-use crate::support::{TestApp, Users, api, users, users_with_env};
+use crate::support::{
+    TestApp, Users, api,
+    discord::{all_posts, join_guild, messages_path, set_guild},
+    users, users_with_env,
+};
 
 const BIRTHDAYS: &str = "/discord/birthdays";
 const CHESS_GUILD: &str = "100000000000000002";
@@ -38,31 +42,19 @@ fn one(birthday: &Value) -> String {
 }
 
 async fn set(u: &Users, guild: &Value, settings: Value) {
-    let path = format!("/discord/guilds/{}", guild.as_str().unwrap());
-    let (status, body) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(settings)).await;
-    assert_eq!(status, 200, "{body}");
+    set_guild(u, &json!({ "id": guild }), settings).await;
 }
 
-/// A Guild the bot is in, with Birthdays on and `channel` for its posts.
 async fn a_guild(u: &Users, discord_id: &str, channel: &str) -> Value {
-    hear(u, guild_create(discord_id, "A club")).await;
-    let guild = guilds(u)
-        .await
-        .into_iter()
-        .find(|guild| guild["discord_id"] == discord_id)
-        .unwrap();
+    let guild = join_guild(u, discord_id, "A club").await;
     let settings = json!({ "birthdays_enabled": true, "post_channel_id": channel });
-    set(u, &guild["id"], settings).await;
+    set_guild(u, &guild, settings).await;
     guild["id"].clone()
-}
-
-fn messages_route(channel: &str) -> String {
-    format!("/discord/api/v10/channels/{channel}/messages")
 }
 
 async fn discord_takes(app: &TestApp, channel: &str, status: u16) {
     Mock::given(method("POST"))
-        .and(path(messages_route(channel)))
+        .and(path(messages_path(channel)))
         .respond_with(ResponseTemplate::new(status).set_body_json(json!({})))
         .mount(&app.mock)
         .await;
@@ -76,24 +68,8 @@ async fn a_club(pool: PgPool) -> (Users, Value) {
     (u, book)
 }
 
-/// What was posted, as (channel, body), in order.
-async fn posts(app: &TestApp) -> Vec<(String, Value)> {
-    let requests = app.mock.received_requests().await.unwrap();
-    requests
-        .iter()
-        .filter_map(|request| {
-            let channel = request
-                .url
-                .path()
-                .strip_prefix("/discord/api/v10/channels/")?
-                .strip_suffix("/messages")?;
-            Some((channel.to_owned(), request.body_json().unwrap()))
-        })
-        .collect()
-}
-
 async fn texts(app: &TestApp) -> Vec<String> {
-    let posts = posts(app).await;
+    let posts = all_posts(app).await;
     posts
         .iter()
         .map(|(_, body)| body["content"].as_str().unwrap().to_owned())
@@ -112,13 +88,13 @@ async fn a_birthday_is_posted_once_at_eight_in_paris(pool: PgPool) {
 
     let before = EIGHT - time::Duration::seconds(30);
     assert_eq!(second(run_at(&u, before).await), second(Some(EIGHT)));
-    assert_eq!(posts(&u.app).await, []);
+    assert_eq!(all_posts(&u.app).await, []);
 
     let next_year = datetime!(2026-03-10 07:00 UTC);
     assert_eq!(second(run_at(&u, EIGHT).await), second(Some(next_year)));
     assert_eq!(second(run_at(&u, EIGHT).await), second(Some(next_year)));
 
-    let posted = posts(&u.app).await;
+    let posted = all_posts(&u.app).await;
     assert_eq!(posted.len(), 1, "{posted:?}");
     let (channel, body) = &posted[0];
     assert_eq!(channel, BOOK_CHANNEL);
@@ -186,7 +162,7 @@ async fn the_29th_of_february_is_posted_on_the_28th_in_other_years(pool: PgPool)
     // 2024 has the day: nothing on the 28th, then the post on the 29th.
     let next = run_at(&u, datetime!(2024-02-28 12:00 UTC)).await;
     assert_eq!(second(next), second(Some(datetime!(2024-02-29 07:00 UTC))));
-    assert_eq!(posts(&u.app).await, []);
+    assert_eq!(all_posts(&u.app).await, []);
     let next = run_at(&u, datetime!(2024-02-29 07:00 UTC)).await;
     assert_eq!(second(next), second(Some(datetime!(2025-02-28 07:00 UTC))));
     assert_eq!(texts(&u.app).await.len(), 1);
@@ -212,7 +188,7 @@ async fn each_birthday_in_each_guild_is_a_message_of_its_own(pool: PgPool) {
 
     run_at(&u, EIGHT).await;
 
-    let posted: Vec<(String, Value)> = posts(&u.app).await;
+    let posted: Vec<(String, Value)> = all_posts(&u.app).await;
     let said: Vec<(&str, &str)> = posted
         .iter()
         .map(|(channel, body)| (channel.as_str(), body["content"].as_str().unwrap()))
@@ -241,7 +217,7 @@ async fn a_guild_with_birthdays_off_gets_none(pool: PgPool) {
     set(&u, &book, json!({ "birthdays_enabled": false })).await;
 
     run_at(&u, EIGHT).await;
-    assert_eq!(posts(&u.app).await, []);
+    assert_eq!(all_posts(&u.app).await, []);
 
     // Turned on the same day.
     set(&u, &book, json!({ "birthdays_enabled": true })).await;
@@ -256,7 +232,7 @@ async fn with_no_channel_nothing_is_claimed_so_choosing_one_that_day_posts(pool:
     set(&u, &book, json!({ "post_channel_id": null })).await;
 
     run_at(&u, EIGHT).await;
-    assert_eq!(posts(&u.app).await, []);
+    assert_eq!(all_posts(&u.app).await, []);
 
     set(&u, &book, json!({ "post_channel_id": BOOK_CHANNEL })).await;
     timer::run_due(&u.app.state).await;
@@ -276,7 +252,7 @@ async fn a_left_guild_gets_nothing(pool: PgPool) {
 
     run_at(&u, EIGHT).await;
 
-    assert_eq!(posts(&u.app).await, []);
+    assert_eq!(all_posts(&u.app).await, []);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -291,7 +267,11 @@ async fn a_channel_discord_refuses_loses_that_post_and_no_other(pool: PgPool) {
     run_at(&u, EIGHT).await;
     timer::run_due(&u.app.state).await;
 
-    let channels: Vec<String> = posts(&u.app).await.into_iter().map(|(c, _)| c).collect();
+    let channels: Vec<String> = all_posts(&u.app)
+        .await
+        .into_iter()
+        .map(|(c, _)| c)
+        .collect();
     assert_eq!(channels, [BOOK_CHANNEL, CHESS_CHANNEL], "tried once each");
 }
 
@@ -346,6 +326,7 @@ async fn what_changes_what_is_due_wakes_the_timer(pool: PgPool) {
     set(&u, &book, json!({ "birthdays_enabled": false })).await;
     assert!(woken(&u), "a setting");
     hear(&u, guild_delete(BOOK_GUILD)).await;
+    assert!(woken(&u), "a Guild that is left");
     hear(&u, guild_create(BOOK_GUILD, "Book Club")).await;
     assert!(woken(&u), "a Guild that comes back");
     let (status, body) = api(&u.app, "DELETE", &one(&plum), Some(&u.admin), None).await;
@@ -518,7 +499,7 @@ async fn a_birthday_whose_guilds_were_all_deleted_is_posted_nowhere(pool: PgPool
 
     assert_eq!(list(&u, BIRTHDAYS).await[0]["guild_ids"], json!([]));
     assert_eq!(run_at(&u, EIGHT).await, None);
-    assert_eq!(posts(&u.app).await, []);
+    assert_eq!(all_posts(&u.app).await, []);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -547,7 +528,7 @@ async fn discord_answers(app: &TestApp, channel: &str, statuses: &[u16]) {
     app.mock.reset().await;
     for (priority, &status) in (1..).zip(statuses) {
         Mock::given(method("POST"))
-            .and(path(messages_route(channel)))
+            .and(path(messages_path(channel)))
             .respond_with(ResponseTemplate::new(status).set_body_json(json!({ "message": "" })))
             .up_to_n_times(1)
             .with_priority(priority)
@@ -572,7 +553,7 @@ async fn a_send_in_doubt_is_tried_again_with_the_same_nonce(pool: PgPool) {
 
     run_at(&u, EIGHT).await;
 
-    let sent = posts(&u.app).await;
+    let sent = all_posts(&u.app).await;
     assert_eq!(sent.len(), 2, "{sent:?}");
     assert_eq!(sent[0], sent[1]);
     assert_eq!(sent[0].1["enforce_nonce"], true);
@@ -582,11 +563,11 @@ async fn a_send_in_doubt_is_tried_again_with_the_same_nonce(pool: PgPool) {
 async fn is_never_sent_later(pool: PgPool, statuses: &[u16]) {
     let u = a_due_birthday(pool, statuses).await;
     run_at(&u, EIGHT).await;
-    assert_eq!(posts(&u.app).await.len(), statuses.len());
+    assert_eq!(all_posts(&u.app).await.len(), statuses.len());
 
     run_at(&u, EIGHT + time::Duration::HOUR).await;
 
-    assert_eq!(posts(&u.app).await.len(), statuses.len());
+    assert_eq!(all_posts(&u.app).await.len(), statuses.len());
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -606,7 +587,7 @@ async fn a_birthday_surely_not_posted_gives_its_claim_back(pool: PgPool) {
 
     run_at(&u, EIGHT).await;
 
-    assert_eq!(posts(&u.app).await.len(), 1);
+    assert_eq!(all_posts(&u.app).await.len(), 1);
     let claims: i64 = sqlx::query_scalar("SELECT count(*) FROM timed_posts")
         .fetch_one(&pool)
         .await

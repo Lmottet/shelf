@@ -76,20 +76,8 @@ pub(super) async fn register(app: &TestApp, bearer: &str, name: &str) {
     assert_eq!(res.status(), 204);
 }
 
-/// The usual cast, signed in at [`NOW`]: Sessions expire by the same `Clock`.
 async fn cast(pool: PgPool) -> Users {
-    let app = TestApp::new(pool.clone()).await;
-    app.clock.set(NOW);
-    let admin = bearer_for(&app, "sub-admin", "admin@example.com", "admin").await;
-    let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
-    let bob = bearer_for(&app, "sub-bob", "bob@example.com", "member").await;
-    Users {
-        app,
-        pool,
-        admin,
-        ann,
-        bob,
-    }
+    users_at(pool, &[], NOW).await
 }
 
 /// The usual cast with a phone each, Bob reading English, and an Expo that

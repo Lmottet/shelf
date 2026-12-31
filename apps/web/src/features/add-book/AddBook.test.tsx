@@ -382,6 +382,31 @@ describe('adding by hand', () => {
     expect(await within(matches).findByText('You have it')).toBeVisible();
   });
 
+  it('says only why the last save was refused', async () => {
+    fakeLibrary();
+    let saves = 0;
+    server.use(
+      http.get(urlSearchEditions, ({ request }) =>
+        new URL(request.url).searchParams.get('q') === ISBN
+          ? problemResponse(aProblem(503, 'unavailable'))
+          : HttpResponse.json({ editions: [], more: false }),
+      ),
+      http.post(urlCreateEdition, () => problemResponse((saves += 1) === 1 ? aProblem(409, 'conflict') : aProblem(503, 'unavailable'))),
+    );
+    const { user } = renderApp(`/library/add/manual?isbn=${ISBN}`, en);
+
+    await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'My own');
+    await user.click(screen.getByRole('button', { name: 'Add as owned: My own' }));
+    await waitFor(() => {
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+    });
+    await user.click(screen.getByRole('button', { name: 'Add as owned: My own' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+    });
+  });
+
   it('offers the book that already has the ISBN', async () => {
     fakeLibrary();
     const edition = anEdition('A Zine');

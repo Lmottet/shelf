@@ -265,19 +265,13 @@ async fn stats(
     let counts = counts(&ended);
     ended.retain(|reading| reading.outcome == Outcome::Finished);
     let finished: Vec<Uuid> = ended.iter().map(|reading| reading.item).collect();
-    let mut gains = pages::gains(&history);
-    gains.retain(|gain| period.holds(gain.on));
+    let pages = pages::Pages::of(&history).within(period);
     let mut monthly_pages = [0; 12];
-    for gain in &gains {
+    for gain in pages.dated() {
         if let Some(month) = monthly_pages.get_mut(month_index(gain.on)) {
             *month += gain.pages;
         }
     }
-    let undated_pages = if period.holds_ended(None) {
-        pages::undated(&history)
-    } else {
-        0
-    };
     let months = period.year.map(|_| {
         (1..=12)
             .zip(counts.months)
@@ -292,13 +286,13 @@ async fn stats(
     let mut given = loans_given::days(db, subject.owner).await?;
     given.retain(|day| period.holds(*day));
     let goal = match period.year {
-        Some(year) => year_goal(db, subject, year, &counts.finishes, &gains).await?,
+        Some(year) => year_goal(db, subject, year, &counts.finishes, pages.dated()).await?,
         None => None,
     };
     Ok(Json(LibraryStats {
         year: period.year,
         books_finished: counts.books_finished,
-        pages_read: gains.iter().map(|gain| gain.pages).sum::<i64>() + undated_pages,
+        pages_read: pages.total(),
         chapters_read: own_units::chapters_read(&history, period),
         minutes_listened: own_units::minutes_listened(&history, period),
         abandoned: counts.abandoned,
