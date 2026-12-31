@@ -32,6 +32,8 @@ export interface ReadingParts {
   /** Absent while the timer runs on this book: Finish is then in the menu. */
   finish: ReactNode;
   menu: ReactNode;
+  /** "Finished?", asked above the buttons that answer it. */
+  ask: ReactNode;
   /** What is said of what was just done, and what follows from it. */
   after: ReactNode;
   /** Says where the book now stands, so that "Finished?" is asked at the end. */
@@ -124,7 +126,8 @@ function FinishButton({ title, isQuiet, isShelf, isBusy, onFinish }: Readonly<Fi
 interface AfterProps extends Pick<ReadingActionsProps, 'item' | 'page' | 'isUndoable' | 'onEnded'> {
   said: Ended;
   wasTimed: boolean;
-  isAskingFinished: boolean;
+  /** Absent where the page places the question itself. */
+  isAskingFinished?: boolean;
   isLengthAsked: boolean;
   error: Error | null;
   change: ReturnType<typeof useChangeReading>;
@@ -137,7 +140,7 @@ function After({ item, page, said, isUndoable, wasTimed, isAskingFinished, isLen
   const finished = wasTimed ? `${note} ${t('actions.timerSaved')}` : note;
   return (
     <div className='flex flex-col items-start gap-1 empty:hidden'>
-      <AskFinished isShown={isAskingFinished} />
+      {isAskingFinished === undefined ? null : <AskFinished isShown={isAskingFinished} />}
       {isLengthAsked && isLengthUnknown(item.edition) ? <AddLength edition={item.edition} onSaved={page.takeFocus} /> : null}
       {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
       <div className='flex flex-wrap items-center gap-x-2 empty:hidden'>
@@ -306,6 +309,8 @@ function Actions({
   // Once the end is reached, "Finished?" has its button beside it. Else a shelf keeps it in the menu, and a card does while its timer runs.
   const isFinishShown = Boolean(reading) && (atEnd || (!isShelf && !(isCard && timer)));
 
+  const isAsked = Boolean(reading) && atEnd;
+
   const onPosition = (at: { unit: ProgressUnit; position: number }) => {
     setAtEnd(isAtEnd(item.edition, at));
   };
@@ -345,7 +350,7 @@ function Actions({
       said={said}
       isUndoable={isUndoable}
       wasTimed={wasTimed}
-      isAskingFinished={Boolean(reading) && atEnd}
+      isAskingFinished={isCard ? undefined : isAsked}
       isLengthAsked={Boolean(reading) && isLengthOffered}
       error={error}
       change={change}
@@ -353,7 +358,7 @@ function Actions({
     />
   );
 
-  if (arrange) return <>{arrange({ finish: finishButton, menu: menuButton, after, onPosition })}</>;
+  if (arrange) return <>{arrange({ finish: finishButton, menu: menuButton, ask: <AskFinished isShown={isAsked} />, after, onPosition })}</>;
 
   return (
     <Standing

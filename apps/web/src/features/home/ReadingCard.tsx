@@ -107,6 +107,7 @@ function Body({ item, parts, typed, setTyped, isStopping, setIsStopping }: Reado
             <ProgressForm item={item} readingId={reading.id} draft={{ typed, setTyped }} isQuiet onSaved={parts.onPosition} />
           </div>
         ) : null}
+        {parts.ask}
         <SittingTimer
           itemId={item.id}
           readingId={reading?.id ?? null}

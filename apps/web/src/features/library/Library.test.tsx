@@ -901,6 +901,9 @@ describe('The timer of a book on a shelf', () => {
     expect(screen.queryByRole('button', { name: 'Finish Kindred' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Start timer: Kindred' }));
     await user.click(await screen.findByRole('button', { name: 'Stop timer: Kindred' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Stop timer: Kindred' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Stop timer: Kindred' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Stop and save' }));
 

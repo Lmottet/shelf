@@ -147,10 +147,10 @@
     "runningSince": "Chrono · {{duration}} · depuis {{time}}",
     "paused": "En pause · {{duration}}",
     "overdue": "Chrono à corriger",
-    "where": "Où en es-tu dans « {{title}} » ?",
+    "where": "Où en es-tu dans « {{title}} » ?",
     "pauseLong": "Mettre le chrono en pause",
     "resumeLong": "Reprendre le chrono",
-    "headerRunning": "Chrono en marche : {{title}}",
-    "headerPaused": "Chrono en pause : {{title}}"
+    "headerRunning": "Chrono en marche : {{title}}",
+    "headerPaused": "Chrono en pause : {{title}}"
   }
 }

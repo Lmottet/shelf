@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
@@ -446,6 +446,12 @@ function Unfinished({
   const { state } = stop;
   const discard = <Discard isBusy={isBusy} onDiscard={onDiscard} />;
   const isStopping = state.step !== 'offered';
+  // The dialog has no trigger of its own to give focus back to.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const press = () => {
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    stop.press();
+  };
 
   useEffect(() => {
     onStopping?.(isStopping);
@@ -487,7 +493,7 @@ function Unfinished({
         onPause={onPause}
         onResume={onResume}
         // A shelf asks in a dialog: the button stays under it, for focus to come back to.
-        onStop={isStopping && !isCompact ? undefined : stop.press}
+        onStop={isStopping && !isCompact ? undefined : press}
         isCompact={isCompact}
         extra={extra}
       />
@@ -499,7 +505,12 @@ function Unfinished({
             if (!isOpen) stop.cancel();
           }}
         >
-          <DialogContent>
+          <DialogContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              openerRef.current?.focus();
+            }}
+          >
             <DialogHeader>
               <DialogTitle>{t('timer.stop')}</DialogTitle>
               <DialogDescription>{title}</DialogDescription>
