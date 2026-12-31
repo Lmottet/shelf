@@ -102,6 +102,7 @@ export function ManualPage() {
   const save = (how: Ownership) =>
     form.handleSubmit((values) => {
       create.reset();
+      find.reset();
       setTaken(null);
       create.mutate(editionOf(values), {
         // Created: from here on a failed add is tried again without creating it twice.

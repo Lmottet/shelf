@@ -246,6 +246,18 @@ describe('writing a Post', () => {
     expect(screen.getByLabelText('Address')).toHaveValue('taken');
   });
 
+  it('says by the address field that a published Post keeps its own', async () => {
+    fakeApi([aPost()], { update: aProblem(409, 'slug_frozen') });
+    const { user } = await openPost();
+
+    await user.type(screen.getByLabelText('Address'), '-later');
+    await user.click(button('Save'));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Address')).toHaveAccessibleDescription(/no longer changes/);
+    });
+  });
+
   it('asks for the Poster’s description before sending it', async () => {
     const api = fakeApi([aPost({ images: [{ image_id: 'one', url: IMAGE, confirmed: true }] })]);
     const { user } = await openPost();

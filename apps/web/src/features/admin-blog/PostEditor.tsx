@@ -54,7 +54,10 @@ function usePostForm(post: AdminBlogPost) {
     const failure = error as Error;
     const field = fieldFor(failure);
     if (!field) return;
-    form.setError(field, { message: field === 'slug' ? 'form.slugTaken' : errorMessageKey(failure) });
+    form.setError(field, {
+      // A taken address is the one `conflict` of a Post.
+      message: failure instanceof ApiError && failure.code === 'conflict' ? 'form.slugTaken' : errorMessageKey(failure),
+    });
   };
 
   /** Sends what changed: the text and details, then the references, which the API takes apart. */

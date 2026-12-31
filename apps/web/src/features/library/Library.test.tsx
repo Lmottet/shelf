@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getCreateReadingUrl,
@@ -855,7 +855,7 @@ describe('A Finish that was refused', () => {
 });
 
 /** The one timer of a shelf's book, and what its stop was sent. */
-function shelfTimer(book: ReturnType<typeof anItem>) {
+function shelfTimer(book: ReturnType<typeof anItem>, started_at?: string) {
   const held: { running: unknown; sent: unknown; start: () => void } = { running: null, sent: undefined, start: () => undefined };
   const at = new Date().toISOString();
   const ended = { id: 's', started_at: at, ended_at: at, paused_seconds: 0, read_minutes: 1 };
@@ -865,7 +865,7 @@ function shelfTimer(book: ReturnType<typeof anItem>) {
     reading_id: `${book.id}-r`,
     edition_id: book.edition.id,
     title: book.edition.title,
-    started_at: at,
+    started_at: started_at ?? at,
     paused_seconds: 0,
     asks: { unit: 'page', current: 40 },
   };
@@ -909,6 +909,32 @@ describe('The timer of a book on a shelf', () => {
 
     expect(await screen.findByText(/^Stopped after/)).toBeVisible();
     expect(asked.sent).toMatchObject({ position: 40 });
+  });
+});
+
+describe('The pause in the menu of a book on a shelf', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('goes once the timer is over a day old', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime('2026-03-10T12:00:00Z');
+    const book = anItem('Kindred', { reading: true });
+    fakeLibrary(book);
+    // A minute short of a day.
+    shelfTimer(book, '2026-03-09T12:01:00Z').start();
+    const { user } = renderApp('/library', en);
+    await screen.findByRole('button', { name: 'Stop timer: Kindred' });
+    await user.click(screen.getByRole('button', { name: 'More actions: Kindred' }));
+    expect(await screen.findByRole('menuitem', { name: /^Pause/ })).toBeVisible();
+    await user.keyboard('{Escape}');
+
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    await user.click(screen.getByRole('button', { name: 'More actions: Kindred' }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Finish' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: /^Pause/ })).not.toBeInTheDocument();
   });
 });
 
