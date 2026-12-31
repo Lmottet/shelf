@@ -218,3 +218,20 @@ async fn cry_meow_and_fart_are_registered_in_guilds_only(pool: PgPool) {
         assert_eq!(command["description_localizations"], json!({ "fr": fr }));
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edited_or_deleted_command_reply_is_posted_at_once(pool: PgPool) {
+    let u = a_guild_with_the_bot(pool).await;
+    let reply = create(&u, REPLIES, everywhere("cry", "Sniff")).await;
+    let one = format!("{REPLIES}/{}", reply["id"].as_str().unwrap());
+    assert_eq!(answer_to(&u, runs("cry", "fr")).await, "Sniff");
+
+    let next = everywhere("cry", "Waah");
+    let (status, body) = api(&u.app, "PUT", &one, Some(&u.admin), Some(next)).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(answer_to(&u, runs("cry", "fr")).await, "Waah");
+
+    let (status, body) = api(&u.app, "DELETE", &one, Some(&u.admin), None).await;
+    assert_eq!(status, 204, "{body}");
+    assert_eq!(answer_to(&u, runs("cry", "fr")).await, CONFUSED);
+}

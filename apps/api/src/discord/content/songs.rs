@@ -7,7 +7,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{
-    changed,
+    ContentWrite,
     scope::{Scope, Shown, replace_links},
 };
 use crate::discord::posts::MESSAGE_CHARS;
@@ -175,7 +175,7 @@ pub(crate) async fn create(
 ) -> Result<(StatusCode, Json<Song>), ApiError> {
     let new = input.checked()?;
     let id = SongId::new().get();
-    let mut tx = state.db.begin().await?;
+    let mut tx = ContentWrite::begin(&state).await?;
     sqlx::query!(
         "INSERT INTO songs (id, name, body, all_guilds, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $5)",
@@ -193,7 +193,6 @@ pub(crate) async fn create(
         .fetch_one(&mut *tx)
         .await?;
     tx.commit().await?;
-    changed(&state).await;
     Ok((StatusCode::CREATED, Json(song)))
 }
 
@@ -222,7 +221,7 @@ pub(crate) async fn replace(
 ) -> Result<Json<Song>, ApiError> {
     let new = input.checked()?;
     let id = id.get();
-    let mut tx = state.db.begin().await?;
+    let mut tx = ContentWrite::begin(&state).await?;
     // First: it holds the row, so two replacements cannot mix their Guilds.
     let done = sqlx::query!(
         "UPDATE songs SET name = $2, body = $3, all_guilds = $4, updated_at = $5
@@ -244,7 +243,6 @@ pub(crate) async fn replace(
         .fetch_one(&mut *tx)
         .await?;
     tx.commit().await?;
-    changed(&state).await;
     Ok(Json(song))
 }
 
@@ -267,12 +265,13 @@ pub(crate) async fn delete(
     State(state): State<AppState>,
     Path(id): Path<SongId>,
 ) -> Result<StatusCode, ApiError> {
+    let mut tx = ContentWrite::begin(&state).await?;
     let done = sqlx::query!("DELETE FROM songs WHERE id = $1", id.get())
-        .execute(&state.db)
+        .execute(&mut *tx)
         .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    changed(&state).await;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

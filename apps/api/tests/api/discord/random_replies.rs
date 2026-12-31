@@ -183,3 +183,22 @@ async fn a_random_reply_is_held_to_its_limits(pool: PgPool) {
         assert_eq!(code.as_deref(), Some("23514"), "{error}");
     }
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edited_or_deleted_random_reply_reaches_the_bot_at_once(pool: PgPool) {
+    let u = reacting(pool).await;
+    let reply = create(&u, RANDOM_REPLIES, everywhere("So it goes")).await;
+    let one = format!("{RANDOM_REPLIES}/{}", reply["id"].as_str().unwrap());
+    hears(&u, DRAWS, "the weather").await;
+
+    let next = everywhere("And so on");
+    let (status, body) = api(&u.app, "PUT", &one, Some(&u.admin), Some(next)).await;
+    assert_eq!(status, 200, "{body}");
+    hears(&u, DRAWS, "the weather").await;
+
+    let (status, body) = api(&u.app, "DELETE", &one, Some(&u.admin), None).await;
+    assert_eq!(status, 204, "{body}");
+    hears(&u, DRAWS, "the weather").await;
+
+    assert_eq!(replies(&u).await, ["So it goes", "And so on"]);
+}

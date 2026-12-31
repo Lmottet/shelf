@@ -42,16 +42,20 @@ pub(crate) fn unknown_guild() -> ApiError {
     ApiError::Validation("guild_ids names no such Guild".into())
 }
 
-/// Replace an entry's links with `guild_ids`, on the write's transaction.
-/// `$table` and `$entry` are the link table and its column for the entry, whose
-/// row the write holds already.
+/// Replace an entry's links with `guild_ids`, within a [`ContentWrite`], so
+/// that the bot reads them once committed. `$table` and `$entry` are the link
+/// table and its column for the entry, whose row the write holds already.
+///
+/// [`ContentWrite`]: super::write::ContentWrite
 ///
 /// The Guilds it is or will be linked to are held first, in id order: a Guild's
 /// deletion takes the Guild, then its links, so taking them the other way round
 /// would deadlock with it.
 macro_rules! replace_links {
-    ($conn:expr, $table:literal, $entry:literal, $id:expr, $guild_ids:expr) => {{
+    ($write:expr, $table:literal, $entry:literal, $id:expr, $guild_ids:expr) => {{
         async {
+            let write: &mut crate::discord::content::ContentWrite<'_> = &mut $write;
+            let conn: &mut sqlx::PgConnection = write;
             sqlx::query!(
                 "SELECT id FROM guilds
                  WHERE id = ANY($1) OR id IN (SELECT guild_id FROM "
@@ -64,10 +68,10 @@ macro_rules! replace_links {
                 $guild_ids as &[uuid::Uuid],
                 $id
             )
-            .fetch_all(&mut *$conn)
+            .fetch_all(&mut *conn)
             .await?;
             sqlx::query!("DELETE FROM " + $table + " WHERE " + $entry + " = $1", $id)
-                .execute(&mut *$conn)
+                .execute(&mut *conn)
                 .await?;
             sqlx::query!(
                 "INSERT INTO "
@@ -79,7 +83,7 @@ macro_rules! replace_links {
                 $id,
                 $guild_ids as &[uuid::Uuid],
             )
-            .execute(&mut *$conn)
+            .execute(&mut *conn)
             .await
             .map_err(crate::error::on_constraint(
                 concat!($table, "_guild_id_fkey"),
