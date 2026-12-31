@@ -35,6 +35,8 @@ This section defines "verified" in this repo. **CI does the checking**, to keep 
 until gh pr checks <n> --json name,bucket -q '.[]|select(.name=="ci-ok").bucket' | grep -qE 'pass|fail|cancel'; do sleep 60; done
 ```
 
+**Asked to merge on green**, turn auto-merge on at once, so that GitHub merges when `ci-ok` passes: `gh pr ready <n> && gh pr merge <n> --auto --squash`. It does not update a branch that fell behind `main`: keep watching until the PR is `MERGED`, and run `gh pr update-branch <n>` when its `mergeStateStatus` is `BEHIND`.
+
 CodeQL's findings are not lost: before opening a pull request, and before reporting one ready to merge, run `gh api 'repos/{owner}/{repo}/code-scanning/alerts?state=open'`, and for an open pull request also `gh pr checks <n>`; tell the user about any open alert or failed CodeQL check there is by then.
 
 **A red CI:** let the run finish, collect every failure (`gh run view <id> --log-failed`), fix them all, run locally just the tests that failed, and push once. The next run checks clippy and type fixes. Once a TypeScript lint has failed, also lint that whole package locally (`pnpm --filter @shelf/web lint`, or `mobile`, `shared`) until it passes, before pushing. A job this machine cannot run (the Docker image) is fixed from its log. Rerun a job unchanged only when the log shows an infrastructure failure.
