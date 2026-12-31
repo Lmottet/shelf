@@ -304,6 +304,7 @@ async fn a_pause_is_kept_and_is_not_reading_time(pool: PgPool) {
     assert_eq!(resumed["paused_seconds"], 300);
     let running = book.running().await;
     assert_eq!(running["paused_seconds"], 300);
+    assert_eq!(book.list().await[0]["read_minutes"], Value::Null);
     assert_eq!(running["asks"], json!({ "unit": "page", "current": null }));
 
     book.wait(10);
@@ -311,6 +312,8 @@ async fn a_pause_is_kept_and_is_not_reading_time(pool: PgPool) {
     assert_eq!(status, 200, "{stopped}");
     assert_eq!(stopped["ended_at"], "2026-02-10T19:25:00Z");
     assert_eq!(stopped["paused_seconds"], 300);
+    // From 19:00 to 19:25, less the 5 minutes paused.
+    assert_eq!(stopped["read_minutes"], 20);
     assert_eq!(book.positions().await, [42]);
     assert_eq!(book.list().await, json!([stopped]));
 }
@@ -329,6 +332,7 @@ async fn stopping_a_paused_timer_ends_it_where_it_paused(pool: PgPool) {
     // The Pause it was left in never ended, so it is none.
     assert_eq!(stopped["paused_at"], Value::Null);
     assert_eq!(stopped["paused_seconds"], 0);
+    assert_eq!(stopped["read_minutes"], 20);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -369,6 +373,11 @@ async fn corrected_times_keep_their_pauses(pool: PgPool) {
             (422, "sitting_pause_outside")
         );
     }
+    // 19:00 to 19:30, less the 10 minutes paused.
+    let change = json!({ "ended_at": "2026-02-10T19:25:00Z" });
+    let (status, corrected) = book.call("PATCH", &path, Some(change)).await;
+    assert_eq!(status, 200, "{corrected}");
+    assert_eq!(corrected["read_minutes"], 15);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -539,6 +548,7 @@ async fn only_the_owner_writes_and_others_see_ended_sittings(pool: PgPool) {
     let (status, list) = api(&book.u.app, "GET", &seen, Some(bob), None).await;
     assert_eq!(status, 200, "{list}");
     assert_eq!(list, json!([past]));
+    assert_eq!(list[0]["read_minutes"], 60);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

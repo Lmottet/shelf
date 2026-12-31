@@ -22280,6 +22280,14 @@
             "format": "int64",
             "description": "How long its ended Pauses lasted together: not reading time."
           },
+          "read_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The whole minutes read, from start to end less the Pauses; null until\nit is stopped."
+          },
           "started_at": {
             "type": "string",
             "format": "date-time"

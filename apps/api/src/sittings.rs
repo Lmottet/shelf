@@ -48,6 +48,9 @@ pub(crate) struct Sitting {
     paused_at: Option<OffsetDateTime>,
     /// How long its ended Pauses lasted together: not reading time.
     paused_seconds: i64,
+    /// The whole minutes read, from start to end less the Pauses; null until
+    /// it is stopped.
+    read_minutes: Option<i64>,
 }
 
 /// `query_as!(Sitting, ..)` with the columns filled in before `$after`. The
@@ -59,10 +62,16 @@ macro_rules! sitting_query {
             r#"SELECT s.id, s.started_at, s.ended_at,
                       (SELECT p.paused_at FROM sitting_pauses p
                        WHERE p.sitting_id = s.id AND p.resumed_at IS NULL) AS paused_at,
-                      (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM p.resumed_at - p.paused_at)), 0)
-                       FROM sitting_pauses p WHERE p.sitting_id = s.id)::bigint
-                          AS "paused_seconds!"
-               FROM sittings s "#
+                      pauses.seconds AS "paused_seconds!",
+                      CASE WHEN s.ended_at IS NOT NULL THEN GREATEST(0,
+                          EXTRACT(EPOCH FROM s.ended_at - s.started_at)::bigint - pauses.seconds
+                      ) / 60 END AS "read_minutes?"
+               FROM sittings s
+               CROSS JOIN LATERAL (
+                   SELECT COALESCE(SUM(EXTRACT(EPOCH FROM p.resumed_at - p.paused_at)), 0)::bigint
+                       AS seconds
+                   FROM sitting_pauses p WHERE p.sitting_id = s.id
+               ) pauses "#
                 + $after,
             $($arg),*
         )
@@ -393,21 +402,23 @@ pub(crate) async fn running(
     user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Timer>, ApiError> {
+    let held = sitting_query!("WHERE s.user_id = $1 AND s.ended_at IS NULL", user.id.get())
+        .fetch_optional(&state.db)
+        .await?;
+    let Some(held) = held else {
+        return Ok(Json(Timer { sitting: None }));
+    };
+    // None when it was removed since.
     let row = sqlx::query!(
-        r#"SELECT s.id, s.started_at, i.id AS item_id, s.reading_id,
+        r#"SELECT i.id AS item_id, s.reading_id,
                   e.id AS edition_id, e.title, e.format AS "format: Format",
-                  r.outcome IS NOT NULL AS "ended!",
-                  (SELECT p.paused_at FROM sitting_pauses p
-                   WHERE p.sitting_id = s.id AND p.resumed_at IS NULL) AS paused_at,
-                  (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM p.resumed_at - p.paused_at)), 0)
-                   FROM sitting_pauses p WHERE p.sitting_id = s.id)::bigint
-                      AS "paused_seconds!"
+                  r.outcome IS NOT NULL AS "ended!"
            FROM sittings s
            JOIN readings r ON r.id = s.reading_id
            JOIN library_items i ON i.id = r.library_item_id
            JOIN editions e ON e.id = i.edition_id
-           WHERE s.user_id = $1 AND s.ended_at IS NULL"#,
-        user.id.get()
+           WHERE s.id = $1"#,
+        held.id
     )
     .fetch_optional(&state.db)
     .await?;
@@ -425,14 +436,14 @@ pub(crate) async fn running(
         Some(AskedPosition { unit, current })
     };
     let sitting = Some(RunningSitting {
-        id: row.id,
-        started_at: row.started_at,
+        id: held.id,
+        started_at: held.started_at,
         item_id: row.item_id,
         reading_id: row.reading_id,
         edition_id: row.edition_id,
         title: row.title,
-        paused_at: row.paused_at,
-        paused_seconds: row.paused_seconds,
+        paused_at: held.paused_at,
+        paused_seconds: held.paused_seconds,
         asks,
     });
     Ok(Json(Timer { sitting }))
