@@ -77,7 +77,7 @@ function CantReachShelf() {
           });
         }}
       >
-        {t('cantReach.retry')}
+        {t('retry')}
       </Button>
     </CenteredPage>
   );

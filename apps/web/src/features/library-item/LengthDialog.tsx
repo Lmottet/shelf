@@ -51,11 +51,11 @@ function LengthForm({ format, error, isBusy, onSave }: Readonly<LengthFormProps>
           <DialogFooter>
             <DialogClose asChild>
               <Button type='button' variant='outline' disabled={isBusy}>
-                {t('length.cancel')}
+                {t('cancel')}
               </Button>
             </DialogClose>
             <Button type='submit' disabled={isBusy}>
-              {t('length.save')}
+              {t('save')}
             </Button>
           </DialogFooter>
         </form>

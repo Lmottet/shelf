@@ -7,8 +7,6 @@
   "rename": "Rename",
   "name": "Series name",
   "nameRequired": "Write a name.",
-  "save": "Save",
-  "cancel": "Cancel",
   "language": "Language",
   "allLanguages": "All"
 }

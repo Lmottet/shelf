@@ -34,7 +34,7 @@ function Invited({ email }: Readonly<{ email: string }>) {
       <DialogFooter>
         <DialogClose asChild>
           <Button variant='outline' className='max-sm:h-11'>
-            {t('invite.close')}
+            {t('close')}
           </Button>
         </DialogClose>
         {/* The field it replaces had the focus. */}
@@ -100,7 +100,7 @@ export function InviteForm() {
             <DialogFooter>
               <DialogClose asChild>
                 <Button type='button' variant='outline' className='max-sm:h-11'>
-                  {t('invite.cancel')}
+                  {t('cancel')}
                 </Button>
               </DialogClose>
               <Button type='submit' className='max-sm:h-11' disabled={invite.isPending}>

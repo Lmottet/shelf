@@ -72,7 +72,7 @@ function Row({ tag, deleteError, onEdit, onDelete }: Readonly<RowProps>) {
             onEdit(event.currentTarget);
           }}
         >
-          {t('tag.edit')}
+          {t('edit')}
         </Button>
         <Button
           variant='ghost'
@@ -92,7 +92,7 @@ function Row({ tag, deleteError, onEdit, onDelete }: Readonly<RowProps>) {
               });
           }}
         >
-          {t('tag.delete')}
+          {t('delete')}
         </Button>
       </div>
       {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}

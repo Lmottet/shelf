@@ -168,7 +168,7 @@ function StopForm({ asks, isBusy, overdue, onStop, onCancel }: Readonly<StopForm
         {t('timer.confirmStop')}
       </Button>
       <Button type='button' variant='ghost' className='h-9 max-sm:h-11' disabled={isBusy} onClick={onCancel}>
-        {t('timer.cancel')}
+        {t('cancel')}
       </Button>
     </form>
   );
@@ -243,7 +243,7 @@ function Discard({ isBusy, onDiscard }: Readonly<{ isBusy: boolean; onDiscard: (
       }
       title={t('timer.discardTitle')}
       description={t('timer.discardDescription')}
-      cancel={t('timer.cancel')}
+      cancel={t('cancel')}
       confirm={t('timer.discard')}
       onConfirm={onDiscard}
     />
@@ -304,7 +304,7 @@ function Start({ title, running, isBusy, onStart, onAsking }: Readonly<StartProp
         }}
         title={t(other?.paused_at ? 'timer.switchPausedTitle' : 'timer.switchTitle')}
         description={t('timer.switchDescription', { title: other?.title ?? '' })}
-        cancel={t('timer.cancel')}
+        cancel={t('cancel')}
         confirm={t('timer.switch')}
         isHarmless
         isBlocked={Boolean(other?.asks) && position === null}

@@ -22,7 +22,6 @@
     "place": "Lieu (facultatif)",
     "link": "Lien (facultatif)",
     "description": "Description (facultatif)",
-    "save": "Enregistrer",
     "saved": "Enregistré.",
     "dateRequired": "Choisis une date.",
     "timeRequired": "Indique une heure de début.",

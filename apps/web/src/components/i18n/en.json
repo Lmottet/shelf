@@ -41,13 +41,11 @@
   },
   "crash": {
     "title": "Something went wrong",
-    "description": "This page couldn’t be shown.",
-    "retry": "Try again"
+    "description": "This page couldn’t be shown."
   },
   "cantReach": {
     "title": "Can’t reach Hexbound",
-    "description": "Check your connection, or give it a moment.",
-    "retry": "Try again"
+    "description": "Check your connection, or give it a moment."
   },
   "notFound": {
     "title": "Page not found",
@@ -58,5 +56,11 @@
     "show": "Show",
     "tag": "Show spoiler tag",
     "removeFilter": "Remove the spoiler tag filter"
-  }
+  },
+  "cancel": "Cancel",
+  "save": "Save",
+  "delete": "Delete",
+  "remove": "Remove",
+  "close": "Close",
+  "edit": "Edit"
 }

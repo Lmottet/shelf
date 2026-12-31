@@ -39,7 +39,7 @@ export function Goal({ year, goal }: Readonly<{ year: number; goal: YearGoal | n
             <h2 className='text-sm font-medium text-muted-foreground'>{t('goal.title', { year })}</h2>
             <Button ref={triggerRef} type='button' variant='ghost' size='sm' className='-my-1 max-sm:h-11' onClick={open}>
               <Pencil aria-hidden />
-              {t('goal.edit')}
+              {t('edit')}
             </Button>
           </div>
           <Progress year={year} goal={goal} />

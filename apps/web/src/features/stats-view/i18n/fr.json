@@ -14,14 +14,11 @@
     "justReached": "Objectif atteint.",
     "set": "Fixer un objectif",
     "addPast": "Ajouter un objectif pour {{year}}",
-    "edit": "Modifier",
     "unit": "Compter",
     "inBooks": "Des livres",
     "inPages": "Des pages",
     "target": "Objectif",
     "range": "Écris un nombre entier entre 1 et {{max}}.",
-    "save": "Enregistrer",
-    "cancel": "Annuler",
     "remove": "Retirer l’objectif"
   },
   "figures": {

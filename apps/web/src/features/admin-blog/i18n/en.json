@@ -12,7 +12,6 @@
     "name": "Title",
     "language": "Language",
     "submit": "Create the draft",
-    "cancel": "Cancel",
     "description": "The post opens as a draft. Its address is made from the title."
   },
   "back": "All posts",
@@ -25,7 +24,6 @@
     "keep": "Keep it"
   },
   "actions": {
-    "save": "Save",
     "saved": "Saved.",
     "publish": "Publish",
     "unpublish": "Unpublish",
@@ -87,8 +85,7 @@
     "list": "item",
     "quote": "quoted line",
     "table": "Table",
-    "rule": "A line across the page",
-    "close": "Close"
+    "rule": "A line across the page"
   },
   "image": {
     "title": "Add an image",
@@ -96,7 +93,6 @@
     "alt": "Image description",
     "add": "Add",
     "adding": "Uploading…",
-    "cancel": "Cancel",
     "type": "The image must be a PNG, JPEG or WebP.",
     "size": "The image must be 5 MB or less.",
     "failed": "The image couldn’t be uploaded."

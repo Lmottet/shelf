@@ -5,10 +5,10 @@
   "remove": {
     "action": "Retirer",
     "named": "Retirer {{name}}",
-    "title": "Retirer {{name}}\u202f?",
-    "deletedLabel": "Supprimé pour de bon\u202f:",
+    "title": "Retirer {{name}} ?",
+    "deletedLabel": "Supprimé pour de bon :",
     "deleted": "sa bibliothèque (avec ses lectures, citations, tags et prêts), ses objectifs de lecture, ses réponses aux rencontres et ses suggestions de tags. Les autres membres perdent aussi la trace de ce qu’ils lui ont emprunté.",
-    "keptLabel": "Conservé\u202f:",
+    "keptLabel": "Conservé :",
     "kept": "les livres ajoutés pour tout le monde, et les prêts que d’autres membres lui ont faits, à son nom.",
     "after": "Sans nouvelle invitation, plus de connexion possible, et la bibliothèque repartirait de zéro.",
     "keep": "Annuler",
@@ -26,9 +26,8 @@
   "invite": {
     "action": "Inviter",
     "title": "Inviter quelqu’un",
-    "description": "Hexbound n’envoie pas d’e-mail\u202f: tu reçois un message à transmettre.",
+    "description": "Hexbound n’envoie pas d’e-mail : tu reçois un message à transmettre.",
     "email": "Adresse e-mail",
-    "cancel": "Annuler",
     "submit": "Inviter",
     "required": "Saisis une adresse e-mail.",
     "notEmail": "Ce n’est pas une adresse e-mail.",
@@ -36,14 +35,13 @@
     "pending": "Cette adresse est déjà invitée.",
     "taken": "Cette adresse est déjà invitée ou appartient à un membre.",
     "doneTitle": "Invitation prête",
-    "doneDescription": "Hexbound n’envoie pas d’e-mail. Envoie ce message toi-même.",
-    "close": "Fermer"
+    "doneDescription": "Hexbound n’envoie pas d’e-mail. Envoie ce message toi-même."
   },
   "message": {
-    "text": "Tu peux rejoindre Hexbound\u202f: va sur {{url}} et connecte-toi avec le compte Google de {{email}}.",
+    "text": "Tu peux rejoindre Hexbound : va sur {{url}} et connecte-toi avec le compte Google de {{email}}.",
     "copy": "Copier le message",
     "copyNamed": "Copier le message pour {{email}}",
     "copied": "Message copié",
-    "failed": "Ça n’a pas marché\u202f: sélectionne le message et copie-le."
+    "failed": "Ça n’a pas marché : sélectionne le message et copie-le."
   }
 }

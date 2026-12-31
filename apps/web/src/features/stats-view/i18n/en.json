@@ -14,14 +14,11 @@
     "justReached": "Goal reached.",
     "set": "Set a goal",
     "addPast": "Add a goal for {{year}}",
-    "edit": "Edit",
     "unit": "Count",
     "inBooks": "Books",
     "inPages": "Pages",
     "target": "Target",
     "range": "Enter a whole number from 1 to {{max}}.",
-    "save": "Save",
-    "cancel": "Cancel",
     "remove": "Remove goal"
   },
   "figures": {

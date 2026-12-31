@@ -97,7 +97,7 @@ export function EntryEditor<Values extends FieldValues, Entry extends { id: stri
             {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
             <div className='flex flex-wrap justify-between gap-3'>
               <Button type='submit' disabled={isBusy}>
-                {t('content.save')}
+                {t('save')}
               </Button>
               {removal ? (
                 <ConfirmDialog

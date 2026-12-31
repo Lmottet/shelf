@@ -72,7 +72,7 @@ export function ScopeField({ value, onChange, error, allowAll = true }: Readonly
             <>
               <ErrorAlert>{t('content.guildsError')}</ErrorAlert>
               <Button type='button' variant='outline' className='self-start' onClick={() => void guilds.refetch()}>
-                {t('content.retry')}
+                {t('retry')}
               </Button>
             </>
           ) : null}

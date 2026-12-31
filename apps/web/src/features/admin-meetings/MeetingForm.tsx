@@ -139,7 +139,7 @@ export function MeetingForm({ meeting, isBusy, error, isLeaving, onSave }: Reado
               {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
               <div className='flex flex-wrap items-center gap-3'>
                 <Button type='submit' disabled={meeting !== undefined && !isDirty}>
-                  {t('form.save')}
+                  {t('save')}
                 </Button>
                 <p role='status' className='text-sm'>
                   {isSaved && !isDirty ? t('form.saved') : null}

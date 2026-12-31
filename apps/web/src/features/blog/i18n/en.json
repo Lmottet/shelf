@@ -16,6 +16,5 @@
     "title": "We can’t find this",
     "description": "This address doesn’t lead to any post."
   },
-  "loadFailed": "The blog couldn’t be loaded.",
-  "retry": "Try again"
+  "loadFailed": "The blog couldn’t be loaded."
 }

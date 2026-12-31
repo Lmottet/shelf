@@ -7,8 +7,6 @@
   "rename": "Renommer",
   "name": "Nom de la série",
   "nameRequired": "Écris un nom.",
-  "save": "Enregistrer",
-  "cancel": "Annuler",
   "language": "Langue",
   "allLanguages": "Toutes"
 }

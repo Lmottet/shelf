@@ -190,7 +190,7 @@ function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Reado
             </Matches>
           ) : null}
           <Button variant='ghost' className='self-start max-sm:h-11' onClick={onClose}>
-            {t(`${kind}.merge.cancel`)}
+            {t('cancel')}
           </Button>
         </>
       ) : (
@@ -223,7 +223,7 @@ function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Reado
               {t(`${kind}.merge.other`)}
             </Button>
             <Button variant='ghost' className='max-sm:h-11' disabled={isBusy} onClick={onClose}>
-              {t(`${kind}.merge.cancel`)}
+              {t('cancel')}
             </Button>
           </div>
         </>

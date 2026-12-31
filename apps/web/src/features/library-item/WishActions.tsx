@@ -63,7 +63,7 @@ export function WishActions({ item, page, onRemoved }: Readonly<{ item: OwnLibra
           }}
         >
           <Trash2 aria-hidden />
-          {t('actions.remove')}
+          {t('remove')}
         </Button>
       </div>
       {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}

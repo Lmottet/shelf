@@ -107,7 +107,7 @@ export function TagForm({ initial, submit, taken, isPending, error, onSubmit }: 
           <DialogFooter>
             <DialogClose asChild>
               <Button type='button' variant='outline' className='max-sm:h-11' disabled={isPending}>
-                {t('tag.cancel')}
+                {t('cancel')}
               </Button>
             </DialogClose>
             <Button type='submit' className='max-sm:h-11' disabled={isPending}>

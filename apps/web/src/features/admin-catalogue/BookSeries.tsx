@@ -59,7 +59,7 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
                     setOpen({ seriesId: series.series_id });
                   }}
                 >
-                  {t('book.edit')}
+                  {t('edit')}
                 </Button>
               </li>
             );
