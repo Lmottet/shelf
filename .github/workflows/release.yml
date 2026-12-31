@@ -58,7 +58,12 @@ jobs:
           NEON_API_KEY: ${{ inputs.migrate && secrets.NEON_API_KEY || '' }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: |
+          if [ -z "$API_BASE_URL" ]; then
+            echo "::error::API_BASE_URL is empty. Set it in the Actions variables." >&2
+            exit 1
+          fi
           if [ -z "$HOOK" ]; then
             echo "::error::RENDER_DEPLOY_HOOK is empty. Set it in the production environment." >&2
             exit 1

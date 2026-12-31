@@ -24,6 +24,15 @@ export function assertSourceMap(files: string[]): void {
   throw new Error('eas update left no Android source map in dist, so no stack of this update could be read');
 }
 
+/**
+ * An update reaches every installed app at once, so it ships only what main holds: `changes` is
+ * `git status --porcelain`, `isOnMain` whether HEAD is in a freshly fetched origin/main.
+ */
+export function assertPublishable({ changes, isOnMain }: { changes: string; isOnMain: boolean }): void {
+  if (changes.trim()) throw new Error(`the checkout has uncommitted changes, which the update would carry:\n${changes.trimEnd()}`);
+  if (!isOnMain) throw new Error('HEAD is not on origin/main: merge it first, or check out the commit of main to publish');
+}
+
 export function productionUpdate(easJson: EasJson, shellEnv: Env, message: string): { command: string; env: Env } {
   if (!shellEnv.SENTRY_AUTH_TOKEN) {
     throw new Error('SENTRY_AUTH_TOKEN is not set: the update could not upload its source maps (README, "Over-the-air update")');

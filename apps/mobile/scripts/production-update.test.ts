@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assertSourceMap, productionUpdate } from './production-update';
+import { assertPublishable, assertSourceMap, productionUpdate } from './production-update';
 
 const easJson = {
   build: {
@@ -65,5 +65,17 @@ describe('assertSourceMap', () => {
       expect(() => assertSourceMap(['dist/metadata.json', map])).not.toThrow();
     }
     expect(() => assertSourceMap(['dist/_expo/static/js/android/entry-1.hbc'])).toThrow('source map');
+  });
+});
+
+describe('assertPublishable', () => {
+  it('publishes a clean checkout of a commit on main', () => {
+    expect(() => assertPublishable({ changes: '', isOnMain: true })).not.toThrow();
+  });
+
+  it('refuses what main does not hold', () => {
+    expect(() => assertPublishable({ changes: ' M apps/mobile/src/app/index.tsx\n', isOnMain: true })).toThrow('uncommitted');
+    expect(() => assertPublishable({ changes: '?? apps/mobile/src/draft.ts\n', isOnMain: true })).toThrow('uncommitted');
+    expect(() => assertPublishable({ changes: '', isOnMain: false })).toThrow('origin/main');
   });
 });
