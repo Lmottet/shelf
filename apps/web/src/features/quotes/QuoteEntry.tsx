@@ -53,7 +53,7 @@ export function QuoteEntry({ quote, number, copy, onCopy, onOpen }: Readonly<Quo
         <Button
           variant='outline'
           size='sm'
-          className='max-sm:h-11'
+          isTouchSized
           // Named by the passage it copies until it says "Copied".
           aria-label={copy === 'copied' ? undefined : t('copyQuote', { number, title: edition.title })}
           onClick={onCopy}

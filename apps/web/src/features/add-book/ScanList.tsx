@@ -37,7 +37,8 @@ function Choice({ onChange, ...props }: Readonly<ChoiceProps>) {
   return (
     <NativeSelect
       {...props}
-      className='h-9 max-sm:h-11'
+      className='h-9'
+      isTouchSized
       onChange={(event) => {
         onChange(event.target.value as Ownership);
       }}
@@ -69,7 +70,7 @@ function Entry({ entry, isRepeated }: Readonly<{ entry: PileEntry; isRepeated: b
   const authors = authorNames(book?.authors ?? []);
 
   const again = (onClick: () => void) => (
-    <Button variant='outline' size='sm' className='max-sm:h-11' disabled={isBusy} aria-label={t('scan.retryBook', { title })} onClick={onClick}>
+    <Button variant='outline' size='sm' isTouchSized disabled={isBusy} aria-label={t('scan.retryBook', { title })} onClick={onClick}>
       {t('retry')}
     </Button>
   );
@@ -108,7 +109,7 @@ function Entry({ entry, isRepeated }: Readonly<{ entry: PileEntry; isRepeated: b
           <Button
             variant='outline'
             size='sm'
-            className='max-sm:h-11'
+            isTouchSized
             disabled={isBusy || !canPress}
             aria-label={t('scan.confirmBook', { title })}
             onClick={entry.confirm}
@@ -198,12 +199,12 @@ function Scanned({ repeated }: Readonly<{ repeated?: string }>) {
         ))}
       </ul>
       <div className='flex flex-wrap gap-2'>
-        <Button className='max-sm:h-11' disabled={!pile.canAddAll} onClick={pile.addAll}>
+        <Button isTouchSized disabled={!pile.canAddAll} onClick={pile.addAll}>
           {t('scan.addAll')}
         </Button>
         <ConfirmDialog
           trigger={
-            <Button variant='ghost' className='max-sm:h-11' disabled={pile.isBusy}>
+            <Button variant='ghost' isTouchSized disabled={pile.isBusy}>
               {t('scan.clear')}
             </Button>
           }

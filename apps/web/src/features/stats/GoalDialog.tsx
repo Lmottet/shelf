@@ -75,7 +75,7 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
               validate: (typed) => (Number.isSafeInteger(Number(typed)) && Number(typed) >= 1 && Number(typed) <= maximums[unit]) || 'goal.range',
             }}
           >
-            {(input) => <Input type='number' inputMode='numeric' className='max-sm:h-11' {...input} />}
+            {(input) => <Input type='number' inputMode='numeric' isTouchSized {...input} />}
           </Field>
           {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
           <DialogFooter>
@@ -83,7 +83,8 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
               <Button
                 type='button'
                 variant='ghost'
-                className='text-destructive max-sm:h-11 sm:mr-auto'
+                className='text-destructive sm:mr-auto'
+                isTouchSized
                 disabled={isBusy}
                 onClick={() => {
                   remove.mutate(undefined, {
@@ -98,11 +99,11 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
               </Button>
             ) : null}
             <DialogClose asChild>
-              <Button type='button' variant='outline' className='max-sm:h-11' disabled={isBusy}>
+              <Button type='button' variant='outline' isTouchSized disabled={isBusy}>
                 {t('cancel')}
               </Button>
             </DialogClose>
-            <Button type='submit' className='max-sm:h-11' disabled={isBusy}>
+            <Button type='submit' isTouchSized disabled={isBusy}>
               {t('save')}
             </Button>
           </DialogFooter>

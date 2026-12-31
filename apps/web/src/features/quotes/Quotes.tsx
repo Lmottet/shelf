@@ -50,7 +50,7 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
     if (held.length === 0) {
       return (
         <EmptyState message={t('empty')}>
-          <Button asChild variant='outline' className='max-sm:h-11'>
+          <Button asChild variant='outline' isTouchSized>
             <Link to='/library'>{t('toLibrary')}</Link>
           </Button>
         </EmptyState>
@@ -109,7 +109,7 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
           <EmptyState message={t('noMatch')} isAnnounced>
             <Button
               variant='outline'
-              className='max-sm:h-11'
+              isTouchSized
               onClick={() => {
                 document.querySelector<HTMLElement>(`#${searchId}`)?.focus();
                 onSearch({ q: undefined });

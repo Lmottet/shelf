@@ -11,7 +11,7 @@ export function BlogNotFound() {
     <div className='flex flex-col items-center gap-4 py-10 text-center'>
       <h1 className='text-2xl font-semibold'>{t('notFound.title')}</h1>
       <p className='text-muted-foreground'>{t('notFound.description')}</p>
-      <Button asChild className='max-sm:h-11'>
+      <Button asChild isTouchSized>
         <a href={blogListHref()}>{t('allPosts')}</a>
       </Button>
     </div>
@@ -24,7 +24,7 @@ export function BlogLoadFailure({ href }: Readonly<{ href: string }>) {
   return (
     <div className='flex flex-col items-center gap-4 py-10 text-center'>
       <h1 className='text-2xl font-semibold'>{t('loadFailed')}</h1>
-      <Button asChild className='max-sm:h-11'>
+      <Button asChild isTouchSized>
         <a href={href}>{t('retry')}</a>
       </Button>
     </div>

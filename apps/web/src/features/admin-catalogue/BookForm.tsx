@@ -105,7 +105,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
 
   const number = (name: 'pages' | 'chapters' | 'hours' | 'minutes' | 'year', max: number) => (
     <Field control={control} name={name} label={t(`book.${name}`)} className='w-28' messageValues={{ max }} rules={rules[name]}>
-      {(field) => <Input inputMode='numeric' autoComplete='off' className='tabular max-sm:h-11' {...field} value={field.value} />}
+      {(field) => <Input inputMode='numeric' autoComplete='off' className='tabular' isTouchSized {...field} value={field.value} />}
     </Field>
   );
 
@@ -121,7 +121,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
           className='flex flex-col gap-5'
         >
           <Field control={control} name='title' label={t('book.title')} rules={rules.title}>
-            {(field) => <Input autoComplete='off' className='max-sm:h-11' {...field} value={field.value} />}
+            {(field) => <Input autoComplete='off' isTouchSized {...field} value={field.value} />}
           </Field>
           <div className='flex flex-col gap-1.5'>
             <AuthorsField
@@ -170,17 +170,17 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
           </div>
           {edition.is_manual ? (
             <Field control={control} name='isbn' label={t('book.isbn')} rules={rules.isbn}>
-              {(field) => <Input autoComplete='off' className='tabular max-sm:h-11' {...field} value={field.value} />}
+              {(field) => <Input autoComplete='off' className='tabular' isTouchSized {...field} value={field.value} />}
             </Field>
           ) : null}
           {edition.isbn13 && !edition.is_manual ? <p className='tabular text-sm'>{t('book.isbnShown', { isbn: edition.isbn13 })}</p> : null}
           <Field control={control} name='cover' label={t('book.cover')} rules={rules.cover}>
-            {(field) => <Input type='url' autoComplete='off' className='max-sm:h-11' {...field} value={field.value} />}
+            {(field) => <Input type='url' autoComplete='off' isTouchSized {...field} value={field.value} />}
           </Field>
           {/* A taken ISBN is said under its field. */}
           {!isIsbnTaken && correct.error ? <ErrorAlert>{t(errorMessageKey(correct.error))}</ErrorAlert> : null}
           <div className='flex items-center gap-3'>
-            <Button type='submit' className='max-sm:h-11' disabled={correct.isPending}>
+            <Button type='submit' isTouchSized disabled={correct.isPending}>
               {t('save')}
             </Button>
             <p role='status' className='text-sm text-muted-foreground'>

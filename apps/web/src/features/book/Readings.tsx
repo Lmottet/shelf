@@ -297,7 +297,8 @@ export function ReadingEntry({
               }}
               variant='ghost'
               size='icon-sm'
-              className='-mr-2 max-sm:size-11'
+              className='-mr-2'
+              isTouchSized
               aria-label={t('actionsOn', { reading: said })}
             >
               <Ellipsis aria-hidden />

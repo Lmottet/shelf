@@ -70,7 +70,8 @@ function Toggle({ isPaused, title, isBusy, onPause, onResume }: Readonly<ToggleP
     <Button
       variant='outline'
       size='sm'
-      className='h-9 max-sm:h-11'
+      className='h-9'
+      isTouchSized
       disabled={isBusy}
       aria-label={t(isPaused ? 'timer.resumeBook' : 'timer.pauseBook', { title })}
       onClick={isPaused ? onResume : onPause}
@@ -100,7 +101,7 @@ function Running({ sitting, title, isBusy, isOld, onPause, onResume, onStop }: R
       {onStop ? (
         <div className='flex flex-wrap gap-2'>
           {isOld ? null : <Toggle isPaused={Boolean(paused_at)} title={title} isBusy={isBusy} onPause={onPause} onResume={onResume} />}
-          <Button size='sm' className='h-9 max-sm:h-11' disabled={isBusy} aria-label={t('timer.stopBook', { title })} onClick={onStop}>
+          <Button size='sm' className='h-9' isTouchSized disabled={isBusy} aria-label={t('timer.stopBook', { title })} onClick={onStop}>
             <Square aria-hidden />
             {t('timer.stop')}
           </Button>
@@ -164,10 +165,10 @@ function StopForm({ asks, isBusy, overdue, onStop, onCancel }: Readonly<StopForm
   return (
     <form noValidate onSubmit={submit} className='flex flex-wrap items-center gap-2'>
       {fields}
-      <Button type='submit' size='sm' className='h-9 max-sm:h-11' disabled={isBusy}>
+      <Button type='submit' size='sm' className='h-9' isTouchSized disabled={isBusy}>
         {t('timer.confirmStop')}
       </Button>
-      <Button type='button' variant='ghost' className='h-9 max-sm:h-11' disabled={isBusy} onClick={onCancel}>
+      <Button type='button' variant='ghost' className='h-9' isTouchSized disabled={isBusy} onClick={onCancel}>
         {t('cancel')}
       </Button>
     </form>
@@ -197,7 +198,8 @@ function Stopped({ itemId, readingId, sitting, onSaved }: Readonly<StoppedProps>
         {isFixing ? null : (
           <Button
             variant='link'
-            className='px-0 max-sm:h-11'
+            className='px-0'
+            isTouchSized
             onClick={() => {
               setIsFixing(true);
             }}
@@ -237,7 +239,7 @@ function Discard({ isBusy, onDiscard }: Readonly<{ isBusy: boolean; onDiscard: (
   return (
     <ConfirmDialog
       trigger={
-        <Button type='button' variant='ghost' className='h-9 max-sm:h-11' disabled={isBusy}>
+        <Button type='button' variant='ghost' className='h-9' isTouchSized disabled={isBusy}>
           {t('timer.discard')}
         </Button>
       }
@@ -283,7 +285,8 @@ function Start({ title, running, isBusy, onStart, onAsking }: Readonly<StartProp
       <Button
         variant='outline'
         size='sm'
-        className='h-9 max-sm:h-11'
+        className='h-9'
+        isTouchSized
         disabled={isBusy}
         aria-label={t('timer.startBook', { title })}
         onClick={() => {

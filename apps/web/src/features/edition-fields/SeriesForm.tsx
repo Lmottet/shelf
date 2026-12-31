@@ -91,7 +91,7 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
                     type='button'
                     variant='ghost'
                     size='sm'
-                    className='max-sm:h-11'
+                    isTouchSized
                     disabled={remove.isPending}
                     aria-label={t('removeSeries', { name: entry.name })}
                   >

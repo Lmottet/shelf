@@ -25,7 +25,7 @@ const searchId = 'loan-search';
 function LendButton({ onClick }: Readonly<{ onClick: () => void }>) {
   const { t } = useTranslation('loans');
   return (
-    <Button id={lendButtonId} className='max-sm:h-11' onClick={onClick}>
+    <Button id={lendButtonId} isTouchSized onClick={onClick}>
       {t('lend')}
     </Button>
   );
@@ -145,7 +145,7 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
         <EmptyState message={t('noMatch')} isAnnounced>
           <Button
             variant='outline'
-            className='max-sm:h-11'
+            isTouchSized
             onClick={() => {
               document.querySelector<HTMLElement>(`#${searchId}`)?.focus();
               onSearch(undefined);
@@ -176,7 +176,7 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
             // Borrowed draws on both lists.
             failed !== null,
             <Empty text={t('emptyBorrowed')}>
-              <Button asChild className='max-sm:h-11'>
+              <Button asChild isTouchSized>
                 <Link to='/library/add' search={{ as: 'borrowed' }}>
                   <Plus aria-hidden />
                   {t('add')}

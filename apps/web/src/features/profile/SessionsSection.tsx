@@ -44,7 +44,7 @@ function SessionList() {
       {/* Offered even when the list cannot be read. */}
       <Button
         variant='outline'
-        className='max-sm:h-11'
+        isTouchSized
         disabled={everywhere.isPending}
         onClick={() => {
           everywhere.mutate();
@@ -92,7 +92,7 @@ function SessionRow({ session }: Readonly<{ session: SessionInfo }>) {
         <Button
           variant='outline'
           size='sm'
-          className='max-sm:h-11'
+          isTouchSized
           aria-describedby={detailsId}
           disabled={action.isPending}
           onClick={() => {

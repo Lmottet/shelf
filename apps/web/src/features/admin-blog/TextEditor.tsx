@@ -46,7 +46,8 @@ function Memo() {
           type='button'
           variant='ghost'
           size='icon-sm'
-          className='ml-auto max-sm:size-11'
+          className='ml-auto'
+          isTouchSized
           aria-label={t('toolbar.memo')}
           title={t('toolbar.memo')}
         >
@@ -146,7 +147,7 @@ export function TextEditor({ postId, value, onChange, error }: Readonly<TextEdit
         type='button'
         variant='ghost'
         size='icon-sm'
-        className='max-sm:size-11'
+        isTouchSized
         aria-label={t(`toolbar.${command}`)}
         title={t(`toolbar.${command}`)}
         onClick={() => {
@@ -169,7 +170,7 @@ export function TextEditor({ postId, value, onChange, error }: Readonly<TextEdit
           type='button'
           variant='ghost'
           size='icon-sm'
-          className='max-sm:size-11'
+          isTouchSized
           aria-label={t('toolbar.image')}
           title={t('toolbar.image')}
           onClick={() => {

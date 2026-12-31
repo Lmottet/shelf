@@ -39,7 +39,7 @@ function Back({ ref, isShown, onBack }: Readonly<{ ref: Ref<HTMLButtonElement>; 
   const { t } = useTranslation('addBook');
   if (!isShown) return null;
   return (
-    <Button ref={ref} variant='ghost' className='max-sm:h-11' onClick={onBack}>
+    <Button ref={ref} variant='ghost' isTouchSized onClick={onBack}>
       {t('manual.back')}
     </Button>
   );

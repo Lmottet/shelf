@@ -91,7 +91,8 @@ export function ProgressForm({ item, readingId, onSaved }: Readonly<ProgressForm
           size='sm'
           // Sage once there is something to save: many of these can stand on one screen.
           variant={isDirty ? 'default' : 'outline'}
-          className='h-9 max-sm:h-11'
+          className='h-9'
+          isTouchSized
           disabled={log.isPending}
           aria-label={t('progress.saveBook', { title })}
         >
