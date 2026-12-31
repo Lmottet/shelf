@@ -14,7 +14,7 @@ use super::{
         accepted, connect, discord_hears_back, discord_takes_registrations, guild_menu, registered,
         runs,
     },
-    guilds, hear,
+    guilds, hear, posted_to,
     reactions::edited_ago,
 };
 use crate::support::{Users, api, users_with_env};
@@ -90,11 +90,7 @@ async fn reacts(u: &Users) -> bool {
 }
 
 async fn posts(u: &Users) -> usize {
-    let requests = u.app.mock.received_requests().await.unwrap();
-    requests
-        .iter()
-        .filter(|request| request.method.as_str() == "POST" && request.url.path() == MESSAGES)
-        .count()
+    posted_to(&u.app, MESSAGES).await.len()
 }
 
 async fn silenced_until(u: &Users) -> Option<OffsetDateTime> {

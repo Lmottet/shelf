@@ -36,8 +36,9 @@ use sqlx::PgPool;
 use twilight_model::id::Id;
 
 use crate::support::{
-    TestApp, Users, api, get, json_body, unreachable_state, unreachable_state_with, users,
-    users_with_env,
+    TestApp, Users, api,
+    discord::{change_guild, guild_create, guilds, posted_to},
+    get, json_body, unreachable_state, unreachable_state_with, users, users_with_env,
 };
 
 const BOOK_GUILD: &str = "100000000000000001";
@@ -51,25 +52,12 @@ fn captured(json: &str) -> Value {
     serde_json::from_str(json).expect("a captured event")
 }
 
-fn guild_create(id: &str, name: &str) -> String {
-    let mut event = captured(include_str!("events/guild_create.json"));
-    event["d"]["id"] = id.into();
-    event["d"]["name"] = name.into();
-    event.to_string()
-}
-
 fn resumed() -> String {
     include_str!("events/resumed.json").to_owned()
 }
 
 async fn hear(u: &Users, event: String) {
     handle_event(&u.app.state, event).await.expect("handled");
-}
-
-async fn guilds(u: &Users) -> Vec<Value> {
-    let (status, body) = api(&u.app, "GET", "/discord/guilds", Some(&u.admin), None).await;
-    assert_eq!(status, 200, "{body}");
-    body.as_array().unwrap().clone()
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -154,12 +142,6 @@ async fn choose_settings(u: &Users) {
 
 fn guild_path(guild: &Value) -> String {
     format!("/discord/guilds/{}", guild["id"].as_str().unwrap())
-}
-
-async fn change_guild(u: &Users, guild: &Value, change: Value) -> (u16, Value) {
-    let path = guild_path(guild);
-    let (status, body) = api(&u.app, "PATCH", &path, Some(&u.admin), Some(change)).await;
-    (status, body)
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -899,14 +881,4 @@ const CONFUSED: &str = "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUyZDRwN2
 async fn run_at(u: &Users, at: OffsetDateTime) -> Option<OffsetDateTime> {
     u.app.clock.set(at);
     timer::run_due(&u.app.state).await
-}
-
-/// The bodies posted to this path of Discord's API, oldest first.
-async fn posted_to(app: &TestApp, path: &str) -> Vec<Value> {
-    let requests = app.mock.received_requests().await.unwrap();
-    requests
-        .iter()
-        .filter(|request| request.method.as_str() == "POST" && request.url.path() == path)
-        .map(|request| request.body_json().unwrap())
-        .collect()
 }
