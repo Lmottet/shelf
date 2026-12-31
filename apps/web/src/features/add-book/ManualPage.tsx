@@ -6,7 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, Ownership } from '@shelf/contract/model';
-import { ApiError, errorMessageKey, normalizeIsbn } from '@shelf/shared';
+import { ApiError, errorMessageKey, isWithin, LIMITS, normalizeIsbn } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -159,7 +159,7 @@ export function ManualPage() {
                   rules={{
                     validate: (typed) => {
                       const trimmed = typed.trim();
-                      return trimmed ? trimmed.length <= 500 || 'manual.tooLong' : 'manual.titleRequired';
+                      return trimmed ? isWithin(trimmed, LIMITS.title) || 'manual.tooLong' : 'manual.titleRequired';
                     },
                   }}
                 >

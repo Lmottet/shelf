@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Trigger } from '@shelf/contract/model';
+import { isWithin, LIMITS } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
@@ -34,11 +35,8 @@ function typedKeywords(text: string): string[] {
 /** What is wrong with the keywords, as the API applies it, in code points. */
 function keywordsRefusal(keywords: string[]): MessageKey | undefined {
   if (keywords.length === 0) return 'triggers.keywordsRequired';
-  if (keywords.length > 20) return 'triggers.keywordsTooMany';
-  const isOutOfBounds = keywords.some((keyword) => {
-    const length = Array.from(keyword).length;
-    return length < 2 || length > 100;
-  });
+  if (keywords.length > LIMITS.keywords) return 'triggers.keywordsTooMany';
+  const isOutOfBounds = keywords.some((keyword) => isWithin(keyword, LIMITS.keywordMin - 1) || !isWithin(keyword, LIMITS.keywordMax));
   return isOutOfBounds ? 'triggers.keywordLength' : undefined;
 }
 

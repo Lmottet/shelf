@@ -6,7 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { AdminBlogPost } from '@shelf/contract/model';
-import { ApiError, errorMessageKey } from '@shelf/shared';
+import { ApiError, errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
@@ -111,7 +111,7 @@ function TitleField({ form }: Readonly<{ form: ReturnType<typeof usePostForm>['f
   const { t } = useTranslation('adminBlog');
   return (
     <Field control={form.control} name='title' label={t('form.title')} rules={{ validate: (title) => title.trim() !== '' || 'form.titleRequired' }}>
-      {(field) => <Input autoComplete='off' maxLength={200} aria-required className='text-lg font-semibold md:text-lg' {...field} />}
+      {(field) => <Input autoComplete='off' maxLength={LIMITS.postTitle} aria-required className='text-lg font-semibold md:text-lg' {...field} />}
     </Field>
   );
 }

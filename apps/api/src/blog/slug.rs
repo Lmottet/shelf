@@ -4,7 +4,7 @@
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 /// The database's CHECK says the same.
-const MAX_LEN: usize = 80;
+const MAX_LEN: usize = crate::limits::POST_SLUG_CHARS;
 
 /// The title in ASCII, lowercased, each run of anything else made into one
 /// hyphen. A title that leaves nothing becomes `post`.

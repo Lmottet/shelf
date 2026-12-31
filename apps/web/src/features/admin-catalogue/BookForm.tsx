@@ -2,7 +2,7 @@ import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition } from '@shelf/contract/model';
-import { ApiError, errorMessageKey, normalizeIsbn } from '@shelf/shared';
+import { ApiError, errorMessageKey, isWithin, LIMITS, normalizeIsbn } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -19,11 +19,6 @@ import { FormatOptions } from '@/features/edition-fields/FormatOptions';
 import { LanguageOptions } from '@/features/edition-fields/LanguageOptions';
 
 import { correctionOf, valuesOf, type BookValues } from './book-values';
-
-/** The most Authors the API takes. */
-const MOST_AUTHORS = 50;
-/** The longest cover address the API takes, in bytes. */
-const LONGEST_ADDRESS = 2048;
 
 const isConflict = (error: unknown) => error instanceof ApiError && error.code === 'conflict';
 
@@ -42,7 +37,7 @@ function rulesOf(saved: BookValues) {
   return {
     title: changed('title', (value) => {
       const title = value.trim();
-      return title ? title.length <= 500 || 'book.tooLong' : 'book.titleRequired';
+      return title ? isWithin(title, LIMITS.title) || 'book.tooLong' : 'book.titleRequired';
     }),
     pages: changed('pages', within(1, lengthMaximums.physical, 'book.number')),
     chapters: changed('chapters', within(1, lengthMaximums.ebook, 'book.number')),
@@ -62,7 +57,7 @@ function rulesOf(saved: BookValues) {
     isbn: changed('isbn', (value) => value.trim() === '' || normalizeIsbn(value) !== null || 'book.invalidIsbn'),
     cover: changed('cover', (value) => {
       const address = value.trim();
-      const isFine = /^https:\/\/\S+$/.test(address) && new TextEncoder().encode(address).length <= LONGEST_ADDRESS;
+      const isFine = /^https:\/\/\S+$/.test(address) && new TextEncoder().encode(address).length <= LIMITS.coverUrlBytes;
       return address === '' || isFine || 'book.coverInvalid';
     }),
   };
@@ -105,7 +100,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
   const { isDirty } = form.formState;
   useDirty(isDirty);
   const { correct, save } = useSave(edition, form);
-  const hasTooManyAuthors = authors.length > MOST_AUTHORS;
+  const hasTooManyAuthors = authors.length > LIMITS.editionAuthors;
   const isIsbnTaken = correct.variables?.isbn13 !== undefined && isConflict(correct.error);
 
   const number = (name: 'pages' | 'chapters' | 'hours' | 'minutes' | 'year', max: number) => (

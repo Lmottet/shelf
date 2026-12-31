@@ -2,7 +2,7 @@ import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { AdminBlogPost } from '@shelf/contract/model';
-import { isLanguage, languages } from '@shelf/shared';
+import { isLanguage, languages, LIMITS } from '@shelf/shared';
 
 import { Field } from '@/components/form/Field';
 import { useFieldMessage } from '@/components/form/field-messages';
@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { RatingInput } from '@/features/library-item/Rating';
 import { ReferencePicker } from '@/features/reference-picker/ReferencePicker';
 
-import { isSlug, MAX_REFERENCES, type PostValues } from './post-values';
+import { isSlug, type PostValues } from './post-values';
 import { PosterField } from './PosterField';
 
 /** What goes with a Post's text. */
@@ -46,7 +46,7 @@ export function PostDetails({ post, form }: Readonly<{ post: AdminBlogPost; form
         error={message(posterError)}
       />
       <Field control={form.control} name='excerpt' label={t('form.excerpt')} description={t('form.excerptHint')}>
-        {(field) => <Textarea rows={3} maxLength={300} {...field} />}
+        {(field) => <Textarea rows={3} maxLength={LIMITS.postExcerpt} {...field} />}
       </Field>
       <div className='flex flex-col items-start gap-2'>
         <p aria-hidden className='text-sm font-medium'>
@@ -96,13 +96,13 @@ export function PostDetails({ post, form }: Readonly<{ post: AdminBlogPost; form
         description={t(post.slug_frozen ? 'form.slugFrozen' : 'form.slugHint')}
         rules={{ validate: (slug) => post.slug_frozen || isSlug(slug.trim()) || 'form.slugInvalid' }}
       >
-        {(field) => <Input autoComplete='off' spellCheck={false} maxLength={80} readOnly={post.slug_frozen} {...field} />}
+        {(field) => <Input autoComplete='off' spellCheck={false} maxLength={LIMITS.postSlug} readOnly={post.slug_frozen} {...field} />}
       </Field>
       <Controller
         control={form.control}
         name='references'
         render={({ field }) => (
-          <ReferencePicker label={t('form.references')} value={field.value} onChange={field.onChange} max={MAX_REFERENCES} withAuthors />
+          <ReferencePicker label={t('form.references')} value={field.value} onChange={field.onChange} max={LIMITS.postReferences} withAuthors />
         )}
       />
     </section>

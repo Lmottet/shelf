@@ -44,7 +44,7 @@ use crate::{
     users::UserName,
 };
 
-const MAX_NAME_CHARS: usize = 100;
+const MAX_NAME_CHARS: usize = crate::limits::BORROWER_NAME_CHARS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]

@@ -3,6 +3,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
+import { LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { latestPress } from '@/components/feedback/latest-press';
@@ -280,7 +281,7 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
                 rules={{ validate: (name) => name.trim() !== '' || 'libraryItem:loan.nameRequired' }}
                 className='gap-1.5'
               >
-                {(input) => <Input autoComplete='off' maxLength={100} className={field} {...input} />}
+                {(input) => <Input autoComplete='off' maxLength={LIMITS.borrowerName} className={field} {...input} />}
               </Field>
             ) : null}
             <Field control={form.control} name='since' label={t('libraryItem:loan.since')} rules={{ deps: 'back' }} className='gap-1.5'>

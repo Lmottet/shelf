@@ -23,9 +23,9 @@ use crate::{
     text,
 };
 
-const MAX_TITLE_CHARS: usize = 200;
-const MAX_EXCERPT_CHARS: usize = 300;
-const MAX_BODY_CHARS: usize = 100_000;
+const MAX_TITLE_CHARS: usize = crate::limits::POST_TITLE_CHARS;
+const MAX_EXCERPT_CHARS: usize = crate::limits::POST_EXCERPT_CHARS;
+const MAX_BODY_CHARS: usize = crate::limits::POST_BODY_CHARS;
 const SLUG_TAKEN: &str = "another Post already has this slug";
 
 fn title(raw: &str) -> Result<String, ApiError> {

@@ -3,6 +3,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Quote, QuoteLocationKind } from '@shelf/contract/model';
+import { isWithin, LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
@@ -37,7 +38,7 @@ export function QuoteText({ quote }: Readonly<{ quote: Quote }>) {
 /** What keeps a passage from being saved. Its length counts code points, as the API does. */
 const passageRules = {
   required: (typed: string) => typed.trim() !== '' || 'quoteRequired',
-  length: (typed: string) => Array.from(typed.trim()).length <= 1000 || 'quoteTooLong',
+  length: (typed: string) => isWithin(typed.trim(), LIMITS.quote) || 'quoteTooLong',
 };
 
 /** Where in the book it is: a number, or nothing. */

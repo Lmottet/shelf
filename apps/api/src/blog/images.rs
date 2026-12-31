@@ -31,8 +31,8 @@ use crate::{
 use super::tokens::{TOKEN, TYPES, tokens_to_urls, urls_to_tokens};
 
 /// The database's CHECK says the same.
-const MAX_BYTES: u64 = 5 * 1024 * 1024;
-const MAX_ALT_CHARS: usize = 300;
+const MAX_BYTES: u64 = crate::limits::IMAGE_BYTES;
+const MAX_ALT_CHARS: usize = crate::limits::IMAGE_ALT_CHARS;
 const UPLOAD_TTL: Duration = Duration::from_mins(10);
 /// How old an upload never confirmed, or an object no image names, is before a
 /// save may remove it, so that an upload still on its way survives.

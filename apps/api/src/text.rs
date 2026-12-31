@@ -41,7 +41,7 @@ pub(crate) struct Name(String);
 
 impl Name {
     /// The database's CHECKs say the same.
-    const MAX_CHARS: usize = 500;
+    const MAX_CHARS: usize = crate::limits::NAME_CHARS;
 
     /// What a person typed as `what`, or a 422.
     pub(crate) fn typed(raw: &str, what: &str) -> Result<Self, ApiError> {

@@ -3,7 +3,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { BlogImage } from '@shelf/contract/model';
-import { errorMessageKey } from '@shelf/shared';
+import { errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
@@ -124,7 +124,7 @@ export function PosterField({ postId, images, posterId, alt, onPick, onAlt, erro
           <Input
             id={id}
             autoComplete='off'
-            maxLength={300}
+            maxLength={LIMITS.imageAlt}
             aria-required
             aria-invalid={error !== undefined}
             aria-describedby={`${id}-hint`}

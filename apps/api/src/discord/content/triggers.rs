@@ -20,9 +20,9 @@ use crate::{
     text,
 };
 
-const MIN_KEYWORD_CHARS: usize = 2;
-const MAX_KEYWORD_CHARS: usize = 100;
-const MAX_KEYWORDS: usize = 20;
+const MIN_KEYWORD_CHARS: usize = crate::limits::KEYWORD_MIN_CHARS;
+const MAX_KEYWORD_CHARS: usize = crate::limits::KEYWORD_MAX_CHARS;
+const MAX_KEYWORDS: usize = crate::limits::KEYWORDS;
 
 /// A Trigger as the bot holds it.
 pub(crate) struct Cached {
