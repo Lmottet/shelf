@@ -23,6 +23,7 @@ import {
   useStartSitting,
   useStopSitting,
 } from '@/domain/library-item/sittings';
+import { canStopAtOnce, isOverADayOld, stopRequest, stopState } from '@/domain/library-item/stop';
 import { useLanguage } from '@/libs/i18n';
 import { formatShortDateAndTime } from '@/utils/format';
 
@@ -34,9 +35,6 @@ import { useSittingLength } from './wording';
 const refOf = (held: RunningSitting) => ({ itemId: held.item_id, readingId: held.reading_id, sittingId: held.id });
 
 const isTooLong = (error: unknown) => error instanceof ApiError && error.code === 'sitting_too_long';
-
-/** The longest a Sitting lasts, as the API has it. */
-const LONGEST = 24 * 60 * 60 * 1000;
 
 /** The time, read again every half minute. */
 function useNow() {
@@ -324,8 +322,8 @@ interface UnfinishedProps {
   sitting: RunningSitting;
   title: string;
   isBusy: boolean;
-  /** Over a day old: its end has to be typed. */
-  isEndNeeded: boolean;
+  /** The API found it too long to end now: its end has to be typed. */
+  isRefused: boolean;
   onPause: () => void;
   onResume: () => void;
   onEnd: (request: SittingStop) => void;
@@ -336,27 +334,40 @@ interface UnfinishedProps {
   onAsking: () => void;
 }
 
-/** The running or paused timer of this book, and what stopping it asks for. */
-function Unfinished({
-  sitting,
-  title,
-  isBusy,
-  isEndNeeded: isRefused,
-  onPause,
-  onResume,
-  onEnd,
-  onDiscard,
-  onCancel,
-  onAsking,
-}: Readonly<UnfinishedProps>) {
-  const isOld = useNow() - Date.parse(sitting.started_at) > LONGEST;
-  /** When Stop was pressed: the position is still to be given. */
+/** The Stop of one timer: what it still asks for, and the presses that move it on. */
+function useStop(
+  sitting: RunningSitting,
+  isRefused: boolean,
+  { onEnd, onAsking, onCancel }: Pick<UnfinishedProps, 'onEnd' | 'onAsking' | 'onCancel'>,
+) {
+  const now = useNow();
   const [pressedAt, setPressedAt] = useState<number | null>(null);
-  const { asks } = sitting;
-  // Stop on an old running one asks for its end. A paused one ended when it was paused.
-  const isEndDue = isOld && !sitting.paused_at;
-  const isEndNeeded = isRefused || (isEndDue && pressedAt !== null);
-  const isAsked = pressedAt !== null || isEndNeeded;
+  const state = stopState(sitting, { pressedAt, isRefused, now });
+  return {
+    state,
+    press: () => {
+      if (canStopAtOnce(sitting, now)) {
+        onEnd({});
+        return;
+      }
+      setPressedAt(Date.now());
+      onAsking();
+    },
+    cancel: () => {
+      setPressedAt(null);
+      onCancel();
+    },
+    send: (given: SittingStop) => {
+      onEnd(stopRequest(sitting, given, { pressedAt, now: Date.now(), step: state.step }));
+    },
+  };
+}
+
+/** The running or paused timer of this book, and what stopping it asks for. */
+function Unfinished({ sitting, title, isBusy, isRefused, onPause, onResume, onEnd, onDiscard, onCancel, onAsking }: Readonly<UnfinishedProps>) {
+  const now = useNow();
+  const stop = useStop(sitting, isRefused, { onEnd, onAsking, onCancel });
+  const { state } = stop;
   const discard = <Discard isBusy={isBusy} onDiscard={onDiscard} />;
 
   return (
@@ -365,39 +376,24 @@ function Unfinished({
         sitting={sitting}
         title={title}
         isBusy={isBusy}
-        isOld={isOld}
+        isOld={isOverADayOld(sitting, now)}
         onPause={onPause}
         onResume={onResume}
-        onStop={
-          isAsked
-            ? undefined
-            : () => {
-                if (asks || isEndDue) {
-                  setPressedAt(Date.now());
-                  onAsking();
-                } else onEnd({});
-              }
-        }
+        onStop={state.step === 'offered' ? stop.press : undefined}
       />
-      {asks && isAsked ? (
+      {state.step !== 'offered' && state.asks ? (
         <StopForm
-          asks={asks}
+          asks={state.asks}
           isBusy={isBusy}
-          overdue={isEndNeeded ? { startedAt: sitting.started_at, discard } : undefined}
-          onCancel={() => {
-            setPressedAt(null);
-            onCancel();
-          }}
+          overdue={state.step === 'end' ? { startedAt: sitting.started_at, discard } : undefined}
+          onCancel={stop.cancel}
           onStop={(position, times) => {
-            // Sent as how long ago, which a wrong clock on this device cannot spoil. A paused one ended already.
-            const isLate = pressedAt !== null && !isEndNeeded && !sitting.paused_at;
-            const ago = isLate ? Math.round((Date.now() - pressedAt) / 1000) : 0;
-            onEnd({ ...times, position, ...(ago > 0 && { ended_seconds_ago: ago }) });
+            stop.send({ ...times, position });
           }}
         />
       ) : null}
-      {!asks && isEndNeeded ? (
-        <SittingTimesForm startedAt={sitting.started_at} isBusy={isBusy} onSave={onEnd}>
+      {state.step === 'end' && !state.asks ? (
+        <SittingTimesForm startedAt={sitting.started_at} isBusy={isBusy} onSave={stop.send}>
           {discard}
         </SittingTimesForm>
       ) : null}
@@ -448,7 +444,7 @@ function Controls({
     setStopped({ readingId: of, sitting: saved });
   };
   // Over a day, it cannot just end now: the end has to be typed.
-  const isEndNeeded = overdue !== null && overdue === here?.id;
+  const isRefused = overdue !== null && overdue === here?.id;
   const presses = latestPress(start, stop, pause, resume, remove);
   const failure = presses.error;
 
@@ -477,7 +473,7 @@ function Controls({
           sitting={here}
           title={title}
           isBusy={isBusy}
-          isEndNeeded={isEndNeeded}
+          isRefused={isRefused}
           onPause={() => {
             pause.mutate(refOf(here));
           }}
