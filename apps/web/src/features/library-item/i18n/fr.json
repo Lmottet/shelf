@@ -32,9 +32,9 @@
     "readAgainBook": "Relire {{title}}",
     "undo": "Annuler",
     "undoBook": "Annuler : {{title}}",
-    "stopped": "Arrêté.",
+    "abandoned": "Abandonné.",
     "more": "Autres actions : {{title}}",
-    "stop": "Arrêter la lecture",
+    "abandon": "Abandonner la lecture",
     "logProgress": "Noter où j’en suis",
     "timerSaved": "Le chrono est arrêté, ton temps est gardé."
   },

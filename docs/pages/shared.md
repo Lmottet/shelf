@@ -12,7 +12,7 @@ someone outside the group lets you type a name instead.
 ## "Yours" marks
 
 A list of books that is not your own Library marks each book you have: "you have it" (owned or
-borrowed) or "on your Wishlist", and finished, being read or stopped. A wished book reads "You · Wishlist · " followed by where you are with it.
+borrowed) or "on your Wishlist", and finished, being read or abandoned. A wished book reads "You · Wishlist · " followed by where you are with it.
 Other books show nothing. The group shows the marks only, with no Start or Finish.
 
 ## Authors and Series typed by hand
@@ -59,7 +59,7 @@ or Finish beside its mark, in one press, dated today.
 
 ## Confirming
 
-Finishing and stopping a Reading can be taken back on the spot. Nothing else has an undo. A confirmation is asked only when something typed or recorded would be lost for
+Finishing and abandoning a Reading can be taken back on the spot. Nothing else has an undo. A confirmation is asked only when something typed or recorded would be lost for
 good, and it names what goes.
 
 - Asks: removing a book (its rating, notes, Readings, progress, Quotes, Tags and Loans go with it), a Reading, a

@@ -12,7 +12,7 @@ export const en = {
       not_started: 'Not started',
       reading: 'Reading',
       finished: 'Finished',
-      abandoned: 'Stopped',
+      abandoned: 'Abandoned',
     },
     format: {
       physical: 'Print',
@@ -57,7 +57,7 @@ export const en = {
     unavailable: 'The service is busy. Please try again in a moment.',
     conflict: 'This already exists.',
     already_decided: 'This has already been decided.',
-    reading_closed: 'You finished or stopped this book: no more progress can be added to it.',
+    reading_closed: 'You finished or abandoned this book: no more progress can be added to it.',
     progress_out_of_bounds: 'This position is outside the length of the book.',
     entry_date_out_of_range: 'This date is before you started, after you finished, or in the future.',
     sitting_running: 'A timer is already running.',

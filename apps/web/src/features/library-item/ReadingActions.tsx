@@ -27,7 +27,7 @@ import { SittingTimer } from './SittingTimer';
 import { StartReading } from './StartReading';
 
 /** What a Reading just came to during this visit. */
-type Ended = 'finished' | 'stopped' | null;
+type Ended = 'finished' | 'abandoned' | null;
 
 /** Where the book now stands, so that "Finished?" is asked at the end. */
 type OnPosition = (at: { unit: ProgressUnit; position: number }) => void;
@@ -56,8 +56,8 @@ export interface ReadingOptions {
   isCompact?: boolean;
   /** The page places the parts itself, and offers Start where it wants it. */
   arrange?: (parts: ReadingParts) => ReactNode;
-  /** What the menu beside Finish holds; none where the page shows Stop itself. `stop` is a card, `all` a shelf. */
-  menu?: 'none' | 'stop' | 'all';
+  /** What the menu beside Finish holds; none where the page offers to abandon itself. `abandon` is a card, `all` a shelf. */
+  menu?: 'none' | 'abandon' | 'all';
   /** Offers a missing Length beside a book just started here, so that starting never waits for it. */
   isLengthOffered?: boolean;
 }
@@ -155,7 +155,7 @@ function After({ item, page, said, isUndoable, wasTimed, isAskingFinished, isLen
         {/* There before it says anything, so that what it then says is announced. */}
         <p role='status' className='text-sm empty:sr-only'>
           {said === 'finished' ? finished : null}
-          {said === 'stopped' ? t('actions.stopped') : null}
+          {said === 'abandoned' ? t('actions.abandoned') : null}
         </p>
         {said && isUndoable && item.current_reading ? (
           <Button
@@ -221,7 +221,7 @@ interface CopyMenuProps extends Pick<ReadingActionsProps, 'item' | 'page' | 'onE
   pause: ReturnType<typeof useItemTimer>['toggle'];
 }
 
-/** The menu of a book being read, with what stopping it does. */
+/** The menu of a book being read, with what abandoning it does. */
 function CopyMenu({ item, page, readingId, isShelf, isBusy, change, onEnded, onPosition, onFinish, pause }: Readonly<CopyMenuProps>) {
   return (
     <ReadingMenu
@@ -235,13 +235,13 @@ function CopyMenu({ item, page, readingId, isShelf, isBusy, change, onEnded, onP
         page.keepInPlace();
         onPosition(entry);
       }}
-      onStop={() => {
+      onAbandon={() => {
         page.keepInPlace();
         change.mutate(
           { readingId, change: endedToday('abandoned') },
           {
             onSuccess: () => {
-              onEnded('stopped');
+              onEnded('abandoned');
               page.takeFocus();
             },
           },
@@ -417,7 +417,7 @@ function Actions({
 }
 
 /**
- * Start a book not started, finish or stop one being read, take that back, then rate it: one press
+ * Start a book not started, finish or abandon one being read, take that back, then rate it: one press
  * each, dated today. `isJustFinished` lets the page leave out its own rating while the one to give
  * stands below.
  */
@@ -435,7 +435,7 @@ export function useReadingActions(
     setWasElsewhere(true);
     if (ended.as === null) setEnded({ as: 'finished', here: false });
   }
-  // Stopping, and taking back a Finish or a Stop.
+  // Abandoning, and taking back a Finish or an abandon.
   const change = useChangeReading(item.id);
   const actions = (
     <Actions

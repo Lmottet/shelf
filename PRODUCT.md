@@ -12,11 +12,11 @@ A book club or reading group of about 10–50 people, each invited by an Admin. 
 
 ## Product Purpose
 
-Hexbound gives each member one Library of their real books. A Library holds owned books and a Wishlist, Readings (including re-reads and abandoned attempts), ratings, notes and Tags. Members add a book by scanning or typing its ISBN, so they rarely type metadata by hand. Every member sees every Library, so everyone can see what the others hold and are reading. Success is a group whose shelves are complete and kept up to date with little effort, and who can browse each other's Libraries.
+Hexbound gives each member one Library of their real books. A Library holds owned books and a Wishlist, Readings (including re-reads and abandoned attempts), ratings, notes and Tags. Members add a book by scanning or typing its ISBN, so they rarely type metadata by hand. Every member sees every Library (all but its reading times), so everyone can see what the others hold and are reading. Success is a group whose shelves are complete and kept up to date with little effort, and who can browse each other's Libraries.
 
 ## Positioning
 
-Hexbound is a closed, invite-only space for one reading group, not a public social network. There are no ads, no public profiles, no feed and no recommendation algorithm. It records the specific Editions people own: a collector's and a standard Edition of the same work are different Editions, and Format (physical, ebook, audio) is tracked. Everything in a Library is visible to every member. Nobody outside can sign in or browse it, though what a Library command answers in Discord can be read by the channel.
+Hexbound is a closed, invite-only space for one reading group, not a public social network. There are no ads, no public profiles, no feed and no recommendation algorithm. It records the specific Editions people own: a collector's and a standard Edition of the same work are different Editions, and Format (physical, ebook, audio) is tracked. Everything in a Library is visible to every member, but its reading times, which are its owner's alone. Nobody outside can sign in or browse it, though what a Library command answers in Discord can be read by the channel.
 
 ## Operating Context
 
@@ -52,7 +52,7 @@ They apply to both apps, to push notifications and to the Discord bot, which spe
 
 1. **Everyday words.** Copy says "book", not Library Item. `GLOSSARY.md` rules code and docs; "Words on screen" rules copy. French is casual, the way you would say it aloud to a friend (« Ça n’a pas marché », not « L’opération a échoué »), without slang. It says "tu", never "vous", and addresses someone only where that helps, sign-in's description included; sign-in's error messages, the privacy page and the public blog address nobody directly (the English privacy page says "you").
 2. **Warm in few places.** First visit, empty states, a finished book and a Badge get one warm line each. Everything else is plain: no jokes, mascot voice or exclamation marks. Proxy, the mascot, is a comfy visual on the web: silent and delicately interactive, but not the voice.
-3. **Celebrate quietly.** Only a finished book, a Badge or a reached Reading goal, and only if it happened today or yesterday. One line in place, shown once, nothing to dismiss. Stopping a book is neutral.
+3. **Celebrate quietly.** Only a finished book, a Badge or a reached Reading goal, and only if it happened today or yesterday. One line in place, shown once, nothing to dismiss. Abandoning a book is neutral.
 4. **Empty invites, missing is normal.** Your own empty section says what goes there and offers one action. On someone else's Library, empty sections are hidden. Missing covers and metadata are never flagged; ask only when the answer helps right then, such as the page count when a Reading starts.
 5. **A number earns its place.** It feels good, shows a habit, gives an insight or helps you remember. The landing page shows at most two: Reading goal progress if a goal is set, and the Streak if it is alive. It never suggests setting a goal, and a broken Streak goes unmentioned.
 6. **The group as it is now, not as events.** What people are reading, who owns this book, the next Meeting and who is going. No activity feed and no endless scroll. "Reading now" is grouped by person, most recently active first, without dates.
@@ -79,7 +79,7 @@ Every other term keeps its glossary word, in lowercase mid-sentence.
 | User                  | the person's name, "member", "the group"       | le nom de la personne, « membre », « le groupe » |
 | Reading               | started, finished, read twice                  | commencé, terminé, lu deux fois                  |
 | Sitting               | reading time; the timer                        | temps de lecture ; le chrono                     |
-| Abandoned             | stopped                                        | arrêté                                           |
+| Abandoned             | abandoned                                      | abandonné                                        |
 | Loan                  | lent to Marc, borrowed from Marc               | prêté à Marc, emprunté à Marc                    |
 | Streak                | 7 days in a row                                | 7 jours d’affilée (« série » is a Series)        |
 | manual Edition        | a book you added by hand                       | un livre ajouté à la main                        |

@@ -304,7 +304,7 @@ async fn owns_finds_every_word_in_title_or_authors_whatever_case_and_accents(poo
     let (reply, _) = answer(&u, owns("  CAMUS,  etranger ", "fr")).await;
     assert_eq!(
         reply,
-        "L’Étranger, Albert Camus (1942)\u{202f}: Bob (arrêté)\n\
+        "L’Étranger, Albert Camus (1942)\u{202f}: Bob (abandonné)\n\
          L’étranger, Albert Camus (1996)\u{202f}: Ann (pas commencé)"
     );
     // A straight apostrophe finds a curly one.

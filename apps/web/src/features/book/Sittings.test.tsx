@@ -9,16 +9,10 @@ import {
   getListBorrowedLoansUrl,
   getListItemLoansUrl,
   getListItemQuotesUrl,
-  getListLibraryItemLoansUrl,
-  getListLibraryItemProgressEntriesUrl,
-  getListLibraryItemQuotesUrl,
-  getListLibraryItemReadingsUrl,
-  getListLibraryItemSittingsUrl,
   getListReadingsUrl,
   getListSittingsUrl,
   getRemoveSittingUrl,
   getUpdateSittingUrl,
-  getViewLibraryUrl,
   type EditionHolders,
   type OwnLibraryItem,
   type Sitting,
@@ -123,27 +117,6 @@ describe('The reading times of a book', () => {
 
     expect(await screen.findByText('No reading times yet.')).toBeVisible();
     expect(asked).toEqual([['remove']]);
-  });
-
-  it('are shown on another member’s copy', async () => {
-    const item = anItem('Kindred', { finished: '2026-01-20' });
-    fakeLibrary();
-    reads(item, { ...nobody, owners: [{ library_id: 'lib-2', item_id: item.id, lent: false, user: { id: 'u-2', display_name: 'Grace' } }] });
-    server.use(
-      get(getViewLibraryUrl('lib-2'), () =>
-        HttpResponse.json({ library: { id: 'lib-2', is_own: false, owner: { id: 'u-2', display_name: 'Grace' } }, items: [item] }),
-      ),
-      get(getListLibraryItemQuotesUrl('lib-2', item.id), () => HttpResponse.json([])),
-      get(getListLibraryItemLoansUrl('lib-2', item.id), () => HttpResponse.json([])),
-      get(getListLibraryItemReadingsUrl('lib-2', item.id), () => HttpResponse.json([aReading(item, item.current_reading ?? {})])),
-      get(getListLibraryItemProgressEntriesUrl('lib-2', item.id, `${item.id}-r`), () => HttpResponse.json([])),
-      get(getListLibraryItemSittingsUrl('lib-2', item.id, `${item.id}-r`), () => HttpResponse.json([held])),
-    );
-    const { user } = renderApp(`/books/${item.edition.id}?with=lib-2`, en);
-
-    await user.click(await screen.findByRole('button', { name: /^Progress: / }));
-
-    expect(await screen.findByText(/January 10.*· 1 h 00/)).toBeVisible();
   });
 });
 

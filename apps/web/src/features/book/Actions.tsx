@@ -35,7 +35,7 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
     error: latestPress(change, clear, set, removal).error,
     dialog: removal.dialog,
     remove: removal.start,
-    // Stopped books keep theirs on the page: it takes back the Stop.
+    // Abandoned books keep theirs on the page: it takes the abandon back.
     resume: finished
       ? () => {
           change.mutate({ readingId: finished.id, change: resumed });

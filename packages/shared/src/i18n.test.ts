@@ -82,8 +82,8 @@ describe('label keys', () => {
   });
 
   it('says what the labels say', () => {
-    expect(translate('fr', readingStatusLabelKey('abandoned'))).toBe('Arrêté');
-    expect(translate('en', readingStatusLabelKey('abandoned'))).toBe('Stopped');
+    expect(translate('fr', readingStatusLabelKey('abandoned'))).toBe('Abandonné');
+    expect(translate('en', readingStatusLabelKey('abandoned'))).toBe('Abandoned');
     expect(translate('en', formatLabelKey('ebook'))).toBe('Ebook');
   });
 });

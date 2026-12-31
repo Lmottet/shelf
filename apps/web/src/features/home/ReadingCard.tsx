@@ -28,7 +28,7 @@ export function ReadingCard({ item, finishedElsewhere }: Readonly<ReadingCardPro
   };
   const { actions } = useReadingActions(item, page, {
     finishedElsewhere,
-    menu: 'stop',
+    menu: 'abandon',
     arrange: (parts) => <Body item={item} parts={parts} />,
   });
 

@@ -9,12 +9,11 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useMemberLoans, useMemberProgress, useMemberQuotes, useMemberReadings, useMemberSittings } from '@/domain/library-item/member';
+import { useMemberLoans, useMemberProgress, useMemberQuotes, useMemberReadings } from '@/domain/library-item/member';
 import { Rating } from '@/features/library-item/Rating';
 
 import { Section, textLink, touch } from './Parts';
 import { QuoteText } from './Quotes';
-import { useSittingLine } from './Sittings';
 import { TagList, TagPill } from './Tags';
 import { useWording } from './wording';
 
@@ -66,20 +65,6 @@ function TheirProgress({ libraryId, itemId, readingId }: Readonly<Whose & { read
   );
 }
 
-/** Hidden when there is none. */
-function TheirSittings({ libraryId, itemId, readingId }: Readonly<Whose & { readingId: string }>) {
-  const line = useSittingLine();
-  const sittings = useMemberSittings(libraryId, itemId, readingId);
-  if (!sittings.data) return <Failed query={sittings} />;
-  return sittings.data.length === 0 ? null : (
-    <ul className='tabular rounded-lg bg-secondary px-4 py-2 text-sm'>
-      {sittings.data.map((sitting) => (
-        <li key={sitting.id}>{line(sitting)}</li>
-      ))}
-    </ul>
-  );
-}
-
 function TheirReading({ reading, ...whose }: Readonly<Whose & { reading: Reading }>) {
   const { t } = useTranslation('book');
   const { span, outcome } = useWording();
@@ -107,7 +92,6 @@ function TheirReading({ reading, ...whose }: Readonly<Whose & { reading: Reading
       {isShown ? (
         <>
           <TheirProgress {...whose} readingId={reading.id} />
-          <TheirSittings {...whose} readingId={reading.id} />
         </>
       ) : null}
     </li>

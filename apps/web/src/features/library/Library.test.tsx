@@ -287,7 +287,7 @@ describe('My library', () => {
     expect(screen.queryByText('Finished. Rate it?')).not.toBeInTheDocument();
   });
 
-  it('stops a book from its menu, and logs progress from there', async () => {
+  it('abandons a book from its menu, and logs progress from there', async () => {
     const book = anItem('Kindred', { reading: true });
     const held = fakeLibrary(book);
     let sent: unknown;
@@ -306,9 +306,9 @@ describe('My library', () => {
     expect(await screen.findByRole('textbox', { name: 'Page' })).toBeVisible();
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'More actions: Kindred' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Stop reading' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Abandon reading' }));
 
-    expect(await screen.findByText('Stopped.')).toBeVisible();
+    expect(await screen.findByText('Abandoned.')).toBeVisible();
     expect(sent).toMatchObject({ outcome: 'abandoned' });
     expect(screen.getByRole('button', { name: 'Undo: Kindred' })).toBeVisible();
   });
@@ -830,7 +830,7 @@ describe('A position typed from the menu of a book in My library', () => {
 });
 
 describe('A Finish that was refused', () => {
-  it('is said no longer once the book is stopped instead', async () => {
+  it('is said no longer once the book is abandoned instead', async () => {
     const book = anItem('Kindred', { reading: true });
     const held = fakeLibrary(book);
     const readingUrl = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
@@ -847,9 +847,9 @@ describe('A Finish that was refused', () => {
     await finish(user);
     expect(await screen.findByRole('alert')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'More actions: Kindred' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Stop reading' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Abandon reading' }));
 
-    expect(await screen.findByText('Stopped.')).toBeVisible();
+    expect(await screen.findByText('Abandoned.')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

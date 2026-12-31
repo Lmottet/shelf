@@ -163,7 +163,7 @@ describe('Home', () => {
     expect(screen.queryByLabelText('Page')).not.toBeInTheDocument();
   });
 
-  it('keeps a book stopped from its menu, so that it can be taken back', async () => {
+  it('keeps a book abandoned from its menu, so that it can be taken back', async () => {
     const book = aBook('Piranesi', 134, day(-1), 272);
     const held = fakeLibrary(book);
     const urlUpdateReading = apiUrl(getUpdateReadingUrl(book.id, `${book.id}-r`));
@@ -177,7 +177,7 @@ describe('Home', () => {
     const { user } = renderApp('/', en);
 
     await user.click(await screen.findByRole('button', { name: 'More actions: Piranesi' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Stop reading' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Abandon reading' }));
 
     expect(await screen.findByRole('button', { name: 'Undo: Piranesi' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Piranesi' })).toBeVisible();

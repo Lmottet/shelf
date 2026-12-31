@@ -10,7 +10,6 @@
   "chapters_other": "{{count}} chapitres",
   "yourCopy": "Ton exemplaire",
   "finish": "Terminer",
-  "stop": "Arrêter",
   "resume": "Reprendre",
   "clearRating": "Effacer la note",
   "addLength": {
@@ -75,7 +74,7 @@
   "readings": "Lectures",
   "addReading": "Ajouter une lecture passée",
   "startedOn": "Commencé le",
-  "endedOn": "Terminé ou arrêté le",
+  "endedOn": "Terminé ou abandonné le",
   "outcome": "Fin",
   "endsBefore": "Elle ne peut pas finir avant d’avoir commencé.",
   "progress": "Progression",

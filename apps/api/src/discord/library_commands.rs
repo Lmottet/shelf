@@ -173,8 +173,8 @@ fn owner(used: &Invocation, caller: UserId, holding: &Holding, french: bool) -> 
         ReadingStatus::Reading => "reading",
         ReadingStatus::Finished if french => "terminé",
         ReadingStatus::Finished => "finished",
-        ReadingStatus::Abandoned if french => "arrêté",
-        ReadingStatus::Abandoned => "stopped",
+        ReadingStatus::Abandoned if french => "abandonné",
+        ReadingStatus::Abandoned => "abandoned",
     };
     Some(format!("{name} ({status})"))
 }
