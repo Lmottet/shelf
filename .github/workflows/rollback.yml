@@ -26,33 +26,22 @@ jobs:
       SHA: ${{ inputs.sha }}
       OWNER: ${{ github.repository_owner }}
     steps:
-      - name: The SHA is 40 hex chars
-        run: |
-          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be 40 hex chars" >&2; exit 1; }
-      # Full history of main, whatever branch the run was started from.
+      # The script of this run, with the history of every branch: the SHA is held against main's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
           fetch-depth: 0
           persist-credentials: false
-      - name: The commit is on main
-        run: |
-          git merge-base --is-ancestor "$SHA" origin/main || {
-            echo "::error::$SHA is not on main" >&2
-            exit 1
-          }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: The image was published
-        run: |
-          image="ghcr.io/${OWNER,,}/shelf-api:sha-${SHA}"
-          docker manifest inspect "$image" > /dev/null || {
-            echo "::error::There is no image $image, or the registry could not be read (see above)" >&2
-            exit 1
-          }
+      - name: The commit is on main and has an image
+        run: node infra/release.mjs check-rollback
 
   release:
     needs: check
