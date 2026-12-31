@@ -57,12 +57,3 @@ export function useMinutesLength() {
     return hours ? t('entry.hoursMinutes', { hours, minutes: String(minutes).padStart(2, '0') }) : t('entry.minutes', { minutes });
   };
 }
-
-/** The same from a start to an end, less the Pauses; never less than nothing. */
-export function useSittingLength() {
-  const length = useMinutesLength();
-  return (from: string, to: string | number, pausedSeconds = 0) => {
-    const elapsed = new Date(to).getTime() - Date.parse(from) - pausedSeconds * 1000;
-    return length(Math.max(0, Math.floor(elapsed / 60_000)));
-  };
-}

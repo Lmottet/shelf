@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT s.id, s.started_at, s.ended_at,\n                      (SELECT p.paused_at FROM sitting_pauses p\n                       WHERE p.sitting_id = s.id AND p.resumed_at IS NULL) AS paused_at,\n                      (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM p.resumed_at - p.paused_at)), 0)\n                       FROM sitting_pauses p WHERE p.sitting_id = s.id)::bigint\n                          AS \"paused_seconds!\"\n               FROM sittings s WHERE s.id = $1 AND s.reading_id = $2 AND s.user_id = $3",
+  "query": "SELECT s.id, s.started_at, s.ended_at,\n                      (SELECT p.paused_at FROM sitting_pauses p\n                       WHERE p.sitting_id = s.id AND p.resumed_at IS NULL) AS paused_at,\n                      pauses.seconds AS \"paused_seconds!\",\n                      CASE WHEN s.ended_at IS NOT NULL THEN GREATEST(0,\n                          EXTRACT(EPOCH FROM s.ended_at - s.started_at)::bigint - pauses.seconds\n                      ) / 60 END AS \"read_minutes?\"\n               FROM sittings s\n               CROSS JOIN LATERAL (\n                   SELECT COALESCE(SUM(EXTRACT(EPOCH FROM p.resumed_at - p.paused_at)), 0)::bigint\n                       AS seconds\n                   FROM sitting_pauses p WHERE p.sitting_id = s.id\n               ) pauses WHERE s.reading_id = $1 AND s.ended_at IS NOT NULL\n         ORDER BY s.started_at DESC, s.id DESC",
   "describe": {
     "columns": [
       {
@@ -47,12 +47,16 @@
         "name": "paused_seconds!",
         "type_info": "Int8",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "read_minutes?",
+        "type_info": "Int8",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
         "Uuid"
       ]
     },
@@ -61,8 +65,9 @@
       false,
       true,
       null,
+      null,
       null
     ]
   },
-  "hash": "7843e10e66ec9eb57de246b095e5615e9aac4fe7b343133193cea5945d824bad"
+  "hash": "6e8732e57516c8581a0bae5307d330a7b8c02e6abebafbbdf40146cd9ccdc7cb"
 }

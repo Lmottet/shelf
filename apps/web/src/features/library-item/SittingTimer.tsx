@@ -14,6 +14,7 @@ import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { latestPress } from '@/components/feedback/latest-press';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Button } from '@/components/ui/button';
+import { minutesBetween } from '@/domain/library-item/length';
 import {
   useChangeSitting,
   usePauseSitting,
@@ -30,7 +31,7 @@ import { formatShortDateAndTime } from '@/utils/format';
 import { positionTyped, typedOf, type Typed } from './position';
 import { PositionFields } from './PositionFields';
 import { SittingTimesForm } from './SittingTimesForm';
-import { useSittingLength } from './wording';
+import { useMinutesLength } from './wording';
 
 const refOf = (held: RunningSitting) => ({ itemId: held.item_id, readingId: held.reading_id, sittingId: held.id });
 
@@ -86,10 +87,10 @@ function Toggle({ isPaused, title, isBusy, onPause, onResume }: Readonly<ToggleP
 function Running({ sitting, title, isBusy, isOld, onPause, onResume, onStop }: Readonly<RunningProps>) {
   const { t } = useTranslation('libraryItem');
   const language = useLanguage();
-  const length = useSittingLength();
+  const length = useMinutesLength();
   const now = useNow();
   const { started_at, paused_at, paused_seconds } = sitting;
-  const read = length(started_at, paused_at ?? now, paused_seconds);
+  const read = length(minutesBetween(started_at, paused_at ?? now, paused_seconds));
   return (
     <>
       <p className='tabular text-sm'>
@@ -185,15 +186,14 @@ interface StoppedProps {
 /** How long it ran, and the way to correct it. */
 function Stopped({ itemId, readingId, sitting, onSaved }: Readonly<StoppedProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
-  const length = useSittingLength();
+  const length = useMinutesLength();
   const change = useChangeSitting();
   const [isFixing, setIsFixing] = useState(false);
-  const endedAt = sitting.ended_at ?? sitting.started_at;
   return (
     <>
       <div className='flex flex-wrap items-center gap-x-3'>
         <p role='status' className='text-sm font-semibold'>
-          {t('timer.stopped', { duration: length(sitting.started_at, endedAt, sitting.paused_seconds) })}
+          {t('timer.stopped', { duration: length(sitting.read_minutes ?? 0) })}
         </p>
         {isFixing ? null : (
           <Button

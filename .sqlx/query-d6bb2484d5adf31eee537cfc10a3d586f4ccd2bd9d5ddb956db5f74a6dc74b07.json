@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id AS item_id, s.reading_id,\n                  e.id AS edition_id, e.title, e.format AS \"format: Format\",\n                  r.outcome IS NOT NULL AS \"ended!\"\n           FROM sittings s\n           JOIN readings r ON r.id = s.reading_id\n           JOIN library_items i ON i.id = r.library_item_id\n           JOIN editions e ON e.id = i.edition_id\n           WHERE s.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "library_items",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "reading_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sittings",
+            "name": "reading_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "edition_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "format: Format",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "format"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "ended!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "d6bb2484d5adf31eee537cfc10a3d586f4ccd2bd9d5ddb956db5f74a6dc74b07"
+}

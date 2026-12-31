@@ -67,7 +67,7 @@ function timer({ running = null, isTooLong = false }: { running?: RunningSitting
       if (isTooLong && !times.ended_at) return problemResponse(aProblem(422, 'sitting_too_long'));
       const started_at = held.running?.started_at ?? ago(35);
       held.running = null;
-      return HttpResponse.json({ id: 's', started_at, ended_at: times.ended_at ?? ago(0), paused_seconds: 0 });
+      return HttpResponse.json({ id: 's', started_at, ended_at: times.ended_at ?? ago(0), paused_seconds: 0, read_minutes: 35 });
     }),
     post(getPauseSittingUrl(':id', ':readingId', ':sittingId'), () => {
       asked.push(['pause']);
@@ -82,7 +82,7 @@ function timer({ running = null, isTooLong = false }: { running?: RunningSitting
     patch(getUpdateSittingUrl(':id', ':readingId', ':sittingId'), async ({ request }) => {
       const times = (await request.json()) as Partial<Sitting>;
       asked.push(['fix', times]);
-      return HttpResponse.json({ id: 's', started_at: ago(35), ended_at: ago(0), paused_seconds: 0, ...times });
+      return HttpResponse.json({ id: 's', started_at: ago(35), ended_at: ago(0), paused_seconds: 0, read_minutes: 35, ...times });
     }),
   );
   return asked;

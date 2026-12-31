@@ -11,7 +11,7 @@ import { Loading } from '@/components/feedback/Loading';
 import { Button } from '@/components/ui/button';
 import { useAddSitting, useChangeSitting, useRemoveSitting, useSittings } from '@/domain/library-item/sittings';
 import { SittingTimesForm } from '@/features/library-item/SittingTimesForm';
-import { useSittingLength } from '@/features/library-item/wording';
+import { useMinutesLength } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
 import { formatMeetingDay, formatMeetingTimes } from '@/utils/format';
 
@@ -20,11 +20,11 @@ import { AskFirst, Failure, touch, useEditing } from './Parts';
 /** "Saturday 10 January · 20:00 – 21:00 · 1 h 00"; a running one has only its start. */
 export function useSittingLine() {
   const language = useLanguage();
-  const length = useSittingLength();
+  const length = useMinutesLength();
   const [now] = useState(() => Date.now());
-  return ({ started_at, ended_at, paused_seconds }: Sitting) => {
+  return ({ started_at, ended_at, read_minutes }: Sitting) => {
     const when = `${formatMeetingDay(started_at, language, now)} · ${formatMeetingTimes(started_at, ended_at, language, now)}`;
-    return ended_at ? `${when} · ${length(started_at, ended_at, paused_seconds)}` : when;
+    return read_minutes == null ? when : `${when} · ${length(read_minutes)}`;
   };
 }
 
