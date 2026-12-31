@@ -7,4 +7,6 @@ ALTER TABLE users ADD COLUMN disabled_at timestamptz;
 
 -- Null once an Admin changes the User's email, until they sign in with the
 -- account of the new one.
+-- The previous release never reads google_sub out of a row, it only searches by it.
+-- squawk-ignore ban-drop-not-null
 ALTER TABLE users ALTER COLUMN google_sub DROP NOT NULL;

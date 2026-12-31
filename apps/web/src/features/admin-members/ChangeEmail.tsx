@@ -25,6 +25,13 @@ import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useChangeMemberEmail } from '@/domain/member/queries';
 
+const refusals = [
+  ['validation', 'invite.notEmail'],
+  ['email_of_user', 'email.ofUser'],
+  ['email_of_admin', 'email.ofAdmin'],
+  ['email_invited', 'email.invited'],
+] as const;
+
 /** The content of the dialog. Mounted only while it is open, so that each opening starts afresh. */
 function ChangeEmailForm({ user, name, onChanged }: Readonly<{ user: UserSummary; name: string; onChanged: () => void }>) {
   const { t } = useTranslation(['adminMembers', 'errors']);
@@ -32,11 +39,13 @@ function ChangeEmailForm({ user, name, onChanged }: Readonly<{ user: UserSummary
   const change = useChangeMemberEmail();
   const { setError } = form;
   const { isDirty } = useFormState({ control: form.control });
-  const isNotEmail = change.error instanceof ApiError && change.error.code === 'validation';
+  const code = change.error instanceof ApiError ? change.error.code : null;
+  // What is wrong with the address itself goes under its field.
+  const refusal = refusals.find(([refused]) => refused === code)?.[1];
 
   useEffect(() => {
-    if (isNotEmail) setError('email', { message: 'invite.notEmail' }, { shouldFocus: true });
-  }, [change.error, isNotEmail, setError]);
+    if (refusal) setError('email', { message: refusal }, { shouldFocus: true });
+  }, [change.error, refusal, setError]);
 
   const send = form.handleSubmit(async ({ email }) => {
     if (change.isPending) return;
@@ -66,7 +75,7 @@ function ChangeEmailForm({ user, name, onChanged }: Readonly<{ user: UserSummary
             >
               {(input) => <Input type='email' autoComplete='off' isTouchSized {...input} />}
             </Field>
-            {!isNotEmail && change.error ? <ErrorAlert>{t(errorMessageKey(change.error))}</ErrorAlert> : null}
+            {!refusal && change.error ? <ErrorAlert>{t(errorMessageKey(change.error))}</ErrorAlert> : null}
             <DialogFooter>
               <DialogClose asChild>
                 <Button type='button' variant='outline' isTouchSized>

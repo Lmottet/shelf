@@ -49,9 +49,7 @@
   "awaited": "Nouvelle connexion attendue",
   "disable": {
     "action": "Désactiver",
-    "named": "Désactiver {{name}}",
-    "title": "Désactiver {{name}} ?",
-    "description": "Toutes ses sessions sont fermées et la connexion reste impossible jusqu’à la réactivation. Rien n’est supprimé."
+    "named": "Désactiver {{name}}"
   },
   "enable": {
     "action": "Réactiver",
@@ -62,6 +60,9 @@
     "named": "Changer l’e-mail de {{name}}",
     "description": "Toutes ses sessions sont fermées, son lien Discord est retiré et son compte Google actuel ne marche plus. Tout le reste est conservé.",
     "label": "Nouvelle adresse e-mail",
-    "submit": "Changer"
+    "submit": "Changer",
+    "ofUser": "Cette adresse appartient à un autre membre.",
+    "ofAdmin": "Cette adresse est réservée à un administrateur.",
+    "invited": "Cette adresse est invitée : il faut d’abord annuler l’invitation."
   }
 }

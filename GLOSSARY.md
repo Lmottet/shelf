@@ -211,7 +211,7 @@ A message the bot posts in a Guild's post channel about a Meeting: when it is an
 _Avoid_: Meeting announcement, event post
 
 **Discord link**:
-The pairing of one Discord identity with one User, so the bot knows whose Library a Library command is about. One-to-one in both directions. Made by the User on the web, ended by the User, and gone when the User is removed.
+The pairing of one Discord identity with one User, so the bot knows whose Library a Library command is about. One-to-one in both directions. Made by the User on the web, ended by the User, and gone when the User is removed or an Admin changes their email.
 _Avoid_: Connection, Discord account (the thing linked is an identity, not an account), integration
 
 **Link request**:

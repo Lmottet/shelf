@@ -278,7 +278,7 @@ const disabledUrl = apiUrl(getDisableUserUrl(':id'));
 const emailUrl = apiUrl(getChangeUserEmailUrl(':id'));
 
 describe('disabling a member', () => {
-  it('asks first, then marks them, and enables them again in one press', async () => {
+  it('marks them, and enables them again, each in one press', async () => {
     const lists = api();
     server.use(
       http.put(disabledUrl, () => {
@@ -293,9 +293,6 @@ describe('disabling a member', () => {
     const { user } = renderApp('/admin/members', en);
 
     await user.click(await screen.findByRole('button', { name: 'Disable Zoé' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Disable Zoé?' });
-    expect(dialog).toHaveTextContent('Nothing is deleted');
-    await user.click(within(dialog).getByRole('button', { name: 'Disable' }));
 
     const enable = await screen.findByRole('button', { name: 'Enable Zoé' });
     expect(await memberAt(1)).toHaveTextContent('Disabled');

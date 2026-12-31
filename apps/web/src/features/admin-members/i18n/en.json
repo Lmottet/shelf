@@ -49,9 +49,7 @@
   "awaited": "Waiting for their new sign-in",
   "disable": {
     "action": "Disable",
-    "named": "Disable {{name}}",
-    "title": "Disable {{name}}?",
-    "description": "They’re signed out everywhere and can’t sign in until you enable them again. Nothing is deleted."
+    "named": "Disable {{name}}"
   },
   "enable": {
     "action": "Enable",
@@ -62,6 +60,9 @@
     "named": "Change the email of {{name}}",
     "description": "They’re signed out everywhere, their Discord link is removed and their current Google account stops working. They keep everything else.",
     "label": "New email address",
-    "submit": "Change"
+    "submit": "Change",
+    "ofUser": "This address belongs to another member.",
+    "ofAdmin": "This address is kept for an admin.",
+    "invited": "This address is invited: revoke the invitation first."
   }
 }
