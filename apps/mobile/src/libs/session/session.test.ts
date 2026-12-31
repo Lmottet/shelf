@@ -105,6 +105,16 @@ describe('sign-in', () => {
     expect(h.store.data.get('session.token')).toBe(TOKEN);
   });
 
+  it('signs in when only the User cannot be cached', async () => {
+    const h = harness();
+    const set = h.store.set.bind(h.store);
+    h.store.set = (key, value) => (key === 'session.me' ? Promise.reject(new Error('disk full')) : set(key, value));
+    await h.state().signIn();
+
+    expect(h.state().status).toBe('signedIn');
+    expect(h.store.data.get('session.token')).toBe(TOKEN);
+  });
+
   it('asks a User without a display name to choose one first', async () => {
     const h = harness({ me: NEWCOMER });
     await h.state().signIn();
@@ -517,6 +527,15 @@ describe('choosing a display name', () => {
     expect(h.state().status).toBe('needsDisplayName');
   });
 
+  it('shows home when the saved User cannot be cached', async () => {
+    const h = await needingAName();
+    h.store.set = () => Promise.reject(new Error('disk full'));
+
+    expect(await h.state().chooseDisplayName('Ada', 'en')).toBeUndefined();
+    expect(h.state()).toMatchObject({ status: 'signedIn', me: { display_name: 'Ada' } });
+    expect(h.reported).toHaveLength(1);
+  });
+
   it('saves the trimmed name with the language on screen, keeps the new User and shows home', async () => {
     const h = await needingAName();
     h.answers['PATCH /me'] = () => Response.json({ ...NEWCOMER, display_name: 'Ada L.' });
@@ -713,6 +732,48 @@ describe('sign-out', () => {
     expect(h.google.signOuts).toBe(1);
   });
 
+  it('lets a sign-in made while the server is still answering keep its Session', async () => {
+    const google = fakeGoogle();
+    const asked: string[] = [];
+    const { signIn, signOut } = google;
+    google.signIn = () => (asked.push('picker'), signIn());
+    google.signOut = () => (asked.push('forget'), signOut());
+    const h = harness({ google });
+    await h.state().signIn();
+    const answered = deferred<Response>();
+    h.answers['POST /auth/logout'] = () => answered.promise;
+    const signedOut = h.state().signOut();
+
+    await h.state().signIn();
+    answered.resolve(new Response(null, { status: 204 }));
+    await signedOut;
+
+    expect(h.state().status).toBe('signedIn');
+    expect(h.store.data.get('session.token')).toBe(NEXT_TOKEN);
+    // The first account is forgotten before the picker opens again, never after.
+    expect(asked).toEqual(['picker', 'forget', 'picker']);
+  });
+
+  it('keeps the next token when the last one is slow to be deleted', async () => {
+    const h = harness();
+    await h.state().signIn();
+    const deletes = deferred<undefined>();
+    const remove = h.store.delete.bind(h.store);
+    h.store.delete = async (key) => {
+      await deletes.promise;
+      await remove(key);
+    };
+    const signedOut = h.state().signOut();
+    const signedIn = h.state().signIn();
+    // Long enough for a sign-in that did not wait to have stored its token.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    deletes.resolve(undefined);
+    await Promise.all([signedOut, signedIn]);
+
+    expect(h.state().status).toBe('signedIn');
+    expect(h.store.data.get('session.token')).toBe(NEXT_TOKEN);
+  });
+
   it('still revokes the Session on the server when the stored token cannot be deleted', async () => {
     const h = harness();
     await h.state().signIn();
@@ -737,6 +798,18 @@ describe('sign-out', () => {
     expect(h.state()).toMatchObject({ status: 'signedOut', notice: undefined });
     expect(h.store.data.size).toBe(0);
     expect(h.google.signOuts).toBe(1);
+  });
+
+  it('revokes the Session on the server without waiting for Google', async () => {
+    const google = fakeGoogle();
+    google.signOut = () => deferred<undefined>().promise;
+    const h = harness({ google });
+    await h.state().signIn();
+    void h.state().signOut();
+
+    await vi.waitFor(() => {
+      expect(h.routes()).toContain('POST /auth/logout');
+    });
   });
 
   it('still ends signed out when Google sign-out fails', async () => {

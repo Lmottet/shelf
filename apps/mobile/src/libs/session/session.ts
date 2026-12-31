@@ -107,6 +107,8 @@ const LOGOUT_TIMEOUT_MS = 5000;
 export function createSession({ api, google, store, queryClient, reporting }: SessionDeps): Session {
   let token: string | undefined;
   let epoch = 0;
+  /** What ended Sessions still have to remove from the phone: a sign-in waits for it. */
+  let clearing: Promise<unknown> = Promise.resolve();
   /** The running Session's; replaced when it ends, so a slow save never holds up the next one. */
   let languageSwitch = newLanguageSwitch();
   /** Calls whose 401 is not "the Session ended": the sign-in refusal, and logout with a revoked token. */
@@ -184,7 +186,7 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
         return displayNameRefusal(error);
       }
       if (started !== epoch) return undefined;
-      if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return undefined;
+      if (!(await cacheMe(started, me))) return undefined;
       show(me);
       return undefined;
     },
@@ -202,11 +204,7 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
       }
       const { me } = get();
       if (started !== epoch || !me) return true;
-      try {
-        await persist(started, ME_KEY, JSON.stringify(me));
-      } catch {
-        // Only what the next launch shows until `/me` answers.
-      }
+      await cacheMe(started, me);
       return saved;
     },
 
@@ -219,6 +217,8 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
 
   /** Returns why sign-in failed, or nothing when it succeeded or was overtaken by the end of the Session. */
   async function signInOnce(started: number): Promise<SignInError | undefined> {
+    // A late delete would take the new token, and a late Google sign-out the new account.
+    await clearing;
     const picked = await google.signIn();
     if (picked.type === 'cancelled') return 'cancelled';
     if (picked.type === 'error') return picked.reason;
@@ -262,7 +262,7 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
       if (started !== epoch) return 'ended';
       const shown = session.getState().me;
       const me = shown && mayBeOutdated() ? { ...answer, language: shown.language } : answer;
-      if (!(await persist(started, ME_KEY, JSON.stringify(me)))) return 'ended';
+      if (!(await cacheMe(started, me))) return 'ended';
       // Storing it took a moment: a language switched meanwhile stays.
       const now = session.getState().me;
       show(now && mayBeOutdated() ? { ...me, language: now.language } : me);
@@ -285,6 +285,19 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
     return false;
   }
 
+  /**
+   * `persist` of the cached Me, which only the next launch shows until `/me` answers: a write that
+   * fails is reported and changes nothing else.
+   */
+  async function cacheMe(started: number, me: Me): Promise<boolean> {
+    try {
+      return await persist(started, ME_KEY, JSON.stringify(me));
+    } catch (error) {
+      reporting.reportError(error);
+      return started === epoch;
+    }
+  }
+
   function newLanguageSwitch() {
     const started = epoch;
     return createLanguageSwitch({
@@ -301,7 +314,7 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
     session.setState({ status: isDisplayNameMissing(me) ? 'needsDisplayName' : 'signedIn', me });
   }
 
-  /** Clears everything about the Session at once, then tells the server and Google (best effort). */
+  /** Clears everything about the Session at once, then the phone's storage, then tells the server; Google is forgotten alongside. */
   async function endSession(notice?: 'sessionEnded') {
     epoch += 1;
     languageSwitch = newLanguageSwitch();
@@ -309,8 +322,11 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
     token = undefined;
     queryClient.clear();
     session.setState({ status: 'signedOut', me: undefined, error: undefined, notice });
-    // A failed delete must not stop the logout below: a token left behind is then a revoked one.
-    await Promise.allSettled([store.delete(TOKEN_KEY), store.delete(ME_KEY)]);
+    // Settled, not all: a failed delete must not stop the logout below.
+    const deleted = Promise.allSettled([store.delete(TOKEN_KEY), store.delete(ME_KEY)]);
+    clearing = Promise.allSettled([clearing, deleted, forgetGoogleAccount()]);
+    // Google is not waited for here: it must not hold the token's revocation back.
+    await deleted;
     // The bearer getter is already empty, so the ended token goes in the header itself.
     if (ending && notice === undefined) {
       try {
@@ -320,7 +336,7 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
         reporting.reportError(error);
       }
     }
-    await forgetGoogleAccount();
+    await clearing;
   }
 
   async function forgetGoogleAccount() {
