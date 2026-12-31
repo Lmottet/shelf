@@ -1,5 +1,3 @@
-import { useEffect } from 'react';
-
 import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +7,7 @@ import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChang
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
+import { useRefusal } from '@/components/form/use-refusal';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Form } from '@/components/ui/form';
@@ -53,11 +52,10 @@ export function InviteForm() {
   const invite = useInvite();
   const users = useUsers();
   const invitations = useInvitations();
-  const { setError } = form;
   const { isDirty } = useFormState({ control: form.control });
 
   // The API has one `conflict` for both: the lists, read again since, say which.
-  const refused = (error: unknown) => {
+  const refused = (error: Error) => {
     if (!(error instanceof ApiError)) return null;
     if (error.code === 'validation') return 'invite.notEmail';
     if (error.code !== 'conflict') return null;
@@ -66,11 +64,10 @@ export function InviteForm() {
     const isPending = invitations.data?.some((one) => one.status === 'pending' && one.email === asked);
     return isPending ? 'invite.pending' : 'invite.taken';
   };
-  const refusal = refused(invite.error);
-
-  useEffect(() => {
-    if (refusal) setError('email', { message: refusal }, { shouldFocus: true });
-  }, [invite.error, refusal, setError]);
+  const failure = useRefusal(form, invite.error, (error) => {
+    const message = refused(error);
+    return message ? { field: 'email', message } : undefined;
+  });
 
   if (invite.data) return <Invited email={invite.data.email} />;
 
@@ -96,7 +93,7 @@ export function InviteForm() {
             >
               {(input) => <Input type='email' autoComplete='off' isTouchSized {...input} />}
             </Field>
-            {!refusal && invite.error ? <ErrorAlert>{t(errorMessageKey(invite.error))}</ErrorAlert> : null}
+            {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
             <DialogFooter>
               <DialogClose asChild>
                 <Button type='button' variant='outline' isTouchSized>

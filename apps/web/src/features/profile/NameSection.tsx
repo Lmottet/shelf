@@ -3,12 +3,13 @@ import { useRouteContext } from '@tanstack/react-router';
 import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { displayNameRefusal, displayNameRefusalMessageKey, validateDisplayName } from '@shelf/shared';
+import { displayNameRefusal, displayNameRefusalMessageKey, errorMessageKey, validateDisplayName } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
+import { useRefusal } from '@/components/form/use-refusal';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -37,16 +38,14 @@ export function NameSection() {
         // What was typed during the save stays, still to be saved.
         form.reset({ displayName: saved.display_name ?? check.value }, { keepValues: form.getValues('displayName') !== displayName });
       },
-      onError: (error) => {
-        const refusal = displayNameRefusal(error);
-        if ('reason' in refusal) form.setError('displayName', { message: displayNameRefusalMessageKey(refusal) }, { shouldFocus: true });
-      },
     });
   });
 
   // A refusal with a reason shows on the field; anything else, by the button.
-  const refusal = rename.error === null ? undefined : displayNameRefusal(rename.error);
-  const failure = refusal === undefined || 'reason' in refusal ? undefined : refusal;
+  const failure = useRefusal(form, rename.error, (error) => {
+    const refusal = displayNameRefusal(error);
+    return 'reason' in refusal ? { field: 'displayName', message: displayNameRefusalMessageKey(refusal) } : undefined;
+  });
 
   return (
     <FieldMessagesContext value={namespaces}>
@@ -61,7 +60,7 @@ export function NameSection() {
               {t('save')}
             </Button>
           </div>
-          {failure === undefined ? null : <ErrorAlert>{t(displayNameRefusalMessageKey(failure))}</ErrorAlert>}
+          {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           <p className='text-sm wrap-anywhere text-muted-foreground'>{me.email}</p>
         </form>
       </Form>

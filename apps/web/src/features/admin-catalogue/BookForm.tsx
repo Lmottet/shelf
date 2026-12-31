@@ -8,6 +8,7 @@ import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Field } from '@/components/form/Field';
 import { FieldMessagesContext } from '@/components/form/field-messages';
+import { useRefusal } from '@/components/form/use-refusal';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -82,12 +83,12 @@ function useSave(edition: Edition, form: UseFormReturn<BookValues>) {
           if (JSON.stringify(now[name]) !== JSON.stringify(values[name])) form.setValue(name, now[name], { shouldDirty: true });
         }
       },
-      onError: (error) => {
-        if (change.isbn13 !== undefined && isConflict(error)) form.setError('isbn', { message: 'book.isbnTaken' }, { shouldFocus: true });
-      },
     });
   });
-  return { correct, save };
+  const failure = useRefusal(form, correct.error, (error) =>
+    correct.variables?.isbn13 !== undefined && isConflict(error) ? { field: 'isbn', message: 'book.isbnTaken' } : undefined,
+  );
+  return { correct, save, failure };
 }
 
 /** Every field of a book, corrected for everyone with one Save. */
@@ -99,9 +100,8 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
   const [authors, author] = useWatch({ control, name: ['authors', 'author'] });
   const { isDirty } = useFormState({ control: form.control });
   useDirty(isDirty);
-  const { correct, save } = useSave(edition, form);
+  const { correct, save, failure } = useSave(edition, form);
   const hasTooManyAuthors = authors.length > LIMITS.editionAuthors;
-  const isIsbnTaken = correct.variables?.isbn13 !== undefined && isConflict(correct.error);
 
   const number = (name: 'pages' | 'chapters' | 'hours' | 'minutes' | 'year', max: number) => (
     <Field control={control} name={name} label={t(`book.${name}`)} className='w-28' messageValues={{ max }} rules={rules[name]}>
@@ -178,7 +178,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
             {(field) => <Input type='url' autoComplete='off' isTouchSized {...field} value={field.value} />}
           </Field>
           {/* A taken ISBN is said under its field. */}
-          {!isIsbnTaken && correct.error ? <ErrorAlert>{t(errorMessageKey(correct.error))}</ErrorAlert> : null}
+          {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           <div className='flex items-center gap-3'>
             <Button type='submit' isTouchSized disabled={correct.isPending}>
               {t('save')}
