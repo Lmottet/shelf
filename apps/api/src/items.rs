@@ -34,7 +34,7 @@ use crate::{
     users::UserName,
 };
 
-const MAX_NOTES_CHARS: usize = 20_000;
+const MAX_NOTES_CHARS: usize = crate::limits::NOTES_CHARS;
 
 /// Free text on a Library Item: its notes and a Quote's comment share the cap.
 pub(crate) fn check_free_text(field: &str, text: Option<&str>) -> Result<(), ApiError> {

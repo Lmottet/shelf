@@ -65,7 +65,7 @@ impl Position {
 pub(crate) struct Label(String);
 
 impl Label {
-    pub(crate) const MAX_CHARS: usize = 50;
+    pub(crate) const MAX_CHARS: usize = crate::limits::SERIES_POSITION_CHARS;
 
     pub(crate) fn parse(raw: &str) -> Option<Self> {
         text::typed(raw, Self::MAX_CHARS).map(Self)

@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Meeting, MeetingChanges, NewMeeting } from '@shelf/contract/model';
-import { errorMessageKey } from '@shelf/shared';
+import { errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ReferencePicker } from '@/features/reference-picker/ReferencePicker';
 
-import { changesOf, endOf, inputOf, instantOf, isDay, isWebAddress, MAX_REFERENCES, valuesOf, type MeetingValues } from './form-values';
+import { changesOf, endOf, inputOf, instantOf, isDay, isWebAddress, valuesOf, type MeetingValues } from './form-values';
 
 /** Who hears of a save, going by the start typed. */
 function WhoIsTold({ start, isNew }: Readonly<{ start: string | null; isNew: boolean }>) {
@@ -115,7 +115,7 @@ export function MeetingForm({ meeting, isBusy, error, isLeaving, onSave }: Reado
               <p className='text-xs text-muted-foreground'>{t('form.paris')}</p>
             </fieldset>
             <Field control={form.control} name='place' label={t('form.place')}>
-              {(field) => <Input autoComplete='off' maxLength={200} {...field} />}
+              {(field) => <Input autoComplete='off' maxLength={LIMITS.meetingPlace} {...field} />}
             </Field>
             <Field
               control={form.control}
@@ -123,15 +123,17 @@ export function MeetingForm({ meeting, isBusy, error, isLeaving, onSave }: Reado
               label={t('form.link')}
               rules={{ validate: (link) => !link.trim() || isWebAddress(link.trim()) || 'form.linkInvalid' }}
             >
-              {(field) => <Input type='url' autoComplete='off' maxLength={2000} {...field} />}
+              {(field) => <Input type='url' autoComplete='off' maxLength={LIMITS.meetingLink} {...field} />}
             </Field>
             <Controller
               control={form.control}
               name='references'
-              render={({ field }) => <ReferencePicker label={t('books.label')} value={field.value} onChange={field.onChange} max={MAX_REFERENCES} />}
+              render={({ field }) => (
+                <ReferencePicker label={t('books.label')} value={field.value} onChange={field.onChange} max={LIMITS.meetingReferences} />
+              )}
             />
             <Field control={form.control} name='description' label={t('form.description')}>
-              {(field) => <Textarea rows={5} maxLength={2000} {...field} />}
+              {(field) => <Textarea rows={5} maxLength={LIMITS.meetingDescription} {...field} />}
             </Field>
             <div className='flex flex-col items-start gap-2'>
               {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}

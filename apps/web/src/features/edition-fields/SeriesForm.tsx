@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, SeriesMembership } from '@shelf/contract/model';
-import { errorMessageKey } from '@shelf/shared';
+import { errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
@@ -61,7 +61,7 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
                   rules={{ validate: (typed) => typed.trim() !== '' || 'seriesRequired' }}
                   className='min-w-40 flex-1 gap-1.5'
                 >
-                  {(input) => <Input list={`${id}-found`} autoFocus autoComplete='off' maxLength={500} className={field} {...input} />}
+                  {(input) => <Input list={`${id}-found`} autoFocus autoComplete='off' maxLength={LIMITS.name} className={field} {...input} />}
                 </Field>
                 <datalist id={`${id}-found`}>
                   {found.data?.map((series) => (
@@ -71,7 +71,7 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
               </>
             )}
             <Field control={form.control} name='position' label={t('seriesPosition')} className='gap-1.5'>
-              {(input) => <Input maxLength={50} className={`tabular w-24 ${field}`} {...input} />}
+              {(input) => <Input maxLength={LIMITS.seriesPosition} className={`tabular w-24 ${field}`} {...input} />}
             </Field>
             {/* A new one's fields start at the top: level with their controls, under the labels. */}
             <div className={cn('flex gap-1', !entry && 'sm:pt-5')}>

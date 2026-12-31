@@ -16,8 +16,6 @@ export interface MeetingValues {
   references: BookOrSeries[];
 }
 
-export const MAX_REFERENCES = 10;
-
 export const chosen = (reference: MeetingReference): BookOrSeries =>
   reference.kind === 'series' ? chosenSeries(reference.series) : chosenBook(reference.edition);
 

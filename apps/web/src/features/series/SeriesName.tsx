@@ -2,7 +2,7 @@ import { useId, useRef, useState, type SubmitEvent } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { errorMessageKey } from '@shelf/shared';
+import { errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -60,7 +60,7 @@ function RenameForm({ id, name, onClose }: Readonly<{ id: string; name: string; 
             id={fieldId}
             autoFocus
             autoComplete='off'
-            maxLength={500}
+            maxLength={LIMITS.name}
             aria-invalid={isMissing}
             aria-describedby={isMissing ? errorId : undefined}
             className='max-sm:h-11'

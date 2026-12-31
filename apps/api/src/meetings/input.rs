@@ -8,9 +8,9 @@ use super::references::MeetingReferenceInput;
 use crate::{error::ApiError, extract::Patch, text};
 
 /// The database's CHECKs say the same as these three.
-const MAX_PLACE_CHARS: usize = 200;
-const MAX_LINK_CHARS: usize = 2_000;
-const MAX_DESCRIPTION_CHARS: usize = 2_000;
+const MAX_PLACE_CHARS: usize = crate::limits::MEETING_PLACE_CHARS;
+const MAX_LINK_CHARS: usize = crate::limits::MEETING_LINK_CHARS;
+const MAX_DESCRIPTION_CHARS: usize = crate::limits::MEETING_DESCRIPTION_CHARS;
 
 /// An instant as it was sent, in RFC 3339 with any offset.
 #[derive(Clone, Copy, Deserialize)]

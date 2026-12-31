@@ -3,7 +3,7 @@ import { useEffect, useId, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { ApiError, errorMessageKey } from '@shelf/shared';
+import { ApiError, errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -93,7 +93,7 @@ export function TagForm({ initial, submit, taken, isPending, error, onSubmit }: 
       <Form {...form}>
         <form noValidate className='flex flex-col gap-5' onSubmit={(event) => void save(event)}>
           <Field control={form.control} name='name' label={t('name')} rules={{ validate: (typed) => typed.trim() !== '' || 'nameRequired' }}>
-            {(input) => <Input autoComplete='off' maxLength={50} className='max-sm:h-11' {...input} />}
+            {(input) => <Input autoComplete='off' maxLength={LIMITS.tagName} className='max-sm:h-11' {...input} />}
           </Field>
           <ColorChoice
             value={color}

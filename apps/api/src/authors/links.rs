@@ -18,7 +18,7 @@ use crate::{
 
 /// The most Authors a User or an Admin may give one Edition: each new name is
 /// its own insert, made while holding [`lock`].
-const MAX_GIVEN: usize = 50;
+const MAX_GIVEN: usize = crate::limits::EDITION_AUTHORS;
 
 /// An Author as an Edition lists them.
 #[derive(Debug, Clone, Serialize, ToSchema)]

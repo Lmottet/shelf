@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem } from '@shelf/contract/model';
+import { LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { Button } from '@/components/ui/button';
@@ -26,7 +27,7 @@ function NotesForm({ item, onClose }: Readonly<{ item: OwnLibraryItem; onClose: 
       <Textarea
         aria-label={t('notes')}
         autoFocus
-        maxLength={20_000}
+        maxLength={LIMITS.notes}
         value={text}
         onChange={(event) => {
           setText(event.target.value);

@@ -2,7 +2,7 @@ import { useId, useState, type SyntheticEvent } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { errorMessageKey } from '@shelf/shared';
+import { errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Button } from '@/components/ui/button';
@@ -50,7 +50,7 @@ function ImageForm({ postId, file, onAdded, onCancel }: Readonly<ImageFormProps>
         <Input
           id={id}
           autoComplete='off'
-          maxLength={300}
+          maxLength={LIMITS.imageAlt}
           value={description}
           onChange={(event) => {
             setDescription(event.target.value);

@@ -17,7 +17,7 @@ use crate::{
     references::hold_targets,
 };
 
-const MAX_REFERENCES: usize = 30;
+const MAX_REFERENCES: usize = crate::limits::POST_REFERENCES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]

@@ -21,6 +21,7 @@ pub mod isbn;
 pub(crate) mod items;
 pub(crate) mod language;
 pub(crate) mod libraries;
+pub(crate) mod limits;
 pub(crate) mod loans;
 pub mod lookup;
 pub(crate) mod meetings;

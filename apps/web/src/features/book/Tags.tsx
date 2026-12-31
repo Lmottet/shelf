@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
+import { LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
@@ -71,7 +72,7 @@ function Suggest({ name }: Readonly<{ name: string }>) {
       <Label htmlFor={id}>{t('suggestNote')}</Label>
       <Textarea
         id={id}
-        maxLength={1000}
+        maxLength={LIMITS.tagNote}
         className='min-h-16'
         value={note}
         onChange={(event) => {
@@ -149,7 +150,7 @@ function Picker({ attached, onPick }: Readonly<{ attached: ReadonlySet<string>; 
           id={id}
           autoFocus
           autoComplete='off'
-          maxLength={50}
+          maxLength={LIMITS.tagName}
           className={field}
           value={text}
           onChange={(event) => {

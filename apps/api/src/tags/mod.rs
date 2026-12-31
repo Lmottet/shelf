@@ -22,7 +22,7 @@ use crate::{
     state::AppState,
 };
 
-const MAX_NAME_CHARS: usize = 50;
+const MAX_NAME_CHARS: usize = crate::limits::TAG_NAME_CHARS;
 
 /// A Tag on the global list, or applied to a Library Item.
 #[derive(Serialize, ToSchema)]

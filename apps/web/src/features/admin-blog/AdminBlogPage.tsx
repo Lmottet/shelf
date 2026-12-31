@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import type { AdminBlogPostSummary, Language } from '@shelf/contract/model';
-import { errorMessageKey, isLanguage, languages } from '@shelf/shared';
+import { errorMessageKey, isLanguage, languages, LIMITS } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -58,7 +58,7 @@ function NewPostForm() {
         <Input
           id={`${id}-title`}
           autoComplete='off'
-          maxLength={200}
+          maxLength={LIMITS.postTitle}
           aria-required
           aria-invalid={message !== null}
           aria-describedby={message === null ? undefined : `${id}-error`}

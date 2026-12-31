@@ -3,7 +3,7 @@ import { useEffect, useId } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { errorMessageKey } from '@shelf/shared';
+import { errorMessageKey, isWithin, LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -121,7 +121,7 @@ export function PersonLoanForm({
   // Asked of someone outside the group only.
   const nameRules = {
     required: (name: string, values: Values) => values.person !== OTHER || name.trim() !== '' || 'loan.nameRequired',
-    length: (name: string, values: Values) => values.person !== OTHER || name.trim().length <= 100 || 'loan.nameTooLong',
+    length: (name: string, values: Values) => values.person !== OTHER || isWithin(name.trim(), LIMITS.borrowerName) || 'loan.nameTooLong',
   };
 
   return (

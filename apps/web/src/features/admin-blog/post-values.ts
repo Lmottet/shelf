@@ -1,8 +1,8 @@
 import type { AdminBlogPost, BlogPostChanges, BlogReference, BlogReferenceInput, Language } from '@shelf/contract/model';
 
-import { chosenAuthor, chosenBook, chosenSeries, type ChosenReference } from '@/features/reference-picker/chosen';
+import '@shelf/shared';
 
-export const MAX_REFERENCES = 30;
+import { chosenAuthor, chosenBook, chosenSeries, type ChosenReference } from '@/features/reference-picker/chosen';
 
 /** The form of a Post. */
 export interface PostValues {

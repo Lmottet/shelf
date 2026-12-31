@@ -349,7 +349,7 @@ impl Edition {
 pub(crate) struct Title(String);
 
 impl Title {
-    const MAX_CHARS: usize = 500;
+    const MAX_CHARS: usize = crate::limits::TITLE_CHARS;
 
     /// What a person typed: too long is refused.
     fn parse(raw: &str) -> Option<Self> {
@@ -373,7 +373,7 @@ impl Title {
 pub(crate) struct CoverUrl(String);
 
 impl CoverUrl {
-    const MAX_LEN: usize = 2048;
+    const MAX_LEN: usize = crate::limits::COVER_URL_BYTES;
 
     pub(crate) fn parse(raw: &str) -> Option<Self> {
         let ok = raw.len() <= Self::MAX_LEN
@@ -466,9 +466,9 @@ impl<'de, const MAX: i32> Deserialize<'de> for LengthValue<MAX> {
 }
 
 /// As the table's CHECKs have them.
-pub(crate) type PageCount = LengthValue<100_000>;
-pub(crate) type ChapterCount = LengthValue<10_000>;
-pub(crate) type DurationMinutes = LengthValue<100_000>;
+pub(crate) type PageCount = LengthValue<{ crate::limits::PAGES }>;
+pub(crate) type ChapterCount = LengthValue<{ crate::limits::CHAPTERS }>;
+pub(crate) type DurationMinutes = LengthValue<{ crate::limits::MINUTES }>;
 
 /// The Length an Edition holds, each part possibly unknown.
 #[derive(Clone, Copy)]

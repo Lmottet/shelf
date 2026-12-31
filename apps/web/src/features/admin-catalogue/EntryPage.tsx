@@ -5,7 +5,7 @@ import type { UseMutationResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition } from '@shelf/contract/model';
-import { errorMessageKey } from '@shelf/shared';
+import { errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
@@ -68,7 +68,7 @@ function NameForm({ name, rename, isLeaving }: Readonly<{ name: string; rename: 
         <Input
           id={id}
           autoComplete='off'
-          maxLength={500}
+          maxLength={LIMITS.name}
           aria-invalid={message !== null}
           aria-describedby={message === null ? undefined : `${id}-error`}
           className='min-w-0 flex-1 basis-60 max-sm:h-11'

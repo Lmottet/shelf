@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardE
 import { Bold, CircleQuestionMark, Heading, ImagePlus, Italic, Link2, List, ListOrdered, TextQuote, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { LIMITS } from '@shelf/shared';
+
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -195,7 +197,7 @@ export function TextEditor({ postId, value, onChange, error }: Readonly<TextEdit
         ref={textRef}
         id={id}
         value={value}
-        maxLength={100_000}
+        maxLength={LIMITS.postBody}
         aria-invalid={error !== undefined}
         aria-describedby={error === undefined ? `${id}-hint` : `${id}-hint ${id}-error`}
         className='min-h-[28rem] font-mono leading-relaxed lg:max-h-[calc(100dvh-14rem)]'

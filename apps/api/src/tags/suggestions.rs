@@ -16,7 +16,7 @@ use crate::{
     state::AppState,
 };
 
-const MAX_NOTE_CHARS: usize = 1_000;
+const MAX_NOTE_CHARS: usize = crate::limits::TAG_NOTE_CHARS;
 
 #[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
