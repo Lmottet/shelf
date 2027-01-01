@@ -1,6 +1,8 @@
 // Bringing the books of an Audible export into your Library, through the routes of Editions, items and
 // Readings: there is none for the import itself.
 
+import { useEffect, useRef } from 'react';
+
 import { useMutation } from '@tanstack/react-query';
 
 import {
@@ -40,6 +42,8 @@ export interface KnownBook {
   /** An audio Edition that looks like it, for one with none of its ASIN. */
   suggestion?: Edition;
   item?: OwnLibraryItem;
+  /** The listens that bringing it in would add as Readings. */
+  toRead: AudibleBook['passes'];
 }
 
 /** Requests are this far apart, under the API's limit of 10 a second. */
@@ -97,15 +101,33 @@ async function editionOf(paced: Paced, asin: string) {
   }
 }
 
+/** Aborted once the page is left, so that no more is asked of the API from it. */
+function useLeft() {
+  const runningRef = useRef<AbortController>(null);
+  useEffect(
+    () => () => {
+      runningRef.current?.abort();
+    },
+    [],
+  );
+  return () => {
+    runningRef.current = new AbortController();
+    return runningRef.current.signal;
+  };
+}
+
 /** Looks each book up, writing nothing. */
 export function useCheckBooks(onProgress: (done: number) => void) {
+  const start = useLeft();
   return useMutation({
     meta: { modifies: [] },
     mutationFn: async (books: readonly AudibleBook[]): Promise<KnownBook[]> => {
+      const left = start();
       const paced = pacer();
       const items = await paced(() => unwrap(listLibraryItems()));
       const known: KnownBook[] = [];
       for (const book of books) {
+        if (left.aborted) break;
         const edition = await editionOf(paced, book.asin);
         let suggestion: Edition | undefined;
         if (!edition) {
@@ -114,7 +136,9 @@ export function useCheckBooks(onProgress: (done: number) => void) {
           suggestion = editions.find((candidate) => isSameRecording(book, candidate));
         }
         const id = (edition ?? suggestion)?.id;
-        known.push({ edition, suggestion, item: items.find((item) => item.edition.id === id) });
+        const item = items.find((held) => held.edition.id === id);
+        const toRead = item ? await readingsToAdd(paced, item, book.passes) : book.passes;
+        known.push({ edition, suggestion, item, toRead });
         onProgress(known.length);
       }
       return known;
@@ -130,6 +154,8 @@ export interface ChosenBook {
 
 export interface ImportOutcome {
   added: number;
+  /** Books already yours that were given their Readings. */
+  read: number;
   /** Titles left as they were because a Loan of them is open. */
   onLoan: string[];
   failed: { asin: string; title: string; error: unknown }[];
@@ -163,6 +189,8 @@ async function bring(paced: Paced, { book, editionId }: ChosenBook, items: OwnLi
     ),
   );
   let item = items.find((held) => held.edition.id === edition.id);
+  // Counted as added, not also as read.
+  const isNew = item?.ownership !== 'owned';
   if (!item) {
     item = await paced(() => unwrap(addLibraryItem({ edition_id: edition.id, ownership: 'owned' })));
     items.push(item);
@@ -179,6 +207,7 @@ async function bring(paced: Paced, { book, editionId }: ChosenBook, items: OwnLi
   }
   const { id } = item;
   const readings = await readingsToAdd(paced, item, book.passes);
+  if (!isNew && readings.length > 0) outcome.read += 1;
   for (const pass of readings) {
     await paced(() => unwrap(createReading(id, { ...pass, outcome: 'finished' })));
   }
@@ -186,14 +215,18 @@ async function bring(paced: Paced, { book, editionId }: ChosenBook, items: OwnLi
 
 /** Brings the books in one after another: one refused does not stop the rest. */
 export function useImportBooks(onProgress: (done: number) => void) {
+  const start = useLeft();
   return useMutation({
     // Once, at the end, rather than after each book.
     meta: { modifies: ['library-item', 'reading', ...editionSubjects] },
     mutationFn: async (chosen: readonly ChosenBook[]) => {
+      const left = start();
       const paced = pacer();
       const items = await paced(() => unwrap(listLibraryItems()));
-      const outcome: ImportOutcome = { added: 0, onLoan: [], failed: [] };
+      const outcome: ImportOutcome = { added: 0, read: 0, onLoan: [], failed: [] };
       for (const [index, one] of chosen.entries()) {
+        // Between two books only: one begun is finished.
+        if (left.aborted) break;
         try {
           await bring(paced, one, items, outcome);
         } catch (error) {

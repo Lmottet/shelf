@@ -29,7 +29,7 @@ export const aLibraryCsv = (books: readonly Record<string, string>[]) =>
   );
 
 export const aHistoryCsv = (rows: readonly Record<string, string>[]) =>
-  csv(rows, ['ASIN', 'Audio Type', 'Book Length Milliseconds', 'End Date', 'End Position Milliseconds', 'Start Position Milliseconds']);
+  csv(rows, ['ASIN', 'Audio Type', 'Book Length Milliseconds', 'Start Date', 'End Date', 'End Position Milliseconds', 'Start Position Milliseconds']);
 
 /** One stretch listened, from and to a percentage of the book. */
 export const listened = (asin: string, day: string, from: number, to: number, type = 'FullTitle') => ({

@@ -14,7 +14,5 @@ export function reviewOf(book: AudibleBook, known: KnownBook, isDeclined: boolea
   const item = isSame || known.edition ? known.item : undefined;
   if (!item) return { state: 'open', isSame, note: book.isBought ? undefined : 'notBought' };
   if (item.ownership !== 'owned') return { state: 'open', isSame, note: 'willOwn' };
-  // A book listened to twice may have had only one of the two brought in: it is looked at again.
-  const hasNothingToRead = book.passes.length === 0 || (book.passes.length < 2 && item.reading_status !== 'not_started');
-  return hasNothingToRead ? { state: 'done', isSame, note: 'inLibrary' } : { state: 'open', isSame, note: 'willRead' };
+  return known.toRead.length === 0 ? { state: 'done', isSame, note: 'inLibrary' } : { state: 'open', isSame, note: 'willRead' };
 }

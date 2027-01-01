@@ -31,5 +31,8 @@
   "onLoan": "Left as it was, because it is on loan:",
   "failed": "Not added:",
   "again": "Try these again",
-  "toLibrary": "See your library"
+  "toLibrary": "See your library",
+  "read_one": "{{count}} book you already had marked as read.",
+  "read_other": "{{count}} books you already had marked as read.",
+  "retry": "Try again"
 }

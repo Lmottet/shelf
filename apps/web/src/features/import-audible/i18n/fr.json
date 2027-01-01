@@ -31,5 +31,8 @@
   "onLoan": "Laissé tel quel, parce qu’il est prêté :",
   "failed": "Pas ajoutés :",
   "again": "Réessayer ceux-là",
-  "toLibrary": "Voir ta bibliothèque"
+  "toLibrary": "Voir ta bibliothèque",
+  "read_one": "{{count}} livre que tu avais déjà, marqué comme lu.",
+  "read_other": "{{count}} livres que tu avais déjà, marqués comme lus.",
+  "retry": "Réessayer"
 }

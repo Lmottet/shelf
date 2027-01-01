@@ -1,7 +1,5 @@
 import { useId, useState } from 'react';
 
-import { Link } from '@tanstack/react-router';
-
 import { useTranslation } from 'react-i18next';
 
 import { errorMessageKey } from '@shelf/shared';
@@ -17,6 +15,7 @@ import { useCheckBooks, useImportBooks, type AudibleBook, type ChosenBook, type 
 
 import { ExportError, readExport } from './audible-export';
 import { BookRow } from './BookRow';
+import { ImportResult } from './ImportResult';
 import { reviewOf } from './review';
 
 const AMAZON = 'https://www.amazon.com/hz/privacy-central/data-requests/preview.html';
@@ -59,7 +58,7 @@ export function ImportPage() {
 
   // Only those looked up have something to show.
   const rows = books.slice(0, known.length).map((book, index) => {
-    const one = known[index] ?? {};
+    const one = known[index] ?? { toRead: [] };
     const review = reviewOf(book, one, declined.includes(book.asin));
     const isTaken = review.state === 'open' && (ticks[book.asin] ?? book.isBought);
     return { book, known: one, review, isTaken };
@@ -106,6 +105,8 @@ export function ImportPage() {
               aria-describedby={`${id}-private`}
               onChange={(event) => {
                 const file = event.target.files?.[0];
+                // So that the same file can be chosen again.
+                event.target.value = '';
                 if (file) void read(file);
               }}
             />
@@ -117,49 +118,31 @@ export function ImportPage() {
       )}
       {fileError ? <ErrorAlert>{t(fileError)}</ErrorAlert> : null}
       {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
+      {check.error ? (
+        <Button
+          variant='outline'
+          className='self-start'
+          onClick={() => {
+            setDone(0);
+            check.mutate(books, { onSuccess: setKnown });
+          }}
+        >
+          {t('retry')}
+        </Button>
+      ) : null}
       {check.isPending || bring.isPending ? (
         <p role='status' className='tabular text-sm'>
-          {check.isPending ? t('checking', { done, total: books.length }) : t('importing', { done, total: bring.variables.length })}
+          {check.isPending ? t('checking', { done, total: books.length }) : t('importing', { done, total: bring.variables?.length ?? 0 })}
         </p>
       ) : null}
       {outcome ? (
-        <div className='flex flex-col items-start gap-4'>
-          <p role='status'>{t('added', { count: outcome.added })}</p>
-          {outcome.onLoan.length > 0 ? (
-            <div className='text-sm'>
-              <p>{t('onLoan')}</p>
-              <ul className='list-disc pl-5'>
-                {outcome.onLoan.map((title) => (
-                  <li key={title}>{title}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {outcome.failed.length > 0 ? (
-            <div className='flex flex-col items-start gap-2 text-sm'>
-              <p>{t('failed')}</p>
-              <ul className='list-disc pl-5'>
-                {outcome.failed.map((one) => (
-                  <li key={one.asin}>
-                    {one.title}: {t(errorMessageKey(one.error))}
-                  </li>
-                ))}
-              </ul>
-              <Button
-                variant='outline'
-                onClick={() => {
-                  const asins = new Set(outcome.failed.map((one) => one.asin));
-                  start(bring.variables.filter((one) => asins.has(one.book.asin)));
-                }}
-              >
-                {t('again')}
-              </Button>
-            </div>
-          ) : null}
-          <Link to='/library' className='rounded-sm touch-link text-sm font-medium text-primary underline underline-offset-4 focus-ring'>
-            {t('toLibrary')}
-          </Link>
-        </div>
+        <ImportResult
+          outcome={outcome}
+          onRetry={() => {
+            const asins = new Set(outcome.failed.map((one) => one.asin));
+            start(bring.variables.filter((one) => asins.has(one.book.asin)));
+          }}
+        />
       ) : null}
       {!outcome && !bring.isPending && rows.length > 0 ? (
         <>

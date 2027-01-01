@@ -9,6 +9,8 @@ export interface Pass {
 }
 
 interface Stretch {
+  /** The days it began and ended on: one listened past midnight has two. */
+  startDay: string;
   day: string;
   from: number;
   to: number;
@@ -50,8 +52,9 @@ function passesOf(stretches: readonly Stretch[], length: number, isFinished: boo
     heard.push(...played);
     const hasEnded = played.some((stretch) => isToEnd(stretch));
     if (!hasEnded || covered(heard, length) < HEARD) continue;
-    const first = heard[0]?.day;
-    const isLate = heard.filter((stretch) => stretch.day === first).every((stretch) => stretch.from > LATE_START * length);
+    const opening = heard.filter((stretch) => stretch.day === heard[0]?.day);
+    const isLate = opening.every((stretch) => stretch.from > LATE_START * length);
+    const first = opening.map((stretch) => stretch.startDay).toSorted(byDay)[0];
     passes.push(isLate ? { finished_on: day } : { started_on: first, finished_on: day });
     heard = [];
   }
@@ -63,11 +66,13 @@ function passesOf(stretches: readonly Stretch[], length: number, isFinished: boo
 /** A row of `Listening History.csv` as a stretch of the book itself; samples and previews are not. */
 function stretchOf(row: Record<string, string>) {
   const day = row['End Date'] ?? '';
+  const began = row['Start Date'] ?? '';
+  const startDay = isDay(began) && began <= day ? began : day;
   const from = Number(row['Start Position Milliseconds']);
   const to = Number(row['End Position Milliseconds']);
   const length = Number(row['Book Length Milliseconds']);
   const isHeard = Number.isFinite(from) && Number.isFinite(to) && to > from && Number.isFinite(length) && length > 0;
-  return isHeard && row['Audio Type'] === 'FullTitle' && isDay(day) ? { day, from, to, length } : null;
+  return isHeard && row['Audio Type'] === 'FullTitle' && isDay(day) ? { startDay, day, from, to, length } : null;
 }
 
 /** What gives each ASIN its passes, from the rows of `Listening History.csv`. */
@@ -76,11 +81,11 @@ export function listening(rows: readonly Record<string, string>[]) {
   for (const row of rows) {
     const stretch = stretchOf(row);
     if (!stretch) continue;
-    const { day, from, to, length } = stretch;
+    const { startDay, day, from, to, length } = stretch;
     const book = books.get(row.ASIN ?? '') ?? { length: 0, stretches: new Map<string, Stretch>() };
     book.length = Math.max(book.length, length);
     // The export repeats a stretch once for each name the book goes by.
-    book.stretches.set(`${day} ${from} ${to}`, { day, from, to });
+    book.stretches.set(`${day} ${from} ${to}`, { startDay, day, from, to });
     books.set(row.ASIN ?? '', book);
   }
   return (asin: string, isFinished: boolean): Pass[] => {
