@@ -15,6 +15,7 @@ mod blog;
 mod clubs;
 mod connections;
 mod contract;
+mod covers;
 mod discord;
 mod editions;
 mod holders;

@@ -28,6 +28,7 @@ use crate::{
 };
 
 mod bnf;
+mod covers;
 mod google_books;
 mod held;
 mod open_library;
@@ -69,6 +70,8 @@ pub struct IsbnLookup {
     clock: Clock,
     deadline: Duration,
     per_user: RateLimiter,
+    /// Their own allowance: looking for covers must not stop a User scanning.
+    per_user_covers: RateLimiter,
     open_library: open_library::OpenLibrary,
     bnf: bnf::Bnf,
     google_books: google_books::GoogleBooks,
@@ -92,6 +95,7 @@ impl IsbnLookup {
             db,
             deadline: config.isbn_lookup_deadline,
             per_user,
+            per_user_covers: RateLimiter::lookup_default(),
             open_library: open_library::OpenLibrary::new(config, clock.clone()),
             bnf: bnf::Bnf::new(config, clock.clone(), config.isbn_lookup_deadline),
             google_books: google_books::GoogleBooks::new(config),

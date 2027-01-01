@@ -23,7 +23,10 @@ use tokio::{
 };
 use url::Url;
 
-use super::{Answer, Candidate, MAX_AUTHORS, MAX_HOLD, first_year, held::Held, outbound::Outbound};
+use super::{
+    Answer, Candidate, MAX_AUTHORS, MAX_HOLD, covers::Covered, first_year, held::Held,
+    outbound::Outbound,
+};
 use crate::{
     authors::links::AuthorIdentity,
     clock::Clock,
@@ -104,6 +107,24 @@ struct WorkDoc {
     series: Value,
 }
 
+/// `/search.json`, one entry per book.
+#[derive(Deserialize)]
+struct SearchDoc {
+    #[serde(default)]
+    docs: Vec<SearchHit>,
+}
+
+#[derive(Deserialize)]
+struct SearchHit {
+    title: Option<String>,
+    #[serde(default)]
+    author_name: Vec<String>,
+    cover_i: Option<i64>,
+}
+
+/// The books of a search asked for at most.
+const SEARCHED: &str = "10";
+
 #[derive(Deserialize)]
 struct SeriesDoc {
     name: Option<String>,
@@ -180,14 +201,7 @@ impl OpenLibrary {
             title,
             authors,
             series,
-            cover_url: doc
-                .covers
-                .iter()
-                .flatten()
-                .find(|id| **id > 0)
-                .and_then(|id| {
-                    CoverUrl::parse(&format!("https://covers.openlibrary.org/b/id/{id}-L.jpg"))
-                }),
+            cover_url: doc.covers.iter().flatten().find_map(|id| cover(*id)),
             publication_year: doc
                 .publish_date
                 .as_deref()
@@ -202,6 +216,35 @@ impl OpenLibrary {
             page_count: PageCount::provided(&doc.number_of_pages),
             bnf_retrieved_on: None,
         })
+    }
+
+    /// The books of that title and Author that have a cover.
+    pub(super) async fn search(&self, title: &str, author: &str) -> Answer<Vec<Covered>> {
+        let Ok(mut url) = self.base.join("search.json") else {
+            return Answer::Unavailable;
+        };
+        url.query_pairs_mut()
+            .append_pair("title", title)
+            .append_pair("author", author)
+            .append_pair("fields", "title,author_name,cover_i")
+            .append_pair("limit", SEARCHED);
+        match self.http.get_json::<SearchDoc>(url).await {
+            Answer::Known(found) => Answer::Known(
+                found
+                    .docs
+                    .into_iter()
+                    .filter_map(|hit| {
+                        Some(Covered {
+                            title: hit.title?,
+                            authors: hit.author_name,
+                            cover: cover(hit.cover_i?)?,
+                        })
+                    })
+                    .collect(),
+            ),
+            Answer::Unknown => Answer::Unknown,
+            Answer::Unavailable => Answer::Unavailable,
+        }
     }
 
     async fn book(&self, isbn13: &str) -> Answer<EditionDoc> {
@@ -302,6 +345,13 @@ impl OpenLibrary {
         self.people.put(&path, who.clone(), MAX_HOLD, now);
         Some(who)
     }
+}
+
+/// The large cover of that number; Open Library writes -1 for none.
+fn cover(id: i64) -> Option<CoverUrl> {
+    (id > 0)
+        .then(|| format!("https://covers.openlibrary.org/b/id/{id}-L.jpg"))
+        .and_then(|url| CoverUrl::parse(&url))
 }
 
 /// Audio when the edition says so, unless it is a paper book sold with a disc.

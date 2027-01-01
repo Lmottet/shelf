@@ -185,6 +185,22 @@ async function scanAll(phone: ReturnType<typeof onAPhone>, ...isbns: string[]) {
 }
 
 describe('scanning a pile', () => {
+  it('does not offer to borrow an audiobook, even when the pile is borrowed', async () => {
+    lookups((isbn) => ({ status: 'found', edition: { ...anEdition(isbn), format: 'audio' }, source: 'manual' }));
+    const phone = onAPhone();
+    const sent = writes(phone.held);
+
+    await scanAll(phone, DUNE);
+    await phone.user.selectOptions(await choice(), 'Borrowed');
+
+    const row = await choiceFor(dune);
+    expect(row).toHaveValue('owned');
+    expect(within(row).queryByRole('option', { name: 'Borrowed' })).not.toBeInTheDocument();
+    await phone.user.click(await press('Add to my library'));
+    await gone();
+    expect(sent).toEqual([`add owned edition-${DUNE}`]);
+  });
+
   it('keeps each book in the list: Scan more restarts the camera, Done closes on the list', async () => {
     const asked = lookups();
     const phone = onAPhone();

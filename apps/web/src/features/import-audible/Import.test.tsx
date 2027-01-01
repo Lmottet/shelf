@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getAddLibraryItemUrl,
   getCreateReadingUrl,
+  getFindEditionCoverUrl,
   getGetEditionByAsinUrl,
   getListReadingsUrl,
   getPutEditionByAsinUrl,
@@ -30,6 +31,7 @@ const urlAddItem = apiUrl(getAddLibraryItemUrl());
 const urlUpdateItem = apiUrl(getUpdateLibraryItemUrl(':id'));
 const urlListReadings = apiUrl(getListReadingsUrl(':id'));
 const urlAddReading = apiUrl(getCreateReadingUrl(':id'));
+const urlFindCover = apiUrl(getFindEditionCoverUrl(':id'));
 
 async function anExport() {
   const files = { 'x/Library.csv': aLibraryCsv(BOOKS), 'x/Listening History.csv': aHistoryCsv(HISTORY) };
@@ -40,8 +42,13 @@ async function anExport() {
 /** A catalogue with neither book, recording what is written. */
 function emptyCatalogue() {
   const sent: unknown[] = [];
+  const searched: unknown[] = [];
   const item = anItem('The Salt Lantern', { format: 'audio' });
   server.use(
+    http.post(urlFindCover, ({ params }) => {
+      searched.push(params['id']);
+      return HttpResponse.json({ ...item.edition, cover_url: 'https://covers.example/1.jpg' });
+    }),
     http.get(urlByAsin, () => problemResponse(aProblem(404, 'not_found'))),
     http.get(urlSearch, () => HttpResponse.json({ editions: [], more: false })),
     http.put(urlPutByAsin, async ({ params, request }) => {
@@ -57,13 +64,13 @@ function emptyCatalogue() {
       return HttpResponse.json({ id: 'r', library_item_id: item.id, created_at: item.created_at }, { status: 201 });
     }),
   );
-  return { sent, item };
+  return { sent, item, searched };
 }
 
 describe('importing from Audible', () => {
   it('shows the books for review, then adds those ticked with their Series and dates', async () => {
     fakeLibrary();
-    const { sent, item } = emptyCatalogue();
+    const { sent, item, searched } = emptyCatalogue();
     const { user } = renderApp('/library/add/audible', { languages: ['en'] });
 
     await user.upload(await screen.findByLabelText('Your Audible file'), await anExport());
@@ -77,6 +84,8 @@ describe('importing from Audible', () => {
     await user.click(screen.getByRole('button', { name: 'Add 1 book' }));
 
     expect(await screen.findByText('1 book added to your library.')).toBeVisible();
+    expect(await screen.findByText('Found 1 cover.')).toBeVisible();
+    expect(searched).toEqual([item.edition.id]);
     expect(sent).toEqual([
       ['B000000001', expect.objectContaining({ title: 'The Salt Lantern', series: [{ name: 'Tides', position: '2' }] })],
       { edition_id: item.edition.id, ownership: 'owned' },
@@ -167,6 +176,20 @@ describe('importing what Hexbound or your Library already has', () => {
     expect(screen.queryByRole('checkbox', { name: 'The Salt Lantern' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add 0 books' })).toBeDisabled();
     expect(sent).toEqual([]);
+  });
+
+  it('offers to look for the covers still missing when the file is read again', async () => {
+    const { item, searched } = emptyCatalogue();
+    const edition = { ...item.edition, from_audible: true };
+    fakeLibrary({ ...item, edition, reading_status: 'finished' });
+    server.use(http.get(urlByAsin, () => HttpResponse.json(edition)));
+    const { user } = renderApp('/library/add/audible', { languages: ['en'] });
+
+    await upload(user);
+    await user.click(screen.getByRole('button', { name: 'Look for 2 missing covers' }));
+
+    expect(await screen.findByText('Found 2 covers.')).toBeVisible();
+    expect(searched).toHaveLength(2);
   });
 
   it('adds only the listen that is missing', async () => {

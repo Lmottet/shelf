@@ -29,10 +29,12 @@ interface ChoiceProps {
   onChange: (as: Ownership) => void;
   id?: string;
   'aria-label'?: string;
+  /** An audiobook is neither lent nor borrowed. */
+  isLendable?: boolean;
 }
 
 /** Owned, Wishlist or borrowed. */
-function Choice({ onChange, ...props }: Readonly<ChoiceProps>) {
+function Choice({ onChange, isLendable = true, ...props }: Readonly<ChoiceProps>) {
   const { t } = useTranslation('addBook');
   return (
     <NativeSelect
@@ -42,7 +44,7 @@ function Choice({ onChange, ...props }: Readonly<ChoiceProps>) {
         onChange(event.target.value as Ownership);
       }}
     >
-      {(['owned', 'wishlist', 'borrowed'] as const).map((how) => (
+      {(isLendable ? (['owned', 'wishlist', 'borrowed'] as const) : (['owned', 'wishlist'] as const)).map((how) => (
         <NativeSelectOption key={how} value={how}>
           {t(`how.${how}`)}
         </NativeSelectOption>
@@ -73,7 +75,9 @@ function Entry({ entry, isRepeated }: Readonly<{ entry: PileEntry; isRepeated: b
       {t('retry')}
     </Button>
   );
-  const choose = <Choice aria-label={t('scan.asBook', { title })} value={as} disabled={isBusy} onChange={entry.choose} />;
+  const choose = (
+    <Choice aria-label={t('scan.asBook', { title })} value={as} disabled={isBusy} isLendable={book?.format !== 'audio'} onChange={entry.choose} />
+  );
 
   let state;
   switch (lookup.state) {

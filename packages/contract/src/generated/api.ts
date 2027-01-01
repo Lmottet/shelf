@@ -5751,6 +5751,90 @@ export const correctEdition = async (id: string,
 
 
 
+export type findEditionCoverResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type findEditionCoverResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type findEditionCoverResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type findEditionCoverResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type findEditionCoverResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type findEditionCoverResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type findEditionCoverResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type findEditionCoverResponse502 = {
+  data: Problem
+  status: 502
+}
+
+export type findEditionCoverResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type findEditionCoverResponseSuccess = (findEditionCoverResponse200) & {
+  headers: Headers;
+};
+export type findEditionCoverResponseError = (findEditionCoverResponse400 | findEditionCoverResponse401 | findEditionCoverResponse403 | findEditionCoverResponse404 | findEditionCoverResponse429 | findEditionCoverResponse500 | findEditionCoverResponse502 | findEditionCoverResponse503) & {
+  headers: Headers;
+};
+
+export type findEditionCoverResponse = (findEditionCoverResponseSuccess | findEditionCoverResponseError)
+
+export const getFindEditionCoverUrl = (id: string,) => {
+
+
+
+
+  return `/editions/${id}/cover`
+}
+
+/**
+ * An Edition taken from an Audible export has none. This borrows the cover of
+ * another Edition of the book, else asks Open Library, and keeps it only when
+ * the title and an Author match. One that has a cover, was not imported or was
+ * corrected by an Admin is answered as it is, as is one nothing matched: check
+ * `cover_url`. Rate limited per User, apart from ISBN lookups: on a 429, wait
+ * the seconds given in `Retry-After`.
+ * @summary Find a cover for an imported Edition.
+ */
+export const findEditionCover = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<findEditionCoverResponse> => {
+
+  return kyFetch<findEditionCoverResponse>(getFindEditionCoverUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type getEditionHoldersResponse200 = {
   data: EditionHolders
   status: 200

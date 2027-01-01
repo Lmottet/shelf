@@ -226,6 +226,7 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(series::set_membership, series::remove_membership))
         .routes(routes!(lookup::routes::lookup))
         .routes(routes!(lookup::routes::confirm))
+        .routes(routes!(lookup::routes::find_cover))
         .routes(routes!(stats::badges::get_own))
         .routes(routes!(stats::badges::get_of_library));
 

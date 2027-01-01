@@ -9,9 +9,17 @@ import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChang
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
-import { useCheckBooks, useImportBooks, type AudibleBook, type ChosenBook, type KnownBook } from '@/domain/library-item/audible-import';
+import {
+  useCheckBooks,
+  useFindCovers,
+  useImportBooks,
+  type AudibleBook,
+  type ChosenBook,
+  type KnownBook,
+} from '@/domain/library-item/audible-import';
 
 import { ExportError, readExport } from './audible-export';
+import { Covers } from './Covers';
 import { ExportPicker } from './ExportPicker';
 import { ImportResult } from './ImportResult';
 import { Progress } from './Progress';
@@ -35,11 +43,18 @@ export function ImportPage() {
     setKnown((held) => [...held, one]);
   });
   const bring = useImportBooks(setDone);
+  const [searched, setSearched] = useState(0);
+  const covers = useFindCovers(setSearched);
+  const findCovers = (editionIds: readonly string[]) => {
+    setSearched(0);
+    covers.mutate(editionIds);
+  };
 
   const read = async (file: File) => {
     setFileError(null);
     check.reset();
     bring.reset();
+    covers.reset();
     setKnown([]);
     setTicks({});
     setDeclined([]);
@@ -75,8 +90,15 @@ export function ImportPage() {
 
   const start = (which: ChosenBook[]) => {
     setDone(0);
-    bring.mutate(which);
+    bring.mutate(which, {
+      // After the books are in, and never in their way.
+      onSuccess: ({ coverless }) => {
+        if (coverless.length > 0) findCovers(coverless);
+      },
+    });
   };
+  // Imported before and still blank: a file read again offers them.
+  const blank = rows.flatMap(({ known: { edition, item } }) => (item && edition?.from_audible && !edition.cover_url ? edition.id : []));
 
   const outcome = bring.data;
   const isReviewing = !outcome && !bring.isPending && rows.length > 0;
@@ -131,6 +153,18 @@ export function ImportPage() {
             start(bring.variables.filter((one) => asins.has(one.book.asin)));
           }}
         />
+      ) : null}
+      <Covers search={covers} done={searched} />
+      {isReviewing && !check.isPending && blank.length > 0 && covers.isIdle ? (
+        <Button
+          variant='outline'
+          className='self-start'
+          onClick={() => {
+            findCovers(blank);
+          }}
+        >
+          {t('findCovers', { count: blank.length })}
+        </Button>
       ) : null}
       {isReviewing ? (
         <>

@@ -48,5 +48,12 @@
   "putDates": "Put the dates back",
   "putDatesOf": "Put back the dates of {{title}}",
   "removeAuthor": "Remove {{name}} from {{title}}",
-  "toCheck": "Already there, to check ({{count}})"
+  "toCheck": "Already there, to check ({{count}})",
+  "finding": "Looking for covers: {{done}} of {{total}}…",
+  "findingHint": "Your books are added. You can leave: those not reached stay without a cover.",
+  "findingFailed": "Read your file again later to look for the other covers.",
+  "covers_one": "Found {{count}} cover.",
+  "covers_other": "Found {{count}} covers.",
+  "findCovers_one": "Look for {{count}} missing cover",
+  "findCovers_other": "Look for {{count}} missing covers"
 }

@@ -175,7 +175,8 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ApiError> {
 }
 
 /// The Author this identity names: by Open Library id, then Wikidata id, then
-/// name (the database's `match_key`, the oldest of several), then, with
+/// name (the database's `match_key`, else the same but for spaces and full
+/// stops; the oldest of several), then, with
 /// `other_spellings`, the one Author whose name [may be the same
 /// person's](may_be_one_person), else a new one. An id a merge dropped still
 /// names the survivor, unless another Author has it. A namesake with another
@@ -197,12 +198,13 @@ async fn match_or_create(
          SELECT id, (ol_author_id = $1 OR id = by_ol) IS TRUE AS "by_ol_id!"
          FROM authors CROSS JOIN former
          WHERE ol_author_id = $1 OR id = by_ol OR wikidata_id = $2 OR id = by_wikidata
-            OR (match_key = match_key($3)
+            OR (regexp_replace(match_key, '[ .]', '', 'g')
+                    = regexp_replace(match_key($3), '[ .]', '', 'g')
                 AND ($1::text IS NULL OR ol_author_id IS NULL OR ol_author_id = $1)
                 AND ($2::text IS NULL OR wikidata_id IS NULL OR wikidata_id = $2))
          ORDER BY (ol_author_id = $1) IS TRUE DESC, (id = by_ol) IS TRUE DESC,
                   (wikidata_id = $2) IS TRUE DESC, (id = by_wikidata) IS TRUE DESC,
-                  created_at, id
+                  (match_key = match_key($3)) DESC, created_at, id
          LIMIT 1"#,
         who.ol_author_id,
         who.wikidata_id,
