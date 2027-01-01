@@ -222,7 +222,7 @@ describe('a book in Admin mode', () => {
     await user.type(title, ' II');
     await user.click(screen.getByRole('button', { name: 'Add to a series' }));
     const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByRole('combobox', { name: 'Series' }), 'Dune saga');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Series' }), 'Dune saga');
     await user.type(within(dialog).getByRole('textbox', { name: 'Position' }), '1');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
 

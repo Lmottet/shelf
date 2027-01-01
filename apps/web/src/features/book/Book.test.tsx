@@ -513,11 +513,38 @@ describe('A book', () => {
     const { user } = open(item);
 
     await act(user, 'Add to a series');
-    await user.type(await screen.findByRole('combobox', { name: 'Series' }), 'Patternist');
+    await user.type(await screen.findByRole('textbox', { name: 'Series' }), 'Patternist');
     await user.type(screen.getByRole('textbox', { name: 'Position' }), '2,5');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent).toEqual([{ name: 'Patternist' }, { position: 2.5 }]);
+    });
+  });
+
+  it('offers the Series already there as its name is typed, and takes the one pressed', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary(item);
+    reads(item);
+    const sent: unknown[] = [];
+    server.use(
+      http.get(apiUrl('/series'), () => HttpResponse.json([{ id: 's-1', name: 'Patternist' }])),
+      put(getSetEditionSeriesUrl(item.edition.id, 's-1'), async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(item.edition);
+      }),
+    );
+    const { user } = open(item);
+
+    await act(user, 'Add to a series');
+    await user.type(await screen.findByRole('textbox', { name: 'Series' }), 'patt');
+    await user.click(await screen.findByRole('button', { name: 'Patternist' }));
+
+    expect(screen.getByRole('textbox', { name: 'Series' })).toHaveValue('Patternist');
+    expect(screen.getByRole('textbox', { name: 'Position' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Patternist' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toEqual([{}]);
     });
   });
 
