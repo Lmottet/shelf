@@ -1,0 +1,209 @@
+// Bringing the books of an Audible export into your Library, through the routes of Editions, items and
+// Readings: there is none for the import itself.
+
+import { useMutation } from '@tanstack/react-query';
+
+import {
+  addLibraryItem,
+  createReading,
+  getEditionByAsin,
+  listLibraryItems,
+  listReadings,
+  putEditionByAsin,
+  searchEditions,
+  updateLibraryItem,
+} from '@shelf/contract';
+import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
+import { ApiError } from '@shelf/shared';
+
+import { unwrap } from '@/libs/api';
+import { editionSubjects } from '@/libs/invalidation';
+import { fold } from '@/utils/fold';
+
+/** A book of the export, as read from it. */
+export interface AudibleBook {
+  asin: string;
+  title: string;
+  authors: string[];
+  language?: string;
+  duration_minutes?: number;
+  series: { name: string; position: string }[];
+  isBought: boolean;
+  /** One for each time it was listened through; a date missing is unknown. */
+  passes: { started_on?: string; finished_on?: string }[];
+}
+
+/** What Hexbound has of a book of the export. */
+export interface KnownBook {
+  /** The Edition of its ASIN. */
+  edition?: Edition;
+  /** An audio Edition that looks like it, for one with none of its ASIN. */
+  suggestion?: Edition;
+  item?: OwnLibraryItem;
+}
+
+/** Requests are this far apart, under the API's limit of 10 a second. */
+const APART = 120;
+/** How far two durations of one recording may be, in minutes. */
+const NEAR = 5;
+
+const wait = (milliseconds: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+
+/** Makes calls one after another, slowly enough for the API, waiting as long as it asks to. */
+function pacer() {
+  let last = 0;
+  return async function paced<T>(call: () => Promise<T>): Promise<T> {
+    for (;;) {
+      await wait(Math.max(0, last + APART - Date.now()));
+      last = Date.now();
+      try {
+        return await call();
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 429)) throw error;
+        await wait((error.retryAfter ?? 2) * 1000);
+      }
+    }
+  };
+}
+
+const authorsOf = (names: readonly string[]) =>
+  names
+    .map((name) => fold(name))
+    .toSorted((a, b) => a.localeCompare(b))
+    .join('|');
+
+function isSameRecording(book: AudibleBook, edition: Edition) {
+  const minutes = edition.duration_minutes;
+  return (
+    edition.format === 'audio' &&
+    fold(edition.title) === fold(book.title) &&
+    authorsOf(edition.authors.map((author) => author.name)) === authorsOf(book.authors) &&
+    (!minutes || !book.duration_minutes || Math.abs(minutes - book.duration_minutes) <= NEAR)
+  );
+}
+
+type Paced = ReturnType<typeof pacer>;
+
+/** The Edition of an ASIN, if Hexbound has one. */
+async function editionOf(paced: Paced, asin: string) {
+  try {
+    return await paced(() => unwrap(getEditionByAsin(asin)));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/** Looks each book up, writing nothing. */
+export function useCheckBooks(onProgress: (done: number) => void) {
+  return useMutation({
+    meta: { modifies: [] },
+    mutationFn: async (books: readonly AudibleBook[]): Promise<KnownBook[]> => {
+      const paced = pacer();
+      const items = await paced(() => unwrap(listLibraryItems()));
+      const known: KnownBook[] = [];
+      for (const book of books) {
+        const edition = await editionOf(paced, book.asin);
+        let suggestion: Edition | undefined;
+        if (!edition) {
+          const text = `${book.title} ${book.authors[0] ?? ''}`.trim();
+          const { editions } = await paced(() => unwrap(searchEditions({ q: text })));
+          suggestion = editions.find((candidate) => isSameRecording(book, candidate));
+        }
+        const id = (edition ?? suggestion)?.id;
+        known.push({ edition, suggestion, item: items.find((item) => item.edition.id === id) });
+        onProgress(known.length);
+      }
+      return known;
+    },
+  });
+}
+
+/** A book to bring in, and the audio Edition accepted for it. */
+export interface ChosenBook {
+  book: AudibleBook;
+  editionId?: string;
+}
+
+export interface ImportOutcome {
+  added: number;
+  /** Titles left as they were because a Loan of them is open. */
+  onLoan: string[];
+  failed: { asin: string; title: string; error: unknown }[];
+}
+
+const datesKey = (reading: { started_on?: string | null; finished_on?: string | null }) => `${reading.started_on ?? ''}|${reading.finished_on ?? ''}`;
+
+async function readingsToAdd(paced: Paced, item: OwnLibraryItem, passes: AudibleBook['passes']) {
+  if (item.reading_status === 'not_started') return passes;
+  // A run that stopped between two listens left some: only then is the rest added.
+  if (passes.length < 2) return [];
+  const there = await paced(() => unwrap(listReadings(item.id)));
+  const known = new Set(passes.map((pass) => datesKey(pass)));
+  if (there.some((reading) => !known.has(datesKey(reading)))) return [];
+  const held = new Set(there.map((reading) => datesKey(reading)));
+  return passes.filter((pass) => !held.has(datesKey(pass)));
+}
+
+/** Brings one book in. Safe to do again. */
+async function bring(paced: Paced, { book, editionId }: ChosenBook, items: OwnLibraryItem[], outcome: ImportOutcome) {
+  const edition = await paced(() =>
+    unwrap(
+      putEditionByAsin(book.asin, {
+        title: book.title,
+        authors: book.authors,
+        language: book.language,
+        duration_minutes: book.duration_minutes,
+        series: book.series.map(({ name, position }) => ({ name, position: position.trim() || undefined })),
+        edition_id: editionId,
+      }),
+    ),
+  );
+  let item = items.find((held) => held.edition.id === edition.id);
+  if (!item) {
+    item = await paced(() => unwrap(addLibraryItem({ edition_id: edition.id, ownership: 'owned' })));
+    items.push(item);
+    outcome.added += 1;
+  } else if (item.ownership !== 'owned') {
+    const id = item.id;
+    try {
+      await paced(() => unwrap(updateLibraryItem(id, { ownership: 'owned' })));
+      outcome.added += 1;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === 'loan_open')) throw error;
+      outcome.onLoan.push(book.title);
+    }
+  }
+  const { id } = item;
+  const readings = await readingsToAdd(paced, item, book.passes);
+  for (const pass of readings) {
+    await paced(() => unwrap(createReading(id, { ...pass, outcome: 'finished' })));
+  }
+}
+
+/** Brings the books in one after another: one refused does not stop the rest. */
+export function useImportBooks(onProgress: (done: number) => void) {
+  return useMutation({
+    // Once, at the end, rather than after each book.
+    meta: { modifies: ['library-item', 'reading', ...editionSubjects] },
+    mutationFn: async (chosen: readonly ChosenBook[]) => {
+      const paced = pacer();
+      const items = await paced(() => unwrap(listLibraryItems()));
+      const outcome: ImportOutcome = { added: 0, onLoan: [], failed: [] };
+      for (const [index, one] of chosen.entries()) {
+        try {
+          await bring(paced, one, items, outcome);
+        } catch (error) {
+          // Signed out: nothing more would go through.
+          if (error instanceof ApiError && error.status === 401) throw error;
+          outcome.failed.push({ asin: one.book.asin, title: one.book.title, error });
+        }
+        onProgress(index + 1);
+      }
+      return outcome;
+    },
+  });
+}

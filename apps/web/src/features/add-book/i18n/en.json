@@ -54,6 +54,7 @@
   },
   "isbnWhere": "The number under the barcode, on the back of the book.",
   "noIsbn": "No ISBN? Search by title",
+  "audible": "Listen on Audible? Import your books",
   "scan": {
     "button": "Scan",
     "title": "Scan a book",
