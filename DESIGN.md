@@ -215,7 +215,7 @@ Web loads both as self-hosted variable fonts (Fontsource). Mobile loads one file
 
 The window’s width decides layout; the pointer decides size. Under a finger, controls, menu rows, standalone links and tabs are at least 44px to press, and field text is 16px so that iOS does not zoom. Where that would push its neighbours apart, a target stays smaller: the title, author and Series links of the book shelf, author names listed in a sentence, and a hidden Tag.
 
-A centred column (max 64rem on the web, `max-w-5xl`) with 16px gutters, 24px from `sm` up. Sections step apart by 40px and group their own content at 20px. Mobile screens sit inside the safe area with 24px insets. Layouts must survive French text about 25% longer than English: buttons and pills never truncate, rows wrap. A message saying there is nothing to show, under a page title or toolbar, keeps their left edge; only a screen that centres its own heading too (not found, a crash) centres it.
+A centred column (max 64rem on the web, `max-w-column`) with 16px gutters, 24px from `sm` up. Sections step apart by 40px and group their own content at 20px. Mobile screens sit inside the safe area with 24px insets. Layouts must survive French text about 25% longer than English: buttons and pills never truncate, rows wrap. A message saying there is nothing to show, under a page title or toolbar, keeps their left edge; only a screen that centres its own heading too (not found, a crash) centres it.
 
 ## Elevation & Depth
 

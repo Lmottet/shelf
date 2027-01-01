@@ -28,7 +28,7 @@ export function AppHeader({ status }: Readonly<{ status?: ReactNode }>) {
   const isAdminMode = isAdminAddress && isAdmin(me);
   return (
     <header className='border-b'>
-      <div className='mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4 sm:px-6'>
+      <div className='mx-auto flex h-14 w-full max-w-column items-center gap-2 px-4 sm:px-6'>
         {/* The name and the places share a text baseline: their sizes differ, so centring each one leaves the name low. */}
         <div className='flex shrink-0 items-baseline gap-2'>
           <Link
@@ -45,7 +45,7 @@ export function AppHeader({ status }: Readonly<{ status?: ReactNode }>) {
         </div>
       </div>
       {signOut.error ? (
-        <div className='mx-auto w-full max-w-5xl px-4 pb-3 sm:px-6'>
+        <div className='mx-auto w-full max-w-column px-4 pb-3 sm:px-6'>
           <ErrorAlert>{t('frame.signOutFailed')}</ErrorAlert>
         </div>
       ) : null}

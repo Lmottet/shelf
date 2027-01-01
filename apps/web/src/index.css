@@ -86,6 +86,11 @@
   }
 }
 
+@theme {
+  /* The frame's centred column: `max-w-column`. The mascot beside it measures from it. */
+  --container-column: 64rem;
+}
+
 /* Web faces. Mobile names its own (per-weight families), see apps/mobile/src/global.css. */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
