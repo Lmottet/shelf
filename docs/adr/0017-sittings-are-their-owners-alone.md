@@ -8,7 +8,7 @@ status: accepted
 what day and at what hour someone read.
 
 **Decision**: A Sitting is read by its owner only, in the API as in the apps. Admins are no
-exception. It is an exception to ADR 0014.
+exception. This is one exception to what the Circle sees (ADR 0019, which replaced ADR 0014).
 
 **Why**: Nobody else should see the precise date and hour at which someone read. That is the whole
 concern, so what says less stays visible.
