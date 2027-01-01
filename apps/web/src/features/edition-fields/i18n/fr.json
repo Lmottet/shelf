@@ -7,7 +7,7 @@
   "moveDown": "Descendre {{name}}",
   "seriesName": "Série",
   "seriesPosition": "Tome",
-  "newSeries": "Nouvelle série : elle sera créée à l’enregistrement.",
+  "newSeries": "Nouvelle série : elle sera créée à l’enregistrement.",
   "seriesRequired": "Écris le nom de la série.",
   "removeSeries": "Retirer de {{name}}",
   "removeFromSeries": "Retirer de la série",
