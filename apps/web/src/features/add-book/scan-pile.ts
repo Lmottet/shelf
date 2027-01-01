@@ -8,6 +8,14 @@ import { pressFor } from '@/domain/library-item/take';
 import { useScanList } from './scan-list';
 import { useAddScanned, type ReadyBook } from './use-add-scanned';
 
+/** An audiobook is not borrowed: chosen so for the whole pile, it is yours. */
+function possible(as: Ownership, lookup: Lookup | undefined): Ownership {
+  let book;
+  if (lookup?.state === 'found') book = lookup.edition;
+  else if (lookup?.state === 'candidate') book = lookup.candidate;
+  return as === 'borrowed' && book?.format === 'audio' ? 'owned' : as;
+}
+
 /** What the press will do with a book you have this way, or don't have. */
 function outcomeOf(held: Ownership | undefined, chosen: Ownership) {
   const will = pressFor(held, chosen);
@@ -54,13 +62,14 @@ export function useScanPile() {
 
   const ready: ReadyBook[] = scans.books.flatMap(({ isbn, as }, index) => {
     const lookup = lookups[index];
-    return lookup?.state === 'found' ? { isbn, edition: lookup.edition, as } : [];
+    return lookup?.state === 'found' ? { isbn, edition: lookup.edition, as: possible(as, lookup) } : [];
   });
 
-  const entries = scans.books.flatMap(({ isbn, as }, index) => {
+  const entries = scans.books.flatMap(({ isbn, as: chosen }, index) => {
     // One for each book, in their order.
     const lookup = lookups[index];
     if (!lookup) return [];
+    const as = possible(chosen, lookup);
     const edition = lookup.state === 'found' ? lookup.edition : undefined;
     const entry: PileEntry = {
       isbn,

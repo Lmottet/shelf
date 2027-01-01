@@ -22,6 +22,18 @@ async fn put(u: &Users, who: &str, path: &str, body: Value) -> (u16, Value) {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_author_written_with_other_spaces_or_stops_is_the_same_one(pool: PgPool) {
+    let u = users(pool).await;
+    let body = |name: &str| json!({ "title": "T", "authors": [name] });
+
+    let (_, first) = put(&u, &u.ann, PATH, body("J.K. Rowling")).await;
+    let next = "/editions/by-asin/B000000002";
+    let (_, second) = put(&u, &u.ann, next, body("J. K. Rowling")).await;
+
+    assert_eq!(second["authors"], first["authors"], "{second}");
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_new_asin_makes_an_audio_edition_with_its_series(pool: PgPool) {
     let u = users(pool).await;
 
