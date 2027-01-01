@@ -51,6 +51,7 @@ extend-glob = [
 [type.french.extend-words]
 # "d’abord".
 abord = "abord"
+accepte = "accepte"
 adresse = "adresse"
 annonces = "annonces"
 appareil = "appareil"
