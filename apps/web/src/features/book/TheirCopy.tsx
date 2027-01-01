@@ -121,21 +121,23 @@ export function TheirCopy({ libraryId, name, item }: Readonly<{ libraryId: strin
   return (
     <Section level={2} title={t(title[item.ownership], { name: name ?? t('aMember') })}>
       <div className='flex flex-col gap-6'>
-        <div className='flex flex-wrap items-center gap-2'>
-          {status ? <Badge variant={item.reading_status === 'reading' ? 'primary' : 'neutral'}>{status}</Badge> : null}
-          {item.lent ? <Badge>{t('isLent')}</Badge> : null}
-          {item.rating ? <Rating rating={item.rating} isTheirs /> : null}
-        </div>
-        {progress?.percent == null ? (
-          progress && <p className='tabular text-sm'>{position(progress)}</p>
-        ) : (
-          <div className='flex max-w-xs items-center gap-2'>
-            <span aria-hidden className='h-1.5 flex-1 overflow-hidden rounded-full bg-primary-soft'>
-              <span className='block h-full rounded-full bg-primary' style={{ width: `${progress.percent}%` }} />
-            </span>
-            <span className='tabular text-sm'>{t('libraryItem:entry.percent', { percent: progress.percent })}</span>
+        <div className='flex flex-col gap-3'>
+          <div className='flex flex-wrap items-center gap-2'>
+            {status ? <Badge variant={item.reading_status === 'reading' ? 'primary' : 'neutral'}>{status}</Badge> : null}
+            {item.lent ? <Badge>{t('isLent')}</Badge> : null}
+            {item.rating ? <Rating rating={item.rating} isTheirs /> : null}
           </div>
-        )}
+          {progress?.percent == null ? (
+            progress && <p className='tabular text-sm'>{position(progress)}</p>
+          ) : (
+            <div className='flex max-w-xs items-center gap-2'>
+              <span aria-hidden className='h-1.5 flex-1 overflow-hidden rounded-full bg-primary-soft'>
+                <span className='block h-full rounded-full bg-primary' style={{ width: `${progress.percent}%` }} />
+              </span>
+              <span className='tabular text-sm'>{t('libraryItem:entry.percent', { percent: progress.percent })}</span>
+            </div>
+          )}
+        </div>
         {item.tags.length > 0 ? (
           <Section title={t('tags')}>
             {group(t('tags'), false)}

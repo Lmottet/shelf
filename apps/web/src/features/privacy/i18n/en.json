@@ -14,7 +14,7 @@
   },
   "access": {
     "title": "Who has access",
-    "members": "Members see everything in each other’s libraries, notes included, except reading times and the history of your readings and progress, which only you see. They do see where you are in a book and when you finished it. Nor do they see each other’s email address. Some of it may appear on Discord, and the display name on the public blog.",
+    "members": "Members see everything in each other’s libraries, notes included, except reading times and the history of your readings and progress, which only you see. They do see where you are in a book and when you finished it. Email addresses are not shown to other members. Some of it may appear on Discord, and the display name on the public blog.",
     "providers": "Providers process data for the service: Render, Neon, Cloudflare, Google, GitHub, Sentry, Anthropic, Discord and Expo. Some are American, so data may leave the European Union."
   },
   "retention": {
