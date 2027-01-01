@@ -1,8 +1,8 @@
 //! Loans: a book passing between two people, lent from an owned Library Item or
 //! received on a borrowed one. The other person is another User (an in-app
 //! Loan, on a lent item only) or a name. An item keeps its past Loans and has at
-//! most one open. Every User reads the Loans of every item (ADR 0014), typed
-//! names included, through [`list_library_item_loans`].
+//! most one open. Whoever reads a Library reads its items' Loans, typed names
+//! included, through [`list_library_item_loans`].
 //!
 //! An in-app Loan is one record on the lender's lent item, naming the borrower,
 //! and either of them records it: the lender on their item, or the borrower on
@@ -39,6 +39,7 @@ use crate::{
     extract::{Json, Patch, Path},
     ids::{EditionId, LibraryId, LibraryItemId, LoanId, UserId},
     items::{self, OwnLibraryItem, Ownership, lock_own_item, require_item_in, require_own_item},
+    libraries,
     state::AppState,
     text,
     users::UserName,
@@ -371,9 +372,16 @@ async fn require_nameable(
     if named == user {
         return Err(ApiError::Validation(format!("{field} cannot be yourself")));
     }
-    if !hold_user(db, named).await? {
+    let in_circle = sqlx::query_scalar!(
+        r#"SELECT in_circle($1, $2) AS "in_circle!""#,
+        user.get(),
+        named.get(),
+    )
+    .fetch_one(&mut *db)
+    .await?;
+    if !(in_circle && hold_user(db, named).await?) {
         return Err(ApiError::Validation(format!(
-            "{field} must be a User with a display name"
+            "{field} must be a User of your Circle with a display name"
         )));
     }
     Ok(())
@@ -711,10 +719,11 @@ pub(crate) async fn list_item_loans(
     )
 )]
 pub(crate) async fn list_library_item_loans(
-    _: AuthUser,
+    user: AuthUser,
     State(state): State<AppState>,
     Path((library, item)): Path<(LibraryId, LibraryItemId)>,
 ) -> Result<Json<Vec<ItemLoan>>, ApiError> {
+    libraries::read_one(&state.db, user.id, library).await?;
     require_item_in(&state.db, library, item).await?;
     // The item's own Loans, and another User's linked to it: there the item is
     // the borrower's, so the other end is the lender.
@@ -884,6 +893,10 @@ pub(crate) async fn update_loan(
     let reopening = matches!(input.returned_on, Patch::Clear);
     let seen_borrower = seen.borrower_id.map(UserId::from);
     match &with {
+        // Naming who is already named stays allowed out of the Circle.
+        Some(Counterparty::User(borrower)) if seen_borrower == Some(*borrower) => {
+            hold_user(&mut tx, *borrower).await?;
+        }
         Some(Counterparty::User(borrower)) => {
             require_nameable(&mut tx, user.id, "borrower_id", *borrower).await?;
         }

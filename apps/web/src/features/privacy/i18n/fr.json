@@ -6,7 +6,7 @@
   "responsible": "Les administrateurs de Hexbound sont responsables des données. Pour les contacter :",
   "data": {
     "title": "Les données collectées",
-    "list": "L’adresse e-mail, et avec la connexion Google l’identifiant du compte et le nom du profil. Ce que les membres ajoutent : nom affiché, livres, lectures, notes, prêts et réponses aux rencontres, ainsi que le compte Discord s’il est lié. Les anniversaires confiés au bot Discord. Des données techniques nécessaires à la connexion, à la sécurité et au diagnostic des pannes."
+    "list": "L’adresse e-mail, et avec la connexion Google l’identifiant du compte et le nom du profil. Ce que les membres ajoutent : nom affiché, livres, lectures, notes, prêts, clubs de lecture et réponses aux rencontres, ainsi que le compte Discord s’il est lié. Les anniversaires confiés au bot Discord. Des données techniques nécessaires à la connexion, à la sécurité et au diagnostic des pannes."
   },
   "purpose": {
     "title": "Pourquoi",
@@ -14,7 +14,7 @@
   },
   "access": {
     "title": "Qui y a accès",
-    "members": "Les membres voient tout le contenu des bibliothèques des autres, notes comprises, sauf les temps de lecture et l’historique des lectures et de la progression, que seule la personne concernée peut voir. Les autres voient où chacun en est dans un livre et quand il l’a terminé. L’adresse e-mail de chacun leur reste cachée. Une partie peut apparaître sur Discord, et le nom affiché sur le blog public.",
+    "members": "Les personnes qui sont dans un club de lecture avec toi voient tout le contenu de ta bibliothèque, notes comprises, sauf les temps de lecture et l’historique des lectures et de la progression, que toi seul peux voir. Elles voient où tu en es dans un livre et quand tu l’as terminé. Elles ne voient pas ton e-mail. Les organisateurs des clubs voient le nom affiché de chaque membre, pour pouvoir l’inviter. Une partie peut apparaître sur Discord, et le nom affiché sur le blog public.",
     "providers": "Des prestataires traitent des données pour le service : Render, Neon, Cloudflare, Google, GitHub, Sentry, Anthropic, Discord et Expo. Certains sont américains, et des données peuvent donc sortir de l’Union européenne."
   },
   "retention": {

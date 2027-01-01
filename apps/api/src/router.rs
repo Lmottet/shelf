@@ -22,7 +22,7 @@ use crate::{
     access::{self, Policies, Policy, Routes},
     auth,
     auth::Public,
-    authors, blog, discord, editions,
+    authors, blog, clubs, discord, editions,
     error::ApiError,
     extract::Json,
     holders, invitations, items, libraries, loans, lockout, lookup, meetings, middleware,
@@ -204,6 +204,23 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(meetings::list))
         .routes(routes!(meetings::get))
         .routes(routes!(meetings::answers::answer))
+        .routes(routes!(meetings::write::create))
+        .routes(routes!(meetings::write::update, meetings::write::delete))
+        .routes(routes!(meetings::write::cancel))
+        .routes(routes!(meetings::answers::set, meetings::answers::clear))
+        .routes(routes!(clubs::list, clubs::create))
+        .routes(routes!(clubs::get, clubs::rename, clubs::delete))
+        .routes(routes!(clubs::invitations::invitable))
+        .routes(routes!(clubs::invitations::create))
+        .routes(routes!(clubs::invitations::cancel))
+        .routes(routes!(clubs::invitations::list_own))
+        .routes(routes!(clubs::invitations::accept))
+        .routes(routes!(clubs::invitations::decline))
+        .routes(routes!(clubs::people::remove))
+        .routes(routes!(
+            clubs::people::add_organiser,
+            clubs::people::remove_organiser
+        ))
         .routes(routes!(series::create, series::search))
         .routes(routes!(series::get, series::rename))
         .routes(routes!(series::set_membership, series::remove_membership))
@@ -219,6 +236,8 @@ pub(crate) fn routes() -> Routes {
     // A path may serve callers of both kinds (GET /editions/{id} is any
     // User's, PATCH is an Admin's): each operation sits in its own group.
     let admin = OpenApiRouter::new()
+        .routes(routes!(clubs::admin::list))
+        .routes(routes!(clubs::admin::grant, clubs::admin::revoke))
         .routes(routes!(authors::rename, authors::delete))
         .routes(routes!(authors::merge))
         .routes(routes!(blog::admin::list, blog::admin::create))
@@ -232,10 +251,6 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(blog::lifecycle::publish))
         .routes(routes!(blog::lifecycle::unpublish))
         .routes(routes!(blog::admin::set_references))
-        .routes(routes!(meetings::write::create))
-        .routes(routes!(meetings::write::update, meetings::write::delete))
-        .routes(routes!(meetings::write::cancel))
-        .routes(routes!(meetings::answers::set, meetings::answers::clear))
         .routes(routes!(series::delete))
         .routes(routes!(series::merge))
         .routes(routes!(editions::correct))

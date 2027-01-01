@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.name,\n                  (SELECT count(*) FROM book_club_people p WHERE p.club_id = c.id) AS \"people!\",\n                  ARRAY(SELECT coalesce(u.display_name::text, '')\n                        FROM book_club_people p JOIN users u ON u.id = p.user_id\n                        WHERE p.club_id = c.id AND p.organiser AND u.disabled_at IS NULL\n                        ORDER BY u.display_name, u.id) AS \"organisers!\"\n           FROM book_clubs c\n           ORDER BY lower(c.name), c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "book_clubs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "book_clubs",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "people!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "organisers!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "f4aa946e70d82d90a0ab7910194b8947c8f09bed8eb2ec5f3b0094341438db30"
+}

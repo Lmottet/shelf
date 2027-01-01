@@ -821,7 +821,7 @@ describe('A position typed from the menu of a book in My library', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Log where I am' }));
     await user.type(await screen.findByRole('textbox', { name: /page/i }), '12');
     await act(async () => {
-      void router.navigate({ to: '/group' });
+      void router.navigate({ to: '/circle' });
       await Promise.resolve();
     });
 

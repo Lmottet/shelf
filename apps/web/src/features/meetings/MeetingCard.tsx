@@ -15,7 +15,12 @@ import { formatMeetingDay, formatMeetingTimes } from '@/utils/format';
 export const meetingLinkId = (id: string) => `meeting-${id}`;
 
 /** One Meeting of the list: when, where, what it discusses, how many go and your Answer. */
-export function MeetingCard({ meeting, now, onOpen }: Readonly<{ meeting: MeetingSummary; now: number; onOpen: (linkId: string) => void }>) {
+export function MeetingCard({
+  meeting,
+  now,
+  onOpen,
+  isInClubPage = false,
+}: Readonly<{ meeting: MeetingSummary; now: number; onOpen?: (linkId: string) => void; isInClubPage?: boolean }>) {
   const { t } = useTranslation(['meetings', 'meetingView']);
   const language = useLanguage();
   const isCancelled = Boolean(meeting.cancelled_at);
@@ -30,13 +35,14 @@ export function MeetingCard({ meeting, now, onOpen }: Readonly<{ meeting: Meetin
             to='/meetings/$meetingId'
             params={{ meetingId: meeting.id }}
             onClick={() => {
-              onOpen(linkId);
+              onOpen?.(linkId);
             }}
             className={cn('block rounded-sm touch-link focus-ring hover:underline', isCancelled && 'line-through')}
           >
             {formatMeetingDay(meeting.starts_at, language, now)}
           </Link>
         </h3>
+        {isInClubPage ? null : <p className='text-sm font-medium wrap-anywhere text-muted-foreground'>{meeting.club.name}</p>}
         {isCancelled ? <p className='text-sm font-semibold text-destructive'>{t('meetingView:cancelled')}</p> : null}
         <p className='tabular text-sm'>{formatMeetingTimes(meeting.starts_at, meeting.ends_at, language, now)}</p>
         <MeetingPlace meeting={meeting} />

@@ -64,5 +64,12 @@
     "ofUser": "Cette adresse appartient à un autre membre.",
     "ofAdmin": "Cette adresse est réservée à un administrateur.",
     "invited": "Cette adresse est invitée : il faut d’abord annuler l’invitation."
+  },
+  "organiser": {
+    "badge": "Organise",
+    "grant": "Autoriser à organiser",
+    "grantNamed": "Autoriser {{name}} à créer des clubs",
+    "revoke": "Retirer l’organisation",
+    "revokeNamed": "Retirer à {{name}} l’organisation des clubs"
   }
 }

@@ -1,0 +1,8 @@
+{
+  "title": "Book clubs",
+  "empty": "No book club yet.",
+  "organisedBy": "Organised by {{names}}",
+  "noOrganiser": "No organiser",
+  "people_one": "{{count}} person",
+  "people_other": "{{count}} people"
+}

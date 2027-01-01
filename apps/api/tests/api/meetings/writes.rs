@@ -90,7 +90,7 @@ async fn fields_that_do_not_fit_are_refused_by_name(pool: PgPool) {
         ("link", json!("https://exa mple.test/")),
         ("link", json!(long_link)),
     ] {
-        let mut body = json!({ "starts_at": start });
+        let mut body = json!({ "starts_at": start, "club_id": TEST_CLUB });
         body[field] = value.clone();
         let (status, problem) = api(&u.app, "POST", "/meetings", Some(&u.admin), Some(body)).await;
         assert_eq!(status, 422, "{field} {value} {problem}");
@@ -99,7 +99,7 @@ async fn fields_that_do_not_fit_are_refused_by_name(pool: PgPool) {
     }
     // A UTC year no answer could be written with.
     for start in ["9999-12-31T23:00:00-12:00", "0000-01-01T00:00:00+12:00"] {
-        let body = json!({ "starts_at": start });
+        let body = json!({ "starts_at": start, "club_id": TEST_CLUB });
         let (status, problem) = api(&u.app, "POST", "/meetings", Some(&u.admin), Some(body)).await;
         assert_eq!(status, 422, "{start} {problem}");
         assert!(problem["detail"].as_str().unwrap().contains("starts_at"));
@@ -277,14 +277,19 @@ async fn a_deleted_meeting_is_gone(pool: PgPool) {
     assert_eq!(status, 404);
 }
 
+fn in_club(mut body: Value) -> Value {
+    body["club_id"] = TEST_CLUB.into();
+    body
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn only_an_admin_writes_meetings(pool: PgPool) {
+async fn only_its_organisers_write_meetings(pool: PgPool) {
     let u = users(pool).await;
     let made = create(&u, full()).await;
     let cancel = format!("{}/cancel", path(&made));
     let (_, before) = api(&u.app, "GET", "/meetings", Some(&u.ann), None).await;
     for (method, at, body) in [
-        ("POST", "/meetings".to_string(), Some(full())),
+        ("POST", "/meetings".to_string(), Some(in_club(full()))),
         ("PATCH", path(&made), Some(json!({ "place": "Park" }))),
         ("POST", cancel, None),
         ("DELETE", path(&made), None),

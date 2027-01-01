@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, discord_id, book_club_enabled_at AS \"enabled_at!\",\n                  book_club_id AS \"club_id!\"\n           FROM guilds\n           WHERE book_club_id IS NOT NULL AND book_club_enabled_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "discord_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "discord_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "enabled_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "book_club_enabled_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "club_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "guilds",
+            "name": "book_club_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "19ebaf2bd6290eb48b90c8e2ec459547415967109ae2e9e9bc73d27b0a1696a2"
+}

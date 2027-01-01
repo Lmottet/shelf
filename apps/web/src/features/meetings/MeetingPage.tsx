@@ -11,6 +11,7 @@ import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { useDocumentTitle } from '@/components/layout/use-document-title';
+import { Button } from '@/components/ui/button';
 import { authorNames } from '@/domain/edition/author-names';
 import { useMeeting } from '@/domain/meeting/queries';
 import { BookRow } from '@/features/library-item/BookRow';
@@ -82,7 +83,7 @@ function Names({ title, answers }: Readonly<{ title: string; answers: readonly M
         {answers.map((answer) => (
           <li key={answer.user.id} className='wrap-anywhere'>
             {answer.user.display_name ?? t('meetingView:unnamed')}
-            {answer.set_by_admin ? <span className='text-sm text-muted-foreground'> {t('byAdmin')}</span> : null}
+            {answer.set_by_admin ? <span className='text-sm text-muted-foreground'> {t('byOrganiser')}</span> : null}
           </li>
         ))}
       </ul>
@@ -114,12 +115,26 @@ function Details({ meeting, now }: Readonly<{ meeting: Meeting; now: number }>) 
   return (
     <>
       <div className='flex flex-col items-start gap-2'>
+        <Link
+          to='/clubs/$clubId'
+          params={{ clubId: meeting.club.id }}
+          className='rounded-sm touch-link text-sm font-medium wrap-anywhere text-primary focus-ring hover:underline'
+        >
+          {meeting.club.name}
+        </Link>
         <div className={cn(isCancelled && 'line-through')}>
           <PageTitle>{formatMeetingDay(meeting.starts_at, language, now)}</PageTitle>
         </div>
         {isCancelled ? <p className='font-semibold text-destructive'>{t('cancelled')}</p> : null}
         <p className='tabular text-lg font-semibold'>{formatMeetingTimes(meeting.starts_at, meeting.ends_at, language, now)}</p>
         <MeetingPlace meeting={meeting} />
+        {meeting.can_manage ? (
+          <Button asChild variant='outline'>
+            <Link to='/meetings/$meetingId/edit' params={{ meetingId: meeting.id }}>
+              {t('edit')}
+            </Link>
+          </Button>
+        ) : null}
         <YourAnswer meeting={meeting} className='mt-2' />
       </div>
       <Books meetingId={meeting.id} references={meeting.references} />

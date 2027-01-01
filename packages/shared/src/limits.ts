@@ -24,6 +24,7 @@ export const LIMITS = {
   imageAlt: 300,
   imageBytes: 5_242_880,
   meetingPlace: 200,
+  bookClubName: 60,
   meetingLink: 2000,
   meetingDescription: 2000,
   meetingReferences: 10,

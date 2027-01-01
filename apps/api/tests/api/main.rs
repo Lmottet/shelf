@@ -12,6 +12,7 @@ mod audible;
 mod auth;
 mod authors;
 mod blog;
+mod clubs;
 mod connections;
 mod contract;
 mod discord;

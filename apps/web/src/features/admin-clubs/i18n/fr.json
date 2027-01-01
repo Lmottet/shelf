@@ -1,0 +1,8 @@
+{
+  "title": "Clubs de lecture",
+  "empty": "Pas encore de club de lecture.",
+  "organisedBy": "Organisé par {{names}}",
+  "noOrganiser": "Personne ne l’organise",
+  "people_one": "{{count}} personne",
+  "people_other": "{{count}} personnes"
+}

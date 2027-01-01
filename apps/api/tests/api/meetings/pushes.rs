@@ -302,6 +302,9 @@ async fn more_than_100_phones_are_sent_in_batches(pool: PgPool) {
              SELECT gen_random_uuid(), 'sub-' || n, n || '@example.com', 'member', $1
              FROM generate_series(1, 150) n
              RETURNING id
+         ), joined AS (
+             INSERT INTO book_club_people (club_id, user_id, organiser, joined_at)
+             SELECT $2::uuid, id, false, $1 FROM new_users
          ), new_sessions AS (
              INSERT INTO sessions (id, user_id, kind, token_hash, created_at, last_used_at)
              SELECT gen_random_uuid(), id, 'mobile', sha256(id::text::bytea), $1, $1
@@ -312,6 +315,7 @@ async fn more_than_100_phones_are_sent_in_batches(pool: PgPool) {
          SELECT id, 'ExpoPushToken[' || id || ']', $1, $1 FROM new_sessions",
     )
     .bind(NOW)
+    .bind(TEST_CLUB)
     .execute(&u.pool)
     .await
     .unwrap();
@@ -330,7 +334,7 @@ async fn with_push_unconfigured_nothing_is_claimed_or_sent(pool: PgPool) {
     let ann = bearer_for(&app, "sub-ann", "ann@example.com", "member").await;
     register(&app, &ann, "ann").await;
     expo(&app.mock, Accepting).await;
-    let body = json!({ "starts_at": "2030-03-14T18:00:00Z" });
+    let body = json!({ "starts_at": "2030-03-14T18:00:00Z", "club_id": TEST_CLUB });
     let (status, _) = api(&app, "POST", "/meetings", Some(&admin), Some(body)).await;
     assert_eq!(status, 201);
 
@@ -366,7 +370,7 @@ async fn a_demoted_admin_can_be_removed_and_their_meeting_stays(pool: PgPool) {
     expo(&u.app.mock, Accepting).await;
     let eve = bearer_for(&u.app, "sub-eve", "eve@example.com", "admin").await;
     u.app.clock.set(NOW);
-    let body = json!({ "starts_at": "2030-03-14T18:00:00Z" });
+    let body = json!({ "starts_at": "2030-03-14T18:00:00Z", "club_id": TEST_CLUB });
     let (status, meeting) = api(&u.app, "POST", "/meetings", Some(&eve), Some(body)).await;
     assert_eq!(status, 201, "{meeting}");
     let (_, me) = api(&u.app, "GET", "/me", Some(&eve), None).await;

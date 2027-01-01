@@ -20,15 +20,18 @@ use uuid::Uuid;
 use self::{input::Details, references::MeetingReference};
 use crate::{
     auth::AuthUser,
+    clubs,
     error::{ApiError, Problem},
     extract::{Json, Path},
-    ids::MeetingId,
+    ids::{BookClubId, MeetingId, UserId},
     state::AppState,
 };
 
 /// A Meeting's own columns.
 pub(crate) struct MeetingRow {
     id: Uuid,
+    club_id: Uuid,
+    club_name: String,
     starts_at: OffsetDateTime,
     ends_at: Option<OffsetDateTime>,
     place: Option<String>,
@@ -42,9 +45,15 @@ impl MeetingRow {
         self,
         counts: answers::AnswerCounts,
         my_answer: Option<answers::Answer>,
+        can_manage: bool,
     ) -> MeetingSummary {
         MeetingSummary {
             id: self.id,
+            club: MeetingClub {
+                id: self.club_id,
+                name: self.club_name,
+            },
+            can_manage,
             starts_at: self.starts_at,
             ends_at: self.ends_at,
             place: self.place,
@@ -58,10 +67,20 @@ impl MeetingRow {
     }
 }
 
+/// The Book club a Meeting is for.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct MeetingClub {
+    id: Uuid,
+    name: String,
+}
+
 /// A Meeting as the list shows it.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct MeetingSummary {
     id: Uuid,
+    club: MeetingClub,
+    /// Whether you organise its club, and so may write it.
+    can_manage: bool,
     #[serde(with = "time::serde::rfc3339")]
     starts_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339::option")]
@@ -88,7 +107,7 @@ pub(crate) struct Meeting {
     summary: MeetingSummary,
     going: Vec<answers::MeetingAnswer>,
     not_going: Vec<answers::MeetingAnswer>,
-    /// Users without an Answer, for an Admin only.
+    /// Users without an Answer, for an Organiser of its club only.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     no_answer: Option<Vec<answers::MeetingAnswer>>,
@@ -105,26 +124,59 @@ struct Changed {
 
 /// A Meeting that may still be written to.
 struct Open {
+    club: BookClubId,
     details: Details,
     schedule_set_at: OffsetDateTime,
     changed: Changed,
 }
 
-/// Lock the Meeting until the transaction ends. A cancellation is final.
-async fn lock_open(db: &mut PgConnection, id: MeetingId) -> Result<Open, ApiError> {
+/// Who a write to a Meeting is for: anyone in its club, or its Organisers.
+#[derive(Clone, Copy)]
+enum For {
+    Anyone,
+    Organisers,
+}
+
+/// 404 for a club the User is not in, and 403 where only its Organisers may.
+async fn require(
+    db: &mut PgConnection,
+    club: BookClubId,
+    user: UserId,
+    who: For,
+) -> Result<(), ApiError> {
+    let standing = clubs::standing(db, club, user).await?;
+    match who {
+        _ if !standing.joined => Err(ApiError::NotFound),
+        For::Organisers if !standing.organiser => Err(ApiError::Forbidden),
+        _ => Ok(()),
+    }
+}
+
+/// Lock the Meeting until the transaction ends, and check the User may write
+/// it. A cancellation is final.
+async fn lock_open(
+    db: &mut PgConnection,
+    id: MeetingId,
+    user: UserId,
+    who: For,
+) -> Result<Open, ApiError> {
     let row = sqlx::query!(
-        "SELECT starts_at, ends_at, place, link, description, cancelled_at, schedule_set_at,
-                changed_at, changed_start, changed_place, changed_link
-         FROM meetings WHERE id = $1 FOR UPDATE",
+        r#"SELECT club_id AS "club_id!", starts_at, ends_at, place, link, description,
+                  cancelled_at, schedule_set_at, changed_at, changed_start, changed_place,
+                  changed_link
+           FROM meetings WHERE id = $1 AND club_id IS NOT NULL FOR UPDATE"#,
         id.get(),
     )
-    .fetch_optional(db)
+    .fetch_optional(&mut *db)
     .await?
     .ok_or(ApiError::NotFound)?;
+    let club = BookClubId::from(row.club_id);
+    require(db, club, user, who).await?;
     if row.cancelled_at.is_some() {
         return Err(ApiError::MeetingCancelled);
     }
     Ok(Open {
+        club,
         details: Details {
             starts_at: row.starts_at,
             ends_at: row.ends_at,
@@ -162,7 +214,9 @@ macro_rules! meeting_query {
         sqlx::query_as!(
             $crate::meetings::MeetingRow,
             $before
-                + " id, starts_at, ends_at, place, link, description, cancelled_at "
+                + r#" id, club_id AS "club_id!",
+                      (SELECT b.name FROM book_clubs b WHERE b.id = club_id) AS "club_name!",
+                      starts_at, ends_at, place, link, description, cancelled_at "#
                 + $after,
             $($arg),*
         )
@@ -170,7 +224,7 @@ macro_rules! meeting_query {
 }
 pub(crate) use meeting_query;
 
-/// List every Meeting.
+/// List the Meetings of your Book clubs.
 ///
 /// Upcoming ones (not started yet) soonest first, then past ones newest first.
 /// Cancelled Meetings keep their place.
@@ -180,7 +234,7 @@ pub(crate) use meeting_query;
     tag = "meetings",
     operation_id = "list_meetings",
     responses(
-        (status = 200, description = "Every Meeting", body = Vec<MeetingSummary>),
+        (status = 200, description = "The Meetings of your Book clubs", body = Vec<MeetingSummary>),
     )
 )]
 pub(crate) async fn list(
@@ -190,9 +244,12 @@ pub(crate) async fn list(
     let meetings = meeting_query!(
         "SELECT",
         "FROM meetings
+         WHERE EXISTS (SELECT 1 FROM book_club_people p
+                       WHERE p.club_id = meetings.club_id AND p.user_id = $2)
          ORDER BY starts_at > $1 DESC, CASE WHEN starts_at > $1 THEN starts_at END,
                   starts_at DESC, id",
         state.clock.now(),
+        user.id.get(),
     )
     .fetch_all(&state.db)
     .await?;
@@ -221,10 +278,17 @@ pub(crate) async fn get(
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
 ) -> Result<Json<Meeting>, ApiError> {
-    let row = meeting_query!("SELECT", "FROM meetings WHERE id = $1", id.get())
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    let row = meeting_query!(
+        "SELECT",
+        "FROM meetings
+         WHERE id = $1 AND EXISTS (SELECT 1 FROM book_club_people p
+                                   WHERE p.club_id = meetings.club_id AND p.user_id = $2)",
+        id.get(),
+        user.id.get(),
+    )
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::NotFound)?;
     let mut db = state.db.acquire().await?;
     Ok(Json(answers::detail(&mut db, row, &user).await?))
 }

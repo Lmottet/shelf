@@ -7,6 +7,8 @@
 import type { MeetingReferenceInput } from './meetingReferenceInput';
 
 export interface NewMeeting {
+  /** The Book club it is for, which you organise. */
+  club_id: string;
   /**
      * Up to 2000 characters.
      * @nullable

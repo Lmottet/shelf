@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM meeting_answers WHERE user_id = $1 AND meeting_id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b8349852c5fae11a1436a4e7d4d8d8c7280737508eb666c59f18bacb70244d2"
+}

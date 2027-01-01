@@ -6,17 +6,21 @@
  */
 import type { Answer } from './answer';
 import type { AnswerCounts } from './answerCounts';
+import type { MeetingClub } from './meetingClub';
 import type { MeetingReference } from './meetingReference';
 
 /**
  * A Meeting as the list shows it.
  */
 export interface MeetingSummary {
+  /** Whether you organise its club, and so may write it. */
+  can_manage: boolean;
   /**
      * Set once the Meeting is called off, for good.
      * @nullable
      */
   cancelled_at?: string | null;
+  club: MeetingClub;
   counts: AnswerCounts;
   /** @nullable */
   description?: string | null;

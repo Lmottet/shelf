@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM book_club_people\n               WHERE club_id = $1 AND user_id <> $2 AND organiser) AS \"another!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "another!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1b88e6aea4ef6838c858ef63ba7de5202ad0bf0481671c32992111099f53b294"
+}

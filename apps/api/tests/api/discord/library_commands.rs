@@ -278,6 +278,23 @@ async fn owns_tells_the_channel_who_owns_a_book_and_where_they_are_in_it(pool: P
     assert!(!private);
 }
 
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_command_says_nothing_of_someone_outside_the_callers_circle(pool: PgPool) {
+    let u = linked_ann(pool).await;
+    reads(&u, &u.bob, "9780306406157", "Dune").await;
+    sqlx::query("DELETE FROM book_club_people")
+        .execute(&u.pool)
+        .await
+        .unwrap();
+
+    let (reply, _) = answer(&u, owns("dune", "en-US")).await;
+    assert!(!reply.contains("Bob"), "{reply}");
+    let (reply, _) = answer(&u, about("reading", "Bob")).await;
+    assert!(!reply.contains("Dune"), "{reply}");
+    let ann = ("Ann".to_owned(), user_id(&u, &u.ann).await);
+    assert_eq!(suggested(&u, "").await, [ann]);
+}
+
 /// A new manual Edition of Ann's; returns its id.
 async fn typed_in(u: &Users, title: &str, author: &str, year: i32) -> String {
     let body = json!({

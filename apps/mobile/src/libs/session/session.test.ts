@@ -21,6 +21,7 @@ const ADA: Me = {
   google_name: 'Ada Lovelace',
   role: 'admin',
   language: 'fr',
+  organiser: false,
 };
 const NEWCOMER: Me = { ...ADA, display_name: null, role: 'member' };
 

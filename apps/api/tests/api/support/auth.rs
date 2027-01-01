@@ -160,10 +160,43 @@ pub(crate) async fn bearer_for(app: &TestApp, sub: &str, email: &str, role: &str
         .unwrap()
         .expect("the test User's email and sub are free");
     tx.commit().await.unwrap();
+    join_test_club(
+        app,
+        id.to_string().parse().unwrap(),
+        role == shelf_api::auth::Role::Admin,
+    )
+    .await;
     shelf_api::auth::sessions::create(&app.state, id, shelf_api::auth::sessions::Kind::Mobile)
         .await
         .unwrap()
         .token
+}
+
+/// The Book club every User [`bearer_for`] makes is in, organised by the
+/// Admins: their Circle, unless a test takes them out of it.
+pub(crate) const TEST_CLUB: &str = "01900000-0000-7000-8000-00000000c10b";
+
+pub(crate) async fn join_test_club(app: &TestApp, user: uuid::Uuid, organiser: bool) {
+    sqlx::query(
+        "INSERT INTO book_clubs (id, name, created_at, updated_at)
+         VALUES ($1::uuid, 'Test club', $2, $2) ON CONFLICT (id) DO NOTHING",
+    )
+    .bind(TEST_CLUB)
+    .bind(app.state.clock.now())
+    .execute(&app.db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO book_club_people (club_id, user_id, organiser, joined_at)
+         VALUES ($1::uuid, $2, $3, $4)",
+    )
+    .bind(TEST_CLUB)
+    .bind(user)
+    .bind(organiser)
+    .bind(app.state.clock.now())
+    .execute(&app.db)
+    .await
+    .unwrap();
 }
 
 /// The web sign-in was refused: back to the sign-in page, without a Session.
@@ -187,4 +220,19 @@ pub(crate) async fn describe_failure(res: Response) -> (u16, Vec<(String, String
         .collect();
     headers.sort();
     (status, headers, body_bytes(res).await)
+}
+
+/// The contract's paths starting with `prefix` that answer `method`.
+pub(crate) fn openapi_paths(method: &str, prefix: &str) -> Vec<String> {
+    let contract: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../../openapi.json")).unwrap();
+    contract["paths"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter(|(path, item)| {
+            path.starts_with(prefix) && item.get(method.to_lowercase()).is_some()
+        })
+        .map(|(path, _)| path.clone())
+        .collect()
 }

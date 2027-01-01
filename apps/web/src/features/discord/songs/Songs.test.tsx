@@ -30,7 +30,6 @@ function aGuild(id: string, name: string, left_at: string | null = null): Guild 
     reactions_enabled: false,
     birthdays_enabled: false,
     songs_enabled: false,
-    book_club_enabled: false,
     post_channel_id: null,
     left_at,
     silenced_until: null,

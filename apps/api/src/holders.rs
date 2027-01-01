@@ -163,7 +163,7 @@ pub(crate) async fn get(
         .chain(same_tome.iter().map(Edition::id))
         .collect();
     let mut held: HashMap<Uuid, Vec<Holding>> = HashMap::new();
-    for h in items::holdings(&state.db, &ids).await? {
+    for h in items::holdings(&state.db, user.id, &ids).await? {
         held.entry(h.edition_id).or_default().push(h);
     }
     let mut held_of = |edition: Uuid| split(held.remove(&edition).unwrap_or_default(), user.id);
@@ -220,11 +220,12 @@ pub(crate) struct OwnedEditions {
 /// need to be built.
 pub(crate) async fn owned(
     db: &PgPool,
+    viewer: UserId,
     typed: &str,
 ) -> Result<HashMap<Uuid, Vec<Holding>>, ApiError> {
     let found = editions::search(db, typed).await?;
     let mut held: HashMap<Uuid, Vec<Holding>> = HashMap::new();
-    for h in items::holdings(db, &found).await? {
+    for h in items::holdings(db, viewer, &found).await? {
         if h.ownership == Ownership::Owned {
             held.entry(h.edition_id).or_default().push(h);
         }
@@ -250,11 +251,11 @@ pub(crate) async fn owned(
     )
 )]
 pub(crate) async fn search(
-    _user: AuthUser,
+    user: AuthUser,
     State(state): State<AppState>,
     Query(Search { q }): Query<Search>,
 ) -> Result<Json<OwnedEditions>, ApiError> {
-    let mut found = owned(&state.db, &q).await?;
+    let mut found = owned(&state.db, user.id, &q).await?;
     let more = found.len() > MOST_FOUND;
     let ids: Vec<Uuid> = found.keys().copied().collect();
     let editions = editions::listed(
