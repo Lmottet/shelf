@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnedEdition } from '@shelf/contract/model';
+import { formatLabelKey } from '@shelf/shared';
 
 import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -15,6 +16,8 @@ import { useLibraries } from '@/domain/library-item/member';
 import { OwnItemsFailure } from '@/features/library-item/OwnItemsFailure';
 import { useYours } from '@/features/library-item/yours';
 import { YoursBadge } from '@/features/library-item/YoursBadge';
+import { useLanguage } from '@/libs/i18n';
+import { languageName } from '@/utils/format';
 
 import { foundId } from './book-link';
 import { FoundBeside } from './GroupBeside';
@@ -28,8 +31,14 @@ interface FoundBookProps {
 
 /** One book found: what it is, and who owns it, each leading to their copy. */
 function FoundBook({ book, yours, ownLibraryId, onOpen }: Readonly<FoundBookProps>) {
-  const { t } = useTranslation('group');
+  const { t } = useTranslation(['group', 'domain']);
+  const language = useLanguage();
   const { edition, owners } = book;
+  // What tells two Editions of one book apart; paper is what most are.
+  const facts = [
+    edition.format === 'physical' ? null : t(formatLabelKey(edition.format)),
+    edition.language ? languageName(edition.language, language) : null,
+  ].filter((fact) => fact !== null);
   const authors = authorNames(edition.authors);
   const id = foundId(edition.id);
   const open = () => {
@@ -55,6 +64,7 @@ function FoundBook({ book, yours, ownLibraryId, onOpen }: Readonly<FoundBookProp
           </Link>
         </h2>
         {authors ? <p className='max-w-full text-sm wrap-anywhere text-muted-foreground'>{authors}</p> : null}
+        {facts.length > 0 ? <p className='text-sm text-muted-foreground'>{facts.join(' · ')}</p> : null}
         {yours ? <YoursBadge mark={yours} /> : null}
         <ul aria-label={t('owners', { title: edition.title })} className='flex flex-wrap gap-x-4 gap-y-1 text-sm'>
           {owners.map((owner) => (

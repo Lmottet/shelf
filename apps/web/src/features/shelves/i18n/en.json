@@ -29,7 +29,8 @@
       "title": "Title",
       "author": "Author",
       "rating": "My rating",
-      "finished": "Finish date"
+      "finished": "Finish date",
+      "series": "Series"
     },
     "status": "Reading status",
     "filters": "Filters",

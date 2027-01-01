@@ -29,7 +29,8 @@
       "title": "Titre",
       "author": "Auteur",
       "rating": "Ma note",
-      "finished": "Date de fin"
+      "finished": "Date de fin",
+      "series": "Série"
     },
     "status": "Statut",
     "filters": "Filtres",

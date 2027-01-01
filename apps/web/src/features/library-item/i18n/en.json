@@ -13,7 +13,8 @@
     "minutes": "{{minutes}} min",
     "percent": "{{percent}}%",
     "finishedOn": "Finished on {{date}}",
-    "theirRating": "Their rating: {{rating}} out of 5"
+    "theirRating": "Their rating: {{rating}} out of 5",
+    "heard": "Listened to in audio"
   },
   "actions": {
     "start": "Start",

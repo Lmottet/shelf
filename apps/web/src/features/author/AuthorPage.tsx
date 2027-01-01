@@ -3,6 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import type { AuthorPage as Author, Edition } from '@shelf/contract/model';
+import { formatLabelKey } from '@shelf/shared';
 
 import { BackLink } from '@/capabilities/navigation/BackLink';
 import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
@@ -20,10 +21,15 @@ import { AuthorBeside } from './AuthorBeside';
 const route = getRouteApi('/_authenticated/_frame/authors/$authorId');
 
 function Books({ author }: Readonly<{ author: Author }>) {
-  const { t } = useTranslation('author');
+  const { t } = useTranslation(['author', 'domain']);
   const language = useLanguage();
   const open = useOpenFromList(true);
-  const facts = (edition: Edition) => [edition.publication_year, edition.language ? languageName(edition.language, language) : null];
+  const facts = (edition: Edition) => [
+    edition.publication_year,
+    edition.language ? languageName(edition.language, language) : null,
+    // Paper is what most books are: only the other formats are said.
+    edition.format === 'physical' ? null : t(formatLabelKey(edition.format)),
+  ];
 
   return (
     <>

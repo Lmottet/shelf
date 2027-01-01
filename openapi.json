@@ -21761,6 +21761,7 @@
           "format",
           "source",
           "is_manual",
+          "from_audible",
           "admin_locked"
         ],
         "properties": {
@@ -21814,6 +21815,10 @@
           },
           "format": {
             "$ref": "#/components/schemas/Format"
+          },
+          "from_audible": {
+            "type": "boolean",
+            "description": "Brought in from an Audible export, which is not typing it in."
           },
           "id": {
             "type": "string",

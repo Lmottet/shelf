@@ -30,6 +30,8 @@ const coverVariants = cva(
         shelf: 'w-24 sm:w-36',
         // Beside a book's facts: narrow on a phone.
         card: 'w-16 sm:w-24',
+        // A book's own page, which gives it its width: the type follows it.
+        page: 'w-24',
       },
     },
     defaultVariants: { size: 'md' },
@@ -71,6 +73,7 @@ const TITLE_SIZE = {
   md: ['text-[13px] leading-tight', 'text-[11px] leading-tight', 'text-[9.5px] leading-tight'],
   lg: ['text-lg leading-snug', 'text-[15px] leading-snug', 'text-[13px] leading-snug'],
   card: ['text-[11px] leading-tight sm:text-[13px]', 'text-[9.5px] leading-tight sm:text-[11px]', 'text-[8px] leading-tight sm:text-[9.5px]'],
+  page: ['text-[min(13cqw,1.125rem)] leading-tight', 'text-[min(11cqw,0.9375rem)] leading-tight', 'text-[min(9.5cqw,0.8125rem)] leading-tight'],
   shelf: [
     'text-[13px] leading-tight sm:text-lg sm:leading-snug',
     'text-[11px] leading-tight sm:text-[15px] sm:leading-snug',
@@ -79,7 +82,7 @@ const TITLE_SIZE = {
 } as const;
 
 /** The size whose width a size starts at, for how much of a title fits a line. */
-const SAME_WIDTH = { xs: 'xs', sm: 'sm', md: 'md', lg: 'lg', shelf: 'md', card: 'sm' } as const;
+const SAME_WIDTH = { xs: 'xs', sm: 'sm', md: 'md', lg: 'lg', shelf: 'md', card: 'sm', page: 'md' } as const;
 
 interface CoverProps {
   /** The book's title: the image's alt text, and what a placeholder shows. */
@@ -123,7 +126,7 @@ function Placeholder({
       >
         {title}
       </span>
-      {author && (size === 'md' || size === 'lg' || size === 'shelf') ? (
+      {author && (size === 'md' || size === 'lg' || size === 'shelf' || size === 'page') ? (
         <span aria-hidden className='line-clamp-2 text-[0.625rem] leading-tight font-medium opacity-80'>
           {author}
         </span>

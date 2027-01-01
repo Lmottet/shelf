@@ -6,7 +6,7 @@ import { hasWords } from '@/utils/match-words';
 import { lenient, textParam } from '@/utils/search-param';
 
 /** The orders a list offers, the default first. */
-export const librarySorts = ['added', 'title', 'author', 'rating', 'finished'] as const;
+export const librarySorts = ['added', 'title', 'author', 'series', 'rating', 'finished'] as const;
 export const wishlistSorts = ['added', 'title'] as const;
 export type Sort = (typeof librarySorts)[number];
 
@@ -48,7 +48,7 @@ export const librarySearch = z.object({
 });
 
 /** What the address of a member's books holds: no finish date, and "not in my books". */
-export const memberSorts = ['added', 'title', 'author', 'rating'] as const;
+export const memberSorts = ['added', 'title', 'author', 'series', 'rating'] as const;
 export const memberSearch = z.extend(librarySearch, { sort: lenient(z.enum(memberSorts)), others: lenient(z.literal(true)) });
 
 export type Criteria = z.infer<typeof librarySearch> & { others?: true };
@@ -157,6 +157,18 @@ function compare(sort: Sort, language: string, filedUnder: ReadonlyMap<string, s
           Number(x.series === '') - Number(y.series === '') ||
           words.compare(x.series, y.series) ||
           x.position - y.position ||
+          byTitle(a, b)
+        );
+      };
+    case 'series':
+      return (a, b) => {
+        const x = a.edition.series[0];
+        const y = b.edition.series[0];
+        // Outside any Series goes last.
+        return (
+          Number(!x) - Number(!y) ||
+          words.compare(x?.name ?? '', y?.name ?? '') ||
+          (x?.position ?? Number.MAX_SAFE_INTEGER) - (y?.position ?? Number.MAX_SAFE_INTEGER) ||
           byTitle(a, b)
         );
       };

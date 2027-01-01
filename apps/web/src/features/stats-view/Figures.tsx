@@ -71,11 +71,6 @@ export function Figures({ stats, isByMonth }: Readonly<{ stats: LibraryStats; is
     { key: 'books', value: stats.books_finished, label: t('figures.books', { count: stats.books_finished }) },
     { key: 'pages', value: stats.pages_read, label: t('figures.pages', { count: stats.pages_read }) },
   ] as const;
-  const missing = [
-    { key: 'figures.noPageCount', count: stats.finished_without_page_count },
-    { key: 'figures.noChapterCount', count: stats.finished_without_chapter_count },
-    { key: 'figures.noDuration', count: stats.finished_without_duration },
-  ] as const;
 
   return (
     <div className='flex flex-col gap-3'>
@@ -107,13 +102,6 @@ export function Figures({ stats, isByMonth }: Readonly<{ stats: LibraryStats; is
         })}
       </div>
       <OwnUnits stats={stats} />
-      {missing.map(({ key, count }) =>
-        count > 0 ? (
-          <p key={key} className='text-xs text-muted-foreground'>
-            {t(key, { count })}
-          </p>
-        ) : null,
-      )}
       {isByMonth && stats.months ? <Chart months={stats.months} unit={unit} /> : null}
     </div>
   );

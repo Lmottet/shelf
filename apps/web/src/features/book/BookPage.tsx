@@ -76,7 +76,7 @@ function Book({ edition, libraryId }: Readonly<{ edition: Edition; libraryId: st
       </div>
       <div className='contents @xl:sticky @xl:top-4 @xl:col-start-1 @xl:row-span-2 @xl:row-start-1 @xl:flex @xl:flex-col @xl:gap-5 @xl:self-start'>
         <Cover
-          size='lg'
+          size='page'
           title={edition.title}
           author={authorNames(edition.authors)}
           src={edition.cover_url}

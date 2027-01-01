@@ -19,13 +19,14 @@ interface ChoicesProps {
   editionId?: string;
   title: string;
   isBusy: boolean;
+  isLendable: boolean;
   error: unknown;
   onPick: (how: Ownership) => void;
   onOwnIt: (itemId: string) => void;
 }
 
 /** What can be done with the book shown, after saying whether you have it already. */
-export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Readonly<ChoicesProps>) {
+export function Choices({ editionId, title, isBusy, isLendable, error, onPick, onOwnIt }: Readonly<ChoicesProps>) {
   const { t } = useTranslation(['addBook', 'libraryItem', 'errors']);
   const items = useOwnItems();
   const lead = useIntent();
@@ -40,7 +41,7 @@ export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Re
   if (!held) {
     return (
       <>
-        <AddButtons title={title} isBusy={isBusy} onPick={onPick} lead={lead} />
+        <AddButtons title={title} isBusy={isBusy} onPick={onPick} lead={lead} isLendable={isLendable} />
         {failure}
       </>
     );

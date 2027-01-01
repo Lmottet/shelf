@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 
 describe('Stats', () => {
-  it('says the chapters read and time listened as part of the pages, and what has no Length', async () => {
+  it('says the chapters read and time listened as part of the pages, and flags no missing Length', async () => {
     fakeStats({
       stats: { ...some, chapters_read: 12, minutes_listened: 2045, finished_without_chapter_count: 1, finished_without_duration: 2 },
     });
@@ -68,8 +68,7 @@ describe('Stats', () => {
     expect(
       await screen.findByText('12 chapters read and 34 h 05 listened. Where a book has a page count, this is already in the pages.'),
     ).toBeVisible();
-    expect(screen.getByText('1 finished ebook has no chapter count: its chapters may not all be counted.')).toBeVisible();
-    expect(screen.getByText('2 finished audiobooks have no duration: their listening may not all be counted.')).toBeVisible();
+    expect(screen.queryByText(/has no|have no/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /listened/ })).not.toBeInTheDocument();
   });
 
@@ -91,7 +90,6 @@ describe('Stats', () => {
     expect(await screen.findByRole('link', { name: 'Piranesi' })).toBeVisible();
     expect(headings()).toEqual(['March', 'February']);
     expect(screen.getByRole('img', { name: 'Your rating: 5 out of 5' })).toBeVisible();
-    expect(screen.getByText('1 book has no page count and is left out.')).toBeVisible();
     expect(screen.getByText('March: 2 books')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /pages read/ }));

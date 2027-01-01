@@ -14,6 +14,12 @@ before one you own is said to be borrowed, and closing the question borrows noth
 where a member has recorded lending it to you. A borrowed book with no Loan (added before this rule,
 or whose Loan was refused) keeps offering "Who lent it?".
 
+## Audiobooks
+
+An audiobook is not handed over: it is not offered to be lent or borrowed. One already on loan can
+still be given back. A book you finished as an audiobook says "Listened to in audio" on your other
+Editions of it; their own status is unchanged.
+
 ## "Yours" marks
 
 A list of books that is not your own Library marks each book you have: "you have it" (owned or

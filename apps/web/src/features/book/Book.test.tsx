@@ -476,6 +476,19 @@ describe('A book', () => {
     });
   });
 
+  it('offers neither to lend nor to borrow an audiobook', async () => {
+    const book = anItem('Piranesi', { format: 'audio' });
+    fakeLibrary(book);
+    reads(book);
+    const { user } = open(book);
+
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+
+    expect(await screen.findByRole('menuitem', { name: /wishlist/i })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Lend' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /borrowed/i })).not.toBeInTheDocument();
+  });
+
   it('offers only what concerns the book itself when you do not hold it', async () => {
     const item = anItem('Kindred');
     fakeLibrary();

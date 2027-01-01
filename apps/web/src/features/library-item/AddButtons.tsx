@@ -17,6 +17,7 @@ export function AddButtons({
   isFirstSubmit = false,
   lead = 'owned',
   isAtStart = false,
+  isLendable = true,
 }: Readonly<{
   title: string;
   isBusy: boolean;
@@ -25,24 +26,28 @@ export function AddButtons({
   lead?: Ownership;
   /** In a card, whose lines all start at its edge; else centred on a phone. */
   isAtStart?: boolean;
+  /** An audiobook is not handed over: it is not offered as borrowed. */
+  isLendable?: boolean;
 }>) {
   const { t } = useTranslation('libraryItem');
   const id = useId();
   const isNamed = title !== '';
+  const offered = isLendable ? (['owned', 'wishlist', 'borrowed'] as const) : (['owned', 'wishlist'] as const);
+  const first = offered.find((how) => how === lead) ?? 'owned';
   return (
     <div className={`flex flex-col gap-1.5 sm:items-start ${isAtStart ? 'items-start' : 'items-center'}`}>
       <p id={id} className='text-sm text-muted-foreground'>
         {t('add.as')}
       </p>
       <div role='group' aria-labelledby={id} className={`flex flex-wrap gap-2 sm:justify-start ${isAtStart ? 'justify-start' : 'justify-center'}`}>
-        {(['owned', 'wishlist', 'borrowed'] as const).map((how) => {
-          const isSubmit = isFirstSubmit && how === lead;
+        {offered.map((how) => {
+          const isSubmit = isFirstSubmit && how === first;
           const Icon = icons[how];
           return (
             <Button
               key={how}
               type={isSubmit ? 'submit' : 'button'}
-              variant={how === lead ? 'default' : 'outline'}
+              variant={how === first ? 'default' : 'outline'}
               disabled={isBusy}
               aria-label={isNamed ? t(`add.${how}Book`, { title }) : undefined}
               onClick={
