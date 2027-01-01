@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
@@ -9,29 +9,31 @@ import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChang
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useCheckBooks, useImportBooks, type AudibleBook, type ChosenBook, type KnownBook } from '@/domain/library-item/audible-import';
 
 import { ExportError, readExport } from './audible-export';
-import { BookRow } from './BookRow';
+import { ExportPicker } from './ExportPicker';
 import { ImportResult } from './ImportResult';
+import { Progress } from './Progress';
 import { reviewOf } from './review';
-
-const AMAZON = 'https://www.amazon.com/hz/privacy-central/data-requests/preview.html';
+import { ReviewList } from './ReviewList';
 
 /** Bring the books of an Audible data export into your Library, after looking them over. */
 export function ImportPage() {
   const { t } = useTranslation(['importAudible', 'errors']);
-  const id = useId();
   const [books, setBooks] = useState<AudibleBook[]>([]);
   const [known, setKnown] = useState<KnownBook[]>([]);
   /** What the User ticked or unticked, by ASIN. */
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [declined, setDeclined] = useState<readonly string[]>([]);
+  /** The ASINs of those to bring in with no dates. */
+  const [undated, setUndated] = useState<readonly string[]>([]);
+  const [fileName, setFileName] = useState<string>();
   const [fileError, setFileError] = useState<'notExport' | 'missingColumn' | 'nothing' | null>(null);
   const [done, setDone] = useState(0);
-  const check = useCheckBooks(setDone);
+  const check = useCheckBooks((one) => {
+    setKnown((held) => [...held, one]);
+  });
   const bring = useImportBooks(setDone);
 
   const read = async (file: File) => {
@@ -41,6 +43,8 @@ export function ImportPage() {
     setKnown([]);
     setTicks({});
     setDeclined([]);
+    setUndated([]);
+    setFileName(file.name);
     try {
       const found = await readExport(file);
       setBooks(found);
@@ -48,8 +52,7 @@ export function ImportPage() {
         setFileError('nothing');
         return;
       }
-      setDone(0);
-      check.mutate(found, { onSuccess: setKnown });
+      check.mutate(found);
     } catch (error) {
       setBooks([]);
       setFileError(error instanceof ExportError ? error.key : 'notExport');
@@ -57,11 +60,14 @@ export function ImportPage() {
   };
 
   // Only those looked up have something to show.
-  const rows = books.slice(0, known.length).map((book, index) => {
+  const rows = books.slice(0, known.length).map((read, index) => {
     const one = known[index] ?? { toRead: [] };
+    const isUndated = undated.includes(read.asin);
+    const book = isUndated ? { ...read, passes: [{}] } : read;
     const review = reviewOf(book, one, declined.includes(book.asin));
     const isTaken = review.state === 'open' && (ticks[book.asin] ?? book.isBought);
-    return { book, known: one, review, isTaken };
+    const hasDates = read.passes.some((pass) => pass.finished_on !== undefined);
+    return { book, known: one, review, isTaken, isUndated, hasDates };
   });
   const chosen: ChosenBook[] = rows
     .filter((row) => row.isTaken)
@@ -73,48 +79,25 @@ export function ImportPage() {
   };
 
   const outcome = bring.data;
+  const isReviewing = !outcome && !bring.isPending && rows.length > 0;
   const error = check.error ?? bring.error;
 
   return (
     <div className='mx-auto flex w-full max-w-3xl flex-col gap-6'>
-      <UnsavedChangesGuard unsaved={() => bring.isPending} warning={t('leave')} />
+      <UnsavedChangesGuard
+        unsaved={() => bring.isPending || check.isPending || isReviewing}
+        warning={bring.isPending ? t('leave') : t('leaveReview')}
+      />
       <BackLink to='add' />
       <PageTitle>{t('title')}</PageTitle>
       {outcome || bring.isPending ? null : (
-        <div className='flex flex-col items-start gap-3'>
-          <ol className='list-decimal pl-5 text-sm'>
-            <li>{t('step1')}</li>
-            <li>{t('step2')}</li>
-            <li>{t('step3')}</li>
-          </ol>
-          <a
-            href={AMAZON}
-            target='_blank'
-            rel='noreferrer'
-            className='rounded-sm touch-link text-sm font-medium text-primary underline underline-offset-4 focus-ring'
-          >
-            {t('amazon')}
-          </a>
-          <div className='flex w-full flex-col gap-1.5'>
-            <Label htmlFor={id}>{t('file')}</Label>
-            <Input
-              id={id}
-              type='file'
-              accept='.zip,.csv'
-              disabled={check.isPending}
-              aria-describedby={`${id}-private`}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                // So that the same file can be chosen again.
-                event.target.value = '';
-                if (file) void read(file);
-              }}
-            />
-            <p id={`${id}-private`} className='text-sm text-muted-foreground'>
-              {t('private')}
-            </p>
-          </div>
-        </div>
+        <ExportPicker
+          fileName={fileName}
+          isBusy={check.isPending}
+          onFile={(file) => {
+            void read(file);
+          }}
+        />
       )}
       {fileError ? <ErrorAlert>{t(fileError)}</ErrorAlert> : null}
       {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
@@ -123,17 +106,22 @@ export function ImportPage() {
           variant='outline'
           className='self-start'
           onClick={() => {
-            setDone(0);
-            check.mutate(books, { onSuccess: setKnown });
+            check.mutate(books.slice(known.length));
           }}
         >
           {t('retry')}
         </Button>
       ) : null}
-      {check.isPending || bring.isPending ? (
-        <p role='status' className='tabular text-sm'>
-          {check.isPending ? t('checking', { done, total: books.length }) : t('importing', { done, total: bring.variables?.length ?? 0 })}
-        </p>
+      {check.isPending ? (
+        <Progress
+          label={t('checking', { done: known.length, total: books.length })}
+          value={known.length}
+          max={books.length}
+          hint={t('checkingHint')}
+        />
+      ) : null}
+      {bring.isPending ? (
+        <Progress label={t('importing', { done, total: bring.variables.length })} value={done} max={bring.variables.length} />
       ) : null}
       {outcome ? (
         <ImportResult
@@ -144,35 +132,36 @@ export function ImportPage() {
           }}
         />
       ) : null}
-      {!outcome && !bring.isPending && rows.length > 0 ? (
+      {isReviewing ? (
         <>
-          <ul>
-            {rows.map((row) => (
-              <BookRow
-                key={row.book.asin}
-                {...row}
-                onTake={(isTaken) => {
-                  setTicks((held) => ({ ...held, [row.book.asin]: isTaken }));
-                }}
-                onChange={(book) => {
-                  setBooks((held) => held.map((other) => (other.asin === book.asin ? book : other)));
-                }}
-                onSame={(isSame) => {
-                  const { asin } = row.book;
-                  setDeclined((held) => (isSame ? held.filter((other) => other !== asin) : [...held, asin]));
-                }}
-              />
-            ))}
-          </ul>
-          <Button
-            className='sticky bottom-4 self-start'
-            disabled={chosen.length === 0}
-            onClick={() => {
-              start(chosen);
+          <ReviewList
+            rows={rows}
+            total={books.length}
+            onTake={(asins, isTaken) => {
+              setTicks((held) => ({ ...held, ...Object.fromEntries(asins.map((asin) => [asin, isTaken])) }));
             }}
-          >
-            {t('add', { count: chosen.length })}
-          </Button>
+            onChange={(book) => {
+              // The dates taken off are kept here, to put back.
+              setBooks((held) => held.map((other) => (other.asin === book.asin ? { ...book, passes: other.passes } : other)));
+            }}
+            onDates={(asin, isKept) => {
+              setUndated((held) => (isKept ? held.filter((other) => other !== asin) : [...held, asin]));
+            }}
+            onSame={(asin, isSame) => {
+              setDeclined((held) => (isSame ? held.filter((other) => other !== asin) : [...held, asin]));
+            }}
+          />
+          {/* Above the tab bar, which covers the foot of the page on a phone. */}
+          <div className='sticky bottom-0 border-t bg-background pt-3 pb-21 lg:pb-3'>
+            <Button
+              disabled={chosen.length === 0 || check.isPending}
+              onClick={() => {
+                start(chosen);
+              }}
+            >
+              {t('add', { count: chosen.length })}
+            </Button>
+          </div>
         </>
       ) : null}
     </div>
