@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -68,7 +68,8 @@ describe('importing from Audible', () => {
 
     await user.upload(await screen.findByLabelText('Your Audible file'), await anExport());
 
-    expect(await screen.findByRole('checkbox', { name: 'The Salt Lantern' })).toBeChecked();
+    await checked();
+    expect(screen.getByRole('checkbox', { name: 'The Salt Lantern' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Borrowed Time' })).not.toBeChecked();
     expect(screen.getByText(/^Read from .* to .*2025$/)).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'Number of The Salt Lantern in Tides' })).toHaveValue('2');
@@ -100,7 +101,15 @@ function lookalike(item: ReturnType<typeof anItem>) {
 
 async function upload(user: ReturnType<typeof renderApp>['user']) {
   await user.upload(await screen.findByLabelText('Your Audible file'), await anExport());
-  await screen.findByRole('checkbox', { name: 'The Salt Lantern' });
+  await checked();
+}
+
+/** Every book of the file has been looked up. */
+async function checked() {
+  await screen.findByRole('button', { name: /^Add \d+ books?$/ });
+  await waitFor(() => {
+    expect(screen.queryByText(/^Checking/)).not.toBeInTheDocument();
+  });
 }
 
 const add = () => screen.getByRole('button', { name: 'Add 1 book' });
@@ -118,7 +127,7 @@ describe('importing what Hexbound or your Library already has', () => {
     const { user } = renderApp('/library/add/audible', { languages: ['en'] });
     await upload(user);
 
-    if (!isAccepted) await user.click(screen.getByRole('checkbox', { name: /^Same book as/ }));
+    if (!isAccepted) await user.click(screen.getByRole('checkbox', { name: /^Same recording as/ }));
     await user.click(add());
     await screen.findByText('1 book added to your library.');
 
@@ -154,7 +163,8 @@ describe('importing what Hexbound or your Library already has', () => {
 
     await upload(user);
 
-    expect(screen.getByRole('checkbox', { name: 'The Salt Lantern' })).toBeDisabled();
+    expect(screen.getByText('Already in your library (2)')).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: 'The Salt Lantern' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add 0 books' })).toBeDisabled();
     expect(sent).toEqual([]);
   });
@@ -174,11 +184,73 @@ describe('importing what Hexbound or your Library already has', () => {
     const twice = [...HISTORY, listened('B000000001', '2026-02-01', 0, 100)];
     const zip = await aZip({ 'x/Library.csv': aLibraryCsv(BOOKS), 'x/Listening History.csv': aHistoryCsv(twice) });
     await user.upload(await screen.findByLabelText('Your Audible file'), new File([zip], 'Audible.zip'));
-    await screen.findByRole('checkbox', { name: 'The Salt Lantern' });
+    await checked();
 
     await user.click(add());
 
-    expect(await screen.findByText('1 book you already had marked as read.')).toBeVisible();
+    expect(await screen.findByText('Marked 1 book you already had as read.')).toBeVisible();
     expect(sent).toEqual([{ started_on: '2026-02-01', finished_on: '2026-02-01', outcome: 'finished' }]);
+  });
+});
+
+describe('looking over a long export', () => {
+  it.each([
+    ['of the very same length', 600, true],
+    ['a few minutes apart', 603, false],
+  ])('suggests a “(novel)” with its Author written otherwise only when %s', async (_, minutes, isSuggested) => {
+    fakeLibrary();
+    emptyCatalogue();
+    const { edition } = anItem('The Salt Lantern (novel)', { format: 'audio', author: '미라' });
+    server.use(http.get(urlSearch, () => HttpResponse.json({ editions: [{ ...edition, duration_minutes: minutes }], more: false })));
+    const { user } = renderApp('/library/add/audible', { languages: ['en'] });
+
+    await upload(user);
+
+    expect(screen.queryAllByRole('checkbox', { name: /^Same recording as/ })).toHaveLength(isSuggested ? 1 : 0);
+  });
+
+  it('goes on from the book it failed on', async () => {
+    fakeLibrary();
+    emptyCatalogue();
+    const asked: unknown[] = [];
+    let isDown = true;
+    server.use(
+      http.get(urlByAsin, ({ params }) => {
+        asked.push(params['asin']);
+        const isFailing = params['asin'] === 'B000000002' && isDown;
+        return problemResponse(isFailing ? aProblem(500, 'internal') : aProblem(404, 'not_found'));
+      }),
+    );
+    const { user } = renderApp('/library/add/audible', { languages: ['en'] });
+    await user.upload(await screen.findByLabelText('Your Audible file'), await anExport());
+    await screen.findByRole('button', { name: 'Try again' });
+    // What was checked stays.
+    expect(screen.getByRole('checkbox', { name: 'The Salt Lantern' })).toBeVisible();
+
+    isDown = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('checkbox', { name: 'Borrowed Time' })).toBeVisible();
+    expect(asked).toEqual(['B000000001', 'B000000002', 'B000000002']);
+  });
+
+  it('ticks a whole group, takes dates off and back, and asks before being left', async () => {
+    fakeLibrary();
+    emptyCatalogue();
+    const { user, router } = renderApp('/library/add/audible', { languages: ['en'] });
+    await upload(user);
+
+    const unticked = screen.getByRole('region', { name: 'Not bought (1)' });
+    await user.click(within(unticked).getByRole('button', { name: 'Select all' }));
+    expect(screen.getByRole('checkbox', { name: 'Borrowed Time' })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Remove the dates of The Salt Lantern' }));
+    expect(screen.getByText('Finished, date unknown')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Put back the dates of The Salt Lantern' }));
+    expect(screen.getByText(/^Read from .* to .*2025$/)).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: 'Add a book' }));
+    expect(await screen.findByRole('alertdialog')).toBeVisible();
+    expect(router.state.location.pathname).toBe('/library/add/audible');
   });
 });

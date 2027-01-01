@@ -79,14 +79,18 @@ const authorsOf = (names: readonly string[]) =>
     .toSorted((a, b) => a.localeCompare(b))
     .join('|');
 
+// Without what some Editions add to a title that says nothing of the recording.
+const bareTitle = (title: string) => fold(title).replace(/ \((?:light )?novel\)$| \(unabridged\)$/, '');
+
+/** An audio Edition to suggest as this book's recording; the User says whether it is. */
 function isSameRecording(book: AudibleBook, edition: Edition) {
-  const minutes = edition.duration_minutes;
-  return (
-    edition.format === 'audio' &&
-    fold(edition.title) === fold(book.title) &&
-    authorsOf(edition.authors.map((author) => author.name)) === authorsOf(book.authors) &&
-    (!minutes || !book.duration_minutes || Math.abs(minutes - book.duration_minutes) <= NEAR)
-  );
+  if (edition.format !== 'audio' || bareTitle(edition.title) !== bareTitle(book.title)) return false;
+  const theirs = edition.duration_minutes;
+  const ours = book.duration_minutes;
+  const apart = theirs && ours ? Math.abs(theirs - ours) : undefined;
+  const isSameAuthors = authorsOf(edition.authors.map((author) => author.name)) === authorsOf(book.authors);
+  // Or one Author written two ways, in two scripts: then only the very same length says it.
+  return isSameAuthors ? apart === undefined || apart <= NEAR : apart !== undefined && apart <= 1;
 }
 
 type Paced = ReturnType<typeof pacer>;
@@ -116,32 +120,34 @@ function useLeft() {
   };
 }
 
-/** Looks each book up, writing nothing. */
-export function useCheckBooks(onProgress: (done: number) => void) {
+/** Editions of the book's title, or else of its title and first Author where the title alone finds too many. */
+async function suggestionFor(paced: Paced, book: AudibleBook) {
+  const search = async (q: string) => paced(() => unwrap(searchEditions({ q })));
+  const byTitle = await search(bareTitle(book.title));
+  const found = byTitle.editions.find((candidate) => isSameRecording(book, candidate));
+  if (found || !byTitle.more) return found;
+  const narrower = await search(`${bareTitle(book.title)} ${book.authors[0] ?? ''}`.trim());
+  return narrower.editions.find((candidate) => isSameRecording(book, candidate));
+}
+
+/** Looks each book up, writing nothing, and hands each over as soon as it is known. */
+export function useCheckBooks(onChecked: (known: KnownBook) => void) {
   const start = useLeft();
   return useMutation({
     meta: { modifies: [] },
-    mutationFn: async (books: readonly AudibleBook[]): Promise<KnownBook[]> => {
+    mutationFn: async (books: readonly AudibleBook[]): Promise<void> => {
       const left = start();
       const paced = pacer();
       const items = await paced(() => unwrap(listLibraryItems()));
-      const known: KnownBook[] = [];
       for (const book of books) {
         if (left.aborted) break;
         const edition = await editionOf(paced, book.asin);
-        let suggestion: Edition | undefined;
-        if (!edition) {
-          const text = `${book.title} ${book.authors[0] ?? ''}`.trim();
-          const { editions } = await paced(() => unwrap(searchEditions({ q: text })));
-          suggestion = editions.find((candidate) => isSameRecording(book, candidate));
-        }
+        const suggestion = edition ? undefined : await suggestionFor(paced, book);
         const id = (edition ?? suggestion)?.id;
         const item = items.find((held) => held.edition.id === id);
         const toRead = item ? await readingsToAdd(paced, item, book.passes) : book.passes;
-        known.push({ edition, suggestion, item, toRead });
-        onProgress(known.length);
+        onChecked({ edition, suggestion, item, toRead });
       }
-      return known;
     },
   });
 }
