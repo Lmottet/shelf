@@ -57,7 +57,7 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
     toBorrowed: () => {
       borrow.mutate(item, {
         onSuccess: (taken) => {
-          // Its Loan could not be recorded: it is asked again on the page.
+          // Closed before its Loan could be recorded: it is asked again on the page.
           if (taken && !taken.loan) onBorrowed();
         },
       });

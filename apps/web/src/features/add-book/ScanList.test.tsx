@@ -156,6 +156,10 @@ async function lend(user: ReturnType<typeof onAPhone>['user']) {
   await user.selectOptions(within(form).getByLabelText('Lent by'), 'Someone else');
   await user.type(within(form).getByRole('textbox', { name: 'Their name' }), 'Ana');
   await user.click(within(form).getByRole('button', { name: 'Save' }));
+  // The dialog hides the page from queries while it saves: wait for it to be done with this book.
+  await vi.waitFor(() => {
+    expect(form).not.toBeInTheDocument();
+  });
 }
 const list = () => screen.findByRole('region', { name: 'Scanned books' });
 const choice = (name = 'Add them as') => screen.findByRole('combobox', { name });

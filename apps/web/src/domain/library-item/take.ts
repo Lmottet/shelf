@@ -29,22 +29,44 @@ export interface Lender {
   name: string;
 }
 
-/** Asks who lent a book; `null` when the question is closed, and nothing is then borrowed. */
-export type AskLender = (book: { editionId: string; title: string }) => Promise<Lender | null>;
-
 /**
- * Records the Loan of an item just borrowed. A refused one leaves the item without: the pages then
- * show "who lent it" on it again, so that it is not lost in silence.
+ * Asks who lent a book, and has `save` write the answer while the question is still on screen: a
+ * refused write is said there, and can be sent again. Answers once `save` is through, or `null` when
+ * the question is closed.
  */
+export type AskLender = (book: { editionId: string; title: string }, save: (lender: Lender) => Promise<void>) => Promise<Lender | null>;
+
+/** Records the Loan of an item in your Library, already borrowed. */
 function useRecordLoan() {
   const start = useStartLoanOn();
-  return async (item: OwnLibraryItem, lender: Lender): Promise<Taken> => {
-    try {
-      await start.mutateAsync({ itemId: item.id, loan: lender.loan });
-    } catch {
-      return { item };
-    }
-    return { item, loan: { lenderName: lender.name } };
+  return async (item: OwnLibraryItem, lender: Lender) => {
+    await start.mutateAsync({ itemId: item.id, loan: lender.loan });
+  };
+}
+
+/**
+ * Borrows a book once it is said from whom: `write` makes it borrowed, then its Loan is recorded.
+ * Sent again after a refused Loan, only the Loan is: the book is written once.
+ */
+function useBorrow(askLender: AskLender) {
+  const recordLoan = useRecordLoan();
+  return async (book: { editionId: string; title: string }, write: () => Promise<OwnLibraryItem>, ask = askLender): Promise<Taken | null> => {
+    const written: { item?: OwnLibraryItem; conflict?: ApiError } = {};
+    const lender = await ask(book, async (answer) => {
+      try {
+        written.item ??= await write();
+      } catch (error) {
+        // Not a refusal to say in the question: the book is there already, which the caller sorts out.
+        if (!(error instanceof ApiError && error.code === 'conflict')) throw error;
+        written.conflict = error;
+        return;
+      }
+      await recordLoan(written.item, answer);
+    });
+    if (written.conflict) throw written.conflict;
+    // Closed after the book was written: its page asks again.
+    if (!written.item) return null;
+    return lender ? { item: written.item, loan: { lenderName: lender.name } } : { item: written.item };
   };
 }
 
@@ -75,26 +97,20 @@ export function pressFor(held: Ownership | undefined, chosen: Ownership): 'add' 
 export function useBorrowWished(askLender: AskLender) {
   const takeLoan = useTakeLoan();
   const borrow = useOwnAsBorrowed();
-  const recordLoan = useRecordLoan();
+  const borrowFrom = useBorrow(askLender);
 
-  return async (item: OwnLibraryItem, ask = askLender): Promise<Taken | null> => {
-    const recorded = await takeLoan(item.edition.id);
-    if (recorded) return recorded;
-    const lender = await ask({ editionId: item.edition.id, title: item.edition.title });
-    return lender && recordLoan(await borrow.mutateAsync(item.id), lender);
-  };
+  return async (item: OwnLibraryItem, ask = askLender): Promise<Taken | null> =>
+    (await takeLoan(item.edition.id)) ??
+    (await borrowFrom({ editionId: item.edition.id, title: item.edition.title }, () => borrow.mutateAsync(item.id), ask));
 }
 
 /** An owned item said to be borrowed, once it is said from whom. */
 export function useMarkBorrowed(askLender: AskLender) {
   const set = useOwnAsBorrowed();
-  const recordLoan = useRecordLoan();
+  const borrowFrom = useBorrow(askLender);
   return useMutation({
     meta: { modifies: [] },
-    mutationFn: async (item: OwnLibraryItem) => {
-      const lender = await askLender({ editionId: item.edition.id, title: item.edition.title });
-      return lender && recordLoan(await set.mutateAsync(item.id), lender);
-    },
+    mutationFn: (item: OwnLibraryItem) => borrowFrom({ editionId: item.edition.id, title: item.edition.title }, () => set.mutateAsync(item.id)),
   });
 }
 
@@ -117,6 +133,7 @@ export function useChange(askLender: AskLender) {
 export function useTake(askLender: AskLender) {
   const takeLoan = useTakeLoan();
   const itemAdder = useAddItem();
+  const borrowFrom = useBorrow(askLender);
   const recordLoan = useRecordLoan();
   const change = useChange(askLender);
   const readOwnItems = useReadOwnItems();
@@ -124,18 +141,26 @@ export function useTake(askLender: AskLender) {
 
   const add = async (edition: Edition, how: Ownership, ask: AskLender): Promise<Taken | null> => {
     const put = () => itemAdder.mutateAsync({ edition_id: edition.id, ownership: how });
-    if (how !== 'borrowed') return { item: await put() };
     // A member who recorded lending it to you is linked to, and nothing is asked.
-    const recorded = await takeLoan(edition.id);
-    if (recorded) return recorded;
-    const lender = await ask({ editionId: edition.id, title: edition.title });
-    return lender && recordLoan(await put(), lender);
+    return how === 'borrowed'
+      ? ((await takeLoan(edition.id)) ?? (await borrowFrom({ editionId: edition.id, title: edition.title }, put, ask)))
+      : { item: await put() };
   };
 
   return async (edition: Edition, how: Ownership): Promise<Taken | null> => {
     // A press asks once, also when a refused add turns into a change.
-    let answer: ReturnType<AskLender> | undefined;
-    const ask: AskLender = (book) => (answer ??= askLender(book));
+    const answered: { lender?: Lender } = {};
+    const ask: AskLender = async (book, save) => {
+      const known = answered.lender;
+      if (known) {
+        await save(known);
+        return known;
+      }
+      return askLender(book, async (lender) => {
+        await save(lender);
+        answered.lender = lender;
+      });
+    };
     try {
       return await add(edition, how, ask);
     } catch (error) {
@@ -149,8 +174,9 @@ export function useTake(askLender: AskLender) {
       // Borrowed already, and still: from whom may be recorded. If not, what was just answered is.
       const open = await readOpenLoan(now.id);
       if (open) return { ...taken, loan: open };
-      const lender = await answer;
-      return lender ? recordLoan(taken.item, lender) : taken;
+      if (!answered.lender) return taken;
+      await recordLoan(taken.item, answered.lender);
+      return { ...taken, loan: { lenderName: answered.lender.name } };
     }
   };
 }

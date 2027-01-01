@@ -275,6 +275,46 @@ describe('a borrowed book', () => {
   });
 });
 
+describe('a Loan that is refused', () => {
+  it('is said in the question, keeps the name, and adds the book once', async () => {
+    const held = fakeLibrary();
+    const edition = anEdition();
+    lookupAnswers(found(edition));
+    let adds = 0;
+    let isRefused = true;
+    const holdersUrl = apiUrl(getGetEditionHoldersUrl(edition.id));
+    server.use(
+      borrowedLoans(),
+      http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
+      http.post(urlAddLibraryItem, () => {
+        adds += 1;
+        const item = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
+        held.items = [item];
+        return HttpResponse.json(item, { status: 201 });
+      }),
+      http.post(urlStartLoan, () => {
+        if (!isRefused) return HttpResponse.json({}, { status: 201 });
+        isRefused = false;
+        return problemResponse(aProblem(503, 'unavailable'));
+      }),
+    );
+    const { user } = renderApp(`/library/add?isbn=${ISBN}`, en);
+
+    await user.click(await press(`Borrowed: ${TITLE}`));
+    const form = await screen.findByRole('form', { name: 'Who from?' });
+    await user.selectOptions(within(form).getByLabelText('Lent by'), 'Someone else');
+    await user.type(within(form).getByRole('textbox', { name: 'Their name' }), 'Lou');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(await within(form).findByRole('alert')).toBeVisible();
+    expect(within(form).getByRole('textbox', { name: 'Their name' })).toHaveValue('Lou');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Borrowed from Lou')).toBeInTheDocument();
+    expect(adds).toBe(1);
+  });
+});
+
 describe('adding by hand', () => {
   it('reuses the Author already there, however the name is cased and accented', async () => {
     const held = fakeLibrary();

@@ -1,5 +1,7 @@
 import { useEffect, useId } from 'react';
 
+import { useMutation } from '@tanstack/react-query';
+
 import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -39,8 +41,8 @@ interface PersonLoanFormProps {
   /** Told whether something is chosen or typed and not saved, by who decides on it beyond leaving the page. */
   onDirty?: (isDirty: boolean) => void;
   onSaved?: (name: string) => void;
-  /** Told who was chosen, in the place of saving it. */
-  onChoose?: (lender: Lender) => void;
+  /** Saves who was chosen, in the place of recording a Loan here; a refusal is said here too. */
+  onChoose?: (lender: Lender) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -84,12 +86,17 @@ export function PersonLoanForm({
   const id = useId();
   const { members, query } = usePeople(way, editionId);
   const start = useStartLoan(String(itemId));
+  // What `onChoose` calls declares what it changes.
+  const choose = useMutation({ meta: { modifies: [] }, mutationFn: async (lender: Lender) => onChoose?.(lender) });
+  const isBusy = start.isPending || choose.isPending;
+  const failure = onChoose ? choose.error : start.error;
   const form = useForm<Values>({ defaultValues: { person: '', name: '', since: today() } });
   const person = useWatch({ control: form.control, name: 'person' });
   const { isDirty } = useFormState({ control: form.control });
   const { setFocus } = form;
 
-  const report = useDirty(isDirty);
+  // Asked in a dialog that nothing leaves the page from, and that answers to leave it: nothing to guard.
+  const report = useDirty(!onChoose && isDirty);
   useEffect(() => {
     onDirty?.(isDirty);
     return () => {
@@ -101,6 +108,13 @@ export function PersonLoanForm({
     if (isFocused) setFocus('person');
   }, [isFocused, setFocus]);
 
+  const finish = (shown: string) => {
+    // What opens next may ask before this form is gone.
+    report(false);
+    onDirty?.(false);
+    onSaved?.(shown);
+  };
+
   const save = (values: Values) => {
     const typed = values.name.trim();
     const member = way === 'borrow' ? { lender_id: values.person } : { borrower_id: values.person };
@@ -108,24 +122,20 @@ export function PersonLoanForm({
     const shown = values.person === OTHER ? typed : (members.find((one) => one.id === values.person)?.name ?? '');
     // A cleared date is an unknown one.
     const loan = { ...who, ...(values.since && { started_on: values.since }) };
-    // What opens next may ask before this form is gone.
     if (onChoose) {
-      report(false);
-      onDirty?.(false);
-      onChoose({ loan, name: shown });
+      choose.mutate({ loan, name: shown });
       return;
     }
     start.mutate(loan, {
       onSuccess: () => {
-        report(false);
-        onDirty?.(false);
-        onSaved?.(shown);
+        finish(shown);
       },
     });
   };
   // An earlier refusal of the server is not said beside what a field now says.
   const submit = form.handleSubmit(save, () => {
     start.reset();
+    choose.reset();
   });
 
   // Asked of someone outside the group only.
@@ -135,7 +145,7 @@ export function PersonLoanForm({
   };
 
   const saveButton = (
-    <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
+    <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={isBusy}>
       {t('save')}
     </Button>
   );
@@ -144,7 +154,7 @@ export function PersonLoanForm({
       type='button'
       variant={isPlain ? 'outline' : 'ghost'}
       className={field}
-      disabled={start.isPending}
+      disabled={isBusy}
       onClick={() => {
         report(false);
         onCancel();
@@ -208,7 +218,7 @@ export function PersonLoanForm({
               </div>
             )}
           </div>
-          {start.error ? <ErrorAlert>{t(errorMessageKey(start.error))}</ErrorAlert> : null}
+          {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           {query.isError ? <LoadFailure error={query.error} onRetry={() => void query.refetch()} /> : null}
           {/* A dialog's buttons are at its foot, Cancel first, as in every other. */}
           {isPlain ? (

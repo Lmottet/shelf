@@ -4,7 +4,7 @@ import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 
 import { useAdded, type AddedBook } from './Added';
 
-/** Who lent you a book just added, and since when. Asked before the book was added: this is for one whose Loan was refused. Never takes focus by itself. */
+/** Who lent you a book just added, and since when. Asked before the book was added: this is for one left without its Loan. Never takes focus by itself. */
 export function LoanForm({ book, isAskedFor, onClose }: Readonly<{ book: AddedBook; isAskedFor: boolean; onClose: () => void }>) {
   const { t } = useTranslation(['addBook', 'libraryItem']);
   const { ask, lent, dirtyRef } = useAdded();

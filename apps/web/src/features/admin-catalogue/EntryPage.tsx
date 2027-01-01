@@ -81,7 +81,7 @@ function NameForm({ name, rename, isLeaving }: Readonly<{ name: string; rename: 
             rename.reset();
           }}
         />
-        <Button type='submit' isTouchSized disabled={rename.isPending}>
+        <Button type='submit' isTouchSized disabled={(typed ?? name) === name || rename.isPending}>
           {t('save')}
         </Button>
       </div>

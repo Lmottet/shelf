@@ -1,4 +1,4 @@
-import { createContext, use, useState, type ReactNode } from 'react';
+import { createContext, use, useRef, useState, type ReactNode } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
@@ -11,6 +11,7 @@ const LenderContext = createContext<AskLender | null>(null);
 
 interface Asked {
   book: Parameters<AskLender>[0];
+  save: Parameters<AskLender>[1];
   answer: (lender: Lender | null) => void;
 }
 
@@ -21,13 +22,27 @@ interface Asked {
 export function LenderProvider({ children }: Readonly<{ children: ReactNode }>) {
   const { t } = useTranslation('libraryItem');
   const [asked, setAsked] = useState<Asked | null>(null);
-  const ask: AskLender = (book) =>
+  const isSavingRef = useRef(false);
+  const ask: AskLender = (book, save) =>
     new Promise((answer) => {
-      setAsked({ book, answer });
+      setAsked({ book, save, answer });
     });
   const answer = (lender: Lender | null) => {
     asked?.answer(lender);
     setAsked(null);
+  };
+  /** Closing waits for what is being written. */
+  const close = () => {
+    if (!isSavingRef.current) answer(null);
+  };
+  const choose = async (lender: Lender) => {
+    isSavingRef.current = true;
+    try {
+      await asked?.save(lender);
+    } finally {
+      isSavingRef.current = false;
+    }
+    answer(lender);
   };
 
   return (
@@ -36,7 +51,7 @@ export function LenderProvider({ children }: Readonly<{ children: ReactNode }>) 
       <Dialog
         open={asked !== null}
         onOpenChange={(isOpen) => {
-          if (!isOpen) answer(null);
+          if (!isOpen) close();
         }}
       >
         {asked ? (
@@ -52,10 +67,8 @@ export function LenderProvider({ children }: Readonly<{ children: ReactNode }>) 
               editionId={asked.book.editionId}
               heading={t('loan.askTitle')}
               cancel={t('cancel')}
-              onChoose={answer}
-              onCancel={() => {
-                answer(null);
-              }}
+              onChoose={choose}
+              onCancel={close}
             />
           </DialogContent>
         ) : null}
