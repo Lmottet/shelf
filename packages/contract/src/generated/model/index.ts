@@ -14,6 +14,8 @@ export * from './answerCounts';
 export * from './answerInput';
 export * from './askedPosition';
 export * from './attendee';
+export * from './audibleEdition';
+export * from './audibleSeries';
 export * from './authorInput';
 export * from './authorPage';
 export * from './authorRef';

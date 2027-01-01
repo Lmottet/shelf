@@ -192,6 +192,10 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(authors::search))
         .routes(routes!(authors::get))
         .routes(routes!(editions::manual::create_manual))
+        .routes(routes!(
+            editions::audible::get_by_asin,
+            editions::audible::put_by_asin
+        ))
         .routes(routes!(editions::search_editions))
         .routes(routes!(editions::get))
         .routes(routes!(editions::fill))

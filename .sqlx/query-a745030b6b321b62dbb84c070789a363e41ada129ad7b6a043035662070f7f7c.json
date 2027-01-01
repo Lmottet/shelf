@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE editions SET\n                 asin = COALESCE(asin, $2),\n                 duration_minutes = COALESCE(duration_minutes, $3),\n                 updated_at = $4\n             WHERE id = $1 AND format = 'audio'\n             RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "editions",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a745030b6b321b62dbb84c070789a363e41ada129ad7b6a043035662070f7f7c"
+}

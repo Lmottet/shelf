@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO editions\n                 (id, title, language, format, source, created_at, duration_minutes, asin)\n             VALUES ($1, $2, $3, 'audio', 'manual', $4, $5, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6fc11db3b28593427dfdd84ef673c4f404523584e41dc3fedddb57bcedcfef4d"
+}
