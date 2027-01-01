@@ -133,20 +133,59 @@ async fn joining_a_club_puts_two_users_in_each_others_circle(pool: PgPool) {
     assert_eq!(list.as_array().unwrap().len(), 1);
 }
 
+/// Whether `bearer` finds `what` anywhere in the answer to `path`.
+async fn tells(u: &Users, bearer: &str, path: &str, what: &str) -> bool {
+    ok(u, 200, "GET", path, bearer, None)
+        .await
+        .to_string()
+        .contains(what)
+}
+
+/// Everything another member reads of Bob: open while Ann shares a club with
+/// him, closed once she has left it.
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn every_route_into_a_library_is_closed_outside_the_circle(pool: PgPool) {
+async fn every_read_of_someone_else_is_closed_outside_the_circle(pool: PgPool) {
     let u = strangers(pool).await;
-    let library = ok(&u, 200, "GET", "/me/library", &u.bob, None).await;
-    let library = library["id"].as_str().unwrap();
-    let none = "01900000-0000-7000-8000-000000000000";
-    let paths = openapi_paths("GET", "/libraries/{id}");
-    assert!(paths.len() >= 6, "{paths:?}");
-    for path in paths {
-        let path = path
-            .replacen("{id}", library, 1)
-            .replace("{item_id}", none)
-            .replace("{reading_id}", none);
-        ok(&u, 404, "GET", &path, &u.ann, None).await;
+    let club = club(&u).await;
+    join(&u, &club, &u.ann).await;
+    join(&u, &club, &u.bob).await;
+    let bob = set_display_name(&u, &u.bob, "Bob").await.to_string();
+    let edition = shared_edition(&u.pool, "9780306406157", "Dune").await;
+    let item = add_to_library(&u, &u.bob, edition, "owned").await;
+    create_reading(&u, &u.bob, &item, json!({})).await;
+    let library = library_id(&u, &u.bob).await.to_string();
+
+    let routes = openapi_paths("GET", "/libraries/{id}");
+    assert!(routes.len() >= 6, "{routes:?}");
+    let routes: Vec<String> = routes
+        .iter()
+        .map(|path| {
+            path.replacen("{id}", &library, 1)
+                .replace("{item_id}", &item)
+        })
+        .collect();
+    let reads = [
+        ("/libraries".to_string(), library.clone()),
+        ("/libraries/reading".to_string(), library.clone()),
+        ("/users/names".to_string(), bob.clone()),
+        (format!("/editions/{edition}/holders"), library.clone()),
+        ("/editions/owned?q=dune".to_string(), library.clone()),
+    ];
+    for path in &routes {
+        ok(&u, 200, "GET", path, &u.ann, None).await;
+    }
+    for (path, what) in &reads {
+        assert!(tells(&u, &u.ann, path, what).await, "{path}");
+    }
+
+    let ann = me(&u, &u.ann).await;
+    let leave = format!("/book-clubs/{club}/people/{ann}");
+    ok(&u, 204, "DELETE", &leave, &u.ann, None).await;
+    for path in &routes {
+        ok(&u, 404, "GET", path, &u.ann, None).await;
+    }
+    for (path, what) in &reads {
+        assert!(!tells(&u, &u.ann, path, what).await, "{path}");
     }
 }
 
