@@ -509,6 +509,9 @@ async fn viewers_see_reading_status_and_notes_but_not_readings(pool: PgPool) {
         json!({ "started_on": "2026-01-05" }),
     )
     .await;
+    let (_, mine) = api(&u.app, "GET", &path(&item), Some(&u.ann), None).await;
+    let reading = mine[0]["id"].as_str().unwrap();
+    log_progress(&u, &u.ann, &item, reading, 42, "2026-01-09").await;
     let (_, lib) = api(&u.app, "GET", "/me/library", Some(&u.ann), None).await;
     let (status, view) = api(
         &u.app,
@@ -522,6 +525,7 @@ async fn viewers_see_reading_status_and_notes_but_not_readings(pool: PgPool) {
     assert_eq!(view["items"][0]["reading_status"], "reading");
     let text = view.to_string();
     assert_eq!(view["items"][0]["notes"], "secret thoughts");
+    assert_eq!(view["items"][0]["progress"]["position"], 42);
     assert!(
         !text.contains("2026-01-05"),
         "viewers get the status, not the Readings: {text}"
