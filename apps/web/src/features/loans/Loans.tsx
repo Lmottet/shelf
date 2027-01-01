@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
-import { AddressInput } from '@/components/base/AddressInput';
+import { ListToolbar, ToolbarSearch } from '@/components/base/ListToolbar';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
@@ -118,17 +118,15 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
   return (
     <div className='flex flex-col gap-6'>
       {isEmpty && !isSearching ? null : (
-        <div className='sticky top-0 z-20 -mx-2 -my-2 flex gap-2 bg-background p-2'>
-          <AddressInput
+        <ListToolbar>
+          <ToolbarSearch
             id={searchId}
-            type='search'
             aria-label={t('search')}
             placeholder={t('searchHint')}
             value={q ?? ''}
             onChange={(typed) => {
               onSearch(typed || undefined);
             }}
-            className='min-w-0 flex-1 sm:w-80 sm:flex-none'
           />
           {hasLent || isSearching ? (
             <LendButton
@@ -137,7 +135,7 @@ export function Loans({ q, onSearch }: Readonly<{ q: string | undefined; onSearc
               }}
             />
           ) : null}
-        </div>
+        </ListToolbar>
       )}
       {failed ? <LoadFailure error={failed} onRetry={retry} /> : null}
       {items.isError ? <LoadFailure error={items.error} onRetry={() => void items.refetch()} /> : null}
