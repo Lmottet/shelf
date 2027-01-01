@@ -63,7 +63,7 @@ export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Re
         <Link
           to='/books/$editionId'
           params={{ editionId: held.edition.id }}
-          className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
+          className='rounded-sm py-2 touch-link text-sm font-medium text-primary underline underline-offset-4 focus-ring'
         >
           {t('seeBook')}
         </Link>

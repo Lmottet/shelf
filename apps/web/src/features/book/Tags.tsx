@@ -23,7 +23,7 @@ import { bare, Failure, filled, Section, useEditing } from './Parts';
 /** A Tag with its own colour beside its name. */
 export function TagPill({ tag, children }: Readonly<{ tag: Tag; children?: React.ReactNode }>) {
   return (
-    <Badge className='gap-1.5 text-left whitespace-normal'>
+    <Badge className='gap-1.5 overflow-visible text-left whitespace-normal'>
       {/* The colour is the Tag's own, given by an Admin: data, not a token. */}
       <span aria-hidden className='size-2 shrink-0 rounded-full' style={{ backgroundColor: tag.color }} />
       {tag.name}
@@ -203,7 +203,7 @@ export function Tags({ item }: Readonly<{ item: OwnLibraryItem }>) {
               <button
                 type='button'
                 aria-label={t('removeTag', { name: tag.name })}
-                className='relative -mr-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full focus-ring hover:bg-border pointer-coarse:size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5'
+                className='touch-hit -mr-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full focus-ring hover:bg-border pointer-coarse:size-8'
                 onClick={() => {
                   toggle.mutate({ tagId: tag.id, attached: false });
                 }}

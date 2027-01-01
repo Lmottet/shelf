@@ -64,7 +64,12 @@ function Body({ item, parts }: Readonly<BodyProps>) {
         <div className='flex items-start gap-1'>
           <div className='min-w-0 flex-1'>
             <h2 className='font-serif text-base leading-snug font-semibold wrap-anywhere sm:text-lg'>
-              <Link id={titleId(item.id)} to='/books/$editionId' params={{ editionId: edition.id }} className='rounded-sm focus-ring hover:underline'>
+              <Link
+                id={titleId(item.id)}
+                to='/books/$editionId'
+                params={{ editionId: edition.id }}
+                className='rounded-sm touch-link focus-ring hover:underline'
+              >
                 {edition.title}
               </Link>
             </h2>

@@ -280,7 +280,7 @@ function Discard({ isBusy, onDiscard }: Readonly<{ isBusy: boolean; onDiscard: (
 function OpenOther({ sitting }: Readonly<{ sitting: RunningSitting }>) {
   const { t } = useTranslation('libraryItem');
   return (
-    <Link to='/books/$editionId' params={{ editionId: sitting.edition_id }} className='rounded-sm text-sm underline focus-ring'>
+    <Link to='/books/$editionId' params={{ editionId: sitting.edition_id }} className='rounded-sm touch-link text-sm underline focus-ring'>
       {t('timer.open', { title: sitting.title })}
     </Link>
   );

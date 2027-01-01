@@ -118,7 +118,7 @@ function FinishButton({ title, isQuiet, isShelf, isBusy, onFinish }: Readonly<Fi
     <Button
       variant={isQuiet ? 'ghost' : 'outline'}
       size='sm'
-      className={isShelf ? 'max-sm:size-9 max-sm:px-0 pointer-coarse:max-sm:min-w-11' : undefined}
+      className={isShelf ? 'max-sm:size-9 max-sm:px-0 pointer-coarse:max-sm:min-w-11' : 'h-9'}
       disabled={isBusy}
       aria-label={t('actions.finishBook', { title })}
       onClick={onFinish}

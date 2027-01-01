@@ -46,12 +46,8 @@ export function CommandReplies() {
       }))}
       row={(reply) => (
         <div className='flex flex-col gap-1'>
-          <Link
-            to='/admin/discord/command-replies/$replyId'
-            params={{ replyId: reply.id }}
-            className='line-clamp-2 font-medium wrap-break-word whitespace-pre-line underline'
-          >
-            {reply.reply}
+          <Link to='/admin/discord/command-replies/$replyId' params={{ replyId: reply.id }} className='touch-link font-medium underline'>
+            <span className='line-clamp-2 wrap-break-word whitespace-pre-line'>{reply.reply}</span>
           </Link>
           <ScopeSummary scope={reply} />
         </div>

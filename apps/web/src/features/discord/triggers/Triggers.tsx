@@ -26,7 +26,11 @@ export function Triggers() {
       texts={(trigger) => [...trigger.keywords, trigger.reply]}
       row={(trigger) => (
         <div className='flex flex-col gap-1'>
-          <Link to='/admin/discord/triggers/$triggerId' params={{ triggerId: trigger.id }} className='font-medium wrap-break-word underline'>
+          <Link
+            to='/admin/discord/triggers/$triggerId'
+            params={{ triggerId: trigger.id }}
+            className='touch-link font-medium wrap-break-word underline'
+          >
             {trigger.keywords.join(', ')}
           </Link>
           <p className='line-clamp-2 text-sm wrap-break-word whitespace-pre-line text-muted-foreground'>{trigger.reply}</p>

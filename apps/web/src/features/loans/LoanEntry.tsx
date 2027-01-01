@@ -187,7 +187,7 @@ export function LoanEntry({ onOpen, ...loan }: Readonly<LoanEntryProps>) {
             to='/books/$editionId'
             params={{ editionId: edition.id }}
             onClick={onOpen}
-            className='rounded-sm focus-ring hover:underline'
+            className='rounded-sm touch-link focus-ring hover:underline'
           >
             {title}
           </Link>

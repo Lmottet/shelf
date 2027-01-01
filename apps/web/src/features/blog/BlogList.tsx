@@ -41,7 +41,7 @@ function Entry({ post }: Readonly<{ post: BlogPostSummary }>) {
       ) : null}
       <div className='flex min-w-0 flex-1 flex-col gap-2'>
         <h2 lang={post.language} className='font-serif text-2xl leading-tight font-semibold tracking-tight wrap-anywhere'>
-          <a href={blogPostHref(post.slug)} className='rounded-sm focus-ring hover:underline'>
+          <a href={blogPostHref(post.slug)} className='rounded-sm touch-link focus-ring hover:underline'>
             {post.title}
           </a>
         </h2>
@@ -73,14 +73,14 @@ export function BlogList({
       {picked && !isOlder && posts.length === 0 ? (
         <p className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           <span className='text-muted-foreground'>{t(`nothingInLanguage.${picked}`)}</span>
-          <a href={blogListHref()} className='rounded-sm py-2 font-medium text-primary underline focus-ring'>
+          <a href={blogListHref()} className='rounded-sm py-2 touch-link font-medium text-primary underline focus-ring'>
             {t('allPosts')}
           </a>
         </p>
       ) : null}
       {/* A page past the last Post: the ones it listed have since been unpublished. */}
       {isOlder && posts.length === 0 ? (
-        <a href={blogListHref(picked)} className='self-start rounded-sm py-2 font-medium text-primary underline focus-ring'>
+        <a href={blogListHref(picked)} className='self-start rounded-sm py-2 touch-link font-medium text-primary underline focus-ring'>
           {t('allPosts')}
         </a>
       ) : null}
