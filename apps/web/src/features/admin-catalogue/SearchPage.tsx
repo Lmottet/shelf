@@ -6,7 +6,8 @@ import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-
 import { AddressInput } from '@/components/base/AddressInput';
 import { useDebounced } from '@/hooks/use-debounced';
 
-import { matchesOf, type Kind } from './Matches';
+import { lookalikesOf } from './Lookalikes';
+import { matchesOf, type Kind, type Named } from './Matches';
 
 export interface SearchPageProps {
   q: string | undefined;
@@ -18,7 +19,7 @@ const linkOf = {
   series: (id: string): LinkProps => ({ to: '/admin/catalogue/series/$seriesId', params: { seriesId: id } }),
 };
 
-/** Finds an Author or a Series by name, to fix it. There is no list of them all. */
+/** Finds an Author or a Series by name, to fix it. There is no list of them all, only of likely duplicates. */
 function SearchPage({ kind, q, onSearch }: Readonly<SearchPageProps & { kind: Kind }>) {
   const { t } = useTranslation('adminCatalogue');
   const text = q?.trim() ?? '';
@@ -26,6 +27,19 @@ function SearchPage({ kind, q, onSearch }: Readonly<SearchPageProps & { kind: Ki
   const Matches = matchesOf[kind];
   // Ready at once: on return, what was found is still held.
   const open = useOpenFromList(true);
+  const Lookalikes = lookalikesOf[kind];
+  const linked = (match: Named) => (
+    <Link
+      id={`${kind}-${match.id}`}
+      {...linkOf[kind](match.id)}
+      onClick={() => {
+        open(`${kind}-${match.id}`);
+      }}
+      className='block rounded-sm py-2.5 font-medium wrap-anywhere text-primary focus-ring hover:underline'
+    >
+      {match.name}
+    </Link>
+  );
 
   return (
     <div className='flex w-full max-w-2xl flex-col gap-4'>
@@ -39,22 +53,8 @@ function SearchPage({ kind, q, onSearch }: Readonly<SearchPageProps & { kind: Ki
           onSearch(value || undefined);
         }}
       />
-      {text && asked ? (
-        <Matches text={asked}>
-          {(match) => (
-            <Link
-              id={`${kind}-${match.id}`}
-              {...linkOf[kind](match.id)}
-              onClick={() => {
-                open(`${kind}-${match.id}`);
-              }}
-              className='block rounded-sm py-2.5 font-medium wrap-anywhere text-primary focus-ring hover:underline'
-            >
-              {match.name}
-            </Link>
-          )}
-        </Matches>
-      ) : null}
+      {text && asked ? <Matches text={asked}>{linked}</Matches> : null}
+      {text ? null : <Lookalikes>{linked}</Lookalikes>}
     </div>
   );
 }

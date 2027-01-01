@@ -202,11 +202,11 @@ function Merge({ kind, entry, merge, Target, isBusy, onConfirm, onClose }: Reado
                 <h3 ref={focusOnArrival} tabIndex={-1} className='rounded-sm text-lg font-semibold wrap-anywhere focus-ring'>
                   {target.name}
                 </h3>
-                {target.editions.length === 0 ? <p>{t('noBooks')}</p> : books}
                 {merge.error ? <ErrorAlert>{t(errorMessageKey(merge.error))}</ErrorAlert> : null}
                 <div>
                   <Confirm kind={kind} entry={entry} target={target} isBusy={isBusy} onConfirm={onConfirm} />
                 </div>
+                {target.editions.length === 0 ? <p>{t('noBooks')}</p> : books}
               </>
             )}
           </Target>
@@ -260,13 +260,7 @@ export function EntryPage({ kind, entry, books, changes, isLeaving, Target, kept
         <PageTitle>{entry.name}</PageTitle>
       </div>
       <NameForm name={entry.name} rename={rename} isLeaving={isLeaving} />
-      <section aria-labelledby={booksId} className='flex flex-col gap-2'>
-        <h2 id={booksId} className='font-serif text-2xl font-semibold tracking-tight'>
-          {t('books')}
-        </h2>
-        {entry.editions.length === 0 ? <p>{t('noBooks')}</p> : books}
-      </section>
-      <div className='border-t pt-5'>
+      <div className='border-b pb-5'>
         {isMerging ? (
           <Merge
             kind={kind}
@@ -327,6 +321,12 @@ export function EntryPage({ kind, entry, books, changes, isLeaving, Target, kept
           </section>
         )}
       </div>
+      <section aria-labelledby={booksId} className='flex flex-col gap-2'>
+        <h2 id={booksId} className='font-serif text-2xl font-semibold tracking-tight'>
+          {t('books')}
+        </h2>
+        {entry.editions.length === 0 ? <p>{t('noBooks')}</p> : books}
+      </section>
     </div>
   );
 }

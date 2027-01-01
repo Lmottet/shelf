@@ -17,7 +17,7 @@ use crate::{
     ids::AuthorId,
     state::AppState,
     text::Name,
-    typeahead,
+    typeahead::{self, Counted},
 };
 
 // ---- Reads -------------------------------------------------------------------
@@ -34,7 +34,7 @@ use crate::{
     tag = "authors",
     params(("q" = String, Query, description = "What the User has typed of a name")),
     responses(
-        (status = 200, description = "The suggested Authors", body = Vec<AuthorRef>),
+        (status = 200, description = "The suggested Authors", body = Vec<Counted>),
         (status = 422, description = "`q` is blank", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -42,12 +42,52 @@ pub(crate) async fn search(
     _user: AuthUser,
     State(state): State<AppState>,
     Query(typed): Query<typeahead::Typed>,
-) -> Result<Json<Vec<AuthorRef>>, ApiError> {
+) -> Result<Json<Vec<Counted>>, ApiError> {
     let key = typeahead::key(&state.db, &typed).await?;
-    let found = typeahead::suggestions!(AuthorRef, "authors", key)
+    let found = typeahead::suggestions!(Counted, "authors", "edition_authors", "author_id", key)
         .fetch_all(&state.db)
         .await?;
     Ok(Json(found))
+}
+
+/// List likely duplicate Authors.
+///
+/// Those whose names differ only by case, accents, spaces and full stops, as
+/// "J.K." and "J. K." do, each group by itself. Nothing is changed: an Admin
+/// merges the ones that are the same person.
+#[utoipa::path(
+    get,
+    operation_id = "list_lookalike_authors",
+    path = "/authors/lookalikes",
+    tag = "authors",
+    responses(
+        (status = 200, description = "The groups, by name", body = Vec<Vec<Counted>>),
+    )
+)]
+pub(crate) async fn lookalikes(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<Vec<Counted>>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"WITH keyed AS (
+             SELECT id, name, regexp_replace(match_key, '[ .]', '', 'g') AS key FROM authors
+           )
+           SELECT k.key AS "key!", k.id, k.name,
+                  (SELECT count(*) FROM edition_authors ea WHERE ea.author_id = k.id)::int AS "books!"
+           FROM keyed k
+           WHERE k.key IN (SELECT key FROM keyed GROUP BY key HAVING count(*) > 1)
+           ORDER BY k.key, k.name, k.id"#
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(typeahead::grouped(rows.into_iter().map(|row| {
+        let one = Counted {
+            id: row.id,
+            name: row.name,
+            books: row.books,
+        };
+        (row.key, one)
+    }))))
 }
 
 /// An Author and their Editions.

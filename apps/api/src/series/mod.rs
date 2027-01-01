@@ -19,7 +19,7 @@ use crate::{
     meetings,
     state::AppState,
     text::Name,
-    typeahead,
+    typeahead::{self, Counted},
 };
 
 use memberships::{Label, Place, Position};
@@ -83,7 +83,7 @@ pub(crate) async fn create(
     tag = "series",
     params(("q" = String, Query, description = "What the User has typed of a name")),
     responses(
-        (status = 200, description = "The suggested Series", body = Vec<Series>),
+        (status = 200, description = "The suggested Series", body = Vec<Counted>),
         (status = 422, description = "`q` is blank", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -91,12 +91,54 @@ pub(crate) async fn search(
     _user: AuthUser,
     State(state): State<AppState>,
     Query(typed): Query<typeahead::Typed>,
-) -> Result<Json<Vec<Series>>, ApiError> {
+) -> Result<Json<Vec<Counted>>, ApiError> {
     let key = typeahead::key(&state.db, &typed).await?;
-    let found = typeahead::suggestions!(Series, "series", key)
+    let found = typeahead::suggestions!(Counted, "series", "edition_series", "series_id", key)
         .fetch_all(&state.db)
         .await?;
     Ok(Json(found))
+}
+
+/// List likely duplicate Series.
+///
+/// Those whose names differ only by case, accents, spaces, a leading "The" and
+/// a closing "Trilogy", "Series" or "Saga", each group by itself. Nothing is
+/// changed: an Admin merges the ones that are the same.
+#[utoipa::path(
+    get,
+    operation_id = "list_lookalike_series",
+    path = "/series/lookalikes",
+    tag = "series",
+    responses(
+        (status = 200, description = "The groups, by name", body = Vec<Vec<Counted>>),
+    )
+)]
+pub(crate) async fn lookalikes(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<Vec<Counted>>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"WITH keyed AS (
+             SELECT id, name,
+                    regexp_replace(regexp_replace(match_key, '^the ', ''), ' (trilogy|series|saga)$', '') AS key
+             FROM series
+           )
+           SELECT k.key AS "key!", k.id, k.name,
+                  (SELECT count(*) FROM edition_series es WHERE es.series_id = k.id)::int AS "books!"
+           FROM keyed k
+           WHERE k.key IN (SELECT key FROM keyed GROUP BY key HAVING count(*) > 1)
+           ORDER BY k.key, k.name, k.id"#
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(typeahead::grouped(rows.into_iter().map(|row| {
+        let one = Counted {
+            id: row.id,
+            name: row.name,
+            books: row.books,
+        };
+        (row.key, one)
+    }))))
 }
 
 /// Rename a Series.

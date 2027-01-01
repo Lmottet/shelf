@@ -80,7 +80,7 @@ const authorsOf = (names: readonly string[]) =>
     .join('|');
 
 // Without what some Editions add to a title that says nothing of the recording.
-const bareTitle = (title: string) => fold(title).replace(/ \((?:light )?novel\)$| \(unabridged\)$/, '');
+const bareTitle = (title: string) => fold(title).replace(/ \((?:light )?novel\)$| \(unabridged\)$|, book \d{1,4}$/, '');
 
 /** An audio Edition to suggest as this book's recording; the User says whether it is. */
 function isSameRecording(book: AudibleBook, edition: Edition) {

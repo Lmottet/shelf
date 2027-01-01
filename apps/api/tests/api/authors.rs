@@ -395,7 +395,12 @@ async fn typing_a_name_suggests_authors_prefix_matches_first(pool: PgPool) {
 
     // Another User's manual Edition shows nothing but the name they share.
     let (_, found) = api(&u.app, "GET", "/authors?q=hugo", Some(&u.bob), None).await;
-    assert_eq!(found, json!([ed["authors"][3]]));
+    // With the Editions under the name, to tell apart two that read alike.
+    let hugo = &ed["authors"][3];
+    assert_eq!(
+        found,
+        json!([{ "id": hugo["id"], "name": hugo["name"], "books": 1 }])
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

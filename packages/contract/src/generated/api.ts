@@ -32,6 +32,7 @@ import type {
   ConfirmRequest,
   ConfirmedBlogImage,
   CorrectEdition,
+  Counted,
   CreateManualEdition,
   DiscordLink,
   Edition,
@@ -1258,7 +1259,7 @@ export const logoutAll = async ( options?: Parameters<typeof kyFetch>[1]): Promi
 
 
 export type searchAuthorsResponse200 = {
-  data: AuthorRef[]
+  data: Counted[]
   status: 200
 }
 
@@ -1325,6 +1326,72 @@ export const getSearchAuthorsUrl = (params: SearchAuthorsParams,) => {
 export const searchAuthors = async (params: SearchAuthorsParams, options?: Parameters<typeof kyFetch>[1]): Promise<searchAuthorsResponse> => {
 
   return kyFetch<searchAuthorsResponse>(getSearchAuthorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listLookalikeAuthorsResponse200 = {
+  data: Counted[][]
+  status: 200
+}
+
+export type listLookalikeAuthorsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLookalikeAuthorsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listLookalikeAuthorsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLookalikeAuthorsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLookalikeAuthorsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLookalikeAuthorsResponseSuccess = (listLookalikeAuthorsResponse200) & {
+  headers: Headers;
+};
+export type listLookalikeAuthorsResponseError = (listLookalikeAuthorsResponse401 | listLookalikeAuthorsResponse403 | listLookalikeAuthorsResponse429 | listLookalikeAuthorsResponse500 | listLookalikeAuthorsResponse503) & {
+  headers: Headers;
+};
+
+export type listLookalikeAuthorsResponse = (listLookalikeAuthorsResponseSuccess | listLookalikeAuthorsResponseError)
+
+export const getListLookalikeAuthorsUrl = () => {
+
+
+
+
+  return `/authors/lookalikes`
+}
+
+/**
+ * Those whose names differ only by case, accents, spaces and full stops, as
+ * "J.K." and "J. K." do, each group by itself. Nothing is changed: an Admin
+ * merges the ones that are the same person.
+ * @summary List likely duplicate Authors.
+ */
+export const listLookalikeAuthors = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listLookalikeAuthorsResponse> => {
+
+  return kyFetch<listLookalikeAuthorsResponse>(getListLookalikeAuthorsUrl(),
   {
     ...options,
     method: 'GET'
@@ -11776,7 +11843,7 @@ export const cancelMeeting = async (id: string, options?: Parameters<typeof kyFe
 
 
 export type searchSeriesResponse200 = {
-  data: Series[]
+  data: Counted[]
   status: 200
 }
 
@@ -11930,6 +11997,72 @@ export const createSeries = async (seriesName: SeriesName, options?: Parameters<
   {
     ...options,
     ...jsonRequestOptions('POST', seriesName, options?.headers)
+  }
+);}
+
+
+
+export type listLookalikeSeriesResponse200 = {
+  data: Counted[][]
+  status: 200
+}
+
+export type listLookalikeSeriesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listLookalikeSeriesResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listLookalikeSeriesResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listLookalikeSeriesResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listLookalikeSeriesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listLookalikeSeriesResponseSuccess = (listLookalikeSeriesResponse200) & {
+  headers: Headers;
+};
+export type listLookalikeSeriesResponseError = (listLookalikeSeriesResponse401 | listLookalikeSeriesResponse403 | listLookalikeSeriesResponse429 | listLookalikeSeriesResponse500 | listLookalikeSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type listLookalikeSeriesResponse = (listLookalikeSeriesResponseSuccess | listLookalikeSeriesResponseError)
+
+export const getListLookalikeSeriesUrl = () => {
+
+
+
+
+  return `/series/lookalikes`
+}
+
+/**
+ * Those whose names differ only by case, accents, spaces, a leading "The" and
+ * a closing "Trilogy", "Series" or "Saga", each group by itself. Nothing is
+ * changed: an Admin merges the ones that are the same.
+ * @summary List likely duplicate Series.
+ */
+export const listLookalikeSeries = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listLookalikeSeriesResponse> => {
+
+  return kyFetch<listLookalikeSeriesResponse>(getListLookalikeSeriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

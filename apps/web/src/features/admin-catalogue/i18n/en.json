@@ -153,5 +153,11 @@
     "taken": "A tag with this name already exists. Change the name, or close this and reject the suggestion.",
     "decided": "{{name}} has already been decided.",
     "noNames": "Couldn’t load who asked."
-  }
+  },
+  "lookalikes": {
+    "title": "Possible duplicates",
+    "hint": "Names written almost the same. Open one to merge it into the other."
+  },
+  "books_count_one": "{{count}} book",
+  "books_count_other": "{{count}} books"
 }

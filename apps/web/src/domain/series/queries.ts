@@ -4,6 +4,7 @@ import {
   createSeries,
   deleteSeries,
   getSeries,
+  listLookalikeSeries,
   mergeSeries,
   removeEditionSeries,
   renameSeries,
@@ -113,5 +114,15 @@ export function useDeleteSeries(id: string, leave: () => Promise<unknown>) {
       await unwrap(deleteSeries(id));
     },
     onSuccess: () => forget(leave),
+  });
+}
+
+/** Those whose names read alike, for an Admin to merge. */
+export function useSeriesLookalikes() {
+  return useQuery({
+    // Their book counts too: a book moved between two shows.
+    meta: { shows: ['series', 'edition'] },
+    queryKey: seriesKeys.lookalikes(),
+    queryFn: ({ signal }) => unwrap(listLookalikeSeries({ signal })),
   });
 }

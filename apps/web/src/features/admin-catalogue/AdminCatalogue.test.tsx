@@ -7,6 +7,8 @@ import {
   getDeleteSeriesUrl,
   getGetAuthorUrl,
   getGetSeriesUrl,
+  getListLookalikeAuthorsUrl,
+  getListLookalikeSeriesUrl,
   getMergeAuthorUrl,
   getMergeSeriesUrl,
   getRenameAuthorUrl,
@@ -22,6 +24,7 @@ import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
 const en = { languages: ['en'] };
+const urlLookalikes = apiUrl(getListLookalikeAuthorsUrl());
 
 const anEdition = (id: string, title: string): Edition => ({ ...anItem(title).edition, id });
 const dune = anEdition('dune', 'Dune');
@@ -50,6 +53,8 @@ function fakeApi(kind: 'authors' | 'series', entries: Held[], { refusesDelete = 
           rows: entry.editions.map((edition, at) => ({ position: at + 1, editions: [{ edition, in_my_library: false }] })),
         };
   const searchUrl = apiUrl((isAuthors ? getSearchAuthorsUrl : getSearchSeriesUrl)({ q: '' }).replace(/\?.*/, ''));
+  const listLookalikes = isAuthors ? getListLookalikeAuthorsUrl : getListLookalikeSeriesUrl;
+  const lookalikesUrl = apiUrl(listLookalikes());
   const oneUrl = apiUrl((isAuthors ? getGetAuthorUrl : getGetSeriesUrl)(':id'));
   const renameUrl = apiUrl((isAuthors ? getRenameAuthorUrl : getRenameSeriesUrl)(':id'));
   const removalUrl = apiUrl((isAuthors ? getDeleteAuthorUrl : getDeleteSeriesUrl)(':id'));
@@ -57,11 +62,12 @@ function fakeApi(kind: 'authors' | 'series', entries: Held[], { refusesDelete = 
 
   server.use(
     meHandler(aMe({ language: 'en', role: 'admin' })),
+    http.get(lookalikesUrl, () => HttpResponse.json([])),
     http.get(searchUrl, ({ request }) => {
       const q = new URL(request.url).searchParams.get('q') ?? '';
       held.searched.push(q);
       const found = held.entries.filter((entry) => entry.name.toLowerCase().includes(q.toLowerCase()));
-      return HttpResponse.json(found.slice(0, 20).map(({ id, name }) => ({ id, name })));
+      return HttpResponse.json(found.slice(0, 20).map(({ id, name, editions }) => ({ id, name, books: editions.length })));
     }),
     http.get(oneUrl, ({ params: { id } }) => {
       const entry = find(id);
@@ -111,6 +117,28 @@ const press = async (user: ReturnType<typeof renderApp>['user'], name: string) =
 };
 
 describe('Admin Authors and Series searches', () => {
+  it('lists the likely duplicates until a name is typed', async () => {
+    fakeApi('authors', [herbert(), frank()]);
+    server.use(
+      http.get(urlLookalikes, () =>
+        HttpResponse.json([
+          [
+            { id: 'herbert', name: 'F. Herbert', books: 1 },
+            { id: 'frank', name: 'F.Herbert', books: 3 },
+          ],
+        ]),
+      ),
+    );
+    const { user } = renderApp('/admin/catalogue/authors', en);
+
+    const duplicates = await screen.findByRole('region', { name: 'Possible duplicates' });
+    expect(within(duplicates).getByRole('link', { name: 'F.Herbert' })).toBeVisible();
+    expect(within(duplicates).getByText('3 books')).toBeVisible();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search authors' }), 'herb');
+    expect(screen.queryByRole('region', { name: 'Possible duplicates' })).not.toBeInTheDocument();
+  });
+
   it('asks nothing until a name is typed, keeps it in the address and finds the Authors', async () => {
     const api = fakeApi('authors', [herbert(), frank()]);
     const { router, user } = renderApp('/admin/catalogue/authors', en);

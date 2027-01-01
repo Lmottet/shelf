@@ -51,6 +51,7 @@ export * from './commandReplyList';
 export * from './confirmedBlogImage';
 export * from './confirmRequest';
 export * from './correctEdition';
+export * from './counted';
 export * from './createManualEdition';
 export * from './currentReading';
 export * from './discordLink';

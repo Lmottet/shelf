@@ -9,6 +9,8 @@ import { Loading } from '@/components/feedback/Loading';
 import { useAuthorSearch } from '@/domain/author/queries';
 import { useSeriesSearch } from '@/domain/series/queries';
 
+import { WithCount } from './WithCount';
+
 /** As many as the API answers: there may be more. */
 const MOST = 20;
 
@@ -17,6 +19,11 @@ export type Kind = 'author' | 'series';
 export interface Named {
   id: string;
   name: string;
+}
+
+/** As a search answers it. */
+interface Match extends Named {
+  books: number;
 }
 
 export interface MatchesProps {
@@ -28,7 +35,7 @@ export interface MatchesProps {
   children: (match: Named) => ReactNode;
 }
 
-function Found({ kind, found, without, children }: Readonly<Omit<MatchesProps, 'text'> & { kind: Kind; found: UseQueryResult<Named[]> }>) {
+function Found({ kind, found, without, children }: Readonly<Omit<MatchesProps, 'text'> & { kind: Kind; found: UseQueryResult<Match[]> }>) {
   const { t } = useTranslation('adminCatalogue');
   if (found.isLoadingError) return <LoadFailure error={found.error} onRetry={() => void found.refetch()} />;
   if (!found.data) return <Loading />;
@@ -42,7 +49,9 @@ function Found({ kind, found, without, children }: Readonly<Omit<MatchesProps, '
       {matches.length > 0 ? (
         <ul className='divide-y border-y'>
           {matches.map((match) => (
-            <li key={match.id}>{children(match)}</li>
+            <li key={match.id}>
+              <WithCount books={match.books}>{children(match)}</WithCount>
+            </li>
           ))}
         </ul>
       ) : null}
