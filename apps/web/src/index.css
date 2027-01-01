@@ -88,6 +88,8 @@
 
 /* Web faces. Mobile names its own (per-weight families), see apps/mobile/src/global.css. */
 @theme {
+  /* The centred column every page sits in: `max-w-column`. What stands beside it measures from it. */
+  --container-column: 64rem;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Playfair Display Variable', Georgia, serif;
 

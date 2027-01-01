@@ -30,7 +30,7 @@ export function SetupHeader() {
 
   return (
     <header className='border-b'>
-      <div className='mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4 sm:px-6'>
+      <div className='mx-auto flex h-14 w-full max-w-column items-center gap-2 px-4 sm:px-6'>
         {/* Not a link: every page leads back here until there is a name. */}
         <span className='shrink-0 font-serif text-xl font-semibold'>{t('appName')}</span>
         <div className='ml-auto flex min-w-0 items-center gap-1'>
@@ -62,7 +62,7 @@ export function SetupHeader() {
         </div>
       </div>
       {signOut.error ? (
-        <div className='mx-auto w-full max-w-5xl px-4 pb-3 sm:px-6'>
+        <div className='mx-auto w-full max-w-column px-4 pb-3 sm:px-6'>
           <ErrorAlert>{t('frame.signOutFailed')}</ErrorAlert>
         </div>
       ) : null}
