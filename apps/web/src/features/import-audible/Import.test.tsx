@@ -127,7 +127,7 @@ describe('importing what Hexbound or your Library already has', () => {
   });
 
   it('leaves a book on loan as it is, and says so', async () => {
-    const { item } = emptyCatalogue();
+    const { item, sent } = emptyCatalogue();
     const held = { ...item, ownership: 'borrowed' as const };
     fakeLibrary(held);
     server.use(
@@ -142,6 +142,8 @@ describe('importing what Hexbound or your Library already has', () => {
 
     expect(await screen.findByText('Left as it was, because it is on loan:')).toBeVisible();
     expect(screen.queryByText('Not added:')).not.toBeInTheDocument();
+    // No Reading was added to it.
+    expect(sent).toEqual([]);
   });
 
   it('has nothing to add for a book already owned and read', async () => {

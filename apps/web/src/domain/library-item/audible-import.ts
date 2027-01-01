@@ -203,6 +203,8 @@ async function bring(paced: Paced, { book, editionId }: ChosenBook, items: OwnLi
     } catch (error) {
       if (!(error instanceof ApiError && error.code === 'loan_open')) throw error;
       outcome.onLoan.push(book.title);
+      // Left as it is: no Readings either.
+      return;
     }
   }
   const { id } = item;
