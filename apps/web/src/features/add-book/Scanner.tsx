@@ -152,7 +152,7 @@ export function Scanner({ onRead, onClose }: Readonly<{ onRead: (isbn: string) =
         if (!open) onClose();
       }}
     >
-      <DialogContent className='top-0 left-0 flex h-dvh max-w-full translate-x-0 translate-y-0 flex-col gap-3 overflow-y-auto rounded-none border-0 p-4 sm:max-w-full'>
+      <DialogContent className='top-0 left-0 flex h-dvh max-h-none max-w-full translate-x-0 translate-y-0 flex-col gap-3 overflow-y-auto rounded-none border-0 p-4 max-sm:top-0 sm:max-w-full'>
         <div className='flex items-center justify-between gap-4'>
           <DialogTitle>{t('scan.title')}</DialogTitle>
           <DialogClose asChild>

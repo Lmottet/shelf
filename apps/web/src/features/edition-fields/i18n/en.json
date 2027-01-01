@@ -7,6 +7,7 @@
   "moveDown": "Move {{name}} down",
   "seriesName": "Series",
   "seriesPosition": "Position",
+  "newSeries": "New series: saving will create it.",
   "seriesRequired": "Type the series’ name.",
   "removeSeries": "Remove from {{name}}",
   "removeFromSeries": "Remove from the series",
