@@ -120,6 +120,7 @@
   "forEveryone": "Ce livre, pour tout le groupe",
   "actionsOn": "Actions : {{reading}}",
   "since": "depuis le {{date}}",
+  "on": "le {{date}}",
   "sittings": "Temps de lecture",
   "noSittings": "Aucun temps de lecture pour l’instant.",
   "addSitting": "Ajouter un temps de lecture",
