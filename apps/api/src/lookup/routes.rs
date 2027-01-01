@@ -10,7 +10,8 @@ use crate::{
     authors::links::AuthorIdentity,
     editions::{CoverUrl, Edition, Format, Language, Source, Year},
     error::{ApiError, Problem},
-    extract::Json,
+    extract::{Json, Path},
+    ids::EditionId,
     isbn::Isbn13,
     state::AppState,
 };
@@ -155,4 +156,33 @@ pub(crate) async fn confirm(
 ) -> Result<Json<Edition>, ApiError> {
     let edition = state.isbn_lookup.confirm(user.id, &input.isbn).await?;
     Ok(Json(edition))
+}
+
+/// Find a cover for an imported Edition.
+///
+/// An Edition taken from an Audible export has none. This borrows the cover of
+/// another Edition of the book, else asks Open Library, and keeps it only when
+/// the title and an Author match. One that has a cover, was not imported or was
+/// corrected by an Admin is answered as it is, as is one nothing matched: check
+/// `cover_url`. Rate limited per User, apart from ISBN lookups: on a 429, wait
+/// the seconds given in `Retry-After`.
+#[utoipa::path(
+    post,
+    operation_id = "find_edition_cover",
+    path = "/editions/{id}/cover",
+    tag = "editions",
+    params(("id" = Uuid, Path, description = "Edition id")),
+    responses(
+        (status = 200, description = "The Edition, with a cover if one was found", body = Edition),
+        (status = 404, description = "No such Edition", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Too many searches; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 502, description = "Open Library could not be reached; try again", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+pub(crate) async fn find_cover(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<EditionId>,
+) -> Result<Json<Edition>, ApiError> {
+    Ok(Json(state.isbn_lookup.find_cover(user.id, id).await?))
 }

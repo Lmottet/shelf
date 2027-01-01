@@ -8,6 +8,7 @@ import { useMutation } from '@tanstack/react-query';
 import {
   addLibraryItem,
   createReading,
+  findEditionCover,
   getEditionByAsin,
   listLibraryItems,
   listReadings,
@@ -164,6 +165,8 @@ export interface ImportOutcome {
   read: number;
   /** Titles left as they were because a Loan of them is open. */
   onLoan: string[];
+  /** The Editions brought in, or met again, that have no cover. */
+  coverless: string[];
   failed: { asin: string; title: string; error: unknown }[];
 }
 
@@ -194,6 +197,7 @@ async function bring(paced: Paced, { book, editionId }: ChosenBook, items: OwnLi
       }),
     ),
   );
+  if (!edition.cover_url) outcome.coverless.push(edition.id);
   let item = items.find((held) => held.edition.id === edition.id);
   // Counted as added, not also as read.
   const isNew = item?.ownership !== 'owned';
@@ -231,7 +235,7 @@ export function useImportBooks(onProgress: (done: number) => void) {
       const left = start();
       const paced = pacer();
       const items = await paced(() => unwrap(listLibraryItems()));
-      const outcome: ImportOutcome = { added: 0, read: 0, onLoan: [], failed: [] };
+      const outcome: ImportOutcome = { added: 0, read: 0, onLoan: [], coverless: [], failed: [] };
       for (const [index, one] of chosen.entries()) {
         // Between two books only: one begun is finished.
         if (left.aborted) break;
@@ -245,6 +249,37 @@ export function useImportBooks(onProgress: (done: number) => void) {
         onProgress(index + 1);
       }
       return outcome;
+    },
+  });
+}
+
+/** Refusals in a row after which the search is given up: the provider is likely down. */
+const GIVE_UP = 3;
+
+/** Looks for the cover of each Edition, one after another. Answers how many now have one. */
+export function useFindCovers(onProgress: (done: number) => void) {
+  const start = useLeft();
+  return useMutation({
+    // Once, at the end: the shelves show them then.
+    meta: { modifies: ['edition'] },
+    mutationFn: async (editionIds: readonly string[]) => {
+      const left = start();
+      const paced = pacer();
+      let found = 0;
+      let refused = 0;
+      for (const [index, id] of editionIds.entries()) {
+        if (left.aborted) break;
+        try {
+          const edition = await paced(() => unwrap(findEditionCover(id)));
+          if (edition.cover_url) found += 1;
+          refused = 0;
+        } catch (error) {
+          refused += 1;
+          if (refused === GIVE_UP) throw error;
+        }
+        onProgress(index + 1);
+      }
+      return found;
     },
   });
 }

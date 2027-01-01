@@ -48,5 +48,12 @@
   "putDates": "Remettre les dates",
   "putDatesOf": "Remettre les dates de {{title}}",
   "removeAuthor": "Retirer {{name}} de {{title}}",
-  "toCheck": "Déjà là, à vérifier ({{count}})"
+  "toCheck": "Déjà là, à vérifier ({{count}})",
+  "finding": "Recherche des couvertures : {{done}} sur {{total}}…",
+  "findingHint": "Tes livres sont ajoutés. Tu peux partir : ceux pas encore cherchés restent sans couverture.",
+  "findingFailed": "Relis ton fichier plus tard pour chercher les autres couvertures.",
+  "covers_one": "{{count}} couverture trouvée.",
+  "covers_other": "{{count}} couvertures trouvées.",
+  "findCovers_one": "Chercher {{count}} couverture manquante",
+  "findCovers_other": "Chercher {{count}} couvertures manquantes"
 }

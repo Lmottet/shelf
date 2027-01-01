@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE editions SET cover_url = $2, updated_at = $3\n                     WHERE id = $1 AND cover_url IS NULL AND NOT admin_locked",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "017344006910814a5ddc1b92e1fbdba51049f0840a4cc219c3a468bd66d9c93a"
+}
