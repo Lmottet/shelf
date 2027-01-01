@@ -52,7 +52,7 @@ The one collection of Library Items that belongs to a User. Every User can see i
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
-A specific published version of a book, identified by its ISBN when it has one, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition is one a User typed in, for a book no provider knows. It behaves like any other, except that its ISBN is optional, and that it is the only kind whose ISBN an Admin can change.
+A specific published version of a book, identified by its ISBN when it has one, holding the descriptive metadata (title, authors, cover URL, publication year, language, Format, Length). Shared by all Users. A manual Edition is one a User typed in, for a book no provider knows. It behaves like any other, except that its ISBN is optional, and that it is the only kind whose ISBN an Admin can change. An audio Edition taken from a User's Audible data also keeps Audible's identifier of the recording (ASIN).
 _Avoid_: Book (too vague), title, ISBN record
 
 **Author**:

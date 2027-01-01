@@ -8,6 +8,7 @@
 
 mod support;
 
+mod audible;
 mod auth;
 mod authors;
 mod blog;

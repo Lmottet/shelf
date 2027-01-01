@@ -4,6 +4,7 @@
 //! manual one is typed in by a User, for a book no provider knows. It behaves
 //! like any other, except that its ISBN is optional and an Admin may change it.
 
+pub(crate) mod audible;
 pub(crate) mod manual;
 
 use std::{collections::HashMap, fmt};

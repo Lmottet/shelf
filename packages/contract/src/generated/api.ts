@@ -10,6 +10,7 @@ import type {
   AdminBlogPost,
   AdminBlogPostSummary,
   AnswerInput,
+  AudibleEdition,
   AuthorPage,
   AuthorRef,
   Birthday,
@@ -4158,6 +4159,175 @@ export const createEdition = async (createManualEdition: CreateManualEdition, op
   {
     ...options,
     ...jsonRequestOptions('POST', createManualEdition, options?.headers)
+  }
+);}
+
+
+
+export type getEditionByAsinResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type getEditionByAsinResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getEditionByAsinResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getEditionByAsinResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getEditionByAsinResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getEditionByAsinResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getEditionByAsinResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getEditionByAsinResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getEditionByAsinResponseSuccess = (getEditionByAsinResponse200) & {
+  headers: Headers;
+};
+export type getEditionByAsinResponseError = (getEditionByAsinResponse400 | getEditionByAsinResponse401 | getEditionByAsinResponse404 | getEditionByAsinResponse422 | getEditionByAsinResponse429 | getEditionByAsinResponse500 | getEditionByAsinResponse503) & {
+  headers: Headers;
+};
+
+export type getEditionByAsinResponse = (getEditionByAsinResponseSuccess | getEditionByAsinResponseError)
+
+export const getGetEditionByAsinUrl = (asin: string,) => {
+
+
+
+
+  return `/editions/by-asin/${asin}`
+}
+
+/**
+ * @summary Find the Edition of an ASIN.
+ */
+export const getEditionByAsin = async (asin: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionByAsinResponse> => {
+
+  return kyFetch<getEditionByAsinResponse>(getGetEditionByAsinUrl(asin),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putEditionByAsinResponse200 = {
+  data: Edition
+  status: 200
+}
+
+export type putEditionByAsinResponse201 = {
+  data: Edition
+  status: 201
+}
+
+export type putEditionByAsinResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type putEditionByAsinResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type putEditionByAsinResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type putEditionByAsinResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type putEditionByAsinResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type putEditionByAsinResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type putEditionByAsinResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type putEditionByAsinResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type putEditionByAsinResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type putEditionByAsinResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type putEditionByAsinResponseSuccess = (putEditionByAsinResponse200 | putEditionByAsinResponse201) & {
+  headers: Headers;
+};
+export type putEditionByAsinResponseError = (putEditionByAsinResponse400 | putEditionByAsinResponse401 | putEditionByAsinResponse403 | putEditionByAsinResponse404 | putEditionByAsinResponse413 | putEditionByAsinResponse415 | putEditionByAsinResponse422 | putEditionByAsinResponse429 | putEditionByAsinResponse500 | putEditionByAsinResponse503) & {
+  headers: Headers;
+};
+
+export type putEditionByAsinResponse = (putEditionByAsinResponseSuccess | putEditionByAsinResponseError)
+
+export const getPutEditionByAsinUrl = (asin: string,) => {
+
+
+
+
+  return `/editions/by-asin/${asin}`
+}
+
+/**
+ * An Edition that has the ASIN is answered, whatever else was sent. Else
+ * `edition_id` names the audio Edition that is this recording, which takes the
+ * ASIN if it has none. Else a manual Edition is made. An existing Edition only
+ * takes the Length it lacks, so sending a request again is safe.
+ * @summary Find or make the audio Edition of an ASIN.
+ */
+export const putEditionByAsin = async (asin: string,
+    audibleEdition: AudibleEdition, options?: Parameters<typeof kyFetch>[1]): Promise<putEditionByAsinResponse> => {
+
+  return kyFetch<putEditionByAsinResponse>(getPutEditionByAsinUrl(asin),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', audibleEdition, options?.headers)
   }
 );}
 
