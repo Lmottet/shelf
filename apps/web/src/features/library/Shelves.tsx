@@ -15,7 +15,6 @@ import { finishedOn, isNarrowed, noFilters, tagsOn, type Criteria } from '@/feat
 import { bookTitleId, focusBook } from '@/features/shelves/focus';
 import { NoMatch } from '@/features/shelves/NoMatch';
 import { ShelfGrid } from '@/features/shelves/ShelfGrid';
-import { SortLine } from '@/features/shelves/SortLine';
 import { Toolbar } from '@/features/shelves/Toolbar';
 import { useListWords } from '@/features/shelves/use-list-words';
 import { useResultsInView } from '@/features/shelves/use-results-in-view';
@@ -111,7 +110,6 @@ export function Shelves({ list, criteria, onSearch }: Readonly<ShelvesProps>) {
           <p role='status' className='tabular text-sm text-muted-foreground empty:sr-only'>
             {isNarrowed(criteria) ? count : null}
           </p>
-          {sort === 'added' ? null : <SortLine sort={t(`toolbar.sorts.${sort}`)} />}
           {/* A sort that has nothing to go by leaves the order as it was: said, not left to guess. */}
           {sort === 'rating' && listed.every((item) => !item.rating) ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
           {sort === 'finished' && listed.every((item) => !finishedOn(item)) ? (

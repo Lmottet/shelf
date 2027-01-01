@@ -5,18 +5,11 @@ import { useTranslation } from 'react-i18next';
 
 import type { Tag } from '@shelf/contract/model';
 
-import { AddressInput } from '@/components/base/AddressInput';
+import { ListToolbar, SortMenu, ToolbarSearch } from '@/components/base/ListToolbar';
 import type { Spoilers } from '@/components/base/spoilers';
 import { ToolbarMenu } from '@/components/base/ToolbarMenu';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenuCheckboxItem,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useLanguage } from '@/libs/i18n';
 
 import { formats, isMatch, noFilters, ownerships, statuses, tagsOn, type Criteria, type ShelfItem, type Sort } from './criteria';
@@ -125,181 +118,157 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
       </>
     ) : null;
 
-  return (
-    <div className='sticky top-0 z-20 -mx-2 -my-2 flex flex-col gap-2 bg-background p-2'>
-      <div className='flex flex-wrap gap-1.5 sm:gap-2'>
-        <AddressInput
-          id={searchId}
-          type='search'
-          aria-label={t('toolbar.search')}
-          placeholder={t('toolbar.searchHint')}
-          value={criteria.q ?? ''}
-          onChange={(q) => {
-            onChange({ q: q || undefined });
-          }}
-          // Beside the sort's 44 px button on a phone.
-          className='w-[calc(100%-3.125rem)] sm:w-80'
-        />
-        <ToolbarMenu
-          isIconOnPhone
-          label={
-            <>
-              <span className='text-muted-foreground'>{t('toolbar.sort')}</span> {sortName(sort)}
-            </>
-          }
-        >
-          <DropdownMenuRadioGroup
-            value={sort}
-            onValueChange={(value) => {
-              const picked = sorts.find((one) => one === value);
-              if (picked) onSort(picked);
+  const chipRow =
+    chips.length > 0 ? (
+      <div className='flex items-center gap-2 sm:flex-wrap'>
+        {/* The chips scroll on a phone; "Clear all" stays in view beside them. */}
+        <div className='-m-1 flex min-w-0 gap-2 overflow-x-auto p-1 sm:contents'>
+          {chips.map(({ key, name, without }) => {
+            // A spoiler Tag in a shared address stays blurred here too.
+            const tag = tags?.find((one) => one.id === key);
+            const isHidden = tag !== undefined && (spoilers?.isHidden(tag) ?? false);
+            return (
+              <Button
+                key={key}
+                variant='secondary'
+                size='sm'
+                className='rounded-full'
+                aria-label={isHidden ? t('app:spoiler.removeFilter') : t('toolbar.remove', { name })}
+                onClick={(event) => {
+                  refocusSearch(event);
+                  onChange(without);
+                }}
+              >
+                <span aria-hidden={isHidden} className={isHidden ? 'blur-sm select-none' : undefined}>
+                  {name}
+                </span>
+                <X aria-hidden />
+              </Button>
+            );
+          })}
+        </div>
+        {isEmpty ? null : (
+          <Button
+            variant='link'
+            size='sm'
+            onClick={(event) => {
+              refocusSearch(event);
+              onChange({ ...noFilters, q: undefined });
             }}
           >
-            {sorts.map((one) => (
-              <DropdownMenuRadioItem key={one} value={one}>
-                {sortName(one)}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </ToolbarMenu>
-        {tags ? (
-          // Its own row on a phone, wrapping so that none is off screen; part of the row above from 640 px.
-          <div className='flex w-full flex-wrap gap-1.5 sm:contents'>
-            {isToggleShown ? (
-              <Button
-                variant='outline'
-                aria-pressed={isOnlyReading}
-                // It stands alone for what is filtered, with no chip: a tick and the accent, not a shade.
-                className='aria-pressed:border-primary aria-pressed:bg-accent max-sm:gap-1'
-                onClick={() => {
-                  onChange({ status: isOnlyReading ? undefined : ['reading'] });
-                }}
-              >
-                {isOnlyReading ? <Check aria-hidden /> : null}
-                {t('domain:readingStatus.reading')}
-                <span aria-hidden className='tabular text-muted-foreground'>
-                  {countWith({ status: ['reading'] })}
-                </span>
-              </Button>
-            ) : null}
-            <ToolbarMenu label={t('toolbar.status')}>
-              {statuses.map((status) => (
-                <Choice
-                  key={status}
-                  checked={criteria.status?.includes(status) ?? false}
-                  count={countWith({ status: [status] })}
-                  onToggle={() => {
-                    onChange({ status: toggled(criteria.status, status) });
-                  }}
-                >
-                  {t(`domain:readingStatus.${status}`)}
-                </Choice>
-              ))}
-            </ToolbarMenu>
-            <ToolbarMenu label={t('toolbar.filters')}>
-              <DropdownMenuLabel>{t('toolbar.ownership')}</DropdownMenuLabel>
-              {ownerships.map((own) => (
-                <Choice
-                  key={own}
-                  checked={criteria.own?.includes(own) ?? false}
-                  count={countWith({ own: [own] })}
-                  onToggle={() => {
-                    onChange({ own: toggled(criteria.own, own) });
-                  }}
-                >
-                  {t(`toolbar.${own}`)}
-                </Choice>
-              ))}
-              {/* Apart from the two above: it narrows them, where they widen each other. */}
-              <DropdownMenuSeparator />
-              {isMine ? (
-                <Choice
-                  checked={criteria.others ?? false}
-                  count={countWith({ others: true })}
-                  onToggle={() => {
-                    onChange({ others: criteria.others ? undefined : true });
-                  }}
-                >
-                  {t('toolbar.others')}
-                </Choice>
-              ) : null}
-              <Choice
-                checked={criteria.lent ?? false}
-                count={countWith({ lent: true })}
-                onToggle={() => {
-                  onChange({ lent: criteria.lent ? undefined : true });
-                }}
-              >
-                {t('toolbar.lentOnly')}
-              </Choice>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>{t('toolbar.format')}</DropdownMenuLabel>
-              {formats.map((format) => (
-                <Choice
-                  key={format}
-                  checked={criteria.format?.includes(format) ?? false}
-                  count={countWith({ format: [format] })}
-                  onToggle={() => {
-                    onChange({ format: toggled(criteria.format, format) });
-                  }}
-                >
-                  {t(`domain:format.${format}`)}
-                </Choice>
-              ))}
-              {tagGroup(
-                t('toolbar.tags'),
-                tags.filter((tag) => !tag.is_mood),
-              )}
-              {tagGroup(
-                t('toolbar.moods'),
-                tags.filter((tag) => tag.is_mood),
-              )}
-            </ToolbarMenu>
-          </div>
-        ) : null}
+            {t('toolbar.clear')}
+          </Button>
+        )}
       </div>
-      {chips.length > 0 ? (
-        <div className='flex items-center gap-2 sm:flex-wrap'>
-          {/* The chips scroll on a phone; "Clear all" stays in view beside them. */}
-          <div className='-m-1 flex min-w-0 gap-2 overflow-x-auto p-1 sm:contents'>
-            {chips.map(({ key, name, without }) => {
-              // A spoiler Tag in a shared address stays blurred here too.
-              const tag = tags?.find((one) => one.id === key);
-              const isHidden = tag !== undefined && (spoilers?.isHidden(tag) ?? false);
-              return (
-                <Button
-                  key={key}
-                  variant='secondary'
-                  size='sm'
-                  className='rounded-full'
-                  aria-label={isHidden ? t('app:spoiler.removeFilter') : t('toolbar.remove', { name })}
-                  onClick={(event) => {
-                    refocusSearch(event);
-                    onChange(without);
-                  }}
-                >
-                  <span aria-hidden={isHidden} className={isHidden ? 'blur-sm select-none' : undefined}>
-                    {name}
-                  </span>
-                  <X aria-hidden />
-                </Button>
-              );
-            })}
-          </div>
-          {isEmpty ? null : (
+    ) : null;
+
+  return (
+    <ListToolbar below={chipRow}>
+      <ToolbarSearch
+        id={searchId}
+        aria-label={t('toolbar.search')}
+        placeholder={t('toolbar.searchHint')}
+        value={criteria.q ?? ''}
+        onChange={(q) => {
+          onChange({ q: q || undefined });
+        }}
+      />
+      <SortMenu label={t('toolbar.sort')} sort={sort} sorts={sorts} byDefault='added' name={sortName} onSort={onSort} />
+      {tags ? (
+        // Its own row on a phone, wrapping so that none is off screen; part of the row above from 640 px.
+        <div className='flex w-full flex-wrap gap-1.5 sm:contents'>
+          {isToggleShown ? (
             <Button
-              variant='link'
-              size='sm'
-              onClick={(event) => {
-                refocusSearch(event);
-                onChange({ ...noFilters, q: undefined });
+              variant='outline'
+              aria-pressed={isOnlyReading}
+              // It stands alone for what is filtered, with no chip: a tick and the accent, not a shade.
+              className='aria-pressed:border-primary aria-pressed:bg-accent max-sm:gap-1'
+              onClick={() => {
+                onChange({ status: isOnlyReading ? undefined : ['reading'] });
               }}
             >
-              {t('toolbar.clear')}
+              {isOnlyReading ? <Check aria-hidden /> : null}
+              {t('domain:readingStatus.reading')}
+              <span aria-hidden className='tabular text-muted-foreground'>
+                {countWith({ status: ['reading'] })}
+              </span>
             </Button>
-          )}
+          ) : null}
+          <ToolbarMenu label={t('toolbar.status')}>
+            {statuses.map((status) => (
+              <Choice
+                key={status}
+                checked={criteria.status?.includes(status) ?? false}
+                count={countWith({ status: [status] })}
+                onToggle={() => {
+                  onChange({ status: toggled(criteria.status, status) });
+                }}
+              >
+                {t(`domain:readingStatus.${status}`)}
+              </Choice>
+            ))}
+          </ToolbarMenu>
+          <ToolbarMenu label={t('toolbar.filters')}>
+            <DropdownMenuLabel>{t('toolbar.ownership')}</DropdownMenuLabel>
+            {ownerships.map((own) => (
+              <Choice
+                key={own}
+                checked={criteria.own?.includes(own) ?? false}
+                count={countWith({ own: [own] })}
+                onToggle={() => {
+                  onChange({ own: toggled(criteria.own, own) });
+                }}
+              >
+                {t(`toolbar.${own}`)}
+              </Choice>
+            ))}
+            {/* Apart from the two above: it narrows them, where they widen each other. */}
+            <DropdownMenuSeparator />
+            {isMine ? (
+              <Choice
+                checked={criteria.others ?? false}
+                count={countWith({ others: true })}
+                onToggle={() => {
+                  onChange({ others: criteria.others ? undefined : true });
+                }}
+              >
+                {t('toolbar.others')}
+              </Choice>
+            ) : null}
+            <Choice
+              checked={criteria.lent ?? false}
+              count={countWith({ lent: true })}
+              onToggle={() => {
+                onChange({ lent: criteria.lent ? undefined : true });
+              }}
+            >
+              {t('toolbar.lentOnly')}
+            </Choice>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>{t('toolbar.format')}</DropdownMenuLabel>
+            {formats.map((format) => (
+              <Choice
+                key={format}
+                checked={criteria.format?.includes(format) ?? false}
+                count={countWith({ format: [format] })}
+                onToggle={() => {
+                  onChange({ format: toggled(criteria.format, format) });
+                }}
+              >
+                {t(`domain:format.${format}`)}
+              </Choice>
+            ))}
+            {tagGroup(
+              t('toolbar.tags'),
+              tags.filter((tag) => !tag.is_mood),
+            )}
+            {tagGroup(
+              t('toolbar.moods'),
+              tags.filter((tag) => tag.is_mood),
+            )}
+          </ToolbarMenu>
         </div>
       ) : null}
-    </div>
+    </ListToolbar>
   );
 }

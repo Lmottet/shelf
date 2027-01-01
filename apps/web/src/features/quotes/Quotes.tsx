@@ -5,13 +5,11 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
-import { AddressInput } from '@/components/base/AddressInput';
-import { ToolbarMenu } from '@/components/base/ToolbarMenu';
+import { ListToolbar, SortMenu, ToolbarSearch } from '@/components/base/ListToolbar';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loaded } from '@/components/feedback/Loaded';
 import { TitleNote } from '@/components/layout/TitleNote';
 import { Button } from '@/components/ui/button';
-import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu';
 import { useOwnQuotes } from '@/domain/library-item/record';
 import { useLanguage } from '@/libs/i18n';
 import { rememberedSort, rememberSort } from '@/libs/remembered-sort';
@@ -62,43 +60,28 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
     return (
       <div className='flex flex-col gap-6'>
         <TitleNote>{t('count', { count: held.length })}</TitleNote>
-        <div className='sticky top-0 z-20 -mx-2 -my-2 flex gap-2 bg-background p-2'>
-          <AddressInput
+        <ListToolbar>
+          <ToolbarSearch
             id={searchId}
-            type='search'
             aria-label={t('search')}
             placeholder={t('searchHint')}
             value={q ?? ''}
             onChange={(typed) => {
               onSearch({ q: typed || undefined });
             }}
-            className='min-w-0 flex-1 sm:w-80 sm:flex-none'
           />
-          <ToolbarMenu
-            isIconOnPhone
-            label={
-              <>
-                <span className='text-muted-foreground'>{t('sort')}</span> {t(`sorts.${sort}`)}
-              </>
-            }
-          >
-            <DropdownMenuRadioGroup
-              value={sort}
-              onValueChange={(value) => {
-                const picked = quoteSorts.find((one) => one === value);
-                if (!picked) return;
-                rememberSort('quotes', picked);
-                onSearch({ sort: picked });
-              }}
-            >
-              {quoteSorts.map((one) => (
-                <DropdownMenuRadioItem key={one} value={one}>
-                  {t(`sorts.${one}`)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </ToolbarMenu>
-        </div>
+          <SortMenu
+            label={t('sort')}
+            sort={sort}
+            sorts={quoteSorts}
+            byDefault='newest'
+            name={(one) => t(`sorts.${one}`)}
+            onSort={(picked) => {
+              rememberSort('quotes', picked);
+              onSearch({ sort: picked });
+            }}
+          />
+        </ListToolbar>
         {/* Always there, so that what it then says is announced. */}
         <p role='status' className='tabular text-sm text-muted-foreground empty:sr-only'>
           {isSearching && shown.length > 0 ? t('countMatching', { shown: shown.length, count: held.length }) : null}

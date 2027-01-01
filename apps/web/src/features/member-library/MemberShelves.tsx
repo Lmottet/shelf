@@ -16,7 +16,6 @@ import { isNarrowed, memberSorts, noFilters, select, tagsOn, wishlistSorts, type
 import { bookTitleId } from '@/features/shelves/focus';
 import { NoMatch } from '@/features/shelves/NoMatch';
 import { ShelfGrid } from '@/features/shelves/ShelfGrid';
-import { SortLine } from '@/features/shelves/SortLine';
 import { Toolbar } from '@/features/shelves/Toolbar';
 import { useListWords } from '@/features/shelves/use-list-words';
 import { useResultsInView } from '@/features/shelves/use-results-in-view';
@@ -61,16 +60,10 @@ function memberSort(list: 'library' | 'wishlist', asked: MemberCriteria['sort'])
   };
 }
 
-/** The sort in words on a phone, where its control shows none, and what sorting by rating lacks. */
+/** What sorting by rating lacks. */
 function SortNote({ sort, hasRatings }: Readonly<{ sort: MemberSort; hasRatings: boolean }>) {
   const { t } = useTranslation('library');
-  if (sort === 'added') return null;
-  return (
-    <>
-      <SortLine sort={sort === 'rating' ? t('toolbar.theirRating') : t(`toolbar.sorts.${sort}`)} />
-      {!hasRatings && sort === 'rating' ? <p className='text-sm text-muted-foreground'>{t('noRatings')}</p> : null}
-    </>
-  );
+  return hasRatings || sort !== 'rating' ? null : <p className='text-sm text-muted-foreground'>{t('noRatings')}</p>;
 }
 
 /** A member's books or their Wishlist, read-only, on the same shelves as yours. */
