@@ -96,7 +96,7 @@ function useOpen(list: ReactNode): (editionId: string) => void {
 }
 
 export function AuthorList({ editions, open }: Readonly<{ editions: readonly Edition[]; open: Open }>) {
-  const { t } = useTranslation('domain');
+  const { t } = useTranslation(['adminCatalogue', 'domain']);
   const language = useLanguage();
   return (
     <ul className='divide-y border-y'>
