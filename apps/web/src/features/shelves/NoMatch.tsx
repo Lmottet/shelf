@@ -15,7 +15,6 @@ export function NoMatch({ ref, clear, onClear }: Readonly<{ ref?: Ref<HTMLButton
       <Button
         ref={ref}
         variant='outline'
-        isTouchSized
         onClick={(event) => {
           refocusSearch(event);
           onClear();

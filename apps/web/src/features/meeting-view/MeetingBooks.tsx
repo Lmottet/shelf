@@ -6,7 +6,7 @@ import type { MeetingSummary } from '@shelf/contract/model';
 
 import { cn } from '@/utils/cn';
 
-const bookLink = 'rounded-sm font-serif font-semibold wrap-anywhere text-primary focus-ring hover:underline max-sm:py-2';
+const bookLink = 'rounded-sm font-serif font-semibold wrap-anywhere text-primary focus-ring hover:underline touch-link';
 
 /** The books and Series a Meeting discusses, by title or name. */
 export function MeetingBooks({

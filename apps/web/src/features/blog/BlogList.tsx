@@ -20,7 +20,7 @@ function Languages({ picked }: Readonly<{ picked: Language | undefined }>) {
           href={blogListHref(code)}
           lang={code}
           aria-current={code === picked ? 'page' : undefined}
-          className='-mb-px border-b-2 border-transparent py-2 text-sm font-medium text-muted-foreground focus-ring hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground max-sm:py-3'
+          className='-mb-px border-b-2 border-transparent py-2 text-sm font-medium text-muted-foreground focus-ring hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground pointer-coarse:py-3'
         >
           {code ? t(`app:language.names.${code}`) : t('all')}
         </a>
@@ -41,7 +41,7 @@ function Entry({ post }: Readonly<{ post: BlogPostSummary }>) {
       ) : null}
       <div className='flex min-w-0 flex-1 flex-col gap-2'>
         <h2 lang={post.language} className='font-serif text-2xl leading-tight font-semibold tracking-tight wrap-anywhere'>
-          <a href={blogPostHref(post.slug)} className='rounded-sm focus-ring hover:underline'>
+          <a href={blogPostHref(post.slug)} className='rounded-sm touch-link focus-ring hover:underline'>
             {post.title}
           </a>
         </h2>
@@ -73,14 +73,14 @@ export function BlogList({
       {picked && !isOlder && posts.length === 0 ? (
         <p className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           <span className='text-muted-foreground'>{t(`nothingInLanguage.${picked}`)}</span>
-          <a href={blogListHref()} className='rounded-sm py-2 font-medium text-primary underline focus-ring'>
+          <a href={blogListHref()} className='rounded-sm py-2 touch-link font-medium text-primary underline focus-ring'>
             {t('allPosts')}
           </a>
         </p>
       ) : null}
       {/* A page past the last Post: the ones it listed have since been unpublished. */}
       {isOlder && posts.length === 0 ? (
-        <a href={blogListHref(picked)} className='self-start rounded-sm py-2 font-medium text-primary underline focus-ring'>
+        <a href={blogListHref(picked)} className='self-start rounded-sm py-2 touch-link font-medium text-primary underline focus-ring'>
           {t('allPosts')}
         </a>
       ) : null}
@@ -94,7 +94,7 @@ export function BlogList({
       {isEmptyBlog ? null : (
         <div className='flex flex-wrap items-center justify-between gap-4 border-t pt-5'>
           {nextCursor ? (
-            <Button asChild variant='outline' isTouchSized>
+            <Button asChild variant='outline'>
               <a href={blogListHref(picked, nextCursor)}>{t('older')}</a>
             </Button>
           ) : (

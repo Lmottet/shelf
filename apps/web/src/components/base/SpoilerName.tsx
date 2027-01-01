@@ -12,7 +12,7 @@ export function SpoilerName({ tag, spoilers }: Readonly<{ tag: Tag; spoilers?: S
     <button
       type='button'
       aria-label={t('spoiler.tag')}
-      className='cursor-pointer rounded-sm focus-ring max-sm:py-1.5'
+      className='cursor-pointer rounded-sm focus-ring pointer-coarse:-my-1.5 pointer-coarse:py-1.5'
       onClick={() => {
         spoilers.reveal(tag.id);
       }}

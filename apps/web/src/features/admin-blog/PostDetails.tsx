@@ -65,7 +65,7 @@ export function PostDetails({ post, form }: Readonly<{ post: AdminBlogPost; form
           <Button
             type='button'
             variant='link'
-            className='h-auto p-0 max-sm:py-2'
+            className='h-auto p-0'
             onClick={() => {
               form.setValue('rating', null);
             }}

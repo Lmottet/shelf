@@ -79,11 +79,11 @@ export function AuthorsField({ chosen, onChange, typed, onType, isOrdered = fals
         <ul className='flex flex-wrap gap-2'>
           {chosen.map((author) => (
             <li key={author.id ?? author.name}>
-              <Badge className='gap-1 py-1 whitespace-normal'>
+              <Badge className='gap-1 overflow-visible py-1 whitespace-normal'>
                 {author.name}
                 <button
                   type='button'
-                  className='-my-1 -mr-1 rounded-full p-1.5 focus-ring hover:bg-card'
+                  className='touch-hit -my-1 -mr-1 rounded-full p-1.5 focus-ring hover:bg-card'
                   aria-label={t('removeAuthor', { name: author.name })}
                   onClick={() => {
                     remove(author);
@@ -124,7 +124,7 @@ export function AuthorsField({ chosen, onChange, typed, onType, isOrdered = fals
               type='button'
               variant='secondary'
               size='sm'
-              className='h-auto min-h-8 whitespace-normal max-sm:min-h-11'
+              className='h-auto min-h-8 whitespace-normal'
               onClick={() => {
                 pick(author);
               }}
@@ -137,7 +137,7 @@ export function AuthorsField({ chosen, onChange, typed, onType, isOrdered = fals
               type='button'
               variant='outline'
               size='sm'
-              className='h-auto min-h-8 whitespace-normal max-sm:min-h-11'
+              className='h-auto min-h-8 whitespace-normal'
               onClick={() => {
                 pick({ name });
               }}

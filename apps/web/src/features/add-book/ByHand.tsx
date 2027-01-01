@@ -12,7 +12,7 @@ export function ByHand({ isbn, label }: Readonly<{ isbn: string; label: 'byHand'
     <Link
       to='/library/add/manual'
       search={{ isbn: Number(isbn), as: intent }}
-      className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
+      className='rounded-sm py-2 touch-link text-sm font-medium text-primary underline underline-offset-4 focus-ring'
     >
       {t(label)}
     </Link>

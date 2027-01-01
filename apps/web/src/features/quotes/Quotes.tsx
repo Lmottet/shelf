@@ -48,7 +48,7 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
     if (held.length === 0) {
       return (
         <EmptyState message={t('empty')}>
-          <Button asChild variant='outline' isTouchSized>
+          <Button asChild variant='outline'>
             <Link to='/library'>{t('toLibrary')}</Link>
           </Button>
         </EmptyState>
@@ -72,7 +72,7 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
             onChange={(typed) => {
               onSearch({ q: typed || undefined });
             }}
-            className='min-w-0 flex-1 max-sm:h-11 sm:w-80 sm:flex-none'
+            className='min-w-0 flex-1 sm:w-80 sm:flex-none'
           />
           <ToolbarMenu
             isIconOnPhone
@@ -92,7 +92,7 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
               }}
             >
               {quoteSorts.map((one) => (
-                <DropdownMenuRadioItem key={one} value={one} className='max-sm:min-h-11'>
+                <DropdownMenuRadioItem key={one} value={one}>
                   {t(`sorts.${one}`)}
                 </DropdownMenuRadioItem>
               ))}
@@ -107,7 +107,6 @@ export function Quotes({ q, sort: asked, onSearch }: Readonly<QuotesProps>) {
           <EmptyState message={t('noMatch')} isAnnounced>
             <Button
               variant='outline'
-              isTouchSized
               onClick={() => {
                 document.querySelector<HTMLElement>(`#${searchId}`)?.focus();
                 onSearch({ q: undefined });

@@ -32,7 +32,7 @@ import {
 import { AbandonItem } from '@/features/library-item/AbandonItem';
 import { positionTyped, unitOf } from '@/features/library-item/position';
 
-import { bare, Failure, field, filled, FormButtons, RowMenu, Section, touch, unlabelled, useEditing } from './Parts';
+import { bare, Failure, filled, FormButtons, RowMenu, Section, unlabelled, useEditing } from './Parts';
 import { SittingHistory } from './Sittings';
 import { useWording } from './wording';
 
@@ -75,7 +75,7 @@ function ReadingForm({ item, reading, onClose }: Readonly<{ item: OwnLibraryItem
         <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-3 rounded-lg bg-secondary p-4'>
           <div className='flex flex-wrap items-start gap-3'>
             <Field control={form.control} name='from' label={t('startedOn')} rules={{ deps: 'to' }} className='gap-1.5'>
-              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+              {(input) => <Input type='date' max={today()} className='tabular' {...input} />}
             </Field>
             {isRunning ? null : (
               <>
@@ -86,11 +86,11 @@ function ReadingForm({ item, reading, onClose }: Readonly<{ item: OwnLibraryItem
                   rules={{ validate: (to, { from }) => !from || !to || to >= from || 'endsBefore' }}
                   className='gap-1.5'
                 >
-                  {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+                  {(input) => <Input type='date' max={today()} className='tabular' {...input} />}
                 </Field>
                 <Field control={form.control} name='outcome' label={t('outcome')} className='gap-1.5'>
                   {(input) => (
-                    <NativeSelect className={field} {...input}>
+                    <NativeSelect {...input}>
                       <NativeSelectOption value='finished'>{t('domain:readingStatus.finished')}</NativeSelectOption>
                       <NativeSelectOption value='abandoned'>{t('domain:readingStatus.abandoned')}</NativeSelectOption>
                     </NativeSelect>
@@ -150,7 +150,7 @@ function EntryForm({
   const numbers = (input: ControllerRenderProps<EntryValues, 'hours' | 'count'>) => (
     <Input
       inputMode='numeric'
-      className={`tabular w-20 ${field}`}
+      className='tabular w-20'
       {...input}
       onChange={(event) => {
         input.onChange(event.target.value.trim());
@@ -164,7 +164,7 @@ function EntryForm({
         <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-2 py-2'>
           <div className='flex flex-wrap items-start gap-3'>
             <Field control={form.control} name='on' label={t('day')} className='gap-1.5'>
-              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+              {(input) => <Input type='date' max={today()} className='tabular' {...input} />}
             </Field>
             {format === 'audio' ? (
               <Field control={form.control} name='hours' label={t('libraryItem:progress.hours')} rules={{ deps: 'count' }} className='gap-1.5'>
@@ -239,7 +239,6 @@ function ProgressHistory({ item, reading }: Readonly<{ item: OwnLibraryItem; rea
           ref={opener('new')}
           variant='ghost'
           size='sm'
-          className={touch}
           onClick={() => {
             open('new');
           }}
@@ -290,7 +289,6 @@ export function ReadingEntry({
               variant='ghost'
               size='icon-sm'
               className='-mr-2'
-              isTouchSized
               aria-label={t('actionsOn', { reading: said })}
             >
               <Ellipsis aria-hidden />
@@ -378,7 +376,7 @@ export function Readings({ item }: Readonly<{ item: OwnLibraryItem }>) {
       ref={opener('new')}
       variant='ghost'
       size='sm'
-      className={past.length > 0 ? `-mr-3 ${touch}` : bare}
+      className={past.length > 0 ? '-mr-3' : bare}
       onClick={() => {
         open('new');
       }}

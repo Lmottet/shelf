@@ -81,7 +81,7 @@ export function AddLength({ edition, onSaved }: Readonly<{ edition: Edition; onS
       }}
     >
       <DialogTrigger asChild>
-        <Button variant='link' size='sm' className='h-auto px-0 py-1 max-sm:min-h-11'>
+        <Button variant='link' size='sm' className='h-auto px-0 py-1'>
           {t(additions[edition.format])}
         </Button>
       </DialogTrigger>

@@ -26,7 +26,7 @@ export function Songs() {
       texts={(song) => [song.name, song.body]}
       row={(song) => (
         <div className='flex flex-col gap-1'>
-          <Link to='/admin/discord/songs/$songId' params={{ songId: song.id }} className='font-medium wrap-break-word underline'>
+          <Link to='/admin/discord/songs/$songId' params={{ songId: song.id }} className='touch-link font-medium wrap-break-word underline'>
             {song.name}
           </Link>
           <p className='line-clamp-2 text-sm wrap-break-word whitespace-pre-line text-muted-foreground'>{song.body}</p>

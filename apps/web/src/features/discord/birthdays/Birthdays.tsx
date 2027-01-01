@@ -30,7 +30,11 @@ export function Birthdays() {
       texts={(birthday) => [birthday.name, birthday.body, date(birthday.month, birthday.day)]}
       row={(birthday) => (
         <div className='flex flex-col gap-1'>
-          <Link to='/admin/discord/birthdays/$birthdayId' params={{ birthdayId: birthday.id }} className='font-medium wrap-break-word underline'>
+          <Link
+            to='/admin/discord/birthdays/$birthdayId'
+            params={{ birthdayId: birthday.id }}
+            className='touch-link font-medium wrap-break-word underline'
+          >
             {birthday.name}
           </Link>
           <p className='text-sm'>{date(birthday.month, birthday.day)}</p>

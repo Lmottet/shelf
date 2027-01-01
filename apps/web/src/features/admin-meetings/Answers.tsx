@@ -45,7 +45,7 @@ function AnswerRow({ meetingId, member, isReadOnly }: Readonly<{ meetingId: stri
                 type='button'
                 aria-pressed={shown === answer}
                 className={cn(
-                  'h-8 rounded-md px-3 text-sm font-medium focus-ring transition-colors duration-150 max-sm:h-11',
+                  'h-8 rounded-md px-3 text-sm font-medium focus-ring transition-colors duration-150 pointer-coarse:h-11',
                   shown === answer ? 'bg-card font-semibold text-primary shadow-xs ring-1 ring-primary ring-inset' : 'hover:bg-card/60',
                 )}
                 onClick={() => {

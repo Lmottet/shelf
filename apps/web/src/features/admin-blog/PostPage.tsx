@@ -33,7 +33,7 @@ export function PostPage() {
     <div key={postId} data-wide-page className='flex min-w-0 flex-col gap-6 lg:ml-[calc(50%-min(44rem,50vw-1.5rem))] lg:w-[min(88rem,100vw-3rem)]'>
       <Link
         to='/admin/blog'
-        className='inline-flex items-center gap-1.5 self-start rounded-sm text-sm font-medium text-primary focus-ring hover:underline max-sm:py-3'
+        className='inline-flex items-center gap-1.5 self-start rounded-sm touch-link text-sm font-medium text-primary focus-ring hover:underline'
       >
         <ArrowLeft aria-hidden className='size-4' />
         {t('back')}

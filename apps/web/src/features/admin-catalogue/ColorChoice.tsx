@@ -37,7 +37,7 @@ export function ColorChoice({ value, onChange }: Readonly<{ value: string; onCha
             <span
               aria-hidden
               className={cn(
-                'flex size-8 items-center justify-center rounded-full text-cover-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring max-sm:size-10',
+                'flex size-8 items-center justify-center rounded-full text-cover-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring pointer-coarse:size-11',
                 current === color.value && chosen,
               )}
               style={{ backgroundColor: color.value }}
@@ -47,11 +47,11 @@ export function ColorChoice({ value, onChange }: Readonly<{ value: string; onCha
           </label>
         ))}
       </div>
-      <label className='flex w-fit cursor-pointer items-center gap-2.5 text-sm max-sm:min-h-11'>
+      <label className='flex w-fit cursor-pointer items-center gap-2.5 text-sm pointer-coarse:min-h-11'>
         <input
           type='color'
           className={cn(
-            'size-8 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 focus-ring max-sm:size-10 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0',
+            'size-8 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 focus-ring pointer-coarse:size-11 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0',
             isOther && chosen,
           )}
           value={current}

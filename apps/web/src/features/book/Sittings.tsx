@@ -15,7 +15,7 @@ import { useMinutesLength } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
 import { formatMeetingDay, formatMeetingTimes } from '@/utils/format';
 
-import { Failure, RowMenu, touch, useEditing } from './Parts';
+import { Failure, RowMenu, useEditing } from './Parts';
 
 /** "Saturday 10 January · 20:00 – 21:00 · 1 h 00"; a running one has only its start. */
 export function useSittingLine() {
@@ -110,7 +110,6 @@ export function SittingHistory({ item, readingId }: Readonly<{ item: OwnLibraryI
           ref={opener('new')}
           variant='ghost'
           size='sm'
-          className={touch}
           onClick={() => {
             start('new');
           }}

@@ -53,16 +53,10 @@ export function NameSection() {
         <form noValidate className='flex flex-col gap-3' onSubmit={(event) => void submit(event)}>
           <div className='flex items-start gap-2'>
             <Field control={form.control} name='displayName' label={t('name')} rules={{ validate: checkDisplayName }} className='min-w-0 flex-1'>
-              {(field) => <Input autoComplete='nickname' isTouchSized {...field} />}
+              {(field) => <Input autoComplete='nickname' {...field} />}
             </Field>
             {/* Level with the input, under the height of its label. */}
-            <Button
-              type='submit'
-              variant={isDirty ? 'default' : 'outline'}
-              className='mt-[1.375rem]'
-              isTouchSized
-              disabled={!isDirty || rename.isPending}
-            >
+            <Button type='submit' variant={isDirty ? 'default' : 'outline'} className='mt-[1.375rem]' disabled={!isDirty || rename.isPending}>
               {t('save')}
             </Button>
           </div>

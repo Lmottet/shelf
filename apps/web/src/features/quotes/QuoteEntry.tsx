@@ -43,7 +43,7 @@ export function QuoteEntry({ quote, number, copy, onCopy, onOpen }: Readonly<Quo
               to='/books/$editionId'
               params={{ editionId: edition.id }}
               onClick={onOpen}
-              className='rounded-sm font-serif text-sm font-semibold wrap-anywhere focus-ring hover:underline max-sm:py-1'
+              className='rounded-sm touch-link font-serif text-sm font-semibold wrap-anywhere focus-ring hover:underline'
             >
               {edition.title}
             </Link>
@@ -53,7 +53,6 @@ export function QuoteEntry({ quote, number, copy, onCopy, onOpen }: Readonly<Quo
         <Button
           variant='outline'
           size='sm'
-          isTouchSized
           // Named by the passage it copies until it says "Copied".
           aria-label={copy === 'copied' ? undefined : t('copyQuote', { number, title: edition.title })}
           onClick={onCopy}

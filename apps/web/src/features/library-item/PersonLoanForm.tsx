@@ -25,7 +25,6 @@ import { useOtherMembers } from '@/domain/member/queries';
 import { cn } from '@/utils/cn';
 
 const OTHER = 'other';
-const field = 'h-9 max-sm:h-11';
 
 interface PersonLoanFormProps {
   /** `borrow`: who lent it to you, among those who own it. `lend`: whom you lend yours to. */
@@ -145,7 +144,7 @@ export function PersonLoanForm({
   };
 
   const saveButton = (
-    <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={isBusy}>
+    <Button type='submit' variant={isPlain ? 'default' : 'outline'} disabled={isBusy}>
       {t('save')}
     </Button>
   );
@@ -153,7 +152,6 @@ export function PersonLoanForm({
     <Button
       type='button'
       variant={isPlain ? 'outline' : 'ghost'}
-      className={field}
       disabled={isBusy}
       onClick={() => {
         report(false);
@@ -185,7 +183,7 @@ export function PersonLoanForm({
               className='gap-1.5'
             >
               {(input) => (
-                <NativeSelect className={field} {...input}>
+                <NativeSelect {...input}>
                   <NativeSelectOption value=''>{t('loan.choose')}</NativeSelectOption>
                   {members.map((member) => (
                     <NativeSelectOption key={member.id} value={member.id}>
@@ -198,7 +196,7 @@ export function PersonLoanForm({
             </Field>
             {person === OTHER ? (
               <Field control={form.control} name='name' label={t('loan.name')} rules={{ validate: nameRules }} className='gap-1.5'>
-                {(input) => <Input autoComplete='off' className={field} {...input} />}
+                {(input) => <Input autoComplete='off' {...input} />}
               </Field>
             ) : null}
             <Field
@@ -208,7 +206,7 @@ export function PersonLoanForm({
               rules={{ validate: (since) => since <= today() || 'loan.future' }}
               className='gap-1.5'
             >
-              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+              {(input) => <Input type='date' max={today()} className='tabular' {...input} />}
             </Field>
             {/* Level with the controls, under their labels. */}
             {isPlain ? null : (

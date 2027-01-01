@@ -33,7 +33,7 @@ function Authors({ authors }: Readonly<{ authors: Edition['authors'] }>) {
       {authors.map((author, index) => (
         <Fragment key={author.id}>
           {index > 0 ? ', ' : null}
-          <Link to='/authors/$authorId' params={{ authorId: author.id }} className='rounded-sm focus-ring hover:underline max-sm:py-1.5'>
+          <Link to='/authors/$authorId' params={{ authorId: author.id }} className='rounded-sm touch-link focus-ring hover:underline'>
             {author.name}
           </Link>
         </Fragment>

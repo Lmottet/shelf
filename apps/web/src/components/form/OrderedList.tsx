@@ -59,7 +59,6 @@ export function OrderedList<Item>({ items, onChange, keyOf, labels, children, on
                   variant='ghost'
                   size='icon-sm'
                   className='aria-disabled:opacity-40'
-                  isTouchSized
                   data-move={`${key}:${by}`}
                   aria-label={by === -1 ? names.up : names.down}
                   // Not `disabled`, which would drop the focus of one that reached the end.
@@ -75,7 +74,6 @@ export function OrderedList<Item>({ items, onChange, keyOf, labels, children, on
                 type='button'
                 variant='ghost'
                 size='icon-sm'
-                isTouchSized
                 aria-label={names.remove}
                 onClick={() => {
                   onChange(items.filter((other) => other !== item));

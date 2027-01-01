@@ -65,7 +65,6 @@ function Row({ tag, deleteError, onEdit, onDelete }: Readonly<RowProps>) {
         <Button
           variant='ghost'
           size='sm'
-          isTouchSized
           aria-label={t('tag.editNamed', { name: tag.name })}
           onClick={(event) => {
             setReadFailure(null);
@@ -78,7 +77,6 @@ function Row({ tag, deleteError, onEdit, onDelete }: Readonly<RowProps>) {
           variant='ghost'
           size='sm'
           className='text-destructive'
-          isTouchSized
           aria-label={t('tag.deleteNamed', { name: tag.name })}
           disabled={isReading}
           onClick={(event) => {
@@ -126,7 +124,6 @@ export function TagsPage() {
   const add = (label: string) => (
     <Button
       className='self-start'
-      isTouchSized
       onClick={(event) => {
         remember(event.currentTarget);
         editor.open(null);

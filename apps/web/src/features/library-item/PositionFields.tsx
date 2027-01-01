@@ -39,7 +39,7 @@ export function PositionFields({ unit, values, onChange, errorId }: Readonly<Pos
         id={`${id}-${name}`}
         inputMode='numeric'
         autoComplete='off'
-        className={`tabular h-9 text-base max-sm:h-11 ${className}`}
+        className={`tabular ${className}`}
         aria-invalid={errorId ? true : undefined}
         aria-describedby={errorId}
         value={values[name]}

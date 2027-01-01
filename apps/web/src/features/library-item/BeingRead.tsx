@@ -51,7 +51,7 @@ export function BeingRead({ edition, progress, libraryId, yours, linkId, onOpen 
             params={{ editionId: edition.id }}
             search={search}
             onClick={onOpen}
-            className='block rounded-sm focus-ring hover:underline max-sm:py-1'
+            className='block rounded-sm touch-link focus-ring hover:underline'
           >
             {edition.title}
           </Link>

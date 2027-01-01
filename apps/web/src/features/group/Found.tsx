@@ -49,7 +49,7 @@ function FoundBook({ book, yours, ownLibraryId, onOpen }: Readonly<FoundBookProp
             to='/books/$editionId'
             params={{ editionId: edition.id }}
             onClick={open}
-            className='block rounded-sm focus-ring hover:underline max-sm:py-1'
+            className='block rounded-sm touch-link focus-ring hover:underline'
           >
             {edition.title}
           </Link>
@@ -64,7 +64,7 @@ function FoundBook({ book, yours, ownLibraryId, onOpen }: Readonly<FoundBookProp
                 params={{ editionId: edition.id }}
                 search={{ with: owner.library_id }}
                 onClick={open}
-                className='rounded-sm font-medium text-primary underline underline-offset-4 focus-ring max-sm:inline-block max-sm:py-2.5'
+                className='rounded-sm touch-link font-medium text-primary underline underline-offset-4 focus-ring pointer-coarse:inline-block'
               >
                 {owner.library_id === ownLibraryId ? t('you') : (owner.user.display_name ?? t('aMember'))}
               </Link>
@@ -91,7 +91,7 @@ export function Found({ text, onClear }: Readonly<{ text: string; onClear: () =>
       <OwnItemsFailure />
       {editions.length === 0 ? (
         <EmptyState message={t('nothing')}>
-          <Button variant='outline' isTouchSized onClick={onClear}>
+          <Button variant='outline' onClick={onClear}>
             {t('clear')}
           </Button>
         </EmptyState>

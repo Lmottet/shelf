@@ -110,7 +110,7 @@ export function WithBeside({ parent, children }: Readonly<{ parent: Parent; chil
         <Button
           variant='ghost'
           size='sm'
-          className='-ml-3 max-lg:h-11'
+          className='-ml-3'
           onClick={() => {
             // Straight to the list, past any other edition or person's copy opened since.
             router.history.go(-Math.max(stepsBack, 1));

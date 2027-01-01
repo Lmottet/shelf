@@ -18,7 +18,6 @@ export function DisableMember({ user, name }: Readonly<{ user: UserSummary; name
       <Button
         variant='outline'
         size='sm'
-        isTouchSized
         aria-label={t(`${action}.named`, { name })}
         onClick={() => {
           if (!set.isPending) set.mutate({ id: user.id, disabled: !user.disabled });

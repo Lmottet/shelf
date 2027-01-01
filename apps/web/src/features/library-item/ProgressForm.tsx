@@ -27,7 +27,6 @@ function SaveButton({ title, isDirty, isSaved, isBusy }: Readonly<{ title: strin
       size='sm'
       variant={isDirty ? 'default' : 'outline'}
       className='h-9'
-      isTouchSized
       disabled={isBusy || (!isDirty && !isSaved)}
       aria-label={t('progress.saveBook', { title })}
     >

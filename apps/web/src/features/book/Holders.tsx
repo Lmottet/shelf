@@ -22,7 +22,7 @@ function People({ editionId, owners, others }: Readonly<{ editionId: string; own
         to='/books/$editionId'
         params={{ editionId }}
         search={{ with: libraryId }}
-        className={`${textLink} wrap-anywhere aria-[current]:-mx-2 aria-[current]:bg-accent aria-[current]:px-2 aria-[current]:font-semibold aria-[current]:text-foreground max-sm:py-2.5`}
+        className={`${textLink} touch-link wrap-anywhere aria-[current]:-mx-2 aria-[current]:bg-accent aria-[current]:px-2 aria-[current]:font-semibold aria-[current]:text-foreground`}
       >
         {name ?? t('aMember')}
       </Link>

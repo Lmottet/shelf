@@ -85,7 +85,7 @@ function AwayTimer({ sitting }: Readonly<{ sitting: RunningSitting }>) {
           <Link
             to='/books/$editionId'
             params={{ editionId: sitting.edition_id }}
-            className='rounded-sm font-serif font-semibold wrap-anywhere focus-ring hover:underline'
+            className='rounded-sm touch-link font-serif font-semibold wrap-anywhere focus-ring hover:underline'
           >
             {sitting.title}
           </Link>
@@ -101,7 +101,7 @@ function NoBooks({ isLibraryEmpty }: Readonly<{ isLibraryEmpty: boolean }>) {
   const { t } = useTranslation('home');
   return (
     <EmptyState message={t(isLibraryEmpty ? 'emptyLibrary' : 'noneReading')}>
-      <Button asChild variant={isLibraryEmpty ? 'default' : 'outline'} isTouchSized>
+      <Button asChild variant={isLibraryEmpty ? 'default' : 'outline'}>
         {isLibraryEmpty ? (
           <Link to='/library/add'>
             <Plus aria-hidden />

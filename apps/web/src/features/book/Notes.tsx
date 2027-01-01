@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useSaveNotes } from '@/domain/library-item/record';
 
-import { bare, Failure, filled, FormButtons, Section, touch, useEditing } from './Parts';
+import { bare, Failure, filled, FormButtons, Section, useEditing } from './Parts';
 
 function NotesForm({ item, onClose }: Readonly<{ item: OwnLibraryItem; onClose: () => void }>) {
   const { t } = useTranslation('book');
@@ -48,7 +48,7 @@ export function Notes({ item }: Readonly<{ item: OwnLibraryItem }>) {
       aria-label={item.notes ? undefined : t('addNotes')}
       variant='ghost'
       size='sm'
-      className={item.notes ? `-mr-3 ${touch}` : bare}
+      className={item.notes ? '-mr-3' : bare}
       onClick={() => {
         open('notes');
       }}

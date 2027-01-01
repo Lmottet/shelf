@@ -14,8 +14,6 @@ import { AddButtons } from '@/features/library-item/AddButtons';
 
 import { useIntent } from './intent';
 
-const size = 'max-sm:h-11';
-
 interface ChoicesProps {
   /** Missing for a book Hexbound doesn't have yet, which nobody can have added. */
   editionId?: string;
@@ -54,7 +52,6 @@ export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Re
       <div className='flex flex-wrap items-center justify-center gap-3 sm:justify-start'>
         {held.ownership === 'owned' ? null : (
           <Button
-            className={size}
             disabled={isBusy}
             onClick={() => {
               onOwnIt(held.id);
@@ -66,7 +63,7 @@ export function Choices({ editionId, title, isBusy, error, onPick, onOwnIt }: Re
         <Link
           to='/books/$editionId'
           params={{ editionId: held.edition.id }}
-          className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
+          className='rounded-sm py-2 touch-link text-sm font-medium text-primary underline underline-offset-4 focus-ring'
         >
           {t('seeBook')}
         </Link>

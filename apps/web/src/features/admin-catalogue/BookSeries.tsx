@@ -41,7 +41,7 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
                   <Link
                     to='/admin/catalogue/series/$seriesId'
                     params={{ seriesId: series.series_id }}
-                    className='rounded-sm font-medium wrap-anywhere text-primary focus-ring hover:underline max-sm:py-2'
+                    className='rounded-sm touch-link font-medium wrap-anywhere text-primary focus-ring hover:underline'
                   >
                     {series.name}
                   </Link>
@@ -52,7 +52,6 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
                 <Button
                   variant='ghost'
                   size='sm'
-                  isTouchSized
                   aria-label={t('book.editSeries', { name: series.name })}
                   onClick={(event) => {
                     openerRef.current = event.currentTarget;
@@ -69,7 +68,6 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
       <Button
         ref={newButtonRef}
         variant='outline'
-        isTouchSized
         onClick={(event) => {
           openerRef.current = event.currentTarget;
           setOpen('new');

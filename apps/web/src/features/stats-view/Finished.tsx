@@ -28,7 +28,7 @@ function Entry({ reading, libraryId }: Readonly<{ reading: FinishedReading; libr
             to='/books/$editionId'
             params={{ editionId: edition.id }}
             search={search}
-            className='block rounded-sm focus-ring hover:underline max-sm:py-1'
+            className='block rounded-sm touch-link focus-ring hover:underline'
           >
             {edition.title}
           </Link>

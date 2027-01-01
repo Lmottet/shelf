@@ -37,7 +37,7 @@ export function ReadingMenu({ item, readingId, withProgress, isBusy, onLogged, o
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button ref={triggerRef} variant='ghost' size='icon-sm' isTouchSized aria-label={t('actions.more', { title })}>
+          <Button ref={triggerRef} variant='ghost' size='icon-sm' aria-label={t('actions.more', { title })}>
             <Ellipsis aria-hidden />
           </Button>
         </DropdownMenuTrigger>

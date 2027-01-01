@@ -40,7 +40,7 @@ function Strip({ item, headingId }: Readonly<{ item: OwnLibraryItem; headingId: 
         </h2>
         {actions}
       </div>
-      <Link to='/books/$editionId' params={{ editionId: item.edition.id }} search={{}} className={`${textLink} self-start text-sm max-sm:py-2.5`}>
+      <Link to='/books/$editionId' params={{ editionId: item.edition.id }} search={{}} className={`${textLink} self-start touch-link text-sm`}>
         {t(isWished ? 'seeYourWishlist' : 'seeYours')}
       </Link>
     </section>

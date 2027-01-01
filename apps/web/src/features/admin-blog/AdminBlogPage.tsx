@@ -92,7 +92,7 @@ function NewPostForm() {
         </NativeSelect>
       </div>
       <DialogFooter>
-        <Button type='submit' isTouchSized disabled={create.isPending || create.isSuccess}>
+        <Button type='submit' disabled={create.isPending || create.isSuccess}>
           {t('create.submit')}
         </Button>
       </DialogFooter>
@@ -105,7 +105,7 @@ function NewPost() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button isTouchSized>{t('new')}</Button>
+        <Button>{t('new')}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -125,11 +125,7 @@ function Row({ post }: Readonly<{ post: AdminBlogPostSummary }>) {
     <li className='grid gap-x-6 gap-y-1 py-3 md:grid-cols-[minmax(0,1fr)_18rem]'>
       <div className='flex min-w-0 flex-col items-start'>
         <h3 lang={post.language} className='max-w-full font-serif text-lg leading-snug font-semibold wrap-anywhere'>
-          <Link
-            to='/admin/blog/$postId'
-            params={{ postId: post.id }}
-            className='block rounded-sm text-primary focus-ring hover:underline max-sm:py-2'
-          >
+          <Link to='/admin/blog/$postId' params={{ postId: post.id }} className='block rounded-sm touch-link text-primary focus-ring hover:underline'>
             {post.title}
           </Link>
         </h3>

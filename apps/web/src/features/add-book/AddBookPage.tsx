@@ -125,7 +125,7 @@ export function AddBookPage() {
               <Input
                 ref={fieldRef}
                 id={id}
-                className='tabular h-11 min-w-0 text-base'
+                className='tabular h-11 min-w-0'
                 autoComplete='off'
                 inputMode='numeric'
                 enterKeyHint='search'
@@ -179,7 +179,7 @@ export function AddBookPage() {
           <Link
             to='/library/add/manual'
             search={{ as: intent }}
-            className='rounded-sm py-2 text-sm font-medium text-primary underline underline-offset-4 focus-ring'
+            className='rounded-sm py-2 touch-link text-sm font-medium text-primary underline underline-offset-4 focus-ring'
           >
             {t('noIsbn')}
           </Link>

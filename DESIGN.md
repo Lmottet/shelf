@@ -213,6 +213,8 @@ Web loads both as self-hosted variable fonts (Fontsource). Mobile loads one file
 
 ## Layout
 
+The window’s width decides layout; the pointer decides size. Under a finger, controls, menu rows, standalone links and tabs are at least 44px to press, and field text is 16px so that iOS does not zoom. Where that would push its neighbours apart, a target stays smaller: the title, author and Series links of the book shelf, author names listed in a sentence, and a hidden Tag.
+
 A centred column (max 64rem on the web, `max-w-5xl`) with 16px gutters, 24px from `sm` up. Sections step apart by 40px and group their own content at 20px. Mobile screens sit inside the safe area with 24px insets. Layouts must survive French text about 25% longer than English: buttons and pills never truncate, rows wrap. A message saying there is nothing to show, under a page title or toolbar, keeps their left edge; only a screen that centres its own heading too (not found, a crash) centres it.
 
 ## Elevation & Depth
@@ -237,7 +239,7 @@ Softly bound: 12px is the base radius (`--radius`), with 8px and 10px for small 
 
 All live as owned code: web in `apps/web/src/components/ui/` (shadcn), mobile in `apps/mobile/src/components/ui/` (react-native-reusables). Variant names match across the two.
 
-- **Button**: calm, solid, a 1px press. Variants `default` (sage, hovering and pressing to Pressed Sage), `highlight` (terracotta, the One Lamp), `secondary` (linen), `outline` (card stock with a rule border), `ghost`, `link`, `destructive` (crimson). Web 36px tall by default, 32px inside rows and cards of many, 44px for touch; the same radius at every size. A repeated action is quiet (`outline` or an icon), so that a page has at most one filled button per task. Focus: a solid 2px sage ring offset from the surface. Disabled: 50% opacity.
+- **Button**: calm, solid, a 1px press. Variants `default` (sage, hovering and pressing to Pressed Sage), `highlight` (terracotta, the One Lamp), `secondary` (linen), `outline` (card stock with a rule border), `ghost`, `link`, `destructive` (crimson). Web 36px tall by default, 32px inside rows and cards of many, and at least 44px under a finger (a coarse pointer, whatever the window’s width), with fields and menu rows; the same radius at every size. A repeated action is quiet (`outline` or an icon), so that a page has at most one filled button per task. Focus: a solid 2px sage ring offset from the surface. Disabled: 50% opacity.
 - **Input**: card stock with a field-edge border; on focus the border and a 1px ring turn sage; invalid turns both crimson, with the message in crimson text below.
 - **Badge**: a quiet pill for Tags, Formats and Reading status: `neutral`, `primary`, `highlight`, `outline`, `solid`, `destructive`.
 - **Card**: card stock, rule border, 16px radius, 20px inset, `shadow-sm`. Never nested.

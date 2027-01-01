@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useMemberLoans, useMemberProgress, useMemberQuotes, useMemberReadings } from '@/domain/library-item/member';
 import { Rating } from '@/features/library-item/Rating';
 
-import { Section, textLink, touch } from './Parts';
+import { Section, textLink } from './Parts';
 import { QuoteText } from './Quotes';
 import { TagList, TagPill } from './Tags';
 import { useWording } from './wording';
@@ -30,7 +30,6 @@ function Spoiler({ children }: Readonly<{ children: ReactNode }>) {
       <Button
         variant='outline'
         size='sm'
-        className={touch}
         onClick={() => {
           setIsShown(true);
         }}
@@ -79,7 +78,7 @@ function TheirReading({ reading, ...whose }: Readonly<Whose & { reading: Reading
         </p>
         <button
           type='button'
-          className={`${textLink} cursor-pointer text-sm max-sm:py-3`}
+          className={`${textLink} cursor-pointer touch-link text-sm`}
           aria-expanded={isShown}
           aria-label={t('progressOf', { reading: `${outcome(reading)}, ${dates}` })}
           onClick={() => {

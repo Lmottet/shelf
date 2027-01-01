@@ -72,6 +72,20 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* A small button inside a pill, where padding would swell the pill: 44 px to press, drawn outside
+   the layout. An ancestor that clips has to let it out. */
+@utility touch-hit {
+  @media (pointer: coarse) {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, calc((100% - 2.75rem) / 2));
+    }
+  }
+}
+
 /* Web faces. Mobile names its own (per-weight families), see apps/mobile/src/global.css. */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
@@ -220,5 +234,13 @@
   th,
   td {
     @apply border-b py-2 pr-4 text-left align-top;
+  }
+}
+
+/* A link or text control under a finger: 44 px to press. On an inline element the padding only
+   widens where it can be pressed; on a block, a flex item or a <button> it adds that height. */
+@utility touch-link {
+  @media (pointer: coarse) {
+    padding-block: max(0px, calc((2.75rem - 1lh) / 2));
   }
 }

@@ -50,7 +50,7 @@ export function Identity({ edition }: Readonly<{ edition: Edition }>) {
               key={entry.series_id}
               to='/series/$seriesId'
               params={{ seriesId: entry.series_id }}
-              className={`${textLink} text-sm wrap-anywhere max-sm:py-2`}
+              className={`${textLink} touch-link text-sm wrap-anywhere`}
             >
               {position == null || position === '' ? entry.name : t('seriesEntry', { name: entry.name, position })}
             </Link>

@@ -41,7 +41,7 @@ export function SectionWithTabs({
             <Link
               key={link.to}
               {...link}
-              className='-mb-px border-b-2 border-transparent py-2 text-sm font-medium text-muted-foreground focus-ring hover:text-foreground max-sm:py-3 [&.active]:border-primary [&.active]:text-foreground'
+              className='-mb-px border-b-2 border-transparent py-2 text-sm font-medium text-muted-foreground focus-ring hover:text-foreground pointer-coarse:py-3 [&.active]:border-primary [&.active]:text-foreground'
             >
               {label}
               {waiting ? (

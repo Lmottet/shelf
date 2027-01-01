@@ -16,15 +16,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToggleTag, useUnsavedTags } from '@/domain/library-item/record';
 import { useOwnSuggestions, useSuggestTag, useTags } from '@/domain/tag/queries';
-import { cn } from '@/utils/cn';
 import { fold } from '@/utils/fold';
 
-import { bare, Failure, field, filled, Section, touch, useEditing } from './Parts';
+import { bare, Failure, filled, Section, useEditing } from './Parts';
 
 /** A Tag with its own colour beside its name. */
 export function TagPill({ tag, children }: Readonly<{ tag: Tag; children?: React.ReactNode }>) {
   return (
-    <Badge className='gap-1.5 text-left whitespace-normal'>
+    <Badge className='gap-1.5 overflow-visible text-left whitespace-normal'>
       {/* The colour is the Tag's own, given by an Admin: data, not a token. */}
       <span aria-hidden className='size-2 shrink-0 rounded-full' style={{ backgroundColor: tag.color }} />
       {tag.name}
@@ -80,7 +79,7 @@ function Suggest({ name }: Readonly<{ name: string }>) {
           setNote(event.target.value);
         }}
       />
-      <Button type='submit' variant='outline' className={field} disabled={suggest.isPending}>
+      <Button type='submit' variant='outline' disabled={suggest.isPending}>
         {t('suggest', { name })}
       </Button>
       <Failure error={suggest.error} />
@@ -137,7 +136,7 @@ function Picker({ attached, onToggle }: Readonly<{ attached: ReadonlySet<string>
               type='button'
               variant='outline'
               size='sm'
-              className={cn(touch, 'aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground')}
+              className={'aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground'}
               aria-pressed={attached.has(tag.id)}
               onClick={() => {
                 onToggle(tag.id, !attached.has(tag.id));
@@ -163,7 +162,6 @@ function Picker({ attached, onToggle }: Readonly<{ attached: ReadonlySet<string>
           autoFocus={!isTouch}
           autoComplete='off'
           maxLength={LIMITS.tagName}
-          className={field}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -205,7 +203,7 @@ export function Tags({ item }: Readonly<{ item: OwnLibraryItem }>) {
               <button
                 type='button'
                 aria-label={t('removeTag', { name: tag.name })}
-                className='-mr-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full focus-ring hover:bg-border max-sm:size-8'
+                className='touch-hit -mr-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full focus-ring hover:bg-border pointer-coarse:size-8'
                 onClick={() => {
                   toggle.mutate({ tagId: tag.id, attached: false });
                 }}
@@ -223,7 +221,7 @@ export function Tags({ item }: Readonly<{ item: OwnLibraryItem }>) {
       ref={shown.length > 0 ? undefined : opener('tags')}
       variant='ghost'
       size='sm'
-      className={isPicking || shown.length > 0 ? `-mr-3 ${touch}` : bare}
+      className={isPicking || shown.length > 0 ? '-mr-3' : bare}
       aria-expanded={isPicking}
       aria-label={isPicking ? undefined : t('addTag')}
       onClick={() => {

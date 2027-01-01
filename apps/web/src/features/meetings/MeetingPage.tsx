@@ -57,7 +57,7 @@ function Books({ meetingId, references }: Readonly<{ meetingId: string; referenc
                 <Link
                   to='/series/$seriesId'
                   params={{ seriesId: reference.series.id }}
-                  className='block rounded-sm focus-ring hover:underline max-sm:py-1'
+                  className='block rounded-sm touch-link focus-ring hover:underline'
                 >
                   {reference.series.name}
                 </Link>

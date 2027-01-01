@@ -43,7 +43,6 @@ function YourPlace({ edition, describedBy, markId }: Readonly<{ edition: Edition
       <Button
         variant='outline'
         size='sm'
-        isTouchSized
         disabled={add.isPending}
         aria-label={t('add.wishlistBook', { title: edition.title })}
         aria-describedby={describedBy}
@@ -107,7 +106,7 @@ export function BookRow({
               params={{ editionId: edition.id }}
               onClick={open}
               aria-describedby={markId}
-              className='block rounded-sm focus-ring hover:underline max-sm:py-1'
+              className='block rounded-sm touch-link focus-ring hover:underline'
             >
               {edition.title}
             </Link>

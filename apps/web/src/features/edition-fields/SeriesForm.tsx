@@ -18,8 +18,6 @@ import { isSameSeries, useRemoveSeries, useSeriesSearch, useSetSeries } from '@/
 import { useDebounced } from '@/hooks/use-debounced';
 import { cn } from '@/utils/cn';
 
-const field = 'h-9 max-sm:h-11';
-
 /** A number orders the Series; anything else is only how it is printed. */
 function placeOf(typed: string) {
   const number = typed.replace(',', '.');
@@ -78,7 +76,6 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
                       autoFocus
                       autoComplete='off'
                       maxLength={LIMITS.name}
-                      className={field}
                       {...input}
                       onKeyDown={(event) => {
                         // Enter must not make a Series of a name half typed.
@@ -95,7 +92,7 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
                         type='button'
                         variant='secondary'
                         size='sm'
-                        className='h-auto min-h-8 whitespace-normal max-sm:min-h-11'
+                        className='h-auto min-h-8 whitespace-normal'
                         onClick={() => {
                           form.setValue('name', series.name, { shouldDirty: true, shouldValidate: true });
                           // The button goes with the press, and the position is what is left to say.
@@ -115,21 +112,14 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
               </div>
             )}
             <Field control={form.control} name='position' label={t('seriesPosition')} className='gap-1.5'>
-              {(input) => <Input maxLength={LIMITS.seriesPosition} className={`tabular w-24 ${field}`} {...input} />}
+              {(input) => <Input maxLength={LIMITS.seriesPosition} className='tabular w-24' {...input} />}
             </Field>
           </div>
           {entry ? (
             <div className='self-start'>
               <ConfirmDialog
                 trigger={
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='sm'
-                    isTouchSized
-                    disabled={remove.isPending}
-                    aria-label={t('removeSeries', { name: entry.name })}
-                  >
+                  <Button type='button' variant='ghost' size='sm' disabled={remove.isPending} aria-label={t('removeSeries', { name: entry.name })}>
                     {t('removeFromSeries')}
                   </Button>
                 }
@@ -146,10 +136,10 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
           {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           {/* Its form is a dialog's: Cancel then Save at its foot, as in every other. */}
           <DialogFooter>
-            <Button type='button' variant='outline' className={field} disabled={set.isPending} onClick={onClose}>
+            <Button type='button' variant='outline' disabled={set.isPending} onClick={onClose}>
               {t('cancel')}
             </Button>
-            <Button type='submit' className={field} disabled={set.isPending}>
+            <Button type='submit' disabled={set.isPending}>
               {t('save')}
             </Button>
           </DialogFooter>
